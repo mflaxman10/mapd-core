@@ -13,8 +13,12 @@
 #define HAHANDLER_H
 
 #include "gen-cpp/MapD.h"
-#include "MapDHandler.h"
 #include "Shared/MapDParameters.h"
+#include <boost/uuid/uuid.hpp>             // uuid class
+#include <boost/uuid/uuid_generators.hpp>  // generators
+#include <boost/uuid/uuid_io.hpp>          // streaming operators etc.
+#include "MapDHandler.h"
+#include "KafkaMgr.h"
 
 class HAHandler : public MapDIf {
  public:
@@ -128,10 +132,20 @@ class HAHandler : public MapDIf {
                               const int64_t widget_id,
                               const int16_t node_idx,
                               const std::string& vega_json);
-  void checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id);
+  // void checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id);
   void get_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name);
   void clear_gpu_memory(const TSessionId& session);
   void clear_cpu_memory(const TSessionId& session);
+
+  void process_message(const rapidjson::Document& document);
+
+ private:
+  std::string getUUID();
+  rapidjson::Document getDocument(const int32_t msg_type, const std::string uuid, const TSessionId& session);
+  boost::shared_ptr<MapDHandler>& mapd_handler_;
+  boost::shared_ptr<KafkaMgr> kafka_;
+  boost::uuids::random_generator generator_;
+  MapDParameters& mapd_parameters_;
 };
 
 #endif /* HAHANDLER_H */

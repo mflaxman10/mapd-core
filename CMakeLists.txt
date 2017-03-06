@@ -209,6 +209,12 @@ include_directories(ThirdParty/rapidjson)
 include_directories(ThirdParty/poly2tri)
 add_subdirectory(ThirdParty/poly2tri)
 
+if(ENABLE_HA)
+#rdkafka
+  include_directories(ThirdParty/librdkafka/src-cpp)
+  add_subdirectory(ThirdParty/librdkafka)
+endif()
+
 add_custom_command(
     DEPENDS ${CMAKE_SOURCE_DIR}/mapd.thrift
     OUTPUT

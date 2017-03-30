@@ -5,6 +5,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 
+#include <Shared/measure.h>
+
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLTexture2dSampleProps;
@@ -100,64 +102,89 @@ void DistributedRenderBufferCompositor::resize(const size_t width, const size_t 
   // TODO(croot): do depth
 }
 
-void DistributedRenderBufferCompositor::render(const std::vector<RawPixelData>& pixelData) {
+void DistributedRenderBufferCompositor::render(const std::vector<RawRenderData>& pixelData) {
   auto renderer = _framebufferPtr->getGLRenderer();
   renderer->makeActiveOnCurrentThread();
 
   bool doHitTest = false;
   bool doDepthTest = false;
-  size_t numBuffers = 0;
-  int width = 0;
-  int height = 0;
+  int width = 0, height = 0;
 
-  // TODO(croot): handle depth buffering
+  std::array<int, 2> passIdxRange = {-1, -1};
   for (auto& bufferData : pixelData) {
     if (!bufferData.isEmpty()) {
-      numBuffers += 1;
+      width = bufferData.width;
+      height = bufferData.height;
 
-      if (numBuffers == 1) {
-        width = bufferData.width;
-        height = bufferData.height;
-        if (bufferData.rowIdsA) {
+      passIdxRange[0] = bufferData.passData.begin()->first;
+      passIdxRange[1] = bufferData.passData.rbegin()->first;
+
+      for (auto& passDataItr : bufferData.passData) {
+        if (!passDataItr.second.isEmpty() && passDataItr.second.rowIdsA.size()) {
           doHitTest = true;
+          break;
         }
-        _framebufferPtr->setHitTest(doHitTest);
-        _framebufferPtr->setDepthTest(doDepthTest);
-        _framebufferPtr->bindToRenderer(renderer);
-        renderer->enable(GL_BLEND);
-        renderer->setBlendEquation(GL_FUNC_ADD);
-        renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        renderer->setViewport(0, 0, width, height);
-        renderer->setClearColor(0, 0, 0, 0);
-        renderer->clearAll();
-
-        renderer->bindShader(_shader);
-        renderer->bindVertexArray(_vao);
-      } else {
-        CHECK((!doHitTest || (bufferData.rowIdsA && bufferData.tableIds)) && bufferData.width == width &&
-              bufferData.height == height);
       }
-      _rgbaTexture->uploadPixelsToTexture(
-          bufferData.width, bufferData.height, GL_RGBA, GL_UNSIGNED_BYTE, bufferData.pixels.get());
-      _shader->setSamplerAttribute("rgbaSampler", _rgbaTexture);
 
-      if (doHitTest) {
-        _id1ATexture->uploadPixelsToTexture(
-            bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, bufferData.rowIdsA.get());
-        _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
-        if (_id1BTexture) {
-          _id1BTexture->uploadPixelsToTexture(
-              bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, bufferData.rowIdsB.get());
-          _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
-          _shader->setUniformAttribute("useIdBSampler", true);
-        } else {
-          _shader->setUniformAttribute("useIdBSampler", false);
+      _framebufferPtr->setHitTest(doHitTest);
+      _framebufferPtr->setDepthTest(doDepthTest);
+      _framebufferPtr->bindToRenderer(renderer);
+      renderer->enable(GL_BLEND);
+      renderer->setBlendEquation(GL_FUNC_ADD);
+      renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+      renderer->setViewport(0, 0, width, height);
+      renderer->setClearColor(0, 0, 0, 0);
+      renderer->clearAll();
+      renderer->disable(GL_DEPTH_TEST);
+
+      renderer->bindShader(_shader);
+      renderer->bindVertexArray(_vao);
+
+      break;
+    }
+  }
+
+  for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
+    for (auto& bufferData : pixelData) {
+      if (!bufferData.isEmpty()) {
+        auto itr = bufferData.passData.find(i);
+        CHECK(itr != bufferData.passData.end() && bufferData.width == width && bufferData.height == height);
+
+        if (!itr->second.isEmpty()) {
+          CHECK((!doHitTest || (!itr->second.rowIdsA.empty() && !itr->second.tableIds.empty())));
+
+          auto pixels = itr->second.getUncompressedPixels(width, height);
+          if (pixels) {
+            _rgbaTexture->uploadPixelsToTexture(
+                bufferData.width, bufferData.height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
+            _shader->setSamplerAttribute("rgbaSampler", _rgbaTexture);
+
+            if (doHitTest) {
+              auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
+              CHECK(rowIds1AData);
+              _id1ATexture->uploadPixelsToTexture(
+                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1AData.get());
+              _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
+              if (_id1BTexture) {
+                auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
+                CHECK(rowIds1BData);
+                _id1BTexture->uploadPixelsToTexture(
+                    bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1BData.get());
+                _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
+                _shader->setUniformAttribute("useIdBSampler", true);
+              } else {
+                _shader->setUniformAttribute("useIdBSampler", false);
+              }
+              auto tableIdData = itr->second.getUncompressedTableIds(width, height);
+              CHECK(tableIdData);
+              _id2Texture->uploadPixelsToTexture(
+                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_INT, tableIdData.get());
+              _shader->setSamplerAttribute("id2Sampler", _id2Texture);
+            }
+            renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+          }
         }
-        _id2Texture->uploadPixelsToTexture(
-            bufferData.width, bufferData.height, GL_RED_INTEGER, GL_INT, bufferData.tableIds.get());
-        _shader->setSamplerAttribute("id2Sampler", _id2Texture);
       }
-      renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
     }
   }
   // TODO(croot): push/pop a state?

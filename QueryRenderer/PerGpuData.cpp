@@ -139,10 +139,7 @@ QueryAccumTxPoolUqPtr& RootPerGpuData::getAccumTxPool() {
 
 DistributedRenderBufferCompositorShPtr RootPerGpuData::getDistributedCompositorPtr(const bool supportsInt64) {
   if (!distCompPtr) {
-    auto fbo = aaFramebufferPtr;
-    if (!fbo) {
-      fbo = msFramebufferPtr;
-    }
+    auto fbo = msFramebufferPtr;
     RUNTIME_EX_ASSERT(fbo && fbo->getNumSamples() == 1,
                       "Cannot create distributed render buffer compositor. Framebuffer to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) + " samples. It needs to be a 1 sample fbo.");

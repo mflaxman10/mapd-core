@@ -95,10 +95,11 @@ void PersistentLeafClient::insert_data(const TSessionId session, const TInsertDa
 void PersistentLeafClient::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                                   const TSessionId session,
                                                   const int64_t widget_id,
+                                                  const int16_t node_idx,
                                                   const std::string& vega_json) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
-  client_->render_vega_raw_pixels(_return, session, widget_id, vega_json);
+  client_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json);
 }
 
 void PersistentLeafClient::get_result_row_for_pixel(
@@ -652,28 +653,27 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
 #ifdef HAVE_RENDERING
 namespace {
 
-QueryRenderer::RawPixelData unserialize_raw_pixel_data(const TRawPixelDataResult& thrift_raw_pixel_data) {
-  const size_t num_elems = static_cast<size_t>(thrift_raw_pixel_data.width) * thrift_raw_pixel_data.height;
-  std::shared_ptr<unsigned char> pixels(new unsigned char[num_elems * thrift_raw_pixel_data.num_channels],
-                                        std::default_delete<unsigned char[]>());
-  std::shared_ptr<uint32_t> rowIdsA(new uint32_t[num_elems], std::default_delete<uint32_t[]>());
-  std::shared_ptr<uint32_t> rowIdsB(new uint32_t[num_elems], std::default_delete<uint32_t[]>());
-  std::shared_ptr<int32_t> tableIds(new int32_t[num_elems], std::default_delete<int32_t[]>());
-  CHECK_EQ(num_elems * thrift_raw_pixel_data.num_channels, thrift_raw_pixel_data.pixels.size());
-  CHECK_EQ(num_elems * sizeof(*rowIdsA), thrift_raw_pixel_data.row_ids_A.size());
-  CHECK_EQ(num_elems * sizeof(*rowIdsB), thrift_raw_pixel_data.row_ids_B.size());
-  CHECK_EQ(num_elems * sizeof(*tableIds), thrift_raw_pixel_data.table_ids.size());
-  memcpy(pixels.get(), thrift_raw_pixel_data.pixels.data(), thrift_raw_pixel_data.pixels.size());
-  memcpy(rowIdsA.get(), thrift_raw_pixel_data.row_ids_A.data(), thrift_raw_pixel_data.row_ids_A.size());
-  memcpy(rowIdsB.get(), thrift_raw_pixel_data.row_ids_B.data(), thrift_raw_pixel_data.row_ids_B.size());
-  memcpy(tableIds.get(), thrift_raw_pixel_data.table_ids.data(), thrift_raw_pixel_data.table_ids.size());
-  return {thrift_raw_pixel_data.width,
-          thrift_raw_pixel_data.height,
-          thrift_raw_pixel_data.num_channels,
-          pixels,
-          rowIdsA,
-          rowIdsB,
-          tableIds};
+QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelDataResult& thrift_raw_pixel_data) {
+  QueryRenderer::RawRenderData rtn_render_data(thrift_raw_pixel_data.width, thrift_raw_pixel_data.height);
+  for (auto& pass_itr : thrift_raw_pixel_data.render_pass_map) {
+    std::vector<uint8_t> pixels(pass_itr.second.pixels.size());
+    std::vector<uint8_t> rowIdsA(pass_itr.second.row_ids_A.size());
+    std::vector<uint8_t> rowIdsB(pass_itr.second.row_ids_B.size());
+    std::vector<uint8_t> tableIds(pass_itr.second.table_ids.size());
+    memcpy(&pixels[0], pass_itr.second.pixels.data(), pass_itr.second.pixels.size());
+    memcpy(&rowIdsA[0], pass_itr.second.row_ids_A.data(), pass_itr.second.row_ids_A.size());
+    memcpy(&rowIdsB[0], pass_itr.second.row_ids_B.data(), pass_itr.second.row_ids_B.size());
+    memcpy(&tableIds[0], pass_itr.second.table_ids.data(), pass_itr.second.table_ids.size());
+    rtn_render_data.addCompressedColorRenderPass(pass_itr.first,
+                                                 thrift_raw_pixel_data.width,
+                                                 thrift_raw_pixel_data.height,
+                                                 pass_itr.second.num_channels,
+                                                 std::move(pixels),
+                                                 std::move(rowIdsA),
+                                                 std::move(rowIdsB),
+                                                 std::move(tableIds));
+  }
+  return rtn_render_data;
 }
 
 }  // namespace
@@ -692,21 +692,22 @@ std::string LeafAggregator::render(const Catalog_Namespace::SessionInfo& parent_
     leaf_futures.emplace_back(
         std::async(std::launch::async, [&leaf_session_ids, &vega_json, leaf_idx, widget_id, compressionLevel, this] {
           TRawPixelDataResult render_result;
-          leaves_[leaf_idx]->render_vega_raw_pixels(render_result, leaf_session_ids[leaf_idx], widget_id, vega_json);
+          leaves_[leaf_idx]->render_vega_raw_pixels(
+              render_result, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
           return render_result;
         }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
   }
-  std::vector<QueryRenderer::RawPixelData> leaf_pixel_buffers;
+  std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
   for (auto& leaf_future : leaf_futures) {
-    leaf_pixel_buffers.push_back(unserialize_raw_pixel_data(leaf_future.get()));
+    leaf_pixel_buffers.push_back(unserialize_raw_render_data(leaf_future.get()));
   }
 
   CHECK(render_manager);
-  const auto png_data = render_manager->compositeRenderBuffersToPng(
-      parent_session_info.get_session_id(), widget_id, leaf_pixel_buffers, compressionLevel);
+  const auto png_data = render_manager->compositeRenderDataToPng(
+      parent_session_info.get_session_id(), widget_id, vega_json, leaf_pixel_buffers, compressionLevel);
 
   CHECK(png_data.pngDataPtr);
   CHECK(png_data.pngSize);

@@ -8,6 +8,7 @@
 #include "../Types.h"
 #include "Types.h"
 #include "QueryFramebuffer.h"
+#include "../Scales/Types.h"
 #include <Rendering/RenderError.h>
 #include <Rendering/Types.h>
 #include <Rendering/Renderer/GL/Types.h>
@@ -73,23 +74,18 @@ class QueryRenderCompositorImpl {
     return _framebufferPtr->readColorBuffer(startx, starty, width, height);
   }
 
-  std::shared_ptr<unsigned int> readIdBuffer(size_t startx = 0,
-                                             size_t starty = 0,
-                                             int width = -1,
-                                             int height = -1,
-                                             const FboColorBuffer idBufferType = FboColorBuffer::ID1A_BUFFER) {
+  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
+                                                size_t startx = 0,
+                                                size_t starty = 0,
+                                                int width = -1,
+                                                int height = -1) {
     CHECK(_framebufferPtr);
-    return _framebufferPtr->readIdBuffer(startx, starty, width, height, idBufferType);
+    return _framebufferPtr->readRowIdBuffer(leastSignificantBits, startx, starty, width, height);
   }
 
-  void readIdBuffer(size_t startx,
-                    size_t starty,
-                    int width,
-                    int height,
-                    unsigned int* idBuffer,
-                    const FboColorBuffer idBufferType = FboColorBuffer::ID1A_BUFFER) {
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1) {
     CHECK(_framebufferPtr);
-    _framebufferPtr->readIdBuffer(startx, starty, width, height, idBuffer, idBufferType);
+    return _framebufferPtr->readTableIdBuffer(startx, starty, width, height);
   }
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits) {
@@ -123,7 +119,10 @@ class QueryRenderCompositorImpl {
     _framebufferPtr->resize(width, height);
   }
 
-  virtual void render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) = 0;
+  virtual void render(QueryRenderer* queryRenderer,
+                      const std::set<GpuId>& usedGpus,
+                      PerPassGpuCBFunc perPassGpuOverrideCB,
+                      PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
@@ -160,20 +159,25 @@ class QueryRenderCompositor {
   bool doDepthTest();
   ::Rendering::Renderer* getRenderer();
   ::Rendering::GL::GLRenderer* getGLRenderer();
+  QueryFramebufferShPtr& getFramebuffer();
 
   void resize(size_t width, size_t height);
 
-  QueryFramebufferShPtr& render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus);
+  QueryFramebufferShPtr& render(QueryRenderer* queryRenderer,
+                                const std::set<GpuId>& usedGpus,
+                                PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
+                                PassCompleteCBFunc passCompleteOverrideCB = nullptr);
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
 
-  std::shared_ptr<unsigned int> readIdBuffer(size_t startx = 0,
-                                             size_t starty = 0,
-                                             int width = -1,
-                                             int height = -1,
-                                             const FboColorBuffer idBufferType = FboColorBuffer::ID1A_BUFFER);
+  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
+                                                size_t startx = 0,
+                                                size_t starty = 0,
+                                                int width = -1,
+                                                int height = -1);
 
-  void readIdBuffer(size_t startx, size_t starty, int width, int height, unsigned int* idBuffer);
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 

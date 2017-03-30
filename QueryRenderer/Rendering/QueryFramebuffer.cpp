@@ -51,6 +51,16 @@ static bool clampWidthAndHeightToSrc(size_t startx,
   return rtn;
 }
 
+template <typename T, typename GLType>
+static void readIdBuffer(size_t startx,
+                         size_t starty,
+                         int width,
+                         int height,
+                         T* idBuffer,
+                         const GLenum atchmt,
+                         ::Rendering::GL::Resources::GLTexture2dShPtr& txt,
+                         ::Rendering::GL::Resources::GLFramebufferShPtr& fbo) {}
+
 QueryFramebuffer::QueryFramebuffer(GLRenderer* renderer,
                                    int width,
                                    int height,
@@ -302,61 +312,16 @@ std::shared_ptr<unsigned char> QueryFramebuffer::readColorBuffer(size_t startx, 
   return pixels;
 }
 
-void QueryFramebuffer::readIdBuffer(size_t startx,
-                                    size_t starty,
-                                    int width,
-                                    int height,
-                                    unsigned int* idBuffer,
-                                    const FboColorBuffer idBufferType) {
-  ::Rendering::GL::Resources::GLTexture2d* idTexToUse;
-  GLenum attachmentToUse;
+std::shared_ptr<unsigned int> QueryFramebuffer::readRowIdBuffer(const bool leastSignificantBits,
+                                                                size_t startx,
+                                                                size_t starty,
+                                                                int width,
+                                                                int height) {
+  RUNTIME_EX_ASSERT(_defaultDoHitTest,
+                    "QueryFramebuffer: The framebuffer was not setup for hit-testing. Cannot read row IDs.");
 
-  switch (idBufferType) {
-    case FboColorBuffer::ID1A_BUFFER:
-      idTexToUse = _idTex1A.get();
-      attachmentToUse = GL_COLOR_ATTACHMENT1;
-      break;
-    case FboColorBuffer::ID1B_BUFFER:
-      idTexToUse = _idTex1B.get();
-      attachmentToUse = GL_COLOR_ATTACHMENT2;
-      break;
-    case FboColorBuffer::ID2_BUFFER:
-      idTexToUse = _idTex2.get();
-      attachmentToUse = GL_COLOR_ATTACHMENT3;
-      break;
-    default:
-      THROW_RUNTIME_EX("QueryFramebuffer:readIdBuffer: Unsupported id buffer type " +
-                       std::to_string(static_cast<int>(idBufferType)));
-      break;
-  }
+  LOG_IF(WARNING, !_doHitTest) << "Requesting to read row ids from a framebuffer with hit-testing disabled";
 
-  RUNTIME_EX_ASSERT(idTexToUse != nullptr,
-                    "QueryFramebuffer: The framebuffer was not setup to write an ID map. Cannot retrieve ID at pixel.");
-
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
-
-  int widthToUse, heightToUse;
-
-  if (clampWidthAndHeightToSrc(startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
-    LOG(WARNING) << "QueryFramebuffer: bounds of the pixels to read ((x, y) = (" << startx << ", " << starty
-                 << "), width = " << width << ", height = " << height
-                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth << ", height = " << myHeight
-                 << "). Only pixels within the bounds will be read. The rest will be initialized to 0.";
-  }
-
-  std::memset(idBuffer, 0, width * height * sizeof(unsigned int));
-  if (widthToUse > 0 && heightToUse > 0) {
-    _fbo->readPixels(
-        attachmentToUse, startx, starty, widthToUse, heightToUse, GL_RED_INTEGER, GL_UNSIGNED_INT, idBuffer);
-  }
-}
-
-std::shared_ptr<unsigned int> QueryFramebuffer::readIdBuffer(size_t startx,
-                                                             size_t starty,
-                                                             int width,
-                                                             int height,
-                                                             const FboColorBuffer idBufferType) {
   size_t myWidth = getWidth();
   size_t myHeight = getHeight();
 
@@ -368,10 +333,65 @@ std::shared_ptr<unsigned int> QueryFramebuffer::readIdBuffer(size_t startx,
     height = myHeight;
   }
 
-  std::shared_ptr<unsigned int> pixels(new unsigned int[width * height], std::default_delete<unsigned int[]>());
-  unsigned int* rawPixels = pixels.get();
+  std::shared_ptr<unsigned int> pixels;
+  if ((leastSignificantBits || _idTex1B)) {
+    int widthToUse, heightToUse;
+    if (clampWidthAndHeightToSrc(startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+      LOG(WARNING) << "QueryFramebuffer: bounds of the row ids to read ((x, y) = (" << startx << ", " << starty
+                   << "), width = " << width << ", height = " << height
+                   << ") extend beyond the bounds of the framebuffer (width = " << myWidth << ", height = " << myHeight
+                   << "). Only pixels within the bounds will be read. The rest will be initialized to 0.";
+    }
 
-  readIdBuffer(startx, starty, width, height, rawPixels, idBufferType);
+    pixels.reset(new unsigned int[width * height], std::default_delete<unsigned int[]>());
+    auto rawPixels = pixels.get();
+    std::memset(rawPixels, 0, width * height * sizeof(unsigned int));
+    if (widthToUse > 0 && heightToUse > 0) {
+      _fbo->readPixels((leastSignificantBits ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT2),
+                       startx,
+                       starty,
+                       widthToUse,
+                       heightToUse,
+                       GL_RED_INTEGER,
+                       GL_UNSIGNED_INT,
+                       rawPixels);
+    }
+  }
+
+  return pixels;
+}
+
+std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx, size_t starty, int width, int height) {
+  RUNTIME_EX_ASSERT(_defaultDoHitTest,
+                    "QueryFramebuffer: The framebuffer was not setup for hit-testing. Cannot read table IDs.");
+
+  LOG_IF(WARNING, !_doHitTest) << "Requesting to read table ids from a framebuffer with hit-testing disabled";
+
+  size_t myWidth = getWidth();
+  size_t myHeight = getHeight();
+
+  if (width < 0) {
+    width = myWidth;
+  }
+
+  if (height < 0) {
+    height = myHeight;
+  }
+
+  int widthToUse, heightToUse;
+  if (clampWidthAndHeightToSrc(startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+    LOG(WARNING) << "QueryFramebuffer: bounds of the table ids to read ((x, y) = (" << startx << ", " << starty
+                 << "), width = " << width << ", height = " << height
+                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth << ", height = " << myHeight
+                 << "). Only pixels within the bounds will be read. The rest will be initialized to 0.";
+  }
+
+  std::shared_ptr<int> pixels(new int[width * height], std::default_delete<int[]>());
+  auto rawPixels = pixels.get();
+  std::memset(rawPixels, 0, width * height * sizeof(int));
+  if (widthToUse > 0 && heightToUse > 0) {
+    _fbo->readPixels(GL_COLOR_ATTACHMENT3, startx, starty, widthToUse, heightToUse, GL_RED_INTEGER, GL_INT, rawPixels);
+  }
 
   return pixels;
 }

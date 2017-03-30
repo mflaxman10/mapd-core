@@ -515,9 +515,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
   // if (doDepthTest) {
   //   depthRbo = itr->second.framebufferPtr->getRenderbuffer(FboRenderBuffer::DEPTH_BUFFER);
   // }
+
+  if (_perPassGpuOverrideCB) {
+    _perPassGpuOverrideCB(
+        renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt, accumulatorScalePtr, accumulatorCnt);
+  }
 }
 
-void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpus,
+void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderUsedGpus,
+                                                  const std::set<GpuId>& passUsedGpus,
                                                   size_t width,
                                                   size_t height,
                                                   bool doHitTest,
@@ -542,13 +548,19 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
     _renderer->setBlendEquation(GL_FUNC_ADD);
     _renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
-    accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray.get());
+    if (!_passCompleteOverrideCB) {
+      accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray.get());
+    }
 
     if (!doHitTest) {
       // can just return at this point
       // TODO(croot): this may need to change at some point if
       // other things need to be rendered with an accumulation
       // Depth? Alternate rendering styles (i.e. stroking?)
+      if (_passCompleteOverrideCB) {
+        _passCompleteOverrideCB(
+            renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+      }
       return;
     }
 
@@ -571,7 +583,7 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
   _renderer->setMinSampleShading(1.0);
 
   _shader->setSamplerAttribute("rgbaArraySampler", _rgbaTextureArray);
-  _shader->setUniformAttribute("rgbaArraySize", usedGpus.size());
+  _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
 
   if (doHitTest) {
     CHECK(_id1ATextureArray->getDepth() == _id2TextureArray->getDepth());
@@ -581,8 +593,8 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
       _shader->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
     }
     _shader->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
-    _shader->setUniformAttribute("idArraySize", usedGpus.size());
-    _shader->setUniformAttribute("idBArraySize", (_id1BTextureArray ? usedGpus.size() : 0));
+    _shader->setUniformAttribute("idArraySize", renderUsedGpus.size());
+    _shader->setUniformAttribute("idBArraySize", (_id1BTextureArray ? renderUsedGpus.size() : 0));
   } else {
     _shader->setUniformAttribute("idArraySize", 0);
   }
@@ -594,9 +606,17 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
 
   // TODO(croot): push/pop a state?
   _renderer->disable(GL_SAMPLE_SHADING);
+
+  if (_passCompleteOverrideCB) {
+    _passCompleteOverrideCB(
+        renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+  }
 }
 
-void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) {
+void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
+                                          const std::set<GpuId>& usedGpus,
+                                          PerPassGpuCBFunc perPassGpuOverrideCB,
+                                          PassCompleteCBFunc passCompleteOverrideCB) {
   QueryRendererContext* ctx = queryRenderer->getContext();
 
   auto qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
@@ -641,6 +661,10 @@ void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer, const st
   //   CHECK(_rbos.size() == _)
   // }
 
+  // store the overide callbacks
+  _perPassGpuOverrideCB = perPassGpuOverrideCB;
+  _passCompleteOverrideCB = passCompleteOverrideCB;
+
   QueryRenderer::renderPasses(qrmPerGpuDataPtr,
                               ctx,
                               usedGpus,
@@ -664,7 +688,8 @@ void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer, const st
                                         std::placeholders::_4,
                                         std::placeholders::_5,
                                         std::placeholders::_6,
-                                        std::placeholders::_7));
+                                        std::placeholders::_7,
+                                        std::placeholders::_8));
 }
 
 }  // namespace GLX

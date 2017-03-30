@@ -47,6 +47,7 @@ class QueryRendererContext {
   Executor* const getExecutor() { return executor_; }
   QueryExecCB getQueryExecutionFunc() { return execFunc_; }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
+  int16_t getNodeIdx() const { return nodeIdx_; }
 
   const RapidJSONUtils::JsonCachePtr& getJsonCachePtr() { return _jsonCache; }
 
@@ -134,6 +135,7 @@ class QueryRendererContext {
   Executor* executor_;
   QueryExecCB execFunc_;
   std::shared_ptr<RenderQueryExecuteTimer> renderTimer_;
+  int16_t nodeIdx_;
 
   UserWidgetIdPair _userWidget;
   size_t _width;

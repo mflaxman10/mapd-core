@@ -18,6 +18,7 @@ const std::string LineTemplate_Frag::source =
     "\n"
     "uniform int uTableId;\n"
     "uniform int uDataId;\n"
+    "uniform int uNodeIdx;\n"
     "\n"
     "#define inTid <inTidType>\n"
     "#define inTidEnum <inTidEnum>\n"
@@ -239,6 +240,7 @@ const std::string LineTemplate_Frag::source =
     "  // make sure the output color is premultiplied\n"
     "  finalColor.rgb *= finalColor.a;\n"
     "  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 5) | (uDataId + 1));\n"
+    "  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));\n"
     "\n"
     "}\n";
 

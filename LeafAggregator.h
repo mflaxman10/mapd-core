@@ -47,6 +47,7 @@ class PersistentLeafClient {
   void render_vega_raw_pixels(TRawPixelDataResult& _return,
                               const TSessionId session,
                               const int64_t widget_id,
+                              const int16_t node_idx,
                               const std::string& vega_json);
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const TSessionId session,

@@ -1,7 +1,10 @@
 #ifndef QUERYRENDERER_RENDERING_TYPES_H_
 #define QUERYRENDERER_RENDERING_TYPES_H_
 
+#include "../Scales/Types.h"
+#include "../Types.h"
 #include <memory>
+#include <Rendering/Renderer/GL/Types.h>
 
 namespace QueryRenderer {
 
@@ -37,6 +40,13 @@ typedef std::shared_ptr<QueryRenderUnpremultiplyPass> QueryRenderUnpremultiplyPa
 
 class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor> DistributedRenderBufferCompositorShPtr;
+
+typedef std::function<
+    void(::Rendering::GL::GLRenderer*, QueryFramebufferShPtr&, size_t, size_t, bool, bool, int, ScaleShPtr&, int)>
+    PerPassGpuCBFunc;
+typedef std::function<
+    void(const std::set<GpuId>&, const std::set<GpuId>&, size_t, size_t, bool, bool, int, ScaleShPtr&)>
+    PassCompleteCBFunc;
 
 }  // namespace QueryRenderer
 

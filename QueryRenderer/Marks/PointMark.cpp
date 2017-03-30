@@ -461,6 +461,7 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
       CHECK(idx >= 0 && idx < 31);
       activeShader->setUniformAttribute("uTableId", tableId);
       activeShader->setUniformAttribute("uDataId", idx);
+      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx->getNodeIdx()));
     }
   }
 
@@ -506,11 +507,11 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ct
   fillColor.initGpuResources(ctx, usedGpus, unusedGpus);
 }
 
-void PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
+bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end()) {
-    return;
+    return false;
   }
 
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
@@ -547,6 +548,8 @@ void PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // unset state
   renderer->disable(GL_PROGRAM_POINT_SIZE);
   renderer->disable(GL_SAMPLE_SHADING);
+
+  return true;
 }
 
 bool PointMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {

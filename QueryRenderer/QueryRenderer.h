@@ -60,13 +60,14 @@ class QueryRenderer {
   void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
                                QueryExecCB execFunc,
-                               std::shared_ptr<RenderQueryExecuteTimer>& renderTimer);
+                               std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
+                               const int16_t node_idx = -1);
   void unsetQueryExecutionParams();
 
   void render(bool inactivateRendererOnThread = true);
-  RawPixelData renderRawData();
+  RawRenderData renderRawData();
   PngData renderToPng(int compressionLevel = -1);
-  PngData compositeRenderBuffersToPng(const std::vector<RawPixelData>& buffers, int compressionLevel);
+  PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers, int compressionLevel);
 
   HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
   std::string getVegaTableNameFromIndex(const int8_t dataId) const;
@@ -74,23 +75,12 @@ class QueryRenderer {
 
   QueryRendererContext* getContext() { return _ctx.get(); }
 
-  static void renderPasses(
-      const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
-      QueryRendererContext* ctx,
-      const std::set<GpuId>& usedGpus,
-      bool clearFboEveryPass,
-      std::function<
-          void(::Rendering::GL::GLRenderer*, QueryFramebufferShPtr&, size_t, size_t, bool, bool, int, ScaleShPtr&, int)>
-          perPassGpuCB,
-      std::function<void(const std::set<GpuId>&, size_t, size_t, bool, bool, int, ScaleShPtr&)> passCompleteCB);
-
-  static QueryFramebufferShPtr& renderGpu(GpuId gpuId,
-                                          const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
-                                          QueryRendererContext* ctx,
-                                          int r = -1,
-                                          int g = -1,
-                                          int b = -1,
-                                          int a = -1);
+  static void renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
+                           QueryRendererContext* ctx,
+                           const std::set<GpuId>& usedGpus,
+                           bool clearFboEveryPass,
+                           PerPassGpuCBFunc perPassGpuCB,
+                           PassCompleteCBFunc passCompleteCB);
 
  private:
   std::shared_ptr<QueryRendererContext> _ctx;
@@ -124,16 +114,7 @@ class QueryRenderer {
   void _releasePbo(bool makeContextInactive = false);
   void _updatePbo();
 
-  void _render(const std::set<GpuId>& usedGpus, bool inactivateRendererOnThread = true);
-
-  struct RenderedPixels {
-    std::shared_ptr<unsigned char> pixels;
-    bool isEmptyRender;
-
-    RenderedPixels(const std::shared_ptr<unsigned char> pixels, const bool isEmptyRender)
-        : pixels(pixels), isEmptyRender(isEmptyRender) {}
-  };
-  RenderedPixels _renderAndGetPixels();
+  void _render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread = true);
 
   bool _updateIdBuffers();
   std::tuple<std::shared_ptr<Array2dui>, std::shared_ptr<Array2dui>, std::shared_ptr<Array2di>> _getIdBuffers();

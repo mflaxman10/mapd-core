@@ -42,7 +42,7 @@ class BaseMark {
   void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);
   void clearAccumulatorScale();
 
-  virtual void draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) = 0;
+  virtual bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) = 0;
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 

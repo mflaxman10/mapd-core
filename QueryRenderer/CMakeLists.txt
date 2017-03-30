@@ -32,6 +32,14 @@ list(APPEND QUERY_RENDERER_SOURCES Scales/Scale.cpp Scales/ScaleDomainRangeData.
 
 list(APPEND QUERY_RENDERER_SOURCES Utils/RapidJSONUtils.cpp Utils/Utils.cpp Utils/ShaderUtils.cpp)
 
+find_package(BLOSC)
+if(BLOSC_FOUND)
+  message(STATUS "Using BLOSC compression library: ${BLOSC_LIBRARIES}")
+  list(APPEND QUERY_RENDERER_INCLUDE_DIRS "${BLOSC_INCLUDE_DIRS}")
+  list(APPEND QUERY_RENDERER_LIBS "${BLOSC_LIBRARIES}")
+  add_definitions("-DHAVE_BLOSC")
+endif()
+
 add_library(QueryRenderer ${QUERY_RENDERER_SOURCES})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${RENDERING_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})

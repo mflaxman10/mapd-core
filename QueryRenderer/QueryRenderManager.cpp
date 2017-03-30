@@ -8,7 +8,10 @@
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <QueryEngine/Execute.h>
-#include <Shared/measure.h>
+
+#ifdef HAVE_BLOSC
+#include <blosc.h>
+#endif
 
 #include <unordered_map>
 #include <boost/lambda/lambda.hpp>
@@ -83,6 +86,13 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   // NOTE: this constructor needs to be used on the main thread as that is a requirement
   // for a window manager instance.
   ::Rendering::WindowManager windowMgr;
+#ifdef HAVE_BLOSC
+  // Initialize the blosc compressor that is used to compress distributed rendered
+  // data
+  // TODO(croot): if blosc is useful in a more general sense, then move this
+  // into the main MapDServer or MapDHandler code
+  blosc_init();
+#endif
   _initialize(windowMgr, numGpus, startGpu, queryResultBufferSize, numSamples);
 }
 
@@ -99,10 +109,21 @@ QueryRenderManager::QueryRenderManager(Rendering::WindowManager& windowMgr,
       _gpuCache(new RootCache(numSamples)),
       _compositorPtr(nullptr),
       _renderCacheLimit(renderCacheLimit) {
+#ifdef HAVE_BLOSC
+  // Initialize the blosc compressor that is used to compress distributed rendered
+  // data
+  // TODO(croot): if blosc is useful in a more general sense, then move this
+  // into the main MapDServer or MapDHandler code
+  blosc_init();
+#endif
   _initialize(windowMgr, numGpus, startGpu, queryResultBufferSize, numSamples);
 }
 
-QueryRenderManager::~QueryRenderManager() {}
+QueryRenderManager::~QueryRenderManager() {
+#ifdef HAVE_BLOSC
+  blosc_destroy();
+#endif
+}
 
 void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                                      int numGpus,
@@ -819,7 +840,7 @@ PngData QueryRenderManager::_renderToPngInternal(int compressionLevel) {
   return rtn;
 }
 
-RawPixelData QueryRenderManager::renderAndGetPixelData() {
+RawRenderData QueryRenderManager::renderAndGetPixelData() {
   // DEPRECATED
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
@@ -828,7 +849,10 @@ RawPixelData QueryRenderManager::renderAndGetPixelData() {
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
                     "There is no active user/widget id. Must set a user/widget id active before rendering.");
 
-  return _activeItr->renderer->renderRawData();
+  auto rtn = _activeItr->renderer->renderRawData();
+  _updateActiveLastRenderTime();
+
+  return rtn;
 }
 
 PngData QueryRenderManager::renderToPng(int compressionLevel) {
@@ -843,8 +867,9 @@ PngData QueryRenderManager::renderToPng(int compressionLevel) {
   return _renderToPngInternal(compressionLevel);
 }
 
-std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRenderRequest(
+std::tuple<RawRenderData, int64_t, int64_t> QueryRenderManager::runPixelDataRenderRequest(
     const UserWidgetPair& userWidgetPair,
+    const int16_t node_idx,
     const std::string& jsonStr,
     Executor* executor,
     RenderInfo* renderInfo,
@@ -853,6 +878,7 @@ std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRende
     bool doDepthTest) {
   return runPixelDataRenderRequest(userWidgetPair.first,
                                    userWidgetPair.second,
+                                   node_idx,
                                    jsonStr,
                                    executor,
                                    renderInfo,
@@ -861,14 +887,15 @@ std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRende
                                    doDepthTest);
 }
 
-std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRenderRequest(const std::string& userId,
-                                                                                         const int widgetId,
-                                                                                         const std::string& jsonStr,
-                                                                                         Executor* executor,
-                                                                                         RenderInfo* renderInfo,
-                                                                                         QueryExecCB queryExecFunc,
-                                                                                         bool doHitTest,
-                                                                                         bool doDepthTest) {
+std::tuple<RawRenderData, int64_t, int64_t> QueryRenderManager::runPixelDataRenderRequest(const std::string& userId,
+                                                                                          const int widgetId,
+                                                                                          const int16_t nodeIdx,
+                                                                                          const std::string& jsonStr,
+                                                                                          Executor* executor,
+                                                                                          RenderInfo* renderInfo,
+                                                                                          QueryExecCB queryExecFunc,
+                                                                                          bool doHitTest,
+                                                                                          bool doDepthTest) {
   auto renderTimerPtr = std::make_shared<RenderQueryExecuteTimer>();
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
@@ -881,7 +908,7 @@ std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRende
 
   _setActiveUserWidgetInternal(userId, widgetId);
 
-  _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr);
+  _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr, nodeIdx);
 
   try {
     _configureRenderInternal(jsonStr);
@@ -904,7 +931,7 @@ std::tuple<RawPixelData, int64_t, int64_t> QueryRenderManager::runPixelDataRende
     auto executionTime = renderTimerPtr->execution_time_ms;
     auto renderTime = render_time_ms - renderTimerPtr->execution_time_ms - renderTimerPtr->queue_time_ms;
 
-    return std::make_tuple(bufferdata, executionTime, renderTime);
+    return std::make_tuple(std::move(bufferdata), executionTime, renderTime);
   } catch (const std::exception& e) {
     _activeItr->renderer->unsetQueryExecutionParams();
     throw std::runtime_error(e.what());
@@ -967,34 +994,51 @@ std::tuple<std::string, int64_t, int64_t> QueryRenderManager::runRenderRequest(c
   }
 }
 
-PngData QueryRenderManager::compositeRenderBuffersToPng(const UserWidgetPair& userWidgetPair,
-                                                        const std::vector<RawPixelData>& buffers,
-                                                        int compressionLevel) {
-  return compositeRenderBuffersToPng(userWidgetPair.first, userWidgetPair.second, buffers, compressionLevel);
+PngData QueryRenderManager::compositeRenderDataToPng(const UserWidgetPair& userWidgetPair,
+                                                     const std::string& jsonStr,
+                                                     const std::vector<RawRenderData>& buffers,
+                                                     int compressionLevel) {
+  return compositeRenderDataToPng(userWidgetPair.first, userWidgetPair.second, jsonStr, buffers, compressionLevel);
 }
 
-PngData QueryRenderManager::compositeRenderBuffersToPng(const std::string& userId,
-                                                        const int widgetId,
-                                                        const std::vector<RawPixelData>& buffers,
-                                                        int compressionLevel) {
+PngData QueryRenderManager::compositeRenderDataToPng(const std::string& userId,
+                                                     const int widgetId,
+                                                     const std::string& jsonStr,
+                                                     const std::vector<RawRenderData>& buffers,
+                                                     int compressionLevel) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   ActiveRendererGuard activeRendererGuard(nullptr, this);
   if (!_hasUserWidgetInternal(userId, widgetId)) {
     bool doHitTest = false;
     bool doDepthTest = false;
-    for (auto& pixelData : buffers) {
-      if (pixelData.rowIdsA) {
-        doHitTest = true;
+    for (auto& renderData : buffers) {
+      for (auto& itr : renderData.passData) {
+        if (itr.second.rowIdsA.size()) {
+          doHitTest = true;
+          break;
+        }
+      }
+      if (doHitTest) {
         break;
       }
     }
     _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
   }
   _setActiveUserWidgetInternal(userId, widgetId);
-  return _activeItr->renderer->compositeRenderBuffersToPng(buffers, compressionLevel);
+
+  // NOTE: not setting the query execution parameters here.
+  // This should allow the data structures to be built from
+  // the vega json, but no query will be executed as that
+  // has been done already by the time we reach here
+  //
+  // We still need to configure the renderer with the vega
+  // for hit-testing and accumulation rendering
+  _configureRenderInternal(jsonStr);
+
+  return _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel);
 }
 
-std::tuple<int32_t, int64_t, std::string> QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
+std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
@@ -1012,10 +1056,11 @@ std::tuple<int32_t, int64_t, std::string> QueryRenderManager::getIdAt(size_t x, 
   int32_t rtnTableId = hitInfo.tableId - 1;
   auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
   auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
+  auto nodeIdx = hitInfo.nodeIdx - 1;
   std::string vega_table_name = _activeItr->renderer->getVegaTableNameFromIndex(idx);
   _updateActiveLastRenderTime();
 
-  return std::make_tuple(rtnTableId, rtnRowId, vega_table_name);
+  return std::make_tuple(rtnTableId, rtnRowId, vega_table_name, nodeIdx);
 }
 
 bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {

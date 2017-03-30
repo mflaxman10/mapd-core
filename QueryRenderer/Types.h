@@ -80,44 +80,95 @@ typedef std::shared_ptr<RootCache> RootCacheShPtr;
 struct NonProjectionRenderQueryCache;
 typedef std::shared_ptr<NonProjectionRenderQueryCache> NPRQueryCacheShPtr;
 
-struct RawPixelData {
+struct RawPassData {
+  int numChannels;
+  std::vector<uint8_t> pixels;
+  std::vector<uint8_t> rowIdsA;
+  std::vector<uint8_t> rowIdsB;
+  std::vector<uint8_t> tableIds;
+
+  RawPassData(const int width, const int height) : numChannels(0) {}
+
+  RawPassData(const int width,
+              const int height,
+              const int numChannels,
+              const std::shared_ptr<unsigned char> inPixels,
+              const std::shared_ptr<uint32_t> inRowIdsA,
+              const std::shared_ptr<uint32_t> inRowIdsB,
+              const std::shared_ptr<int32_t> inTableIds);
+
+  RawPassData(const int width,
+              const int height,
+              const int numChannels,
+              const std::vector<uint8_t>&& inPixels,
+              const std::vector<uint8_t>&& inRowIdsA,
+              const std::vector<uint8_t>&& inRowIdsB,
+              const std::vector<uint8_t>&& inTableIds)
+      : numChannels(numChannels),
+        pixels(std::move(inPixels)),
+        rowIdsA(std::move(inRowIdsA)),
+        rowIdsB(std::move(inRowIdsB)),
+        tableIds(std::move(inTableIds)) {}
+
+  bool isEmpty() const { return pixels.size() == 0; }
+
+  std::shared_ptr<unsigned char> getUncompressedPixels(const int width, const int height) const;
+  std::shared_ptr<uint32_t> getUncompressedRowIdsA(const int width, const int height) const;
+  std::shared_ptr<uint32_t> getUncompressedRowIdsB(const int width, const int height) const;
+  std::shared_ptr<int32_t> getUncompressedTableIds(const int width, const int height) const;
+
+  size_t getCompressedBytes() const {
+    return (pixels.size() + rowIdsA.size() + rowIdsB.size() + tableIds.size()) * sizeof(uint8_t);
+  }
+};
+
+struct RawRenderData {
   int width;
   int height;
-  int numChannels;
-  const std::shared_ptr<unsigned char> pixels;
-  const std::shared_ptr<uint32_t> rowIdsA;
-  const std::shared_ptr<uint32_t> rowIdsB;
-  const std::shared_ptr<int32_t> tableIds;
+  std::map<int, RawPassData> passData;
 
-  RawPixelData()
-      : width(0), height(0), numChannels(4), pixels(nullptr), rowIdsA(nullptr), rowIdsB(nullptr), tableIds(nullptr) {}
-  RawPixelData(const int width, const int height)
-      : width(width), height(height), numChannels(4), rowIdsA(nullptr), rowIdsB(nullptr), tableIds(nullptr) {}
-  RawPixelData(const int width,
-               const int height,
-               const int numChannels,
-               const std::shared_ptr<unsigned char> pixels,
-               const std::shared_ptr<uint32_t> rowIdsA,
-               const std::shared_ptr<uint32_t> rowIdsB,
-               const std::shared_ptr<int32_t> tableIds)
-      : width(width),
-        height(height),
-        numChannels(numChannels),
-        pixels(pixels),
-        rowIdsA(rowIdsA),
-        rowIdsB(rowIdsB),
-        tableIds(tableIds) {}
+  RawRenderData() : width(0), height(0) {}
+  RawRenderData(const int width, const int height) : width(width), height(height) {}
 
-  bool isEmpty() const { return (!pixels || width == 0 || height == 0); }
+  bool isEmpty() const;
+
+  void addEmptyRenderPass(const int passIdx, const int passWidth, const int passHeight);
+
+  void addColorRenderPass(const int passIdx,
+                          const int passWidth,
+                          const int passHeight,
+                          const int numChannels,
+                          const std::shared_ptr<unsigned char> inPixels,
+                          const std::shared_ptr<uint32_t> inRowIdsA = nullptr,
+                          const std::shared_ptr<uint32_t> inRowIdsB = nullptr,
+                          const std::shared_ptr<int32_t> inTableIds = nullptr);
+
+  void addCompressedColorRenderPass(const int passIdx,
+                                    const int passWidth,
+                                    const int passHeight,
+                                    const int numChannels,
+                                    std::vector<uint8_t>&& pixels,
+                                    std::vector<uint8_t>&& rowIdsA,
+                                    std::vector<uint8_t>&& rowIdsB,
+                                    std::vector<uint8_t>&& tableIds);
+
+  size_t getTotalCompressedBytes() const {
+    size_t numBytes = 0;
+    for (auto& itr : passData) {
+      numBytes += itr.second.getCompressedBytes();
+    }
+    return numBytes;
+  }
 };
 
 struct HitInfo {
   TableId tableId;
   uint64_t rowId;
   uint8_t vegaDataId;
+  int16_t nodeIdx;  // stores the node index in a distributed server setup
 
-  HitInfo(const TableId tableId, const uint64_t rowId, const uint8_t vegaDataId)
-      : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId) {}
+  HitInfo(const TableId tableId, const uint64_t rowId, const uint8_t vegaDataId, const int16_t nodeIdx = -1)
+      : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId), nodeIdx(nodeIdx) {}
 };
 typedef std::pair<TableId, decltype(TableDescriptor::tableName)> TableIdNamePair;
 

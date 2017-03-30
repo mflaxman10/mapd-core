@@ -10,7 +10,7 @@ class PointMark : public BaseMark {
   PointMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx);
   ~PointMark();
 
-  void draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
+  bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
 

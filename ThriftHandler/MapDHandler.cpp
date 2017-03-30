@@ -921,13 +921,6 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     throw ex;
   }
 #ifdef HAVE_RENDERING
-  if (leaf_aggregator_.leafCount() > 0) {
-    const auto session_info = MapDHandler::get_session(session);
-    _return = leaf_aggregator_.getResultRowForPixel(
-        session_info, widget_id, pixel, table_col_names, column_format, pixelRadius);
-    _return.nonce = nonce;
-    return;
-  }
   try {
     std::lock_guard<std::mutex> render_lock(render_mutex_);
     auto session_it = get_session_it(session);
@@ -951,7 +944,8 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     int32_t table_id;
     int64_t row_id;
     std::string vega_table_name;
-    std::tie(table_id, row_id, vega_table_name) = render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
+    int16_t node_idx;
+    std::tie(table_id, row_id, vega_table_name, node_idx) = render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
 
     _return.vega_table_name = vega_table_name;
     _return.table_id = table_id;
@@ -1169,9 +1163,21 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               // TODO(croot): what about poly tables?
               const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
                                      std::to_string(poly_row_id) + ";";
+
               TQueryResult tmpResult;
-              sql_execute_impl(
-                  tmpResult, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+              if (leaf_aggregator_.leafCount() > 0) {
+                CHECK(node_idx >= 0 && static_cast<size_t>(node_idx) < leaf_aggregator_.leafCount())
+                    << "Attempting to hit test in a distributed network failed - leaf index: " << node_idx
+                    << ", number of leaves: " << leaf_aggregator_.leafCount() << ", cached sql: " << query_str;
+#ifdef HAVE_RAVM
+                tmpResult = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
+#else
+                CHECK(false);
+#endif  // HAVE_RAVM
+              } else {
+                sql_execute_impl(
+                    tmpResult, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+              }
 
               CHECK(tmpResult.row_set.row_desc.size() == unusedProjIdx.size() &&
                     (column_format || tmpResult.row_set.rows.size() == 1));
@@ -1224,7 +1230,19 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
         // TODO(croot): what about poly tables?
         const auto query_str =
             "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " + std::to_string(row_id) + ";";
-        sql_execute_impl(ret, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+
+        if (leaf_aggregator_.leafCount() > 0) {
+          CHECK(node_idx >= 0 && static_cast<size_t>(node_idx) < leaf_aggregator_.leafCount())
+              << "Attempting to hit test in a distributed network failed - leaf index: " << node_idx
+              << ", number of leaves: " << leaf_aggregator_.leafCount() << ", sql: " << query_str;
+#ifdef HAVE_RAVM
+          ret = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
+#else
+          CHECK(false);
+#endif  // HAVE_RAVM
+        } else {
+          sql_execute_impl(ret, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+        }
       }
       _return.row_set = ret.row_set;
     }
@@ -3286,19 +3304,28 @@ void MapDHandler::insert_data(const TSessionId& session, const TInsertData& thri
 namespace {
 
 void convert_raw_pixel_data(TRawPixelDataResult& thrift_raw_pixel_data,
-                            const QueryRenderer::RawPixelData& raw_pixel_data) {
-  thrift_raw_pixel_data.width = raw_pixel_data.width;
-  thrift_raw_pixel_data.height = raw_pixel_data.height;
-  thrift_raw_pixel_data.num_channels = raw_pixel_data.numChannels;
-  const size_t num_pixels = static_cast<size_t>(raw_pixel_data.width) * raw_pixel_data.height;
-  thrift_raw_pixel_data.pixels =
-      std::string((char*)raw_pixel_data.pixels.get(), num_pixels * raw_pixel_data.numChannels);
-  thrift_raw_pixel_data.row_ids_A =
-      std::string((char*)raw_pixel_data.rowIdsA.get(), num_pixels * sizeof(*raw_pixel_data.rowIdsA));
-  thrift_raw_pixel_data.row_ids_B =
-      std::string((char*)raw_pixel_data.rowIdsB.get(), num_pixels * sizeof(*raw_pixel_data.rowIdsB));
-  thrift_raw_pixel_data.table_ids =
-      std::string((char*)raw_pixel_data.tableIds.get(), num_pixels * sizeof(*raw_pixel_data.tableIds));
+                            const QueryRenderer::RawRenderData& raw_render_data) {
+  thrift_raw_pixel_data.width = raw_render_data.width;
+  thrift_raw_pixel_data.height = raw_render_data.height;
+  for (auto& passItr : raw_render_data.passData) {
+    TRawRenderPassDataResult thrift_pass_data;
+    thrift_pass_data.num_channels = passItr.second.numChannels;
+
+    thrift_pass_data.pixels =
+        std::string((char*)&passItr.second.pixels[0],
+                    passItr.second.pixels.size() * sizeof(decltype(passItr.second.pixels)::value_type));
+    thrift_pass_data.row_ids_A =
+        std::string((char*)&passItr.second.rowIdsA[0],
+                    passItr.second.rowIdsA.size() * sizeof(decltype(passItr.second.rowIdsA)::value_type));
+    thrift_pass_data.row_ids_B =
+        std::string((char*)&passItr.second.rowIdsB[0],
+                    passItr.second.rowIdsB.size() * sizeof(decltype(passItr.second.rowIdsB)::value_type));
+    thrift_pass_data.table_ids =
+        std::string((char*)&passItr.second.tableIds[0],
+                    passItr.second.tableIds.size() * sizeof(decltype(passItr.second.tableIds)::value_type));
+
+    thrift_raw_pixel_data.render_pass_map.insert({passItr.first, std::move(thrift_pass_data)});
+  }
 }
 
 }  // namespace
@@ -3312,6 +3339,7 @@ void convert_raw_pixel_data(TRawPixelDataResult& thrift_raw_pixel_data,
 void MapDHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                          const TSessionId& session,
                                          const int64_t widget_id,
+                                         const int16_t node_idx,
                                          const std::string& vega_json) {
   CHECK_EQ(size_t(0), leaf_aggregator_.leafCount());
   _return.total_time_ms = measure<>::execution([&]() {
@@ -3348,6 +3376,7 @@ void MapDHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
       const auto pixel_data_and_timing = render_manager_->runPixelDataRenderRequest(
           session_id,
           widget_id,
+          node_idx,
           vega_json,
           executor.get(),
           render_info.get(),

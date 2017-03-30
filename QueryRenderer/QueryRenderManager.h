@@ -123,25 +123,27 @@ class QueryRenderManager {
 
   void render();
 
-  RawPixelData renderAndGetPixelData();
+  RawRenderData renderAndGetPixelData();
   PngData renderToPng(int compressionLevel = -1);
 
-  std::tuple<RawPixelData, int64_t, int64_t> runPixelDataRenderRequest(const std::string& userId,
-                                                                       const int widgetId,
-                                                                       const std::string& jsonStr,
-                                                                       Executor* executor,
-                                                                       RenderInfo* renderInfo,
-                                                                       QueryExecCB queryExecFunc,
-                                                                       bool doHitTest = false,
-                                                                       bool doDepthTest = false);
+  std::tuple<RawRenderData, int64_t, int64_t> runPixelDataRenderRequest(const std::string& userId,
+                                                                        const int widgetId,
+                                                                        const int16_t nodeIdx,
+                                                                        const std::string& jsonStr,
+                                                                        Executor* executor,
+                                                                        RenderInfo* renderInfo,
+                                                                        QueryExecCB queryExecFunc,
+                                                                        bool doHitTest = false,
+                                                                        bool doDepthTest = false);
 
-  std::tuple<RawPixelData, int64_t, int64_t> runPixelDataRenderRequest(const UserWidgetPair& userWidgetPair,
-                                                                       const std::string& jsonStr,
-                                                                       Executor* executor,
-                                                                       RenderInfo* renderInfo,
-                                                                       QueryExecCB queryExecFunc,
-                                                                       bool doHitTest = false,
-                                                                       bool doDepthTest = false);
+  std::tuple<RawRenderData, int64_t, int64_t> runPixelDataRenderRequest(const UserWidgetPair& userWidgetPair,
+                                                                        const int16_t node_idx,
+                                                                        const std::string& jsonStr,
+                                                                        Executor* executor,
+                                                                        RenderInfo* renderInfo,
+                                                                        QueryExecCB queryExecFunc,
+                                                                        bool doHitTest = false,
+                                                                        bool doDepthTest = false);
 
   std::tuple<std::string, int64_t, int64_t> runRenderRequest(const std::string& userId,
                                                              const int widgetId,
@@ -153,16 +155,18 @@ class QueryRenderManager {
                                                              bool doHitTest = false,
                                                              bool doDepthTest = false);
 
-  PngData compositeRenderBuffersToPng(const UserWidgetPair& userWidgetPair,
-                                      const std::vector<RawPixelData>& buffers,
-                                      int compressionLevel = -1);
-  PngData compositeRenderBuffersToPng(const std::string& userId,
-                                      const int widgetId,
-                                      const std::vector<RawPixelData>& buffers,
-                                      int compressionLevel = -1);
+  PngData compositeRenderDataToPng(const UserWidgetPair& userWidgetPair,
+                                   const std::string& jsonStr,
+                                   const std::vector<RawRenderData>& buffers,
+                                   int compressionLevel = -1);
+  PngData compositeRenderDataToPng(const std::string& userId,
+                                   const int widgetId,
+                                   const std::string& jsonStr,
+                                   const std::vector<RawRenderData>& buffers,
+                                   int compressionLevel = -1);
 
   // get the id at a specific pixel
-  std::tuple<int32_t, int64_t, std::string> getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
+  std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
 
   bool isPolyQueryCache(const TableId tableId) const;
   std::string getQueryForQueryCache(const TableId tableId) const;

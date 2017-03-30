@@ -64,6 +64,8 @@ class GLTexture2d : public GLResource {
                              const size_t startx = 0,
                              const size_t starty = 0);
 
+  void getPixels(const GLenum pixelFormat, const GLenum pixelType, GLvoid* pixelData);
+
  private:
   explicit GLTexture2d(const RendererWkPtr& rendererPtr,
                        size_t width,

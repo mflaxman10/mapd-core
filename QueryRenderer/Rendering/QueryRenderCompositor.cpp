@@ -84,14 +84,22 @@ bool QueryRenderCompositor::doDepthTest() {
   return _implPtr->getGLRenderer();
 }
 
+QueryFramebufferShPtr& QueryRenderCompositor::getFramebuffer() {
+  CHECK(_implPtr);
+  return _implPtr->getFramebuffer();
+}
+
 void QueryRenderCompositor::resize(size_t width, size_t height) {
   CHECK(_implPtr);
   _implPtr->resize(width, height);
 }
 
-QueryFramebufferShPtr& QueryRenderCompositor::render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) {
+QueryFramebufferShPtr& QueryRenderCompositor::render(QueryRenderer* queryRenderer,
+                                                     const std::set<GpuId>& usedGpus,
+                                                     PerPassGpuCBFunc perPassGpuOverrideCB,
+                                                     PassCompleteCBFunc passCompleteOverrideCB) {
   CHECK(_implPtr);
-  _implPtr->render(queryRenderer, usedGpus);
+  _implPtr->render(queryRenderer, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
   return _implPtr->getFramebuffer();
 }
 
@@ -103,13 +111,18 @@ std::shared_ptr<unsigned char> QueryRenderCompositor::readColorBuffer(size_t sta
   return _implPtr->readColorBuffer(startx, starty, width, height);
 }
 
-std::shared_ptr<unsigned int> QueryRenderCompositor::readIdBuffer(size_t startx,
-                                                                  size_t starty,
-                                                                  int width,
-                                                                  int height,
-                                                                  const FboColorBuffer idBufferType) {
+std::shared_ptr<unsigned int> QueryRenderCompositor::readRowIdBuffer(const bool leastSignificantBits,
+                                                                     size_t startx,
+                                                                     size_t starty,
+                                                                     int width,
+                                                                     int height) {
   CHECK(_implPtr);
-  return _implPtr->readIdBuffer(startx, starty, width, height, idBufferType);
+  return _implPtr->readRowIdBuffer(leastSignificantBits, startx, starty, width, height);
+}
+
+std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t startx, size_t starty, int width, int height) {
+  CHECK(_implPtr);
+  return _implPtr->readTableIdBuffer(startx, starty, width, height);
 }
 
 void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits) {
@@ -120,11 +133,6 @@ void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr&
 void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
   CHECK(_implPtr);
   return _implPtr->copyTableIdBufferToPbo(pbo);
-}
-
-void QueryRenderCompositor::readIdBuffer(size_t startx, size_t starty, int width, int height, unsigned int* idBuffer) {
-  CHECK(_implPtr);
-  return _implPtr->readIdBuffer(startx, starty, width, height, idBuffer);
 }
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(

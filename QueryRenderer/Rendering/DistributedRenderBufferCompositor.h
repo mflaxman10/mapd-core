@@ -4,6 +4,7 @@
 #include "../Types.h"
 #include "QueryFramebuffer.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <array>
 
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
@@ -18,7 +19,7 @@ class DistributedRenderBufferCompositor {
   size_t getHeight() const;
 
   void resize(const size_t width, const size_t height);
-  void render(const std::vector<RawPixelData>& pixelData);
+  void render(const std::vector<RawRenderData>& pixelData);
 
  private:
   QueryFramebufferShPtr _framebufferPtr;
@@ -26,6 +27,7 @@ class DistributedRenderBufferCompositor {
   ::Rendering::GL::Resources::GLVertexBufferShPtr _rectvbo;
   ::Rendering::GL::Resources::GLShaderShPtr _shader;
   ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;
+
   ::Rendering::GL::Resources::GLTexture2dShPtr _rgbaTexture;
   ::Rendering::GL::Resources::GLTexture2dShPtr _id1ATexture;
   ::Rendering::GL::Resources::GLTexture2dShPtr _id1BTexture;

@@ -23,6 +23,8 @@
 #include "rapidjson/error/en.h"
 #include <boost/algorithm/string/join.hpp>
 
+#include <Shared/measure.h>
+
 namespace QueryRenderer {
 
 using ::Rendering::Renderer;
@@ -565,10 +567,12 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
 
 void QueryRenderer::setQueryExecutionParams(Executor* executor,
                                             QueryExecCB execFunc,
-                                            std::shared_ptr<RenderQueryExecuteTimer>& renderTimer) {
+                                            std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
+                                            const int16_t nodeIdx) {
   _ctx->executor_ = executor;
   _ctx->execFunc_ = execFunc;
   _ctx->renderTimer_ = renderTimer;
+  _ctx->nodeIdx_ = nodeIdx;
 }
 
 void QueryRenderer::unsetQueryExecutionParams() {
@@ -676,15 +680,12 @@ void QueryRenderer::_updatePbo() {
   }
 }
 
-void QueryRenderer::renderPasses(
-    const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
-    QueryRendererContext* ctx,
-    const std::set<GpuId>& usedGpus,
-    bool clearFboEveryPass,
-    std::function<
-        void(::Rendering::GL::GLRenderer*, QueryFramebufferShPtr&, size_t, size_t, bool, bool, int, ScaleShPtr&, int)>
-        perPassGpuCB,
-    std::function<void(const std::set<GpuId>&, size_t, size_t, bool, bool, int, ScaleShPtr&)> passCompleteCB) {
+void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
+                                 QueryRendererContext* ctx,
+                                 const std::set<GpuId>& usedGpus,
+                                 bool clearFboEveryPass,
+                                 PerPassGpuCBFunc perPassGpuCB,
+                                 PassCompleteCBFunc passCompleteCB) {
   ScaleShPtr activeScale, prevScale, currScale;
   int accumulatorCnt = 0;
   int passCnt = 0;
@@ -693,6 +694,7 @@ void QueryRenderer::renderPasses(
   auto height = ctx->getHeight();
   auto doHitTest = ctx->doHitTest();
   auto doDepthTest = ctx->doDepthTest();
+  std::set<GpuId> passGpus;
 
   for (size_t i = 0; i < ctx->_geomConfigs.size(); ++i) {
     currScale = ctx->_geomConfigs[i]->getAccumulatorScale();
@@ -700,8 +702,11 @@ void QueryRenderer::renderPasses(
       if (activeScale != currScale) {
         // finish the accumulation by running the blending pass
         // accumulationPassCompleteCB(scalePtr);
-        passCompleteCB(usedGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+        if (passCompleteCB) {
+          passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+        }
         prevScale = activeScale;
+        passGpus.clear();
 
         if (!clearFboEveryPass && currScale) {
           // means we're doing an egl composite, or in other words
@@ -785,14 +790,19 @@ void QueryRenderer::renderPasses(
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      ctx->_geomConfigs[i]->draw(renderer, gpuId);
+      if (ctx->_geomConfigs[i]->draw(renderer, gpuId)) {
+        passGpus.insert(gpuId);
+      }
 
-      perPassGpuCB(
-          renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt++, activeScale, accumulatorCnt);
+      if (perPassGpuCB) {
+        perPassGpuCB(
+            renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt++, activeScale, accumulatorCnt);
+      }
     }
 
-    if (!activeScale) {
-      passCompleteCB(usedGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    if (!activeScale && passCompleteCB) {
+      passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+      passGpus.clear();
     }
 
     // NOTE: We're not swapping buffers because we're using pbuffers
@@ -810,7 +820,8 @@ void QueryRenderer::renderPasses(
   if (activeScale) {
     // finish the accumulation by running the blending pass
     // accumulationPassCompleteCB(scalePtr)
-    passCompleteCB(usedGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    passGpus.clear();
 
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData->find(gpuId);
@@ -820,94 +831,11 @@ void QueryRenderer::renderPasses(
   }
 }
 
-QueryFramebufferShPtr& QueryRenderer::renderGpu(GpuId gpuId,
-                                                const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
-                                                QueryRendererContext* ctx,
-                                                int r,
-                                                int g,
-                                                int b,
-                                                int a) {
-  // TODO(croot): make thread safe?
-
-  ScaleShPtr activeScale, currScale;
-  auto itr = qrmPerGpuData->find(gpuId);
-
-  CHECK(itr != qrmPerGpuData->end());
-
-  (*itr)->makeActiveOnCurrentThread();
-
-  GLRenderer* renderer = (*itr)->getGLRenderer();
-  CHECK(renderer != nullptr);
-
-  auto& framebufferPtr = (*itr)->getRenderFramebuffer();
-
-  RUNTIME_EX_ASSERT(framebufferPtr != nullptr,
-                    "QueryRenderer " + to_string(ctx->getUserWidgetIds()) +
-                        ": The framebuffer is not initialized for gpu " + std::to_string(gpuId) + ". Cannot render.");
-
-  // need to set the hit test / depth test before the bindToRenderer()
-  // TODO(croot): may want to change this API
-  framebufferPtr->setHitTest(ctx->doHitTest());
-  framebufferPtr->setDepthTest(ctx->doDepthTest());
-  framebufferPtr->bindToRenderer(renderer);
-
-  // TODO(croot): enable a push/pop state stack for the renderer state...
-  renderer->enable(GL_BLEND);
-  renderer->setBlendEquation(GL_FUNC_ADD);
-  renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-  renderer->setViewport(0, 0, ctx->_width, ctx->_height);
-  if (r >= 0 && g >= 0 && b >= 0 && a >= 0) {
-    renderer->setClearColor(r, g, b, a);
-    renderer->clearAll();
-  }
-
-  for (size_t i = 0; i < ctx->_geomConfigs.size(); ++i) {
-    currScale = ctx->_geomConfigs[i]->getAccumulatorScale();
-    if (activeScale != currScale) {
-      if (activeScale) {
-        // finish the accumulation by running the blending pass
-        activeScale->renderAccumulation(renderer, gpuId);
-        activeScale->accumulationPostRender(gpuId);
-      }
-
-      if (currScale) {
-        currScale->accumulationPreRender(gpuId);
-      }
-    }
-    activeScale = currScale;
-
-    // TODO(croot): only draw geom on this gpu if the geom is configured to use
-    // this gpu
-    ctx->_geomConfigs[i]->draw(renderer, gpuId);
-  }
-
-  if (activeScale) {
-    // finish the accumulation by running the blending pass
-    activeScale->renderAccumulation(renderer, gpuId);
-    activeScale->accumulationPostRender(gpuId);
-  }
-
-  // NOTE: We're not swapping buffers because we're using pbuffers
-  // qrmGpuData->windowPtr->swapBuffers();
-
-  // CROOT testing code
-  // int width = ctx->getWidth();
-  // int height = ctx->getHeight();
-  // std::shared_ptr<unsigned char> pixelsPtr;
-  // pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
-
-  // PngData pngData(width, height, pixelsPtr);
-  // pngData.writeToFile("render_" + std::to_string(gpuId) + ".png");
-
-  return framebufferPtr;
-}
-
 void QueryRenderer::render(bool inactivateRendererOnThread) {
   _render(_ctx->getUsedGpus(), inactivateRendererOnThread);
 }
 
-void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRendererOnThread) {
+void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread) {
   try {
     // update everything marked dirty before rendering
     _update();
@@ -924,7 +852,25 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRend
       auto qrmItr = qrmPerGpuDataPtr->find((*usedGpus.begin()));
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
       if (numGpusToRender == 1) {
-        auto usedFramebuffer = renderGpu((*qrmItr)->gpuId, qrmPerGpuDataPtr, _ctx.get(), 0, 0, 0, 0);
+        auto renderer = (*qrmItr)->getGLRenderer();
+        auto usedFramebuffer = (*qrmItr)->getRenderFramebuffer();
+        QueryRenderer::renderPasses(qrmPerGpuDataPtr,
+                                    _ctx.get(),
+                                    {(*qrmItr)->gpuId},
+                                    false,
+                                    nullptr,
+                                    [&renderer](const std::set<GpuId>&,
+                                                const std::set<GpuId>&,
+                                                size_t,
+                                                size_t,
+                                                bool,
+                                                bool,
+                                                int,
+                                                ScaleShPtr& accumulatorScalePtr) {
+                                      if (accumulatorScalePtr) {
+                                        accumulatorScalePtr->renderAccumulation(renderer, renderer->getGpuId());
+                                      }
+                                    });
         auto aaFramebuffer = _runAntialiasingPass(*qrmItr, usedFramebuffer);
 
         if (aaFramebuffer && aaFramebuffer->getNumSamples() > 1) {
@@ -1027,10 +973,160 @@ QueryFramebufferShPtr& QueryRenderer::_runAntialiasingPass(const RootPerGpuDataS
   return outputFbo;
 }
 
-QueryRenderer::RenderedPixels QueryRenderer::_renderAndGetPixels() {
+RawRenderData QueryRenderer::renderRawData() {
+  try {
+    // update everything marked dirty before rendering
+    _update();
+
+    auto usedGpus = _ctx->getUsedGpus();
+    if (_ctx->doHitTest() && ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+      _createPbo(usedGpus);
+    }
+
+    RawRenderData rtn(getWidth(), getHeight());
+
+    int numGpusToRender = usedGpus.size();
+    if (numGpusToRender) {
+      auto qrmGpuCache = _ctx->getRootGpuCache();
+      CHECK(qrmGpuCache);
+      auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
+      auto qrmItr = qrmPerGpuDataPtr->find((*usedGpus.begin()));
+      CHECK(qrmItr != qrmPerGpuDataPtr->end());
+      QueryFramebuffer* usedFramebuffer = nullptr;
+      if (numGpusToRender == 1) {
+        auto renderer = (*qrmItr)->getGLRenderer();
+        usedFramebuffer = (*qrmItr)->getRenderFramebuffer().get();
+        QueryRenderer::renderPasses(
+            qrmPerGpuDataPtr,
+            _ctx.get(),
+            {(*qrmItr)->gpuId},
+            false,
+            nullptr,
+            [&renderer, &rtn, &usedFramebuffer](const std::set<GpuId>& renderUsedGpus,
+                                                const std::set<GpuId>& passUsedGpus,
+                                                size_t width,
+                                                size_t height,
+                                                bool doHitTest,
+                                                bool doDepthTest,
+                                                int passCnt,
+                                                ScaleShPtr& accumulatorScalePtr) {
+              if (passUsedGpus.size()) {
+                usedFramebuffer->bindToRenderer(renderer);
+                CHECK(passUsedGpus.size() == 1);
+                if (accumulatorScalePtr) {
+                  auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
+                  for (int i = 0; i < static_cast<int>(textures.size()); ++i) {
+                    auto txWidth = textures[i]->getWidth();
+                    auto txHeight = textures[i]->getHeight();
+                    CHECK(txWidth == width && txHeight == height);
+                    std::shared_ptr<uint32_t> accumData(new uint32_t[width * height],
+                                                        std::default_delete<uint32_t[]>());
+                    textures[i]->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, accumData.get());
+                  }
+                } else {
+                  auto pixels = usedFramebuffer->readColorBuffer(0, 0, width, height);
+                  std::shared_ptr<uint32_t> rowIdA, rowIdB;
+                  std::shared_ptr<int32_t> tableId;
+                  if (doHitTest) {
+                    rowIdA = usedFramebuffer->readRowIdBuffer(true, 0, 0, width, height);
+                    rowIdB = usedFramebuffer->readRowIdBuffer(false, 0, 0, width, height);
+                    tableId = usedFramebuffer->readTableIdBuffer(0, 0, width, height);
+                  }
+                  rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
+                }
+                renderer->setClearColor(0, 0, 0, 0);
+                renderer->clearAll();
+              } else {
+                rtn.addEmptyRenderPass(passCnt, width, height);
+              }
+            });
+      } else {
+        auto compId = (*qrmItr)->getCompositorGpuId();
+        if (compId != (*qrmItr)->gpuId) {
+          qrmItr = qrmPerGpuDataPtr->find(compId);
+          CHECK(qrmItr != qrmPerGpuDataPtr->end());
+        }
+
+        auto& compositorPtr = (*qrmItr)->getCompositor();
+        CHECK(compositorPtr);
+
+        auto usedFramebuffer =
+            compositorPtr
+                ->render(this,
+                         usedGpus,
+                         nullptr,
+                         [&rtn, &compositorPtr](const std::set<GpuId>& renderUsedGpus,
+                                                const std::set<GpuId>& passUsedGpus,
+                                                size_t width,
+                                                size_t height,
+                                                bool doHitTest,
+                                                bool doDepthTest,
+                                                int passCnt,
+                                                ScaleShPtr& accumulatorScalePtr) {
+                           if (passUsedGpus.size()) {
+                             auto renderer = compositorPtr->getGLRenderer();
+                             renderer->makeActiveOnCurrentThread();
+                             auto& queryFramebuffer = compositorPtr->getFramebuffer();
+                             queryFramebuffer->bindToRenderer(renderer);
+
+                             if (accumulatorScalePtr) {
+                               // copy accumulation buffers
+                               THROW_RUNTIME_EX("Distributed accumulation rendering is not yet supported");
+                             } else {
+                               auto pixels = compositorPtr->readColorBuffer(0, 0, width, height);
+                               std::shared_ptr<uint32_t> rowIdA, rowIdB;
+                               std::shared_ptr<int32_t> tableId;
+                               if (doHitTest) {
+                                 rowIdA = compositorPtr->readRowIdBuffer(true, 0, 0, width, height);
+                                 rowIdB = compositorPtr->readRowIdBuffer(false, 0, 0, width, height);
+                                 tableId = compositorPtr->readTableIdBuffer(0, 0, width, height);
+                               }
+                               rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
+                             }
+                             renderer->setClearColor(0, 0, 0, 0);
+                             renderer->clearAll();
+                           }
+                         })
+                .get();
+
+        CHECK(usedFramebuffer->getNumSamples() == 1);
+      }
+
+      if (usedFramebuffer && _ctx->doHitTest()) {
+        CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 && usedFramebuffer->getGLRenderer()->getGpuId() == _pboGpu);
+        auto renderer = usedFramebuffer->getRenderer();
+        renderer->makeActiveOnCurrentThread();
+
+        usedFramebuffer->copyRowIdBufferToPbo(_pbo1A, true);
+        if (_id1BPixels && _pbo1B) {
+          usedFramebuffer->copyRowIdBufferToPbo(_pbo1B, false);
+        }
+        usedFramebuffer->copyTableIdBufferToPbo(_pbo2);
+      }
+
+      _idPixelsDirty = true;
+    }
+    return rtn;
+  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+    _clearAll();
+    throw e;
+  } catch (const ::Rendering::RenderError& e) {
+    _clearAll(true);
+    throw e;
+  } catch (const std::exception& e) {
+    _clearAll(true);
+    throw std::runtime_error(e.what());
+  }
+}
+
+PngData QueryRenderer::renderToPng(int compressionLevel) {
+  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
+                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + ": Invalid compression level " +
+                        std::to_string(compressionLevel) + ". It must be a " +
+                        "value between 0 (no zlib compression) to 9 (most zlib compression), or -1 (use default).");
+
   auto usedGpus = _ctx->getUsedGpus();
   _render(usedGpus, false);
-  bool empty = false;
 
   try {
     int width = getWidth();
@@ -1082,24 +1178,21 @@ QueryRenderer::RenderedPixels QueryRenderer::_renderAndGetPixels() {
 
         renderer->makeInactive();
       }
-    } else {
-      empty = true;
-      if (width > 0 && height > 0) {
-        pixelsPtr.reset(new unsigned char[width * height * 4], std::default_delete<unsigned char[]>());
-        std::memset(pixelsPtr.get(), 0, width * height * 4 * sizeof(unsigned char));
+    } else if (width > 0 && height > 0) {
+      pixelsPtr.reset(new unsigned char[width * height * 4], std::default_delete<unsigned char[]>());
+      std::memset(pixelsPtr.get(), 0, width * height * 4 * sizeof(unsigned char));
 
-        if (_ctx->doHitTest()) {
-          // clear out the id buffer
-          _id1APixels->resetToDefault();
-          if (_id1BPixels) {
-            _id1BPixels->resetToDefault();
-          }
-          _id2Pixels->resetToDefault();
+      if (_ctx->doHitTest()) {
+        // clear out the id buffer
+        _id1APixels->resetToDefault();
+        if (_id1BPixels) {
+          _id1BPixels->resetToDefault();
         }
+        _id2Pixels->resetToDefault();
       }
     }
 
-    return RenderedPixels(pixelsPtr, empty);
+    return PngData(width, height, pixelsPtr, compressionLevel);
   } catch (const ::Rendering::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
@@ -1112,46 +1205,7 @@ QueryRenderer::RenderedPixels QueryRenderer::_renderAndGetPixels() {
   }
 }
 
-RawPixelData QueryRenderer::renderRawData() {
-  auto renderedPixels = _renderAndGetPixels();
-  // make sure our cached ids are updated post-render
-  _updateIdBuffers();
-  if (renderedPixels.pixels && !renderedPixels.isEmptyRender) {
-    return RawPixelData(getWidth(),
-                        getHeight(),
-                        4,
-                        renderedPixels.pixels,
-                        (_id1APixels ? _id1APixels->getDataShPtr() : nullptr),
-                        (_id1BPixels ? _id1BPixels->getDataShPtr() : nullptr),
-                        (_id2Pixels ? _id2Pixels->getDataShPtr() : nullptr));
-  } else {
-    return RawPixelData(getWidth(), getHeight());
-  }
-}
-
-PngData QueryRenderer::renderToPng(int compressionLevel) {
-  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + ": Invalid compression level " +
-                        std::to_string(compressionLevel) + ". It must be a " +
-                        "value between 0 (no zlib compression) to 9 (most zlib compression), or -1 (use default).");
-
-  auto renderedPixels = _renderAndGetPixels();
-
-  try {
-    return PngData(getWidth(), getHeight(), renderedPixels.pixels, compressionLevel);
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
-    _clearAll();
-    throw e;
-  } catch (const ::Rendering::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
-  }
-}
-
-PngData QueryRenderer::compositeRenderBuffersToPng(const std::vector<RawPixelData>& buffers, int compressionLevel) {
+PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers, int compressionLevel) {
   RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
                     "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + ": Invalid compression level " +
                         std::to_string(compressionLevel) + ". It must be a " +
@@ -1200,9 +1254,10 @@ PngData QueryRenderer::compositeRenderBuffersToPng(const std::vector<RawPixelDat
           fbo->copyTableIdBufferToPbo(_pbo2);
         }
 
+        auto aaFramebuffer = _runAntialiasingPass(*qrmItr, fbo);
+
         // now read the color buffer from the render to png encode
-        fbo->bindToRenderer(distCompositorPtr->getGLRenderer(), FboBind::READ);
-        pixelsPtr = fbo->readColorBuffer(0, 0, width, height);
+        pixelsPtr = aaFramebuffer->readColorBuffer(0, 0, width, height);
 
         // mark the host row id/table id caches as dirty.
         _idPixelsDirty = true;
@@ -1389,9 +1444,10 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
       }
     }
 
-    auto rtnTableId = static_cast<TableId>((std::abs(tableId) >> 5) * (std::signbit(tableId) ? -1 : 1));
-    auto dataId = static_cast<uint8_t>(std::abs(tableId) & 31);
-    return HitInfo(rtnTableId, id, dataId);
+    auto rtnTableId = static_cast<TableId>((std::abs(tableId) >> 17) * (std::signbit(tableId) ? -1 : 1));
+    auto dataId = static_cast<uint8_t>((std::abs(tableId) >> 12) & 31);
+    auto nodeIdx = static_cast<int16_t>(std::abs(tableId) & 4095);
+    return HitInfo(rtnTableId, id, dataId, nodeIdx);
   } catch (const ::Rendering::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;

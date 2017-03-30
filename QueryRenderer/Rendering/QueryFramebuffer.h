@@ -56,17 +56,12 @@ class QueryFramebuffer {
       ::Rendering::GL::Resources::FboBind bindType = ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
-  void readIdBuffer(size_t startx,
-                    size_t starty,
-                    int width,
-                    int height,
-                    unsigned int* idBuffer,
-                    const FboColorBuffer idBufferType = FboColorBuffer::ID1A_BUFFER);
-  std::shared_ptr<unsigned int> readIdBuffer(size_t startx = 0,
-                                             size_t starty = 0,
-                                             int width = -1,
-                                             int height = -1,
-                                             const FboColorBuffer idBufferType = FboColorBuffer::ID1A_BUFFER);
+  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
+                                                size_t startx = 0,
+                                                size_t starty = 0,
+                                                int width = -1,
+                                                int height = -1);
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
 
   void blitToFramebuffer(QueryFramebuffer& dstFboPtr, size_t startx, size_t starty, size_t width, size_t height);
 

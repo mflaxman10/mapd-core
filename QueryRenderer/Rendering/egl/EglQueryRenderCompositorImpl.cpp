@@ -875,7 +875,8 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 #endif
 }
 
-void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpus,
+void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderUsedGpus,
+                                                  const std::set<GpuId>& passUsedGpus,
                                                   size_t width,
                                                   size_t height,
                                                   bool doHitTest,
@@ -932,7 +933,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
   _rendererPtr->setMinSampleShading(1.0);
 
   _shader->setSamplerAttribute("rgbaArraySampler", _rgbaTextureArray);
-  _shader->setUniformAttribute("rgbaArraySize", usedGpus.size());
+  _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
 
   if (doHitTest) {
     CHECK(_id1ATextureArray->getDepth() == _id2TextureArray->getDepth());
@@ -942,8 +943,8 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
       _shader->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
     }
     _shader->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
-    _shader->setUniformAttribute("idArraySize", usedGpus.size());
-    _shader->setUniformAttribute("idBArraySize", (_id1BTextureArray ? usedGpus.size() : 0));
+    _shader->setUniformAttribute("idArraySize", renderUsedGpus.size());
+    _shader->setUniformAttribute("idBArraySize", (_id1BTextureArray ? renderUsedGpus.size() : 0));
   } else {
     _shader->setUniformAttribute("idArraySize", 0);
   }
@@ -958,7 +959,10 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
 #endif
 }
 
-void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) {
+void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
+                                          const std::set<GpuId>& usedGpus,
+                                          PerPassGpuCBFunc perPassGpuOverrideCB,
+                                          PassCompleteCBFunc passCompleteOverrideCB) {
 #ifdef HAVE_CUDA
   QueryRendererContext* ctx = queryRenderer->getContext();
   auto qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
@@ -1077,30 +1081,32 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer, const st
   //   CHECK(_rbos.size() == _)
   // }
 
-  QueryRenderer::renderPasses(qrmPerGpuDataPtr,
-                              ctx,
-                              usedGpus,
-                              true,
-                              std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
-                                        this,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7,
-                                        std::placeholders::_8,
-                                        std::placeholders::_9),
-                              std::bind(&EglQueryRenderCompositorImpl::_compositePass,
-                                        this,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7));
+  QueryRenderer::renderPasses(
+      qrmPerGpuDataPtr,
+      ctx,
+      usedGpus,
+      true,
+      (perPassGpuOverrideCB ? perPassGpuOverrideCB : std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
+                                                               this,
+                                                               std::placeholders::_1,
+                                                               std::placeholders::_2,
+                                                               std::placeholders::_3,
+                                                               std::placeholders::_4,
+                                                               std::placeholders::_5,
+                                                               std::placeholders::_6,
+                                                               std::placeholders::_7,
+                                                               std::placeholders::_8,
+                                                               std::placeholders::_9)),
+      (passCompleteOverrideCB ? passCompleteOverrideCB : std::bind(&EglQueryRenderCompositorImpl::_compositePass,
+                                                                   this,
+                                                                   std::placeholders::_1,
+                                                                   std::placeholders::_2,
+                                                                   std::placeholders::_3,
+                                                                   std::placeholders::_4,
+                                                                   std::placeholders::_5,
+                                                                   std::placeholders::_6,
+                                                                   std::placeholders::_7,
+                                                                   std::placeholders::_8)));
 #endif
 }
 

@@ -174,6 +174,7 @@ void HAHandler::insert_data(const TSessionId& session, const TInsertData& insert
 void HAHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                        const TSessionId& session,
                                        const int64_t widget_id,
+                                       const int16_t node_idx,
                                        const std::string& vega_json) {}
 
 void HAHandler::checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id){};

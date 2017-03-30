@@ -67,7 +67,10 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   void unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex, size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
-  void render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) final;
+  void render(QueryRenderer* queryRenderer,
+              const std::set<GpuId>& usedGpus,
+              PerPassGpuCBFunc perPassGpuOverrideCB,
+              PassCompleteCBFunc passCompleteOverrideCB) final;
 
  private:
   static const int maxAccumColors;
@@ -96,7 +99,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                          ScaleShPtr& accumulatorScalePtr,
                          int accumulatorCnt);
 
-  void _compositePass(const std::set<GpuId>& usedGpus,
+  void _compositePass(const std::set<GpuId>& renderUsedGpus,
+                      const std::set<GpuId>& passUsedGpus,
                       size_t width,
                       size_t height,
                       bool doHitTest,

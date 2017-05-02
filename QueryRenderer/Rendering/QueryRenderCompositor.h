@@ -63,7 +63,7 @@ class QueryRenderCompositorImpl {
     return _framebufferPtr->getGLRenderer();
   }
 
-  QueryFramebufferUqPtr& getFramebuffer() { return _framebufferPtr; }
+  QueryFramebufferShPtr& getFramebuffer() { return _framebufferPtr; }
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
                                                  size_t starty = 0,
@@ -140,7 +140,7 @@ class QueryRenderCompositorImpl {
     _framebufferPtr.reset(new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, numSamples));
   }
   QueryRenderManager* _renderManager;
-  QueryFramebufferUqPtr _framebufferPtr;
+  QueryFramebufferShPtr _framebufferPtr;
 
   virtual void _resizeImpl(size_t width, size_t height) = 0;
 
@@ -163,7 +163,7 @@ class QueryRenderCompositor {
 
   void resize(size_t width, size_t height);
 
-  QueryFramebufferUqPtr& render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus);
+  QueryFramebufferShPtr& render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus);
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
 

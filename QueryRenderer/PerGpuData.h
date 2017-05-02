@@ -36,6 +36,8 @@ struct RootPerGpuData {
   QueryRenderSMAAPassShPtr smaaPassPtr;
   DistributedRenderBufferCompositorShPtr distCompPtr;
 
+  QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;
+
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
 
@@ -66,6 +68,7 @@ struct RootPerGpuData {
   QueryAccumTxPoolUqPtr& getAccumTxPool();
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
+  QueryRenderUnpremultiplyPassShPtr getUnpremultPassPtr() const { return unpremultPassPtr; }
 
  private:
   DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr(const bool supportsInt64);

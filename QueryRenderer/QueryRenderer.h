@@ -138,7 +138,8 @@ class QueryRenderer {
   bool _updateIdBuffers();
   std::tuple<std::shared_ptr<Array2dui>, std::shared_ptr<Array2dui>, std::shared_ptr<Array2di>> _getIdBuffers();
 
-  QueryFramebufferShPtr& _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData, QueryFramebuffer* rndrFbo);
+  QueryFramebufferShPtr& _runUnpremultPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
+  QueryFramebufferShPtr& _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;

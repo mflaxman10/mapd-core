@@ -33,6 +33,8 @@ const std::string PolyTemplate_Frag::source =
     "void main() {\n"
     "    // TODO(croot): do some kind of temporary anti-aliasing?\n"
     "    color = fColor;\n"
+    "    // make sure the color is premultipled\n"
+    "    color.rgb *= color.a;\n"
     "#if inTidEnum == UNSIGNED_INT64_NV\n"
     "    uvec2 vals = unpackUint2x32(fPrimitiveId);\n"
     "    idA = vals[0];\n"

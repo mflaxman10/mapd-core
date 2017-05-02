@@ -29,6 +29,7 @@ const std::string DistributedCompositor_frag::source =
     "    if (srcColor.a == 0.0) {\n"
     "        discard;\n"
     "    }\n"
+    "    // NOTE: the color from the rgbaSampler should be premultiplied\n"
     "    color = srcColor;\n"
     "    idA = texelFetch(id1ASampler, ivec2(gl_FragCoord.xy), 0).r;\n"
     "    if (useIdBSampler) {\n"

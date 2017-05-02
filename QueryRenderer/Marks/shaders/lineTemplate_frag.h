@@ -236,6 +236,8 @@ const std::string LineTemplate_Frag::source =
     "#elif useUniformBuffer == 1\n"
     "  finalColor = transformColorToRGB(getstrokeColor(lineData.<strokeColor>));\n"
     "#endif\n"
+    "  // make sure the output color is premultiplied\n"
+    "  finalColor.rgb *= finalColor.a;\n"
     "  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 5) | (uDataId + 1));\n"
     "\n"
     "}\n";

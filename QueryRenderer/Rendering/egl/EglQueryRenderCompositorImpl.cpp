@@ -899,8 +899,8 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
     _rendererPtr->enable(GL_BLEND);
-    _rendererPtr->setBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-    _rendererPtr->setBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    _rendererPtr->setBlendEquation(GL_FUNC_ADD);
+    _rendererPtr->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     accumulatorScalePtr->renderAccumulation(
         _rendererPtr.get(), _rendererPtr->getGpuId(), _accumulationTextureArray.get());

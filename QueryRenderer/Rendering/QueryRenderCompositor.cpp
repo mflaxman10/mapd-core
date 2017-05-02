@@ -89,7 +89,7 @@ void QueryRenderCompositor::resize(size_t width, size_t height) {
   _implPtr->resize(width, height);
 }
 
-QueryFramebufferUqPtr& QueryRenderCompositor::render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) {
+QueryFramebufferShPtr& QueryRenderCompositor::render(QueryRenderer* queryRenderer, const std::set<GpuId>& usedGpus) {
   CHECK(_implPtr);
   _implPtr->render(queryRenderer, usedGpus);
   return _implPtr->getFramebuffer();

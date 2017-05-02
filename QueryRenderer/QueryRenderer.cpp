@@ -8,6 +8,7 @@
 #include "Scales/Utils.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
+#include "Rendering/QueryRenderUnpremultiplyPass.h"
 #include "Rendering/QueryRenderSMAAPass.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include <Rendering/Window.h>
@@ -160,8 +161,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
-                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) + ", error: " +
+                                           rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
@@ -769,8 +770,8 @@ void QueryRenderer::renderPasses(
 
         // TODO(croot): enable a push/pop state stack for the renderer state...
         renderer->enable(GL_BLEND);
-        renderer->setBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-        renderer->setBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        renderer->setBlendEquation(GL_FUNC_ADD);
+        renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
         renderer->setViewport(0, 0, ctx->_width, ctx->_height);
         renderer->setClearColor(0, 0, 0, 0);
@@ -852,8 +853,8 @@ QueryFramebufferShPtr& QueryRenderer::renderGpu(GpuId gpuId,
 
   // TODO(croot): enable a push/pop state stack for the renderer state...
   renderer->enable(GL_BLEND);
-  renderer->setBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-  renderer->setBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  renderer->setBlendEquation(GL_FUNC_ADD);
+  renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
   renderer->setViewport(0, 0, ctx->_width, ctx->_height);
   if (r >= 0 && g >= 0 && b >= 0 && a >= 0) {
@@ -923,15 +924,15 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRend
       auto qrmItr = qrmPerGpuDataPtr->find((*usedGpus.begin()));
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
       if (numGpusToRender == 1) {
-        auto usedFramebuffer = renderGpu((*qrmItr)->gpuId, qrmPerGpuDataPtr, _ctx.get(), 0, 0, 0, 0).get();
+        auto usedFramebuffer = renderGpu((*qrmItr)->gpuId, qrmPerGpuDataPtr, _ctx.get(), 0, 0, 0, 0);
         auto aaFramebuffer = _runAntialiasingPass(*qrmItr, usedFramebuffer);
 
-        if (aaFramebuffer->getNumSamples() > 1) {
+        if (aaFramebuffer && aaFramebuffer->getNumSamples() > 1) {
           // need to blit the multisampled fbo into a non-sampled fbo
           auto& blitFramebuffer = (*qrmItr)->getAntiAliasingFramebuffer();
           CHECK(blitFramebuffer && blitFramebuffer->getGLRenderer() == usedFramebuffer->getGLRenderer());
           usedFramebuffer->blitToFramebuffer(*blitFramebuffer, 0, 0, _ctx->getWidth(), _ctx->getHeight());
-          usedFramebuffer = blitFramebuffer.get();
+          usedFramebuffer = blitFramebuffer;
         }
 
         if (_ctx->doHitTest()) {
@@ -953,7 +954,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRend
         auto& compositorPtr = (*qrmItr)->getCompositor();
         CHECK(compositorPtr);
 
-        auto usedFramebuffer = compositorPtr->render(this, usedGpus).get();
+        auto usedFramebuffer = compositorPtr->render(this, usedGpus);
 
         if (usedFramebuffer->getNumSamples() > 1) {
           // need to blit the multisampled fbo into a non-sampled fbo
@@ -962,7 +963,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRend
           auto renderer = usedFramebuffer->getRenderer();
           renderer->makeActiveOnCurrentThread();
           usedFramebuffer->blitToFramebuffer(*blitFramebuffer, 0, 0, _ctx->getWidth(), _ctx->getHeight());
-          usedFramebuffer = blitFramebuffer.get();
+          usedFramebuffer = blitFramebuffer;
         }
 
         auto aaFramebuffer = _runAntialiasingPass(*qrmItr, usedFramebuffer);
@@ -1002,8 +1003,18 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, bool inactivateRend
   }
 }
 
+QueryFramebufferShPtr& QueryRenderer::_runUnpremultPass(const RootPerGpuDataShPtr& gpuData,
+                                                        QueryFramebufferShPtr& rndrFbo) {
+  auto unpremultPassPtr = gpuData->getUnpremultPassPtr();
+  auto renderer = rndrFbo->getGLRenderer();
+  CHECK(unpremultPassPtr && renderer->getGpuId() == gpuData->gpuId);
+  unpremultPassPtr->runPass(_ctx->_width, _ctx->_height, renderer, rndrFbo);
+
+  return rndrFbo;
+}
+
 QueryFramebufferShPtr& QueryRenderer::_runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
-                                                           QueryFramebuffer* rndrFbo) {
+                                                           QueryFramebufferShPtr& rndrFbo) {
   auto aaPassPtr = gpuData->getSMAAPassPtr();
   auto renderer = rndrFbo->getGLRenderer();
   auto& outputFbo = gpuData->getAntiAliasingFramebuffer();
@@ -1151,8 +1162,8 @@ PngData QueryRenderer::compositeRenderBuffersToPng(const std::vector<RawPixelDat
     _update();
 
     std::shared_ptr<unsigned char> pixelsPtr = nullptr;
-    auto gpuCache = _ctx->getRootGpuCache();
-    auto distCompositorPtr = gpuCache->getDistributedCompositorPtr();
+    auto qrmGpuCache = _ctx->getRootGpuCache();
+    auto distCompositorPtr = qrmGpuCache->getDistributedCompositorPtr();
     auto renderer = distCompositorPtr->getGLRenderer();
     CHECK(renderer);
 
@@ -1169,10 +1180,15 @@ PngData QueryRenderer::compositeRenderBuffersToPng(const std::vector<RawPixelDat
 
     if (width > 0 && height > 0) {
       if (buffers.size()) {
+        auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
+        auto qrmItr = qrmPerGpuDataPtr->find(renderer->getGpuId());
+        CHECK(qrmItr != qrmPerGpuDataPtr->end());
+
         renderer->makeActiveOnCurrentThread();
         distCompositorPtr->render(buffers);
 
         auto fbo = distCompositorPtr->getFramebufferPtr();
+
         CHECK(fbo);
         if (_ctx->doHitTest()) {
           // copy row/table id data over to the pbos for lazy device->host transfer

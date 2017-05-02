@@ -125,8 +125,8 @@ void DistributedRenderBufferCompositor::render(const std::vector<RawPixelData>& 
         _framebufferPtr->setDepthTest(doDepthTest);
         _framebufferPtr->bindToRenderer(renderer);
         renderer->enable(GL_BLEND);
-        renderer->setBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-        renderer->setBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        renderer->setBlendEquation(GL_FUNC_ADD);
+        renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         renderer->setViewport(0, 0, width, height);
         renderer->setClearColor(0, 0, 0, 0);
         renderer->clearAll();

@@ -32,6 +32,9 @@ typedef std::shared_ptr<QueryRenderCompositor> QueryRenderCompositorShPtr;
 class QueryRenderSMAAPass;
 typedef std::shared_ptr<QueryRenderSMAAPass> QueryRenderSMAAPassShPtr;
 
+class QueryRenderUnpremultiplyPass;
+typedef std::shared_ptr<QueryRenderUnpremultiplyPass> QueryRenderUnpremultiplyPassShPtr;
+
 class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor> DistributedRenderBufferCompositorShPtr;
 

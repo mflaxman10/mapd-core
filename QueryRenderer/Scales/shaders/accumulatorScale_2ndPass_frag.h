@@ -201,6 +201,8 @@ const std::string AccumulatorScale_2ndPass_frag::source =
     "\n"
     "void main() {\n"
     "    color = getAccumulatedColor();\n"
+    "    // make sure output color is premultiplied\n"
+    "    color.rgb *= color.a;\n"
     //"    id = texelFetch(idSampler, ivec2(gl_FragCoord.xy), 0).r;\n"
     "}\n";
 

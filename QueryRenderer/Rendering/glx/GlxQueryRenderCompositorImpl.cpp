@@ -539,8 +539,8 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& usedGpu
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
     _renderer->enable(GL_BLEND);
-    _renderer->setBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-    _renderer->setBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    _renderer->setBlendEquation(GL_FUNC_ADD);
+    _renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray.get());
 

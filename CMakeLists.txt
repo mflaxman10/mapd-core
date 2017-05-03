@@ -242,6 +242,9 @@ if(ENABLE_RENDERING)
   set(MAPD_RENDERING_LIBRARIES QueryRenderer Rendering)
 
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
+  if(${RENDERER_CONTEXT_TYPE} STREQUAL "GLX")
+    set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-glx")
+  endif()
 endif()
 
 set(TIME_LIMITED_NUMBER_OF_DAYS "30" CACHE STRING "Number of days this build is valid for if build is time limited")

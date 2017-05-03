@@ -47,7 +47,7 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
   # endif()
 
   if(UNIX)
-    set(RENDERER_CONTEXT_TYPE "GLX" CACHE STRING "Renderer context type")
+    set(RENDERER_CONTEXT_TYPE "EGL" CACHE STRING "Renderer context type")
     set_property(CACHE RENDERER_CONTEXT_TYPE PROPERTY STRINGS "GLX" "EGL")
 
     message(STATUS "Render context type: " ${RENDERER_CONTEXT_TYPE})

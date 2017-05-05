@@ -1,8 +1,4 @@
 /*
- * cool mapd license
- */
-
-/*
  * File:   HAHandler.h
  * Author: michael
  *

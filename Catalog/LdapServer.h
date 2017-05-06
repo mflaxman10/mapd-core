@@ -10,7 +10,9 @@
 
 #include <string>
 #include <glog/logging.h>
+#ifdef MAPD_EDITION_EE
 #include <ldap.h>
+#endif  // MAPD_EDITION_EE
 
 /*
  * @type LdapMetadata

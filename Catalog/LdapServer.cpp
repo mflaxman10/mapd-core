@@ -18,7 +18,7 @@ LdapServer::LdapServer() {
   ldapInUse = false;
 }
 
-LdapServer::LdapServer(const LdapMetadata& ldapMetadata) {
+LdapServer::LdapServer(const LdapMetadata& ldapMetadata) : ldapInUse(false) {
 #ifdef MAPD_EDITION_EE
   if (ldapMetadata.uri.empty()) {
     ldapInUse = false;

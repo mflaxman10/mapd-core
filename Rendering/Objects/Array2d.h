@@ -346,9 +346,13 @@ class Array2d {
         data.reset(new T[numElems], std::default_delete<T[]>());
         auto rawDataPtr = data.get();
         rows.resize(newHeight);
-        std::memset(rawDataPtr, defaultVal, newWidth * newHeight);
 
-        for (size_t i = 0; i < newHeight; ++i) {
+        size_t i = 0;
+        for (; i < numElems; ++i) {
+          rawDataPtr[i] = defaultVal;
+        }
+
+        for (i = 0; i < newHeight; ++i) {
           // TODO(croot): expose a simple Row class that will handle the [] operators,
           // and thus handle any out-of-bounds indices
           rows[i] = &rawDataPtr[i * newWidth];

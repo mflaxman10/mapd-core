@@ -484,20 +484,20 @@ GLRenderbufferShPtr EglQueryRenderCompositorImpl::createFboRenderbuffer(::Render
 void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t height, size_t depth) {
 #ifdef HAVE_CUDA
   GLResourceManagerShPtr rsrcMgr = nullptr;
-  GLRenderer* currRenderer;
+  GLRenderer* currRenderer = nullptr;
   bool resetRenderer = false;
 
   auto gpuId = _rendererPtr->getGpuId();
   auto gpuIdx = gpuId - _startGpuId;
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
 
-  currRenderer = GLRenderer::getCurrentThreadRenderer();
-  if ((resetRenderer = (currRenderer != _rendererPtr.get()))) {
-    _rendererPtr->makeActiveOnCurrentThread();
-  }
-  CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
-
   if (!_accumulationCpTextureArray) {
+    currRenderer = GLRenderer::getCurrentThreadRenderer();
+    if ((resetRenderer = (currRenderer != _rendererPtr.get()))) {
+      _rendererPtr->makeActiveOnCurrentThread();
+    }
+    CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+
     CHECK(!_accumulationTextureArray && !_accumulatorShader && !_clearPboPtr);
 
     rsrcMgr = _rendererPtr->getResourceManager();
@@ -513,6 +513,12 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
     _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
+    currRenderer = GLRenderer::getCurrentThreadRenderer();
+    if ((resetRenderer = (currRenderer != _rendererPtr.get()))) {
+      _rendererPtr->makeActiveOnCurrentThread();
+    }
+    CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+
     destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
     _accumulationCpTextureArray->resize(depth);
     _accumulationCpRsrc = initCudaGraphicsResource(gpuId,
@@ -699,12 +705,11 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     renderer->makeActiveOnCurrentThread();
     auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
-    CHECK(textures.size() <= _accumulationCpTextureArray->getDepth());
-
-    CHECK(textures.size() <= rsrcItr->second.accumTextures.size());
+    CHECK(textures.size() <= _accumulationCpTextureArray->getDepth() &&
+          textures.size() <= rsrcItr->second.accumTextures.size());
 
     localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
-    for (int i = 0; i < static_cast<int>(textures.size()); ++i) {
+    for (size_t i = 0; i < textures.size(); ++i) {
       auto txWidth = textures[i]->getWidth();
       auto txHeight = textures[i]->getHeight();
       CHECK(txWidth <= _accumulationCpTextureArray->getWidth() &&

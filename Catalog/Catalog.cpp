@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file		Catalog.cpp
  * @author	Todd Mostak <todd@map-d.com>, Wei Hong <wei@map-d.com>
@@ -170,9 +186,13 @@ void SysCatalog::dropDatabase(const int32_t dbid, const std::string& name) {
 
 bool SysCatalog::checkPasswordForUser(const std::string& passwd, UserMetadata& user) {
   std::lock_guard<std::mutex> lock(cat_mutex_);
+#ifdef MAPD_EDITION_EE
   if (ldap_server_->inUse()) {
     return ldap_server_->authenticate_user(user.userName, passwd);
   } else {
+#else
+  {
+#endif  // MAPD_EDITION_EE
     if (user.passwd != passwd) {
       return false;
     }

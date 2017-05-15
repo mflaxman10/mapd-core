@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file    ResultSet.h
  * @author  Alex Suhan <alex@mapd.com>
@@ -13,6 +29,15 @@
 #include "ResultSetBufferAccessors.h"
 #include "TargetValue.h"
 #include "../Chunk/Chunk.h"
+
+#ifdef ENABLE_ARROW_CONVERTER
+#include "arrow/table.h"
+// Arrow defines macro UNUSED conflict w/ that in jni_md.h
+#ifdef UNUSED
+#undef UNUSED
+#endif
+#include "arrow/type.h"
+#endif
 
 #include <atomic>
 #include <list>
@@ -259,6 +284,13 @@ class ResultSet {
 
   static std::unique_ptr<ResultSet> unserialize(const std::string&, const Executor*);
 
+#ifdef ENABLE_ARROW_CONVERTER
+  std::tuple<std::shared_ptr<arrow::Buffer>, std::vector<char>, int64_t> getArrowDeviceCopy(
+      Data_Namespace::DataMgr* data_mgr,
+      const size_t device_id,
+      const std::vector<std::string>& col_names) const;
+#endif
+
  private:
   std::vector<TargetValue> getNextRowImpl(const bool translate_strings, const bool decimal_to_double) const;
 
@@ -361,6 +393,12 @@ class ResultSet {
   Data_Namespace::DataMgr* getDataManager() const;
 
   int getGpuCount() const;
+
+#ifdef ENABLE_ARROW_CONVERTER
+  arrow::RecordBatch convertToArrow(const std::vector<std::string>& col_names) const;
+  std::pair<std::vector<std::shared_ptr<arrow::Array>>, size_t> getArrowColumns(
+      const std::vector<std::shared_ptr<arrow::Field>>& fields) const;
+#endif
 
   std::string serializeProjection() const;
 

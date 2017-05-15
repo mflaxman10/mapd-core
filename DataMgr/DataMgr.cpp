@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file    DataMgr.cpp
  * @author Todd Mostak <todd@mapd.com>
@@ -34,7 +50,6 @@ DataMgr::DataMgr(const string& dataDir,
                  const string& dbConvertDir,
                  const int startGpu,
                  const size_t reservedGpuMem,
-                 const int start_epoch,
                  const size_t numReaderThreads)
     : dataDir_(dataDir), dbConvertDir_(dbConvertDir) {
   if (useGpus) {
@@ -51,7 +66,7 @@ DataMgr::DataMgr(const string& dataDir,
     cudaMgr_ = 0;
   }
 
-  populateMgrs(cpuBufferSize, numReaderThreads, start_epoch);
+  populateMgrs(cpuBufferSize, numReaderThreads);
   createTopLevelMetadata();
 
   if (dbConvertDir_.size() > 0) {  // i.e. "--db_convert" option was used
@@ -92,11 +107,9 @@ size_t DataMgr::getTotalSystemMemory() {
 #endif
 }
 
-void DataMgr::populateMgrs(const size_t userSpecifiedCpuBufferSize,
-                           const size_t userSpecifiedNumReaderThreads,
-                           const int start_epoch) {
+void DataMgr::populateMgrs(const size_t userSpecifiedCpuBufferSize, const size_t userSpecifiedNumReaderThreads) {
   bufferMgrs_.resize(2);
-  bufferMgrs_[0].push_back(new GlobalFileMgr(0, dataDir_, userSpecifiedNumReaderThreads, start_epoch));
+  bufferMgrs_[0].push_back(new GlobalFileMgr(0, dataDir_, userSpecifiedNumReaderThreads));
   levelSizes_.push_back(1);
   size_t cpuBufferSize = userSpecifiedCpuBufferSize;
   if (cpuBufferSize == 0)                          // if size is not specified
@@ -330,4 +343,9 @@ void DataMgr::checkpoint() {
 void DataMgr::removeTableRelatedDS(const int db_id, const int tb_id) {
   dynamic_cast<GlobalFileMgr*>(bufferMgrs_[0][0])->removeTableRelatedDS(db_id, tb_id);
 }
+
+void DataMgr::updateTableEpoch(const int db_id, const int tb_id, const int start_epoch) {
+  dynamic_cast<GlobalFileMgr*>(bufferMgrs_[0][0])->updateTableEpoch(db_id, tb_id, start_epoch);
+}
+
 }  // Data_Namespace

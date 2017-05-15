@@ -1,8 +1,4 @@
 /*
- *  Some cool MapD License
- */
-
-/*
  * File:   LdapServer.cpp
  * Author: michael
  *
@@ -12,11 +8,14 @@
 #include "LdapServer.h"
 
 LdapServer::LdapServer() {
+#ifdef MAPD_EDITION_EE
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";
+#endif  // MAPD_EDITION_EE
   ldapInUse = false;
 }
 
-LdapServer::LdapServer(const LdapMetadata& ldapMetadata) {
+LdapServer::LdapServer(const LdapMetadata& ldapMetadata) : ldapInUse(false) {
+#ifdef MAPD_EDITION_EE
   if (ldapMetadata.uri.empty()) {
     ldapInUse = false;
   } else {
@@ -25,6 +24,7 @@ LdapServer::LdapServer(const LdapMetadata& ldapMetadata) {
     ldapInUse = true;
     ldapMetadata_ = ldapMetadata;
   }
+#endif  // MAPD_EDITION_EE
 }
 
 bool LdapServer::inUse() {
@@ -32,6 +32,7 @@ bool LdapServer::inUse() {
 }
 
 bool LdapServer::authenticate_user(const std::string& userName, const std::string& passwd) {
+#ifdef MAPD_EDITION_EE
   LDAP* ldp;
   int rc, version;
   berval creds;
@@ -64,4 +65,7 @@ bool LdapServer::authenticate_user(const std::string& userName, const std::strin
   LOG(INFO) << " User " << userName << " successfully logged in with LDAP authentication";
   ldap_unbind_ext_s(ldp, NULL, NULL);
   return true;
+#else
+  return false;
+#endif  // MAPD_EDITION_EE
 }

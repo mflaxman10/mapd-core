@@ -1,8 +1,4 @@
 /*
- * Cool MapD license
- */
-
-/*
  * File:   Kafka.cpp
  * Author: michael
  *

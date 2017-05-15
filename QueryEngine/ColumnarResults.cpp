@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "ColumnarResults.h"
 
 #include "../Shared/thread_count.h"
@@ -30,9 +46,11 @@ ColumnarResults::ColumnarResults(const std::shared_ptr<RowSetMemoryOwner> row_se
       target_types_(target_types) {
   column_buffers_.resize(num_columns);
   for (size_t i = 0; i < num_columns; ++i) {
-    CHECK(!target_types[i].is_array());
-    CHECK(!target_types[i].is_string() ||
-          (target_types[i].get_compression() == kENCODING_DICT && target_types[i].get_logical_size() == 4));
+    const bool is_varlen = target_types[i].is_array() ||
+                           (target_types[i].is_string() && target_types[i].get_compression() == kENCODING_NONE);
+    if (is_varlen) {
+      throw ColumnarConversionNotSupported();
+    }
     column_buffers_[i] = reinterpret_cast<const int8_t*>(checked_malloc(num_rows_ * target_types[i].get_size()));
     row_set_mem_owner->addColBuffer(column_buffers_[i]);
   }

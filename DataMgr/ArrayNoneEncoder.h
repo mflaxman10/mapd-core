@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file		ArrayNoneEncoder.h
  * @author	Wei Hong <wei@mapd.com>
@@ -16,6 +32,7 @@
 #include "AbstractBuffer.h"
 #include "ChunkMetadata.h"
 #include "Encoder.h"
+#include <mutex>
 
 using Data_Namespace::AbstractBuffer;
 
@@ -162,9 +179,13 @@ class ArrayNoneEncoder : public Encoder {
   Datum elem_max;
   bool has_nulls;
   bool initialized;
-  void set_index_buf(AbstractBuffer* buf) { index_buf = buf; }
+  void set_index_buf(AbstractBuffer* buf) {
+    std::unique_lock<std::mutex> lock(EncoderMutex_);
+    index_buf = buf;
+  }
 
  private:
+  std::mutex EncoderMutex_;
   AbstractBuffer* index_buf;
   StringOffsetT last_offset;
 

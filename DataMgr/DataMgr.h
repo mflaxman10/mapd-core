@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file    DataMgr.h
  * @author Todd Mostak <todd@map-d.com>
@@ -49,7 +65,6 @@ class DataMgr {
           const std::string& dbConvertDir = "",
           const int startGpu = 0,
           const size_t reservedGpuMem = (1 << 27),
-          const int start_epoch = -1,
           const size_t numReaderThreads = 0); /* 0 means use default for # of reader threads */
   ~DataMgr();
   AbstractBuffer* createChunkBuffer(const ChunkKey& key, const MemoryLevel memoryLevel, const int deviceId = 0);
@@ -78,6 +93,7 @@ class DataMgr {
                                        const ChunkKey& keyPrefix);
   inline bool gpusPresent() { return hasGpus_; }
   void removeTableRelatedDS(const int db_id, const int tb_id);
+  void updateTableEpoch(const int db_id, const int tb_id, const int start_epoch);
 
   CudaMgr_Namespace::CudaMgr* cudaMgr_;
 
@@ -86,9 +102,7 @@ class DataMgr {
 
  private:
   size_t getTotalSystemMemory();
-  void populateMgrs(const size_t userSpecifiedCpuBufferSize,
-                    const size_t userSpecifiedNumReaderThreads,
-                    const int start_epoch);
+  void populateMgrs(const size_t userSpecifiedCpuBufferSize, const size_t userSpecifiedNumReaderThreads);
   void convertDB(const std::string basePath);
   void checkpoint();  // checkpoint for whole DB, called from convertDB proc only
   void createTopLevelMetadata() const;

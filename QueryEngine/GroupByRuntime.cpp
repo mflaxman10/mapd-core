@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "JoinHashImpl.h"
 #include "MurmurHash.h"
 
@@ -228,6 +244,36 @@ extern "C" ALWAYS_INLINE DEVICE int64_t hash_join_idx_nullable(int64_t hash_buff
   }
   const int64_t translated_key = max_key + 1;
   return hash_join_idx(hash_buff, translated_key, min_key, translated_key);
+}
+
+extern "C" ALWAYS_INLINE DEVICE int64_t hash_join_idx_sharded(int64_t hash_buff,
+                                                              const int64_t key,
+                                                              const int64_t min_key,
+                                                              const int64_t max_key,
+                                                              const uint32_t entry_count_per_shard,
+                                                              const uint32_t num_shards,
+                                                              const uint32_t device_count) {
+  if (key >= min_key && key <= max_key) {
+    return *SUFFIX(get_hash_slot_sharded)(
+        reinterpret_cast<int32_t*>(hash_buff), key, min_key, entry_count_per_shard, num_shards, device_count);
+  }
+  return -1;
+}
+
+extern "C" ALWAYS_INLINE DEVICE int64_t hash_join_idx_sharded_nullable(int64_t hash_buff,
+                                                                       const int64_t key,
+                                                                       const int64_t min_key,
+                                                                       const int64_t max_key,
+                                                                       const uint32_t entry_count_per_shard,
+                                                                       const uint32_t num_shards,
+                                                                       const uint32_t device_count,
+                                                                       const int64_t null_val) {
+  if (key != null_val) {
+    return hash_join_idx_sharded(hash_buff, key, min_key, max_key, entry_count_per_shard, num_shards, device_count);
+  }
+  const int64_t translated_key = max_key + 1;
+  return hash_join_idx_sharded(
+      hash_buff, translated_key, min_key, translated_key, entry_count_per_shard, num_shards, device_count);
 }
 
 #define DEF_TRANSLATE_NULL_KEY(key_type)                                            \

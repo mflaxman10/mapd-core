@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "DynamicWatchdog.h"
 #include "Execute.h"
 
@@ -128,6 +144,27 @@ const int8_t* Executor::ExecutionDispatch::getColumn(const ResultPtr& buffer,
   CHECK_GE(col_id, 0);
   return getColumn(result, col_id, &cat_.get_dataMgr(), memory_level, device_id);
 }
+
+namespace {
+
+// The result set of `ra_exe_unit` needs to hold a reference to `chunk` if its
+// column is part of the target expressions, result set iteration needs it alive.
+bool need_to_hold_chunk(const Chunk_NS::Chunk* chunk, const RelAlgExecutionUnit& ra_exe_unit) {
+  CHECK(chunk->get_column_desc());
+  const auto chunk_ti = chunk->get_column_desc()->columnType;
+  if (chunk_ti.is_array() || (chunk_ti.is_string() && chunk_ti.get_compression() == kENCODING_NONE)) {
+    for (const auto target_expr : ra_exe_unit.target_exprs) {
+      const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
+      if (col_var && col_var->get_column_id() == chunk->get_column_desc()->columnId &&
+          col_var->get_table_id() == chunk->get_column_desc()->tableId) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+}  // namespace
 
 void Executor::ExecutionDispatch::runImpl(const ExecutorDeviceType chosen_device_type,
                                           int chosen_device_id,
@@ -302,7 +339,13 @@ void Executor::ExecutionDispatch::runImpl(const ExecutorDeviceType chosen_device
   }
   if (auto rows_pp = boost::get<RowSetPtr>(&device_results)) {
     if (auto& rows_ptr = *rows_pp) {
-      rows_ptr->holdChunks(chunks);
+      std::list<std::shared_ptr<Chunk_NS::Chunk>> chunks_to_hold;
+      for (const auto chunk : chunks) {
+        if (need_to_hold_chunk(chunk.get(), ra_exe_unit_)) {
+          chunks_to_hold.push_back(chunk);
+        }
+      }
+      rows_ptr->holdChunks(chunks_to_hold);
       rows_ptr->holdChunkIterators(chunk_iterators_ptr);
     }
   }
@@ -458,6 +501,9 @@ void Executor::ExecutionDispatch::run(const ExecutorDeviceType chosen_device_typ
     std::lock_guard<std::mutex> lock(reduce_mutex_);
     LOG(ERROR) << e.what();
     *error_code_ = ERR_OUT_OF_GPU_MEM;
+  } catch (const ColumnarConversionNotSupported& e) {
+    std::lock_guard<std::mutex> lock(reduce_mutex_);
+    *error_code_ = ERR_COLUMNAR_CONVERSION_NOT_SUPPORTED;
   }
 }
 
@@ -483,7 +529,6 @@ const int8_t* Executor::ExecutionDispatch::getScanColumn(
   CHECK(cd);
   {
     ChunkKey chunk_key{cat_.get_currentDB().dbId, table_id, col_id, fragment.fragmentId};
-    std::lock_guard<std::mutex> lock(str_dec_mutex);
     chunk = Chunk_NS::Chunk::getChunk(cd,
                                       &cat_.get_dataMgr(),
                                       chunk_key,
@@ -491,6 +536,7 @@ const int8_t* Executor::ExecutionDispatch::getScanColumn(
                                       memory_level == Data_Namespace::CPU_LEVEL ? 0 : device_id,
                                       chunk_meta_it->second.numBytes,
                                       chunk_meta_it->second.numElements);
+    std::lock_guard<std::mutex> lock(str_dec_mutex);
     chunk_holder.push_back(chunk);
   }
   const auto col_type = get_column_type(col_id, table_id, cd, executor_->temporary_tables_);

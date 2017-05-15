@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file        GlobalFileMgr.h
  * @author      Norair Khachiyan <norair@map-d.com>
@@ -32,8 +48,10 @@ class GlobalFileMgr : public AbstractBufferMgr {  // implements
 
  public:
   /// Constructor
-  GlobalFileMgr(const int deviceId, std::string basePath = ".", const size_t num_reader_threads = 0,
-          const int epoch = -1, const size_t defaultPageSize = 2097152);
+  GlobalFileMgr(const int deviceId,
+                std::string basePath = ".",
+                const size_t num_reader_threads = 0,
+                const size_t defaultPageSize = 2097152);
 
   /// Destructor
   virtual ~GlobalFileMgr();
@@ -43,9 +61,7 @@ class GlobalFileMgr : public AbstractBufferMgr {  // implements
     return getFileMgr(key)->createBuffer(key, pageSize, numBytes);
   }
 
-  virtual bool isBufferOnDevice(const ChunkKey& key) {
-    return getFileMgr(key)->isBufferOnDevice(key);
-  }
+  virtual bool isBufferOnDevice(const ChunkKey& key) { return getFileMgr(key)->isBufferOnDevice(key); }
 
   /// Deletes the chunk with the specified key
   // Purge == true means delete the data chunks -
@@ -77,18 +93,15 @@ class GlobalFileMgr : public AbstractBufferMgr {  // implements
   }
 
   // Buffer API
-  virtual AbstractBuffer* alloc(const size_t numBytes) {
-    LOG(FATAL) << "Operation not supported";
-  }
+  virtual AbstractBuffer* alloc(const size_t numBytes) { LOG(FATAL) << "Operation not supported"; }
 
-  virtual void free(AbstractBuffer* buffer) {
-    LOG(FATAL) << "Operation not supported";
-  }
+  virtual void free(AbstractBuffer* buffer) { LOG(FATAL) << "Operation not supported"; }
 
   virtual inline MgrType getMgrType() { return GLOBAL_FILE_MGR; };
   virtual inline std::string getStringMgrType() { return ToString(GLOBAL_FILE_MGR); }
   virtual inline std::string printSlabs() { return "Not Implemented"; }
-  virtual inline void clearSlabs() { /* noop */ } 
+  virtual inline void clearSlabs() { /* noop */
+  }
   virtual inline size_t getMaxSize() { return 0; }
   virtual inline size_t getInUseSize() { return 0; }
   virtual inline size_t getAllocated() { return 0; }
@@ -119,16 +132,10 @@ class GlobalFileMgr : public AbstractBufferMgr {  // implements
 
   FileMgr* findFileMgr(const int db_id, const int tb_id, const bool removeFromMap = false);
   FileMgr* getFileMgr(const int db_id, const int tb_id);
-  FileMgr* getFileMgr(const ChunkKey& key) {
-    return getFileMgr(key[0], key[1]);
-  }
-  std::string getBasePath() const {
-    return basePath_;
-  }
-  size_t getDefaultPageSize() const {
-    return defaultPageSize_;
-  }
-  
+  FileMgr* getFileMgr(const ChunkKey& key) { return getFileMgr(key[0], key[1]); }
+  std::string getBasePath() const { return basePath_; }
+  size_t getDefaultPageSize() const { return defaultPageSize_; }
+
   void writeFileMgrData(FileMgr* fileMgr = 0);
 
   inline int getDBVersion() const { return mapd_db_version_; }
@@ -136,19 +143,23 @@ class GlobalFileMgr : public AbstractBufferMgr {  // implements
   inline void setDBConvert(bool val) { dbConvert_ = val; }
 
   void removeTableRelatedDS(const int db_id, const int tb_id);
+  void updateTableEpoch(const int db_id, const int tb_id, const int start_epoch);
 
  private:
-  std::string basePath_;          /// The OS file system path containing the files.
-  size_t num_reader_threads_;     /// number of threads used when loading data
-  int epoch_;                     /// the current epoch (time of last checkpoint)
-  size_t defaultPageSize_;        /// default page size, used to set FileMgr defaultPageSize_
+  std::string basePath_;       /// The OS file system path containing the files.
+  size_t num_reader_threads_;  /// number of threads used when loading data
+  int epoch_;                  /* the current epoch (time of last checkpoint) will be used for all
+                                * tables except of the one for which the value of the epoch has been reset
+                                * using --start-epoch option at start up to rollback this table's updates.
+                                */
+  size_t defaultPageSize_;     /// default page size, used to set FileMgr defaultPageSize_
   // bool isDirty_;               /// true if metadata changed since last writeState()
-  int mapd_db_version_;           /// DB version for DataMgr DS and corresponding file buffer read/write code
-                                  /* In future mapd_db_version_ may be added to AbstractBufferMgr class.
-                                   * This will allow support of different dbVersions for different tables, so
-                                   * original tables can be generated by different versions of mapd software.
-                                   */
-  bool dbConvert_;                /// true if conversion should be done between different "mapd_db_version_"
+  int mapd_db_version_;  /// DB version for DataMgr DS and corresponding file buffer read/write code
+                         /* In future mapd_db_version_ may be added to AbstractBufferMgr class.
+                          * This will allow support of different dbVersions for different tables, so
+                          * original tables can be generated by different versions of mapd software.
+                          */
+  bool dbConvert_;       /// true if conversion should be done between different "mapd_db_version_"
   std::map<std::pair<int, int>, FileMgr*> fileMgrs_;
   mapd_shared_mutex fileMgrs_mutex_;
 };

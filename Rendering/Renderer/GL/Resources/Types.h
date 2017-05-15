@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include "Shared/ShapeDrawData.h"
 
 namespace Rendering {
 namespace GL {
@@ -88,42 +89,6 @@ typedef std::shared_ptr<GLShaderBlockLayout> GLShaderBlockLayoutShPtr;
 class GLVertexArray;
 typedef std::weak_ptr<GLVertexArray> GLVertexArrayWkPtr;
 typedef std::shared_ptr<GLVertexArray> GLVertexArrayShPtr;
-
-struct IndirectDrawVertexData {
-  unsigned int count;
-  unsigned int instanceCount;
-  unsigned int firstIndex;
-  unsigned int baseInstance;
-
-  IndirectDrawVertexData() : count(0), instanceCount(0), firstIndex(0), baseInstance(0) {}
-
-  IndirectDrawVertexData(unsigned int count,
-                         unsigned int firstIndex = 0,
-                         unsigned int instanceCount = 1,
-                         unsigned int baseInstance = 0)
-      : count(count), instanceCount(instanceCount), firstIndex(firstIndex), baseInstance(baseInstance) {}
-};
-
-struct IndirectDrawIndexData {
-  unsigned int count;
-  unsigned int instanceCount;
-  unsigned int firstIndex;
-  unsigned int baseVertex;
-  unsigned int baseInstance;
-
-  IndirectDrawIndexData() : count(0), instanceCount(0), firstIndex(0), baseVertex(0), baseInstance(0) {}
-
-  IndirectDrawIndexData(unsigned int count,
-                        unsigned int firstIndex = 0,
-                        unsigned int baseVertex = 0,
-                        unsigned int instanceCount = 1,
-                        unsigned int baseInstance = 0)
-      : count(count),
-        instanceCount(instanceCount),
-        firstIndex(firstIndex),
-        baseVertex(baseVertex),
-        baseInstance(baseInstance) {}
-};
 
 }  // namespace GL
 }  // namespace Resources

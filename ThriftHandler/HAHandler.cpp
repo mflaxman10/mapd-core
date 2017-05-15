@@ -1,8 +1,4 @@
 /*
- * cool mapd license
- */
-
-/*
  * File:   HAHandler.cpp
  * Author: michael
  *
@@ -144,6 +140,12 @@ void HAHandler::sql_execute(TQueryResult& _return,
     throw ex;
   }
 };
+
+void HAHandler::sql_execute_gpudf(TGpuDataFrame& _return,
+                                  const TSessionId& session,
+                                  const std::string& query,
+                                  const int32_t device_id,
+                                  const int32_t first_n){};
 
 void HAHandler::sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query) {
   mapd_handler_->sql_validate(_return, session, query);

@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "Execute.h"
 
 #include "Parser/ParserNode.h"
@@ -23,12 +39,19 @@ llvm::Value* Executor::codegenArith(const Analyzer::BinOper* bin_oper, const Com
   const auto& lhs_type = lhs->get_type_info();
   const auto& rhs_type = rhs->get_type_info();
 
-  if (lhs_type.is_decimal() && rhs_type.is_decimal() && lhs_type.get_scale() == rhs_type.get_scale() &&
-      optype == kMULTIPLY) {
-    if (auto ret = codegenDeciMul(bin_oper, false, co))
-      return ret;
-    if (auto ret = codegenDeciMul(bin_oper, true, co))
-      return ret;
+  if (lhs_type.is_decimal() && rhs_type.is_decimal() && lhs_type.get_scale() == rhs_type.get_scale()) {
+    if (optype == kMULTIPLY) {
+      if (auto ret = codegenDeciMul(bin_oper, false, co)) {
+        return ret;
+      }
+      if (auto ret = codegenDeciMul(bin_oper, true, co)) {
+        return ret;
+      }
+    } else if (optype == kDIVIDE) {
+      if (auto ret = codegenDeciDiv(bin_oper, co)) {
+        return ret;
+      }
+    }
   }
 
   auto lhs_lv = codegen(lhs, true, co).front();
@@ -290,7 +313,7 @@ llvm::Value* Executor::codegenMul(const Analyzer::BinOper* bin_oper,
   return ret;
 }
 
-// Handle multiplication between a decimal and an integer constant, return null if
+// Handle decimal multiplication by an integer (constant or cast), return null if
 // the expression doesn't match this pattern and let the general method kick in.
 // For said patterns, we can simply scale the decimal operand by the non-scaled
 // integer constant value instead of using the scaled value followed by a division.
@@ -304,7 +327,7 @@ llvm::Value* Executor::codegenDeciMul(const Analyzer::BinOper* bin_oper, bool sw
 
   auto rhs_constant = dynamic_cast<const Analyzer::Constant*>(rhs);
   auto rhs_cast = dynamic_cast<const Analyzer::UOper*>(rhs);
-  if (rhs_constant && (rhs_constant->get_constval().bigintval % exp_to_scale(rhs_type.get_scale())) == 0) {
+  if (rhs_constant && (rhs_constant->get_constval().bigintval % exp_to_scale(rhs_type.get_scale())) == 0LL) {
     // can safely downscale a scaled constant
   } else if (rhs_cast && rhs_cast->get_optype() == kCAST && rhs_cast->get_operand()->get_type_info().is_integer()) {
     // can skip upscale in the int to dec cast
@@ -342,17 +365,44 @@ llvm::Value* Executor::codegenDiv(llvm::Value* lhs_lv,
                                   llvm::Value* rhs_lv,
                                   const std::string& null_typename,
                                   const std::string& null_check_suffix,
-                                  const SQLTypeInfo& ti) {
+                                  const SQLTypeInfo& ti,
+                                  bool upscale) {
   CHECK_EQ(lhs_lv->getType(), rhs_lv->getType());
   if (ti.is_decimal()) {
-    CHECK(lhs_lv->getType()->isIntegerTy());
-    const auto scale_lv = llvm::ConstantInt::get(lhs_lv->getType(), exp_to_scale(ti.get_scale()));
-    lhs_lv = null_typename.empty() ? cgen_state_->ir_builder_.CreateMul(lhs_lv, scale_lv)
-                                   : cgen_state_->emitCall("mul_" + numeric_type_name(ti) + null_check_suffix,
-                                                           {lhs_lv, scale_lv, ll_int(inline_int_null_val(ti))});
+    if (upscale) {
+      CHECK(lhs_lv->getType()->isIntegerTy());
+      const auto scale_lv = llvm::ConstantInt::get(lhs_lv->getType(), exp_to_scale(ti.get_scale()));
+
+      lhs_lv = cgen_state_->ir_builder_.CreateSExt(lhs_lv, get_int_type(64, cgen_state_->context_));
+      llvm::Value* chosen_max{nullptr};
+      llvm::Value* chosen_min{nullptr};
+      std::tie(chosen_max, chosen_min) = inlineIntMaxMin(8, true);
+      auto decimal_div_ok = llvm::BasicBlock::Create(cgen_state_->context_, "decimal_div_ok", cgen_state_->row_func_);
+      auto decimal_div_fail =
+          llvm::BasicBlock::Create(cgen_state_->context_, "decimal_div_fail", cgen_state_->row_func_);
+      auto lhs_max = static_cast<llvm::ConstantInt*>(chosen_max)->getSExtValue() / exp_to_scale(ti.get_scale());
+      auto lhs_max_lv = llvm::ConstantInt::get(get_int_type(64, cgen_state_->context_), lhs_max);
+      llvm::Value* detected{nullptr};
+      if (ti.get_notnull()) {
+        detected = cgen_state_->ir_builder_.CreateICmpSGT(lhs_lv, lhs_max_lv);
+      } else {
+        detected = toBool(cgen_state_->emitCall(
+            "gt_" + numeric_type_name(ti) + "_nullable",
+            {lhs_lv, lhs_max_lv, ll_int(inline_int_null_val(ti)), inlineIntNull(SQLTypeInfo(kBOOLEAN, false))}));
+      }
+      cgen_state_->ir_builder_.CreateCondBr(detected, decimal_div_fail, decimal_div_ok);
+
+      cgen_state_->ir_builder_.SetInsertPoint(decimal_div_fail);
+      cgen_state_->ir_builder_.CreateRet(ll_int(ERR_OVERFLOW_OR_UNDERFLOW));
+
+      cgen_state_->ir_builder_.SetInsertPoint(decimal_div_ok);
+
+      lhs_lv = null_typename.empty() ? cgen_state_->ir_builder_.CreateMul(lhs_lv, scale_lv)
+                                     : cgen_state_->emitCall("mul_" + numeric_type_name(ti) + null_check_suffix,
+                                                             {lhs_lv, scale_lv, ll_int(inline_int_null_val(ti))});
+    }
   }
   cgen_state_->needs_error_check_ = true;
-  // Generate control flow for division by zero error handling.
   auto div_ok = llvm::BasicBlock::Create(cgen_state_->context_, "div_ok", cgen_state_->row_func_);
   auto div_zero = llvm::BasicBlock::Create(cgen_state_->context_, "div_zero", cgen_state_->row_func_);
   auto zero_const = rhs_lv->getType()->isIntegerTy() ? llvm::ConstantInt::get(rhs_lv->getType(), 0, true)
@@ -377,6 +427,54 @@ llvm::Value* Executor::codegenDiv(llvm::Value* lhs_lv,
   cgen_state_->ir_builder_.CreateRet(ll_int(ERR_DIV_BY_ZERO));
   cgen_state_->ir_builder_.SetInsertPoint(div_ok);
   return ret;
+}
+
+// Handle decimal division by an integer (constant or cast), return null if
+// the expression doesn't match this pattern and let the general method kick in.
+// For said patterns, we can simply divide the decimal operand by the non-scaled
+// integer value instead of using the scaled value preceded by a multiplication.
+// It is both more efficient and avoids the overflow for a lot of practical cases.
+llvm::Value* Executor::codegenDeciDiv(const Analyzer::BinOper* bin_oper, const CompilationOptions& co) {
+  auto lhs = bin_oper->get_left_operand();
+  auto rhs = bin_oper->get_right_operand();
+  const auto& lhs_type = lhs->get_type_info();
+  const auto& rhs_type = rhs->get_type_info();
+  CHECK(lhs_type.is_decimal() && rhs_type.is_decimal() && lhs_type.get_scale() == rhs_type.get_scale());
+
+  auto rhs_constant = dynamic_cast<const Analyzer::Constant*>(rhs);
+  auto rhs_cast = dynamic_cast<const Analyzer::UOper*>(rhs);
+  if (rhs_constant && !rhs_constant->get_is_null() && rhs_constant->get_constval().bigintval != 0LL &&
+      (rhs_constant->get_constval().bigintval % exp_to_scale(rhs_type.get_scale())) == 0LL) {
+    // can safely downscale a scaled constant
+  } else if (rhs_cast && rhs_cast->get_optype() == kCAST && rhs_cast->get_operand()->get_type_info().is_integer()) {
+    // can skip upscale in the int to dec cast
+  } else {
+    return nullptr;
+  }
+
+  auto lhs_lv = codegen(lhs, true, co).front();
+  llvm::Value* rhs_lv{nullptr};
+  if (rhs_constant) {
+    const auto rhs_lit =
+        Parser::IntLiteral::analyzeValue(rhs_constant->get_constval().bigintval / exp_to_scale(rhs_type.get_scale()));
+    auto rhs_lit_lv = codegenIntConst(dynamic_cast<const Analyzer::Constant*>(rhs_lit.get()));
+    rhs_lv = codegenCastBetweenIntTypes(rhs_lit_lv, rhs_lit->get_type_info(), lhs_type, /*upscale*/ false);
+  } else if (rhs_cast) {
+    auto rhs_cast_oper = rhs_cast->get_operand();
+    const auto& rhs_cast_oper_ti = rhs_cast_oper->get_type_info();
+    auto rhs_cast_oper_lv = codegen(rhs_cast_oper, true, co).front();
+    rhs_lv = codegenCastBetweenIntTypes(rhs_cast_oper_lv, rhs_cast_oper_ti, lhs_type, /*upscale*/ false);
+  } else {
+    CHECK(false);
+  }
+  const auto int_typename = numeric_or_time_interval_type_name(lhs_type, rhs_type);
+  const auto null_check_suffix = get_null_check_suffix(lhs_type, rhs_type);
+  return codegenDiv(lhs_lv,
+                    rhs_lv,
+                    null_check_suffix.empty() ? "" : int_typename,
+                    null_check_suffix,
+                    lhs_type,
+                    /*upscale*/ false);
 }
 
 llvm::Value* Executor::codegenMod(llvm::Value* lhs_lv,

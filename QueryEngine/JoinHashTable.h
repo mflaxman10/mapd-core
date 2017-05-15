@@ -1,4 +1,20 @@
 /*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
  * @file    JoinHashTable.h
  * @author  Alex Suhan <alex@mapd.com>
  *
@@ -65,13 +81,15 @@ class JoinHashTable {
                 const std::vector<InputTableInfo>& query_infos,
                 const Data_Namespace::MemoryLevel memory_level,
                 const ExpressionRange& col_range,
-                Executor* executor)
+                Executor* executor,
+                const int device_count)
       : qual_bin_oper_(qual_bin_oper),
         cat_(cat),
         query_infos_(query_infos),
         memory_level_(memory_level),
         col_range_(col_range),
-        executor_(executor) {
+        executor_(executor),
+        device_count_(device_count) {
     CHECK(col_range.getType() == ExpressionRangeType::Integer);
   }
 
@@ -123,6 +141,7 @@ class JoinHashTable {
 #endif
   ExpressionRange col_range_;
   Executor* executor_;
+  const int device_count_;
 
   struct JoinHashTableCacheKey {
     const ExpressionRange col_range;
@@ -155,5 +174,7 @@ inline std::string get_table_name_by_id(const int table_id, const Catalog_Namesp
   }
   return "$TEMPORARY_TABLE" + std::to_string(-table_id);
 }
+
+size_t get_shard_count(const Analyzer::BinOper* join_condition, const Catalog_Namespace::Catalog& catalog);
 
 #endif  // QUERYENGINE_JOINHASHTABLE_H

@@ -1,5 +1,17 @@
 /*
- * cool mapd license
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 /*
@@ -102,6 +114,7 @@ class MapDHandler : public MapDIf {
               const int start_gpu,
               const size_t reserved_gpu_mem,
               const size_t num_reader_threads,
+              const std::string& start_epoch_table_name,
               const int start_epoch,
               const LdapMetadata ldapMetadata,
               const MapDParameters& mapd_parameters,
@@ -132,6 +145,11 @@ class MapDHandler : public MapDIf {
                    const bool column_format,
                    const std::string& nonce,
                    const int32_t first_n);
+  void sql_execute_gpudf(TGpuDataFrame& _return,
+                         const TSessionId& session,
+                         const std::string& query,
+                         const int32_t device_id,
+                         const int32_t first_n);
   void sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query);
   void get_table_descriptor(TTableDescriptor& _return, const TSessionId& session, const std::string& table_name);
   void get_row_descriptor(TRowDescriptor& _return, const TSessionId& session, const std::string& table_name);
@@ -301,6 +319,13 @@ class MapDHandler : public MapDIf {
                        const int32_t first_n,
                        const bool just_explain,
                        const bool just_validate) const;
+#ifdef ENABLE_ARROW_CONVERTER
+  void execute_rel_alg_gpudf(TGpuDataFrame& _return,
+                             const std::string& query_ra,
+                             const Catalog_Namespace::SessionInfo& session_info,
+                             const size_t device_id,
+                             const int32_t first_n) const;
+#endif
 #endif
   TColumnType populateThriftColumnType(const Catalog_Namespace::Catalog* cat, const ColumnDescriptor* cd);
   TRowDescriptor fixup_row_descriptor(const TRowDescriptor& row_desc, const Catalog_Namespace::Catalog& cat);
@@ -357,6 +382,18 @@ class MapDHandler : public MapDIf {
   std::vector<TargetMetaInfo> getTargetMetaInfo(
       const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) const;
 
+#ifdef ENABLE_ARROW_CONVERTER
+  void execute_root_plan_gpudf(TGpuDataFrame& _return,
+                               const Planner::RootPlan* root_plan,
+                               const Catalog_Namespace::SessionInfo& session_info,
+                               const size_t device_id,
+                               const int32_t first_n) const;
+
+  std::vector<std::string> getTargetNames(const std::vector<TargetMetaInfo>& targets) const;
+
+  std::vector<std::string> getTargetNames(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) const;
+#endif
+
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderQueryExecuteData execute_render_root_plan(QueryRenderer::RenderQueryExecuteTimer& render_timer,
                                                                  Planner::RootPlan* root_plan,
@@ -392,6 +429,10 @@ class MapDHandler : public MapDIf {
                                           const Catalog_Namespace::SessionInfo& session_info,
                                           const std::string& action /* render or validate */);
 
+  void set_table_start_epoch(const Catalog_Namespace::SessionInfo& sessionInfo);
+
+  std::string start_epoch_table_name_;
+  int start_epoch_;
   bool super_user_rights_;  // default is "false"; setting to "true" ignores passwd checks in "connect(..)" method
   friend void run_warmup_queries(boost::shared_ptr<MapDHandler> handler,
                                  std::string base_path,

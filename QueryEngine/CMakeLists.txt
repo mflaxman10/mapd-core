@@ -59,6 +59,7 @@ set(query_engine_source_files
     ResultSetIteration.cpp
     ResultSetReduction.cpp
     ResultSetSerialization.cpp
+    ResultSetConversion.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
     ResultSetSort.cpp
@@ -145,10 +146,14 @@ else()
   add_library(QueryEngine ${query_engine_source_files})
 endif()
 
+if(ENABLE_ARROW_CONVERTER)
+  set(ARROW_LIBS arrow)
+endif()
+
 if(ENABLE_RENDERING)
-  target_link_libraries(QueryEngine CsvImport Planner StringDictionary Utils QueryRenderer)
+  target_link_libraries(QueryEngine CsvImport Planner StringDictionary Utils QueryRenderer ${ARROW_LIBS})
 else()
-  target_link_libraries(QueryEngine CsvImport Planner StringDictionary Utils)
+  target_link_libraries(QueryEngine CsvImport Planner StringDictionary Utils  ${ARROW_LIBS})
 endif()
 
 

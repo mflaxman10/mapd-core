@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 /**
  * @file        FileMgr.h
  * @author      Steven Stewart <steve@map-d.com>
@@ -384,9 +400,16 @@ void FileMgr::writeAndSyncEpochToDisk() {
   int status = fflush(epochFile_);
   // int status = fcntl(fileno(epochFile_),51);
   if (status != 0) {
+    LOG(FATAL) << "Could not flush epoch file to disk";
+  }
+#ifdef __APPLE__
+  status = fcntl(fileno(epochFile_), 51);
+#else
+  status = fsync(fileno(epochFile_));
+#endif
+  if (status != 0) {
     LOG(FATAL) << "Could not sync epoch file to disk";
   }
-
   ++epoch_;
 }
 
@@ -800,6 +823,11 @@ void FileMgr::createTopLevelMetadata() {
   } else {
     createDBMetaFile(DB_META_FILENAME);
   }
+}
+
+void FileMgr::setEpoch(int epoch) {
+  epoch_ = epoch;
+  writeAndSyncEpochToDisk();
 }
 
 }  // File_Namespace

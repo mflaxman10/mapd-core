@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "QueryRunner.h"
 
 #include "../Parser/parser.h"
@@ -396,6 +412,7 @@ TEST(Select, FilterAndSimpleAggregation) {
     c("SELECT x, MAX(fn) as val FROM test WHERE fn IS NOT NULL GROUP BY x ORDER BY val;", dt);
     c("SELECT MAX(dn) FROM test WHERE dn IS NOT NULL;", dt);
     c("SELECT x, MAX(dn) as val FROM test WHERE dn IS NOT NULL GROUP BY x ORDER BY val;", dt);
+    c("SELECT COUNT(*) as val FROM test GROUP BY x, y, ufd ORDER BY val;", dt);
     ASSERT_NEAR(static_cast<double>(-1000.3),
                 v<double>(run_simple_agg("SELECT AVG(fn) AS val FROM test GROUP BY rowid ORDER BY val LIMIT 1;", dt)),
                 static_cast<double>(0.2));
@@ -469,6 +486,9 @@ TEST(Select, FilterAndSimpleAggregation) {
                 static_cast<double>(0.001));
     ASSERT_NEAR(static_cast<double>(0.58),
                 v<double>(run_simple_agg("SELECT CORRELATION(x, y) FROM test;", dt)),
+                static_cast<double>(0.01));
+    ASSERT_NEAR(static_cast<double>(0.58),
+                v<double>(run_simple_agg("SELECT CORR(x, y) FROM test;", dt)),
                 static_cast<double>(0.01));
     ASSERT_NEAR(static_cast<double>(0.58),  // corr expansion
                 v<double>(run_simple_agg("SELECT (avg(x * y) - avg(x) * avg(y)) /"
@@ -577,6 +597,7 @@ TEST(Select, FilterShortCircuit) {
     c("SELECT COUNT(*) FROM test WHERE x > 6 AND x < 8 AND UNLIKELY(z < 200) AND z > 100 AND z < 102 AND t > 1000 AND "
       "t > 1000 AND t > 1001  AND UNLIKELY(t < 1111 AND t > 1100) AND (str LIKE 'f__%%') AND t > 1002 AND t > 1003;",
       dt);
+    c("SELECT COUNT(*) FROM test WHERE UNLIKELY(x IN (7, 8, 9, 10)) AND y > 42;", dt);
   }
 }
 #endif  // HAVE_CALCITE
@@ -1522,6 +1543,18 @@ TEST(Select, OverflowAndUnderFlow) {
                  std::runtime_error);
     EXPECT_THROW(run_multiple_agg("SELECT dd * 2000000000000000 FROM test LIMIT 5;", dt), std::runtime_error);
     c("SELECT dd * 200000000000000 FROM test LIMIT 5;", dt);  // overflow avoided through decimal mul optimization
+    c("SELECT COUNT(*) FROM test WHERE dd + 2.0000000000000009 > 110.0;", dt);  // no overflow in the cast
+    EXPECT_THROW(run_multiple_agg("SELECT COUNT(*) FROM test WHERE dd + 2.00000000000000099 > 110.0;", dt),
+                 std::runtime_error);                  // overflow in the cast due to higher precision
+    c("select dd/2.00000009 from test limit 1;", dt);  // dividend still fits after cast and division upscaling
+    EXPECT_THROW(run_multiple_agg("select dd/2.000000099 from test limit 1;", dt),
+                 std::runtime_error);  // dividend overflows after cast and division upscaling due to higher precision
+    c("select (dd-40.6364668888)/2 from test limit 1;", dt);  // decimal div by const optimization avoids overflow
+    c("select (dd-40.6364668888)/x from test limit 1;", dt);  // decimal div by int cast optimization avoids overflow
+    c("select (dd-40.63646688)/dd from test limit 1;",
+      dt);  // dividend still fits after upscaling from cast and division
+    EXPECT_THROW(run_multiple_agg("select (dd-40.6364668888)/dd from test limit 1;", dt),
+                 std::runtime_error);  // dividend overflows on upscaling on a slightly higher precision, test detection
     c("SELECT cast((cast(z as int) - -32666) *0.000190 as int) as key0, "
       "COUNT(*) AS val FROM test WHERE (z >= -32666 AND z < 31496) "
       "GROUP BY key0 HAVING key0 >= 0 AND key0 < 12 ORDER BY val "
@@ -2410,6 +2443,7 @@ TEST(Select, Subqueries) {
       "1)) FROM test;",
       dt);
 #endif
+    EXPECT_THROW(run_multiple_agg("SELECT * FROM (SELECT * FROM test LIMIT 5);", dt), std::runtime_error);
     EXPECT_THROW(run_simple_agg("SELECT AVG(SELECT x FROM test LIMIT 5) FROM test;", dt), std::runtime_error);
 #ifdef HAVE_CALCITE
     ASSERT_NEAR(static_cast<double>(2.057),

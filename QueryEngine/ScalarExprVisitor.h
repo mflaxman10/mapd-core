@@ -1,3 +1,19 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #ifndef QUERYENGINE_SCALAREXPRVISITOR_H
 #define QUERYENGINE_SCALAREXPRVISITOR_H
 
@@ -36,6 +52,10 @@ class ScalarExprVisitor {
     if (in_values) {
       return visitInValues(in_values);
     }
+    const auto in_integer_set = dynamic_cast<const Analyzer::InIntegerSet*>(expr);
+    if (in_integer_set) {
+      return visitInIntegerSet(in_integer_set);
+    }
     const auto char_length = dynamic_cast<const Analyzer::CharLengthExpr*>(expr);
     if (char_length) {
       return visitCharLength(char_length);
@@ -43,6 +63,10 @@ class ScalarExprVisitor {
     const auto like_expr = dynamic_cast<const Analyzer::LikeExpr*>(expr);
     if (like_expr) {
       return visitLikeExpr(like_expr);
+    }
+    const auto regexp_expr = dynamic_cast<const Analyzer::RegexpExpr*>(expr);
+    if (regexp_expr) {
+      return visitRegexpExpr(regexp_expr);
     }
     const auto case_ = dynamic_cast<const Analyzer::CaseExpr*>(expr);
     if (case_) {
@@ -67,6 +91,10 @@ class ScalarExprVisitor {
     const auto datediff = dynamic_cast<const Analyzer::DatediffExpr*>(expr);
     if (datediff) {
       return visitDatediffExpr(datediff);
+    }
+    const auto likelihood = dynamic_cast<const Analyzer::LikelihoodExpr*>(expr);
+    if (likelihood) {
+      return visitLikelihood(likelihood);
     }
     const auto agg = dynamic_cast<const Analyzer::AggExpr*>(expr);
     if (agg) {
@@ -98,12 +126,16 @@ class ScalarExprVisitor {
   }
 
   virtual T visitInValues(const Analyzer::InValues* in_values) const {
-    T result = defaultResult();
+    T result = visit(in_values->get_arg());
     const auto& value_list = in_values->get_value_list();
     for (const auto in_value : value_list) {
       result = aggregateResult(result, visit(in_value.get()));
     }
     return result;
+  }
+
+  virtual T visitInIntegerSet(const Analyzer::InIntegerSet* in_integer_set) const {
+    return visit(in_integer_set->get_arg());
   }
 
   virtual T visitCharLength(const Analyzer::CharLengthExpr* char_length) const {
@@ -122,6 +154,16 @@ class ScalarExprVisitor {
     return result;
   }
 
+  virtual T visitRegexpExpr(const Analyzer::RegexpExpr* regexp) const {
+    T result = defaultResult();
+    result = aggregateResult(result, visit(regexp->get_arg()));
+    result = aggregateResult(result, visit(regexp->get_pattern_expr()));
+    if (regexp->get_escape_expr()) {
+      result = aggregateResult(result, visit(regexp->get_escape_expr()));
+    }
+    return result;
+  }
+
   virtual T visitCaseExpr(const Analyzer::CaseExpr* case_) const {
     T result = defaultResult();
     const auto& expr_pair_list = case_->get_expr_pair_list();
@@ -129,6 +171,7 @@ class ScalarExprVisitor {
       result = aggregateResult(result, visit(expr_pair.first.get()));
       result = aggregateResult(result, visit(expr_pair.second.get()));
     }
+    result = aggregateResult(result, visit(case_->get_else_expr()));
     return result;
   }
 
@@ -163,6 +206,8 @@ class ScalarExprVisitor {
     result = aggregateResult(result, visit(datediff->get_end_expr()));
     return result;
   }
+
+  virtual T visitLikelihood(const Analyzer::LikelihoodExpr* likelihood) const { return visit(likelihood->get_arg()); }
 
   virtual T visitAggExpr(const Analyzer::AggExpr* agg) const {
     T result = defaultResult();

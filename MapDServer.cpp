@@ -1,8 +1,24 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "MapDServer.h"
 #include "ThriftHandler/MapDHandler.h"
 #ifdef ENABLE_HA
 #include "ThriftHandler/HAHandler.h"
-#endif
+#endif  // ENABLE_HA
 
 #include <thrift/concurrency/ThreadManager.h>
 #include <thrift/concurrency/PlatformThreadFactory.h>
@@ -238,8 +254,8 @@ int main(int argc, char** argv) {
   int num_gpus = -1;  // Can be used to override number of gpus detected on system - -1 means do not override
   int start_gpu = 0;
   int tthreadpool_size = 8;
-  size_t num_reader_threads = 0;  // number of threads used when loading data
-  int start_epoch = -1;
+  size_t num_reader_threads = 0;   // number of threads used when loading data
+  std::string start_epoch("");     // epoch value for the table, presented as: table_name:epoch
   std::string db_convert_dir("");  // path to mapd DB to convert from; if path is empty, no conversion is requested
   std::string db_query_file("");   // path to file containing warmup queries list
 
@@ -256,12 +272,14 @@ int main(int argc, char** argv) {
                      po::value<bool>(&read_only)->default_value(read_only)->implicit_value(true),
                      "Enable read-only mode");
   desc.add_options()("port,p", po::value<int>(&port)->default_value(port), "Port number");
+#ifdef MAPD_EDITION_EE
   desc.add_options()(
       "ldap-uri", po::value<std::string>(&ldapMetadata.uri)->default_value(std::string("")), "ldap server uri");
   desc.add_options()("ldap-dn",
                      po::value<std::string>(&ldapMetadata.distinguishedName)
                          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
                      "ldap DN Distinguished Name");
+#endif  // MAPD_EDITION_EE
   desc.add_options()("http-port", po::value<int>(&http_port)->default_value(http_port), "HTTP port number");
   desc.add_options()("flush-log",
                      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
@@ -280,8 +298,10 @@ int main(int argc, char** argv) {
   desc.add_options()("num-gpus", po::value<int>(&num_gpus)->default_value(num_gpus), "Number of gpus to use");
   desc.add_options()("start-gpu", po::value<int>(&start_gpu)->default_value(start_gpu), "First gpu to use");
   desc.add_options()("version,v", "Print Release Version Number");
+#ifdef MAPD_EDITION_EE
   desc.add_options()("cluster", po::value<std::string>(&cluster_file), "Path to data leaves list JSON file");
   desc.add_options()("string-servers", po::value<std::string>(&cluster_file), "Path to string servers list JSON file");
+#endif  // MAPD_EDITION_EE
 
   po::options_description desc_adv("Advanced options");
   desc_adv.add_options()("help-advanced", "Print advanced help messages");
@@ -329,8 +349,7 @@ int main(int argc, char** argv) {
                              ->default_value(dynamic_watchdog_time_limit)
                              ->implicit_value(10000),
                          "Dynamic watchdog time limit, in milliseconds");
-  desc_adv.add_options()(
-      "start-epoch", po::value<int>(&start_epoch)->default_value(start_epoch), "Value of epoch to 'rollback' to");
+  desc_adv.add_options()("start-epoch", po::value<std::string>(&start_epoch), "Value of table epoch to 'rollback' to");
   desc_adv.add_options()(
       "cuda-block-size",
       po::value<size_t>(&mapd_parameters.cuda_block_size)->default_value(mapd_parameters.cuda_block_size),
@@ -345,6 +364,7 @@ int main(int argc, char** argv) {
       "Max memory available to calcite JVM");
   desc_adv.add_options()(
       "db-convert", po::value<std::string>(&db_convert_dir), "Directory path to mapd DB to convert from");
+#ifdef ENABLE_HA
   desc_adv.add_options()(
       "ha-group-id", po::value<std::string>(&mapd_parameters.ha_group_id), "Id of the HA group this server is in");
   desc_adv.add_options()("ha-unique-server-id",
@@ -355,6 +375,7 @@ int main(int argc, char** argv) {
   desc.add_options()("ha-shared-data",
                      po::value<std::string>(&mapd_parameters.ha_shared_data),
                      "Directory path to shared MapD directory");
+#endif  // ENABLE_HA
 
   desc_adv.add_options()("use-result-set",
                          po::value<bool>(&g_use_result_set)->default_value(g_use_result_set)->implicit_value(true),
@@ -367,6 +388,8 @@ int main(int argc, char** argv) {
                          "Allow the queries which failed on GPU to retry on CPU, even when watchdog is enabled");
   desc_adv.add_options()(
       "db-query-list", po::value<std::string>(&db_query_file), "Path to file containing mapd queries");
+
+#ifdef MAPD_EDITION_EE
   desc_adv.add_options()(
       "leaf-conn-timeout",
       po::value<unsigned>(&g_connect_timeout)->default_value(g_connect_timeout)->implicit_value(g_connect_timeout),
@@ -379,6 +402,7 @@ int main(int argc, char** argv) {
       "leaf-send-timeout",
       po::value<unsigned>(&g_send_timeout)->default_value(g_send_timeout)->implicit_value(g_send_timeout),
       "Leaf send timeout, in milliseconds");
+#endif  // MAPD_EDITION_EE
 
   po::positional_options_description positionalOptions;
   positionalOptions.add("data", 1);
@@ -432,7 +456,7 @@ int main(int argc, char** argv) {
       return 0;
     }
     if (vm.count("version")) {
-      std::cout << "MapD Version: " << MapDRelease << std::endl;
+      std::cout << "MapD Version: " << MAPD_RELEASE << std::endl;
       return 0;
     }
     if (vm.count("cpu"))
@@ -583,6 +607,27 @@ int main(int argc, char** argv) {
   LOG(INFO) << " cuda grid size  " << mapd_parameters.cuda_grid_size;
   LOG(INFO) << " calcite JVM max memory  " << mapd_parameters.calcite_max_mem;
 
+  // extract and validate value of the epock to rollback to for the table if requested
+  std::string start_epoch_table("");
+  int start_epoch_int_value = -1;
+  if (start_epoch.length() > 0) {
+    std::string start_epoch_value("");
+    std::string start_epoch_delimiter(":");
+    size_t pos = start_epoch.find(start_epoch_delimiter);
+    if (pos == std::string::npos) {
+      LOG(ERROR) << "Value of option start-epoch does not contain delimiter: " << start_epoch << std::endl;
+      throw std::runtime_error("Option start-epoch is not correct.");
+    }
+    start_epoch_table = start_epoch.substr(0, pos);
+    start_epoch_value = start_epoch.substr(pos + 1, start_epoch.length());
+    try {
+      start_epoch_int_value = std::stoi(start_epoch_value);
+    } catch (std::exception& e) {
+      LOG(ERROR) << "Value of option start-epoch has incorrect epoch number: " << start_epoch << std::endl;
+      throw std::runtime_error("Option start-epoch is not correct.");
+    }
+  }
+
   // rudimetary signal handling to try to guarantee the logging gets flushed to files
   // on shutdown
   register_signal_handler();
@@ -602,7 +647,8 @@ int main(int argc, char** argv) {
                                                   start_gpu,
                                                   reserved_gpu_mem,
                                                   num_reader_threads,
-                                                  start_epoch,
+                                                  start_epoch_table,
+                                                  start_epoch_int_value,
                                                   ldapMetadata,
                                                   mapd_parameters,
                                                   db_convert_dir,
@@ -668,8 +714,8 @@ int main(int argc, char** argv) {
     ha_bufThread.join();
     ha_httpThread.join();
 #else
-    LOG(FATAL) << "No High Availabilty module avilable, please contact MapD support";
-#endif
+    LOG(FATAL) << "No High Availability module available, please contact MapD support";
+#endif  // ENABLE_HA
   }
   return 0;
 }

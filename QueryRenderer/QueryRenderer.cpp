@@ -466,21 +466,19 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
 }
 
 size_t QueryRenderer::getWidth() {
-  return _ctx->_width;
+  return _ctx->getWidth();
 }
 
 size_t QueryRenderer::getHeight() {
-  return _ctx->_height;
+  return _ctx->getHeight();
 }
 
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
   RUNTIME_EX_ASSERT(width >= 0 && height >= 0,
                     to_string(_ctx->getUserWidgetIds()) + ": Cannot set a negative width/height.");
 
-  _ctx->_width = width;
-  _ctx->_height = height;
-
-  _resizeFramebuffers(_ctx->_width, _ctx->_height);
+  _ctx->setWidthHeight(width, height);
+  _resizeFramebuffers(width, height);
 
   if (_ctx->doHitTest()) {
     // resize the cpu-bound pixels that store the ids per-pixel
@@ -782,7 +780,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
         renderer->setBlendEquation(GL_FUNC_ADD);
         renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
-        renderer->setViewport(0, 0, ctx->_width, ctx->_height);
+        renderer->setViewport(0, 0, ctx->getWidth(), ctx->getHeight());
         renderer->setClearColor(0, 0, 0, 0);
       }
 

@@ -477,6 +477,31 @@ void GLRenderer::drawIndirectVertexBuffers(GLenum primitiveMode, size_t startInd
       primitiveMode, BUFFER_OFFSET(startIndex * indirectBuffer->getStructByteSize()), numItemsToDraw, 0));
 }
 
+void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
+                                            size_t startIndex,
+                                            int numItemsToDrawInstanced,
+                                            int numInstances) {
+  GLResourceShPtr vertRsrc = getBoundVertexArray();
+  if (!vertRsrc) {
+    vertRsrc = getBoundVertexBuffer();
+  }
+  RUNTIME_EX_ASSERT(vertRsrc && vertRsrc->isUsable(),
+                    "An active and usable vertex buffer or vertex array object needs to be bound to the renderer to "
+                    "draw instanced vertices");
+
+  if (numItemsToDrawInstanced < 0) {
+    RUNTIME_EX_ASSERT(vertRsrc->getResourceType() == GLResourceType::VERTEXARRAY,
+                      "Automatically determining the number of vertices and instances to draw is only supported when a "
+                      "vertex array object is bound.");
+    auto vao = std::dynamic_pointer_cast<Resources::GLVertexArray>(vertRsrc);
+    CHECK(vao);
+    numItemsToDrawInstanced = vao->numVertices();
+    numInstances = vao->numInstances();
+  }
+
+  MAPD_CHECK_GL_ERROR(glDrawArraysInstanced(primitiveMode, startIndex, numItemsToDrawInstanced, numInstances));
+}
+
 void GLRenderer::drawIndexBuffers(GLenum primitiveMode, size_t startIndex, int numItemsToDraw) {
   GLIndexBufferShPtr ibo = getBoundIndexBuffer();
   CHECK(ibo != nullptr);
@@ -506,6 +531,32 @@ void GLRenderer::drawIndirectIndexBuffers(GLenum primitiveMode, size_t startInde
                                                   BUFFER_OFFSET(startIndex * indirectBuffer->getStructByteSize()),
                                                   numItemsToDraw,
                                                   0));
+}
+
+void GLRenderer::drawInstancedIndexBuffers(GLenum primitiveMode,
+                                           size_t startIndex,
+                                           int numItemsToDrawInstanced,
+                                           int numInstances) {
+  GLIndexBufferShPtr ibo = getBoundIndexBuffer();
+  CHECK(ibo != nullptr);
+
+  if (numItemsToDrawInstanced < 0) {
+    numItemsToDrawInstanced = ibo->numItems();
+  }
+
+  if (numInstances < 0) {
+    auto vaoPtr = getBoundVertexArray();
+    RUNTIME_EX_ASSERT(vaoPtr,
+                      "Automatically determining the number of instances to draw is only supported when a vertex array "
+                      "object is bound");
+    numInstances = vaoPtr->numInstances();
+  }
+
+  MAPD_CHECK_GL_ERROR(glDrawElementsInstanced(primitiveMode,
+                                              numItemsToDrawInstanced,
+                                              static_cast<GLenum>(ibo->getIndexType()),
+                                              BUFFER_OFFSET(startIndex * ibo->getIndexTypeByteSize()),
+                                              numInstances));
 }
 
 void GLRenderer::getReadFramebufferPixels(GLenum readBuffer,

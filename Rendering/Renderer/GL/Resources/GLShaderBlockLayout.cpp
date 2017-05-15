@@ -148,7 +148,8 @@ void GLShaderBlockLayout::bindToShader(GLShader* activeShader,
                                        const size_t usedBytes,
                                        const size_t offsetBytes,
                                        const std::string& attr,
-                                       const std::string& shaderAttr) const {
+                                       const std::string& shaderAttr,
+                                       const size_t numInstacesPerAttr) const {
   THROW_RUNTIME_EX(
       "A GLShaderBlockLayout cannot be bound to a shader. It is instead defined by a shader via a shader storage "
       "block.")

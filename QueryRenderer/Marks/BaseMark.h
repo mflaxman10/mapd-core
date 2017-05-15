@@ -66,6 +66,8 @@ class BaseMark {
     ::Rendering::GL::Resources::GLVertexArrayShPtr vaoPtr;
     ::Rendering::GL::Resources::GLShaderShPtr strokeShaderPtr;
     ::Rendering::GL::Resources::GLVertexArrayShPtr strokeVaoPtr;
+    ::Rendering::GL::Resources::GLVertexBufferShPtr instancedGeomVboPtr;
+    ::Rendering::GL::Resources::GLIndexBufferShPtr instancedGeomIboPtr;
 
     PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
@@ -146,10 +148,14 @@ class BaseMark {
   virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
   virtual void _updateShader() = 0;
 
-  virtual void _buildVAOData(const GpuId& gpuId,
-                             ::Rendering::GL::Resources::GLShader* activeShader,
-                             ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-                             ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) = 0;
+  virtual void _buildFillVAO(const GpuId& gpuId,
+                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             PerGpuData& gpuData) = 0;
+  virtual void _buildStrokeVAO(const GpuId& gpuId,
+                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               PerGpuData& gpuData) = 0;
 
   std::set<GpuId> _initUnusedGpus() const;
 

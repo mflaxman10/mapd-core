@@ -289,3 +289,13 @@ double approx_distance_in_meters(const float fromlon, const float fromlat, const
   return distance_in_meters__(fromlon, fromlat, tolon, tolat);
 #endif
 }
+
+EXTENSION_NOINLINE
+float rect_pixel_bin(const float val,
+                     const float min,
+                     const float max,
+                     const int32_t numbins,
+                     const int32_t dimensionsize) {
+  float numbinsf = float(numbins);
+  return float(int32_t((val - min) / (max - min) * numbinsf)) * float(dimensionsize) / numbinsf;
+}

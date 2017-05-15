@@ -374,15 +374,17 @@ void PointMark::_updateShader() {
   setPropsDirty();
 }
 
-void PointMark::_buildVAOData(const GpuId& gpuId,
-                              ::Rendering::GL::Resources::GLShader* activeShader,
-                              VboLayoutAttrToShaderAttrMap& attrMap,
-                              ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) {
+void PointMark::_buildFillVAO(const GpuId& gpuId,
+                              ::Rendering::GL::GLRenderer* renderer,
+                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                              PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
+
+  VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _vboProps) {
-    if (!activeShader->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.shaderPtr->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -398,8 +400,17 @@ void PointMark::_buildVAOData(const GpuId& gpuId,
     }
 
     itr->addToVboAttrMap(gpuId, attrMap);
-    // itr->bindToRenderer(activeShader);
   }
+
+  gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap);
+}
+
+void PointMark::_buildStrokeVAO(const GpuId& gpuId,
+                                ::Rendering::GL::GLRenderer* renderer,
+                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                                PerGpuData& gpuData) {
+  // noop
+  // TODO(croot): support stroking of points
 }
 
 void PointMark::_bindUniformProperties(GLShader* activeShader) {
@@ -494,6 +505,8 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   if (subroutines.size()) {
     activeShader->setSubroutines(subroutines);
   }
+
+  activeShader->setUniformAttribute("uViewProjMatrix", _ctx->getViewProjMatrix().getDataArrayRef());
 }
 
 void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

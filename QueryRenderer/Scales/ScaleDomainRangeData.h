@@ -6,8 +6,9 @@
 #include "../Data/Types.h"
 #include "../Data/QueryDataTable.h"
 #include "../QueryRendererContext.h"
+#include "../Utils/Utils.h"
+#include "../Marks/Enums.h"
 #include <Rendering/Renderer/GL/TypeGL.h>
-
 #include <vector>
 
 #include "rapidjson/document.h"
@@ -17,11 +18,14 @@ namespace QueryRenderer {
 
 class BaseScaleDomainRangeData {
  public:
-  BaseScaleDomainRangeData(const QueryRendererContextShPtr& ctx, const std::string& name, bool useString = false)
-      : _ctx(ctx), _name(name), _useString(useString) {}
+  BaseScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+                           const std::string& name,
+                           const QueryDataType dataType,
+                           const bool useString = false)
+      : _ctx(ctx), _name(name), _dataType(dataType), _useString(useString) {}
   virtual ~BaseScaleDomainRangeData() {}
   virtual int size() const = 0;
-  virtual QueryDataType getType() const = 0;
+  QueryDataType getType() const { return _dataType; }
   virtual const ::Rendering::GL::TypeGLShPtr& getTypeGL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
 
@@ -32,22 +36,32 @@ class BaseScaleDomainRangeData {
 
  protected:
   QueryRendererContextShPtr _ctx;
-  std::string _name;
-  bool _useString;
+  const std::string _name;
+  const QueryDataType _dataType;
+  const bool _useString;
 };
 
 template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
-  static const QueryDataType dataType;
-  ScaleDomainRangeData(const QueryRendererContextShPtr& ctx, const std::string& name, bool useString = false)
-      : BaseScaleDomainRangeData(ctx, name, useString), _vectorPtr(nullptr), _cachedTypeGL(nullptr) {}
   ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
                        const std::string& name,
+                       const QueryDataType dataType,
+                       const bool useString = false)
+      : BaseScaleDomainRangeData(ctx, name, dataType, useString),
+        _vectorPtr(nullptr),
+        _cachedTypeGL(nullptr),
+        _propCbSubscriptionId(0) {}
+  ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+                       const std::string& name,
+                       const QueryDataType dataType,
                        size_t size,
                        bool useString = false)
-      : BaseScaleDomainRangeData(ctx, name, useString), _vectorPtr(new std::vector<T>(size)), _cachedTypeGL(nullptr) {}
-  ~ScaleDomainRangeData() {}
+      : BaseScaleDomainRangeData(ctx, name, dataType, useString),
+        _vectorPtr(new std::vector<T>(size)),
+        _cachedTypeGL(nullptr),
+        _propCbSubscriptionId(0) {}
+  ~ScaleDomainRangeData() { _unsubscribePropCB(); }
 
   void initializeFromJSONObj(const rapidjson::Value& obj,
                              const rapidjson::Pointer& objPath,
@@ -80,6 +94,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         RUNTIME_EX_ASSERT(((isObject = mitr->value.IsObject()) || (mitr->value.IsArray() && mitr->value.Size())),
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getUserWidgetIds(), mitr->value, "scale " + _name + " is invalid."));
+      }
+
+      if (!isString) {
+        _unsubscribePropCB();
       }
 
       const rapidjson::Value& jsonObj = mitr->value;
@@ -185,9 +203,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   std::vector<T>& getVectorDataRef() { return *_vectorPtr; }
   std::vector<T> getVectorData() const { return *_vectorPtr; }
 
-  QueryDataType getType() const final { return dataType; }
   static T getNullValue() {
-    THROW_RUNTIME_EX("Nulls of domain/range type " + to_string(dataType) + " are not currently supported.");
+    THROW_RUNTIME_EX("Nulls of domain/range type " + std::string(typeid(T).name()) + " are not currently supported.");
     return T();
   }
 
@@ -210,6 +227,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   std::shared_ptr<std::vector<T>> _vectorPtr;
   ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
   rapidjson::Pointer _jsonPath;
+  PropUpdateCallbackId _propCbSubscriptionId;
 
   void _pushItem(const rapidjson::Value& obj) { _vectorPtr->push_back(getDataValueFromJSONObj(obj)); }
 
@@ -218,25 +236,53 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     valConvertFunc((*_vectorPtr)[idx]);
   }
 
-  void _setFromStringValue(const std::string& strVal, ScaleType type) {
-    if (isQuantitativeScale(type) && (strVal == "width" || strVal == "height")) {
-      // TODO(croot): Handle actual width/height vals
-      _vectorPtr.reset(new std::vector<T>({0, 1}));
+  void _widthHeightUpdateCB(const size_t newval, const size_t oldval) {
+    CHECK(_vectorPtr && _vectorPtr->size() == 2);
+    (*_vectorPtr)[0] = T(0);
+    (*_vectorPtr)[1] = static_cast<T>(newval);
+  }
 
-      // need to put the width/height range from -1 to 1. Didn't do that
-      // in the previous line because the compiler was complaining that
-      // you cannot convert -1 to an unsigned int, tho if range is
-      // an unsigned int, you should never get here. Doing a subtraction here
-      // to get a -1 to 1 range without the compilation error.
+  void _setupWidthHeightPropCB(const std::string& propName) {
+    // setup callbacks for width/height updates
+    auto cb =
+        std::bind(&ScaleDomainRangeData<T>::_widthHeightUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+    _propCbSubscriptionId = _ctx->subscribeToPropEvent(propName, cb);
+  }
 
-      (*_vectorPtr)[0] -= 1;
-    } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
-                                                            to_string(type) + " for domain/range is invalid."));
+  void _unsubscribePropCB() {
+    if (_propCbSubscriptionId) {
+      _ctx->unsubscribeFromPropEvent(_propCbSubscriptionId);
+      _propCbSubscriptionId = 0;
     }
   }
 
-  void _updateVectorDataByType(TDataColumn<T>* dataColumnPtr, ScaleType type) {
+  void _setFromStringValue(const std::string& strVal, const ScaleType type) {
+    bool isWidth = false, isHeight = false;
+    auto lowercase = makeLowerCase(strVal);
+    if (isQuantitativeScale(type) && ((isWidth = (lowercase == "width")) || (isHeight = (lowercase == "height")))) {
+      T max = 0;
+      if (isWidth) {
+        max = static_cast<T>(_ctx->getWidth());
+      } else {
+        max = static_cast<T>(_ctx->getHeight());
+      }
+      _vectorPtr.reset(new std::vector<T>({0, max}));
+      _setupWidthHeightPropCB(lowercase);
+    } else {
+      _unsubscribePropCB();
+      if (type == ScaleType::ORDINAL && (lowercase == "symbol")) {
+        _vectorPtr.reset(new std::vector<T>(static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE)));
+        for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
+          (*_vectorPtr)[i] = static_cast<T>(i);
+        }
+      } else {
+        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
+                                                              to_string(type) + " for domain/range is invalid."));
+      }
+    }
+  }
+
+  void _updateVectorDataByType(TDataColumn<T>* dataColumnPtr, const ScaleType type) {
     if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
       std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
 
@@ -260,11 +306,11 @@ template <>
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_setFromStringValue(const std::string& strVal,
-                                                                               ScaleType type);
+                                                                               const ScaleType type);
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateVectorDataByType(
     TDataColumn<::Rendering::Colors::ColorRGBA>* dataColumnPtr,
-    ScaleType type);
+    const ScaleType type);
 
 /*
  * HSL specializations
@@ -281,12 +327,12 @@ template <>
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_setFromStringValue(const std::string& strVal,
-                                                                              ScaleType type);
+                                                                              const ScaleType type);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateVectorDataByType(
     TDataColumn<::Rendering::Colors::ColorHSL>* dataColumnPtr,
-    ScaleType type);
+    const ScaleType type);
 
 /*
  * LAB specializations
@@ -303,12 +349,12 @@ template <>
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_setFromStringValue(const std::string& strVal,
-                                                                              ScaleType type);
+                                                                              const ScaleType type);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateVectorDataByType(
     TDataColumn<::Rendering::Colors::ColorLAB>* dataColumnPtr,
-    ScaleType type);
+    const ScaleType type);
 
 /*
  * HCL specializations
@@ -325,12 +371,12 @@ template <>
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_setFromStringValue(const std::string& strVal,
-                                                                              ScaleType type);
+                                                                              const ScaleType type);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateVectorDataByType(
     TDataColumn<::Rendering::Colors::ColorHCL>* dataColumnPtr,
-    ScaleType type);
+    const ScaleType type);
 
 /*
  * string specializations
@@ -345,7 +391,7 @@ template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, ScaleType type);
+void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, const ScaleType type);
 
 /*
  * int specializations

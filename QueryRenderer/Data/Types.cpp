@@ -20,10 +20,14 @@ std::string to_string(QueryDataType dataType) {
       return "COLOR";
     case QueryDataType::STRING:
       return "STRING";
+    case QueryDataType::BOOL:
+      return "BOOL";
+    case QueryDataType::LINE_JOIN_ENUM:
+      return "LINE_JOIN_ENUM";
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+      return "SYMBOL_SHAPE_ENUM";
     case QueryDataType::POLYGON_DOUBLE:
       return "POLYGON_DOUBLE";
-    default:
-      return "<QueryDataType " + std::to_string(static_cast<int>(dataType)) + ">";
   }
   return "";
 }

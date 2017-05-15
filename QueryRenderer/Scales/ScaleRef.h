@@ -26,6 +26,9 @@ class BaseScaleRef {
   std::string getName() const;
   const std::string& getNameRef();
 
+  virtual QueryDataType getDomainDataType() const = 0;
+  virtual QueryDataType getRangeDataType() const = 0;
+
   virtual const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL();
   virtual const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL();
 
@@ -80,7 +83,8 @@ struct ConvertDomainRangeData {
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(ctx, srcData->getName(), srcVec.size(), srcData->useString()));
+    destData.reset(new ScaleDomainRangeData<T>(
+        ctx, srcData->getName(), getDataTypeForType<T>(), srcVec.size(), srcData->useString()));
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       destVec[i] = static_cast<T>(srcVec[i]);
@@ -124,7 +128,8 @@ struct ConvertDomainRangeData<
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(ctx, srcData->getName(), srcVec.size(), srcData->useString()));
+    destData.reset(new ScaleDomainRangeData<T>(
+        ctx, srcData->getName(), QueryDataType::COLOR, srcVec.size(), srcData->useString()));
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       convertColor(srcVec[i], destVec[i]);
@@ -135,13 +140,38 @@ struct ConvertDomainRangeData<
 template <typename DomainType, typename RangeType>
 class ScaleRef : public BaseScaleRef {
  public:
-  ScaleRef(const QueryRendererContextShPtr& ctx, const ScaleShPtr& scalePtr, BaseRenderProperty* rndrProp)
-      : BaseScaleRef(ctx, scalePtr, rndrProp), _coercedDomainData(nullptr), _coercedRangeData(nullptr), _sorted(false) {
+  ScaleRef(const QueryRendererContextShPtr& ctx,
+           const ScaleShPtr& scalePtr,
+           BaseRenderProperty* rndrProp,
+           const QueryDataType domainDataType = getDataTypeForType<DomainType>(),
+           const QueryDataType rangeDataType = getDataTypeForType<RangeType>())
+      : BaseScaleRef(ctx, scalePtr, rndrProp),
+        _coercedDomainData(nullptr),
+        _coercedRangeData(nullptr),
+        _coercedDomainDataType(domainDataType),
+        _coercedRangeDataType(rangeDataType),
+        _sorted(false) {
     _updateDomainRange(true, true);
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
   ~ScaleRef() {}
+
+  QueryDataType getDomainDataType() const final {
+    _verifyScalePointer();
+    if (_coercedDomainData) {
+      return _coercedDomainData->getType();
+    }
+    return _scalePtr->getDomainDataType();
+  }
+
+  QueryDataType getRangeDataType() const final {
+    _verifyScalePointer();
+    if (_coercedRangeData) {
+      return _coercedRangeData->getType();
+    }
+    return _scalePtr->getRangeDataType();
+  }
 
   const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL() {
     _verifyScalePointer();
@@ -260,6 +290,9 @@ class ScaleRef : public BaseScaleRef {
  private:
   std::shared_ptr<ScaleDomainRangeData<DomainType>> _coercedDomainData;
   std::shared_ptr<ScaleDomainRangeData<RangeType>> _coercedRangeData;
+  const QueryDataType _coercedDomainDataType;
+  const QueryDataType _coercedRangeDataType;
+
   bool _sorted;
 
   void _updateDomainRange(bool updateDomain, bool updateRange, bool force = false) {
@@ -402,8 +435,8 @@ class ScaleRef : public BaseScaleRef {
             "\" is missing a column name to reference in the data. Cannot numerically convert a string column.");
 
     auto& vec = domainData->getVectorDataRef();
-    _coercedDomainData.reset(
-        new ScaleDomainRangeData<DomainType>(_ctx, domainData->getName(), vec.size(), domainData->useString()));
+    _coercedDomainData.reset(new ScaleDomainRangeData<DomainType>(
+        _ctx, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
 
     QueryDataLayoutShPtr queryDataLayoutPtr = sqlDataTable->getVboQueryDataLayout();
     // TODO(croot): check whether the colName exists in the layout

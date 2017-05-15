@@ -31,6 +31,14 @@ struct UniformAttrInfo : AttrInfo {
   virtual void setAttr(const void* data, GLint dataSize) = 0;
 };
 
+struct UniformMatrixfAttr : UniformAttrInfo {
+  uint8_t numElems;
+  bool transpose;
+
+  UniformMatrixfAttr(GLint t, GLint s, GLuint l, GLuint numCols, GLuint numRows)
+      : UniformAttrInfo(t, s, l), numElems(numCols * numRows), transpose(false) {}
+};
+
 struct UniformSamplerAttr : UniformAttrInfo {
   UniformSamplerAttr(GLint t, GLint s, GLuint l, GLenum target, GLint startTxImgUnit = -1);
 
@@ -146,7 +154,7 @@ class GLShader : public GLResource {
                       "Uniform attribute: " + attrName + " is not the appropriate size. It is size " +
                           std::to_string(attrValue.size()) + " but should be " + std::to_string(attrSz) + ".");
 
-    // TODO(croot): check type mismatch?re2
+    // TODO(croot): check type mismatch?
     info->setAttr((void*)(&attrValue[0]), attrValue.size());
   }
 
@@ -154,7 +162,14 @@ class GLShader : public GLResource {
   void setUniformAttribute(const std::string& attrName, const std::array<T, N>& attrValue) {
     detail::UniformAttrInfo* info = _validateAttr(attrName);
 
-    GLuint attrSz = info->size;
+    GLuint attrSz = 0;
+
+    auto matrixPtr = dynamic_cast<detail::UniformMatrixfAttr*>(info);
+    if (matrixPtr) {
+      attrSz = static_cast<GLuint>(matrixPtr->numElems);
+    } else {
+      attrSz = info->size;
+    }
     RUNTIME_EX_ASSERT(attrSz == N,
                       "Uniform attribute: " + attrName + " is not the appropriate size. It is size " +
                           std::to_string(N) + " but should be " + std::to_string(attrSz) + ".");

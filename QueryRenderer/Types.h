@@ -45,7 +45,7 @@ typedef std::shared_ptr<JSONRefObject> RefObjWkPtr;
 typedef std::shared_ptr<JSONRefObject> RefObjShPtr;
 enum class RefEventType { UPDATE = 0, REMOVE, REPLACE, ALL };
 typedef std::function<void(RefEventType, const RefObjShPtr&)> RefEventCallback;
-typedef uint32_t RefCallbackId;
+typedef uint32_t RefCallbackId, PropUpdateCallbackId;
 
 typedef size_t GpuId;
 typedef decltype(TableDescriptor::tableId) TableId;

@@ -34,7 +34,8 @@ struct ColorInitializer {
                             const bool checkNonFuncs = true) {
     std::smatch match1, match2;
     try {
-      getColorTypeFromStringInternal(colorStr, (checkFuncs ? &match1 : nullptr), (checkNonFuncs ? &match2 : nullptr));
+      getColorTypeFromStringInternal(
+          colorStr, (checkFuncs ? &match1 : nullptr), (checkNonFuncs ? &match2 : nullptr), false);
     } catch (::Rendering::RenderError& err) {
       return false;
     }
@@ -56,7 +57,8 @@ struct ColorInitializer {
  private:
   static ColorType getColorTypeFromStringInternal(const std::string& colorStr,
                                                   std::smatch* funcMatch = nullptr,
-                                                  std::smatch* nonFuncMatch = nullptr) {
+                                                  std::smatch* nonFuncMatch = nullptr,
+                                                  const bool log = true) {
     if ((funcMatch && getFuncMatch<ColorRGBA>(colorStr, *funcMatch)) ||
         (nonFuncMatch && ColorRGBA::getNonFuncMatch(colorStr, *nonFuncMatch))) {
       return ColorType::RGBA;
@@ -71,7 +73,12 @@ struct ColorInitializer {
       return ColorType::HCL;
     } else {
       // TODO(croot): indicate why
-      THROW_RUNTIME_EX("\"" + colorStr + "\" is not a valid color string.");
+      const auto errStr = "\"" + colorStr + "\" is not a valid color string.";
+      if (log) {
+        THROW_RUNTIME_EX(errStr);
+      } else {
+        throw ::Rendering::RenderError(__FILE__, __LINE__, errStr);
+      }
     }
   }
 

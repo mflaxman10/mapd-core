@@ -1,5 +1,6 @@
 #include "Enums.h"
 #include "../Utils/Utils.h"
+#include <Rendering/RenderError.h>
 
 namespace QueryRenderer {
 
@@ -18,14 +19,6 @@ std::string to_string(const LineJoinType value) {
   return "";
 }
 
-bool isLineJoinEnum(const int val) {
-  return (val >= static_cast<int>(LineJoinType::BEVEL) && val <= static_cast<int>(LineJoinType::MITER));
-}
-
-bool isLineJoinEnum(const std::string& val) {
-  return false;
-}
-
 int convertStringToLineJoinEnum(const std::string& val) {
   std::string uppercase = makeUpperCase(val);
 
@@ -40,12 +33,71 @@ int convertStringToLineJoinEnum(const std::string& val) {
   return -1;
 }
 
+std::string to_string(const SymbolShapeType value) {
+  switch (value) {
+    case SymbolShapeType::CIRCLE:
+      return "CIRCLE";
+    case SymbolShapeType::SQUARE:
+      return "SQUARE";
+    case SymbolShapeType::CROSS:
+      return "CROSS";
+    case SymbolShapeType::DIAMOND:
+      return "DIAMOND";
+    case SymbolShapeType::TRIANGLE_UP:
+      return "TRIANGLE-UP";
+    case SymbolShapeType::TRIANGLE_DOWN:
+      return "TRIANGLE-DOWN";
+    case SymbolShapeType::TRIANGLE_RIGHT:
+      return "TRIANGLE-RIGHT";
+    case SymbolShapeType::TRIANGLE_LEFT:
+      return "TRIANGLE-LEFT";
+    case SymbolShapeType::HEXAGON_HORIZ:
+      return "HEXAGON-HORIZ";
+    case SymbolShapeType::HEXAGON_VERT:
+      return "HEXAGON-VERT";
+    case SymbolShapeType::MAX_SHAPE_TYPE:
+      CHECK(false);
+  }
+
+  return "";
+}
+
+int convertStringToSymbolShapeEnum(const std::string& val) {
+  std::string uppercase = makeUpperCase(val);
+
+  if (uppercase == to_string(SymbolShapeType::CIRCLE)) {
+    return static_cast<int>(SymbolShapeType::CIRCLE);
+  } else if (uppercase == to_string(SymbolShapeType::SQUARE)) {
+    return static_cast<int>(SymbolShapeType::SQUARE);
+  } else if (uppercase == to_string(SymbolShapeType::CROSS)) {
+    return static_cast<int>(SymbolShapeType::CROSS);
+  } else if (uppercase == to_string(SymbolShapeType::DIAMOND)) {
+    return static_cast<int>(SymbolShapeType::DIAMOND);
+  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_UP)) {
+    return static_cast<int>(SymbolShapeType::TRIANGLE_UP);
+  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_DOWN)) {
+    return static_cast<int>(SymbolShapeType::TRIANGLE_DOWN);
+  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_RIGHT)) {
+    return static_cast<int>(SymbolShapeType::TRIANGLE_RIGHT);
+  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_LEFT)) {
+    return static_cast<int>(SymbolShapeType::TRIANGLE_LEFT);
+  } else if (uppercase == to_string(SymbolShapeType::HEXAGON_HORIZ)) {
+    return static_cast<int>(SymbolShapeType::HEXAGON_HORIZ);
+  } else if (uppercase == to_string(SymbolShapeType::HEXAGON_VERT)) {
+    return static_cast<int>(SymbolShapeType::HEXAGON_VERT);
+  }
+
+  return -1;
+}
+
 std::string to_string(const GeomType value) {
   switch (value) {
     case GeomType::POINTS:
       return "POINTS";
     case GeomType::POLYS:
       return "POLYS";
+    case GeomType::SYMBOLS:
+      return "SYMBOLS";
   }
 
   return "";
@@ -59,6 +111,11 @@ std::ostream& operator<<(std::ostream& os, const QueryRenderer::LineJoinType val
 }
 
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::GeomType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::SymbolShapeType value) {
   os << QueryRenderer::to_string(value);
   return os;
 }

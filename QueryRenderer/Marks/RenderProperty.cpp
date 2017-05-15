@@ -406,7 +406,7 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(name: " + _name + ", vbo attr name: " + _vboAttrName + ", parent mark type: " +
+  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName + "\", parent mark type: " +
          to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 

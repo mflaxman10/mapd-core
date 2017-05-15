@@ -191,6 +191,12 @@ class GLResourceManager {
       const Resources::VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
       const Resources::GLIndexBufferShPtr& iboPtr = nullptr);
 
+  Resources::GLVertexArrayShPtr createInstancingVertexArray(
+      const Resources::VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+      const Resources::VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+      const size_t numInstancesPerAttr = 1,
+      const Resources::GLIndexBufferShPtr& instancedIboPtr = nullptr);
+
   const Resources::GLResourceShPtr getSharedResourcePtr(const Resources::GLResource* rsrc) const;
   Resources::GLResourceShPtr getSharedResourcePtr(const Resources::GLResource* rsrc);
 

@@ -77,7 +77,6 @@ class BaseRenderProperty {
   bool hasUboPtr(const GpuId& gpuId) const;
 
   bool isDecimal() const { return _decimalExpScale != 0; }
-
   bool isUndefined() const { return !_inType && !_outType; }
 
   QueryVertexBufferShPtr getVboPtr(const GpuId& gpuId) const;
@@ -104,6 +103,7 @@ class BaseRenderProperty {
                         const std::set<GpuId>& usedGpus,
                         const std::set<GpuId>& unusedGpus);
 
+  virtual QueryDataType getDataType() const = 0;
   virtual operator std::string() const = 0;
 
  protected:
@@ -232,10 +232,12 @@ class RenderProperty : public BaseRenderProperty {
 
   virtual ~RenderProperty() {}
 
+  virtual QueryDataType getDataType() const { return getDataTypeForType<T>(); }
+
   void initializeValue(const T& val) {
     // TODO: this is a public function.. should I protect from already existing data?
     _resetTypes();
-    _uniformVal.set(getDataTypeForType<T>(), val);
+    _uniformVal.set(getDataType(), val);
     _validateValue(false);
   }
 
@@ -449,7 +451,7 @@ class RenderProperty : public BaseRenderProperty {
 
   virtual void _validateValue(const bool hasScale) {}
 
-  void _resetValue() { _uniformVal.set(getDataTypeForType<T>(), T()); }
+  void _resetValue() final { _uniformVal.set(getDataType(), T()); }
 
   std::pair<bool, bool> _initTypeFromBuffer(const bool hasScale = false) final {
     bool inchanged = false, outchanged = false;
@@ -648,19 +650,35 @@ class EnumRenderProperty : public RenderProperty<int> {
  public:
   EnumRenderProperty(BaseMark* prntMark,
                      const std::string& name,
+                     const QueryDataType enumDataType,
                      const QueryRendererContextShPtr& ctx,
                      bool useScale = true,
                      bool flexibleType = true,
                      std::function<int(const std::string&)> stringConvertFunc = nullptr)
       : RenderProperty<int>(prntMark, name, ctx, useScale, flexibleType, false, true),
+        _enumDataType(enumDataType),
         _stringConvertFunc(stringConvertFunc) {}
 
   ~EnumRenderProperty() {}
 
+  QueryDataType getDataType() const final { return _enumDataType; }
+
  private:
+  QueryDataType _enumDataType;
   std::function<int(const std::string&)> _stringConvertFunc;
   void _validateValue(const bool hasScale) final;
 };
+
+// template <typename T>
+// struct JsonRndrProp {
+//   T prop;
+//   rapidjson::Pointer jsonPath;
+// };
+
+// typedef JsonRndrProp<RenderProperty<float>> JsonRndrPropf;
+// typedef JsonRndrProp<RenderProperty<uint64_t>> JsonRndrPropui64;
+// typedef JsonRndrProp<ColorRenderProperty> JsonRndrPropColor;
+// typedef JsonRndrProp<EnumRenderProperty> JsonRndrPropEnum;
 
 }  // namespace QueryRendererclass BaseRenderProperty {
 

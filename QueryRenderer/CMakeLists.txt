@@ -14,7 +14,7 @@ list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTab
 
 list(APPEND QUERY_RENDERER_SOURCES Interop/QueryBuffer.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/SymbolMark.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp Marks/shaders/lineTemplate_geom.cpp Marks/shaders/lineTemplate_frag.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Rendering/QueryAccumTxPool.cpp Rendering/QueryFramebuffer.cpp Rendering/QueryIdMapPixelBuffer.cpp Rendering/QueryRenderCompositor.cpp Rendering/QueryRenderSMAAPass.cpp Rendering/QueryRenderUnpremultiplyPass.cpp Rendering/DistributedRenderBufferCompositor.cpp Rendering/shaders/shaderSource.cpp)
 

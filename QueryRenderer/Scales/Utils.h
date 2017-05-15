@@ -67,6 +67,10 @@ T convertType(const QueryDataType type, const boost::any& value) {
       int64_t val = boost::any_cast<int64_t>(value);
       return static_cast<T>(val);
     }
+    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+      int val = boost::any_cast<unsigned int>(value);
+      return static_cast<T>(val);
+    }
     default:
       THROW_RUNTIME_EX("Converting " + to_string(type) + " to " + typeid(T).name() + " is currently unsupported.");
   }

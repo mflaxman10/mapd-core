@@ -8,12 +8,7 @@ namespace GL {
 namespace Resources {
 
 GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr)
-    : GLResource(rendererPtr, GLResourceType::VERTEXARRAY),
-      _vao(0),
-      _dirty(false),
-      _numVertices(0),
-      _useIbo(false),
-      _usedVbos() {
+    : GLResource(rendererPtr, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false), _useIbo(false), _usedVbos() {
   _initResource();
 }
 
@@ -29,6 +24,15 @@ GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
                              const GLIndexBufferShPtr& iboPtr)
     : GLVertexArray(rendererPtr) {
   _initialize(vboLayoutAttrToShaderAttrMap, iboPtr, getGLRenderer());
+}
+
+GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
+                             const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+                             const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+                             const size_t numInstancesPerAttr,
+                             const GLIndexBufferShPtr& instancedIboPtr)
+    : GLVertexArray(rendererPtr) {
+  _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr, getGLRenderer());
 }
 
 GLVertexArray::~GLVertexArray() {
@@ -60,9 +64,8 @@ void GLVertexArray::_makeEmpty() {
 void GLVertexArray::_clearCaches() {
   _deleteAllBufferRsrcs();
 
-  _numVertices = 0;
-  _numVerticesVbo.first.reset();
-  _numVerticesVbo.second.reset();
+  _numVerticesCache.clear();
+  _numInstancesCache.clear();
 
   _boundVboPtr.first.reset();
   _boundVboPtr.second.reset();
@@ -122,17 +125,28 @@ void GLVertexArray::validateBuffers() {
 
         // TODO(croot): these lock() calls can probably be improved by instead
         // doing owner_less calls as the lock call constructs a new object
-        if (_numVerticesVbo.first.lock() == vbo && _numVerticesVbo.second.lock() == boundLayoutData.first) {
-          if (numVerts < _numVertices) {
-            _numVertices = numVerts;
-          } else {
-            sync = true;
+        if (vboDataItem.second.isInstancesVbo) {
+          if (_numInstancesCache.equals(vbo, boundLayoutData.first)) {
+            if (numVerts < _numInstancesCache.count) {
+              _numInstancesCache.count = numVerts;
+            } else {
+              sync = true;
+            }
+            _numInstancesCache.setLayout(layoutToUse);
+          } else if (numVerts < _numInstancesCache.count) {
+            _numInstancesCache.set(numVerts, vbo, layoutToUse);
           }
-          _numVerticesVbo.second = layoutToUse;
-        } else if (numVerts < _numVertices) {
-          _numVertices = numVerts;
-          _numVerticesVbo.first = vbo;
-          _numVerticesVbo.second = layoutToUse;
+        } else {
+          if (_numVerticesCache.equals(vbo, boundLayoutData.first)) {
+            if (numVerts < _numVerticesCache.count) {
+              _numVerticesCache.count = numVerts;
+            } else {
+              sync = true;
+            }
+            _numVerticesCache.setLayout(layoutToUse);
+          } else if (numVerts < _numVerticesCache.count) {
+            _numVerticesCache.set(numVerts, vbo, layoutToUse);
+          }
         }
 
         boundLayoutData.second.first = layoutData.first;
@@ -256,7 +270,8 @@ void GLVertexArray::initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttr
 
 void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
                                        const VboAndLayoutPair& vboLayout,
-                                       const VboAttrToShaderAttrList& attrPairs) {
+                                       const VboAttrToShaderAttrList& attrPairs,
+                                       const size_t numInstancesPerAttr) {
   auto vbo = vboLayout.first;
   auto layout = vboLayout.second;
   RUNTIME_EX_ASSERT(vboLayout.second != nullptr || vboLayout.first->getNumBufferLayouts() == 1,
@@ -271,14 +286,14 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
     // going to attempt to add all attributes in the vbo's layout and
     // assuming that the name of the vbo attribute is the same name/type
     // as the vertex attr in the shader.
-    vbo->_bindToShaderInternal(shader, layout);
+    vbo->_bindToShaderInternal(shader, layout, "", "", numInstancesPerAttr);
   } else {
     for (auto& attrPair : attrPairs) {
-      vbo->_bindToShaderInternal(shader, layout, attrPair.first, attrPair.second);
+      vbo->_bindToShaderInternal(shader, layout, attrPair.first, attrPair.second, numInstancesPerAttr);
     }
   }
 
-  _addVertexBuffer(vbo, layout);
+  _addVertexBuffer(vbo, layout, numInstancesPerAttr > 0);
 
   _boundVboPtr.first = vbo;
   _boundVboPtr.second = layout;
@@ -354,11 +369,34 @@ void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAtt
   _setDirtyFlag(false);
 }
 
-void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) {
+void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+                                const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+                                const size_t numInstancesPerAttr,
+                                const GLIndexBufferShPtr& instancedIboPtr,
+                                GLRenderer* renderer) {
+  auto preInitData = _preInitialize(renderer);
+  auto shader = std::get<0>(preInitData);
+
+  for (auto& item : instancedAttrMap) {
+    _setVboLayoutAttrs(shader.get(), item.first, item.second);
+  }
+
+  for (auto& item : instancesAttrMap) {
+    _setVboLayoutAttrs(shader.get(), item.first, item.second, numInstancesPerAttr);
+  }
+
+  _postInitialize(instancedIboPtr, std::get<1>(preInitData), std::get<2>(preInitData), std::get<3>(preInitData));
+  _setDirtyFlag(false);
+}
+
+void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo,
+                                     const GLBufferLayoutShPtr& layout,
+                                     const bool isInstancesBuffer) {
   auto itr = _usedVbos.find(vbo.get());
   auto data = vbo->getBufferLayoutData(layout);
   if (itr != _usedVbos.end()) {
     CHECK(!itr->second.vboPtr.expired());
+    CHECK(isInstancesBuffer == itr->second.isInstancesVbo);
     itr->second.layouts.insert({layout, std::move(data)});
   } else {
     auto emplacertn =
@@ -366,13 +404,19 @@ void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo, const GLBuf
     CHECK(emplacertn.second);
     emplacertn.first->second.vboPtr = vbo;
     emplacertn.first->second.layouts.insert({layout, std::move(data)});
+    emplacertn.first->second.isInstancesVbo = isInstancesBuffer;
   }
 
   auto numVboVertices = vbo->numVertices(layout);
-  if (_numVertices == 0 || numVboVertices < _numVertices) {
-    _numVertices = numVboVertices;
-    _numVerticesVbo.first = vbo;
-    _numVerticesVbo.second = layout;
+
+  if (isInstancesBuffer) {
+    if (_numInstancesCache.isEmpty() || numVboVertices < _numInstancesCache.count) {
+      _numInstancesCache.set(numVboVertices, vbo, layout);
+    }
+  } else {
+    if (_numVerticesCache.isEmpty() || numVboVertices < _numVerticesCache.count) {
+      _numVerticesCache.set(numVboVertices, vbo, layout);
+    }
   }
 }
 
@@ -397,9 +441,8 @@ void GLVertexArray::_syncWithVBOs() {
   // size_t numVboItems, numVboVertices;
   size_t numVboVertices;
 
-  _numVertices = 0;
-  _numVerticesVbo.first.reset();
-  _numVerticesVbo.second.reset();
+  _numVerticesCache.clear();
+  _numInstancesCache.clear();
 
   GLVertexBufferShPtr vboPtr;
 
@@ -410,10 +453,14 @@ void GLVertexArray::_syncWithVBOs() {
       for (auto& layoutData : vboData.second.layouts) {
         numVboVertices = vboPtr->numVertices(layoutData.first);
 
-        if (_numVertices == 0 || numVboVertices < _numVertices) {
-          _numVertices = numVboVertices;
-          _numVerticesVbo.first = vboPtr;
-          _numVerticesVbo.second = layoutData.first;
+        if (vboData.second.isInstancesVbo) {
+          if (_numInstancesCache.isEmpty() || numVboVertices < _numInstancesCache.count) {
+            _numInstancesCache.set(numVboVertices, vboPtr, layoutData.first);
+          }
+        } else {
+          if (_numVerticesCache.isEmpty() || numVboVertices < _numVerticesCache.count) {
+            _numVerticesCache.set(numVboVertices, vboPtr, layoutData.first);
+          }
         }
       }
     } else {

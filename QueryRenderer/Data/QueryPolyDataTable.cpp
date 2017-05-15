@@ -1237,13 +1237,6 @@ std::tuple<DataColumnUqPtr, int, int, int, int> createPolyDataColumnFromRowMajor
     int numLineLoops = getNumLineLoopsInPolyColumn(polyDataColumn);
 
     return std::make_tuple(std::move(polyDataColumnPtr), numVerts, numPolys, numTris, numLineLoops);
-
-    // double val = rowItem.GetDouble();
-    // if (val <= std::numeric_limits<float>::max() && val >= std::numeric_limits<float>::lowest()) {
-    //   return DataColumnUqPtr(new TDataColumn<float>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
-    // } else {
-    //   return DataColumnUqPtr(new TDataColumn<double>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
-    // }
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         xitem, "Cannot create poly data. The JSON data type for the coordinates is not supported."));

@@ -23,13 +23,14 @@ QueryRendererContext::QueryRendererContext(const std::string& userId,
     : _qrmGpuCache(qrmGpuCache),
       executor_(nullptr),
       _userWidget(userId, widgetId),
-      _width(0),
-      _height(0),
       _doHitTest(doHitTest),
       _doDepthTest(doDepthTest),
       _supportsInt64(qrmGpuCache->supportsInt64()),
       _jsonCache(nullptr),
-      _currCbId(0) {}
+      _currCbId(0),
+      _currPropCbId(0),
+      _width(0),
+      _height(0) {}
 
 QueryRendererContext::QueryRendererContext(const std::string& userId,
                                            int widgetId,
@@ -41,14 +42,15 @@ QueryRendererContext::QueryRendererContext(const std::string& userId,
     : _qrmGpuCache(qrmGpuCache),
       executor_(nullptr),
       _userWidget(userId, widgetId),
-      _width(width),
-      _height(height),
       _doHitTest(doHitTest),
       _doDepthTest(doDepthTest),
       _supportsInt64(qrmGpuCache->supportsInt64()),
       _jsonCache(nullptr),
       _currCbId(0),
-      _queryDataLayoutPtr(nullptr) {}
+      _currPropCbId(0),
+      _queryDataLayoutPtr(nullptr),
+      _width(width),
+      _height(height) {}
 
 QueryRendererContext::~QueryRendererContext() {
   _clear();
@@ -84,6 +86,18 @@ void QueryRendererContext::_updateConfigGpuResources() {
   for (auto geomItr : _geomConfigs) {
     geomItr->_initGpuResources(this, false);
   }
+}
+
+void QueryRendererContext::setWidthHeight(const size_t width, const size_t height) {
+  _width = width;
+  _height = height;
+
+  auto fwidth = static_cast<float>(width);
+  auto fheight = static_cast<float>(height);
+  auto proja = 2.0f / fwidth;
+  auto projb = 2.0f / fheight;
+  ::Rendering::Math::Matrix2d<float> tmp({proja, 0, 0, projb, -1, -1});
+  _viewProjMatrix = tmp;
 }
 
 bool QueryRendererContext::hasDataTable(const std::string& tableName) const {
@@ -265,6 +279,43 @@ void QueryRendererContext::unsubscribeFromRefEvent(RefEventType eventType,
   }
 
   // TODO(croot): throw an error or warning?
+}
+
+PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
+    const std::string& propName,
+    std::function<void(const size_t, const size_t)> cbFunc) {
+  auto cbId = ++_currPropCbId;
+  if (propName == "width") {
+    _width.addCallback(cbId, cbFunc);
+  } else if (propName == "height") {
+    _height.addCallback(cbId, cbFunc);
+  } else {
+    _currPropCbId--;  // restore callback id
+    THROW_RUNTIME_EX("Invalid size_t property: " + propName);
+  }
+
+  return cbId;
+}
+
+PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
+    const std::string& propName,
+    std::function<void(const ::Rendering::Math::Matrix2d<float>&, const ::Rendering::Math::Matrix2d<float>&)> cbFunc) {
+  auto cbId = ++_currPropCbId;
+  if (propName == "viewProjMatrix") {
+    _viewProjMatrix.addCallback(cbId, cbFunc);
+  } else {
+    _currPropCbId--;  // restore callback id
+    THROW_RUNTIME_EX("Invalid matrix2d property: " + propName);
+  }
+
+  return cbId;
+}
+
+void QueryRendererContext::unsubscribeFromPropEvent(const PropUpdateCallbackId cbId) {
+  if (_width.removeCallback(cbId) || _height.removeCallback(cbId) || _viewProjMatrix.removeCallback(cbId)) {
+    return;
+  }
+  THROW_RUNTIME_EX("Invalid callback id: " + std::to_string(cbId));
 }
 
 std::set<GpuId> QueryRendererContext::getUsedGpus() const {

@@ -7,6 +7,7 @@
 #include "Data/Types.h"
 #include "Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
+#include <Rendering/Math/Matrix2d.h>
 
 namespace QueryRenderer {
 
@@ -32,6 +33,9 @@ class QueryRendererContext {
 
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
+  void setWidthHeight(const size_t width, const size_t height);
+
+  const ::Rendering::Math::Matrix2d<float>& getViewProjMatrix() const { return _viewProjMatrix.getDataRef(); }
 
   const std::string& getUserId() const { return _userWidget.userId; }
   int getWidgetId() const { return _userWidget.widgetId; }
@@ -70,6 +74,15 @@ class QueryRendererContext {
 
   RefCallbackId subscribeToRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
   void unsubscribeFromRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);
+
+  PropUpdateCallbackId subscribeToPropEvent(const std::string& propName,
+                                            std::function<void(const size_t, const size_t)> cbFunc);
+
+  PropUpdateCallbackId subscribeToPropEvent(
+      const std::string& propName,
+      std::function<void(const ::Rendering::Math::Matrix2d<float>&, const ::Rendering::Math::Matrix2d<float>&)> cbFunc);
+
+  void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
   std::set<GpuId> getUsedGpus() const;
 
@@ -126,8 +139,11 @@ class QueryRendererContext {
   int16_t nodeIdx_;
 
   UserWidgetIdPair _userWidget;
-  size_t _width;
-  size_t _height;
+
+  // size_t _width;
+  // size_t _height;
+  // ::Rendering::Math::Matrix2d<float> _viewProjMatrix;
+
   bool _doHitTest;
   bool _doDepthTest;
   bool _supportsInt64;
@@ -137,6 +153,8 @@ class QueryRendererContext {
   RefCallbackId _currCbId;
   EventCallbacksMap _eventCallbacksMap;
 
+  PropUpdateCallbackId _currPropCbId;
+
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 
   void _clear(bool preserveDimensions = false);
@@ -145,6 +163,47 @@ class QueryRendererContext {
   void _fireRefEvent(RefEventType eventType, const RefObjShPtr& eventObj);
 
   void _update();
+
+  // TODO(croot): find a better way to handle evented properties generically
+  template <typename T>
+  class EventedProperty {
+    using TParam = typename std::conditional<std::is_fundamental<T>::value, T, T&>::type;
+    typedef std::function<void(const TParam, const TParam)> CallbackFunc;
+
+   public:
+    EventedProperty() : currval() {}
+    EventedProperty(const TParam propDefault) : currval(propDefault) {}
+
+    EventedProperty& operator=(const TParam newval) {
+      if (newval != currval) {
+        auto oldval = currval;
+        currval = newval;
+        for (auto& itr : callbacks) {
+          itr.second(currval, oldval);
+        }
+      }
+      return *this;
+    }
+
+    const T& getDataRef() const { return currval; }
+
+    operator T() const { return currval; }
+
+    void addCallback(const PropUpdateCallbackId cbId, CallbackFunc callback) {
+      CHECK(callbacks.find(cbId) == callbacks.end());
+      callbacks.insert({cbId, callback});
+    }
+
+    bool removeCallback(const PropUpdateCallbackId cbId) { return callbacks.erase(cbId) > 0; }
+
+   private:
+    T currval;
+    std::unordered_map<PropUpdateCallbackId, CallbackFunc> callbacks;
+  };
+
+  EventedProperty<size_t> _width;
+  EventedProperty<size_t> _height;
+  EventedProperty<::Rendering::Math::Matrix2d<float>> _viewProjMatrix;
 };
 };  // QueryRenderer namespace
 

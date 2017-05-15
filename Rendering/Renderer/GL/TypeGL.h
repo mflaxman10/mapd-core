@@ -46,7 +46,7 @@ struct BaseTypeGL {
     return _glslType;
   }
 
-  void bind(GLuint shaderAttrLoc, int stride, int offset) const {
+  void bind(const GLuint shaderAttrLoc, const int stride, const int offset) const {
     if (_useAsFloat) {
       MAPD_CHECK_GL_ERROR(glVertexAttribPointer(shaderAttrLoc,
                                                 numComponents(),

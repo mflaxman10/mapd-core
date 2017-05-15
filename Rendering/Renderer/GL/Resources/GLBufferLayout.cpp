@@ -234,7 +234,8 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
                                              const size_t usedBytes,
                                              const size_t offsetBytes,
                                              const std::string& attr,
-                                             const std::string& shaderAttr) const {
+                                             const std::string& shaderAttr,
+                                             const size_t numInstancesForAttr) const {
   GLuint attrLoc;
   BaseTypeGL* attrPtr;
   GLBufferAttrInfo* bufAttrPtr;
@@ -246,6 +247,9 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
       attrLoc = activeShader->getVertexAttributeLocation(bufAttrPtr->name);
       attrPtr = bufAttrPtr->typeInfo;
       attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + bufAttrPtr->offset);
+      if (numInstancesForAttr) {
+        MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
+      }
     }
   } else {
     const BufferAttrMap_by_name& nameLookup = _attrMap.get<name>();
@@ -257,6 +261,10 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
     attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : bufAttrPtr->name);
     attrPtr = bufAttrPtr->typeInfo;
     attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + bufAttrPtr->offset);
+
+    if (numInstancesForAttr) {
+      MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
+    }
   }
 }
 
@@ -276,7 +284,8 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
                                             const size_t usedBytes,
                                             const size_t offsetBytes,
                                             const std::string& attr,
-                                            const std::string& shaderAttr) const {
+                                            const std::string& shaderAttr,
+                                            const size_t numInstancesForAttr) const {
   GLuint attrLoc;
   BaseTypeGL* attrPtr;
   int offset = offsetBytes;
@@ -293,6 +302,11 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
       attrPtr = bufAttrPtr->typeInfo;
       attrPtr->bind(attrLoc, bufAttrPtr->stride, offset);
       MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
+
+      if (numInstancesForAttr) {
+        MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
+      }
+
       offset += attrPtr->numBytes() * numVerts;
     }
   } else {
@@ -307,6 +321,10 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
         attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : bufAttrPtr->name);
         attrPtr->bind(attrLoc, bufAttrPtr->stride, offset);
         MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
+
+        if (numInstancesForAttr) {
+          MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
+        }
         break;
       }
 

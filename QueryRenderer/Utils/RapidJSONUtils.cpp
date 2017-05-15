@@ -46,6 +46,7 @@ QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const rapidjson::Value& obj
 AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj, bool supportString) {
   AnyDataType rtn;
   rapidjson::Type type = obj.GetType();
+  int enumVal;
 
   switch (type) {
     case rapidjson::kNumberType:
@@ -74,13 +75,18 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj, b
       }
       break;
     case rapidjson::kStringType: {
+      // TODO(croot): pass valid string types to validate this or provide a validation
+      // function as a pointer to validate the strings
       std::string val = obj.GetString();
       if (supportString) {
         rtn.set(QueryDataType::STRING, val);
       } else if (::Rendering::Colors::isColorString(val)) {
         rtn.set(QueryDataType::COLOR, ::Rendering::Colors::ColorUnion(val));
+      } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
+        rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
       } else {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj, "non-color strings are not a supported type."));
+        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+            obj, "non-color or non-symbol shape strings are not a supported type."));
       }
     } break;
     case rapidjson::kTrueType:

@@ -6,7 +6,9 @@
 
 namespace QueryRenderer {
 
-ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeStr, const std::string& funcName) {
+ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeStr,
+                                                              const std::string& funcName,
+                                                              const bool inclFuncSignature) {
   std::string regexStr = "\\h*\\w+\\h+" + funcName + "\\h*\\([\\w\\h\\v,]*\\)\\h*\\v*\\{";
   boost::regex funcSignatureRegex(regexStr);
 
@@ -31,6 +33,7 @@ ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeS
         break;
       }
     }
+    curr_pos += 1;
   }
 
   if (!scopeStack.empty()) {
@@ -38,7 +41,7 @@ ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeS
     return str_itr_range();
   }
 
-  return str_itr_range(signature_range.begin(), lastItr);
+  return str_itr_range((inclFuncSignature ? signature_range.begin() : signature_range.end()), lastItr);
 }
 
 void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& prop, std::string& shaderSrc) {

@@ -58,12 +58,14 @@ void GLVertexBuffer::bufferData(void* data, const size_t numBytes, const GLBuffe
 void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
                                            const GLBufferLayoutShPtr& layoutPtr,
                                            const std::string& attr,
-                                           const std::string& shaderAttr) {
+                                           const std::string& shaderAttr,
+                                           const size_t numInstancesPerAttr) {
   RUNTIME_EX_ASSERT(_bufferId != 0, "Cannot bind vertex buffer. It has not been initialized with data.");
   auto layoutData = _getBufferLayoutDataToUse(layoutPtr, "Cannot bind vertex buffer to shader. ");
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, _bufferId));
-  layoutData.layoutPtr->bindToShader(activeShader, layoutData.usedBytes, layoutData.offsetBytes, attr, shaderAttr);
+  layoutData.layoutPtr->bindToShader(
+      activeShader, layoutData.usedBytes, layoutData.offsetBytes, attr, shaderAttr, numInstancesPerAttr);
 }
 
 void GLVertexBuffer::debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx) {

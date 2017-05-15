@@ -36,7 +36,8 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
   void _bindToShaderInternal(GLShader* activeShader,
                              const GLBufferLayoutShPtr& layoutPtr = nullptr,
                              const std::string& attr = "",
-                             const std::string& shaderAttr = "");
+                             const std::string& shaderAttr = "",
+                             const size_t numInstancesPerAttr = 0);
 
   void _layoutAddedCB(const BoundLayoutData& layoutData) final {}
   void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData, const BoundLayoutData& postUpdateLayoutData) final {

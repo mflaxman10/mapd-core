@@ -127,7 +127,8 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                     const size_t usedBytes,
                     const size_t offsetBytes,
                     const std::string& attr = "",
-                    const std::string& shaderAttr = "") const final;
+                    const std::string& shaderAttr = "",
+                    const size_t numInstancesPerAttr = 0) const final;
 
   static void _initNumAlignmentBytes();
   static void _initMaxUniformBlockSize();

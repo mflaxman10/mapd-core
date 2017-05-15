@@ -204,6 +204,78 @@ struct Uniform4dAttr : UniformAttrInfo {
   }
 };
 
+struct UniformMatrix2x2fAttr : UniformMatrixfAttr {
+  UniformMatrix2x2fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 2, 2) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 4);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix3x3fAttr : UniformMatrixfAttr {
+  UniformMatrix3x3fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 3, 3) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 9);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix4x4fAttr : UniformMatrixfAttr {
+  UniformMatrix4x4fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 4, 4) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 16);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix2x3fAttr : UniformMatrixfAttr {
+  UniformMatrix2x3fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 2, 3) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 6);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix3x2fAttr : UniformMatrixfAttr {
+  UniformMatrix3x2fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 3, 2) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 6);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix2x4fAttr : UniformMatrixfAttr {
+  UniformMatrix2x4fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 2, 4) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 8);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix4x2fAttr : UniformMatrixfAttr {
+  UniformMatrix4x2fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 4, 2) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 8);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix3x4fAttr : UniformMatrixfAttr {
+  UniformMatrix3x4fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 3, 4) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 12);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
+struct UniformMatrix4x3fAttr : UniformMatrixfAttr {
+  UniformMatrix4x3fAttr(GLint t, GLint s, GLuint l) : UniformMatrixfAttr(t, s, l, 4, 3) {}
+  void setAttr(const void* data, GLint attrSize) {
+    CHECK(attrSize == 12);
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+  }
+};
+
 UniformSamplerAttr::UniformSamplerAttr(GLint t, GLint s, GLuint l, GLenum target, GLint startTxImgUnit)
     : UniformAttrInfo(t, s, l), target(target), startTexImgUnit(startTxImgUnit) {}
 
@@ -657,6 +729,15 @@ using detail::Uniform1dAttr;
 using detail::Uniform2dAttr;
 using detail::Uniform3dAttr;
 using detail::Uniform4dAttr;
+using detail::UniformMatrix2x2fAttr;
+using detail::UniformMatrix3x3fAttr;
+using detail::UniformMatrix4x4fAttr;
+using detail::UniformMatrix2x3fAttr;
+using detail::UniformMatrix3x2fAttr;
+using detail::UniformMatrix2x4fAttr;
+using detail::UniformMatrix4x2fAttr;
+using detail::UniformMatrix3x4fAttr;
+using detail::UniformMatrix4x3fAttr;
 using detail::UniformSamplerAttr;
 using detail::UniformImageLoadStoreAttr;
 using detail::UniformBlockAttrInfo;
@@ -911,6 +992,35 @@ static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(GLint type, GLi
     // case GL_INT_IMAGE_CUBE_MAP_ARRAY:
     // case GL_UNSIGNED_INT_IMAGE_CUBE_MAP_ARRAY:
 
+    case GL_FLOAT_MAT2x3:
+      return std::make_unique<UniformMatrix2x3fAttr>(type, size, location);
+    case GL_FLOAT_MAT2x4:
+      return std::make_unique<UniformMatrix2x4fAttr>(type, size, location);
+    case GL_FLOAT_MAT3x2:
+      return std::make_unique<UniformMatrix3x2fAttr>(type, size, location);
+    case GL_FLOAT_MAT3x4:
+      return std::make_unique<UniformMatrix3x4fAttr>(type, size, location);
+    case GL_FLOAT_MAT4x2:
+      return std::make_unique<UniformMatrix4x2fAttr>(type, size, location);
+    case GL_FLOAT_MAT4x3:
+      return std::make_unique<UniformMatrix4x3fAttr>(type, size, location);
+    case GL_FLOAT_MAT2:
+      return std::make_unique<UniformMatrix2x2fAttr>(type, size, location);
+    case GL_FLOAT_MAT3:
+      return std::make_unique<UniformMatrix3x3fAttr>(type, size, location);
+    case GL_FLOAT_MAT4:
+      return std::make_unique<UniformMatrix4x4fAttr>(type, size, location);
+
+    // case GL_DOUBLE_MAT2:
+    // case GL_DOUBLE_MAT3:
+    // case GL_DOUBLE_MAT4:
+    // case GL_DOUBLE_MAT2x3:
+    // case GL_DOUBLE_MAT2x4:
+    // case GL_DOUBLE_MAT3x2:
+    // case GL_DOUBLE_MAT3x4:
+    // case GL_DOUBLE_MAT4x2:
+    // case GL_DOUBLE_MAT4x3:
+
     default:
       THROW_RUNTIME_EX("createUniformAttrPtr(): GL type " + std::to_string(type) + " is not yet a supported type.");
       break;
@@ -987,7 +1097,8 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     // clean out the shader references
     _cleanupResource();
     THROW_RUNTIME_EX("Error linking the shader: " + errStr + "\n\nVertex Shader Src:\n" + vertSrc +
-                     "\n\nFragment shader src:\n" + fragSrc);
+                     "\n\nFragment shader src:\n" + fragSrc +
+                     (geomSrc.length() ? "\n\nGeometry Shader Src:\n" + geomSrc : ""));
   }
 
   GLint numAttrs;

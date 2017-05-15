@@ -31,9 +31,6 @@ const TypeGLShPtr& ScaleDomainRangeData<ColorRGBA>::getTypeGL() {
 }
 
 template <>
-const QueryDataType ScaleDomainRangeData<ColorRGBA>::dataType = QueryDataType::COLOR;
-
-template <>
 ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorRGBA(ColorUnion(obj.GetString()));
 }
@@ -70,9 +67,6 @@ const TypeGLShPtr& ScaleDomainRangeData<ColorHSL>::getTypeGL() {
   }
   return _cachedTypeGL;
 }
-
-template <>
-const QueryDataType ScaleDomainRangeData<ColorHSL>::dataType = QueryDataType::COLOR;
 
 template <>
 ColorHSL ScaleDomainRangeData<ColorHSL>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
@@ -112,9 +106,6 @@ const TypeGLShPtr& ScaleDomainRangeData<ColorLAB>::getTypeGL() {
 }
 
 template <>
-const QueryDataType ScaleDomainRangeData<ColorLAB>::dataType = QueryDataType::COLOR;
-
-template <>
 ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorLAB(ColorUnion(obj.GetString()));
 }
@@ -150,9 +141,6 @@ const TypeGLShPtr& ScaleDomainRangeData<ColorHCL>::getTypeGL() {
   }
   return _cachedTypeGL;
 }
-
-template <>
-const QueryDataType ScaleDomainRangeData<ColorHCL>::dataType = QueryDataType::COLOR;
 
 template <>
 ColorHCL ScaleDomainRangeData<ColorHCL>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
@@ -192,9 +180,6 @@ const TypeGLShPtr& ScaleDomainRangeData<std::string>::getTypeGL() {
 }
 
 template <>
-const QueryDataType ScaleDomainRangeData<std::string>::dataType = QueryDataType::STRING;
-
-template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return obj.GetString();
 }
@@ -209,15 +194,10 @@ void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& s
 /*
  * unsigned int specializations
  */
-template <>
-const QueryDataType ScaleDomainRangeData<unsigned int>::dataType = QueryDataType::UINT;
 
 /*
  * int specializations
  */
-template <>
-const QueryDataType ScaleDomainRangeData<int>::dataType = QueryDataType::INT;
-
 template <>
 int ScaleDomainRangeData<int>::getNullValue() {
   return NULL_INT;
@@ -227,9 +207,6 @@ int ScaleDomainRangeData<int>::getNullValue() {
  * float specializations
  */
 template <>
-const QueryDataType ScaleDomainRangeData<float>::dataType = QueryDataType::FLOAT;
-
-template <>
 float ScaleDomainRangeData<float>::getNullValue() {
   return NULL_FLOAT;
 }
@@ -237,9 +214,6 @@ float ScaleDomainRangeData<float>::getNullValue() {
 /*
  * double specializations
  */
-template <>
-const QueryDataType ScaleDomainRangeData<double>::dataType = QueryDataType::DOUBLE;
-
 template <>
 double ScaleDomainRangeData<double>::getNullValue() {
   return NULL_DOUBLE;
@@ -249,9 +223,6 @@ double ScaleDomainRangeData<double>::getNullValue() {
  * int64_t specializations
  */
 template <>
-const QueryDataType ScaleDomainRangeData<int64_t>::dataType = QueryDataType::INT64;
-
-template <>
 int64_t ScaleDomainRangeData<int64_t>::getNullValue() {
   return NULL_INT;
 }
@@ -259,7 +230,5 @@ int64_t ScaleDomainRangeData<int64_t>::getNullValue() {
 /*
  * uint64_t specializations
  */
-template <>
-const QueryDataType ScaleDomainRangeData<uint64_t>::dataType = QueryDataType::UINT64;
 
 }  // namespace QueryRenderer

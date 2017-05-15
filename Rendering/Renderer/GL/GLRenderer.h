@@ -144,8 +144,18 @@ class GLRenderer : public Renderer {
 
   void drawIndirectVertexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
 
+  void drawInstancedVertexBuffers(GLenum primitiveMode,
+                                  size_t startIndex = 0,
+                                  int numItemsToDrawInstanced = -1,
+                                  int numInstances = -1);
+
   void drawIndexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
   void drawIndirectIndexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
+
+  void drawInstancedIndexBuffers(GLenum primitiveMode,
+                                 size_t startIndex = 0,
+                                 int numItemsToDrawInstanced = -1,
+                                 int numInstances = -1);
 
   void getReadFramebufferPixels(GLenum attachment,
                                 size_t startx,

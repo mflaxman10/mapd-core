@@ -59,10 +59,14 @@ class PolyMark : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildVAOData(const GpuId& gpuId,
-                     ::Rendering::GL::Resources::GLShader* activeShader,
-                     ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-                     ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) final;
+  void _buildFillVAO(const GpuId& gpuId,
+                     ::Rendering::GL::GLRenderer* renderer,
+                     ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                     PerGpuData& gpuData) final;
+  void _buildStrokeVAO(const GpuId& gpuId,
+                       ::Rendering::GL::GLRenderer* renderer,
+                       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                       PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
                               const std::set<BaseRenderProperty*>& props,
@@ -71,6 +75,13 @@ class PolyMark : public BaseMark {
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
+
+  static void _buildVAOData(const GpuId& gpuId,
+                            const PropMap& vboProps,
+                            const QueryDataTableShPtr& dataPtr,
+                            ::Rendering::GL::Resources::GLShader* activeShader,
+                            ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
+                            ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo);
 };
 
 }  // namespace QueryRenderer

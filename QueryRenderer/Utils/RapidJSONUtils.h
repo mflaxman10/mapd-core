@@ -3,6 +3,7 @@
 
 #include "../Types.h"
 #include "../Data/Types.h"
+#include "../Marks/Enums.h"
 
 #include <Rendering/RenderError.h>
 #include <Rendering/Colors/Types.h>
@@ -46,18 +47,24 @@ class AnyDataType {
     try {
       switch (_type) {
         case QueryDataType::INT:
-          return static_cast<T>(boost::any_cast<int>(_val));
+          return boost::any_cast<int>(_val);
         case QueryDataType::UINT:
-          return static_cast<T>(boost::any_cast<unsigned int>(_val));
+          return boost::any_cast<unsigned int>(_val);
         case QueryDataType::FLOAT:
-          return static_cast<T>(boost::any_cast<float>(_val));
+          return boost::any_cast<float>(_val);
         case QueryDataType::INT64:
-          return static_cast<T>(boost::any_cast<int64_t>(_val));
+          return boost::any_cast<int64_t>(_val);
         case QueryDataType::UINT64:
-          return static_cast<T>(boost::any_cast<uint64_t>(_val));
+          return boost::any_cast<uint64_t>(_val);
         case QueryDataType::DOUBLE:
-          return static_cast<T>(boost::any_cast<double>(_val));
-        default:
+          return boost::any_cast<double>(_val);
+        case QueryDataType::LINE_JOIN_ENUM:
+        case QueryDataType::SYMBOL_SHAPE_ENUM:
+          return boost::any_cast<int>(_val);
+        case QueryDataType::COLOR:
+        case QueryDataType::STRING:
+        case QueryDataType::BOOL:
+        case QueryDataType::POLYGON_DOUBLE:
           break;
       }
     } catch (boost::bad_any_cast& err) {
@@ -66,8 +73,8 @@ class AnyDataType {
           to_string(_type) + " but its value is not.");
     }
 
-    THROW_RUNTIME_EX("Conversion of the val of AnyDataType type " + std::string(_val.type().name()) + " to type " +
-                     typeid(T()).name() + " is not supported");
+    THROW_RUNTIME_EX("Conversion of the val of AnyDataType type " + to_string(_type) + " (" +
+                     std::string(_val.type().name()) + ") to type " + typeid(T()).name() + " is not supported");
     return T();
   }
 
@@ -138,9 +145,20 @@ class AnyDataType {
           return rtn;
         case QueryDataType::COLOR:
           rtn += std::string(boost::any_cast<::Rendering::Colors::ColorUnion>(_val));
+          return rtn;
         case QueryDataType::STRING:
           rtn += std::string(boost::any_cast<std::string>(_val));
-        default:
+          return rtn;
+        case QueryDataType::BOOL:
+          rtn += std::to_string(boost::any_cast<bool>(_val));
+          return rtn;
+        case QueryDataType::LINE_JOIN_ENUM:
+          rtn += to_string(static_cast<LineJoinType>(boost::any_cast<int>(_val)));
+          return rtn;
+        case QueryDataType::SYMBOL_SHAPE_ENUM:
+          rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
+          return rtn;
+        case QueryDataType::POLYGON_DOUBLE:
           break;
       }
     } catch (boost::bad_any_cast& err) {
@@ -175,7 +193,7 @@ struct RapidJSONUtils {
 
   template <typename T>
   static T getNumValFromJSONObj(const rapidjson::Value& obj) {
-    RUNTIME_EX_ASSERT(obj.IsNumber() || obj.IsBool(),
+    RUNTIME_EX_ASSERT(obj.IsNumber() || obj.IsBool() || obj.IsString(),
                       getJsonParseErrorStr(
                           obj, "getNumValFromJSONObj(): rapidjson object is not a number. Cannot get a number value."));
 
@@ -210,6 +228,13 @@ struct RapidJSONUtils {
     } else if (obj.IsDouble()) {
       auto val = obj.GetDouble();
       rtn = static_cast<T>(val);
+    } else if (obj.IsString()) {
+      // TODO(croot): this would only be called in int/uint cases.
+      // could make specialized funcs to thin out the other types
+      auto val = obj.GetString();
+      auto enumVal = convertStringToSymbolShapeEnum(val);
+      RUNTIME_EX_ASSERT(enumVal >= 0, getJsonParseErrorStr(obj, "json object is not a valid symbol shape"));
+      return static_cast<T>(enumVal);
     }
 
     return rtn;

@@ -39,10 +39,14 @@ class PointMark : public BaseMark {
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
   void _updateShader() final;
 
-  void _buildVAOData(const GpuId& gpuId,
-                     ::Rendering::GL::Resources::GLShader* activeShader,
-                     ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-                     ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) final;
+  void _buildFillVAO(const GpuId& gpuId,
+                     ::Rendering::GL::GLRenderer* renderer,
+                     ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                     PerGpuData& gpuData) final;
+  void _buildStrokeVAO(const GpuId& gpuId,
+                       ::Rendering::GL::GLRenderer* renderer,
+                       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                       PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader);
 

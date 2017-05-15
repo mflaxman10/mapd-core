@@ -11,7 +11,9 @@ struct ShaderUtils {
   typedef std::string::iterator str_itr;
   typedef boost::iterator_range<str_itr> str_itr_range;
 
-  static str_itr_range getGLSLFunctionBounds(std::string& codeStr, const std::string& funcName);
+  static str_itr_range getGLSLFunctionBounds(std::string& codeStr,
+                                             const std::string& funcName,
+                                             const bool inclFuncSignature = true);
   static void setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& prop, std::string& shaderSrc);
   static void setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty& prop,
                                                    std::string& shaderSrc,

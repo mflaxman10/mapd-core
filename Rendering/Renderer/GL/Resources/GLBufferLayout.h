@@ -132,7 +132,8 @@ class GLBaseBufferLayout {
                             const size_t usedBytes,
                             const size_t offsetBytes,
                             const std::string& attr = "",
-                            const std::string& shaderAttr = "") const = 0;
+                            const std::string& shaderAttr = "",
+                            const size_t numInstancesForAttr = 0) const = 0;
 
   friend class ::Rendering::GL::Resources::GLLayoutManagerBuffer;
   friend class ::Rendering::GL::Resources::GLVertexBuffer;
@@ -151,7 +152,8 @@ class GLCustomBufferLayout : public GLBaseBufferLayout {
                     const size_t usedBytes,
                     const size_t offsetBytes,
                     const std::string& attr = "",
-                    const std::string& shaderAttr = "") const final {
+                    const std::string& shaderAttr = "",
+                    const size_t numInstancesForAttr = 0) const final {
     // TODO(croot): implement
     THROW_RUNTIME_EX("CustomBufferLayout::bindToShader() has yet to be implemented.");
   }
@@ -184,7 +186,8 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
                     const size_t usedBytes,
                     const size_t offsetBytes,
                     const std::string& attr = "",
-                    const std::string& shaderAttr = "") const final;
+                    const std::string& shaderAttr = "",
+                    const size_t numInstancesForAttr = 0) const final;
 };
 
 class GLSequentialBufferLayout : public GLBaseBufferLayout {
@@ -213,7 +216,8 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
                     const size_t usedBytes,
                     const size_t offsetBytes,
                     const std::string& attr = "",
-                    const std::string& shaderAttr = "") const final;
+                    const std::string& shaderAttr = "",
+                    const size_t numInstancesForAttr = 0) const final;
 };
 
 }  // namespace Resources

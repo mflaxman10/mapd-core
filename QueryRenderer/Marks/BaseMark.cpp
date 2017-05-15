@@ -330,7 +330,6 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
     qrmGpuData->makeActiveOnCurrentThread();
 
     currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-
     CHECK(currRenderer != nullptr);
 
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
@@ -340,13 +339,9 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
                                  (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
       currRenderer->bindShader(itr.second.shaderPtr);
 
-      // build property map for how vertex buffer attributes will
-      // be bound to shader attributes
-      VboLayoutAttrToShaderAttrMap attrMap;
-      ::Rendering::GL::Resources::GLIndexBufferShPtr ibo;
-      _buildVAOData(itr.first, itr.second.shaderPtr.get(), attrMap, ibo);
-
-      itr.second.vaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
+      // build vertex array object that binds buffers and maps how vertex buffer attributes will
+      // be attached to shader attributes
+      _buildFillVAO(itr.first, currRenderer, rsrcMgr, itr.second);
       deleteVao = false;
     } else if (!itr.second.shaderPtr || deleteVao) {
       itr.second.vaoPtr = nullptr;
@@ -355,11 +350,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
     if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty || !dataPtr || !deleteVao)) {
       currRenderer->bindShader(itr.second.strokeShaderPtr);
 
-      VboLayoutAttrToShaderAttrMap strokeAttrMap;
-      ::Rendering::GL::Resources::GLIndexBufferShPtr strokeIbo;
-      _buildVAOData(itr.first, itr.second.strokeShaderPtr.get(), strokeAttrMap, strokeIbo);
-
-      itr.second.strokeVaoPtr = rsrcMgr->createVertexArray(strokeAttrMap, strokeIbo);
+      _buildStrokeVAO(itr.first, currRenderer, rsrcMgr, itr.second);
     } else if (!itr.second.strokeShaderPtr || deleteVao) {
       itr.second.strokeVaoPtr = nullptr;
     }
@@ -398,7 +389,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
     if (perGpuItr == _perGpuData.end()) {
       auto rtn = _perGpuData.emplace(
           std::piecewise_construct, std::forward_as_tuple((*qrmItr)->gpuId), std::forward_as_tuple(*qrmItr));
+
       auto& gpuData = rtn.first->second;
+
       if (update) {
         auto beginItr = _perGpuData.begin();
         if (beginItr == rtn.first) {
@@ -454,6 +447,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         auto rtn = _perGpuData.emplace(
             std::piecewise_construct, std::forward_as_tuple((*qrmItr)->gpuId), std::forward_as_tuple(*qrmItr));
         auto& gpuData = rtn.first->second;
+
         if (update) {
           auto beginItr = _perGpuData.begin();
           if (beginItr == rtn.first) {
@@ -529,22 +523,14 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
         if (itr.second.shaderPtr) {
           renderer->bindShader(itr.second.shaderPtr);
-
-          VboLayoutAttrToShaderAttrMap attrMap;
-          ::Rendering::GL::Resources::GLIndexBufferShPtr ibo;
-          _buildVAOData(itr.first, itr.second.shaderPtr.get(), attrMap, ibo);
-
-          itr.second.vaoPtr = rsrcMgr->createVertexArray(attrMap);
+          _buildFillVAO(itr.first, renderer, rsrcMgr, itr.second);
         } else {
           itr.second.vaoPtr = nullptr;
         }
 
         if (itr.second.strokeShaderPtr) {
-          VboLayoutAttrToShaderAttrMap strokeAttrMap;
-          ::Rendering::GL::Resources::GLIndexBufferShPtr strokeIbo;
-          _buildVAOData(itr.first, itr.second.strokeShaderPtr.get(), strokeAttrMap, strokeIbo);
-
-          itr.second.strokeVaoPtr = rsrcMgr->createVertexArray(strokeAttrMap, strokeIbo);
+          renderer->bindShader(itr.second.strokeShaderPtr);
+          _buildStrokeVAO(itr.first, renderer, rsrcMgr, itr.second);
         } else {
           itr.second.strokeVaoPtr = nullptr;
         }

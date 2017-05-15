@@ -429,6 +429,32 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray(
   return rtn;
 }
 
+GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
+    const Resources::VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+    const Resources::VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+    const size_t numInstancesPerAttr,
+    const GLIndexBufferShPtr& instancedIboPtr) {
+  CHECK(!_prntRenderer.expired());
+  // TODO(croot): make thread safe?
+  GLVertexArrayShPtr rtn(
+      new GLVertexArray(_prntRenderer, instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr));
+  _addGLResource(rtn);
+
+  for (auto& item : instancedAttrMap) {
+    item.first.first->_addVertexArray(rtn);
+  }
+
+  for (auto& item : instancesAttrMap) {
+    item.first.first->_addVertexArray(rtn);
+  }
+
+  if (instancedIboPtr) {
+    instancedIboPtr->_addVertexArray(rtn);
+  }
+
+  return rtn;
+}
+
 const GLResourceShPtr GLResourceManager::getSharedResourcePtr(const GLResource* rsrc) const {
   GLResourceShPtr rtn;
   for (size_t i = 0; i < _glResources.size(); ++i) {

@@ -14,6 +14,8 @@ namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
+using ::Rendering::GL::Resources::GLIndexBufferShPtr;
+using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
 
 PolyMark::PolyMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::POLYS, ctx, obj, objPath, QueryDataTableBaseType::POLY, true),
@@ -26,6 +28,7 @@ PolyMark::PolyMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPat
       strokeWidth(this, "strokeWidth", ctx),
       lineJoin(this,
                "lineJoin",
+               QueryDataType::LINE_JOIN_ENUM,
                ctx,
                false,
                true,
@@ -557,13 +560,15 @@ void PolyMark::_updateShader() {
 }
 
 void PolyMark::_buildVAOData(const GpuId& gpuId,
+                             const BaseMark::PropMap& vboProps,
+                             const QueryDataTableShPtr& dataPtr,
                              ::Rendering::GL::Resources::GLShader* activeShader,
                              ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
                              ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
-  for (auto& itr : _vboProps) {
+  for (auto& itr : vboProps) {
     if (!activeShader->hasVertexAttribute(itr->getName())) {
       continue;
     }
@@ -574,23 +579,42 @@ void PolyMark::_buildVAOData(const GpuId& gpuId,
       vboSize = itrSize;
     } else {
       RUNTIME_EX_ASSERT(itrSize == vboSize,
-                        std::string(*this) +
-                            ": Invalid poly mark. The sizes of the vertex buffer attributes do not match for gpuId " +
+                        "Invalid poly mark. The sizes of the vertex buffer attributes do not match for gpuId " +
                             std::to_string(gpuId) + ". " + std::to_string(vboSize) + "!=" + std::to_string(itrSize));
     }
 
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  CHECK(_dataPtr);
-  QueryPolyDataTableShPtr polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
+  CHECK(dataPtr);
+  QueryPolyDataTableShPtr polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(dataPtr);
   if (!polyTable) {
-    auto sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
+    auto sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(dataPtr);
     CHECK(sqlTable);
     polyTable = sqlTable->getPolyCacheTable();
   }
   CHECK(polyTable);
   ibo = polyTable->getGLIndexBuffer(gpuId).lock();
+}
+
+void PolyMark::_buildFillVAO(const GpuId& gpuId,
+                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             PerGpuData& gpuData) {
+  VboLayoutAttrToShaderAttrMap attrMap;
+  GLIndexBufferShPtr ibo;
+  _buildVAOData(gpuId, _vboProps, _dataPtr, gpuData.shaderPtr.get(), attrMap, ibo);
+  gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
+}
+
+void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
+                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               PerGpuData& gpuData) {
+  VboLayoutAttrToShaderAttrMap attrMap;
+  GLIndexBufferShPtr ibo;
+  _buildVAOData(gpuId, _vboProps, _dataPtr, gpuData.strokeShaderPtr.get(), attrMap, ibo);
+  gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
 }
 
 void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
@@ -628,7 +652,9 @@ void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
   }
 
   for (auto prop : _decimalProps) {
-    prop->bindUniformScaleToRenderer(activeShader);
+    if (props.find(prop) != props.end()) {
+      prop->bindUniformScaleToRenderer(activeShader);
+    }
   }
 
   // TODO(croot): fold this into the base class
@@ -682,6 +708,8 @@ void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
   if (subroutines.size()) {
     activeShader->setSubroutines(subroutines);
   }
+
+  activeShader->setUniformAttribute("uViewProjMatrix", _ctx->getViewProjMatrix().getDataArrayRef());
 }
 
 void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

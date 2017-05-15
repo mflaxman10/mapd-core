@@ -411,6 +411,10 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             }
           }
         }
+
+        if (i < _ctx->_geomConfigs.size()) {
+          _ctx->_geomConfigs.resize(i);
+        }
       } else {
         _ctx->_geomConfigs.clear();
       }

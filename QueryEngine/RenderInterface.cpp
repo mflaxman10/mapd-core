@@ -50,15 +50,15 @@ void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
 
 }  // namespace
 
-std::string Executor::renderRows(RenderInfo* render_info) {
-  CHECK(render_info);
-  render_info->in_situ_data = true;  // this function is only be called in in-situ rendering cases
+std::string Executor::renderRows(RenderInfo* render_query_data) {
+  CHECK(render_query_data && (render_query_data->isInSituDataFlagUnset() || render_query_data->hasInSituData()));
+  render_query_data->setInSituDataIfUnset(true);  // this function is only called in in-situ rendering cases
 
   std::vector<std::string> attr_names{"key"};
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types{::QueryRenderer::QueryDataLayout::AttrType::INT64};
   std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
-  for (const auto te : render_info->targets) {
+  for (const auto te : render_query_data->targets) {
     const auto alias = te->get_resname();
     attr_names.push_back(alias);
     const auto target_expr = te->get_expr();
@@ -70,11 +70,15 @@ std::string Executor::renderRows(RenderInfo* render_info) {
     const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
     if (col_var) {
       const int col_id = col_var->get_column_id();
-      const auto td = catalog_->getMetadataForTable(col_var->get_table_id());
-      const auto cd = get_column_descriptor(col_id, col_var->get_table_id(), *catalog_);
-      CHECK(cd);
-      const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
-      CHECK(it_ok.second);
+      const int table_id = col_var->get_table_id();
+      const auto td = catalog_->getMetadataForTable(table_id);
+      if (td) {
+        const auto cd = catalog_->getMetadataForColumn(table_id, col_id);
+        if (cd) {
+          const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
+          CHECK(it_ok.second);
+        }
+      }
     }
   }
 
@@ -88,24 +92,24 @@ std::string Executor::renderRows(RenderInfo* render_info) {
                                            EMPTY_KEY_64,
                                            0));
 
-  if (!render_info->render_vega.length() || render_info->render_vega == "NONE") {
+  if (!render_query_data->hasVega()) {
     // NOTE: this is a new render call, but we need the
     // query_data_layout for later use, so storing it here
     // TODO(croot): refactor as part of render query validation
     // effort
-    render_info->vbo_result_query_data_layout = query_data_layout;
+    render_query_data->setQueryVboLayout(query_data_layout);
     return "";
   }
 
-  CHECK(render_info->render_allocator_map_ptr);
+  CHECK(render_query_data->render_allocator_map_ptr);
 
   // the following function unmaps the gl buffers used by cuda
-  render_info->render_allocator_map_ptr->prepForRendering(query_data_layout);
+  render_query_data->render_allocator_map_ptr->prepForRendering(query_data_layout);
 
-  set_render_widget(render_manager_, render_info->session_id, render_info->render_widget_id);
+  set_render_widget(render_manager_, render_query_data->session_id, render_query_data->render_widget_id);
 
   std::shared_ptr<rapidjson::Document> json_doc(new rapidjson::Document());
-  json_doc->Parse(render_info->render_vega.c_str());
+  json_doc->Parse(render_query_data->render_vega.c_str());
   CHECK(!json_doc->HasParseError());
 
   render_manager_->configureRender(json_doc, this);
@@ -137,7 +141,7 @@ int64_t Executor::getRowidForPixel(const int64_t x,
 
 namespace {
 
-size_t get_rowid_idx(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
+int get_rowid_idx(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
   for (size_t i = 0; i < targets.size(); ++i) {
     CHECK(targets[i]);
     if (targets[i]->get_resname() == "rowid") {
@@ -148,8 +152,7 @@ size_t get_rowid_idx(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& 
       return i;
     }
   }
-  CHECK(false);
-  return 0;
+  return -1;
 }
 
 struct ChunkWithMetaInfo {
@@ -255,9 +258,10 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
     CHECK(polydata_count == lineloop_count);
 
     const auto rowid_idx = get_rowid_idx(render_query_data->targets);
+    CHECK(rowid_idx >= 0);
 
     auto data_query_result =
-        getPolyRenderDataTemplate(render_query_data->targets, row_count, gpuId, rowid_idx, is_projection_query);
+        getRenderDataTemplate(render_query_data->targets, row_count, gpuId, rowid_idx, true, is_projection_query);
 
     size_t rowidx = 0;
     while (true) {
@@ -297,13 +301,13 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
       polyDrawData.push_back(
           ::Rendering::GL::Resources::IndirectDrawIndexData(ui32_buff[0], ui32_buff[2], ui32_buff[3], 1));
 
-      setPolyRenderDataEntry(data_query_result,
-                             crt_row,
-                             render_query_data->targets,
-                             rowidx++,
-                             rowid_idx,
-                             data_query_result.align_bytes,
-                             is_projection_query);
+      setRenderDataEntry(data_query_result,
+                         crt_row,
+                         render_query_data->targets,
+                         rowidx++,
+                         rowid_idx,
+                         data_query_result.align_bytes,
+                         is_projection_query);
     }
 
     // build a struct specifying the number of bytes needed for each buffer used
@@ -351,7 +355,7 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
       // now create the cache
       render_manager_->createPolyTableCache(polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowData);
 
-      render_query_data->vbo_result_query_data_layout = vertLayout;
+      render_query_data->setQueryVboLayout(vertLayout);
 
       // get cuda handles for each of the 5 buffers for poly rendering
       polyData = render_manager_->getPolyTableCudaHandles(polyTableName, queryStr, gpuId);
@@ -391,11 +395,10 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
                  polyByteData.numDataBytes);
 
     // set the buffers as renderable
-    render_manager_->setPolyQueryReadyForRender(
-        polyTableName, queryStr, gpuId, data_query_result.poly_render_data_layout);
+    render_manager_->setPolyQueryReadyForRender(polyTableName, queryStr, gpuId, data_query_result.render_data_layout);
 
-    render_query_data->in_situ_data = false;
-    render_query_data->ubo_result_query_data_layout = data_query_result.poly_render_data_layout;
+    render_query_data->setInSituDataIfUnset(false);
+    render_query_data->setQueryUboLayout(data_query_result.render_data_layout);
   }
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
@@ -422,6 +425,93 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
   return ResultRows(std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms);
 #else
   LOG(ERROR) << "Cannot run testRenderSimplePolys() without cuda enabled";
+  return ResultRows(std::string(), 0, 0);
+#endif  // HAVE_CUDA
+}
+
+ResultRows Executor::renderNonInSituData(const std::string& queryStr,
+                                         const ResultRows& rows,
+                                         const Catalog_Namespace::SessionInfo& session,
+                                         const int render_widget_id,
+                                         const rapidjson::Value& data_desc,
+                                         RenderInfo* render_query_data,
+                                         const std::string* render_config_json) {
+#ifdef HAVE_CUDA
+  CHECK(render_query_data && render_query_data->render_allocator_map_ptr && !render_query_data->hasInSituData());
+
+  // capture the lock acquistion time
+  auto clock_begin = timer_start();
+
+  std::lock_guard<std::mutex> lock(execute_mutex_);
+  ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
+  int64_t queue_time_ms = timer_stop(clock_begin);
+  clock_begin = timer_start();
+  const auto session_id = session.get_session_id();
+
+  const int gpu_idx = 0;  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
+                          // which gpu to use
+  session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
+
+  // const auto& cat = session.get_catalog();
+  // const auto td = cat.getMetadataForTable(polyTableName);
+  //     CHECK(td);  // TODO(alex): throw exception instead
+
+  const auto row_count = rows.rowCount();
+
+  const auto rowid_idx = get_rowid_idx(render_query_data->targets);
+  auto data_query_result =
+      getRenderDataTemplate(render_query_data->targets, row_count, gpu_idx, rowid_idx, false, false);
+
+  size_t rowidx = 0;
+  while (true) {
+    const auto crt_row = rows.getNextRow(false, false);
+    if (crt_row.empty()) {
+      break;
+    }
+
+    setRenderDataEntry(data_query_result,
+                       crt_row,
+                       render_query_data->targets,
+                       rowidx++,
+                       rowid_idx,
+                       data_query_result.align_bytes,
+                       false);
+  }
+
+  auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
+  render_allocator->alloc(data_query_result.num_data_bytes);
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(render_allocator->getBasePtr()),
+               data_query_result.data.get(),
+               data_query_result.num_data_bytes);
+  render_query_data->render_allocator_map_ptr->setDataLayout(data_query_result.render_data_layout);
+
+  render_query_data->setInSituDataIfUnset(false);
+  render_query_data->setQueryVboLayout(data_query_result.render_data_layout);
+
+  if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
+    int64_t render_time_ms = timer_stop(clock_begin);
+    return ResultRows(std::string(), queue_time_ms, render_time_ms, row_set_mem_owner_);
+  }
+
+  // now configure the render like normal
+  std::shared_ptr<rapidjson::Document> json_doc(new rapidjson::Document());
+  json_doc->Parse(render_config_json->c_str());
+  CHECK(!json_doc->HasParseError());
+  CHECK(json_doc->IsObject());
+
+  // set the session, like normal
+  set_render_widget(render_manager_, session_id, render_widget_id);
+
+  render_manager_->configureRender(json_doc, this);
+
+  // now perform the render
+  const auto png_data = render_manager_->renderToPng(3);
+
+  int64_t render_time_ms = timer_stop(clock_begin);
+
+  return ResultRows(std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms);
+#else
+  LOG(ERROR) << "Cannot run renderNonInSituData() without cuda enabled";
   return ResultRows(std::string(), 0, 0);
 #endif  // HAVE_CUDA
 }
@@ -507,35 +597,32 @@ size_t get_data_row_size(const std::vector<std::shared_ptr<Analyzer::TargetEntry
 }  // namespace
 
 // TODO(alex): We can cache this template based on the row shape.
-Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
+Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const size_t entry_count,
     const size_t gpuId,
-    const size_t rowid_idx,
+    const int rowid_idx,
+    const bool is_poly_render,
     const bool is_projection_query) {
-  // the rendering/rowid data is put in a special "uniform" buffer. This buffer
-  // has specific byte alignment rules. As long as we're dealing with
-  // basic types here (and not arrays or structs), then the only rule we need
-  // to worry about is the padding/byte alignment. The number of bytes per row must
-  // be a multiple of the alignBytes below.
-  size_t align_bytes = render_manager_->getPolyDataBufferAlignmentBytes(gpuId);
+  auto row_size = get_data_row_size(targets);
+  auto align_bytes = targets.size() * 8;  // 8 bytes per column type
+                                          // TODO(croot): support smaller types. This is straight forward
+                                          // to do in a non in-situ data case, but in the in situ case, it appears
+                                          // that all data is encoded into 8-byte chunks. Keeping this consistent
+                                          // in both cases for now.
 
-  const auto row_size = get_data_row_size(targets);
-  CHECK_LE(row_size, align_bytes);
-
-  size_t num_data_bytes = entry_count * align_bytes;
-
-  // setting the rendering/rowid data. Tightly packed at the front of each row
-  // with extra padding at end to align with alignBytes.
-  auto raw_data = new char[num_data_bytes];
-  std::memset(raw_data, 0, num_data_bytes);
+  if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
+                        // adding the rowid column automatically if it doesn't exist
+    row_size += 8;
+    align_bytes += 8;
+  }
 
   std::vector<std::string> attr_names;
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
   std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
 
-  for (size_t i = 0; i < targets.size(); ++i) {
+  for (int i = 0; i < static_cast<int>(targets.size()); ++i) {
     const auto& te = targets[i];
     auto alias = te->get_resname();
     attr_names.push_back(alias);
@@ -544,7 +631,7 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
 
     if (i == rowid_idx && !is_projection_query) {
       // Adding the row index as our rowid in these cases, not the rowid of
-      // the actual poly
+      // the primary table
 
       // TODO(croot): can we ever have more than max(size_t) rows?
       attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
@@ -571,8 +658,30 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
     }
   }
 
-  auto query_data_layout =
-      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_to_name, decimal_to_scale);
+  if (rowid_idx < 0) {
+    attr_names.push_back("rowid");
+    attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
+  }
+
+  if (is_poly_render) {
+    // when rendering polygonal data, the rendering/rowid data is put in a special "uniform" buffer. This buffer
+    // has specific byte alignment rules. As long as we're dealing with
+    // basic types here (and not arrays or structs), then the only rule we need
+    // to worry about is the padding/byte alignment. The number of bytes per row must
+    // be a multiple of the alignBytes below.
+    align_bytes = render_manager_->getPolyDataBufferAlignmentBytes(gpuId);
+  }
+
+  CHECK_LE(row_size, align_bytes);
+
+  size_t num_data_bytes = entry_count * align_bytes;
+
+  // setting the rendering/rowid data. Tightly packed at the front of each row
+  // with extra padding at end to align with alignBytes.
+  auto raw_data = new char[num_data_bytes];
+  std::memset(raw_data, 0, num_data_bytes);
+
+  auto query_data_layout = new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, decimal_to_scale);
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
           std::unique_ptr<char[]>(raw_data),
@@ -580,17 +689,19 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
           align_bytes};
 }
 
-void Executor::setPolyRenderDataEntry(Executor::PolyRenderDataQueryResult& render_data,
-                                      const std::vector<TargetValue>& row,
-                                      const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
-                                      const size_t rowidx,
-                                      const size_t rowid_idx,
-                                      const size_t align_bytes,
-                                      const bool is_projection_query) {
+void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
+                                  const std::vector<TargetValue>& row,
+                                  const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+                                  const size_t rowidx,
+                                  const int rowid_idx,
+                                  const size_t align_bytes,
+                                  const bool is_projection_query) {
   CHECK_EQ(row.size(), targets.size());
   auto startoffset = rowidx * align_bytes;
   auto offset = startoffset;
-  for (size_t col_idx = 0; col_idx < targets.size(); ++col_idx) {
+
+  auto dataptr = render_data.data.get() + offset;
+  for (int col_idx = 0; col_idx < static_cast<int>(targets.size()); ++col_idx) {
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
     const auto i64_ptr = boost::get<int64_t>(scalar_tv);
@@ -598,29 +709,34 @@ void Executor::setPolyRenderDataEntry(Executor::PolyRenderDataQueryResult& rende
     // TODO(croot): get attr offset per row from the layout
     // and use here
     if (i64_ptr) {
-      if (!is_projection_query && col_idx == rowid_idx) {
-        std::memcpy(render_data.data.get() + offset, &rowidx, sizeof(decltype(rowidx)));
-        offset += sizeof(decltype(rowidx));
+      if (col_idx == rowid_idx && !is_projection_query) {
+        std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
+        dataptr += sizeof(decltype(rowidx));
       } else {
-        std::memcpy(render_data.data.get() + offset, i64_ptr, sizeof(int64_t));
-        offset += sizeof(int64_t);
+        std::memcpy(dataptr, i64_ptr, sizeof(int64_t));
+        dataptr += sizeof(int64_t);
       }
       continue;
     }
     const auto float_ptr = boost::get<float>(scalar_tv);
     if (float_ptr) {
       const double dval = *float_ptr;  // TODO(alex): remove this conversion
-      std::memcpy(render_data.data.get() + offset, &dval, sizeof(double));
-      offset += sizeof(double);
+      std::memcpy(dataptr, &dval, sizeof(double));
+      dataptr += sizeof(double);
       continue;
     }
     const auto double_ptr = boost::get<double>(scalar_tv);
     CHECK(double_ptr);
-    std::memcpy(render_data.data.get() + offset, double_ptr, sizeof(double));
-    offset += sizeof(double);
+    std::memcpy(dataptr, double_ptr, sizeof(double));
+    dataptr += sizeof(double);
   }
 
-  CHECK(offset - startoffset < align_bytes);
+  if (rowid_idx < 0) {
+    std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
+    dataptr += sizeof(decltype(rowidx));
+  }
+
+  CHECK(offset - startoffset <= align_bytes);
 }
 
 std::vector<int32_t> Executor::getStringIds(const std::string& col_name,

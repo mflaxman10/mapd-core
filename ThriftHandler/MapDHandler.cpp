@@ -1125,8 +1125,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
-                                     std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name +
+                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1171,8 +1171,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
-                                                       << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name)
+            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;
@@ -1799,10 +1799,10 @@ void MapDHandler::render_vega(TRenderResult& _return,
             render_info->reset();
 
             if (is_poly_query) {
-              render_info->do_render = false;  // do not perform the render post query
-                                               // For polys, we call an explicit executor->renderPolygons()
+              render_info->setInSituDataIfUnset(false);  // do not perform the render post query
+                                                         // so force the data to be non-insitu
+                                                         // For polys, we call an explicit executor->renderPolygons()
             } else {
-              render_info->do_render = true;
               if (!render_info->render_allocator_map_ptr) {
                 const auto& catalog = session_info_ptr->get_catalog();
 
@@ -1844,12 +1844,12 @@ void MapDHandler::render_vega(TRenderResult& _return,
 
             CHECK(rtnData.referenced_tables.size() > 0);
 
-            if (!is_poly_query && render_info->render_allocator_map_ptr && render_info->vbo_result_query_data_layout) {
-              render_info->render_allocator_map_ptr->setDataLayout(render_info->vbo_result_query_data_layout);
-            }
+            rtnData.vbo_data_layout = render_info->getQueryVboLayout();
+            rtnData.ubo_data_layout = render_info->getQueryUboLayout();
 
-            rtnData.vbo_data_layout = render_info->vbo_result_query_data_layout;
-            rtnData.ubo_data_layout = render_info->ubo_result_query_data_layout;
+            if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
+              render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
+            }
 
             return rtnData;
           },
@@ -2573,7 +2573,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   render_timer.execution_time_ms += execute_time_ms;
 
-  rndrExecuteData.in_situ_data = render_info->in_situ_data;
+  rndrExecuteData.in_situ_data = render_info->hasInSituData();
   rndrExecuteData.result_rows = std::shared_ptr<ResultRows>(new ResultRows(results));
   rndrExecuteData.target_meta_info = getTargetMetaInfo(render_info->targets);
   rndrExecuteData.referenced_tables = {std::make_pair(tableId, tableName)};
@@ -2581,9 +2581,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   return rndrExecuteData;
 }
-#endif  // HAVE_RENDERING
 
-#ifdef HAVE_RENDERING
 QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
@@ -2626,47 +2624,54 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
-  if (is_poly_query) {
-    int polyTableIdx = -1;
-    for (size_t i = 0; i < referenced_tables.size(); ++i) {
-      if (is_poly_table(referenced_tables[i].first, cat)) {
-        // NOTE: throwing std::runtime_erros, as this will be caught further up the
-        // call stack and a TMapDException thrown instead
-        if (polyTableIdx >= 0) {
-          throw std::runtime_error("There are multiple poly tables referenced in the sql: \"" + query_str +
-                                   "\". This is not yet supported");
+  if (!render_info->hasInSituData()) {
+    if (is_poly_query) {
+      int polyTableIdx = -1;
+      for (size_t i = 0; i < referenced_tables.size(); ++i) {
+        if (is_poly_table(referenced_tables[i].first, cat)) {
+          // NOTE: throwing std::runtime_erros, as this will be caught further up the
+          // call stack and a TMapDException thrown instead
+          if (polyTableIdx >= 0) {
+            throw std::runtime_error("There are multiple poly tables referenced in the sql: \"" + query_str +
+                                     "\". This is not yet supported");
+          }
+          polyTableIdx = i;
         }
-        polyTableIdx = i;
       }
+
+      if (polyTableIdx < 0) {
+        throw std::runtime_error("There are no poly tables referenced in the sql: \"" + query_str +
+                                 "\". Cannot render poly.");
+      }
+
+      if (polyTableIdx > 0) {
+        // make sure the primary rendered table is in the first slot. This is necessary for
+        // proper render validation
+
+        // TODO(croot): rather than making this a requirement, pass the primary rendered
+        // table name and id in the RenderQueryExecuteData instance.
+        auto swapitem = referenced_tables[0];
+        referenced_tables[0] = referenced_tables[polyTableIdx];
+        referenced_tables[polyTableIdx] = swapitem;
+      }
+
+      auto rendered_results = executor->renderPolygons(query_str,
+                                                       results,
+                                                       session_info,
+                                                       1,
+                                                       *data_desc,
+                                                       render_info,
+                                                       nullptr,
+                                                       render_info->table_names.size() == 1,
+                                                       referenced_tables[0].second);
+      render_timer.render_time_ms += rendered_results.getRenderTime();
+      render_timer.queue_time_ms += rendered_results.getQueueTime();
+    } else {
+      auto rendered_results =
+          executor->renderNonInSituData(query_str, results, session_info, 1, *data_desc, render_info, nullptr);
+      render_timer.render_time_ms += rendered_results.getRenderTime();
+      render_timer.queue_time_ms += rendered_results.getQueueTime();
     }
-
-    if (polyTableIdx < 0) {
-      throw std::runtime_error("There are no poly tables referenced in the sql: \"" + query_str +
-                               "\". Cannot render poly.");
-    }
-
-    if (polyTableIdx > 0) {
-      // make sure the primary rendered table is in the first slot. This is necessary for
-      // proper render validation
-
-      // TODO(croot): rather than making this a requirement, pass the primary rendered
-      // table name and id in the RenderQueryExecuteData instance.
-      auto swapitem = referenced_tables[0];
-      referenced_tables[0] = referenced_tables[polyTableIdx];
-      referenced_tables[polyTableIdx] = swapitem;
-    }
-
-    auto rendered_results = executor->renderPolygons(query_str,
-                                                     results,
-                                                     session_info,
-                                                     1,
-                                                     *data_desc,
-                                                     render_info,
-                                                     nullptr,
-                                                     render_info->table_names.size() == 1,
-                                                     referenced_tables[0].second);
-    render_timer.render_time_ms += rendered_results.getRenderTime();
-    render_timer.queue_time_ms += rendered_results.getQueueTime();
   } else {
     // reduce execution time by time spend rendering
     execute_time_ms -= results.getRenderTime();
@@ -2675,7 +2680,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
 
   render_timer.execution_time_ms += execute_time_ms;
 
-  rndrExecuteData.in_situ_data = render_info->in_situ_data;
+  rndrExecuteData.in_situ_data = render_info->hasInSituData();
   rndrExecuteData.result_rows.reset(new ResultRows(results));
   rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
   rndrExecuteData.execute_time_ms = execute_time_ms;
@@ -3305,13 +3310,13 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
           std::string query_str = query;
 
           // reset any layouts from prior executions
-          render_info->vbo_result_query_data_layout = nullptr;
+          render_info->reset();
 
           if (is_poly_query) {
-            render_info->do_render = false;  // do not perform the render post query
-                                             // For polys, we call an explicit executor->renderPolygons()
+            render_info->setInSituDataIfUnset(false);  // do not perform the render post query
+                                                       // so force the data to be non-insitu
+                                                       // For polys, we call an explicit executor->renderPolygons()
           } else {
-            render_info->do_render = true;
             if (!render_info->render_allocator_map_ptr) {
               const auto& catalog = session_info_ptr->get_catalog();
 
@@ -3353,12 +3358,12 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
 
           CHECK(rtnData.referenced_tables.size() > 0);
 
-          if (!is_poly_query && render_info->render_allocator_map_ptr && render_info->vbo_result_query_data_layout) {
-            render_info->render_allocator_map_ptr->setDataLayout(render_info->vbo_result_query_data_layout);
-          }
+          rtnData.vbo_data_layout = render_info->getQueryVboLayout();
+          rtnData.ubo_data_layout = render_info->getQueryUboLayout();
 
-          rtnData.vbo_data_layout = render_info->vbo_result_query_data_layout;
-          rtnData.ubo_data_layout = render_info->ubo_result_query_data_layout;
+          if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
+            render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
+          }
 
           return rtnData;
         },

@@ -134,10 +134,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
 
       _resultRows = render_execute_info.result_rows;
-      if (tables.size() > 1 && !render_execute_info.in_situ_data) {
-        // TODO(croot): is the number of table names used in a query good enough
-        // in determining whether a query is a non-projection query?
-
+      if (!render_execute_info.in_situ_data) {
         // should only have results returned from the query execute callback when
         // it's a non-projection query.
         auto baseTablePtr = dynamic_cast<BaseQueryDataTable*>(this);
@@ -152,6 +149,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
           // and there's enough memory to store the cache
 
           if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
+            _queryCachePtr = nullptr;
             if (queryCacheMap.canFitResults(_resultRows)) {
               _queryCachePtr = queryCacheMap.addQueryResultToCache(
                   sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));

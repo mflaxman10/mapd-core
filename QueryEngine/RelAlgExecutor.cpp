@@ -30,6 +30,16 @@
 
 #include <algorithm>
 
+namespace {
+
+bool node_is_aggregate(const RelAlgNode* ra) {
+  const auto compound = dynamic_cast<const RelCompound*>(ra);
+  const auto aggregate = dynamic_cast<const RelAggregate*>(ra);
+  return ((compound && compound->isAggregate()) || aggregate);
+}
+
+}  // namespace
+
 ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
                                                    const CompilationOptions& co,
                                                    const ExecutionOptions& eo,
@@ -53,10 +63,14 @@ ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
   ScopeGuard restore_metainfo_cache = [this] { executor_->clearMetaInfoCache(); };
   int64_t queue_time_ms = timer_stop(clock_begin);
   auto ed_list = get_execution_descriptors(ra.get());
-  if (render_info && render_info->do_render && ed_list.size() > 1) {
-    throw std::runtime_error("Cannot render queries which need more than one execution step");
-  }
   if (render_info) {  // save the table names for render queries
+    // set whether the render will be done in-situ (in_situ_data = true) or
+    // set whether the query results will be transferred to the host and then
+    // back to the device for rendering (in_situ_data = false)
+    if (co.device_type_ != ExecutorDeviceType::GPU || ed_list.size() != 1 ||
+        node_is_aggregate(ed_list.front().getBody())) {
+      render_info->setInSituDataIfUnset(false);
+    }
     render_info->table_names = getScanTableNamesInRelAlgSeq(ed_list);
   }
   // Dispatch the subqueries first
@@ -143,16 +157,6 @@ TableGenerations RelAlgExecutor::computeTableGenerations(const RelAlgNode* ra) {
 Executor* RelAlgExecutor::getExecutor() const {
   return executor_;
 }
-
-namespace {
-
-bool node_is_aggregate(const RelAlgNode* ra) {
-  const auto compound = dynamic_cast<const RelCompound*>(ra);
-  const auto aggregate = dynamic_cast<const RelAggregate*>(ra);
-  return ((compound && compound->isAggregate()) || aggregate);
-}
-
-}  // namespace
 
 FirstStepExecutionResult RelAlgExecutor::executeRelAlgQueryFirstStep(const RelAlgNode* ra,
                                                                      const CompilationOptions& co,
@@ -1112,7 +1116,7 @@ ExecutionResult RelAlgExecutor::executeSort(const RelSort* sort,
       groupby_exprs = source_work_unit.exe_unit.groupby_exprs;
       auto source_result = executeWorkUnit(
           source_work_unit, source->getOutputMetainfo(), is_aggregate, co, eo, render_info, queue_time_ms);
-      if (render_info && render_info->do_render) {
+      if (render_info && render_info->isPotentialInSituRender()) {
         return source_result;
       }
       auto rows_to_sort = source_result.getRows();
@@ -1282,10 +1286,7 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
   }
   int32_t error_code{0};
 
-  if (render_info && render_info->do_render) {
-    if (co.device_type_ != ExecutorDeviceType::GPU) {
-      throw std::runtime_error("Backend rendering is only supported on GPU");
-    }
+  if (render_info) {
     if (!executor_->render_manager_) {
       throw std::runtime_error("This build doesn't support backend rendering");
     }
@@ -1316,35 +1317,33 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
   ExecutionResult result{ResultRows({}, {}, nullptr, nullptr, {}, co.device_type_), {}};
 
   try {
-    result = {executor_->executeWorkUnit(
-                  &error_code,
-                  max_groups_buffer_entry_guess,
-                  is_agg,
-                  table_infos,
-                  ra_exe_unit,
-                  co,
-                  eo,
-                  cat_,
-                  executor_->row_set_mem_owner_,
-                  (render_info && render_info->do_render ? render_info->render_allocator_map_ptr.get() : nullptr),
-                  groups_approx_upper_bound(table_infos) <= big_group_threshold),
+    result = {executor_->executeWorkUnit(&error_code,
+                                         max_groups_buffer_entry_guess,
+                                         is_agg,
+                                         table_infos,
+                                         ra_exe_unit,
+                                         co,
+                                         eo,
+                                         cat_,
+                                         executor_->row_set_mem_owner_,
+                                         render_info,
+                                         groups_approx_upper_bound(table_infos) <= big_group_threshold),
               targets_meta};
   } catch (const CardinalityEstimationRequired&) {
     max_groups_buffer_entry_guess =
         2 * std::min(groups_approx_upper_bound(table_infos), getNDVEstimation(work_unit, is_agg, co, eo));
     CHECK_GT(max_groups_buffer_entry_guess, size_t(0));
-    result = {executor_->executeWorkUnit(
-                  &error_code,
-                  max_groups_buffer_entry_guess,
-                  is_agg,
-                  table_infos,
-                  ra_exe_unit,
-                  co,
-                  eo,
-                  cat_,
-                  executor_->row_set_mem_owner_,
-                  (render_info && render_info->do_render ? render_info->render_allocator_map_ptr.get() : nullptr),
-                  true),
+    result = {executor_->executeWorkUnit(&error_code,
+                                         max_groups_buffer_entry_guess,
+                                         is_agg,
+                                         table_infos,
+                                         ra_exe_unit,
+                                         co,
+                                         eo,
+                                         cat_,
+                                         executor_->row_set_mem_owner_,
+                                         render_info,
+                                         true),
               targets_meta};
   }
 
@@ -1358,7 +1357,7 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
       render_info->targets.emplace_back(
           new Analyzer::TargetEntry(targets_meta[i].get_resname(), target_exprs_owned_[target_start_idx + i], false));
     }
-    if (render_info->do_render) {
+    if (render_info->isPotentialInSituRender()) {
       return renderWorkUnit(work_unit, targets_meta, render_info, error_code, queue_time_ms);
     }
   }

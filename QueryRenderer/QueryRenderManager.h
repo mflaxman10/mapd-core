@@ -28,7 +28,7 @@
 #include <boost/multi_index/mem_fun.hpp>
 
 class Executor;
-struct RenderInfo;
+class RenderInfo;
 
 namespace QueryRenderer {
 

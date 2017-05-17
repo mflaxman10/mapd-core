@@ -41,11 +41,25 @@ typedef std::shared_ptr<QueryRenderUnpremultiplyPass> QueryRenderUnpremultiplyPa
 class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor> DistributedRenderBufferCompositorShPtr;
 
-typedef std::function<
-    void(::Rendering::GL::GLRenderer*, QueryFramebufferShPtr&, size_t, size_t, bool, bool, int, ScaleShPtr&, int)>
+typedef std::function<void(::Rendering::GL::GLRenderer*,
+                           QueryFramebufferShPtr&,
+                           const size_t,
+                           const size_t,
+                           const bool,
+                           const bool,
+                           const int,
+                           ScaleShPtr&,
+                           const int)>
     PerPassGpuCBFunc;
-typedef std::function<
-    void(const std::set<GpuId>&, const std::set<GpuId>&, size_t, size_t, bool, bool, int, ScaleShPtr&)>
+
+typedef std::function<void(const std::set<GpuId>&,
+                           const std::set<GpuId>&,
+                           const size_t,
+                           const size_t,
+                           const bool,
+                           const bool,
+                           const int,
+                           ScaleShPtr&)>
     PassCompleteCBFunc;
 
 }  // namespace QueryRenderer

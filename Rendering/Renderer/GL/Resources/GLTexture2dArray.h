@@ -50,6 +50,16 @@ class GLTexture2dArray : public GLResource {
    */
   void updateFromTextures();
 
+  void uploadPixels(const size_t xoffset,
+                    const size_t yoffset,
+                    const size_t zoffset,
+                    const size_t width,
+                    const size_t height,
+                    const size_t depth,
+                    const GLenum pixelFormat,
+                    const GLenum pixelType,
+                    const GLvoid* pixelData);
+
   void uploadPixelsToBufferIndex(const size_t width,
                                  const size_t height,
                                  const GLenum pixelFormat,

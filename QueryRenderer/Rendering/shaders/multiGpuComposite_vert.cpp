@@ -1,15 +1,15 @@
-#ifndef QUERYRENDERER_DISTRIBUTEDCOMPOSITORVERT_H_
-#define QUERYRENDERER_DISTRIBUTEDCOMPOSITORVERT_H_
+#ifndef QUERYRENDERER_MULTIGPUCOMPOSITEVERT_H_
+#define QUERYRENDERER_MULTIGPUCOMPOSITEVERT_H_
 
 #include <string>
 
 namespace QueryRenderer {
 
-struct DistributedCompositor_vert {
+struct MultiGpuComposite_vert {
   static const std::string source;
 };
 
-const std::string DistributedCompositor_vert::source =
+const std::string MultiGpuComposite_vert::source =
     "// VERTEX SHADER\n"
     "\n"
     "#version 450 core\n"
@@ -22,4 +22,4 @@ const std::string DistributedCompositor_vert::source =
 
 }  // namespace QueryRenderer
 
-#endif  // QUERYRENDERER_DISTRIBUTEDCOMPOSITORVERT_H_
+#endif  // QUERYRENDERER_MULTIGPUCOMPOSITEVERT_H_

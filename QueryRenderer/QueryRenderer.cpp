@@ -1017,25 +1017,43 @@ RawRenderData QueryRenderer::renderRawData() {
               if (passUsedGpus.size()) {
                 usedFramebuffer->bindToRenderer(renderer);
                 CHECK(passUsedGpus.size() == 1);
+
+                std::shared_ptr<uint32_t> rowIdA, rowIdB;
+                std::shared_ptr<int32_t> tableId;
+                if (doHitTest) {
+                  rowIdA = usedFramebuffer->readRowIdBuffer(true, 0, 0, width, height);
+                  rowIdB = usedFramebuffer->readRowIdBuffer(false, 0, 0, width, height);
+                  tableId = usedFramebuffer->readTableIdBuffer(0, 0, width, height);
+                }
+
                 if (accumulatorScalePtr) {
                   auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
-                  for (int i = 0; i < static_cast<int>(textures.size()); ++i) {
-                    auto txWidth = textures[i]->getWidth();
-                    auto txHeight = textures[i]->getHeight();
-                    CHECK(txWidth == width && txHeight == height);
-                    std::shared_ptr<uint32_t> accumData(new uint32_t[width * height],
-                                                        std::default_delete<uint32_t[]>());
-                    textures[i]->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, accumData.get());
+                  CHECK(textures.size());
+                  auto txWidth = textures[0]->getWidth();
+                  auto txHeight = textures[0]->getHeight();
+                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
+                                                                << " > " << txHeight;
+                  auto txArea = txWidth * txHeight;
+                  std::vector<uint32_t> accumTextureData(txArea * textures.size());
+                  uint32_t* rawDataPtr = &accumTextureData[0];
+                  for (size_t i = 0; i < textures.size(); ++i, rawDataPtr += txArea) {
+                    CHECK(textures[i]->getWidth() == txWidth && textures[i]->getHeight() <= txHeight)
+                        << i << ": " << textures[i]->getWidth() << " != " << txWidth << " or "
+                        << textures[i]->getHeight() << " != " << txHeight;
+                    textures[i]->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, rawDataPtr);
                   }
+                  rtn.addAccumulationRenderPass(passCnt,
+                                                width,
+                                                height,
+                                                txWidth,
+                                                txHeight,
+                                                textures.size(),
+                                                accumTextureData,
+                                                rowIdA,
+                                                rowIdB,
+                                                tableId);
                 } else {
                   auto pixels = usedFramebuffer->readColorBuffer(0, 0, width, height);
-                  std::shared_ptr<uint32_t> rowIdA, rowIdB;
-                  std::shared_ptr<int32_t> tableId;
-                  if (doHitTest) {
-                    rowIdA = usedFramebuffer->readRowIdBuffer(true, 0, 0, width, height);
-                    rowIdB = usedFramebuffer->readRowIdBuffer(false, 0, 0, width, height);
-                    tableId = usedFramebuffer->readTableIdBuffer(0, 0, width, height);
-                  }
                   rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                 }
                 renderer->setClearColor(0, 0, 0, 0);
@@ -1073,18 +1091,36 @@ RawRenderData QueryRenderer::renderRawData() {
                              auto& queryFramebuffer = compositorPtr->getFramebuffer();
                              queryFramebuffer->bindToRenderer(renderer);
 
+                             std::shared_ptr<uint32_t> rowIdA, rowIdB;
+                             std::shared_ptr<int32_t> tableId;
+                             if (doHitTest) {
+                               rowIdA = compositorPtr->readRowIdBuffer(true, 0, 0, width, height);
+                               rowIdB = compositorPtr->readRowIdBuffer(false, 0, 0, width, height);
+                               tableId = compositorPtr->readTableIdBuffer(0, 0, width, height);
+                             }
+
                              if (accumulatorScalePtr) {
                                // copy accumulation buffers
-                               THROW_RUNTIME_EX("Distributed accumulation rendering is not yet supported");
+                               auto textureArray = compositorPtr->getAccumulationTextureArrayPtr();
+                               auto txWidth = textureArray->getWidth();
+                               auto txHeight = textureArray->getHeight();
+                               auto txDepth = textureArray->getDepth();
+                               CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or "
+                                                                             << height << " > " << txHeight;
+                               std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
+                               textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
+                               rtn.addAccumulationRenderPass(passCnt,
+                                                             width,
+                                                             height,
+                                                             txWidth,
+                                                             txHeight,
+                                                             txDepth,
+                                                             textureArrayData,
+                                                             rowIdA,
+                                                             rowIdB,
+                                                             tableId);
                              } else {
                                auto pixels = compositorPtr->readColorBuffer(0, 0, width, height);
-                               std::shared_ptr<uint32_t> rowIdA, rowIdB;
-                               std::shared_ptr<int32_t> tableId;
-                               if (doHitTest) {
-                                 rowIdA = compositorPtr->readRowIdBuffer(true, 0, 0, width, height);
-                                 rowIdB = compositorPtr->readRowIdBuffer(false, 0, 0, width, height);
-                                 tableId = compositorPtr->readTableIdBuffer(0, 0, width, height);
-                               }
                                rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                              }
                              renderer->setClearColor(0, 0, 0, 0);
@@ -1243,7 +1279,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
         renderer->makeActiveOnCurrentThread();
-        distCompositorPtr->render(buffers);
+        distCompositorPtr->render(_ctx, buffers);
 
         auto fbo = distCompositorPtr->getFramebufferPtr();
 

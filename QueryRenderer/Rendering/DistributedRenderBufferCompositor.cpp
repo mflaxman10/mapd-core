@@ -1,6 +1,9 @@
 #include "DistributedRenderBufferCompositor.h"
-#include "shaders/distributedCompositor_vert.h"
+#include "../QueryRendererContext.h"
+#include "../Marks/BaseMark.h"
+#include "shaders/multiGpuComposite_vert.h"
 #include "shaders/distributedCompositor_frag.h"
+#include "shaders/multiGpuCompositeAccumulator_frag.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
@@ -49,7 +52,7 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
   std::string fragSrc(DistributedCompositor_frag::source);
-  _shader = rsrcMgr->createShader(DistributedCompositor_vert::source, fragSrc);
+  _shader = rsrcMgr->createShader(MultiGpuComposite_vert::source, fragSrc);
   renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -102,7 +105,78 @@ void DistributedRenderBufferCompositor::resize(const size_t width, const size_t 
   // TODO(croot): do depth
 }
 
-void DistributedRenderBufferCompositor::render(const std::vector<RawRenderData>& pixelData) {
+void DistributedRenderBufferCompositor::_combineAccumulationLayers(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<RawRenderData>::const_iterator& startDataItr,
+    const std::vector<RawRenderData>::const_iterator& endDataItr,
+    const RawPassData& startAccumPassData,
+    const int layerIdx) {
+  auto width = startDataItr->width;
+  auto height = startDataItr->height;
+  auto accumData = startAccumPassData.getUncompressedAccumData(width, height);
+  auto depth = accumData.size() / (width * height * sizeof(uint32_t));
+
+  if (!_accumulationCpTextureArray) {
+    auto rsrcMgr = renderer->getResourceManager();
+
+    _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
+
+    _accumulatorShader =
+        rsrcMgr->createShader(MultiGpuComposite_vert::source, MultiGpuCompositeAccumulator_frag::source);
+    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
+    _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
+  } else {
+    if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
+        static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {
+      _accumulationCpTextureArray->resize(width, height);
+      _accumulationTextureArray->resize(width, height);
+
+      ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
+      _clearPboPtr->resize(width, height, clearData.getDataPtr());
+    }
+
+    if (depth != _accumulationCpTextureArray->getDepth()) {
+      _accumulationCpTextureArray->resize(depth);
+      _accumulationTextureArray->resize(depth);
+    }
+  }
+
+  _accumulationCpTextureArray->uploadPixels(
+      0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &accumData[0]);
+  _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
+
+  _framebufferPtr->bindToRenderer(renderer);
+  renderer->bindShader(_accumulatorShader);
+
+  _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
+  _accumulatorShader->setSamplerAttribute("accumulatorSampler", _accumulationCpTextureArray);
+  _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter", _accumulationTextureArray);
+  _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
+  renderer->bindVertexArray(_vao);
+
+  // we're doing the blending manually in the shader, so disable any blending here
+  renderer->disable(GL_BLEND);
+  renderer->setViewport(0, 0, width, height);
+
+  renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+
+  for (auto itr = startDataItr + 1; itr != endDataItr; itr++) {
+    auto passItr = itr->passData.find(layerIdx);
+    CHECK(passItr != itr->passData.end());
+    auto passAccumData = passItr->second.getUncompressedAccumData(width, height);
+    _accumulationCpTextureArray->uploadPixels(
+        0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &passAccumData[0]);
+    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  }
+
+  // TODO(croot): support some kind of pass/render structure that'll handle state for us
+  // restore state
+  renderer->enable(GL_BLEND);
+}
+
+void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& ctx,
+                                               const std::vector<RawRenderData>& pixelData) {
   auto renderer = _framebufferPtr->getGLRenderer();
   renderer->makeActiveOnCurrentThread();
 
@@ -126,62 +200,98 @@ void DistributedRenderBufferCompositor::render(const std::vector<RawRenderData>&
         }
       }
 
-      _framebufferPtr->setHitTest(doHitTest);
-      _framebufferPtr->setDepthTest(doDepthTest);
-      _framebufferPtr->bindToRenderer(renderer);
-      renderer->enable(GL_BLEND);
-      renderer->setBlendEquation(GL_FUNC_ADD);
-      renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-      renderer->setViewport(0, 0, width, height);
-      renderer->setClearColor(0, 0, 0, 0);
-      renderer->clearAll();
-      renderer->disable(GL_DEPTH_TEST);
-
-      renderer->bindShader(_shader);
-      renderer->bindVertexArray(_vao);
-
       break;
     }
   }
 
+  _framebufferPtr->setHitTest(doHitTest);
+  _framebufferPtr->setDepthTest(doDepthTest);
+  _framebufferPtr->bindToRenderer(renderer);
+  renderer->enable(GL_BLEND);
+  renderer->setBlendEquation(GL_FUNC_ADD);
+  renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  renderer->setViewport(0, 0, width, height);
+  renderer->setClearColor(0, 0, 0, 0);
+  renderer->clearAll();
+  renderer->disable(GL_DEPTH_TEST);
+
+  renderer->bindShader(_shader);
+  renderer->bindVertexArray(_vao);
+
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
-    for (auto& bufferData : pixelData) {
+    bool passFound = false;
+    bool isAccumPass = false;
+    for (auto leafitr = pixelData.begin(); leafitr != pixelData.end(); leafitr++) {
+      auto& bufferData = *leafitr;
       if (!bufferData.isEmpty()) {
         auto itr = bufferData.passData.find(i);
         CHECK(itr != bufferData.passData.end() && bufferData.width == width && bufferData.height == height);
 
         if (!itr->second.isEmpty()) {
+          if (!passFound) {
+            passFound = true;
+            if (itr->second.isAccumulationLayer()) {
+              _combineAccumulationLayers(renderer, leafitr, pixelData.end(), itr->second, i);
+              isAccumPass = true;
+
+              auto geomConfigs = ctx->getGeomConfigsForPassIdx(i);
+              CHECK(geomConfigs.size() >= 1 && geomConfigs[0]->hasAccumulator());
+              auto scalePtr = geomConfigs[0]->getAccumulatorScale();
+              CHECK(scalePtr);
+              scalePtr->_initGpuResources(ctx.get(), false);
+              scalePtr->accumulationPreRender(renderer->getGpuId());
+              scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
+              scalePtr->accumulationPostRender(renderer->getGpuId());
+              _framebufferPtr->setHitTest(doHitTest);
+              _framebufferPtr->setDepthTest(doDepthTest);
+              _framebufferPtr->bindToRenderer(renderer);
+              renderer->bindShader(_shader);
+              renderer->bindVertexArray(_vao);
+              _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
+            } else {
+              _shader->setSubroutine("Compositor", "compositeColor");
+            }
+          }
+
           CHECK((!doHitTest || (!itr->second.rowIdsA.empty() && !itr->second.tableIds.empty())));
 
-          auto pixels = itr->second.getUncompressedPixels(width, height);
-          if (pixels) {
+          if (!isAccumPass) {
+            auto pixels = itr->second.getUncompressedPixels(width, height);
+            CHECK(pixels);
             _rgbaTexture->uploadPixelsToTexture(
                 bufferData.width, bufferData.height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
             _shader->setSamplerAttribute("rgbaSampler", _rgbaTexture);
+          }
 
-            if (doHitTest) {
-              auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
-              CHECK(rowIds1AData);
-              _id1ATexture->uploadPixelsToTexture(
-                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1AData.get());
-              _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
-              if (_id1BTexture) {
-                auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
-                CHECK(rowIds1BData);
-                _id1BTexture->uploadPixelsToTexture(
-                    bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1BData.get());
-                _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
-                _shader->setUniformAttribute("useIdBSampler", true);
-              } else {
-                _shader->setUniformAttribute("useIdBSampler", false);
-              }
-              auto tableIdData = itr->second.getUncompressedTableIds(width, height);
-              CHECK(tableIdData);
-              _id2Texture->uploadPixelsToTexture(
-                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_INT, tableIdData.get());
-              _shader->setSamplerAttribute("id2Sampler", _id2Texture);
+          if (doHitTest) {
+            auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
+            CHECK(rowIds1AData);
+            _id1ATexture->uploadPixelsToTexture(
+                bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1AData.get());
+            _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
+            if (_id1BTexture) {
+              auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
+              CHECK(rowIds1BData);
+              _id1BTexture->uploadPixelsToTexture(
+                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1BData.get());
+              _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
+              _shader->setUniformAttribute("useIdBSampler", true);
+            } else {
+              _shader->setUniformAttribute("useIdBSampler", false);
             }
+            auto tableIdData = itr->second.getUncompressedTableIds(width, height);
+            CHECK(tableIdData);
+            _id2Texture->uploadPixelsToTexture(
+                bufferData.width, bufferData.height, GL_RED_INTEGER, GL_INT, tableIdData.get());
+            _shader->setSamplerAttribute("id2Sampler", _id2Texture);
+          }
+
+          if (doHitTest || !isAccumPass) {
             renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+          }
+
+          if (isAccumPass) {
+            break;
           }
         }
       }

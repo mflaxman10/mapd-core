@@ -317,6 +317,55 @@ void GLTexture2dArray::updateFromTextures() {
   }
 }
 
+void GLTexture2dArray::uploadPixels(const size_t xoffset,
+                                    const size_t yoffset,
+                                    const size_t zoffset,
+                                    const size_t width,
+                                    const size_t height,
+                                    const size_t depth,
+                                    const GLenum pixelFormat,
+                                    const GLenum pixelType,
+                                    const GLvoid* pixelData) {
+  // TODO(croot): check that the pixel format/type of the data is compatible with
+  // the internal format of the GLTexture2dArray
+
+  RUNTIME_EX_ASSERT(_textureReferences.size() == 0,
+                    "Cannot copy pixels to a 2d texture array that is referencing existing 2d textures.");
+
+  RUNTIME_EX_ASSERT(_numSamples == 1, "Cannot copy pixels from to a multi-sampled 2d texture array");
+
+  RUNTIME_EX_ASSERT(xoffset + width <= _width,
+                    "Invalid dimensions - the xoffset + width (" + std::to_string(xoffset) + " + " +
+                        std::to_string(width) + ") > width of the 2d texture array (" + std::to_string(_width) + ")");
+
+  RUNTIME_EX_ASSERT(yoffset + height <= _height,
+                    "Invalid dimensions - the yoffset + height (" + std::to_string(yoffset) + " + " +
+                        std::to_string(height) + ") > height of the 2d texture array (" + std::to_string(_height) +
+                        ")");
+
+  RUNTIME_EX_ASSERT(zoffset + depth <= _depth,
+                    "Invalid dimensions - the zoffset + depth (" + std::to_string(zoffset) + " + " +
+                        std::to_string(depth) + ") > depth of the 2d texture array (" + std::to_string(_depth) + ")");
+
+  // TODO(croot): do something to verify that the pixel format uploaded matches that of the internal texture?
+
+  // TODO(croot): support mipmaps
+  // TODO(croot): support byte offset into pbo data?
+
+  CHECK(_target == GL_TEXTURE_2D_ARRAY);
+  GLint currTex;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &currTex));
+  MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
+
+  MAPD_CHECK_GL_ERROR(
+      glTexSubImage3D(_target, 0, xoffset, yoffset, zoffset, width, height, depth, pixelFormat, pixelType, pixelData));
+
+  if (currTex != static_cast<GLint>(_textureArrayId)) {
+    // now reset the context bound state back
+    MAPD_CHECK_GL_ERROR(glBindTexture(_target, currTex));
+  }
+}
+
 void GLTexture2dArray::uploadPixelsToBufferIndex(const size_t width,
                                                  const size_t height,
                                                  const GLenum pixelFormat,

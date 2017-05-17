@@ -83,6 +83,7 @@ typedef std::shared_ptr<NonProjectionRenderQueryCache> NPRQueryCacheShPtr;
 struct RawPassData {
   int numChannels;
   std::vector<uint8_t> pixels;
+  std::vector<uint8_t> accumData;
   std::vector<uint8_t> rowIdsA;
   std::vector<uint8_t> rowIdsB;
   std::vector<uint8_t> tableIds;
@@ -92,10 +93,10 @@ struct RawPassData {
   RawPassData(const int width,
               const int height,
               const int numChannels,
-              const std::shared_ptr<unsigned char> inPixels,
-              const std::shared_ptr<uint32_t> inRowIdsA,
-              const std::shared_ptr<uint32_t> inRowIdsB,
-              const std::shared_ptr<int32_t> inTableIds);
+              const std::shared_ptr<unsigned char>& inPixels,
+              const std::shared_ptr<uint32_t>& inRowIdsA,
+              const std::shared_ptr<uint32_t>& inRowIdsB,
+              const std::shared_ptr<int32_t>& inTableIds);
 
   RawPassData(const int width,
               const int height,
@@ -110,16 +111,47 @@ struct RawPassData {
         rowIdsB(std::move(inRowIdsB)),
         tableIds(std::move(inTableIds)) {}
 
-  bool isEmpty() const { return pixels.size() == 0; }
+  RawPassData(const int width,
+              const int height,
+              const int dataWidth,
+              const int dataHeight,
+              const int dataDepth,
+              const std::vector<uint32_t>& inAccumData,
+              const std::shared_ptr<uint32_t>& inRowIdsA,
+              const std::shared_ptr<uint32_t>& inRowIdsB,
+              const std::shared_ptr<int32_t>& inTableIds);
+
+  RawPassData(const int width,
+              const int height,
+              const std::vector<uint8_t>&& inAccumData,
+              const std::vector<uint8_t>&& inRowIdsA,
+              const std::vector<uint8_t>&& inRowIdsB,
+              const std::vector<uint8_t>&& inTableIds)
+      : numChannels(0),
+        accumData(std::move(inAccumData)),
+        rowIdsA(std::move(inRowIdsA)),
+        rowIdsB(std::move(inRowIdsB)),
+        tableIds(std::move(inTableIds)) {}
+
+  bool isEmpty() const { return pixels.size() == 0 && accumData.size() == 0; }
+  bool isAccumulationLayer() const { return accumData.size() > 0; }
 
   std::shared_ptr<unsigned char> getUncompressedPixels(const int width, const int height) const;
   std::shared_ptr<uint32_t> getUncompressedRowIdsA(const int width, const int height) const;
   std::shared_ptr<uint32_t> getUncompressedRowIdsB(const int width, const int height) const;
   std::shared_ptr<int32_t> getUncompressedTableIds(const int width, const int height) const;
+  std::vector<uint32_t> getUncompressedAccumData(const int width, const int height) const;
 
   size_t getCompressedBytes() const {
-    return (pixels.size() + rowIdsA.size() + rowIdsB.size() + tableIds.size()) * sizeof(uint8_t);
+    return (pixels.size() + rowIdsA.size() + rowIdsB.size() + tableIds.size() + accumData.size()) * sizeof(uint8_t);
   }
+
+ private:
+  void _initIdData(const int width,
+                   const int height,
+                   const std::shared_ptr<uint32_t>& inRowIdsA,
+                   const std::shared_ptr<uint32_t>& inRowIdsB,
+                   const std::shared_ptr<int32_t>& inTableIds);
 };
 
 struct RawRenderData {
@@ -138,10 +170,10 @@ struct RawRenderData {
                           const int passWidth,
                           const int passHeight,
                           const int numChannels,
-                          const std::shared_ptr<unsigned char> inPixels,
-                          const std::shared_ptr<uint32_t> inRowIdsA = nullptr,
-                          const std::shared_ptr<uint32_t> inRowIdsB = nullptr,
-                          const std::shared_ptr<int32_t> inTableIds = nullptr);
+                          const std::shared_ptr<unsigned char>& inPixels,
+                          const std::shared_ptr<uint32_t>& inRowIdsA = nullptr,
+                          const std::shared_ptr<uint32_t>& inRowIdsB = nullptr,
+                          const std::shared_ptr<int32_t>& inTableIds = nullptr);
 
   void addCompressedColorRenderPass(const int passIdx,
                                     const int passWidth,
@@ -151,6 +183,25 @@ struct RawRenderData {
                                     std::vector<uint8_t>&& rowIdsA,
                                     std::vector<uint8_t>&& rowIdsB,
                                     std::vector<uint8_t>&& tableIds);
+
+  void addAccumulationRenderPass(const int passIdx,
+                                 const int passWidth,
+                                 const int passHeight,
+                                 const int dataWidth,
+                                 const int dataHeight,
+                                 const int dataDepth,
+                                 const std::vector<uint32_t>& inAccumData,
+                                 const std::shared_ptr<uint32_t>& inRowIdsA = nullptr,
+                                 const std::shared_ptr<uint32_t>& inRowIdsB = nullptr,
+                                 const std::shared_ptr<int32_t>& inTableIds = nullptr);
+
+  void addCompressedAccumulationRenderPass(const int passIdx,
+                                           const int passWidth,
+                                           const int passHeight,
+                                           std::vector<uint8_t>&& accumData,
+                                           std::vector<uint8_t>&& rowIdsA,
+                                           std::vector<uint8_t>&& rowIdsB,
+                                           std::vector<uint8_t>&& tableIds);
 
   size_t getTotalCompressedBytes() const {
     size_t numBytes = 0;

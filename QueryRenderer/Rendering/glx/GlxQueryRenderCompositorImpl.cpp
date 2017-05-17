@@ -329,13 +329,13 @@ void GlxQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
 
 void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer* renderer,
                                                      QueryFramebufferShPtr& framebufferPtr,
-                                                     size_t width,
-                                                     size_t height,
-                                                     bool doHitTest,
-                                                     bool doDepthTest,
-                                                     int gpuCnt,
+                                                     const size_t width,
+                                                     const size_t height,
+                                                     const bool doHitTest,
+                                                     const bool doDepthTest,
+                                                     const int gpuCnt,
                                                      ScaleShPtr& accumulatorScalePtr,
-                                                     int accumulatorCnt) {
+                                                     const int accumulatorCnt) {
   GLXContext myGlxCtx = _renderer->getGLXContext();
   X11DisplayShPtr myDisplayPtr = _renderer->getXDisplayPtr();
 
@@ -524,11 +524,11 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
 void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderUsedGpus,
                                                   const std::set<GpuId>& passUsedGpus,
-                                                  size_t width,
-                                                  size_t height,
-                                                  bool doHitTest,
-                                                  bool doDepthTest,
-                                                  int passCnt,
+                                                  const size_t width,
+                                                  const size_t height,
+                                                  const bool doHitTest,
+                                                  const bool doDepthTest,
+                                                  const int passCnt,
                                                   ScaleShPtr& accumulatorScalePtr) {
   _renderer->makeActiveOnCurrentThread();
 

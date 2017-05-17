@@ -673,13 +673,13 @@ void EglQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
 
 void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer* renderer,
                                                      QueryFramebufferShPtr& framebufferPtr,
-                                                     size_t width,
-                                                     size_t height,
-                                                     bool doHitTest,
-                                                     bool doDepthTest,
-                                                     int gpuCnt,
+                                                     const size_t width,
+                                                     const size_t height,
+                                                     const bool doHitTest,
+                                                     const bool doDepthTest,
+                                                     const int gpuCnt,
                                                      ScaleShPtr& accumulatorScalePtr,
-                                                     int accumulatorCnt) {
+                                                     const int accumulatorCnt) {
 #ifdef HAVE_CUDA
   // TODO(croot): do we need to do a flush/finish before copying?
   // or will the copy take care of that for us?
@@ -870,9 +870,10 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
                               sizeof(int));
   }
 
-// if (doDepthTest) {
-//   depthRbo = itr->second.framebufferPtr->getRenderbuffer(FboRenderBuffer::DEPTH_BUFFER);
-// }
+  if (_perPassGpuOverrideCB) {
+    _perPassGpuOverrideCB(
+        renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt, accumulatorScalePtr, accumulatorCnt);
+  }
 
 #else
   CHECK(false) << "Cuda is not enabled. It is required as EGL-based compositing relies on CUDA to do cross-gpu copy "
@@ -882,11 +883,11 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
 void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderUsedGpus,
                                                   const std::set<GpuId>& passUsedGpus,
-                                                  size_t width,
-                                                  size_t height,
-                                                  bool doHitTest,
-                                                  bool doDepthTest,
-                                                  int passCnt,
+                                                  const size_t width,
+                                                  const size_t height,
+                                                  const bool doHitTest,
+                                                  const bool doDepthTest,
+                                                  const int passCnt,
                                                   ScaleShPtr& accumulatorScalePtr) {
 #ifdef HAVE_CUDA
   _rendererPtr->makeActiveOnCurrentThread();
@@ -904,18 +905,25 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
+
     _rendererPtr->enable(GL_BLEND);
     _rendererPtr->setBlendEquation(GL_FUNC_ADD);
     _rendererPtr->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
-    accumulatorScalePtr->renderAccumulation(
-        _rendererPtr.get(), _rendererPtr->getGpuId(), _accumulationTextureArray.get());
+    if (!_passCompleteOverrideCB) {
+      accumulatorScalePtr->renderAccumulation(
+          _rendererPtr.get(), _rendererPtr->getGpuId(), _accumulationTextureArray.get());
+    }
 
     if (!doHitTest) {
       // can just return at this point
       // TODO(croot): this may need to change at some point if
       // other things need to be rendered with an accumulation
       // Depth? Alternate rendering styles (i.e. stroking?)
+      if (_passCompleteOverrideCB) {
+        _passCompleteOverrideCB(
+            renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+      }
       return;
     }
 
@@ -961,6 +969,11 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   // TODO(croot): push/pop a state?
   _rendererPtr->disable(GL_SAMPLE_SHADING);
+
+  if (_passCompleteOverrideCB) {
+    _passCompleteOverrideCB(
+        renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+  }
 #endif
 }
 
@@ -1086,32 +1099,35 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   //   CHECK(_rbos.size() == _)
   // }
 
-  QueryRenderer::renderPasses(
-      qrmPerGpuDataPtr,
-      ctx,
-      usedGpus,
-      true,
-      (perPassGpuOverrideCB ? perPassGpuOverrideCB : std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
-                                                               this,
-                                                               std::placeholders::_1,
-                                                               std::placeholders::_2,
-                                                               std::placeholders::_3,
-                                                               std::placeholders::_4,
-                                                               std::placeholders::_5,
-                                                               std::placeholders::_6,
-                                                               std::placeholders::_7,
-                                                               std::placeholders::_8,
-                                                               std::placeholders::_9)),
-      (passCompleteOverrideCB ? passCompleteOverrideCB : std::bind(&EglQueryRenderCompositorImpl::_compositePass,
-                                                                   this,
-                                                                   std::placeholders::_1,
-                                                                   std::placeholders::_2,
-                                                                   std::placeholders::_3,
-                                                                   std::placeholders::_4,
-                                                                   std::placeholders::_5,
-                                                                   std::placeholders::_6,
-                                                                   std::placeholders::_7,
-                                                                   std::placeholders::_8)));
+  // store the overide callbacks
+  _perPassGpuOverrideCB = perPassGpuOverrideCB;
+  _passCompleteOverrideCB = passCompleteOverrideCB;
+
+  QueryRenderer::renderPasses(qrmPerGpuDataPtr,
+                              ctx,
+                              usedGpus,
+                              true,
+                              std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
+                                        this,
+                                        std::placeholders::_1,
+                                        std::placeholders::_2,
+                                        std::placeholders::_3,
+                                        std::placeholders::_4,
+                                        std::placeholders::_5,
+                                        std::placeholders::_6,
+                                        std::placeholders::_7,
+                                        std::placeholders::_8,
+                                        std::placeholders::_9),
+                              std::bind(&EglQueryRenderCompositorImpl::_compositePass,
+                                        this,
+                                        std::placeholders::_1,
+                                        std::placeholders::_2,
+                                        std::placeholders::_3,
+                                        std::placeholders::_4,
+                                        std::placeholders::_5,
+                                        std::placeholders::_6,
+                                        std::placeholders::_7,
+                                        std::placeholders::_8));
 #endif
 }
 

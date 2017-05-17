@@ -40,6 +40,10 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
 
+  ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() final {
+    return _accumulationTextureArray;
+  }
+
  private:
   static const int maxAccumColors;
 
@@ -59,21 +63,21 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   void _postPassPerGpuCB(::Rendering::GL::GLRenderer* renderer,
                          QueryFramebufferShPtr& framebufferPtr,
-                         size_t width,
-                         size_t height,
-                         bool doHitTest,
-                         bool doDepthTest,
-                         int passCnt,
+                         const size_t width,
+                         const size_t height,
+                         const bool doHitTest,
+                         const bool doDepthTest,
+                         const int passCnt,
                          ScaleShPtr& accumulatorScalePtr,
-                         int accumulatorCnt);
+                         const int accumulatorCnt);
 
   void _compositePass(const std::set<GpuId>& renderUsedGpus,
                       const std::set<GpuId>& passUsedGpus,
-                      size_t width,
-                      size_t height,
-                      bool doHitTest,
-                      bool doDepthTest,
-                      int passCnt,
+                      const size_t width,
+                      const size_t height,
+                      const bool doHitTest,
+                      const bool doDepthTest,
+                      const int passCnt,
                       ScaleShPtr& accumulatorScalePtr);
 
   ::Rendering::RendererWkPtr _rendererPtr;

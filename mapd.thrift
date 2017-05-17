@@ -310,6 +310,7 @@ struct TRawRenderPassDataResult {
   3: binary row_ids_A
   4: binary row_ids_B
   5: binary table_ids
+  6: binary accum_data
 }
 
 typedef map<i32, TRawRenderPassDataResult> TRenderPassMap

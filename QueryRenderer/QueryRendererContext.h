@@ -10,6 +10,8 @@
 
 namespace QueryRenderer {
 
+typedef std::vector<GeomConfigShPtr> GeomConfigVector;
+
 class QueryRendererContext {
  public:
   explicit QueryRendererContext(const std::string& userId,
@@ -64,20 +66,7 @@ class QueryRendererContext {
   bool isJSONCacheUpToDate(const rapidjson::Pointer& objPath, const rapidjson::Value& obj);
   const rapidjson::Value* getJSONObj(const rapidjson::Pointer& objPath);
 
-  // bool hasMark(const std::string& geomConfigName) const {
-  //     return (_geomConfigMap.find(geomConfigName) != _geomConfigMap.end());
-  // }
-
-  // GeomConfigShPtr getMark(const std::string& geomConfigName) {
-  //     GeomConfigShPtr rtn(nullptr);
-
-  //     auto itr = _geomConfigMap.find(geomConfigName);
-  //     if (itr != _geomConfigMap.end()) {
-  //         rtn = itr->second;
-  //     }
-
-  //     return rtn;
-  // }
+  const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;
 
   RefCallbackId subscribeToRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
   void unsubscribeFromRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);
@@ -117,7 +106,6 @@ class QueryRendererContext {
   typedef DataTableMap::index<DataTableName>::type DataTableMap_by_name;
 
   typedef std::shared_ptr<BaseMark> GeomConfigShPtr;
-  typedef std::vector<GeomConfigShPtr> GeomConfigVector;
 
   typedef std::unordered_map<RefCallbackId, RefEventCallback> EventCallbackMap;
   typedef std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)> EventCallbacksArray;

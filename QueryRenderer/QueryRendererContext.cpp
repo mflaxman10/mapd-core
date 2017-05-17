@@ -149,6 +149,37 @@ const rapidjson::Value* QueryRendererContext::getJSONObj(const rapidjson::Pointe
   return nullptr;
 }
 
+const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(const uint16_t passIdx) const {
+  GeomConfigVector rtn;
+
+  RUNTIME_EX_ASSERT(passIdx <= _geomConfigs.size(),
+                    "Invalid pass index: " + std::to_string(passIdx) + ". There is at most " +
+                        std::to_string(_geomConfigs.size()) + " passes.");
+
+  uint16_t passCnt(0);
+  std::string activeAccumulator, currAccumulator;
+  for (size_t i = 0; i < _geomConfigs.size(); ++i) {
+    if (_geomConfigs[i]->hasAccumulator()) {
+      currAccumulator = _geomConfigs[i]->getAccumulatorScaleName();
+      if (activeAccumulator != currAccumulator) {
+        passCnt++;
+        activeAccumulator = currAccumulator;
+      }
+    } else {
+      activeAccumulator = "";
+      passCnt++;
+    }
+
+    if (passCnt == passIdx + 1) {
+      rtn.push_back(_geomConfigs[i]);
+    } else if (passCnt > passIdx) {
+      break;
+    }
+  }
+
+  return rtn;
+}
+
 RefCallbackId QueryRendererContext::subscribeToRefEvent(RefEventType eventType,
                                                         const RefObjShPtr& eventObj,
                                                         RefEventCallback cb) {
@@ -180,11 +211,11 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(RefEventType eventType,
   EventCallbacksMap::iterator typeItr;
 
   if ((typeItr = _eventCallbacksMap.find(refTypeConv)) == _eventCallbacksMap.end()) {
-    EventCallbacksByNameMap nameMap = {{eventObjName, std::move(EventCallbacksArray())}};
+    EventCallbacksByNameMap nameMap = {{eventObjName, EventCallbacksArray()}};
     typeItr = _eventCallbacksMap.insert(typeItr, std::make_pair(refTypeConv, std::move(nameMap)));
     nameItr = typeItr->second.begin();
   } else if ((nameItr = typeItr->second.find(eventObjName)) == typeItr->second.end()) {
-    nameItr = typeItr->second.insert(nameItr, std::make_pair(eventObjName, std::move(EventCallbacksArray())));
+    nameItr = typeItr->second.insert(nameItr, std::make_pair(eventObjName, EventCallbacksArray()));
   }
 
   size_t idx = static_cast<size_t>(eventType);

@@ -124,6 +124,8 @@ class QueryRenderCompositorImpl {
                       PerPassGpuCBFunc perPassGpuOverrideCB,
                       PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
+  virtual ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() = 0;
+
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
                             ::Rendering::RendererShPtr rendererPtr,
@@ -194,6 +196,8 @@ class QueryRenderCompositor {
 
   void unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex, size_t accumIdx);
   void unregisterAllAccumulatorTextures();
+
+  ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();
 
  private:
   QueryRenderCompositor(QueryRenderManager* prnt,

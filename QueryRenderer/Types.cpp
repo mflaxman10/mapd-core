@@ -29,13 +29,12 @@ std::string to_string(const RefType refType) {
 RawPassData::RawPassData(const int width,
                          const int height,
                          const int numChannels,
-                         const std::shared_ptr<unsigned char> inPixels,
-                         const std::shared_ptr<uint32_t> inRowIdsA,
-                         const std::shared_ptr<uint32_t> inRowIdsB,
-                         const std::shared_ptr<int32_t> inTableIds)
+                         const std::shared_ptr<unsigned char>& inPixels,
+                         const std::shared_ptr<uint32_t>& inRowIdsA,
+                         const std::shared_ptr<uint32_t>& inRowIdsB,
+                         const std::shared_ptr<int32_t>& inTableIds)
     : numChannels(numChannels) {
   auto pxsz = width * height * numChannels * sizeof(unsigned char);
-  auto idsz = width * height * sizeof(int32_t);
 
 #ifdef HAVE_BLOSC
   blosc_set_nthreads(numCompressThreads);  // how many threads?
@@ -54,11 +53,62 @@ RawPassData::RawPassData(const int width,
   std::memcpy(&pixels[0], inPixels.get(), pxsz);
 #endif
 
+  _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
+}
+
+RawPassData::RawPassData(const int width,
+                         const int height,
+                         const int dataWidth,
+                         const int dataHeight,
+                         const int dataDepth,
+                         const std::vector<uint32_t>& inAccumData,
+                         const std::shared_ptr<uint32_t>& inRowIdsA,
+                         const std::shared_ptr<uint32_t>& inRowIdsB,
+                         const std::shared_ptr<int32_t>& inTableIds)
+    : numChannels(0) {
+  auto fullBytes = width * height * dataDepth * sizeof(uint32_t);
+  accumData.resize(fullBytes);
+  auto rawData = &accumData[0];
+  auto rawInData = &inAccumData[0];
+
+  if (width < dataWidth || height < dataHeight) {
+    // have to compensate for extra pixels for each scanline
+    // NOTE: This assumes the input inAccumData is unused after this function.
+    // TODO(croot): std::move the inAccumData so the API is cleaner.
+    for (int z = 0, srcidx = 0, dstidx = 0; z < dataDepth; ++z, srcidx = dataWidth * dataHeight * z) {
+      for (int i = 0; i < height; ++i, srcidx += dataWidth, dstidx += width) {
+        std::memmove((void*)&rawInData[dstidx], (void*)&rawInData[srcidx], width * sizeof(uint32_t));
+      }
+    }
+  }
+
+#ifdef HAVE_BLOSC
+  blosc_set_nthreads(numCompressThreads);  // how many threads?
+  auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
+  RUNTIME_EX_ASSERT(rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
+
+  auto newsz = blosc_compress(5, 1, sizeof(uint32_t), fullBytes, rawInData, rawData, fullBytes);
+  RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
+  accumData.resize(newsz);
+  accumData.shrink_to_fit();
+#else
+  std::memcpy(rawData, rawInData, fullBytes);
+#endif
+
+  _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
+}
+
+void RawPassData::_initIdData(const int width,
+                              const int height,
+                              const std::shared_ptr<uint32_t>& inRowIdsA,
+                              const std::shared_ptr<uint32_t>& inRowIdsB,
+                              const std::shared_ptr<int32_t>& inTableIds) {
+  auto idsz = width * height * sizeof(int32_t);
   if (inRowIdsA) {
 #ifdef HAVE_BLOSC
     std::vector<uint8_t> tmprowIdsA(idsz);
     std::vector<uint8_t> tmptableIds(idsz);
-    newsz = blosc_compress(5, 1, sizeof(uint32_t), idsz, inRowIdsA.get(), &tmprowIdsA[0], idsz);
+    auto newsz = blosc_compress(5, 1, sizeof(uint32_t), idsz, inRowIdsA.get(), &tmprowIdsA[0], idsz);
     RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing id1A pixel data with blosc. Error code: " + std::to_string(newsz));
     rowIdsA.resize(newsz);
     std::memcpy(&rowIdsA[0], &tmprowIdsA[0], newsz);
@@ -165,6 +215,31 @@ std::shared_ptr<int32_t> RawPassData::getUncompressedTableIds(const int width, c
   return data;
 }
 
+std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width, const int height) const {
+  std::vector<uint32_t> data;
+
+  if (!accumData.empty()) {
+    auto accumLayerSz = width * height * sizeof(uint32_t);
+#ifdef HAVE_BLOSC
+    blosc_set_nthreads(numCompressThreads);
+
+    size_t numBytesCompressed, numBytesUncompressed, blockSize;
+    blosc_cbuffer_sizes(&accumData[0], &numBytesUncompressed, &numBytesCompressed, &blockSize);
+
+    CHECK(numBytesUncompressed % accumLayerSz == 0);
+    data.resize(numBytesUncompressed);
+    blosc_decompress(&accumData[0], &data[0], numBytesUncompressed);
+#else
+    CHECK(accumData.size() % accumLayerSz == 0);
+    auto depth = accumData.size() / accumLayerSz;
+    data.resize(width * height * depth);
+    std::memcpy(&data[0], &accumData[0], accumData.size());
+#endif
+  }
+
+  return data;
+}
+
 bool RawRenderData::isEmpty() const {
   if (passData.size() == 0 || width == 0 || height == 0) {
     return true;
@@ -187,10 +262,10 @@ void RawRenderData::addColorRenderPass(const int passIdx,
                                        const int passWidth,
                                        const int passHeight,
                                        const int numChannels,
-                                       const std::shared_ptr<unsigned char> inPixels,
-                                       const std::shared_ptr<uint32_t> inRowIdsA,
-                                       const std::shared_ptr<uint32_t> inRowIdsB,
-                                       const std::shared_ptr<int32_t> inTableIds) {
+                                       const std::shared_ptr<unsigned char>& inPixels,
+                                       const std::shared_ptr<uint32_t>& inRowIdsA,
+                                       const std::shared_ptr<uint32_t>& inRowIdsB,
+                                       const std::shared_ptr<int32_t>& inTableIds) {
   CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
   passData.emplace(std::piecewise_construct,
@@ -214,6 +289,43 @@ void RawRenderData::addCompressedColorRenderPass(const int passIdx,
       std::forward_as_tuple(passIdx),
       std::forward_as_tuple(
           width, height, numChannels, std::move(pixels), std::move(rowIdsA), std::move(rowIdsB), std::move(tableIds)));
+
+  CHECK(rtn.second);
+}
+
+void RawRenderData::addAccumulationRenderPass(const int passIdx,
+                                              const int passWidth,
+                                              const int passHeight,
+                                              const int dataWidth,
+                                              const int dataHeight,
+                                              const int dataDepth,
+                                              const std::vector<uint32_t>& inAccumData,
+                                              const std::shared_ptr<uint32_t>& inRowIdsA,
+                                              const std::shared_ptr<uint32_t>& inRowIdsB,
+                                              const std::shared_ptr<int32_t>& inTableIds) {
+  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+  CHECK(passWidth == width && passHeight == height);
+  passData.emplace(std::piecewise_construct,
+                   std::forward_as_tuple(passIdx),
+                   std::forward_as_tuple(
+                       width, height, dataWidth, dataHeight, dataDepth, inAccumData, inRowIdsA, inRowIdsB, inTableIds));
+}
+
+void RawRenderData::addCompressedAccumulationRenderPass(const int passIdx,
+                                                        const int passWidth,
+                                                        const int passHeight,
+                                                        std::vector<uint8_t>&& accumData,
+                                                        std::vector<uint8_t>&& rowIdsA,
+                                                        std::vector<uint8_t>&& rowIdsB,
+                                                        std::vector<uint8_t>&& tableIds) {
+  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+  CHECK(passWidth == width && passHeight == height);
+
+  auto rtn = passData.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(passIdx),
+      std::forward_as_tuple(
+          width, height, std::move(accumData), std::move(rowIdsA), std::move(rowIdsB), std::move(tableIds)));
 
   CHECK(rtn.second);
 }

@@ -19,7 +19,7 @@ class DistributedRenderBufferCompositor {
   size_t getHeight() const;
 
   void resize(const size_t width, const size_t height);
-  void render(const std::vector<RawRenderData>& pixelData);
+  void render(const QueryRendererContextShPtr& ctx, const std::vector<RawRenderData>& pixelData);
 
  private:
   QueryFramebufferShPtr _framebufferPtr;
@@ -33,9 +33,19 @@ class DistributedRenderBufferCompositor {
   ::Rendering::GL::Resources::GLTexture2dShPtr _id1BTexture;
   ::Rendering::GL::Resources::GLTexture2dShPtr _id2Texture;
 
+  ::Rendering::GL::Resources::GLShaderShPtr _accumulatorShader;
+  ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationCpTextureArray;
+  ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationTextureArray;
+  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr _clearPboPtr;
+
   // TODO(croot): do depth
 
   void _initResources(const bool supportsInt64);
+  void _combineAccumulationLayers(::Rendering::GL::GLRenderer* renderer,
+                                  const std::vector<RawRenderData>::const_iterator& startDataItr,
+                                  const std::vector<RawRenderData>::const_iterator& endDataItr,
+                                  const RawPassData& startAccumPassData,
+                                  const int layerIdx);
 };
 }  // namespace QueryRenderer
 

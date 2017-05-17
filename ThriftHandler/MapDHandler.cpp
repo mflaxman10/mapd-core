@@ -1284,8 +1284,8 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name +
-                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
+                                     std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1334,8 +1334,8 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name)
-            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
+                                                       << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;
@@ -3559,6 +3559,9 @@ void convert_raw_pixel_data(TRawPixelDataResult& thrift_raw_pixel_data,
     thrift_pass_data.table_ids =
         std::string((char*)&passItr.second.tableIds[0],
                     passItr.second.tableIds.size() * sizeof(decltype(passItr.second.tableIds)::value_type));
+    thrift_pass_data.accum_data =
+        std::string((char*)&passItr.second.accumData[0],
+                    passItr.second.accumData.size() * sizeof(decltype(passItr.second.accumData)::value_type));
 
     thrift_raw_pixel_data.render_pass_map.insert({passItr.first, std::move(thrift_pass_data)});
   }

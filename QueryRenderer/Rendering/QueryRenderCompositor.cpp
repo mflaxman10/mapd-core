@@ -166,4 +166,9 @@ void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
   return _implPtr->unregisterAllAccumulatorTextures();
 }
 
+::Rendering::GL::Resources::GLTexture2dArrayShPtr QueryRenderCompositor::getAccumulationTextureArrayPtr() {
+  CHECK(_implPtr);
+  return _implPtr->getAccumulationTextureArrayPtr();
+}
+
 }  // namespace QueryRenderer

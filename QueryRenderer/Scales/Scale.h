@@ -260,6 +260,7 @@ class BaseScale : public JSONRefObject {
 
   friend class QueryRendererContext;
   friend class BaseScaleRef;
+  friend class DistributedRenderBufferCompositor;
 };
 
 template <typename DomainType, typename RangeType>

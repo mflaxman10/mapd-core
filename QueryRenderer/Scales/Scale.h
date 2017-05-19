@@ -995,7 +995,9 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     QuantitativeScale<DomainType, RangeType>::bindUniformsToRenderer(
         activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
 
-    activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix, _exponent);
+    if (this->hasAccumulator() == ignoreAccum) {
+      activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix, _exponent);
+    }
   }
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {

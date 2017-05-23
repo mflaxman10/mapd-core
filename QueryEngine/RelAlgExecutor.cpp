@@ -55,7 +55,7 @@ ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
     throw std::runtime_error("Cannot render queries which need more than one execution step");
   }
   if (render_info) {  // save the table names for render queries
-    table_names_ = getScanTableNamesInRelAlgSeq(ed_list);
+    render_info->table_names = getScanTableNamesInRelAlgSeq(ed_list);
   }
   // Dispatch the subqueries first
   for (auto subquery : subqueries_) {
@@ -385,10 +385,6 @@ void RelAlgExecutor::executeRelAlgStep(const size_t i,
   } catch (const UnfoldedMultiJoinRequired&) {
     executeUnfoldedMultiJoin(body, exec_desc, co, eo, queue_time_ms);
   }
-}
-
-const std::vector<std::string>& RelAlgExecutor::getScanTableNamesInRelAlgSeq() const {
-  return table_names_;
 }
 
 std::vector<std::string> RelAlgExecutor::getScanTableNamesInRelAlgSeq(std::vector<RaExecutionDesc>& exec_descs) {
@@ -1271,6 +1267,7 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
     return result;
   }
   int32_t error_code{0};
+
   if (render_info && render_info->do_render) {
     if (co.device_type_ != ExecutorDeviceType::GPU) {
       throw std::runtime_error("Backend rendering is only supported on GPU");
@@ -1339,8 +1336,16 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
 
   result.setQueueTime(queue_time_ms);
 #ifdef HAVE_RENDERING
-  if (render_info && render_info->do_render) {
-    return renderWorkUnit(work_unit, targets_meta, render_info, error_code, queue_time_ms);
+  if (render_info) {
+    CHECK_EQ(target_exprs_owned_.size(), targets_meta.size());
+    render_info->targets.clear();
+    for (size_t i = 0; i < targets_meta.size(); ++i) {
+      render_info->targets.emplace_back(
+          new Analyzer::TargetEntry(targets_meta[i].get_resname(), target_exprs_owned_[i], false));
+    }
+    if (render_info->do_render) {
+      return renderWorkUnit(work_unit, targets_meta, render_info, error_code, queue_time_ms);
+    }
   }
 #endif  // HAVE_RENDERING
   if (!error_code) {
@@ -1493,13 +1498,7 @@ ExecutionResult RelAlgExecutor::renderWorkUnit(const RelAlgExecutor::WorkUnit& w
     throw std::runtime_error("Ran out of slots in the output buffer");
   }
   auto clock_begin = timer_start();
-  CHECK_EQ(target_exprs_owned_.size(), targets_meta.size());
-  std::vector<std::shared_ptr<Analyzer::TargetEntry>> target_entries;
-  for (size_t i = 0; i < targets_meta.size(); ++i) {
-    target_entries.emplace_back(
-        new Analyzer::TargetEntry(targets_meta[i].get_resname(), target_exprs_owned_[i], false));
-  }
-  auto image_bytes = executor_->renderRows(target_entries, render_info);
+  auto image_bytes = executor_->renderRows(render_info);
   int64_t render_time_ms = timer_stop(clock_begin);
   return {boost::make_unique<ResultRows>(image_bytes, queue_time_ms, render_time_ms, executor_->row_set_mem_owner_),
           {}};

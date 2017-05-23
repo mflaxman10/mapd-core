@@ -388,12 +388,12 @@ class ScaleRef : public BaseScaleRef {
                       std::string(*this) + ": The data table referenced by render property \"" + _getRndrPropName() +
                           "\" is not an sql data table. Cannot numerically convert a string column");
 
-    std::string tableName = sqlDataTable->getTableName();
-    RUNTIME_EX_ASSERT(
-        tableName.length() != 0,
-        std::string(*this) + "The sql data table referenced by render property \"" + _getRndrPropName() +
-            "\" is not properly initialized. It is missing a \"dbTableName\" property. Cannot numerically "
-            "convert a string column");
+    auto& tableNames = sqlDataTable->getTablesRef();
+    RUNTIME_EX_ASSERT(tableNames.size() > 0,
+                      std::string(*this) + "The sql data table referenced by render property \"" + _getRndrPropName() +
+                          "\" is not properly initialized. It is either missing a \"dbTableName\" property or the "
+                          "query wasn't executed. Cannot numerically "
+                          "convert a string column");
 
     std::string colName = _getDataColumnName();
     RUNTIME_EX_ASSERT(
@@ -401,7 +401,7 @@ class ScaleRef : public BaseScaleRef {
         std::string(*this) + ": The render property \"" + _getRndrPropName() +
             "\" is missing a column name to reference in the data. Cannot numerically convert a string column.");
 
-    std::vector<std::string>& vec = domainData->getVectorDataRef();
+    auto& vec = domainData->getVectorDataRef();
     _coercedDomainData.reset(
         new ScaleDomainRangeData<DomainType>(_ctx, domainData->getName(), vec.size(), domainData->useString()));
 
@@ -423,10 +423,11 @@ class ScaleRef : public BaseScaleRef {
     }
 
     std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-    for (size_t i = 0; i < vec.size(); ++i) {
-      // get data from the executor
-      coercedVec[i] = static_cast<DomainType>(
-          executor->getStringId(tableName, colName, vec[i], queryDataLayoutPtr.get(), sqlDataTable->getResultRows()));
+    // get data from the executor
+    auto stringIds = executor->getStringIds(colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows());
+    CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
+    for (size_t i = 0; i < stringIds.size(); ++i) {
+      coercedVec[i] = static_cast<DomainType>(stringIds[i]);
     }
   }
 

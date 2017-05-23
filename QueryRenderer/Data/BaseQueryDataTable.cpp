@@ -27,10 +27,13 @@ std::string BaseQueryDataTableJSON::_printInfo() const {
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
-    : _tableId(NonProjectionRenderQueryCacheMap::emptyTableId), _tableName(tableName), _sqlQueryStr(sqlQueryStr) {}
+    : _tableIds({NonProjectionRenderQueryCacheMap::emptyTableId}),
+      _tableNames({tableName}),
+      _sqlQueryStr(sqlQueryStr) {}
 
-int32_t BaseQueryDataTableSQL::getTableId() const {
-  return (_queryCachePtr ? _queryCachePtr->tableId : _tableId);
+int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
+  return (_queryCachePtr ? _queryCachePtr->tableId
+                         : (_tableIds.size() ? _tableIds[0] : NonProjectionRenderQueryCacheMap::emptyTableId));
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(const QueryRendererContextShPtr& ctx,
@@ -77,9 +80,9 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const rapidjson::Value& obj,
                       RapidJSONUtils::getJsonParseErrorStr(
                           itr->value, "SQL data object \"" + _name + "\" \"dbTableName\" property must be a string"));
 
-    _tableName = itr->value.GetString();
+    _tableNames = {itr->value.GetString()};
   } else {
-    _tableName = "";
+    _tableNames.clear();
   }
 
   _jsonPath = objPath;
@@ -114,13 +117,18 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       auto& tables = render_execute_info.referenced_tables;
       CHECK(tables.size() > 0);
 
-      LOG_IF(WARNING, !_tableName.empty() && _tableName != tables[0].second)
+      LOG_IF(WARNING, !_tableNames.empty() && _tableNames[0] != tables[0].second)
           << "The primary table to render \"" << tables[0].second
-          << "\" does not match the dbTableName json attribute: " << _tableName
+          << "\" does not match the dbTableName json attribute: " << _tableNames[0]
           << ". Using the table referenced in the query.";
 
-      _tableName = tables[0].second;
-      _tableId = tables[0].first;
+      _tableNames.clear();
+      _tableIds.clear();
+
+      for (auto& tableItr : tables) {
+        _tableNames.push_back(tableItr.second);
+        _tableIds.push_back(tableItr.first);
+      }
 
       _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
       _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
@@ -170,7 +178,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       return true;
     }
   } else {
-    _tableId = NonProjectionRenderQueryCacheMap::emptyTableId;
+    _tableIds = {NonProjectionRenderQueryCacheMap::emptyTableId};
     _queryCachePtr = nullptr;
     _resultRows = nullptr;
   }

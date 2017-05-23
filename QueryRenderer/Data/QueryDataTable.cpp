@@ -199,7 +199,7 @@ QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(const GpuId& gpuI
                     _printInfo(true) + ": Cannot find data VBO for gpu " + std::to_string(gpuId));
 
   RUNTIME_EX_ASSERT(itr->second.vbo,
-                    "Cannot get the data buffer for " + attrName + " in table " + getTableName() +
+                    "Cannot get the data buffer for " + attrName + " in table " + getPrimaryTableName() +
                         ". The table's vbo has not been initialized yet.");
 
   auto layout = getVboQueryDataLayout();
@@ -226,7 +226,7 @@ QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrNam
   CHECK(itr != _perGpuData.end());
 
   RUNTIME_EX_ASSERT(itr->second.vbo,
-                    "Cannot get attribute type for " + attrName + " in table " + getTableName() +
+                    "Cannot get attribute type for " + attrName + " in table " + getPrimaryTableName() +
                         ". The table's vbo has not been initialized yet.");
 
   GLBufferAttrType attrType = itr->second.vbo->getAttributeType(attrName);

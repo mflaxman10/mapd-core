@@ -14,7 +14,7 @@ const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
 QueryDataLayout::QueryDataLayout(const std::vector<std::string>& attrNames,
                                  const std::vector<AttrType>& attrTypes,
-                                 const std::unordered_map<std::string, std::string>& attrAliasToName,
+                                 const AttrAliasToNameMap& attrAliasToName,
                                  const std::unordered_map<std::string, uint64_t>& decimalAttrToExpScale,
                                  const LayoutType layoutType,
                                  const int64_t invalidKey,

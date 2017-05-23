@@ -65,8 +65,6 @@ class RelAlgExecutor {
                                    RenderInfo* render_info,
                                    const int64_t queue_time_ms);
 
-  const std::vector<std::string>& getScanTableNamesInRelAlgSeq() const;
-
   void addLeafResult(const unsigned id, const AggregatedResult& result) {
     const auto it_ok = leaf_results_.emplace(id, result);
     CHECK(it_ok.second);
@@ -214,7 +212,6 @@ class RelAlgExecutor {
   TemporaryTables temporary_tables_;
   time_t now_;
   std::vector<std::shared_ptr<Analyzer::Expr>> target_exprs_owned_;  // TODO(alex): remove
-  std::vector<std::string> table_names_;  // used by poly rendering only, lazily initialized by executeRelAlgQuery()
   std::vector<RexSubQuery*> subqueries_;
   std::unordered_map<unsigned, AggregatedResult> leaf_results_;
   int64_t queue_time_ms_;

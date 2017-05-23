@@ -13,6 +13,9 @@
 namespace QueryRenderer {
 
 struct QueryDataLayout {
+  typedef std::pair<std::string, std::string> TableNameColNamePair;
+  typedef std::unordered_map<std::string, TableNameColNamePair> AttrAliasToNameMap;
+
   enum class AttrType { UINT = 0, INT, FLOAT, DOUBLE, UINT64, INT64 };
   enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
 
@@ -25,14 +28,14 @@ struct QueryDataLayout {
   int64_t invalidKey;
   std::vector<std::string> attrNames;
   std::vector<AttrType> attrTypes;
-  std::unordered_map<std::string, std::string> attrAliasToName;
+  AttrAliasToNameMap attrAliasToName;
   std::unordered_map<std::string, uint64_t> decimalAttrToExpScale;
   LayoutType layoutType;
 
   QueryDataLayout(
       const std::vector<std::string>& attrNames,
       const std::vector<AttrType>& attrTypes,
-      const std::unordered_map<std::string, std::string>& attrAliasToName,
+      const AttrAliasToNameMap& attrAliasToName,
       const std::unordered_map<std::string, uint64_t>& decimalAttrToExpScale,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),

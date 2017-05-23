@@ -1519,7 +1519,7 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(const TableId 
   QueryDataTableBaseType baseType = QueryDataTableBaseType::UNSUPPORTED;
   std::for_each(_ctx->_dataTableMap.begin(), _ctx->_dataTableMap.end(), [&](const auto& dataTablePtr) {
     auto sqlTablePtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
-    if (sqlTablePtr && sqlTablePtr->getTableId() == tableId) {
+    if (sqlTablePtr && sqlTablePtr->getPrimaryTableId() == tableId) {
       auto baseTablePtr = std::dynamic_pointer_cast<BaseQueryDataTable>(dataTablePtr);
       CHECK(baseTablePtr);
       if (baseType == QueryDataTableBaseType::UNSUPPORTED) {

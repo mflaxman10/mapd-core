@@ -50,16 +50,15 @@ void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
 
 }  // namespace
 
-std::string Executor::renderRows(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
-                                 RenderInfo* render_info) {
+std::string Executor::renderRows(RenderInfo* render_info) {
   CHECK(render_info);
   render_info->in_situ_data = true;  // this function is only be called in in-situ rendering cases
 
   std::vector<std::string> attr_names{"key"};
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types{::QueryRenderer::QueryDataLayout::AttrType::INT64};
-  std::unordered_map<std::string, std::string> alias_to_name;
+  std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
-  for (const auto te : targets) {
+  for (const auto te : render_info->targets) {
     const auto alias = te->get_resname();
     attr_names.push_back(alias);
     const auto target_expr = te->get_expr();
@@ -71,9 +70,10 @@ std::string Executor::renderRows(const std::vector<std::shared_ptr<Analyzer::Tar
     const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
     if (col_var) {
       const int col_id = col_var->get_column_id();
+      const auto td = catalog_->getMetadataForTable(col_var->get_table_id());
       const auto cd = get_column_descriptor(col_id, col_var->get_table_id(), *catalog_);
       CHECK(cd);
-      const auto it_ok = alias_to_name.insert(std::make_pair(alias, cd->columnName));
+      const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
       CHECK(it_ok.second);
     }
   }
@@ -137,11 +137,13 @@ int64_t Executor::getRowidForPixel(const int64_t x,
 
 namespace {
 
-size_t get_rowid_idx(const std::vector<TargetMetaInfo>& row_shape) {
-  for (size_t i = 0; i < row_shape.size(); ++i) {
-    const auto& col_info = row_shape[i];
-    if (col_info.get_resname() == "rowid") {
-      const auto& col_ti = col_info.get_type_info();
+size_t get_rowid_idx(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
+  for (size_t i = 0; i < targets.size(); ++i) {
+    CHECK(targets[i]);
+    if (targets[i]->get_resname() == "rowid") {
+      auto expr = targets[i]->get_expr();
+      CHECK(expr);
+      const auto& col_ti = expr->get_type_info();
       CHECK_EQ(kBIGINT, col_ti.get_type());
       return i;
     }
@@ -180,15 +182,16 @@ ChunkWithMetaInfo get_poly_shapes_chunk(const Catalog_Namespace::Catalog& cat,
 
 ResultRows Executor::renderPolygons(const std::string& queryStr,
                                     const ResultRows& rows,
-                                    const std::vector<TargetMetaInfo>& row_shape,
                                     const Catalog_Namespace::SessionInfo& session,
                                     const int render_widget_id,
                                     const rapidjson::Value& data_desc,
+                                    RenderInfo* render_query_data,
                                     const std::string* render_config_json,
                                     const bool is_projection_query,
-                                    const std::string& poly_table_name,
-                                    RenderInfo* render_query_data) {
+                                    const std::string& poly_table_name) {
 #ifdef HAVE_CUDA
+  CHECK(render_query_data);
+
   // capture the lock acquistion time
   auto clock_begin = timer_start();
 
@@ -251,9 +254,10 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
 
     CHECK(polydata_count == lineloop_count);
 
-    const auto rowid_idx = get_rowid_idx(row_shape);
+    const auto rowid_idx = get_rowid_idx(render_query_data->targets);
 
-    auto data_query_result = getPolyRenderDataTemplate(row_shape, row_count, gpuId, rowid_idx, is_projection_query);
+    auto data_query_result =
+        getPolyRenderDataTemplate(render_query_data->targets, row_count, gpuId, rowid_idx, is_projection_query);
 
     size_t rowidx = 0;
     while (true) {
@@ -295,7 +299,7 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
 
       setPolyRenderDataEntry(data_query_result,
                              crt_row,
-                             row_shape,
+                             render_query_data->targets,
                              rowidx++,
                              rowid_idx,
                              data_query_result.align_bytes,
@@ -347,10 +351,7 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
       // now create the cache
       render_manager_->createPolyTableCache(polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowData);
 
-      if (render_query_data) {
-        render_query_data->in_situ_data = false;
-        render_query_data->vbo_result_query_data_layout = vertLayout;
-      }
+      render_query_data->vbo_result_query_data_layout = vertLayout;
 
       // get cuda handles for each of the 5 buffers for poly rendering
       polyData = render_manager_->getPolyTableCudaHandles(polyTableName, queryStr, gpuId);
@@ -393,10 +394,8 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
     render_manager_->setPolyQueryReadyForRender(
         polyTableName, queryStr, gpuId, data_query_result.poly_render_data_layout);
 
-    if (render_query_data) {
-      render_query_data->in_situ_data = false;
-      render_query_data->ubo_result_query_data_layout = data_query_result.poly_render_data_layout;
-    }
+    render_query_data->in_situ_data = false;
+    render_query_data->ubo_result_query_data_layout = data_query_result.poly_render_data_layout;
   }
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
@@ -493,10 +492,13 @@ std::vector<unsigned> Executor::getShapeIndices(const Catalog_Namespace::Session
 
 namespace {
 
-size_t get_data_row_size(const std::vector<TargetMetaInfo>& row_shape) {
+size_t get_data_row_size(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
   size_t sz = 0;
-  for (const auto& target_meta : row_shape) {
-    const auto& target_ti = target_meta.get_type_info();
+  for (const auto& target : targets) {
+    CHECK(target);
+    auto expr = target->get_expr();
+    CHECK(expr);
+    const auto& target_ti = expr->get_type_info();
     sz += target_ti.get_logical_size();
   }
   return sz;
@@ -505,11 +507,12 @@ size_t get_data_row_size(const std::vector<TargetMetaInfo>& row_shape) {
 }  // namespace
 
 // TODO(alex): We can cache this template based on the row shape.
-Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(const std::vector<TargetMetaInfo>& row_shape,
-                                                                        const size_t entry_count,
-                                                                        const size_t gpuId,
-                                                                        const size_t rowid_idx,
-                                                                        const bool is_projection_query) {
+Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
+    const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+    const size_t entry_count,
+    const size_t gpuId,
+    const size_t rowid_idx,
+    const bool is_projection_query) {
   // the rendering/rowid data is put in a special "uniform" buffer. This buffer
   // has specific byte alignment rules. As long as we're dealing with
   // basic types here (and not arrays or structs), then the only rule we need
@@ -517,7 +520,7 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(const st
   // be a multiple of the alignBytes below.
   size_t align_bytes = render_manager_->getPolyDataBufferAlignmentBytes(gpuId);
 
-  const auto row_size = get_data_row_size(row_shape);
+  const auto row_size = get_data_row_size(targets);
   CHECK_LE(row_size, align_bytes);
 
   size_t num_data_bytes = entry_count * align_bytes;
@@ -529,27 +532,43 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(const st
 
   std::vector<std::string> attr_names;
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
+  std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
-  for (size_t i = 0; i < row_shape.size(); ++i) {
-    const auto& target_meta_info = row_shape[i];
-    auto alias = target_meta_info.get_resname();
+
+  for (size_t i = 0; i < targets.size(); ++i) {
+    const auto& te = targets[i];
+    auto alias = te->get_resname();
     attr_names.push_back(alias);
-    if (!is_projection_query && i == rowid_idx) {
+
+    const auto target_expr = te->get_expr();
+
+    if (i == rowid_idx && !is_projection_query) {
       // Adding the row index as our rowid in these cases, not the rowid of
       // the actual poly
 
       // TODO(croot): can we ever have more than max(size_t) rows?
       attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
     } else {
-      const auto type_info = target_meta_info.get_type_info();
+      const auto type_info = target_expr->get_type_info();
       attr_types.push_back(sql_type_to_render_type(alias, type_info));
       if (type_info.is_decimal()) {
         decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
       }
     }
+
+    const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
+    if (col_var) {
+      const int col_id = col_var->get_column_id();
+      const auto td = catalog_->getMetadataForTable(col_var->get_table_id());
+      const auto cd = get_column_descriptor(col_id, col_var->get_table_id(), *catalog_);
+      CHECK(cd);
+      const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
+      CHECK(it_ok.second);
+    }
   }
 
-  auto query_data_layout = new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, decimal_to_scale);
+  auto query_data_layout =
+      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_to_name, decimal_to_scale);
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
           std::unique_ptr<char[]>(raw_data),
@@ -559,15 +578,15 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(const st
 
 void Executor::setPolyRenderDataEntry(Executor::PolyRenderDataQueryResult& render_data,
                                       const std::vector<TargetValue>& row,
-                                      const std::vector<TargetMetaInfo>& row_shape,
+                                      const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
                                       const size_t rowidx,
                                       const size_t rowid_idx,
                                       const size_t align_bytes,
                                       const bool is_projection_query) {
-  CHECK_EQ(row.size(), row_shape.size());
+  CHECK_EQ(row.size(), targets.size());
   auto startoffset = rowidx * align_bytes;
   auto offset = startoffset;
-  for (size_t col_idx = 0; col_idx < row_shape.size(); ++col_idx) {
+  for (size_t col_idx = 0; col_idx < targets.size(); ++col_idx) {
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
     const auto i64_ptr = boost::get<int64_t>(scalar_tv);
@@ -600,19 +619,52 @@ void Executor::setPolyRenderDataEntry(Executor::PolyRenderDataQueryResult& rende
   CHECK(offset - startoffset < align_bytes);
 }
 
-int32_t Executor::getStringId(const std::string& table_name,
-                              const std::string& col_name,
-                              const std::string& col_val,
-                              const ::QueryRenderer::QueryDataLayout* query_data_layout,
-                              const ResultRows* results) const {
-  const auto td = catalog_->getMetadataForTable(table_name);
-  CHECK(td);
+std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
+                                            const std::vector<std::string>& col_vals,
+                                            const ::QueryRenderer::QueryDataLayout* query_data_layout,
+                                            const ResultRows* results) const {
+  if (!col_vals.size()) {
+    return {};
+  }
+
   CHECK(query_data_layout);
   const auto col_real_name_it = query_data_layout->attrAliasToName.find(col_name);
-  CHECK(col_real_name_it != query_data_layout->attrAliasToName.end());
-  const auto cd = catalog_->getMetadataForColumn(td->tableId, col_real_name_it->second);
-  CHECK(cd);
-  CHECK(cd->columnType.is_string() && cd->columnType.get_compression() == kENCODING_DICT);
+  if (col_real_name_it == query_data_layout->attrAliasToName.end()) {
+    std::string aliases = "[";
+    for (auto itr = query_data_layout->attrAliasToName.begin(); itr != query_data_layout->attrAliasToName.end();
+         ++itr) {
+      if (itr != query_data_layout->attrAliasToName.begin()) {
+        aliases += ", ";
+      }
+      aliases += itr->first;
+    }
+
+    throw std::runtime_error("Cannot find the column alias \"" + col_name +
+                             "\" in the render data layout map. The map knows of these aliases: " + aliases +
+                             ". Cannot get string ids.");
+  }
+
+  const auto table_name = col_real_name_it->second.first;
+  const auto td = catalog_->getMetadataForTable(table_name);
+  if (!td) {
+    throw std::runtime_error("The column alias \"" + col_name + "\" maps to the column \"" +
+                             col_real_name_it->second.second + "\" in table, \"" + table_name +
+                             "\", but the table does not exist. Cannot get string ids.");
+  }
+
+  const auto cd = catalog_->getMetadataForColumn(td->tableId, col_real_name_it->second.second);
+  if (!cd) {
+    throw std::runtime_error("The column alias \"" + col_name + "\" maps to the column \"" +
+                             col_real_name_it->second.second + "\" in table, \"" + table_name +
+                             "\", but the column does not exist in the table. Cannot get string ids.");
+  }
+
+  if (!cd->columnType.is_string() || cd->columnType.get_compression() != kENCODING_DICT) {
+    throw std::runtime_error("The column alias \"" + col_name + "\" mapping to the column \"" +
+                             col_real_name_it->second.second + "\" in table, \"" + table_name +
+                             "\", is not a dictionary-encoded string column. Cannot get string ids.");
+  }
+
   const int dict_id = cd->columnType.get_comp_param();
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
   if (results) {
@@ -625,7 +677,12 @@ int32_t Executor::getStringId(const std::string& table_name,
 
   auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner, false);
   CHECK(sdp);
-  return sdp->getIdOfStringNoGeneration(col_val);
+
+  std::vector<int32_t> stringIds;
+  for (const auto& col_val : col_vals) {
+    stringIds.push_back(sdp->getIdOfStringNoGeneration(col_val));
+  }
+  return stringIds;
 }
 
 #endif  // HAVE_RENDERING

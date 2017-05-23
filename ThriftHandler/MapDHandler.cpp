@@ -2031,7 +2031,7 @@ void MapDHandler::render_vega(TRenderResult& _return,
             std::string query_str = query;
 
             // reset any layouts from prior executions
-            render_info->vbo_result_query_data_layout = nullptr;
+            render_info->reset();
 
             if (is_poly_query) {
               render_info->do_render = false;  // do not perform the render post query
@@ -2724,8 +2724,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   auto plan = root_plan->get_plan();
   CHECK(plan);
-  const auto& targets = plan->get_targetlist();
-  auto targetMetaInfo = getTargetMetaInfo(targets);
+  render_info->targets = plan->get_targetlist();
 
   // reduce execution time by the time spent during queue waiting
   int64_t execute_time_ms = timer_stop(clock_begin) - results.getQueueTime();
@@ -2744,16 +2743,8 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
   }
 
   if (is_poly_query) {
-    auto rendered_results = executor->renderPolygons(query_str,
-                                                     results,
-                                                     targetMetaInfo,
-                                                     session_info,
-                                                     1,
-                                                     *data_desc,
-                                                     nullptr,
-                                                     is_projection_query,
-                                                     tableName,
-                                                     render_info);
+    auto rendered_results = executor->renderPolygons(
+        query_str, results, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
     render_timer.queue_time_ms += rendered_results.getQueueTime();
     render_timer.render_time_ms += rendered_results.getRenderTime();
   } else {
@@ -2766,7 +2757,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   rndrExecuteData.in_situ_data = render_info->in_situ_data;
   rndrExecuteData.result_rows = std::shared_ptr<ResultRows>(new ResultRows(results));
-  rndrExecuteData.target_meta_info = std::move(targetMetaInfo);
+  rndrExecuteData.target_meta_info = getTargetMetaInfo(render_info->targets);
   rndrExecuteData.referenced_tables = {std::make_pair(tableId, tableName)};
   rndrExecuteData.execute_time_ms = execute_time_ms;
 
@@ -2812,15 +2803,9 @@ void MapDHandler::render_root_plan(TRenderResult& _return,
 #ifdef HAVE_RENDERING
     const auto plan = root_plan->get_plan();
     CHECK(plan);
-    const auto& targets = plan->get_targetlist();
-    auto rendered_results = executor->renderPolygons(query_str,
-                                                     results,
-                                                     getTargetMetaInfo(targets),
-                                                     session_info,
-                                                     1,
-                                                     *poly_data_desc,
-                                                     &render_type,
-                                                     is_projection_query);
+    render_info->targets = plan->get_targetlist();
+    auto rendered_results = executor->renderPolygons(
+        query_str, results, session_info, 1, *poly_data_desc, render_info.get(), &render_type, is_projection_query);
     _return.execution_time_ms =
         timer_stop(clock_begin) - rendered_results.getQueueTime() - rendered_results.getRenderTime();
     _return.render_time_ms = rendered_results.getRenderTime();
@@ -2874,12 +2859,10 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
 
   QueryRenderer::RenderQueryExecuteData rndrExecuteData;
   auto& referenced_tables = rndrExecuteData.referenced_tables;
-
-  auto tables = ra_executor.getScanTableNamesInRelAlgSeq();
-  referenced_tables.resize(tables.size());
+  referenced_tables.resize(render_info->table_names.size());
 
   size_t cnt = 0;
-  for (auto& tableName : tables) {
+  for (auto& tableName : render_info->table_names) {
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
@@ -2915,14 +2898,13 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
 
     auto rendered_results = executor->renderPolygons(query_str,
                                                      results,
-                                                     exe_result.getTargetsMeta(),
                                                      session_info,
                                                      1,
                                                      *data_desc,
+                                                     render_info,
                                                      nullptr,
-                                                     tables.size() == 1,
-                                                     referenced_tables[0].second,
-                                                     render_info);
+                                                     render_info->table_names.size() == 1,
+                                                     referenced_tables[0].second);
     render_timer.render_time_ms += rendered_results.getRenderTime();
     render_timer.queue_time_ms += rendered_results.getQueueTime();
   } else {
@@ -2982,14 +2964,8 @@ void MapDHandler::render_rel_alg(TRenderResult& _return,
   const auto& results = exe_result.getRows();
   if (poly_data_desc) {
 #ifdef HAVE_RENDERING
-    auto rendered_results = executor->renderPolygons(query_str,
-                                                     results,
-                                                     exe_result.getTargetsMeta(),
-                                                     session_info,
-                                                     1,
-                                                     *poly_data_desc,
-                                                     &render_type,
-                                                     is_projection_query);
+    auto rendered_results = executor->renderPolygons(
+        query_str, results, session_info, 1, *poly_data_desc, render_info.get(), &render_type, is_projection_query);
     _return.execution_time_ms =
         timer_stop(clock_begin) - rendered_results.getQueueTime() - rendered_results.getRenderTime();
     _return.render_time_ms = rendered_results.getRenderTime();

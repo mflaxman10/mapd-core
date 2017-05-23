@@ -71,17 +71,24 @@ class BaseQueryDataTableSQL {
   BaseQueryDataTableSQL(const std::string& tableName = "", const std::string& sqlQueryStr = "");
   virtual ~BaseQueryDataTableSQL() {}
 
-  int32_t getTableId() const;
-  std::string getTableName() const { return _tableName; }
+  int32_t getPrimaryTableId() const;
+  std::string getPrimaryTableName() const { return (_tableNames.size() ? _tableNames[0] : ""); }
+  const std::vector<std::string>& getTablesRef() const { return _tableNames; }
   std::string getSqlQueryStr() const { return _sqlQueryStr; }
 
  protected:
   NPRQueryCacheShPtr _queryCachePtr;
-  TableId _tableId;
-  std::string _tableName;
+  std::vector<TableId> _tableIds;
+  std::vector<std::string> _tableNames;
   std::string _sqlQueryStr;
 
-  std::string _printInfo() const { return "sqlQuery: " + _sqlQueryStr + ", table name: " + _tableName; }
+  std::string _printInfo() const {
+    std::string tableStr = (_tableNames.size() ? _tableNames[0] : "");
+    for (size_t i = 1; i < _tableNames.size(); ++i) {
+      tableStr += ", " + _tableNames[i];
+    }
+    return "sqlQuery: " + _sqlQueryStr + ", tables: " + tableStr;
+  }
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQueryDataTableSQL {

@@ -80,6 +80,14 @@ struct RenderInfo {
   std::shared_ptr<QueryRenderer::QueryDataLayout> vbo_result_query_data_layout;
   std::shared_ptr<QueryRenderer::QueryDataLayout> ubo_result_query_data_layout;
 
+  std::vector<std::shared_ptr<Analyzer::TargetEntry>> targets;  // Info for all the column targets retrieved in
+                                                                // in a query. Used to extract column/table info
+                                                                // when rendering.
+
+  std::vector<std::string> table_names;  // the names of all the tables used in a query in hierarchical order.
+                                         // For example, for join queries, the outer join table will be the
+                                         // first item in this list
+
   RenderInfo(const std::string& session_id,
              const int render_widget_id,
              const std::string& render_vega = "",
@@ -89,6 +97,13 @@ struct RenderInfo {
         session_id(session_id),
         render_widget_id(render_widget_id),
         render_vega(render_vega) {}
+
+  void reset() {
+    vbo_result_query_data_layout = nullptr;
+    ubo_result_query_data_layout = nullptr;
+    targets.clear();
+    table_names.clear();
+  }
 };
 
 class WatchdogException : public std::runtime_error {
@@ -319,21 +334,19 @@ class Executor {
 
   ResultRows renderPolygons(const std::string& queryStr,
                             const ResultRows& rows,
-                            const std::vector<TargetMetaInfo>& row_shape,
                             const Catalog_Namespace::SessionInfo& session,
                             const int render_widget_id,
                             const rapidjson::Value& data_desc,
+                            RenderInfo* render_query_data,
                             const std::string* render_config_json = nullptr,
                             const bool is_projection_query = true,
-                            const std::string& poly_table_name = "",
-                            RenderInfo* render_query_data = nullptr);
+                            const std::string& poly_table_name = "");
 
 #ifdef HAVE_RENDERING
-  int32_t getStringId(const std::string& table_name,
-                      const std::string& col_name,
-                      const std::string& col_val,
-                      const ::QueryRenderer::QueryDataLayout*,
-                      const ResultRows* results) const;
+  std::vector<int32_t> getStringIds(const std::string& col_name,
+                                    const std::vector<std::string>& col_vals,
+                                    const ::QueryRenderer::QueryDataLayout*,
+                                    const ResultRows* results) const;
 
   std::vector<double> getShapeVertices(const Catalog_Namespace::SessionInfo& session,
                                        const TableDescriptor* td,
@@ -357,15 +370,16 @@ class Executor {
     const size_t align_bytes;
   };
 
-  PolyRenderDataQueryResult getPolyRenderDataTemplate(const std::vector<TargetMetaInfo>& row_shape,
-                                                      const size_t entry_count,
-                                                      const size_t gpuId,
-                                                      const size_t rowid_idx,
-                                                      const bool is_projection_query);
+  PolyRenderDataQueryResult getPolyRenderDataTemplate(
+      const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+      const size_t entry_count,
+      const size_t gpuId,
+      const size_t rowid_idx,
+      const bool is_projection_query);
 
   void setPolyRenderDataEntry(PolyRenderDataQueryResult& render_data,
                               const std::vector<TargetValue>& row,
-                              const std::vector<TargetMetaInfo>& row_shape,
+                              const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
                               const size_t rowidx,
                               const size_t rowid_idx,
                               const size_t align_bytes,
@@ -795,8 +809,7 @@ class Executor {
                                     std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
                                     const bool output_columnar);
 
-  std::string renderRows(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
-                         RenderInfo* render_query_data);
+  std::string renderRows(RenderInfo* render_query_data);
 
   void dispatchFragments(const std::function<void(const ExecutorDeviceType chosen_device_type,
                                                   int chosen_device_id,

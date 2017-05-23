@@ -674,7 +674,7 @@ bool BaseScale::_hasRangeOverride() const {
 std::string BaseScale::_getDomainOverrideTableName() const {
   auto tablePtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_domainOverrideData.dataTablePtr);
   if (tablePtr) {
-    return tablePtr->getTableName();
+    return tablePtr->getPrimaryTableName();
   }
   return "";
 }

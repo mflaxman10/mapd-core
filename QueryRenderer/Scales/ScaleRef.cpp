@@ -122,14 +122,14 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
       CHECK(dataTable);
 
       bool hasOverride = _scalePtr->_hasDomainOverride();
-      RUNTIME_EX_ASSERT(!hasOverride || _scalePtr->_getDomainOverrideTableName() == dataTable->getTableName(),
+      RUNTIME_EX_ASSERT(!hasOverride || _scalePtr->_getDomainOverrideTableName() == dataTable->getPrimaryTableName(),
                         std::string(*this) +
                             "Error trying to initialize a scale reference object. The accumulator scale \"" +
                             _scalePtr->getName() +
                             "\" is being referenced, but its domain has dictionary-encoded strings and it's already "
                             "tied to table: " +
                             _scalePtr->_getDomainOverrideTableName() + " whereas this reference is tied to table: " +
-                            dataTable->getTableName() +
+                            dataTable->getPrimaryTableName() +
                             ". Any references to accumulation scales that have a dictionary-encoded string domain "
                             "must use the same "
                             "data table.");

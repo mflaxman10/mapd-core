@@ -561,17 +561,17 @@ std::string SqlQueryPolyDataTableJSON::_printInfo(bool useClassSuffix) const {
 bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
   auto rootCache = _ctx->getRootGpuCache();
   CHECK(rootCache);
-  return rootCache->hasPolyTableGpuCache(_tableName, *(_getSqlStrToUse()));
+  return rootCache->hasPolyTableGpuCache(getPrimaryTableName(), *(_getSqlStrToUse()));
 }
 
 void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
                                                    const rapidjson::Pointer& objPath,
                                                    const bool force) {
   auto currSql = _sqlQueryStr;
-  auto currTable = _tableName;
+  auto currTable = getPrimaryTableName();
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(obj, objPath, force);
 
-  bool executeQuery = (currSql != _sqlQueryStr || currTable != _tableName);
+  bool executeQuery = (currSql != _sqlQueryStr || currTable != getPrimaryTableName());
 
   auto itr = obj.FindMember("polysKey");
   if (itr != obj.MemberEnd()) {
@@ -586,7 +586,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     _polysKey = itr->value.GetString();
 
     RUNTIME_EX_ASSERT(
-        !_tableName.empty(),
+        !_tableNames.empty() && !_tableNames[0].empty(),
         RapidJSONUtils::getJsonParseErrorStr(
             obj,
             "Poly data object \"" + _name +
@@ -679,10 +679,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   if (executeQuery || force || !_isInternalCacheUpToDate()) {
     if (_hasExecutableSql() && !_polysKey.empty()) {
       if (!_factsKey.empty()) {
-        _sqlQueryStrOverride =
-            build_poly_render_query(_tableName, _factsTableName, _filterExpr, _aggExpr, _factsKey, _polysKey);
+        _sqlQueryStrOverride = build_poly_render_query(
+            getPrimaryTableName(), _factsTableName, _filterExpr, _aggExpr, _factsKey, _polysKey);
       } else {
-        _sqlQueryStrOverride = transform_to_poly_render_query(_sqlQueryStr, _tableName, _polysKey);
+        _sqlQueryStrOverride = transform_to_poly_render_query(_sqlQueryStr, getPrimaryTableName(), _polysKey);
       }
     } else {
       _sqlQueryStrOverride = "";
@@ -703,15 +703,15 @@ void SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
     // first run the sql query, then initialize resources
     bool resetCache = false;
     auto sqlStrToUse = _getSqlStrToUse();
-    if (!_sqlCache || _sqlCache->getPolyTableNameRef() != _tableName ||
+    if (!_sqlCache || _sqlCache->getPolyTableNameRef() != getPrimaryTableName() ||
         (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse)) {
       if (_sqlCache) {
         _rootCachePtr->polyCacheMap->notifyCacheRelease(_sqlCache, resetCache ? sqlStrToUse : nullptr);
       }
       resetCache = true;
       CHECK(isInitializing) << "Can only reset the poly cache during init/update of json. "
-                            << (_sqlCache ? (_tableName + " " + _sqlCache->getPolyTableNameRef() + " " + *sqlStrToUse +
-                                             " " + _sqlCache->getSqlQueryStrRef())
+                            << (_sqlCache ? (getPrimaryTableName() + " " + _sqlCache->getPolyTableNameRef() + " " +
+                                             *sqlStrToUse + " " + _sqlCache->getSqlQueryStrRef())
                                           : "nullptr");
     }
 
@@ -719,7 +719,7 @@ void SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
 
     if (resetCache) {
       // now initialize resources
-      _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(_tableName, *sqlStrToUse);
+      _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(getPrimaryTableName(), *sqlStrToUse);
     }
   }
 

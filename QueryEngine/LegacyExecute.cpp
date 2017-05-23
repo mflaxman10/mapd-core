@@ -625,7 +625,8 @@ ResultRows Executor::execute(const Planner::RootPlan* root_plan,
           throw std::runtime_error("Ran out of slots in the output buffer");
         }
         auto clock_begin = timer_start();
-        auto rrows = renderRows(root_plan->get_plan()->get_targetlist(), render_info);
+        render_info->targets = root_plan->get_plan()->get_targetlist();
+        auto rrows = renderRows(render_info);
         int64_t render_time_ms = timer_stop(clock_begin);
         return ResultRows(rrows, queue_time_ms, render_time_ms, row_set_mem_owner_);
       }

@@ -239,9 +239,7 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               auto scalePtr = geomConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), false);
-              scalePtr->accumulationPreRender(renderer->getGpuId());
               scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
-              scalePtr->accumulationPostRender(renderer->getGpuId());
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
               _framebufferPtr->bindToRenderer(renderer);

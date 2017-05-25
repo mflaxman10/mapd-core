@@ -160,12 +160,12 @@ void BaseScale::accumulationPreRender(const GpuId& gpuId) {
   CHECK(hasAccumulator());
 
   auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end());
+  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   size_t textureArraySize = getNumAccumulatorTextures();
   auto& txPool = itr->second.getAccumTxPool();
 
-  CHECK(itr->second.accumulatorTexPtrArray.size() == 0);
+  CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
       txPool->getInactiveAccumTx(_ctx->getWidth(), _ctx->getHeight(), textureArraySize);
 }
@@ -174,7 +174,7 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
   CHECK(hasAccumulator());
 
   auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end());
+  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   auto& txPool = itr->second.getAccumTxPool();
   txPool->setAccumTxInactive(itr->second.accumulatorTexPtrArray);
@@ -188,7 +188,7 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
   CHECK(hasAccumulator());
 
   auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end());
+  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   // unneccesary checks?
   // TODO(croot): should I pass the fbo as an argument
@@ -222,11 +222,12 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
 
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
-    CHECK(itr->second.accumulatorTexPtrArray.size() == 1);
 
     if (compTxArrayPtr) {
+      CHECK_EQ(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
       extentTx = accumPool->getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
     } else {
+      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;
       extentTx = accumPool->getInactiveExtentsTx(itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }
   }
@@ -235,14 +236,14 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
   glRenderer->clearAll();
   glRenderer->bindShader(itr->second.accumulator2ndPassShaderPtr);
 
-  itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                                      itr->second.accumulatorTexPtrArray);
-
   if (compTxArrayPtr) {
     // match the binding unit from the shader
     itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreImageUnit("inTxArrayPixelCounter",
-                                                                        itr->second.accumulatorTexPtrArray.size());
+                                                                        compTxArrayPtr->getDepth());
     itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreAttribute("inTxArrayPixelCounter", compTxArrayPtr);
+  } else {
+    itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                                        itr->second.accumulatorTexPtrArray);
   }
 
   std::unordered_map<std::string, std::string> subroutines(

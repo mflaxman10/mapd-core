@@ -804,8 +804,10 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
       }
     }
 
-    if (!activeScale && passCompleteCB) {
-      passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    if (!activeScale) {
+      if (passCompleteCB) {
+        passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+      }
       passGpus.clear();
     }
 
@@ -824,7 +826,9 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
   if (activeScale) {
     // finish the accumulation by running the blending pass
     // accumulationPassCompleteCB(scalePtr)
-    passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    if (passCompleteCB) {
+      passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+    }
     passGpus.clear();
 
     for (auto gpuId : usedGpus) {

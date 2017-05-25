@@ -519,6 +519,8 @@ void PolyMark::_updateShader() {
     if (doFill) {
       itr.second.shaderPtr = rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(polyShaders[0]),
                                                    ShaderUtils::addShaderExtensionAndPreprocessorInfo(polyShaders[1]));
+    } else {
+      itr.second.shaderPtr.reset();
     }
 
     if (doStroke) {
@@ -526,6 +528,8 @@ void PolyMark::_updateShader() {
           rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[0]),
                                 ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[1]),
                                 ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[2]));
+    } else {
+      itr.second.strokeShaderPtr.reset();
     }
 
     // TODO(croot): should check the shader block layout attached

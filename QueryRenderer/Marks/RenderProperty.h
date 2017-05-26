@@ -177,6 +177,10 @@ class BaseRenderProperty {
   virtual void _scaleRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) = 0;
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
+  virtual ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const = 0;
+  virtual bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
+  virtual bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
+
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
   void _clearFieldPath();
   void _clearDataPtr();
@@ -390,14 +394,18 @@ class RenderProperty : public BaseRenderProperty {
     // }
   }
 
+  ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const final {
+    return ::Rendering::GL::TypeGLShPtr(
+        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+  }
+
   bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) {
     bool rtn = false;
     auto rootGpuCache = _ctx->getRootGpuCache();
     CHECK(rootGpuCache);
 
     if (resetInType && _vboInitType != VboInitType::FROM_VALUE) {
-      ::Rendering::GL::TypeGLShPtr newInType(
-          new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+      auto newInType = _createDefaultType(rootGpuCache);
 
       for (auto& itr : _perGpuData) {
         itr.second.vbo.reset();
@@ -417,8 +425,7 @@ class RenderProperty : public BaseRenderProperty {
     }
 
     if (resetOutType) {
-      ::Rendering::GL::TypeGLShPtr newOutType(
-          new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+      auto newOutType = _createDefaultType(rootGpuCache);
 
       if (!_outType || (*_outType) != (*newOutType)) {
         _setShaderDirty();
@@ -484,15 +491,19 @@ class RenderProperty : public BaseRenderProperty {
     auto typeToUse = vboType;
 
     _decimalExpScale = 0;
+    auto rootGpuCache = _ctx->getRootGpuCache();
     if (!_flexibleType && (!_useScale || !hasScale)) {
       // if _flexibleType is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
       // in the vbo is appropriate. If validations succeeds, then make sure the
       // in/out types match the vbo
-      _validateType(vboType);
+      RUNTIME_EX_ASSERT(_validateInType(vboType),
+                        std::string(*this) + ": The vertex buffer type " +
+                            (vboType ? std::string(*vboType) : "\"null\"") +
+                            " is not a valid input type for the mark property \"" + _name + ".");
+      typeToUse = _createDefaultType(rootGpuCache);
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        auto rootGpuCache = _ctx->getRootGpuCache();
         typeToUse.reset(new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->supportedExtensions));
 
         // NOTE: decimal types are only determined via data buffers.
@@ -515,11 +526,14 @@ class RenderProperty : public BaseRenderProperty {
     return std::make_pair(inchanged, outchanged);
   }
 
-  void _validateType(const ::Rendering::GL::TypeGLShPtr& type) {
-    RUNTIME_EX_ASSERT((*_outType) == (*type),
-                      std::string(*this) + ": The vertex buffer type " + (type ? std::string(*type) : "\"null\"") +
-                          " does not match the output type " + (type ? std::string(*_outType) : "\"null\"") +
-                          " for mark property \"" + _name + "\".");
+  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) { return (*_outType) == (*type); }
+
+  bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) {
+    if (_flexibleType) {
+      return (*type) == (*_inType);
+    } else {
+      return (*type) == (*_createDefaultType(_ctx->getRootGpuCache()));
+    }
   }
 
   void _validateScale() {}
@@ -586,13 +600,14 @@ template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const ScaleShPtr& scalePtr);
 
 template <>
-bool RenderProperty<::Rendering::Colors::ColorUnion, 1>::_resetTypes(const bool resetInType, const bool resetOutType);
+::Rendering::GL::TypeGLShPtr RenderProperty<::Rendering::Colors::ColorUnion, 1>::_createDefaultType(
+    const RootCacheShPtr& rootGpuCache) const;
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_resetValue();
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateType(const ::Rendering::GL::TypeGLShPtr& type);
+bool RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateInType(const ::Rendering::GL::TypeGLShPtr& type);
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateScale();

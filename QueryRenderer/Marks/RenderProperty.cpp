@@ -121,8 +121,12 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         _resetTypes();
         _validateValue(false);
-      } else if (_vboInitType == VboInitType::FROM_DATAREF && (!_outType || !_inType || *_outType != *_inType)) {
-        _outType = _inType;
+      } else if (_vboInitType == VboInitType::FROM_DATAREF && (!_outType || !_inType || !_validateOutType(_outType))) {
+        if (_flexibleType || !_inType) {
+          _outType = _inType;
+        } else {
+          _outType = _createDefaultType(_ctx->getRootGpuCache());
+        }
         _setShaderDirty();
       } else {
         _resetTypes(false, true);
@@ -397,7 +401,8 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(name: " + _name + ", vbo attr name: " + _vboAttrName + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(name: " + _name + ", vbo attr name: " + _vboAttrName + ", parent mark type: " +
+         to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
@@ -587,42 +592,9 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
 }
 
 template <>
-bool RenderProperty<ColorUnion, 1>::_resetTypes(const bool resetInType, const bool resetOutType) {
-  bool rtn = false;
-  auto rootGpuCache = _ctx->getRootGpuCache();
-  CHECK(rootGpuCache);
-
-  if (resetInType && _vboInitType != VboInitType::FROM_VALUE) {
-    auto newInType = ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
-
-    for (auto& itr : _perGpuData) {
-      itr.second.vbo.reset();
-      itr.second.ubo.reset();
-    }
-
-    if (_vboInitType == VboInitType::FROM_DATAREF) {
-      _setPropsDirty();
-    }
-    _vboInitType = VboInitType::FROM_VALUE;
-
-    if (!_inType || (*_inType) != (*newInType)) {
-      _setShaderDirty();
-      _inType = newInType;
-      rtn = true;
-    }
-  }
-
-  if (resetOutType) {
-    auto newOutType = ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
-
-    if (!_outType || (*_outType) != (*newOutType)) {
-      _setShaderDirty();
-      _outType = newOutType;
-      rtn = true;
-    }
-  }
-
-  return rtn;
+::Rendering::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
+    const RootCacheShPtr& rootGpuCache) const {
+  return ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
 }
 
 template <>
@@ -874,11 +846,9 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const S
 }
 
 template <>
-void RenderProperty<ColorUnion, 1>::_validateType(const ::Rendering::GL::TypeGLShPtr& type) {
+bool RenderProperty<ColorUnion, 1>::_validateInType(const ::Rendering::GL::TypeGLShPtr& type) {
   auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-  RUNTIME_EX_ASSERT(uniformColor.isValidTypeGL(type),
-                    std::string(*this) + ": The vertex buffer type " + (type ? std::string(*type) : "\"null\"") +
-                        " is not a valid color type for mark property \"" + _name + "\".");
+  return uniformColor.isValidTypeGL(type);
 }
 
 template <>

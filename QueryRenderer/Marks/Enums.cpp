@@ -40,9 +40,25 @@ int convertStringToLineJoinEnum(const std::string& val) {
   return -1;
 }
 
+std::string to_string(const GeomType value) {
+  switch (value) {
+    case GeomType::POINTS:
+      return "POINTS";
+    case GeomType::POLYS:
+      return "POLYS";
+  }
+
+  return "";
+}
+
 }  // namespace QueryRenderer
 
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::LineJoinType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::GeomType value) {
   os << QueryRenderer::to_string(value);
   return os;
 }

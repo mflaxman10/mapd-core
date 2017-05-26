@@ -203,7 +203,8 @@ ExecutionResult RelAlgExecutor::executeRelAlgSeq(std::vector<RaExecutionDesc>& e
   CHECK(!exec_descs.empty());
   const auto exec_desc_count = eo.just_explain ? size_t(1) : exec_descs.size();
   for (size_t i = 0; i < exec_desc_count; ++i) {
-    executeRelAlgStep(i, exec_descs, co, eo, render_info, queue_time_ms);
+    // only render on the last step
+    executeRelAlgStep(i, exec_descs, co, eo, (i == exec_desc_count - 1 ? render_info : nullptr), queue_time_ms);
   }
   return exec_descs[exec_desc_count - 1].getResult();
 }
@@ -1337,11 +1338,12 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
   result.setQueueTime(queue_time_ms);
 #ifdef HAVE_RENDERING
   if (render_info) {
-    CHECK_EQ(target_exprs_owned_.size(), targets_meta.size());
+    CHECK_GE(target_exprs_owned_.size(), targets_meta.size());
     render_info->targets.clear();
+    const auto target_start_idx = target_exprs_owned_.size() - targets_meta.size();
     for (size_t i = 0; i < targets_meta.size(); ++i) {
       render_info->targets.emplace_back(
-          new Analyzer::TargetEntry(targets_meta[i].get_resname(), target_exprs_owned_[i], false));
+          new Analyzer::TargetEntry(targets_meta[i].get_resname(), target_exprs_owned_[target_start_idx + i], false));
     }
     if (render_info->do_render) {
       return renderWorkUnit(work_unit, targets_meta, render_info, error_code, queue_time_ms);

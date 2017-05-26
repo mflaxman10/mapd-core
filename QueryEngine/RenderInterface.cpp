@@ -559,11 +559,15 @@ Executor::PolyRenderDataQueryResult Executor::getPolyRenderDataTemplate(
     const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
     if (col_var) {
       const int col_id = col_var->get_column_id();
-      const auto td = catalog_->getMetadataForTable(col_var->get_table_id());
-      const auto cd = get_column_descriptor(col_id, col_var->get_table_id(), *catalog_);
-      CHECK(cd);
-      const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
-      CHECK(it_ok.second);
+      const int table_id = col_var->get_table_id();
+      const auto td = catalog_->getMetadataForTable(table_id);
+      if (td) {
+        const auto cd = catalog_->getMetadataForColumn(table_id, col_id);
+        if (cd) {
+          const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
+          CHECK(it_ok.second);
+        }
+      }
     }
   }
 

@@ -43,8 +43,11 @@ size_t SqlPolyQueryCacheMap::_inactivatePolyDataTableCaches(SqlPolyQueryCacheMap
 size_t SqlPolyQueryCacheMap::_inactivatePolyDataTable(SqlPolyQueryCacheMap::PerGpuData* gpuData,
                                                       SqlQueryPolyDataTableCacheShPtr& sqlPolyDataTablePtr,
                                                       const bool deleteRsrc) {
-  auto cacheBuffers = &(sqlPolyDataTablePtr->getQueryBuffers(gpuData->getGpuId()));
-  auto rtn = _inactivatePolyDataTableCaches(gpuData, cacheBuffers, deleteRsrc);
+  size_t rtn(0);
+  if (!sqlPolyDataTablePtr->isEmpty()) {
+    auto cacheBuffers = &(sqlPolyDataTablePtr->getQueryBuffers(gpuData->getGpuId()));
+    rtn = _inactivatePolyDataTableCaches(gpuData, cacheBuffers, deleteRsrc);
+  }
   sqlPolyDataTablePtr->clear();
   return rtn;
 }
@@ -57,6 +60,7 @@ size_t SqlPolyQueryCacheMap::_inactivatePolyVertCache(SqlPolyQueryCacheMap::PerG
     auto ptr = item.sqlPolyDataTablePtr;
     numBytes += _inactivatePolyDataTable(gpuData, ptr, deleteRsrc);
   }
+  polyVertCache->sqlCacheMap.clear();
 
   if (polyVertCache->vbo && polyVertCache->vbo.use_count() == 2) {
     numBytes += polyVertCache->vbo->getNumUsedBytes();
@@ -130,16 +134,20 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGp
         auto ptr = *itr;
         numBytes += _inactivatePolyVertCache(gpuData, ptr, true);
 
-        LOG(INFO) << "Purging all poly caches on gpu " << gpuData->getGpuId() << " for table: " << (*itr)->polyTableName
-                  << " clearing up " << numBytes << " bytes. All caches have been idle for too long.";
+        LOG_IF(INFO, numBytes > 0) << "Purging all poly caches on gpu " << gpuData->getGpuId()
+                                   << " for table: " << (*itr)->polyTableName << " clearing up " << numBytes
+                                   << " bytes. All caches have been idle for too long.";
+
+        gpuData->polyCacheMap.erase(itr);
       }
 
       for (auto& itr : sqlCaches) {
         for (auto& sqlitr : itr.second.second) {
           auto ptr = sqlitr->sqlPolyDataTablePtr;
           auto sqlNumBytes = _inactivatePolyDataTable(gpuData, ptr, true);
-          LOG(INFO) << "Purging poly cache: " << ptr->getSqlQueryStrRef() << " on gpu " << gpuData->getGpuId()
-                    << ". Clearing up " << sqlNumBytes << " bytes. Cache has been idle too long.";
+          LOG_IF(INFO, sqlNumBytes > 0) << "Purging poly cache: " << ptr->getSqlQueryStrRef() << " on gpu "
+                                        << gpuData->getGpuId() << ". Clearing up " << sqlNumBytes
+                                        << " bytes. Cache has been idle too long.";
           CHECK(sqlNumBytes <= itr.second.first->totalUsedBytes);
           itr.first->erase(sqlitr);
           itr.second.first->totalUsedBytes -= sqlNumBytes;
@@ -474,16 +482,16 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName, const s
 
     auto ptr = sqlitr->sqlPolyDataTablePtr;
     numBytes = _inactivatePolyDataTable(gpuPtr, ptr, true);
-    LOG(INFO) << "Purging poly caches for query: " << queryStr << " on gpu " << gpuPtr->getGpuId() << ". Clearing up "
-              << numBytes << " bytes.";
+    LOG_IF(INFO, numBytes > 0) << "Purging poly caches for query: " << queryStr << " on gpu " << gpuPtr->getGpuId()
+                               << ". Clearing up " << numBytes << " bytes.";
     CHECK(numBytes == sqlitr->totalUsedBytes && numBytes <= (*itr)->totalUsedBytes);
     sqlLookup.erase(sqlitr);
     (*itr)->totalUsedBytes -= numBytes;
   } else {
     auto ptr = *itr;
     numBytes = _inactivatePolyVertCache(gpuPtr, ptr, true);
-    LOG(INFO) << "Purging poly caches for all queryies for table: " << polyTableName << " on gpu " << gpuPtr->getGpuId()
-              << ". Clearing up " << numBytes << " bytes.";
+    LOG_IF(INFO, numBytes > 0) << "Purging poly caches for all queryies for table: " << polyTableName << " on gpu "
+                               << gpuPtr->getGpuId() << ". Clearing up " << numBytes << " bytes.";
     _polyTableMap.erase(itr);
     gpuPtr->polyCacheMap.erase(polyTableName);
   }
@@ -657,14 +665,16 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(const SqlQueryPolyDataTableCacheSh
     if (sqlLookup.size() == 0 && !swapQueryStr) {
       auto ptr = *itr;
       numBytes += _inactivatePolyVertCache(gpuPtr, ptr, true);
-      LOG(INFO) << "Purging poly caches for table: " << polyTableName << " on gpu " << gpuPtr->getGpuId()
-                << " clearing up " << numBytes << " bytes. There are no more active sessions rendering this table.";
+      LOG_IF(INFO, numBytes > 0) << "Purging poly caches for table: " << polyTableName << " on gpu "
+                                 << gpuPtr->getGpuId() << " clearing up " << numBytes
+                                 << " bytes. There are no more active sessions rendering this table.";
       _polyTableMap.erase(polyitr);
       gpuPtr->polyCacheMap.erase(itr);
       CHECK(gpuPtr->overflowPolyMap.find(polyTableName) == gpuPtr->overflowPolyMap.end());
     } else {
-      LOG(INFO) << "Purging poly caches for query: " << queryStr << " on gpu " << gpuPtr->getGpuId() << " clearing up "
-                << numBytes << " bytes. There are no more active sessions rendering this query.";
+      LOG_IF(INFO, numBytes > 0) << "Purging poly caches for query: " << queryStr << " on gpu " << gpuPtr->getGpuId()
+                                 << " clearing up " << numBytes
+                                 << " bytes. There are no more active sessions rendering this query.";
       CHECK(numBytes <= (*itr)->totalUsedBytes);
       (*itr)->totalUsedBytes -= numBytes;
     }

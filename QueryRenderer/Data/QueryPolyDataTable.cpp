@@ -253,14 +253,14 @@ QueryBufferWkPtr SqlQueryPolyDataTableCache::getAttributeDataBufferFromLayout(co
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
+                    printInfo(true) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
 
   if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vboLayout)) {
     return itr->second.vbo;
   } else if (itr->second.ubo && itr->second.ubo->hasAttribute(attrName, uboLayout)) {
     return itr->second.ubo;
   } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
+    THROW_RUNTIME_EX(printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
   }
 
   return QueryBufferWkPtr();
@@ -283,7 +283,7 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
     } else if (itr.second.ubo && itr.second.ubo->hasAttribute(attrName, uboLayout)) {
       insertedItr = rtn.insert({itr.first, itr.second.ubo}).first;
     } else {
-      THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
+      THROW_RUNTIME_EX(printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
                        "\" does not exist in the poly data.");
     }
 
@@ -305,7 +305,7 @@ QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::
   auto itr = _perGpuData.begin();
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no poly data defined.");
+      printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no poly data defined.");
 
   GLBufferAttrType attrType;
   if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vboLayout)) {
@@ -313,7 +313,7 @@ QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::
   } else if (itr->second.ubo && itr->second.ubo->hasAttribute(attrName, uboLayout)) {
     attrType = itr->second.ubo->getAttributeType(attrName);
   } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeType(): attribute \"" + attrName +
+    THROW_RUNTIME_EX(printInfo(true) + " getAttributeType(): attribute \"" + attrName +
                      "\" does not exist in the poly data.");
   }
 
@@ -329,7 +329,7 @@ QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::
     case GLBufferAttrType::VEC4F:
       return QueryDataType::COLOR;
     default:
-      THROW_RUNTIME_EX(_printInfo(true) + " getAttributeType(): buffer attribute type: " +
+      THROW_RUNTIME_EX(printInfo(true) + " getAttributeType(): buffer attribute type: " +
                        std::to_string(static_cast<int>(attrType)) + " is not a supported data type.");
   }
 }
@@ -338,7 +338,7 @@ int SqlQueryPolyDataTableCache::numRows(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
   return (itr->second.indibo ? itr->second.indibo->numItems() : 0);
 }
@@ -346,7 +346,7 @@ int SqlQueryPolyDataTableCache::numRows(const GpuId& gpuId) {
 BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::getQueryBuffers(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
   return itr->second;
 }
@@ -398,7 +398,7 @@ void SqlQueryPolyDataTableCache::clear() {
 PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
   PolyCudaHandles rtn;
 
@@ -434,7 +434,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
   CHECK(qrmGpuCache);
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
   // NOTE: it is assumed that all the bytes allocated are used
   if (itr->second.vbo) {

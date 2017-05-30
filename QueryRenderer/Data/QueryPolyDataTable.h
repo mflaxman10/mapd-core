@@ -22,6 +22,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const;
   const PolyRowDataShPtr getRowDataPtr(const GpuId& gpuId) const;
 
+  bool isEmpty() const { return _perGpuData.empty(); }
   bool usesGpu(const GpuId& gpuId) const { return (_perGpuData.find(gpuId) != _perGpuData.end()); }
   std::set<GpuId> getUsedGpuIds() const final;
 
@@ -134,6 +135,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 
   std::string printInfo(bool useClassSuffix = false) const {
     std::string rtn = BaseQueryPolyDataTable::_printInfo();
+    rtn += ", sql: \"" + _sqlQueryStr + "\", poly table name: \"" + _polyTableName + "\"";
 
     if (useClassSuffix) {
       rtn = "SqlQueryPolyDataTableCache(" + rtn + ")";

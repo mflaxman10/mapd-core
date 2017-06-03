@@ -146,6 +146,7 @@ class MapDHandler : public MapDIf {
                    const bool column_format,
                    const std::string& nonce,
                    const int32_t first_n);
+  // TODO(miyu): merge the following two data frame APIs.
   void sql_execute_df(TGpuDataFrame& _return,
                       const TSessionId& session,
                       const std::string& query,

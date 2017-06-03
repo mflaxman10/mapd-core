@@ -326,6 +326,11 @@ class ResultSet {
   static std::unique_ptr<ResultSet> unserialize(const std::string&, const Executor*);
 
 #ifdef ENABLE_ARROW_CONVERTER
+  // TODO(miyu): merge the following two arrow APIs.
+  std::tuple<std::shared_ptr<arrow::Buffer>, std::vector<char>, int64_t> getArrowCopy(
+      Data_Namespace::DataMgr* data_mgr,
+      const std::vector<std::string>& col_names) const;
+
   std::tuple<std::shared_ptr<arrow::Buffer>, std::vector<char>, int64_t> getArrowDeviceCopy(
       Data_Namespace::DataMgr* data_mgr,
       const size_t device_id,

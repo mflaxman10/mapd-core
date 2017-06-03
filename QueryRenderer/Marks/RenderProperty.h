@@ -526,9 +526,17 @@ class RenderProperty : public BaseRenderProperty {
     return std::make_pair(inchanged, outchanged);
   }
 
-  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) { return (*_outType) == (*type); }
+  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) {
+    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
+    CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null") << " = "
+                             << (typeToUse ? std::string(*typeToUse) : "null") << " for " << _name << " property";
+    return (*typeToUse) == (*type);
+  }
 
   bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) {
+    CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null") << " = "
+                           << (_inType ? std::string(*_inType) : "null") << " for " << _name << " property";
+
     if (_flexibleType) {
       return (*type) == (*_inType);
     } else {

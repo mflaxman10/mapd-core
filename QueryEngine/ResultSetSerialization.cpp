@@ -170,6 +170,7 @@ TCountDistinctDescriptor count_distinct_descriptor_to_thrift(const CountDistinct
   thrift_count_distinct_descriptor.approximate = count_distinct_descriptor.approximate;
   thrift_count_distinct_descriptor.device_type =
       count_distinct_descriptor.device_type == ExecutorDeviceType::GPU ? TDeviceType::GPU : TDeviceType::CPU;
+  thrift_count_distinct_descriptor.sub_bitmap_count = count_distinct_descriptor.sub_bitmap_count;
   return thrift_count_distinct_descriptor;
 }
 
@@ -201,6 +202,7 @@ CountDistinctDescriptor count_distinct_descriptor_from_thrift(
   count_distinct_descriptor.device_type = thrift_count_distinct_descriptor.device_type == TDeviceType::GPU
                                               ? ExecutorDeviceType::GPU
                                               : ExecutorDeviceType::CPU;
+  count_distinct_descriptor.sub_bitmap_count = thrift_count_distinct_descriptor.sub_bitmap_count;
   return count_distinct_descriptor;
 }
 

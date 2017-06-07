@@ -316,6 +316,19 @@ class MapDHandler : public MapDIf {
   void validate_rel_alg(TTableDescriptor& _return,
                         const std::string& query_str,
                         const Catalog_Namespace::SessionInfo& session_info);
+  void get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
+                                     const TSessionId& session,
+                                     const int64_t widget_id,
+                                     const TPixel& pixel,
+                                     const std::map<std::string, std::vector<std::string>>& table_col_names,
+                                     const bool column_format,
+                                     const int32_t pixelRadius,
+                                     const std::string& nonce);
+  void render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
+                                   const TSessionId& session,
+                                   const int64_t widget_id,
+                                   const int16_t node_idx,
+                                   const std::string& vega_json);
 #ifdef HAVE_RAVM
   void execute_rel_alg(TQueryResult& _return,
                        const std::string& query_ra,

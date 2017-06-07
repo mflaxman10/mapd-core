@@ -664,16 +664,24 @@ void MapDHandler::sql_execute(TQueryResult& _return,
                               const std::string& nonce,
                               const int32_t first_n) {
   const auto session_info = MapDHandler::get_session(session);
+  LOG(INFO) << "sql_execute :" << session << ":query_str:" << query_str;
   if (leaf_aggregator_.leafCount() > 0) {
 #ifdef HAVE_RAVM
-    cluster_execute(_return, session_info, query_str, column_format, nonce, first_n);
-    _return.nonce = nonce;
+    _return.total_time_ms = measure<>::execution([&]() {
+      cluster_execute(_return, session_info, query_str, column_format, nonce, first_n);
+      _return.nonce = nonce;
+    });
+    LOG(INFO) << "sql_execute-COMPLETED Distributed Execute Time: " << _return.total_time_ms << " (ms)";
 #else
     CHECK(false);
 #endif  // HAVE_RAVM
   } else {
-    MapDHandler::sql_execute_impl(
-        _return, session_info, query_str, column_format, nonce, session_info.get_executor_device_type(), first_n);
+    _return.total_time_ms = measure<>::execution([&]() {
+      MapDHandler::sql_execute_impl(
+          _return, session_info, query_str, column_format, nonce, session_info.get_executor_device_type(), first_n);
+    });
+    LOG(INFO) << "sql_execute-COMPLETED Total: " << _return.total_time_ms
+              << " (ms), Execution: " << _return.execution_time_ms << " (ms)";
   }
 }
 
@@ -1084,6 +1092,17 @@ void MapDHandler::get_row_for_pixel(TPixelRowResult& _return,
 #endif  // HAVE_RENDERING
 }
 
+std::string dump_table_col_names(const std::map<std::string, std::vector<std::string>>& table_col_names) {
+  std::ostringstream oss;
+  for (const auto table_col : table_col_names) {
+    oss << ":" << table_col.first;
+    for (const auto col : table_col.second) {
+      oss << "," << col;
+    }
+  }
+  return oss.str();
+}
+
 void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
                                            const TSessionId& session,
                                            const int64_t widget_id,
@@ -1092,6 +1111,24 @@ void MapDHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
                                            const bool column_format,
                                            const int32_t pixelRadius,
                                            const std::string& nonce) {
+  LOG(INFO) << "get_result_row_for_pixel :" << session << ":widget_id:" << widget_id << ":pixel.x:" << pixel.x
+            << ":pixel.y:" << pixel.y << ":column_format:" << column_format << ":PixelRadius:" << pixelRadius
+            << ":table_col_names" << dump_table_col_names(table_col_names);
+  auto time_ms = measure<>::execution([&]() {
+    get_result_row_for_pixel_impl(
+        _return, session, widget_id, pixel, table_col_names, column_format, pixelRadius, nonce);
+  });
+  LOG(INFO) << "get_result_row_for_pixel-COMPLETED Execute Time: " << time_ms << " (ms)";
+}
+
+void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
+                                                const TSessionId& session,
+                                                const int64_t widget_id,
+                                                const TPixel& pixel,
+                                                const std::map<std::string, std::vector<std::string>>& table_col_names,
+                                                const bool column_format,
+                                                const int32_t pixelRadius,
+                                                const std::string& nonce) {
   _return.nonce = nonce;
   if (!enable_rendering_) {
     TMapDException ex;
@@ -2026,6 +2063,8 @@ void MapDHandler::render_vega(TRenderResult& _return,
                               const std::string& vega_json,
                               const int compressionLevel,
                               const std::string& nonce) {
+  LOG(INFO) << "render_vega :" << session << ":widget_id:" << widget_id << ":compressionLevel:" << compressionLevel
+            << ":vega_json:" << vega_json;
 #ifdef HAVE_RENDERING
   if (leaf_aggregator_.leafCount() > 0) {
 #ifdef HAVE_RAVM
@@ -2183,7 +2222,8 @@ void MapDHandler::render_vega(TRenderResult& _return,
     }
 #endif  // HAVE_RENDERING
   });
-  LOG(INFO) << "Total: " << _return.total_time_ms << " (ms), Total Execution: " << _return.execution_time_ms
+  LOG(INFO) << "render_vega-COMPLETED Total: " << _return.total_time_ms
+            << " (ms), Total Execution: " << _return.execution_time_ms
             << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
 }
 
@@ -3287,110 +3327,107 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
   _return.nonce = nonce;
   _return.execution_time_ms = 0;
   auto& cat = session_info.get_catalog();
-  LOG(INFO) << query_str;
-  _return.total_time_ms = measure<>::execution([&]() {
-    SQLParser parser;
-    std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-    std::string last_parsed;
-    int num_parse_errors = 0;
-    Planner::RootPlan* root_plan{nullptr};
+
+  SQLParser parser;
+  std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+  std::string last_parsed;
+  int num_parse_errors = 0;
+  Planner::RootPlan* root_plan{nullptr};
 #ifdef HAVE_CALCITE
-    try {
+  try {
 #ifdef HAVE_RAVM
-      ParserWrapper pw{query_str};
-      if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
-        std::string query_ra;
-        _return.execution_time_ms += measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
-        if (pw.is_select_calcite_explain) {
-          // return the ra as the result
-          convert_explain(_return, ResultRows(query_ra, 0), true);
-          return;
-        }
-        execute_rel_alg(
-            _return, query_ra, column_format, session_info, executor_device_type, first_n, pw.is_select_explain, false);
+    ParserWrapper pw{query_str};
+    if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
+      std::string query_ra;
+      _return.execution_time_ms += measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
+      if (pw.is_select_calcite_explain) {
+        // return the ra as the result
+        convert_explain(_return, ResultRows(query_ra, 0), true);
         return;
       }
+      execute_rel_alg(
+          _return, query_ra, column_format, session_info, executor_device_type, first_n, pw.is_select_explain, false);
+      return;
+    }
 #else
-      std::unique_ptr<const Planner::RootPlan> plan_ptr;
-      _return.execution_time_ms +=
-          measure<>::execution([&]() { plan_ptr.reset(parse_to_plan(query_str, session_info)); });
-      if (plan_ptr) {
-        execute_root_plan(_return, plan_ptr.get(), column_format, session_info, executor_device_type, first_n);
-        return;
-      }
+    std::unique_ptr<const Planner::RootPlan> plan_ptr;
+    _return.execution_time_ms +=
+        measure<>::execution([&]() { plan_ptr.reset(parse_to_plan(query_str, session_info)); });
+    if (plan_ptr) {
+      execute_root_plan(_return, plan_ptr.get(), column_format, session_info, executor_device_type, first_n);
+      return;
+    }
 #endif  // HAVE_RAVM
-      LOG(INFO) << "passing query to legacy processor";
-    } catch (std::exception& e) {
-      TMapDException ex;
-      ex.error_msg = std::string("Exception: ") + e.what();
-      LOG(ERROR) << ex.error_msg;
-      throw ex;
-    }
+    LOG(INFO) << "passing query to legacy processor";
+  } catch (std::exception& e) {
+    TMapDException ex;
+    ex.error_msg = std::string("Exception: ") + e.what();
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 #endif  // HAVE_CALCITE
+  try {
+    // check for COPY TO stmt replace as required parser expects #~# markers
+    const auto result = apply_copy_to_shim(query_str);
+    num_parse_errors = parser.parse(result, parse_trees, last_parsed);
+  } catch (std::exception& e) {
+    TMapDException ex;
+    ex.error_msg = std::string("Exception: ") + e.what();
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+  if (num_parse_errors > 0) {
+    TMapDException ex;
+    ex.error_msg = "Syntax error at: " + last_parsed;
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+  for (const auto& stmt : parse_trees) {
     try {
-      // check for COPY TO stmt replace as required parser expects #~# markers
-      const auto result = apply_copy_to_shim(query_str);
-      num_parse_errors = parser.parse(result, parse_trees, last_parsed);
+      auto select_stmt = dynamic_cast<Parser::SelectStmt*>(stmt.get());
+      if (!select_stmt) {
+        check_read_only("Non-SELECT statements");
+      }
+      Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt.get());
+      Parser::ExplainStmt* explain_stmt = nullptr;
+      if (ddl != nullptr)
+        explain_stmt = dynamic_cast<Parser::ExplainStmt*>(ddl);
+      if (ddl != nullptr && explain_stmt == nullptr) {
+        const auto copy_stmt = dynamic_cast<Parser::CopyTableStmt*>(ddl);
+        if (copy_stmt && leaf_aggregator_.leafCount() > 0) {
+          _return.execution_time_ms +=
+              measure<>::execution([&]() { execute_distributed_copy_statement(copy_stmt, session_info); });
+        } else {
+          _return.execution_time_ms += measure<>::execution([&]() { ddl->execute(session_info); });
+        }
+        // check if it was a copy statement gather response message
+        if (copy_stmt) {
+          convert_result(_return, ResultRows(*copy_stmt->return_message.get(), 0), true);
+        }
+      } else {
+        const Parser::DMLStmt* dml;
+        if (explain_stmt != nullptr)
+          dml = explain_stmt->get_stmt();
+        else
+          dml = dynamic_cast<Parser::DMLStmt*>(stmt.get());
+        Analyzer::Query query;
+        dml->analyze(cat, query);
+        Planner::Optimizer optimizer(query, cat);
+        root_plan = optimizer.optimize();
+        CHECK(root_plan);
+        std::unique_ptr<Planner::RootPlan> plan_ptr(root_plan);  // make sure it's deleted
+        if (explain_stmt != nullptr) {
+          root_plan->set_plan_dest(Planner::RootPlan::Dest::kEXPLAIN);
+        }
+        execute_root_plan(_return, root_plan, column_format, session_info, executor_device_type, first_n);
+      }
     } catch (std::exception& e) {
       TMapDException ex;
       ex.error_msg = std::string("Exception: ") + e.what();
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
-    if (num_parse_errors > 0) {
-      TMapDException ex;
-      ex.error_msg = "Syntax error at: " + last_parsed;
-      LOG(ERROR) << ex.error_msg;
-      throw ex;
-    }
-    for (const auto& stmt : parse_trees) {
-      try {
-        auto select_stmt = dynamic_cast<Parser::SelectStmt*>(stmt.get());
-        if (!select_stmt) {
-          check_read_only("Non-SELECT statements");
-        }
-        Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt.get());
-        Parser::ExplainStmt* explain_stmt = nullptr;
-        if (ddl != nullptr)
-          explain_stmt = dynamic_cast<Parser::ExplainStmt*>(ddl);
-        if (ddl != nullptr && explain_stmt == nullptr) {
-          const auto copy_stmt = dynamic_cast<Parser::CopyTableStmt*>(ddl);
-          if (copy_stmt && leaf_aggregator_.leafCount() > 0) {
-            _return.execution_time_ms +=
-                measure<>::execution([&]() { execute_distributed_copy_statement(copy_stmt, session_info); });
-          } else {
-            _return.execution_time_ms += measure<>::execution([&]() { ddl->execute(session_info); });
-          }
-          // check if it was a copy statement gather response message
-          if (copy_stmt) {
-            convert_result(_return, ResultRows(*copy_stmt->return_message.get(), 0), true);
-          }
-        } else {
-          const Parser::DMLStmt* dml;
-          if (explain_stmt != nullptr)
-            dml = explain_stmt->get_stmt();
-          else
-            dml = dynamic_cast<Parser::DMLStmt*>(stmt.get());
-          Analyzer::Query query;
-          dml->analyze(cat, query);
-          Planner::Optimizer optimizer(query, cat);
-          root_plan = optimizer.optimize();
-          CHECK(root_plan);
-          std::unique_ptr<Planner::RootPlan> plan_ptr(root_plan);  // make sure it's deleted
-          if (explain_stmt != nullptr) {
-            root_plan->set_plan_dest(Planner::RootPlan::Dest::kEXPLAIN);
-          }
-          execute_root_plan(_return, root_plan, column_format, session_info, executor_device_type, first_n);
-        }
-      } catch (std::exception& e) {
-        TMapDException ex;
-        ex.error_msg = std::string("Exception: ") + e.what();
-        LOG(ERROR) << ex.error_msg;
-        throw ex;
-      }
-    }
-  });
-  LOG(INFO) << "Total: " << _return.total_time_ms << " (ms), Execution: " << _return.execution_time_ms << " (ms)";
+  }
 }
 
 void MapDHandler::execute_distributed_copy_statement(Parser::CopyTableStmt* copy_stmt,
@@ -3446,35 +3483,39 @@ std::string MapDHandler::parse_to_ra(const std::string& query_str, const Catalog
 #endif  // HAVE_CALCITE
 
 void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
+  LOG(INFO) << "execute_first_step :  id:" << pending_query.id;
+  auto time_ms = measure<>::execution([&]() {
 #ifdef HAVE_RAVM
-  try {
-    const auto first_step_result = PendingExecutionClosure::executeNextStep(
-        pending_query.id,
-        column_ranges_from_thrift(pending_query.column_ranges),
-        string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
-        table_generations_from_thrift(pending_query.table_generations));
-    const auto& result_rows = first_step_result.result.getRows();
-    auto result_set = result_rows.getResultSet();
-    if (!result_set) {
-      QueryMemoryDescriptor empty_query_mem_desc{};
-      result_set = std::make_shared<ResultSet>(
-          result_rows.getTargetInfos(), ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
+    try {
+      const auto first_step_result = PendingExecutionClosure::executeNextStep(
+          pending_query.id,
+          column_ranges_from_thrift(pending_query.column_ranges),
+          string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
+          table_generations_from_thrift(pending_query.table_generations));
+      const auto& result_rows = first_step_result.result.getRows();
+      auto result_set = result_rows.getResultSet();
+      if (!result_set) {
+        QueryMemoryDescriptor empty_query_mem_desc{};
+        result_set = std::make_shared<ResultSet>(
+            result_rows.getTargetInfos(), ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
+      }
+      _return.serialized_rows = result_set->serialize();
+      _return.execution_finished = first_step_result.is_outermost_query;
+      _return.merge_type = first_step_result.merge_type == MergeType::Reduce ? TMergeType::REDUCE : TMergeType::UNION;
+      _return.sharded = true;  // TODO(alex)
+      _return.row_desc = convert_target_metainfo(first_step_result.result.getTargetsMeta());
+      _return.node_id = first_step_result.node_id;
+    } catch (std::exception& e) {
+      TMapDException ex;
+      ex.error_msg = std::string("Exception: ") + e.what();
+      LOG(ERROR) << ex.error_msg;
+      throw ex;
     }
-    _return.serialized_rows = result_set->serialize();
-    _return.execution_finished = first_step_result.is_outermost_query;
-    _return.merge_type = first_step_result.merge_type == MergeType::Reduce ? TMergeType::REDUCE : TMergeType::UNION;
-    _return.sharded = true;  // TODO(alex)
-    _return.row_desc = convert_target_metainfo(first_step_result.result.getTargetsMeta());
-    _return.node_id = first_step_result.node_id;
-  } catch (std::exception& e) {
-    TMapDException ex;
-    ex.error_msg = std::string("Exception: ") + e.what();
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-  }
 #else
-  CHECK(false);
+    CHECK(false);
 #endif  // HAVE_RAVM
+  });
+  LOG(INFO) << "execute_first_step-COMPLETED " << time_ms << "ms";
 }
 
 void MapDHandler::start_query(TPendingQuery& _return,
@@ -3482,29 +3523,36 @@ void MapDHandler::start_query(TPendingQuery& _return,
                               const std::string& query_ra,
                               const bool just_explain) {
 #ifdef HAVE_RAVM
-  const auto session_info = get_session(session);
-  const auto& cat = session_info.get_catalog();
-  CompilationOptions co = {
-      session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
-  ExecutionOptions eo = {false,
-                         allow_multifrag_,
-                         just_explain,
-                         allow_loop_joins_,
-                         g_enable_watchdog,
-                         jit_debug_,
-                         false,
-                         g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit};
-  RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
-  auto executor = Executor::getExecutor(
-      cat.get_currentDB().dbId, jit_debug_ ? "/tmp" : "", jit_debug_ ? "mapdquery" : "", mapd_parameters_, nullptr);
-  auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
-  const auto ra = deserialize_ra_dag(query_ra, cat, ra_executor.get());
-  auto closure = PendingExecutionClosure::create(ra, ra_executor, cat, ra_eo);
-  _return.id = closure->getId();
-  _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
-  _return.dictionary_generations = string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
-  _return.table_generations = table_generations_to_thrift(closure->getTableGenerations());
+
+  LOG(INFO) << "start_query :" << session << ":" << just_explain;
+  auto time_ms = measure<>::execution([&]() {
+
+    const auto session_info = get_session(session);
+    const auto& cat = session_info.get_catalog();
+    CompilationOptions co = {
+        session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
+    ExecutionOptions eo = {false,
+                           allow_multifrag_,
+                           just_explain,
+                           allow_loop_joins_,
+                           g_enable_watchdog,
+                           jit_debug_,
+                           false,
+                           g_enable_dynamic_watchdog,
+                           g_dynamic_watchdog_time_limit};
+    RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
+    auto executor = Executor::getExecutor(
+        cat.get_currentDB().dbId, jit_debug_ ? "/tmp" : "", jit_debug_ ? "mapdquery" : "", mapd_parameters_, nullptr);
+    auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
+    const auto ra = deserialize_ra_dag(query_ra, cat, ra_executor.get());
+    auto closure = PendingExecutionClosure::create(ra, ra_executor, cat, ra_eo);
+    _return.id = closure->getId();
+    _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
+    _return.dictionary_generations = string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
+    _return.table_generations = table_generations_to_thrift(closure->getTableGenerations());
+  });
+  LOG(INFO) << "start_query-COMPLETED " << time_ms << "ms "
+            << "id is " << _return.id;
 #else
   CHECK(false);
 #endif  // HAVE_RAVM
@@ -3572,15 +3620,19 @@ std::vector<TTableGeneration> MapDHandler::table_generations_to_thrift(const Tab
 void MapDHandler::broadcast_serialized_rows(const std::string& serialized_rows,
                                             const TRowDescriptor& row_desc,
                                             const TQueryId query_id) {
+  LOG(INFO) << "BROADCAST-SERIALIZED-ROWS  id:" << query_id;
+  auto time_ms = measure<>::execution([&]() {
 #ifdef HAVE_RAVM
-  auto result_set = ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
-  ResultRows rows(std::shared_ptr<ResultSet>(result_set.release()));
-  const auto target_meta = target_meta_infos_from_thrift(row_desc);
-  const auto subquery_result = std::make_shared<const ExecutionResult>(rows, target_meta);
-  PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
+    auto result_set = ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
+    ResultRows rows(std::shared_ptr<ResultSet>(result_set.release()));
+    const auto target_meta = target_meta_infos_from_thrift(row_desc);
+    const auto subquery_result = std::make_shared<const ExecutionResult>(rows, target_meta);
+    PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
 #else
-  CHECK(false);
+    CHECK(false);
 #endif  // HAVE_RAVM
+  });
+  LOG(INFO) << "BROADCAST-SERIALIZED-ROWS COMPLETED " << time_ms << "ms";
 }
 
 void MapDHandler::insert_data(const TSessionId& session, const TInsertData& thrift_insert_data) {
@@ -3692,129 +3744,141 @@ void MapDHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                          const int64_t widget_id,
                                          const int16_t node_idx,
                                          const std::string& vega_json) {
-  CHECK_EQ(size_t(0), leaf_aggregator_.leafCount());
+  LOG(INFO) << "RENDER-VEGA-RAW-PIXELS";
   _return.total_time_ms = measure<>::execution([&]() {
-    _return.execution_time_ms = 0;
-    _return.render_time_ms = 0;
-    if (!enable_rendering_) {
-      TMapDException ex;
-      ex.error_msg = "Backend rendering is disabled.";
-      LOG(ERROR) << ex.error_msg;
-      throw ex;
-    }
+    render_vega_raw_pixels_impl(_return, session, widget_id, node_idx, vega_json);
 
-    std::lock_guard<std::mutex> render_lock(render_mutex_);
-    mapd_shared_lock<mapd_shared_mutex> read_lock(sessions_mutex_);
-    auto session_it = get_session_it(session);
-    auto session_info_ptr = session_it->second.get();
+  });
+  LOG(INFO) << "RENDER-VEGA-RAW-PIXELS COMPLETED "
+            << "Total: " << _return.total_time_ms << " (ms), Total Execution: " << _return.execution_time_ms
+            << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
+}
 
-    const auto& cat = session_info_ptr->get_catalog();
-    auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
-                                          jit_debug_ ? "/tmp" : "",
-                                          jit_debug_ ? "mapdquery" : "",
-                                          mapd_parameters_,
+void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
+                                              const TSessionId& session,
+                                              const int64_t widget_id,
+                                              const int16_t node_idx,
+                                              const std::string& vega_json) {
+  CHECK_EQ(size_t(0), leaf_aggregator_.leafCount());
+
+  _return.execution_time_ms = 0;
+  _return.render_time_ms = 0;
+  if (!enable_rendering_) {
+    TMapDException ex;
+    ex.error_msg = "Backend rendering is disabled.";
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  mapd_shared_lock<mapd_shared_mutex> read_lock(sessions_mutex_);
+  auto session_it = get_session_it(session);
+  auto session_info_ptr = session_it->second.get();
+
+  const auto& cat = session_info_ptr->get_catalog();
+  auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
+                                        jit_debug_ ? "/tmp" : "",
+                                        jit_debug_ ? "mapdquery" : "",
+                                        mapd_parameters_,
 #ifdef HAVE_RENDERING
-                                          render_manager_.get());
+                                        render_manager_.get());
 #else
-                                          nullptr);
+                                        nullptr);
 #endif
 
 #ifdef HAVE_RENDERING
-    try {
-      const auto session_id = session_info_ptr->get_session_id();
-      std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
+  try {
+    const auto session_id = session_info_ptr->get_session_id();
+    std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
 
-      const auto pixel_data_and_timing = render_manager_->runPixelDataRenderRequest(
-          session_id,
-          widget_id,
-          node_idx,
-          vega_json,
-          executor.get(),
-          render_info.get(),
-          [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
-              Executor* executor,
-              const std::string& query,
-              const rapidjson::Value* dataObj,
-              bool is_poly_query = false) {
-            std::string query_str = query;
+    const auto pixel_data_and_timing = render_manager_->runPixelDataRenderRequest(
+        session_id,
+        widget_id,
+        node_idx,
+        vega_json,
+        executor.get(),
+        render_info.get(),
+        [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
+            Executor* executor,
+            const std::string& query,
+            const rapidjson::Value* dataObj,
+            bool is_poly_query = false) {
+          std::string query_str = query;
 
-            // reset any layouts from prior executions
-            render_info->vbo_result_query_data_layout = nullptr;
+          // reset any layouts from prior executions
+          render_info->vbo_result_query_data_layout = nullptr;
 
-            if (is_poly_query) {
-              render_info->do_render = false;  // do not perform the render post query
-                                               // For polys, we call an explicit executor->renderPolygons()
-            } else {
-              render_info->do_render = true;
-              if (!render_info->render_allocator_map_ptr) {
-                const auto& catalog = session_info_ptr->get_catalog();
+          if (is_poly_query) {
+            render_info->do_render = false;  // do not perform the render post query
+                                             // For polys, we call an explicit executor->renderPolygons()
+          } else {
+            render_info->do_render = true;
+            if (!render_info->render_allocator_map_ptr) {
+              const auto& catalog = session_info_ptr->get_catalog();
 
-                // NOTE: the following code calculating block_size_x &
-                // grid_size_x was copied from Executor::blockSize() &
-                // Executor::gridSize() respectively.
-                // Had to pull that code out as the Executor might not
-                // have been properly initialized with a catalog yet,
-                // which is required
-                CHECK(catalog.get_dataMgr().cudaMgr_);
-                const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
+              // NOTE: the following code calculating block_size_x &
+              // grid_size_x was copied from Executor::blockSize() &
+              // Executor::gridSize() respectively.
+              // Had to pull that code out as the Executor might not
+              // have been properly initialized with a catalog yet,
+              // which is required
+              CHECK(catalog.get_dataMgr().cudaMgr_);
+              const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
 
-                size_t t_cuda_block_size = mapd_parameters_.cuda_block_size;
-                size_t t_cuda_grid_size = mapd_parameters_.cuda_grid_size;
-                if (!t_cuda_block_size) {
-                  t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
-                }
-
-                if (!t_cuda_grid_size) {
-                  t_cuda_grid_size = 2 * dev_props.front().numMPs;
-                }
-
-                render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(
-                    catalog.get_dataMgr().cudaMgr_, render_manager_.get(), t_cuda_block_size, t_cuda_grid_size));
+              size_t t_cuda_block_size = mapd_parameters_.cuda_block_size;
+              size_t t_cuda_grid_size = mapd_parameters_.cuda_grid_size;
+              if (!t_cuda_block_size) {
+                t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
               }
+
+              if (!t_cuda_grid_size) {
+                t_cuda_grid_size = 2 * dev_props.front().numMPs;
+              }
+
+              render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(
+                  catalog.get_dataMgr().cudaMgr_, render_manager_.get(), t_cuda_block_size, t_cuda_grid_size));
             }
+          }
 
 #ifdef HAVE_RAVM
-            std::string query_ra;
-            _return.execution_time_ms +=
-                measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
-            auto rtnData = execute_render_rel_alg(render_timer,
-                                                  query_ra,
-                                                  query_str,
-                                                  *session_info_ptr,
-                                                  executor,
-                                                  dataObj,
-                                                  render_info.get(),
-                                                  is_poly_query);
+          std::string query_ra;
+          _return.execution_time_ms +=
+              measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
+          auto rtnData = execute_render_rel_alg(render_timer,
+                                                query_ra,
+                                                query_str,
+                                                *session_info_ptr,
+                                                executor,
+                                                dataObj,
+                                                render_info.get(),
+                                                is_poly_query);
 #else
-            CHECK(false);
+          CHECK(false);
 #endif  // HAVE_RAVM
 
-            CHECK(rtnData.referenced_tables.size() > 0);
+          CHECK(rtnData.referenced_tables.size() > 0);
 
-            if (!is_poly_query && render_info->render_allocator_map_ptr && render_info->vbo_result_query_data_layout) {
-              render_info->render_allocator_map_ptr->setDataLayout(render_info->vbo_result_query_data_layout);
-            }
+          if (!is_poly_query && render_info->render_allocator_map_ptr && render_info->vbo_result_query_data_layout) {
+            render_info->render_allocator_map_ptr->setDataLayout(render_info->vbo_result_query_data_layout);
+          }
 
-            rtnData.vbo_data_layout = render_info->vbo_result_query_data_layout;
-            rtnData.ubo_data_layout = render_info->ubo_result_query_data_layout;
+          rtnData.vbo_data_layout = render_info->vbo_result_query_data_layout;
+          rtnData.ubo_data_layout = render_info->ubo_result_query_data_layout;
 
-            return rtnData;
-          },
-          true);
+          return rtnData;
+        },
+        true);
 
-      convert_raw_pixel_data(_return, std::get<0>(pixel_data_and_timing));
-      _return.execution_time_ms = std::get<1>(pixel_data_and_timing);
-      _return.render_time_ms = std::get<2>(pixel_data_and_timing);
-    } catch (std::exception& e) {
-      TMapDException ex;
-      ex.error_msg = std::string("Exception: ") + e.what();
-      LOG(ERROR) << ex.error_msg;
-      throw ex;
-    }
+    convert_raw_pixel_data(_return, std::get<0>(pixel_data_and_timing));
+    _return.execution_time_ms = std::get<1>(pixel_data_and_timing);
+    _return.render_time_ms = std::get<2>(pixel_data_and_timing);
+  } catch (std::exception& e) {
+    TMapDException ex;
+    ex.error_msg = std::string("Exception: ") + e.what();
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 #endif  // HAVE_RENDERING
-  });
-  LOG(INFO) << "Total: " << _return.total_time_ms << " (ms), Total Execution: " << _return.execution_time_ms
-            << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
 }
 
 void MapDHandler::throw_profile_exception(const std::string& error_msg) {

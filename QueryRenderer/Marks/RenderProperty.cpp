@@ -368,7 +368,12 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
               CHECK(false) << "Unsupported resource type " << bufferPtr->getGLResourceType()
                            << " for render properties.";
           }
-        } else {
+        } else if (!isUndefined()) {
+          // could just be empty data, so only reset if it's not empty data
+          // TODO(croot): add an API at the data level to query whether it's empty or not
+          // For polygons that could mean a cached ibo/vbo exists, but the ubo would
+          // be empty. If that is the preferred route, then need to remove BaseMark::_isEmpty
+          // and possibly remove BaseRenderProperty::isUndefined()
           reset = true;
           break;
         }

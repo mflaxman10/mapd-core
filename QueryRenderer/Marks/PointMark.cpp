@@ -213,7 +213,7 @@ void PointMark::_updateShader() {
   // script that converts all shaders into their own header
   // files with static strings of the shader's source to access.
 
-  if (!_shaderDirty || !_perGpuData.size()) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
     // early out
     return;
   }
@@ -510,7 +510,7 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ct
 bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end()) {
+  if (itr == _perGpuData.end() || _isEmpty) {
     return false;
   }
 

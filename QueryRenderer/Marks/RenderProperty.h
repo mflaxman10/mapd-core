@@ -78,6 +78,8 @@ class BaseRenderProperty {
 
   bool isDecimal() const { return _decimalExpScale != 0; }
 
+  bool isUndefined() const { return !_inType && !_outType; }
+
   QueryVertexBufferShPtr getVboPtr(const GpuId& gpuId) const;
   QueryVertexBufferShPtr getVboPtr() const;
 

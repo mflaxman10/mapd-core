@@ -461,7 +461,7 @@ bool PolyMark::_doStroke() {
 }
 
 void PolyMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size()) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
     // early out
     return;
   }
@@ -701,7 +701,7 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
 bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end()) {
+  if (itr == _perGpuData.end() || _isEmpty) {
     return false;
   }
 

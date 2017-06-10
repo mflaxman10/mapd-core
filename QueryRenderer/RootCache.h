@@ -52,6 +52,8 @@ class SqlPolyQueryCacheMap {
   void notifyCacheRelease(const SqlQueryPolyDataTableCacheShPtr& releasedCachePtr,
                           const std::string* swapQueryStr = nullptr);
 
+  void notifyCacheToBeUsed(const std::string& tableName, const std::string& queryStr);
+
   bool hasCache(const std::string& tableName) const;
   bool hasCache(const std::string& tableName, const GpuId gpuId) const;
   bool hasCache(const std::string& tableName, const std::string& queryStr) const;

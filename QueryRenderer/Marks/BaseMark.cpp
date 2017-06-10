@@ -17,6 +17,7 @@ BaseMark::BaseMark(GeomType geomType, const QueryRendererContextShPtr& ctx)
       _dataPtr(nullptr),
       _perGpuData(),
       _ctx(ctx),
+      _isEmpty(true),
       _shaderDirty(true),
       _propsDirty(true),
       _vboProps(),
@@ -137,6 +138,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
     }
   }
 
+  _isEmpty = false;
+
   if (force) {
     _vboProps.clear();
     _uboProps.clear();
@@ -146,6 +149,11 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
     for (const auto& prop : usedProps) {
       layoutToUse = nullptr;
       if (prop->hasVboPtr()) {
+        // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
+        // TODO(croot): are there other mark types that need this
+        // specification? Should we handle this logic in derived classes?
+        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
+                                                     << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
           auto keyName = key.getName();
@@ -161,9 +169,21 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         }
         layoutToUse = &vbolayout;
       } else if (prop->hasUboPtr()) {
+        CHECK(!_isEmpty);
         _uboProps.insert(prop);
         layoutToUse = &ubolayout;
       } else {
+        if (prop->isUndefined()) {
+          // Polys can have vbos even when they're technically "empty" since that data can be cached.
+          // TODO(croot): are there other mark types that need this
+          // specification? Should we handle this logic in derived classes?
+          CHECK(_isEmpty || (_uboProps.size() == 0 && (_vboProps.size() == 0 || _type == GeomType::POLYS)))
+              << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
+              << "\", vbo prop size: " << _vboProps.size() << ", ubo prop size: " << _uboProps.size();
+          _isEmpty = true;
+        }
+
+        setShaderDirty();
         _uniformProps.insert(prop);
       }
 
@@ -174,9 +194,17 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
 
     setShaderDirty();
   } else {
+    int vboCnt = 0, uboCnt = 0;
     for (const auto& prop : usedProps) {
       layoutToUse = nullptr;
       if (prop->hasVboPtr()) {
+        // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
+        // TODO(croot): are there other mark types that need this
+        // specification? Should we handle this logic in derived classes?
+        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
+                                                     << ") - property: " << prop->getName();
+        ++vboCnt;
+
         if (_vboProps.insert(prop).second) {
           setShaderDirty();
           if (!_uboProps.erase(prop)) {
@@ -197,6 +225,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         }
         layoutToUse = &vbolayout;
       } else if (prop->hasUboPtr()) {
+        CHECK(!_isEmpty) << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+        ++uboCnt;
         if (_uboProps.insert(prop).second) {
           setShaderDirty();
           if (!_vboProps.erase(prop)) {
@@ -205,6 +235,16 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         }
         layoutToUse = &ubolayout;
       } else {
+        if (prop->isUndefined()) {
+          // Polys can have vbos even when they're technically "empty" since that data can be cached.
+          // TODO(croot): are there other mark types that need this
+          // specification? Should we handle this logic in derived classes?
+          CHECK(_isEmpty || (!uboCnt && (!vboCnt || _type == GeomType::POLYS)))
+              << std::string(*this) << "(isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
+              << "\", vbo prop size: " << vboCnt << ", ubo prop size: " << uboCnt;
+          _isEmpty = true;
+        }
+
         if (_uniformProps.insert(prop).second) {
           setShaderDirty();
           if (!_vboProps.erase(prop)) {
@@ -222,6 +262,31 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
       }
     }
   }
+}
+
+void BaseMark::update() {
+  std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
+  bool force = false;
+  if (!_perGpuData.size()) {
+    return;
+  } else if (!_propsDirty) {
+    dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
+    if (!dataPtr || (!(force = dataPtr->hasLayoutChanged()) && !dataPtr->hasLayoutOffsetChanged())) {
+      for (auto& itr : _perGpuData) {
+        if (itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
+          force = true;
+          break;
+        }
+      }
+      if (!force && !_shaderDirty) {
+        return;
+      }
+    }
+  }
+
+  _updateProps(_getUsedProps());
+  _updateShader();
+  _buildVertexArrayObjectFromProperties(dataPtr, force);
 }
 
 void BaseMark::_updateShader(std::string& vertSrc, std::string& fragSrc) {
@@ -248,31 +313,13 @@ void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
   ShaderUtils::setRenderPropertyTypeInShaderSrc(key, shaderSrc);
 }
 
-void BaseMark::_buildVertexArrayObjectFromProperties() {
-  std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
-  bool force = false;
-  if (!_perGpuData.size()) {
+void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+                                                     const bool force) {
+  if (!_propsDirty && !force) {
     return;
-  } else if (!_propsDirty) {
-    dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
-    if (!dataPtr || (!(force = dataPtr->hasLayoutChanged()) && !dataPtr->hasLayoutOffsetChanged())) {
-      for (auto& itr : _perGpuData) {
-        if (itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
-          force = true;
-          break;
-        }
-      }
-      if (!force) {
-        return;
-      }
-    }
   }
 
-  _updateProps(_getUsedProps());
-
   // TODO(croot): make thread safe?
-  // GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
-  // Window* prevWindow = GLRenderer::getCurrentThreadWindow();
   GLRenderer* currRenderer = nullptr;
 
   RootPerGpuDataShPtr qrmGpuData;
@@ -317,14 +364,6 @@ void BaseMark::_buildVertexArrayObjectFromProperties() {
       itr.second.strokeVaoPtr = nullptr;
     }
   }
-
-  // if (currRenderer && prevRenderer != currRenderer) {
-  //   if (prevRenderer) {
-  //     prevRenderer->makeActiveOnCurrentThread(prevWindow);
-  //   } else {
-  //     currRenderer->makeInactive();
-  //   }
-  // }
 
   _propsDirty = false;
 }

@@ -58,6 +58,7 @@ class BaseQueryRsrcPool {
     std::lock_guard<std::mutex> pool_lock(_poolMtx);
     {
       auto rsrcShPtr = rsrcPtr.lock();
+      CHECK(rsrcShPtr);
       auto itr = _rsrcMap.find(rsrcShPtr);
       CHECK(itr != _rsrcMap.end() && rsrcPtr.use_count() == 2);
       _rsrcMap.erase(itr);

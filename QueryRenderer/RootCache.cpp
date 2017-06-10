@@ -408,8 +408,9 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     } else {
       cachedBuffers->ubo->resize(initTableData.numDataBytes);
     }
-  } else if (initTableData.numDataBytes == 0) {
+  } else if (initTableData.numDataBytes == 0 && cachedBuffers->ubo) {
     inactivateBuffer(gpuData.uboPool, cachedBuffers->ubo, true);
+    cachedBuffers->ubo.reset();
   }
 
   if (uniformLayoutPtr && cachedBuffers->ubo) {
@@ -425,8 +426,9 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     } else {
       cachedBuffers->indvbo->resize(initTableData.numLineLoopBytes);
     }
-  } else if (initTableData.numLineLoopBytes == 0) {
+  } else if (initTableData.numLineLoopBytes == 0 && cachedBuffers->indvbo) {
     inactivateBuffer(gpuData.indvboPool, cachedBuffers->indvbo, true);
+    cachedBuffers->indvbo.reset();
   }
 
   if (initTableData.numPolyBytes > 0) {
@@ -435,8 +437,9 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     } else {
       cachedBuffers->indibo->resize(initTableData.numPolyBytes);
     }
-  } else if (initTableData.numPolyBytes == 0) {
+  } else if (initTableData.numPolyBytes == 0 && cachedBuffers->indibo) {
     inactivateBuffer(gpuData.indiboPool, cachedBuffers->indibo, true);
+    cachedBuffers->indibo.reset();
   }
 
   // NOTE: managing the counts here can be dangerous if the underlying
@@ -684,6 +687,30 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(const SqlQueryPolyDataTableCacheSh
 
     gpuPtr->makeInactive();
   }
+}
+
+void SqlPolyQueryCacheMap::notifyCacheToBeUsed(const std::string& tableName, const std::string& queryStr) {
+  auto itr = _polyTableMap.find(tableName);
+  RUNTIME_EX_ASSERT(itr != _polyTableMap.end(),
+                    "Cannot find poly cache data for table \"" + tableName + "\". Cannot update last used time.");
+
+  CHECK_EQ(itr->use_count(), 2);
+  CHECK((*itr)->perGpuDataPtr);
+
+  bool found;
+  PolyCacheMap::iterator polyitr;
+  SqlCache_by_sql::iterator sqlitr;
+  std::tie(found, polyitr, sqlitr) = _getSqlItr((*itr)->perGpuDataPtr->polyCacheMap, tableName, queryStr);
+  if (!found) {
+    std::tie(found, polyitr, sqlitr) = _getSqlItr((*itr)->perGpuDataPtr->overflowPolyMap, tableName, queryStr);
+  }
+
+  RUNTIME_EX_ASSERT(found,
+                    "Cannot find poly cache data for table \"" + tableName + "\" with sql \"" + queryStr +
+                        "\". Cannot update last used time.");
+
+  auto& sqlLookup = (*polyitr)->sqlCacheMap.get<CacheSqlTag>();
+  sqlLookup.modify(sqlitr, ChangeLastUsedTime());
 }
 
 bool SqlPolyQueryCacheMap::hasCache(const std::string& tableName) const {

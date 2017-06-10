@@ -283,8 +283,14 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
     } else if (itr.second.ubo && itr.second.ubo->hasAttribute(attrName, uboLayout)) {
       insertedItr = rtn.insert({itr.first, itr.second.ubo}).first;
     } else {
-      THROW_RUNTIME_EX(printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
-                       "\" does not exist in the poly data.");
+      RUNTIME_EX_ASSERT(!itr.second.ubo,
+                        printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
+                            "\" does not exist in the poly data.");
+      // if we reach here, the data is empty, or in other words possible empty query
+      // Note: we're only checking for the existence of the uniform buffer above
+      // because the vbo may be populated due to a cache.
+      // If the ubo doesn't exist, that means the query returned 0 results.
+      continue;
     }
 
     CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
@@ -559,9 +565,31 @@ std::string SqlQueryPolyDataTableJSON::_printInfo(bool useClassSuffix) const {
 }
 
 bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
-  auto rootCache = _ctx->getRootGpuCache();
-  CHECK(rootCache);
-  return rootCache->hasPolyTableGpuCache(getPrimaryTableName(), *(_getSqlStrToUse()));
+  const auto primaryTableName = getPrimaryTableName();
+  const auto sqlStrToUsePtr = _getSqlStrToUse();
+  const auto rtn = _rootCachePtr->hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
+  if (rtn) {
+    // Need to tell the poly cache manager that this cache will be used. This is necessary
+    // in a scenario such as this:
+    // There is a multi-layer render done with 2 poly layers. In between two renders,
+    // 5 minutes passes (which is the cutoff time to consider a cache up-to-date or not).
+    // The sql for the first layer doesn't change between renders, but the second does
+    // and it references a different poly table which isn't cached yet. When the 2nd layer's
+    // sql is executed, the cache for the first layer is considered unused and is removed
+    // even tho it would be used here potentially.
+    //
+    // In the reverse scenario where the first layer changes, but the second layer doesn't
+    // is ok because even tho the cache for the 2nd would be cleared when the 1st layer's
+    // sql is executed, the 2nd layer would follow, realize it's cache doesn't exist,
+    // and would re-run.
+    //
+    // TODO(croot): This could be improved by letting the cache manager know before any
+    // data updates are performed of all the sql that will be used to render, and it would
+    // hold on to those caches (or update all of them) before any queries are run. This is
+    // a little tricky tho. This is the easiest fix for now and is generally a rare instance.
+    _rootCachePtr->polyCacheMap->notifyCacheToBeUsed(primaryTableName, *sqlStrToUsePtr);
+  }
+  return rtn;
 }
 
 void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,

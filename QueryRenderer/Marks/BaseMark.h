@@ -47,11 +47,7 @@ class BaseMark {
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
   virtual bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
-
-  virtual void update() {
-    _updateShader();
-    _buildVertexArrayObjectFromProperties();
-  }
+  void update();
 
   virtual operator std::string() const = 0;
 
@@ -123,6 +119,7 @@ class BaseMark {
   rapidjson::Pointer _propertiesJsonPath;
   rapidjson::Pointer _jsonPath;
 
+  bool _isEmpty;
   bool _shaderDirty;
   bool _propsDirty;
 
@@ -144,7 +141,7 @@ class BaseMark {
   void _setKeyInShaderSrc(std::string& shaderSrc);
 
  private:
-  void _buildVertexArrayObjectFromProperties();
+  void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr, const bool force);
 
   virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
   virtual void _updateShader() = 0;

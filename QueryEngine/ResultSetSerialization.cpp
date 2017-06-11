@@ -453,7 +453,7 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
     }
     TCountDistinctSet thrift_bitmap;
     thrift_bitmap.type = TCountDistinctImplType::Bitmap;
-    thrift_bitmap.storage.bitmap = std::string(reinterpret_cast<const char*>(bitmap.ptr), bitmap.size);
+    thrift_bitmap.storage.__set_bitmap(std::string(reinterpret_cast<const char*>(bitmap.ptr), bitmap.size));
     const auto it_ok =
         serialized_rows.count_distinct_sets.emplace(reinterpret_cast<int64_t>(bitmap.ptr), thrift_bitmap);
     CHECK(it_ok.second);
@@ -461,7 +461,7 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
   for (const auto sparse_set : row_set_mem_owner_->count_distinct_sets_) {
     TCountDistinctSet thrift_sparse_set;
     thrift_sparse_set.type = TCountDistinctImplType::StdSet;
-    thrift_sparse_set.storage.sparse_set = *sparse_set;
+    thrift_sparse_set.storage.__set_sparse_set(*sparse_set);
     const auto it_ok =
         serialized_rows.count_distinct_sets.emplace(reinterpret_cast<int64_t>(sparse_set), thrift_sparse_set);
     CHECK(it_ok.second);

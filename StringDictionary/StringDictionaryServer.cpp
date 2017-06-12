@@ -41,6 +41,14 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     createDictionaryFromPath(dict_id, dict_path);
   }
 
+  void drop(const int32_t dict_id, const int32_t db_id) noexcept override {
+    mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
+    auto dict_path = base_path_ / ("DB_" + std::to_string(db_id) + "_DICT_" + std::to_string(dict_id));
+    const auto deleted = string_dictionaries_.erase(dict_id);
+    CHECK_EQ(size_t(1), deleted);
+    boost::filesystem::remove_all(dict_path);
+  }
+
   int32_t get(const std::string& str, const int32_t dict_id) noexcept override {
     return getStringDictionary(dict_id)->getIdOfString(str);
   }

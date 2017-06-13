@@ -776,6 +776,7 @@ TPixelTableRowResult LeafAggregator::getResultRowForPixel(
 std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_str) {
+  std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
@@ -800,6 +801,7 @@ std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
 TQueryResult LeafAggregator::forwardQueryToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                                                 const std::string& query_str,
                                                 const size_t leaf_idx) {
+  std::lock_guard<std::mutex> execution_lock(execution_mutex_);  // feels like overkill
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;

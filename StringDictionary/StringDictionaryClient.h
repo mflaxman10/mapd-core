@@ -38,13 +38,13 @@ class StringDictionaryClient {
 
   int64_t storage_entry_count();
 
-  std::vector<std::string> get_like(const std::string& pattern,
-                                    const bool icase,
-                                    const bool is_simple,
-                                    const char escape,
-                                    const int64_t generation);
+  std::vector<int32_t> get_like(const std::string& pattern,
+                                const bool icase,
+                                const bool is_simple,
+                                const char escape,
+                                const int64_t generation);
 
-  std::vector<std::string> get_regexp_like(const std::string& pattern, const char escape, const int64_t generation);
+  std::vector<int32_t> get_regexp_like(const std::string& pattern, const char escape, const int64_t generation);
 
   void get_or_add_bulk(std::vector<int32_t>& string_ids, const std::vector<std::string>& strings);
 

@@ -61,7 +61,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return getStringDictionary(dict_id)->storageEntryCount();
   }
 
-  void get_like(std::vector<std::string>& _return,
+  void get_like(std::vector<int32_t>& _return,
                 const std::string& pattern,
                 const bool icase,
                 const bool is_simple,
@@ -72,7 +72,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     _return = getStringDictionary(dict_id)->getLike(pattern, icase, is_simple, escape.front(), generation);
   }
 
-  void get_regexp_like(std::vector<std::string>& _return,
+  void get_regexp_like(std::vector<int32_t>& _return,
                        const std::string& pattern,
                        const std::string& escape,
                        const int64_t generation,

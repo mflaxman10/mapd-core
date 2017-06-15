@@ -161,8 +161,6 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   }
 }
 
-#ifdef HAVE_RAVM
-
 namespace {
 
 std::vector<const TableDescriptor*> get_dag_inputs(const RelAlgNode* ra) {
@@ -855,8 +853,6 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(const Catalog_Name
   }
   return pending_queries;
 }
-
-#endif  // HAVE_RAVM
 
 void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_session_info,
                              const std::string& user,

@@ -39,14 +39,10 @@
 
 #include "MapDRelease.h"
 
-#ifdef HAVE_CALCITE
 #include "Calcite/Calcite.h"
-#endif  // HAVE_CALCITE
 
-#ifdef HAVE_RAVM
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/RelAlgExecutor.h"
-#endif  // HAVE_RAVM
 
 #include "Catalog/Catalog.h"
 #include "Fragmenter/InsertOrderFragmenter.h"
@@ -231,13 +227,8 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
                          const LdapMetadata ldapMetadata,
                          const MapDParameters& mapd_parameters,
                          const std::string& db_convert_dir,
-#ifdef HAVE_CALCITE
                          const int calcite_port,
                          const bool legacy_syntax)
-#else
-                         const int /* calcite_port */,
-                         const bool /* legacy_syntax */)
-#endif  // HAVE_CALCITE
     : leaf_aggregator_(db_leaves),
       string_leaves_(string_leaves),
       base_data_path_(base_data_path),
@@ -248,12 +239,8 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
       read_only_(read_only),
       allow_loop_joins_(allow_loop_joins),
       mapd_parameters_(mapd_parameters),
-#ifdef HAVE_CALCITE
       enable_rendering_(enable_rendering),
       legacy_syntax_(legacy_syntax),
-#else
-      enable_rendering_(enable_rendering),
-#endif  // HAVE_CALCITE
       start_epoch_table_name_(start_epoch_table_name),
       start_epoch_(start_epoch),
       is_decr_start_epoch_(is_decr_start_epoch),
@@ -289,12 +276,8 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
                                               start_gpu,
                                               total_reserved,
                                               num_reader_threads));
-#ifdef HAVE_CALCITE
   calcite_.reset(new Calcite(calcite_port, base_data_path_, mapd_parameters_.calcite_max_mem));
-#ifdef HAVE_RAVM
   ExtensionFunctionsWhitelist::add(calcite_->getExtensionFunctionWhitelist());
-#endif  // HAVE_RAVM
-#endif  // HAVE_CALCITE
 
   if (!data_mgr_->gpusPresent()) {
     executor_device_type_ = ExecutorDeviceType::CPU;
@@ -331,14 +314,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
   }
 #endif  // HAVE_RENDERING
 
-  sys_cat_.reset(new Catalog_Namespace::SysCatalog(base_data_path_,
-                                                   data_mgr_,
-                                                   ldapMetadata
-#ifdef HAVE_CALCITE
-                                                   ,
-                                                   calcite_
-#endif  // HAVE_CALCITE
-                                                   ));
+  sys_cat_.reset(new Catalog_Namespace::SysCatalog(base_data_path_, data_mgr_, ldapMetadata, calcite_));
   import_path_ = boost::filesystem::path(base_data_path_) / "mapd_import";
   start_time_ = std::time(nullptr);
 }
@@ -440,15 +416,8 @@ void MapDHandler::connectImpl(TSessionId& session,
   }
   auto cat_it = cat_map_.find(dbname);
   if (cat_it == cat_map_.end()) {
-    Catalog_Namespace::Catalog* cat = new Catalog_Namespace::Catalog(base_data_path_,
-                                                                     db_meta,
-                                                                     data_mgr_
-#ifdef HAVE_CALCITE
-                                                                     ,
-                                                                     string_leaves_,
-                                                                     calcite_
-#endif  // HAVE_CALCITE
-                                                                     );
+    Catalog_Namespace::Catalog* cat =
+        new Catalog_Namespace::Catalog(base_data_path_, db_meta, data_mgr_, string_leaves_, calcite_);
     cat_map_[dbname].reset(cat);
     sessions_[session].reset(
         new Catalog_Namespace::SessionInfo(cat_map_[dbname], user_meta, executor_device_type_, session));
@@ -666,15 +635,11 @@ void MapDHandler::sql_execute(TQueryResult& _return,
   const auto session_info = MapDHandler::get_session(session);
   LOG(INFO) << "sql_execute :" << session << ":query_str:" << query_str;
   if (leaf_aggregator_.leafCount() > 0) {
-#ifdef HAVE_RAVM
     _return.total_time_ms = measure<>::execution([&]() {
       cluster_execute(_return, session_info, query_str, column_format, nonce, first_n);
       _return.nonce = nonce;
     });
     LOG(INFO) << "sql_execute-COMPLETED Distributed Execute Time: " << _return.total_time_ms << " (ms)";
-#else
-    CHECK(false);
-#endif  // HAVE_RAVM
   } else {
     _return.total_time_ms = measure<>::execution([&]() {
       MapDHandler::sql_execute_impl(
@@ -697,9 +662,7 @@ void MapDHandler::sql_execute_df(TGpuDataFrame& _return,
     SQLParser parser;
     std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
     std::string last_parsed;
-#ifdef HAVE_CALCITE
     try {
-#ifdef HAVE_RAVM
       ParserWrapper pw{query_str};
       if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
         std::string query_ra;
@@ -713,17 +676,6 @@ void MapDHandler::sql_execute_df(TGpuDataFrame& _return,
         }
         return;
       }
-#else
-      std::unique_ptr<const Planner::RootPlan> plan_ptr;
-      execution_time_ms += measure<>::execution([&]() { plan_ptr.reset(parse_to_plan(query_str, session_info)); });
-      if (plan_ptr) {
-        execute_root_plan_df(_return, plan_ptr.get(), session_info, first_n);
-        if (_return.schema.empty()) {
-          throw std::runtime_error("schema is missing in returned result");
-        }
-        return;
-      }
-#endif  // HAVE_RAVM
       LOG(INFO) << "passing query to legacy processor";
     } catch (std::exception& e) {
       TMapDException ex;
@@ -731,7 +683,6 @@ void MapDHandler::sql_execute_df(TGpuDataFrame& _return,
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
-#endif  // HAVE_CALCITE
     TMapDException ex;
     ex.error_msg = std::string("Exception: DDL or update DML are not unsupported by sql_execute_df");
     LOG(ERROR) << ex.error_msg;
@@ -773,9 +724,7 @@ void MapDHandler::sql_execute_gpudf(TGpuDataFrame& _return,
     SQLParser parser;
     std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
     std::string last_parsed;
-#ifdef HAVE_CALCITE
     try {
-#ifdef HAVE_RAVM
       ParserWrapper pw{query_str};
       if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
         std::string query_ra;
@@ -789,17 +738,6 @@ void MapDHandler::sql_execute_gpudf(TGpuDataFrame& _return,
         }
         return;
       }
-#else
-      std::unique_ptr<const Planner::RootPlan> plan_ptr;
-      execution_time_ms += measure<>::execution([&]() { plan_ptr.reset(parse_to_plan(query_str, session_info)); });
-      if (plan_ptr) {
-        execute_root_plan_gpudf(_return, plan_ptr.get(), session_info, device_id, first_n);
-        if (_return.schema.empty()) {
-          throw std::runtime_error("schema is missing in returned result");
-        }
-        return;
-      }
-#endif  // HAVE_RAVM
       LOG(INFO) << "passing query to legacy processor";
     } catch (std::exception& e) {
       TMapDException ex;
@@ -807,7 +745,6 @@ void MapDHandler::sql_execute_gpudf(TGpuDataFrame& _return,
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
-#endif  // HAVE_CALCITE
     TMapDException ex;
     ex.error_msg = std::string("Exception: DDL or update DML are not unsupported by sql_execute_gpudf");
     LOG(ERROR) << ex.error_msg;
@@ -833,7 +770,6 @@ std::string apply_copy_to_shim(const std::string& query_str) {
 
 }  // namespace
 
-#ifdef HAVE_RAVM
 namespace {
 
 TQueryResult aggregate_execution_times(const std::vector<TQueryResult>& all_results) {
@@ -933,12 +869,10 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
     throw ex;
   }
 }
-#endif  // HAVE_RAVM
 
 void MapDHandler::sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query_str) {
   std::unique_ptr<const Planner::RootPlan> root_plan;
   const auto session_info = get_session(session);
-#ifdef HAVE_CALCITE
   ParserWrapper pw{query_str};
   if (pw.is_select_explain || pw.is_other_explain || pw.is_ddl || pw.is_update_dml) {
     TMapDException ex;
@@ -946,40 +880,9 @@ void MapDHandler::sql_validate(TTableDescriptor& _return, const TSessionId& sess
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
-#ifdef HAVE_RAVM
   MapDHandler::validate_rel_alg(_return, query_str, session_info);
-#else   // HAVE_RAVM
-  root_plan.reset(parse_to_plan(query_str, session_info));
-#endif  // !HAVE_RAVM
-#else   // HAVE_CALCITE
-  root_plan.reset(parse_to_plan_legacy(query_str, session_info, "validate"));
-#endif  // !HAVE_CALCITE
-#ifndef HAVE_RAVM
-  CHECK(root_plan);
-  CHECK(root_plan->get_plan());
-  const auto& target_list = root_plan->get_plan()->get_targetlist();
-  for (const auto& target : target_list) {
-    const auto& target_ti = target->get_expr()->get_type_info();
-    TColumnType col_type;
-    col_type.col_type.type = type_to_thrift(target_ti);
-    col_type.col_type.encoding = encoding_to_thrift(target_ti);
-    col_type.col_type.nullable = !target_ti.get_notnull();
-    col_type.col_type.is_array = target_ti.get_type() == kARRAY;
-    col_type.col_name = target->get_resname();
-    col_type.col_type.precision = target_ti.get_precision();
-    col_type.col_type.scale = target_ti.get_scale();
-    const auto it_ok = _return.insert(std::make_pair(col_type.col_name, col_type));
-    if (!it_ok.second) {
-      TMapDException ex;
-      ex.error_msg = "Duplicate alias: " + col_type.col_name;
-      LOG(ERROR) << ex.error_msg;
-      throw ex;
-    }
-  }
-#endif  // !HAVE_RAVM
 }
 
-#ifdef HAVE_RAVM
 void MapDHandler::validate_rel_alg(TTableDescriptor& _return,
                                    const std::string& query_str,
                                    const Catalog_Namespace::SessionInfo& session_info) {
@@ -999,7 +902,6 @@ void MapDHandler::validate_rel_alg(TTableDescriptor& _return,
     throw ex;
   }
 }
-#endif  // HAVE_RAVM
 
 // DEPRECATED - use get_row_for_pixel()
 void MapDHandler::get_rows_for_pixels(TPixelResult& _return,
@@ -1193,9 +1095,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
             return;
           }
 
-#if defined(HAVE_CALCITE) && defined(HAVE_RAVM)
           ExecutionResult result{ResultRows({}, {}, nullptr, nullptr, {}, ExecutorDeviceType::CPU), {}};
-#endif
           const ResultRows* resultRowPtr;
           const std::vector<TargetMetaInfo>* resultRowShapePtr;
           std::tie(resultRowPtr, resultRowShapePtr) = render_manager_->getQueryCacheResults(cache_table_id);
@@ -1205,7 +1105,6 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
             // may be fast enough to run per-hit-test.
             // Rerun query here.
             std::string query_str = render_manager_->getQueryForQueryCache(cache_table_id);
-#if defined(HAVE_CALCITE) && defined(HAVE_RAVM)
             ParserWrapper pw{query_str};
             if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
               std::string query_ra = parse_to_ra(query_str, *session_info_ptr);
@@ -1232,10 +1131,6 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
               // the cache? If so, an API in QueryRenderManager to add query results
               // to its cache would need to be authored.
             }
-#else
-            throw std::runtime_error(
-                "Running non-projection queries to resolve hit-testing is only supported on a Calcite/RAVM build.");
-#endif  // HAVE_CALCITE && HAVE_RAVM
           }
 
           std::regex projectAsRegex("\\s*(\\w+)\\s+as\\s+(\\w+)\\s*",
@@ -1385,11 +1280,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
                 CHECK(node_idx >= 0 && static_cast<size_t>(node_idx) < leaf_aggregator_.leafCount())
                     << "Attempting to hit test in a distributed network failed - leaf index: " << node_idx
                     << ", number of leaves: " << leaf_aggregator_.leafCount() << ", cached sql: " << query_str;
-#ifdef HAVE_RAVM
                 tmpResult = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
-#else
-                CHECK(false);
-#endif  // HAVE_RAVM
               } else {
                 sql_execute_impl(
                     tmpResult, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
@@ -1451,11 +1342,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
           CHECK(node_idx >= 0 && static_cast<size_t>(node_idx) < leaf_aggregator_.leafCount())
               << "Attempting to hit test in a distributed network failed - leaf index: " << node_idx
               << ", number of leaves: " << leaf_aggregator_.leafCount() << ", sql: " << query_str;
-#ifdef HAVE_RAVM
           ret = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
-#else
-          CHECK(false);
-#endif  // HAVE_RAVM
         } else {
           sql_execute_impl(ret, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
         }
@@ -1520,7 +1407,6 @@ void MapDHandler::get_table_details(TTableDetails& _return, const TSessionId& se
     throw ex;
   }
   if (td->isView) {
-#ifdef HAVE_CALCITE
     try {
       const auto query_ra = parse_to_ra(td->viewSQL, session_info);
       TQueryResult result;
@@ -1532,12 +1418,6 @@ void MapDHandler::get_table_details(TTableDetails& _return, const TSessionId& se
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
-#else
-    TMapDException ex;
-    ex.error_msg = "Views not supported with legacy parser";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-#endif  // HAVE_CALCITE
   } else {
     const auto col_descriptors = cat.getAllColumnMetadataForTable(td->tableId, false, true);
     for (const auto cd : col_descriptors) {
@@ -2024,28 +1904,10 @@ void MapDHandler::render(TRenderResult& _return,
     auto session_it = get_session_it(session);
     auto session_info_ptr = session_it->second.get();
     try {
-#ifdef HAVE_RAVM
       std::string query_ra;
       _return.execution_time_ms +=
           measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
       render_rel_alg(_return, query_ra, query_str_in, *session_info_ptr, render_type, is_projection_query);
-#else
-#ifdef HAVE_CALCITE
-      ParserWrapper pw{query_str};
-      if (pw.is_select_explain || pw.is_other_explain || pw.is_ddl || pw.is_update_dml) {
-        TMapDException ex;
-        ex.error_msg = "Can only render SELECT statements.";
-        LOG(ERROR) << ex.error_msg;
-        throw ex;
-      }
-      auto root_plan = parse_to_plan(query_str, *session_info_ptr);
-#else
-      auto root_plan = parse_to_plan_legacy(query_str, *session_info_ptr, "render");
-#endif  // HAVE_CALCITE
-      CHECK(root_plan);
-      std::unique_ptr<Planner::RootPlan> plan_ptr(root_plan);  // make sure it's deleted
-      render_root_plan(_return, root_plan, query_str_in, *session_info_ptr, render_type, is_projection_query);
-#endif  // HAVE_RAVM
     } catch (std::exception& e) {
       TMapDException ex;
       ex.error_msg = std::string("Exception: ") + e.what();
@@ -2067,15 +1929,11 @@ void MapDHandler::render_vega(TRenderResult& _return,
             << ":vega_json:" << vega_json;
 #ifdef HAVE_RENDERING
   if (leaf_aggregator_.leafCount() > 0) {
-#ifdef HAVE_RAVM
     const auto session_info = MapDHandler::get_session(session);
     _return.image =
         leaf_aggregator_.render(session_info, vega_json, widget_id, compressionLevel, render_manager_.get());
     _return.nonce = nonce;
     return;
-#else
-    CHECK(false);
-#endif  // HAVE_RAVM
   }
 #endif  // HAVE_RENDERING
   _return.total_time_ms = measure<>::execution([&]() {
@@ -2160,7 +2018,6 @@ void MapDHandler::render_vega(TRenderResult& _return,
               }
             }
 
-#ifdef HAVE_RAVM
             std::string query_ra;
             _return.execution_time_ms +=
                 measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
@@ -2172,30 +2029,6 @@ void MapDHandler::render_vega(TRenderResult& _return,
                                                   dataObj,
                                                   render_info.get(),
                                                   is_poly_query);
-#else
-#ifdef HAVE_CALCITE
-            ParserWrapper pw{query_str};
-            if (pw.is_select_explain || pw.is_other_explain || pw.is_ddl || pw.is_update_dml) {
-              std::runtime_error ex("Can only render SELECT statements.");
-              LOG(ERROR) << ex.what();
-              throw ex;
-            }
-            auto root_plan = parse_to_plan(query_str, *session_info_ptr);
-#else
-            auto root_plan = parse_to_plan_legacy(query_str, *session_info_ptr, "render");
-#endif  // HAVE_CALCITE
-            CHECK(root_plan);
-            std::unique_ptr<Planner::RootPlan> plan_ptr(root_plan);  // make sure it's deleted
-
-            auto rtnData = execute_render_root_plan(render_timer,
-                                                    root_plan,
-                                                    query_str,
-                                                    *session_info_ptr,
-                                                    executor,
-                                                    dataObj,
-                                                    render_info.get(),
-                                                    is_poly_query);
-#endif  // HAVE_RAVM
 
             CHECK(rtnData.referenced_tables.size() > 0);
 
@@ -2625,7 +2458,6 @@ void MapDHandler::set_execution_mode_nolock(Catalog_Namespace::SessionInfo* sess
   }
 }
 
-#ifdef HAVE_RAVM
 void MapDHandler::execute_rel_alg(TQueryResult& _return,
                                   const std::string& query_ra,
                                   const bool column_format,
@@ -2742,8 +2574,6 @@ void MapDHandler::execute_rel_alg_gpudf(TGpuDataFrame& _return,
   }
 }
 #endif  // ENABLE_ARROW_CONVERTER
-
-#endif  // HAVE_RAVM
 
 void MapDHandler::execute_root_plan(TQueryResult& _return,
                                     const Planner::RootPlan* root_plan,
@@ -2997,8 +2827,6 @@ void MapDHandler::render_root_plan(TRenderResult& _return,
   _return.image = image_from_rendered_rows(results);
 }
 
-#ifdef HAVE_RAVM
-
 #ifdef HAVE_RENDERING
 QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
@@ -3156,7 +2984,6 @@ void MapDHandler::render_rel_alg(TRenderResult& _return,
   _return.render_time_ms = results.getRenderTime();
   _return.image = image_from_rendered_rows(results);
 }
-#endif  // HAVE_RAVM
 
 std::vector<TargetMetaInfo> MapDHandler::getTargetMetaInfo(
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) const {
@@ -3333,9 +3160,7 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
   std::string last_parsed;
   int num_parse_errors = 0;
   Planner::RootPlan* root_plan{nullptr};
-#ifdef HAVE_CALCITE
   try {
-#ifdef HAVE_RAVM
     ParserWrapper pw{query_str};
     if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
       std::string query_ra;
@@ -3349,15 +3174,6 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
           _return, query_ra, column_format, session_info, executor_device_type, first_n, pw.is_select_explain, false);
       return;
     }
-#else
-    std::unique_ptr<const Planner::RootPlan> plan_ptr;
-    _return.execution_time_ms +=
-        measure<>::execution([&]() { plan_ptr.reset(parse_to_plan(query_str, session_info)); });
-    if (plan_ptr) {
-      execute_root_plan(_return, plan_ptr.get(), column_format, session_info, executor_device_type, first_n);
-      return;
-    }
-#endif  // HAVE_RAVM
     LOG(INFO) << "passing query to legacy processor";
   } catch (std::exception& e) {
     TMapDException ex;
@@ -3365,7 +3181,6 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
-#endif  // HAVE_CALCITE
   try {
     // check for COPY TO stmt replace as required parser expects #~# markers
     const auto result = apply_copy_to_shim(query_str);
@@ -3442,7 +3257,6 @@ void MapDHandler::execute_distributed_copy_statement(Parser::CopyTableStmt* copy
   copy_stmt->execute(session_info, importer_factory);
 }
 
-#ifdef HAVE_CALCITE
 Planner::RootPlan* MapDHandler::parse_to_plan(const std::string& query_str,
                                               const Catalog_Namespace::SessionInfo& session_info) {
   auto& cat = session_info.get_catalog();
@@ -3480,12 +3294,10 @@ std::string MapDHandler::parse_to_ra(const std::string& query_str, const Catalog
   }
   return "";
 }
-#endif  // HAVE_CALCITE
 
 void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
   LOG(INFO) << "execute_first_step :  id:" << pending_query.id;
   auto time_ms = measure<>::execution([&]() {
-#ifdef HAVE_RAVM
     try {
       const auto first_step_result = PendingExecutionClosure::executeNextStep(
           pending_query.id,
@@ -3511,9 +3323,6 @@ void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& 
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
-#else
-    CHECK(false);
-#endif  // HAVE_RAVM
   });
   LOG(INFO) << "execute_first_step-COMPLETED " << time_ms << "ms";
 }
@@ -3522,8 +3331,6 @@ void MapDHandler::start_query(TPendingQuery& _return,
                               const TSessionId& session,
                               const std::string& query_ra,
                               const bool just_explain) {
-#ifdef HAVE_RAVM
-
   LOG(INFO) << "start_query :" << session << ":" << just_explain;
   auto time_ms = measure<>::execution([&]() {
 
@@ -3553,9 +3360,6 @@ void MapDHandler::start_query(TPendingQuery& _return,
   });
   LOG(INFO) << "start_query-COMPLETED " << time_ms << "ms "
             << "id is " << _return.id;
-#else
-  CHECK(false);
-#endif  // HAVE_RAVM
 }
 
 std::vector<TColumnRange> MapDHandler::column_ranges_to_thrift(const AggregatedColRange& column_ranges) {
@@ -3622,15 +3426,11 @@ void MapDHandler::broadcast_serialized_rows(const std::string& serialized_rows,
                                             const TQueryId query_id) {
   LOG(INFO) << "BROADCAST-SERIALIZED-ROWS  id:" << query_id;
   auto time_ms = measure<>::execution([&]() {
-#ifdef HAVE_RAVM
     auto result_set = ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
     ResultRows rows(std::shared_ptr<ResultSet>(result_set.release()));
     const auto target_meta = target_meta_infos_from_thrift(row_desc);
     const auto subquery_result = std::make_shared<const ExecutionResult>(rows, target_meta);
     PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
-#else
-    CHECK(false);
-#endif  // HAVE_RAVM
   });
   LOG(INFO) << "BROADCAST-SERIALIZED-ROWS COMPLETED " << time_ms << "ms";
 }
@@ -3840,7 +3640,6 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
             }
           }
 
-#ifdef HAVE_RAVM
           std::string query_ra;
           _return.execution_time_ms +=
               measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
@@ -3852,9 +3651,6 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
                                                 dataObj,
                                                 render_info.get(),
                                                 is_poly_query);
-#else
-          CHECK(false);
-#endif  // HAVE_RAVM
 
           CHECK(rtnData.referenced_tables.size() > 0);
 

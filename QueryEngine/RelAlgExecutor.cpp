@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#ifdef HAVE_CALCITE
 #include "RelAlgExecutor.h"
 #include "RelAlgTranslator.h"
 
@@ -2134,5 +2133,3 @@ RelAlgExecutor::WorkUnit RelAlgExecutor::createFilterWorkUnit(const RelFilter* f
 }
 
 SpeculativeTopNBlacklist RelAlgExecutor::speculative_topn_blacklist_;
-
-#endif  // HAVE_CALCITE

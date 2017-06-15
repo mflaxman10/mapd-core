@@ -40,9 +40,7 @@
 
 #include "MapDRelease.h"
 
-#ifdef HAVE_CALCITE
 #include "Calcite/Calcite.h"
-#endif  // HAVE_CALCITE
 
 #include "Catalog/Catalog.h"
 #include "Fragmenter/InsertOrderFragmenter.h"
@@ -120,13 +118,8 @@ class MapDHandler : public MapDIf {
               const LdapMetadata ldapMetadata,
               const MapDParameters& mapd_parameters,
               const std::string& db_convert_dir,
-#ifdef HAVE_CALCITE
               const int calcite_port,
               const bool legacy_syntax);
-#else
-              const int /* calcite_port */,
-              const bool /* legacy_syntax */);
-#endif  // HAVE_CALCITE
 
   ~MapDHandler();
 
@@ -283,10 +276,8 @@ class MapDHandler : public MapDIf {
 #ifdef HAVE_RENDERING
   std::unique_ptr<::QueryRenderer::QueryRenderManager> render_manager_;
 #endif
-#ifdef HAVE_CALCITE
   std::shared_ptr<Calcite> calcite_;
   const bool legacy_syntax_;
-#endif  // HAVE_CALCITE
   Catalog_Namespace::SessionInfo get_session(const TSessionId& session);
 
  private:
@@ -329,7 +320,6 @@ class MapDHandler : public MapDIf {
                                    const int64_t widget_id,
                                    const int16_t node_idx,
                                    const std::string& vega_json);
-#ifdef HAVE_RAVM
   void execute_rel_alg(TQueryResult& _return,
                        const std::string& query_ra,
                        const bool column_format,
@@ -349,7 +339,6 @@ class MapDHandler : public MapDIf {
                              const size_t device_id,
                              const int32_t first_n) const;
 #endif
-#endif
   TColumnType populateThriftColumnType(const Catalog_Namespace::Catalog* cat, const ColumnDescriptor* cd);
   TRowDescriptor fixup_row_descriptor(const TRowDescriptor& row_desc, const Catalog_Namespace::Catalog& cat);
   void set_execution_mode_nolock(Catalog_Namespace::SessionInfo* session_ptr, const TExecuteMode::type mode);
@@ -365,7 +354,6 @@ class MapDHandler : public MapDIf {
                       const std::string& render_type,
                       const bool is_projection_query);
 #ifdef HAVE_RENDERING
-#ifdef HAVE_RAVM
   QueryRenderer::RenderQueryExecuteData execute_render_rel_alg(QueryRenderer::RenderQueryExecuteTimer& render_timer,
                                                                const std::string& query_ra,
                                                                const std::string& query_str,
@@ -374,7 +362,6 @@ class MapDHandler : public MapDIf {
                                                                const rapidjson::Value* data_desc,
                                                                RenderInfo* render_info,
                                                                bool is_poly_query);
-#endif
 #endif
 
   TColumnType create_array_column(const TDatumType::type type, const std::string& name);
@@ -441,9 +428,7 @@ class MapDHandler : public MapDIf {
 
   TRowDescriptor convert_target_metainfo(const std::vector<TargetMetaInfo>& targets) const;
 
-#ifdef HAVE_CALCITE
   Planner::RootPlan* parse_to_plan(const std::string& query_str, const Catalog_Namespace::SessionInfo& session_info);
-#endif
 
   std::vector<TColumnRange> column_ranges_to_thrift(const AggregatedColRange& column_ranges);
 

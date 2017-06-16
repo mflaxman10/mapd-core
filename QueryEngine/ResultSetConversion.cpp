@@ -563,7 +563,7 @@ std::tuple<std::shared_ptr<arrow::Buffer>, std::vector<char>, int64_t> ResultSet
   }
   // get a pointer to the shared memory segment
   auto ipc_ptr = shmat(shmid, NULL, 0);
-  if (reinterpret_cast<int>(ipc_ptr) == -1) {
+  if (reinterpret_cast<int64_t>(ipc_ptr) == -1) {
     throw std::runtime_error("failed to attach a shared memory");
   }
   // copy the arrow records buffer to shared memory

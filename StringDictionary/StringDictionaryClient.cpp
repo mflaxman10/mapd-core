@@ -20,17 +20,17 @@ StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
   setupClient();
 }
 
-void StringDictionaryClient::create(const int32_t dict_id, const int32_t db_id) {
+void StringDictionaryClient::create(const int32_t dict_id, const int32_t db_id, const bool is_temp) {
   CHECK_EQ(-1, dict_id_);
   std::lock_guard<std::mutex> lock(client_mutex_);
   CHECK(client_);
   try {
-    client_->create(dict_id, db_id);
+    client_->create(dict_id, db_id, is_temp);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  client_->create(dict_id, db_id);
+  client_->create(dict_id, db_id, is_temp);
 }
 
 void StringDictionaryClient::drop(const int32_t dict_id, const int32_t db_id) {

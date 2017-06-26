@@ -67,7 +67,7 @@ void Calcite::runJNI(const int port, const std::string& data_dir, const size_t c
   const auto extension_functions_ast_file = mapd_root_abs_path() + "/QueryEngine/ExtensionFunctions.ast";
   calciteDirectObject_ = env->NewGlobalRef(env->NewObject(calciteDirect_,
                                                           constructor_,
-                                                          -1,
+                                                          port,
                                                           env->NewStringUTF(data_dir.c_str()),
                                                           env->NewStringUTF(extension_functions_ast_file.c_str())));
   CHECK(calciteDirectObject_);
@@ -117,7 +117,7 @@ void start_calcite_server_as_daemon(const int mapd_port,
   std::string localPortP = "-p";
   std::string localPortD = std::to_string(port);
   std::string mapdPortP = "-m";
-  std::string mapdPortD = "-1";
+  std::string mapdPortD = std::to_string(mapd_port);
 
   int pid = fork();
   if (pid == 0) {

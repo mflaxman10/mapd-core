@@ -28,7 +28,7 @@ class StringDictionaryClient {
  public:
   StringDictionaryClient(const LeafHostInfo& server_host, const int dict_id, const bool with_timeout);
 
-  void create(const int32_t dict_id, const int32_t db_id);
+  void create(const int32_t dict_id, const int32_t db_id, const bool is_temp);
 
   void drop(const int32_t dict_id, const int32_t db_id);
 

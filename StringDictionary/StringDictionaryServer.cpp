@@ -30,15 +30,18 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
       const auto dict_path_leaf = dict_path.filename();
       if (boost::regex_match(dict_path_leaf.string(), what, dict_folder_expr)) {
         CHECK(boost::filesystem::is_directory(dict_path));
-        createDictionaryFromPath(std::stoi(what[2].str()), dict_path);
+        // If they were on disk already it means they were not temp when created
+        createDictionaryFromPath(std::stoi(what[2].str()), dict_path, false);
       }
     }
   }
 
-  void create(const int32_t dict_id, const int32_t db_id) noexcept override {
+  void create(const int32_t dict_id, const int32_t db_id, const bool is_temp) noexcept override {
     auto dict_path = base_path_ / ("DB_" + std::to_string(db_id) + "_DICT_" + std::to_string(dict_id));
-    boost::filesystem::create_directory(dict_path);
-    createDictionaryFromPath(dict_id, dict_path);
+    if (!is_temp) {
+      boost::filesystem::create_directory(dict_path);
+    }
+    createDictionaryFromPath(dict_id, dict_path, is_temp);
   }
 
   void drop(const int32_t dict_id, const int32_t db_id) noexcept override {
@@ -116,12 +119,13 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return it->second.get();
   }
 
-  void createDictionaryFromPath(const int32_t dict_id, const boost::filesystem::path& dict_path) {
+  void createDictionaryFromPath(const int32_t dict_id, const boost::filesystem::path& dict_path, const bool is_temp) {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
     if (string_dictionaries_.count(dict_id)) {
       return;
     }
-    const auto it_ok = string_dictionaries_.emplace(dict_id, boost::make_unique<StringDictionary>(dict_path.string()));
+    const auto it_ok =
+        string_dictionaries_.emplace(dict_id, boost::make_unique<StringDictionary>(dict_path.string(), is_temp));
     CHECK(it_ok.second);
   }
 

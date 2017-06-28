@@ -70,6 +70,8 @@ ScaleType getScaleTypeFromJSONObj(const rapidjson::Value& obj) {
       rtn = ScaleType::ORDINAL;
     } else if (strScaleType == "quantize") {
       rtn = ScaleType::QUANTIZE;
+    } else if (strScaleType == "threshold") {
+      rtn = ScaleType::THRESHOLD;
     } else {
       THROW_RUNTIME_EX(
           RapidJSONUtils::getJsonParseErrorStr(obj, "scale type \"" + strScaleType + "\" is not a supported type."));
@@ -117,6 +119,8 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
         break;
     }
 
+    // If the domain is a single-value array, just take the type from the JSON obj
+    domainType = domainAnyType.getType();
     for (size_t i = startIdx; i < itr->value.Size(); ++i) {
       itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(itr->value[i], true);
 
@@ -226,6 +230,8 @@ static ScaleShPtr createScalePtr(const rapidjson::Value& obj,
       return ScaleShPtr(new OrdinalScale<DomainType, RangeType>(obj, objPath, ctx, scaleName));
     case ScaleType::QUANTIZE:
       return ScaleShPtr(new QuantizeScale<DomainType, RangeType>(obj, objPath, ctx, scaleName));
+    case ScaleType::THRESHOLD:
+      return ScaleShPtr(new ThresholdScale<DomainType, RangeType>(obj, objPath, ctx, scaleName));
     default:
       THROW_RUNTIME_EX(
           RapidJSONUtils::getJsonParseErrorStr(obj, "Scale type " + to_string(scaleType) + " is unsupported."));
@@ -567,6 +573,7 @@ bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType doma
     case ScaleType::SQRT:
       return (domainType == QueryDataType::DOUBLE || domainType == QueryDataType::FLOAT);
     case ScaleType::QUANTIZE:
+    case ScaleType::THRESHOLD:
       return (domainType == QueryDataType::UINT || domainType == QueryDataType::INT ||
               domainType == QueryDataType::UINT64 || domainType == QueryDataType::INT64 ||
               domainType == QueryDataType::FLOAT || domainType == QueryDataType::DOUBLE);

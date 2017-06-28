@@ -16,6 +16,8 @@ std::string to_string(const ScaleType scaleType) {
       return "ORDINAL";
     case ScaleType::QUANTIZE:
       return "QUANTIZE";
+    case ScaleType::THRESHOLD:
+      return "THRESHOLD";
     case ScaleType::UNDEFINED:
       return "UNDEFINED";
     default:

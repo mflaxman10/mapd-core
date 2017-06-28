@@ -5,6 +5,7 @@
 #include "shaders/quantitativeScaleTemplate_vert.h"
 #include "shaders/ordinalScaleTemplate_vert.h"
 #include "shaders/quantizeScaleTemplate_vert.h"
+#include "shaders/thresholdScaleTemplate_vert.h"
 #include "shaders/accumulatorScale_1stPass_frag.h"
 #include "shaders/accumulatorScale_2ndPass_vert.h"
 #include "shaders/accumulatorScale_2ndPass_frag.h"
@@ -57,6 +58,7 @@ const std::vector<std::string> BaseScale::scaleVertexShaderSource = {
     QuantitativeScaleTemplate_vert::source,  // LINEAR, LOG, POW, SQRT
     OrdinalScaleTemplate_vert::source,       // ORDINAL
     QuantizeScaleTemplate_vert::source,      // QUANTIZE
+    ThresholdScaleTemplate_vert::source,     // THRESHOLD
 };
 
 const size_t BaseScale::maxAccumTextures = 30;
@@ -137,6 +139,9 @@ std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix) {
       break;
     case ScaleType::QUANTIZE:
       scaleName = "Quantize";
+      break;
+    case ScaleType::THRESHOLD:
+      scaleName = "Threshold";
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + " getScaleGLSLFuncName(): scale type is not supported.");

@@ -34,7 +34,7 @@ class BaseScale : public JSONRefObject {
   static size_t convertNumAccumValsToNumAccumTextures(size_t numAccumVals, AccumulatorType accumType);
   static size_t convertNumAccumTexturesToNumAccumVals(size_t numAccumTxts, AccumulatorType accumType);
 
-  enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE };
+  enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE, THRESHOLD };
   const static std::vector<std::string> scaleVertexShaderSource;
 
   BaseScale(const rapidjson::Value& obj,
@@ -711,8 +711,13 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                     const std::string& name,
                     const ScaleType scaleType,
                     const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : Scale<DomainType,
-              RangeType>(obj, objPath, ctx, name, scaleType, true, static_cast<uint8_t>(AccumulatorType::DENSITY)),
+      : Scale<DomainType, RangeType>(obj,
+                                     objPath,
+                                     ctx,
+                                     name,
+                                     scaleType,
+                                     true,
+                                     static_cast<uint8_t>(AccumulatorType::DENSITY)),
         _useClamp(false),
         _interpType(interpType) {}
 
@@ -1252,6 +1257,75 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
   }
 
   operator std::string() const final { return "QuantizeScale" + this->_printInfo(); }
+
+ private:
+  void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+                             const std::string& attrName,
+                             bool checkFullSize = true) final {
+    RUNTIME_EX_ASSERT(this->_rangePtr.getType() == QueryDataType::COLOR,
+                      "Colors are currently the only supported accumulation range types.");
+
+    auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(this->_rangeOverrideData);
+    auto data = (overrideData ? overrideData->getVectorData() : this->_rangePtr.getVectorData());
+    if (this->_useNullVal) {
+      data.push_back(this->_nullVal);
+    }
+    CHECK(static_cast<int>(data.size()) == this->getNumAccumulatorValues());
+    shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
+  }
+};
+
+template <typename DomainType, typename RangeType>
+class ThresholdScale : public Scale<DomainType, RangeType> {
+ public:
+  ThresholdScale(const rapidjson::Value& obj,
+                 const rapidjson::Pointer& objPath,
+                 const QueryRendererContextShPtr& ctx,
+                 const std::string& name = "")
+      : Scale<DomainType, RangeType>(obj, objPath, ctx, name, ScaleType::THRESHOLD, true) {
+    updateFromJSONObj(obj, objPath);
+  }
+
+  ~ThresholdScale() {}
+
+  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+                              std::unordered_map<std::string, std::string>& subroutineMap,
+                              const std::string& extraSuffix = "",
+                              bool ignoreDomain = false,
+                              bool ignoreRange = false,
+                              bool ignoreAccum = false) final {
+    if (!ignoreAccum && this->hasAccumulator()) {
+      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccum);
+    } else {
+      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
+    }
+  }
+
+  std::string getGLSLCode(const std::string& extraSuffix = "",
+                          bool ignoreDomain = false,
+                          bool ignoreRange = false,
+                          bool ignoreAccum = false) final {
+    std::string shaderCode =
+        this->_getGLSLCode(extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, BaseScale::ScaleShaderType::THRESHOLD);
+    return shaderCode;
+  }
+
+  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
+    bool rtn = this->_updateFromJSONObj(obj, objPath).first;
+    this->_jsonPath = objPath;
+
+    // Threshold scales require N + 1 range elements where domain is of size N
+    RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
+                      "Range vector lengt must be exactly 1 greater than domain vector length for threshold scale.");
+
+    if (this->hasAccumulator()) {
+      // null values will be accumulated separately, where appropriate
+      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
+    }
+    return rtn;
+  }
+
+  operator std::string() const final { return "ThresholdScale" + this->_printInfo(); }
 
  private:
   void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,

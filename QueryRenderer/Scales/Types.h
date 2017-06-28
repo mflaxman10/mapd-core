@@ -6,7 +6,7 @@
 
 namespace QueryRenderer {
 
-enum class ScaleType { LINEAR = 0, LOG, POW, SQRT, ORDINAL, QUANTIZE, UNDEFINED };
+enum class ScaleType { LINEAR = 0, LOG, POW, SQRT, ORDINAL, QUANTIZE, THRESHOLD, UNDEFINED };
 enum class ScaleInterpType {
   InterpolateRgb = 0,
   InterpolateHsl,

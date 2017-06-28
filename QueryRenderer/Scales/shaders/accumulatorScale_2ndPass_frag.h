@@ -8,203 +8,205 @@ struct AccumulatorScale_2ndPass_frag {
   static const std::string source;
 };
 
-const std::string AccumulatorScale_2ndPass_frag::source =
-    "#version 450 core\n"
-    "\n"
-    "layout(location = 0) out vec4 color;\n"
-    // "layout(location = 1) out uint id;\n"
-    "\n"
-    "\n"
-    "#define numAccumColors_<name> <numAccumColors>\n"
-    "uniform vec4 inColors[numAccumColors_<name>];\n"
-    "\n"
-    "#define numAccumTextures_<name> <numAccumTextures>\n"
-    "layout(r32ui, binding=0) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];\n"
-    "layout(r32ui, binding=1) uniform readonly uimage2DArray inTxArrayPixelCounter;\n"
-    "\n"
-    "subroutine uint GetAccumulatedCnt(uint);\n"
-    "subroutine uniform GetAccumulatedCnt getAccumulatedCnt;\n"
-    "subroutine(GetAccumulatedCnt) uint getTxAccumulatedCnt(uint idx) {\n"
-    "   return imageLoad(inTxPixelCounter[idx], ivec2(gl_FragCoord.xy)).r;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetAccumulatedCnt) uint getTxArrayAccumulatedCnt(uint idx) {\n"
-    "   return imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, idx)).r;\n"
-    "}\n"
-    "\n"
-    "subroutine vec4 AccumulatedColorFunc();\n"
-    "subroutine uniform AccumulatedColorFunc getAccumulatedColor;\n"
-    "\n"
-    "subroutine(AccumulatedColorFunc) vec4 getMinAccumulatedColor() {\n"
-    "    uint idx = 0;\n"
-    "    uint cnt;\n"
-    "    vec4 finalColor = vec4(0,0,0,0);\n"
-    "\n"
-    "    uint cnt1, cnt2;\n"
-    "    int minIdx = -1;\n"
-    "    uint minCnt = 10000000;\n"
-    "    for (int i = 0; i < numAccumColors_<name>; i+=2) {\n"
-    "        idx = i / 2;\n"
-    "\n"
-    "        if (idx < numAccumTextures_<name>) {\n"
-    "            cnt = getAccumulatedCnt(idx);\n"
-    "            cnt1 = cnt & uint(0x000000FF);\n"
-    "            if (cnt1 > 0 && cnt1 < minCnt) {\n"
-    "                minCnt = cnt1;\n"
-    "                minIdx = i;\n"
-    "            }\n"
-    "            cnt2 = (cnt & uint(0x00FF0000)) >> 16;\n"
-    "            if (cnt2 > 0 && cnt2 < minCnt) {\n"
-    "                minCnt = cnt2;\n"
-    "                minIdx = i + 1;\n"
-    "            }\n"
-    "        }\n"
-    "    }\n"
-    "    if (minIdx >= 0) {\n"
-    "        finalColor = inColors[minIdx];\n"
-    "    }\n"
-    "    return finalColor;\n"
-    "}\n"
-    "\n"
-    "subroutine(AccumulatedColorFunc) vec4 getMaxAccumulatedColor() {\n"
-    "    uint idx = 0;\n"
-    "    uint cnt;\n"
-    "    vec4 finalColor = vec4(0,0,0,0);\n"
-    "\n"
-    "    uint cnt1, cnt2;\n"
-    "    int maxIdx = -1;\n"
-    "    uint maxCnt = 0;\n"
-    "    for (int i = 0; i < numAccumColors_<name>; i+=2) {\n"
-    "        idx = i / 2;\n"
-    "\n"
-    "        if (idx < numAccumTextures_<name>) {\n"
-    "            cnt = getAccumulatedCnt(idx);\n"
-    "            cnt1 = cnt & uint(0x000000FF);\n"
-    "            if (cnt1 > 0 && cnt1 > maxCnt) {\n"
-    "                maxCnt = cnt1;\n"
-    "                maxIdx = i;\n"
-    "            }\n"
-    "            cnt2 = (cnt & uint(0x00FF0000)) >> 16;\n"
-    "            if (cnt2 > 0 && cnt2 > maxCnt) {\n"
-    "                maxCnt = cnt2;\n"
-    "                maxIdx = i + 1;\n"
-    "            }\n"
-    "        }\n"
-    "    }\n"
-    "    if (maxIdx >= 0) {\n"
-    "        finalColor = inColors[maxIdx];\n"
-    "    }\n"
-    "    return finalColor;\n"
-    "}\n"
-    "\n"
-    "subroutine(AccumulatedColorFunc) vec4 getBlendAccumulatedColor() {\n"
-    "    uint idx = 0;\n"
-    "    uint cnt;\n"
-    "    vec4 finalColor = vec4(0,0,0,0);\n"
-    "\n"
-    "    uint cnts[numAccumColors_<name> + (numAccumColors_<name> % 2)];\n"
-    "    uint totalCnt = 0;\n"
-    "    for (uint i = 0; i < numAccumColors_<name>; i+=2) {\n"
-    "        idx = i / 2;\n"
-    "\n"
-    "        if (idx < numAccumTextures_<name>) {\n"
-    "            cnt = getAccumulatedCnt(idx);\n"
-    "            cnts[i] = cnt & uint(0x000000FF);\n"
-    "            cnts[i+1] = (cnt & uint(0x00FF0000)) >> 16;\n"
-    "            totalCnt += cnts[i] + cnts[i+1];\n"
-    "        }\n"
-    "    }\n"
-    "\n"
-    "    float sum = float(totalCnt);\n"
-    "    for (uint i = 0; i < numAccumColors_<name>; i++) {\n"
-    "        finalColor += (float(cnts[i]) / sum) * inColors[i];\n"
-    "    }\n"
-    "    return finalColor;\n"
-    "}\n"
-    "\n"
-    "uniform uint minDensity;\n"
-    "uniform uint maxDensity;\n"
-    "uniform usampler2D densityExtents;\n"
-    "\n"
-    "uniform float minStdDev;\n"
-    "uniform float maxStdDev;\n"
-    "subroutine void GetStdDevFunc(out float, out float);\n"
-    "subroutine uniform GetStdDevFunc calcMeanStdDev;\n"
-    "\n"
-    "subroutine(GetStdDevFunc) void getEmptyMeanStdDev(out float mean, out float stddev) {\n"
-    "    mean = 0.0;\n"
-    "    stddev = 0.0;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetStdDevFunc) void getTextureMeanStdDev(out float mean, out float stddev) {\n"
-    "    float numPixels = float(texelFetch(densityExtents, ivec2(3, 0), 0).r);\n"
-    "    mean = float(texelFetch(densityExtents, ivec2(2, 0), 0).r) / numPixels;\n"
-    "    float variance = float(texelFetch(densityExtents, ivec2(4, 0), 0).r) / numPixels;\n"
-    "    stddev = sqrt(variance);\n"
-    "}\n"
-    "\n"
-    "subroutine uint GetExtentFunc(in float, in float);\n"
-    "subroutine uniform GetExtentFunc getMinDensity;\n"
-    "subroutine uniform GetExtentFunc getMaxDensity;\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getUniformMinDensity(in float mean, in float stddev) {\n"
-    "    return minDensity;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getTextureMinDensity(in float mean, in float stddev) {\n"
-    "    return texelFetch(densityExtents, ivec2(0, 0), 0).r;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getStdDevMinDensity(in float mean, in float stddev) {\n"
-    "    uint min = texelFetch(densityExtents, ivec2(0, 0), 0).r;\n"
-    "    return uint(max(floor(mean - minStdDev*stddev), float(min)));\n"
-    "}\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getUniformMaxDensity(in float mean, in float stddev) {\n"
-    "    return maxDensity;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getTextureMaxDensity(in float mean, in float stddev) {\n"
-    "    return texelFetch(densityExtents, ivec2(1, 0), 0).r;\n"
-    "}\n"
-    "\n"
-    "subroutine(GetExtentFunc) uint getStdDevMaxDensity(in float mean, in float stddev) {\n"
-    "    uint max = texelFetch(densityExtents, ivec2(1, 0), 0).r;\n"
-    "    return uint(min(ceil(mean + maxStdDev*stddev), float(max)));\n"
-    "}\n"
-    "\n"
-    "vec4 getDensityColor(double pct) {\n"
-    "    return float(pct)*inColors[0];\n"
-    "}\n"
-    "\n"
-    "subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {\n"
-    "    uint totalCnt = 0;\n"
-    "\n"
-    "    // there should only be 1 counter texture for density accumulation\n"
-    "    totalCnt = getAccumulatedCnt(0);\n"
-    "    if (totalCnt == 0) {\n"
-    "        return vec4(0,0,0,0);\n"
-    "    }\n"
-    "    float mean, stddev;\n"
-    "    calcMeanStdDev(mean, stddev);\n"
-    "    uint myMinDensity = getMinDensity(mean, stddev);\n"
-    "    uint myMaxDensity = getMaxDensity(mean, stddev);\n"
+const std::string AccumulatorScale_2ndPass_frag::source = R"glsl(
+    #version 450 core
+    
+    layout(location = 0) out vec4 color;
+    // layout(location = 1) out uint id;
+    
+    
+    #define numAccumColors_<name> <numAccumColors>
+    uniform vec4 inColors[numAccumColors_<name>];
+    
+    #define numAccumTextures_<name> <numAccumTextures>
+    layout(r32ui, binding=0) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
+    layout(r32ui, binding=1) uniform readonly uimage2DArray inTxArrayPixelCounter;
+    
+    subroutine uint GetAccumulatedCnt(uint);
+    subroutine uniform GetAccumulatedCnt getAccumulatedCnt;
+    subroutine(GetAccumulatedCnt) uint getTxAccumulatedCnt(uint idx) {
+       return imageLoad(inTxPixelCounter[idx], ivec2(gl_FragCoord.xy)).r;
+    }
+    
+    subroutine(GetAccumulatedCnt) uint getTxArrayAccumulatedCnt(uint idx) {
+       return imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, idx)).r;
+    }
+    
+    subroutine vec4 AccumulatedColorFunc();
+    subroutine uniform AccumulatedColorFunc getAccumulatedColor;
+    
+    subroutine(AccumulatedColorFunc) vec4 getMinAccumulatedColor() {
+        uint idx = 0;
+        uint cnt;
+        vec4 finalColor = vec4(0,0,0,0);
+    
+        uint cnt1, cnt2;
+        int minIdx = -1;
+        uint minCnt = 10000000;
+        for (int i = 0; i < numAccumColors_<name>; i+=2) {
+            idx = i / 2;
+    
+            if (idx < numAccumTextures_<name>) {
+                cnt = getAccumulatedCnt(idx);
+                cnt1 = cnt & uint(0x000000FF);
+                if (cnt1 > 0 && cnt1 < minCnt) {
+                    minCnt = cnt1;
+                    minIdx = i;
+                }
+                cnt2 = (cnt & uint(0x00FF0000)) >> 16;
+                if (cnt2 > 0 && cnt2 < minCnt) {
+                    minCnt = cnt2;
+                    minIdx = i + 1;
+                }
+            }
+        }
+        if (minIdx >= 0) {
+            finalColor = inColors[minIdx];
+        }
+        return finalColor;
+    }
+    
+    subroutine(AccumulatedColorFunc) vec4 getMaxAccumulatedColor() {
+        uint idx = 0;
+        uint cnt;
+        vec4 finalColor = vec4(0,0,0,0);
+    
+        uint cnt1, cnt2;
+        int maxIdx = -1;
+        uint maxCnt = 0;
+        for (int i = 0; i < numAccumColors_<name>; i+=2) {
+            idx = i / 2;
+    
+            if (idx < numAccumTextures_<name>) {
+                cnt = getAccumulatedCnt(idx);
+                cnt1 = cnt & uint(0x000000FF);
+                if (cnt1 > 0 && cnt1 > maxCnt) {
+                    maxCnt = cnt1;
+                    maxIdx = i;
+                }
+                cnt2 = (cnt & uint(0x00FF0000)) >> 16;
+                if (cnt2 > 0 && cnt2 > maxCnt) {
+                    maxCnt = cnt2;
+                    maxIdx = i + 1;
+                }
+            }
+        }
+        if (maxIdx >= 0) {
+            finalColor = inColors[maxIdx];
+        }
+        return finalColor;
+    }
+    
+    subroutine(AccumulatedColorFunc) vec4 getBlendAccumulatedColor() {
+        uint idx = 0;
+        uint cnt;
+        vec4 finalColor = vec4(0,0,0,0);
+    
+        uint cnts[numAccumColors_<name> + (numAccumColors_<name> % 2)];
+        uint totalCnt = 0;
+        for (uint i = 0; i < numAccumColors_<name>; i+=2) {
+            idx = i / 2;
+    
+            if (idx < numAccumTextures_<name>) {
+                cnt = getAccumulatedCnt(idx);
+                cnts[i] = cnt & uint(0x000000FF);
+                cnts[i+1] = (cnt & uint(0x00FF0000)) >> 16;
+                totalCnt += cnts[i] + cnts[i+1];
+            }
+        }
+    
+        float sum = float(totalCnt);
+        for (uint i = 0; i < numAccumColors_<name>; i++) {
+            finalColor += (float(cnts[i]) / sum) * inColors[i];
+        }
+        return finalColor;
+    }
+    
+    uniform uint minDensity;
+    uniform uint maxDensity;
+    uniform usampler2D densityExtents;
+    
+    uniform float minStdDev;
+    uniform float maxStdDev;
+    subroutine void GetStdDevFunc(out float, out float);
+    subroutine uniform GetStdDevFunc calcMeanStdDev;
+    
+    subroutine(GetStdDevFunc) void getEmptyMeanStdDev(out float mean, out float stddev) {
+        mean = 0.0;
+        stddev = 0.0;
+    }
+    
+    subroutine(GetStdDevFunc) void getTextureMeanStdDev(out float mean, out float stddev) {
+        float numPixels = float(texelFetch(densityExtents, ivec2(3, 0), 0).r);
+        mean = float(texelFetch(densityExtents, ivec2(2, 0), 0).r) / numPixels;
+        float variance = float(texelFetch(densityExtents, ivec2(4, 0), 0).r) / numPixels;
+        stddev = sqrt(variance);
+    }
+    
+    subroutine uint GetExtentFunc(in float, in float);
+    subroutine uniform GetExtentFunc getMinDensity;
+    subroutine uniform GetExtentFunc getMaxDensity;
+    
+    subroutine(GetExtentFunc) uint getUniformMinDensity(in float mean, in float stddev) {
+        return minDensity;
+    }
+    
+    subroutine(GetExtentFunc) uint getTextureMinDensity(in float mean, in float stddev) {
+        return texelFetch(densityExtents, ivec2(0, 0), 0).r;
+    }
+    
+    subroutine(GetExtentFunc) uint getStdDevMinDensity(in float mean, in float stddev) {
+        uint min = texelFetch(densityExtents, ivec2(0, 0), 0).r;
+        return uint(max(floor(mean - minStdDev*stddev), float(min)));
+    }
+    
+    subroutine(GetExtentFunc) uint getUniformMaxDensity(in float mean, in float stddev) {
+        return maxDensity;
+    }
+    
+    subroutine(GetExtentFunc) uint getTextureMaxDensity(in float mean, in float stddev) {
+        return texelFetch(densityExtents, ivec2(1, 0), 0).r;
+    }
+    
+    subroutine(GetExtentFunc) uint getStdDevMaxDensity(in float mean, in float stddev) {
+        uint max = texelFetch(densityExtents, ivec2(1, 0), 0).r;
+        return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
+    }
+    
+    vec4 getDensityColor(double pct) {
+        return float(pct)*inColors[0];
+    }
+    
+    subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {
+        uint totalCnt = 0;
+    
+        // there should only be 1 counter texture for density accumulation
+        totalCnt = getAccumulatedCnt(0);
+        if (totalCnt == 0) {
+            return vec4(0,0,0,0);
+        }
+        float mean, stddev;
+        calcMeanStdDev(mean, stddev);
+        uint myMinDensity = getMinDensity(mean, stddev);
+        uint myMaxDensity = getMaxDensity(mean, stddev);
     // NOTE: had to convert totalCnt and myMinDensity to floats/doubles before the first subtraction
     // to care for the case when totalCnt < myMinDensity (if we cast after the subtraction, we'd get a huge number).
     // However, there's no need to do that in the myMaxDensity-myMinDensity case as max should always be >= min.
-    "    domainType_<name>_ACCUMULATION pct = (domainType_<name>_ACCUMULATION(totalCnt) - "
-    "domainType_<name>_ACCUMULATION(myMinDensity)) / \n"
-    "domainType_<name>_ACCUMULATION(myMaxDensity - myMinDensity);\n"
-    "    return getDensityColor(pct);\n"
-    "}\n"
-    //"uniform usampler2DMS idSampler;\n"
-    "\n"
-    "void main() {\n"
-    "    color = getAccumulatedColor();\n"
-    "    // make sure output color is premultiplied\n"
-    "    color.rgb *= color.a;\n"
-    //"    id = texelFetch(idSampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "}\n";
+        domainType_<name>_ACCUMULATION pct = (domainType_<name>_ACCUMULATION(totalCnt) - 
+    domainType_<name>_ACCUMULATION(myMinDensity)) / 
+    domainType_<name>_ACCUMULATION(myMaxDensity - myMinDensity);
+        return getDensityColor(pct);
+    }
+    // uniform usampler2DMS idSampler;
+    
+    void main() {
+        color = getAccumulatedColor();
+        // make sure output color is premultiplied
+        color.rgb *= color.a;
+    //    id = texelFetch(idSampler, ivec2(gl_FragCoord.xy), 0).r;
+    }
+    
+    )glsl";
 
 }  // namespace QueryRenderer
 

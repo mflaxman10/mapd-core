@@ -304,6 +304,9 @@ int main(int argc, char** argv) {
   desc.add_options()("cluster", po::value<std::string>(&cluster_file), "Path to data leaves list JSON file");
   desc.add_options()("string-servers", po::value<std::string>(&cluster_file), "Path to string servers list JSON file");
 #endif  // MAPD_EDITION_EE
+  desc.add_options()("null-div-by-zero",
+                     po::value<bool>(&g_null_div_by_zero)->default_value(g_null_div_by_zero)->implicit_value(true),
+                     "Return null on division by zero instead of throwing an exception");
 
   po::options_description desc_adv("Advanced options");
   desc_adv.add_options()("help-advanced", "Print advanced help messages");

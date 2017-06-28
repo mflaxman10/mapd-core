@@ -18,6 +18,7 @@ PendingExecutionClosure::PendingExecutionClosure(std::shared_ptr<const RelAlgNod
       table_generations_(ra_executor_->computeTableGenerations(ra.get())) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
+    ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
     ra_executor_->getExecutor()->clearMetaInfoCache();
   }));
 }

@@ -78,7 +78,6 @@ void QueryAccumTxPool::_initialize(size_t width, size_t height, size_t numTextur
       itr++;
     }
 
-    // TODO(croot): register the new textures with the compositor
     if (itr == _inactiveAccumTxQueue.end()) {
       for (size_t j = i; j < numTextures; ++j) {
         _createTx(rsrcMgr, width, height, j, numTextures);

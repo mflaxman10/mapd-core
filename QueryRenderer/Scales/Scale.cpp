@@ -225,7 +225,7 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
     // type is DENSITY
 
     if (compTxArrayPtr) {
-      CHECK_EQ(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
+      CHECK_GE(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
       extentTx = accumPool->getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
     } else {
       CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;

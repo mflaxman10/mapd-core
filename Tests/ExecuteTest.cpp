@@ -2885,9 +2885,8 @@ int create_and_populate_tables() {
         "encoding dict, null_str text encoding dict, fixed_str text encoding dict(16), real_str text encoding none, m "
         "timestamp(0), n time(0), o "
         "date, o1 date encoding fixed(32), fx int encoding fixed(16), dd decimal(10, 2), dd_notnull decimal(10, 2) not "
-        "null, ss text encoding dict, u int, ofd int, ufd int not null, ofq bigint, ufq bigint not null, SHARD KEY "
-        "(x)) WITH "
-        "(fragment_size=2, shard_count=4);"};
+        "null, ss text encoding dict, u int, ofd int, ufd int not null, ofq bigint, ufq bigint not null) WITH "
+        "(fragment_size=2);"};
     run_ddl_statement(create_test);
     g_sqlite_comparator.query(
         "CREATE TABLE test(x int not null, y int, z smallint, t bigint, b boolean, f float, ff float, fn float, d "
@@ -2948,8 +2947,8 @@ int create_and_populate_tables() {
     run_ddl_statement(drop_old_test);
     g_sqlite_comparator.query(drop_old_test);
     const std::string create_test{
-        "CREATE TABLE test_inner(x int not null, str text encoding dict, SHARD KEY (x)) WITH (fragment_size=2, "
-        "partitions='REPLICATED', shard_count=4);"};
+        "CREATE TABLE test_inner(x int not null, str text encoding dict) WITH (fragment_size=2, "
+        "partitions='REPLICATED');"};
     run_ddl_statement(create_test);
     g_sqlite_comparator.query("CREATE TABLE test_inner(x int not null, str text encoding none);");
   } catch (...) {

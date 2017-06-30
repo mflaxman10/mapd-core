@@ -105,15 +105,26 @@ size_t get_shard_count(const Analyzer::BinOper* join_condition,
   if (executor->isOuterJoin()) {
     return 0;
   }
-  const auto catalog = executor->getCatalog();
-  const auto lhs_col = dynamic_cast<const Analyzer::ColumnVar*>(join_condition->get_left_operand());
-  const auto rhs_col = dynamic_cast<const Analyzer::ColumnVar*>(join_condition->get_right_operand());
-  if (!lhs_col || !rhs_col) {  // TODO(alex): handle dictionary encoded sides, they'll have casts
+  const Analyzer::ColumnVar* lhs_col{nullptr};
+  const Analyzer::ColumnVar* rhs_col{nullptr};
+  try {
+    const auto redirected_bin_oper =
+        std::dynamic_pointer_cast<Analyzer::BinOper>(redirect_expr(join_condition, ra_exe_unit.input_col_descs));
+    CHECK(redirected_bin_oper);
+    std::tie(lhs_col, rhs_col) = get_cols(redirected_bin_oper, *executor->getCatalog(), executor->getTemporaryTables());
+  } catch (...) {
+    return 0;
+  }
+  if (!lhs_col || !rhs_col) {
     return 0;
   }
   if (lhs_col->get_table_id() < 0 || rhs_col->get_table_id() < 0) {
     return 0;
   }
+  if (lhs_col->get_type_info() != rhs_col->get_type_info()) {
+    return 0;
+  }
+  const auto catalog = executor->getCatalog();
   const auto lhs_td = catalog->getMetadataForTable(lhs_col->get_table_id());
   CHECK(lhs_td);
   const auto rhs_td = catalog->getMetadataForTable(rhs_col->get_table_id());
@@ -282,16 +293,23 @@ int JoinHashTable::reify(const int device_count) {
 #else
   const bool has_multi_frag = query_info.fragments.size() > 1;
 #endif
-  const auto cd = get_column_descriptor_maybe(inner_col->get_column_id(), inner_col->get_table_id(), catalog);
-  if (cd && cd->isVirtualCol) {
+  const auto inner_cd = get_column_descriptor_maybe(inner_col->get_column_id(), inner_col->get_table_id(), catalog);
+  if (inner_cd && inner_cd->isVirtualCol) {
     return ERR_FAILED_TO_JOIN_ON_VIRTUAL_COLUMN;
   }
-  CHECK(!cd || !(cd->isVirtualCol));
-  const auto& ti =
-      get_column_type(inner_col->get_column_id(), inner_col->get_table_id(), cd, executor_->temporary_tables_);
+  CHECK(!inner_cd || !(inner_cd->isVirtualCol));
+  const auto& inner_ti =
+      get_column_type(inner_col->get_column_id(), inner_col->get_table_id(), inner_cd, executor_->temporary_tables_);
+  const auto outer_col = cols.second;
+  CHECK(outer_col);
+  const auto outer_cd = get_column_descriptor_maybe(outer_col->get_column_id(), outer_col->get_table_id(), catalog);
+  const auto& outer_ti =
+      get_column_type(outer_col->get_column_id(), outer_col->get_table_id(), outer_cd, executor_->temporary_tables_);
   // Since we don't have the string dictionary payloads on the GPU, we'll build
   // the join hash table on the CPU and transfer it to the GPU.
-  const auto effective_memory_level = ti.is_string() ? Data_Namespace::CPU_LEVEL : memory_level_;
+  const auto effective_memory_level = (inner_ti.is_string() && outer_ti.get_comp_param() != inner_ti.get_comp_param())
+                                          ? Data_Namespace::CPU_LEVEL
+                                          : memory_level_;
 #ifdef HAVE_CUDA
   gpu_hash_table_buff_.resize(device_count);
 #endif

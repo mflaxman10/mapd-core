@@ -65,7 +65,7 @@ void Calcite::runJNI(const int port, const std::string& data_dir, const size_t c
   const auto extension_functions_ast_file = mapd_root_abs_path() + "/QueryEngine/ExtensionFunctions.ast";
   calciteDirectObject_ = env->NewGlobalRef(env->NewObject(calciteDirect_,
                                                           constructor_,
-                                                          port,
+                                                          -1,
                                                           env->NewStringUTF(data_dir.c_str()),
                                                           env->NewStringUTF(extension_functions_ast_file.c_str())));
   CHECK(calciteDirectObject_);

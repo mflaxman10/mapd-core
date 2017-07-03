@@ -12,8 +12,6 @@ class SymbolMark : public BaseMark {
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
-
   operator std::string() const final;
 
   enum class CoordinateType { PRIMARY = 0, SECONDARY, CENTER };
@@ -92,7 +90,9 @@ class SymbolMark : public BaseMark {
   static std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> geomStrokeData;
 
   std::set<BaseRenderProperty*> _getUsedProps() final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
+                                  const rapidjson::Pointer& objPath,
+                                  const bool dataChanged);
 
   bool _doFill();
   bool _doStroke();

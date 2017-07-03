@@ -12,8 +12,6 @@ class PolyMark : public BaseMark {
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
-
   operator std::string() const final;
 
  private:
@@ -50,7 +48,9 @@ class PolyMark : public BaseMark {
   bool _doFill();
   bool _doStroke();
   std::set<BaseRenderProperty*> _getUsedProps() final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
+                                  const rapidjson::Pointer& objPath,
+                                  const bool dataChanged);
 
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
                        std::vector<BaseRenderProperty*>& props,

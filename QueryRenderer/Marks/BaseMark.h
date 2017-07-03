@@ -17,7 +17,6 @@ namespace QueryRenderer {
 
 class BaseMark {
  public:
-  BaseMark(GeomType geomType, const QueryRendererContextShPtr& ctx);
   BaseMark(GeomType geomType,
            const QueryRendererContextShPtr& ctx,
            const rapidjson::Value& obj,
@@ -46,12 +45,39 @@ class BaseMark {
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
-  virtual bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
+  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
   void update();
 
   virtual operator std::string() const = 0;
 
  protected:
+  static rapidjson::Value::ConstMemberIterator initPropFromJSONObj(
+      const QueryRendererContextShPtr& ctx,
+      const QueryDataTableShPtr& dataPtr,
+      const bool dataChanged,
+      const rapidjson::Value& propObj,
+      BaseRenderProperty* prop,
+      rapidjson::Pointer& propJsonPath,
+      const rapidjson::Pointer& propertiesJsonPath,
+      std::function<void(const std::string& propName, const rapidjson::Value&)> validateTypeFunc = nullptr,
+      std::function<void(const rapidjson::Value&)> postUpdateFunc = nullptr,
+      std::function<void(const rapidjson::Value&)> postDataUpdateFunc = nullptr,
+      std::function<void(const rapidjson::Value&)> postUpToDateFunc = nullptr,
+      std::function<void(const rapidjson::Value&)> postEmptyFunc = nullptr);
+
+  static void initIdPropertyFromJSONObj(BaseMark& mark,
+                                        RenderProperty<uint64_t>& id,
+                                        rapidjson::Pointer _idJsonPath,
+                                        const bool dataChanged,
+                                        const rapidjson::Value& propObj);
+
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateNumPropFunc(
+      BaseMark& mark);
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateColorPropFunc(
+      BaseMark& mark);
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateEnumPropFunc(
+      BaseMark& mark);
+
   GeomType _type;
 
   // all query-based shaders should have a "key"
@@ -114,8 +140,8 @@ class BaseMark {
   typedef PropMap::index<PropertyName>::type PropMap_by_Name;
 
   PerGpuDataMap _perGpuData;
-
   QueryRendererContextShPtr _ctx;
+  QueryDataTableBaseType _baseType;
 
   rapidjson::Pointer _dataPtrJsonPath;
   rapidjson::Pointer _propertiesJsonPath;
@@ -130,10 +156,7 @@ class BaseMark {
   PropMap _uniformProps;
   PropMap _decimalProps;
 
-  void _initFromJSONObj(const rapidjson::Value& obj,
-                        const rapidjson::Pointer& objPath,
-                        QueryDataTableBaseType baseType,
-                        bool mustUseDataRef);
+  bool _initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
 
@@ -145,7 +168,9 @@ class BaseMark {
  private:
   void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr, const bool force);
 
-  virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
+  virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
+                                          const rapidjson::Pointer& objPath,
+                                          const bool dataChanged) = 0;
   virtual void _updateShader() = 0;
 
   virtual void _buildFillVAO(const GpuId& gpuId,

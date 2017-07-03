@@ -12,8 +12,6 @@ class PointMark : public BaseMark {
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
-
   operator std::string() const final;
 
  private:
@@ -36,7 +34,9 @@ class PointMark : public BaseMark {
   rapidjson::Pointer _fillColorJsonPath;
 
   std::set<BaseRenderProperty*> _getUsedProps() final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
+                                  const rapidjson::Pointer& objPath,
+                                  const bool dataChanged);
   void _updateShader() final;
 
   void _buildFillVAO(const GpuId& gpuId,

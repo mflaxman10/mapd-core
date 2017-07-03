@@ -10,20 +10,134 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
 
-BaseMark::BaseMark(GeomType geomType, const QueryRendererContextShPtr& ctx)
-    : _type(geomType),
-      key(this, "key", ctx, false, false),
-      _invalidKey(std::numeric_limits<int64_t>::max()),
-      _dataPtr(nullptr),
-      _perGpuData(),
-      _ctx(ctx),
-      _isEmpty(true),
-      _shaderDirty(true),
-      _propsDirty(true),
-      _vboProps(),
-      _uboProps(),
-      _uniformProps(),
-      _decimalProps() {}
+rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
+    const QueryRendererContextShPtr& ctx,
+    const QueryDataTableShPtr& dataPtr,
+    const bool dataChanged,
+    const rapidjson::Value& propObj,
+    BaseRenderProperty* prop,
+    rapidjson::Pointer& propJsonPath,
+    const rapidjson::Pointer& propertiesJsonPath,
+    std::function<void(const std::string& propName, const rapidjson::Value&)> validateTypeFunc,
+    std::function<void(const rapidjson::Value&)> postUpdateFunc,
+    std::function<void(const rapidjson::Value&)> postDataUpdateFunc,
+    std::function<void(const rapidjson::Value&)> postUpToDateFunc,
+    std::function<void(const rapidjson::Value&)> postEmptyFunc) {
+  auto propName = prop->getName();
+  auto mitr = propObj.FindMember(propName.c_str());
+
+  if (mitr != propObj.MemberEnd()) {
+    auto prevPath = propJsonPath;
+    propJsonPath = propertiesJsonPath.Append(propName.c_str(), propName.length());
+    if (!ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
+      if (validateTypeFunc) {
+        validateTypeFunc(propName, mitr->value);
+      }
+      prop->initializeFromJSONObj(mitr->value, propJsonPath, dataPtr);
+      if (postUpdateFunc) {
+        postUpdateFunc(mitr->value);
+      }
+    } else if (dataChanged) {
+      prop->initializeFromJSONObj(mitr->value, propJsonPath, dataPtr);
+      if (postDataUpdateFunc) {
+        postDataUpdateFunc(mitr->value);
+      }
+    } else {
+      if (postUpToDateFunc) {
+        postUpToDateFunc(mitr->value);
+      }
+    }
+  } else {
+    // empty the json path
+    propJsonPath = rapidjson::Pointer();
+
+    if (postEmptyFunc) {
+      postEmptyFunc(mitr->value);
+    }
+  }
+
+  return mitr;
+}
+
+void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
+                                         RenderProperty<uint64_t>& id,
+                                         rapidjson::Pointer _idJsonPath,
+                                         const bool dataChanged,
+                                         const rapidjson::Value& propObj) {
+  if (mark._ctx->doHitTest()) {
+    auto prevPath = _idJsonPath;
+    initPropFromJSONObj(
+        mark._ctx,
+        mark._dataPtr,
+        dataChanged,
+        propObj,
+        &id,
+        _idJsonPath,
+        mark._propertiesJsonPath,
+        [&mark, &id](const std::string&, const rapidjson::Value& jsonval) {
+          RUNTIME_EX_ASSERT(
+              jsonval.IsObject(),
+              RapidJSONUtils::getJsonParseErrorStr(
+                  mark._ctx->getUserWidgetIds(),
+                  jsonval,
+                  "\"" + id.getName() + "\" is a special mark property that must be defined by a data reference."));
+        },
+        nullptr,
+        nullptr,
+        nullptr,
+        [&mark, &id, &prevPath, &dataChanged](const rapidjson::Value&) {
+          if (prevPath.GetTokenCount() || dataChanged || mark._dataPtr != id.getDataTablePtr()) {
+            if (mark._dataPtr != nullptr) {
+              id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
+            } else {
+              id.initializeValue(0);  // reaching here "should" guarantee that there's only
+                                      // 1 row of data
+            }
+          }
+        });
+  } else {
+    // clear out id path
+    _idJsonPath = rapidjson::Pointer();
+    if (id.getDataTablePtr()) {
+      id.initializeValue(0);
+    }
+  }
+}
+
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateNumPropFunc(
+    BaseMark& mark) {
+  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
+    RUNTIME_EX_ASSERT((jsonval.IsObject() || jsonval.IsNumber()),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          mark._ctx->getUserWidgetIds(),
+                          jsonval,
+                          "\"" + propName + "\" mark property must be a scale/data reference or a number."));
+  };
+}
+
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateColorPropFunc(
+    BaseMark& mark) {
+  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
+    RUNTIME_EX_ASSERT(
+        (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
+        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
+                                             jsonval,
+                                             "\"" + propName + "\" mark color property must be a scale/data "
+                                                               "reference, a string, or a color packed "
+                                                               "into a 32-bit int/uint."));
+  };
+}
+
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateEnumPropFunc(
+    BaseMark& mark) {
+  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
+    RUNTIME_EX_ASSERT(jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          mark._ctx->getUserWidgetIds(),
+                          jsonval,
+                          "\"" + propName + "\" mark enum property must be an enum value (i.e. an int or a string)."));
+  };
+}
 
 BaseMark::BaseMark(GeomType geomType,
                    const QueryRendererContextShPtr& ctx,
@@ -31,8 +145,21 @@ BaseMark::BaseMark(GeomType geomType,
                    const rapidjson::Pointer& objPath,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
-    : BaseMark(geomType, ctx) {
-  _initFromJSONObj(obj, objPath, baseType, mustUseDataRef);
+    : _type(geomType),
+      key(this, "key", ctx, false, false),
+      _invalidKey(std::numeric_limits<int64_t>::max()),
+      _dataPtr(nullptr),
+      _perGpuData(),
+      _ctx(ctx),
+      _baseType(baseType),
+      _isEmpty(true),
+      _shaderDirty(true),
+      _propsDirty(true),
+      _vboProps(),
+      _uboProps(),
+      _uniformProps(),
+      _decimalProps() {
+  _initFromJSONObj(obj, objPath, mustUseDataRef);
 }
 
 BaseMark::~BaseMark() {}
@@ -67,10 +194,8 @@ void BaseMark::clearAccumulatorScale() {
   _activeAccumulator.reset();
 }
 
-void BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
-                                const rapidjson::Pointer& objPath,
-                                QueryDataTableBaseType baseType,
-                                bool mustUseDataRef) {
+bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
+  bool rtn = false;
   RUNTIME_EX_ASSERT(
       obj.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), obj, "definition for marks must be an object."));
@@ -92,7 +217,9 @@ void BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
           RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), fromObj, "mark data reference must contain a \"data\" string property."));
 
+      auto currDataPtr = _dataPtr;
       _dataPtr = _ctx->getDataTable(mitr->value.GetString());
+      rtn = (currDataPtr != _dataPtr);
 
       RUNTIME_EX_ASSERT(
           _dataPtr,
@@ -101,16 +228,18 @@ void BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
               fromObj,
               "Data reference \"" + std::string(mitr->value.GetString()) + "\" does not exist in the vega."));
 
-      RUNTIME_EX_ASSERT(_dataPtr->getBaseType() == baseType,
+      RUNTIME_EX_ASSERT(_dataPtr->getBaseType() == _baseType,
                         RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
                                                              fromObj,
                                                              "mark data table reference is the wrong type. It is a " +
                                                                  to_string(_dataPtr->getBaseType()) + " table but a " +
-                                                                 to_string(baseType) + " table is required."));
+                                                                 to_string(_baseType) + " table is required."));
     }
 
     _dataPtrJsonPath = objPath.Append(fromProp.c_str(), fromProp.length());
   } else {
+    rtn = (_dataPtr != nullptr);
+
     // TODO(croot): what about references???
     _dataPtr = nullptr;
     RUNTIME_EX_ASSERT(!mustUseDataRef,
@@ -119,6 +248,7 @@ void BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
                           obj,
                           "A data reference (i.e. \"" + fromProp + "\") is not defined for mark. It is required."));
   }
+  return rtn;
 }
 
 void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool force) {
@@ -152,8 +282,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
-                                                     << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS)
+            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
           auto keyName = key.getName();
@@ -201,8 +331,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
-                                                     << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS)
+            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
         ++vboCnt;
 
         if (_vboProps.insert(prop).second) {
@@ -262,6 +392,41 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
       }
     }
   }
+
+  if (!keyAdded) {
+    key.initializeValue(0);
+    if (_vboProps.erase(&key)) {
+      setShaderDirty();
+    }
+  }
+}
+
+bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {
+  bool rtn = false;
+  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
+    const auto dataChanged = BaseMark::_initFromJSONObj(obj, objPath, false);
+    _initPropertiesFromJSONObj(obj, objPath, dataChanged);
+    _initGpuResources(_ctx.get(), false);
+    rtn = true;
+  } else if (_jsonPath != objPath) {
+    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we need to update
+    // the paths for this and all sub-objects that manage paths.
+    // NOTE: We should never get in here since marks
+    // are stored as an array but if we ever change the storage container
+    // in the future (i.e. an unordered_map or the like), we'd reach this
+    THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" + RapidJSONUtils::getPointerPath(objPath) +
+                     "\" is up-to-date, but the path in the JSON has changed from " +
+                     RapidJSONUtils::getPointerPath(_jsonPath) + " to " + RapidJSONUtils::getPointerPath(objPath) +
+                     ", so the path caches need updating. This "
+                     "has yet to be implemented.");
+  }
+
+  // TODO(croot): if the obj hasn't changed, but the path has, we need
+  // to trickle that path change to all subobjects who cache their
+  // json data. How should we handle this?
+  _jsonPath = objPath;
+
+  return rtn;
 }
 
 void BaseMark::update() {

@@ -16,8 +16,9 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLIndexBufferShPtr;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using rapidjson::Value;
 
-PolyMark::PolyMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
+PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::POLYS, ctx, obj, objPath, QueryDataTableBaseType::POLY, true),
       x(this, "x", ctx),
       y(this, "y", ctx),
@@ -47,7 +48,7 @@ PolyMark::PolyMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPat
   }
   // TODO(croot): add z to props when doDepthTest() is true
 
-  _initPropertiesFromJSONObj(obj, objPath);
+  _initPropertiesFromJSONObj(obj, objPath, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -64,230 +65,86 @@ std::set<BaseRenderProperty*> PolyMark::_getUsedProps() {
   return rtn;
 }
 
-void PolyMark::_initPropertiesFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {
+void PolyMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Pointer& objPath, const bool dataChanged) {
   // TODO(croot): move "properties" to a const somewhere
   std::string propertiesProp = "properties";
 
-  rapidjson::Value::ConstMemberIterator mitr;
+  Value::ConstMemberIterator mitr;
 
   RUNTIME_EX_ASSERT(
       (mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
       RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getUserWidgetIds(), obj, "poly mark objects must have a \"" + propertiesProp + "\" property."));
 
-  const rapidjson::Value& propObj = mitr->value;
+  const Value& propObj = mitr->value;
 
-  if (!_ctx->isJSONCacheUpToDate(_propertiesJsonPath, propObj)) {
-    _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-
+  auto prevPath = _propertiesJsonPath;
+  _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
+  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged) {
     RUNTIME_EX_ASSERT(
         propObj.IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(), propObj, "The \"properties\" property of marks must be a json object."));
 
-    // TODO(croot): move "x" to a const somewhere
-    std::string xProp = "x";
-    RUNTIME_EX_ASSERT(
-        (mitr = propObj.FindMember(xProp.c_str())) != propObj.MemberEnd(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), propObj, "\"" + xProp + "\" mark property must exist for poly marks."));
+    const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
+    const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
+    const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
+    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
+                                        _ctx,
+                                        _dataPtr,
+                                        dataChanged,
+                                        std::placeholders::_1,
+                                        std::placeholders::_2,
+                                        std::placeholders::_3,
+                                        _propertiesJsonPath,
+                                        std::placeholders::_4,
+                                        std::placeholders::_5,
+                                        std::placeholders::_6,
+                                        std::placeholders::_7,
+                                        std::placeholders::_8);
 
-    if (!_ctx->isJSONCacheUpToDate(_xJsonPath, mitr->value)) {
-      _xJsonPath = _propertiesJsonPath.Append(xProp.c_str(), xProp.length());
-      RUNTIME_EX_ASSERT(
-          mitr->value.IsObject(),
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                               mitr->value,
-                                               "\"" + xProp + "\" property for polys must be a scale/data reference."));
-      x.initializeFromJSONObj(mitr->value, _xJsonPath, _dataPtr);
-    } else {
-      _xJsonPath = _propertiesJsonPath.Append(xProp.c_str(), xProp.length());
-    }
+    initPropFunc(
+        propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+              _ctx->getUserWidgetIds(), propObj, "\"" + x.getName() + "\" mark property must exist for poly marks."));
+        });
 
-    // TODO(croot): move "y" to a const somewhere
-    std::string yProp = "y";
-    RUNTIME_EX_ASSERT(
-        (mitr = propObj.FindMember(yProp.c_str())) != propObj.MemberEnd(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), propObj, "\"" + yProp + "\" mark property must exist for poly marks."));
+    initPropFunc(
+        propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+              _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for poly marks."));
+        });
 
-    if (!_ctx->isJSONCacheUpToDate(_yJsonPath, mitr->value)) {
-      _yJsonPath = _propertiesJsonPath.Append(yProp.c_str(), yProp.length());
-      RUNTIME_EX_ASSERT(
-          mitr->value.IsObject(),
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                               mitr->value,
-                                               "\"" + yProp + "\" property for polys must be a scale/data reference."));
-      y.initializeFromJSONObj(mitr->value, _yJsonPath, _dataPtr);
-    } else {
-      _yJsonPath = _propertiesJsonPath.Append(yProp.c_str(), yProp.length());
-    }
+    // TODO(croot): support "z"
 
-    // TODO(croot): move "z" to a const somewhere
-    // std::string zProp = "z";
-    // if ((mitr = propObj.FindMember(zProp.c_str())) != propObj.MemberEnd()) {
-    //   if (!_ctx->isJSONCacheUpToDate(_zJsonPath, mitr->value)) {
-    //     _zJsonPath = _propertiesJsonPath.Append(zProp.c_str(), zProp.length());
-    //     RUNTIME_EX_ASSERT(mitr->value.IsObject(),
-    //                       RapidJSONUtils::getJsonParseErrorStr(
-    //                           _ctx->getUserWidgetIds(),
-    //                           mitr->value,
-    //                           "\"" + zProp + "\" property for polys must be a scale/data reference."));
-    //     z.initializeFromJSONObj(mitr->value, _zJsonPath, _dataPtr);
-    //   } else {
-    //     _zJsonPath = _propertiesJsonPath.Append(zProp.c_str(), zProp.length());
-    //   }
+    initPropFunc(
+        propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+        });
 
-    //   usedProps.push_back(&z);
-    // } else {
-    //   // empty the json path for z
-    //   _zJsonPath = rapidjson::Pointer();
-    // }
+    initPropFunc(
+        propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          strokeWidth.initializeValue(0);
+        });
 
-    // TODO(croot): move "fillColor" to a const somewhere
-    std::string fillColorProp = "fillColor";
-    RUNTIME_EX_ASSERT(
-        (mitr = propObj.FindMember(fillColorProp.c_str())) != propObj.MemberEnd(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), propObj, "\"" + fillColorProp + "\" mark property must exist for poly marks."));
-
-    if (!_ctx->isJSONCacheUpToDate(_fillColorJsonPath, mitr->value)) {
-      _fillColorJsonPath = _propertiesJsonPath.Append(fillColorProp.c_str(), fillColorProp.length());
-      RUNTIME_EX_ASSERT(
-          (mitr->value.IsObject() || mitr->value.IsString() || mitr->value.IsInt() || mitr->value.IsUint()),
-          RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
-              mitr->value,
-              "\"" + fillColorProp +
-                  "\" mark property must be a scale/data reference, a string, or packed into a 32-bit int/uint."));
-      fillColor.initializeFromJSONObj(mitr->value, _fillColorJsonPath, _dataPtr);
-    } else {
-      _fillColorJsonPath = _propertiesJsonPath.Append(fillColorProp.c_str(), fillColorProp.length());
-    }
-
-    // TODO(croot): move "strokeWidth" to a const somewhere
-    std::string strokeWidthProp = "strokeWidth";
-    if ((mitr = propObj.FindMember(strokeWidthProp.c_str())) != propObj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_strokeWidthJsonPath, mitr->value)) {
-        _strokeWidthJsonPath = _propertiesJsonPath.Append(strokeWidthProp.c_str(), strokeWidthProp.length());
-        RUNTIME_EX_ASSERT(mitr->value.IsObject() || mitr->value.IsNumber(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
-                              mitr->value,
-                              "\"" + strokeWidthProp + "\" mark property must be a scale/data reference or a number."));
-        strokeWidth.initializeFromJSONObj(mitr->value, _strokeWidthJsonPath, _dataPtr);
-      } else {
-        _strokeWidthJsonPath = _propertiesJsonPath.Append(strokeWidthProp.c_str(), strokeWidthProp.length());
-      }
-    } else {
-      // set default strokeWidth to white
-      // TODO(croot): expose strokeWidth default as a static somewhere
-      strokeWidth.initializeValue(0);
-      _strokeWidthJsonPath = rapidjson::Pointer();
-    }
-
-    // TODO(croot): move "lineJoin" to a const somewhere
-    std::string lineJoinProp = "lineJoin";
-    if ((mitr = propObj.FindMember(lineJoinProp.c_str())) != propObj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_lineJoinJsonPath, mitr->value)) {
-        _lineJoinJsonPath = _propertiesJsonPath.Append(lineJoinProp.c_str(), lineJoinProp.length());
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsInt() || mitr->value.IsUint64() || mitr->value.IsString(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
-                mitr->value,
-                "\"" + lineJoinProp + "\" mark property must be an enum value (i.e. an int or a string)."));
-
-        lineJoin.initializeFromJSONObj(mitr->value, _lineJoinJsonPath, _dataPtr);
-      } else {
-        _lineJoinJsonPath = _propertiesJsonPath.Append(lineJoinProp.c_str(), lineJoinProp.length());
-      }
-    } else {
-      // set default lineJoin to white
-      // TODO(croot): expose lineJoin default as a static somewhere
+    initPropFunc(propObj, &lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
       lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
-      _lineJoinJsonPath = rapidjson::Pointer();
-    }
+    });
 
-    // TODO(croot): move "miterLimit" to a const somewhere
-    std::string miterLimitProp = "miterLimit";
-    if ((mitr = propObj.FindMember(miterLimitProp.c_str())) != propObj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_miterLimitJsonPath, mitr->value)) {
-        _miterLimitJsonPath = _propertiesJsonPath.Append(miterLimitProp.c_str(), miterLimitProp.length());
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsNumber(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), mitr->value, "\"" + miterLimitProp + "\" mark property must be a number."));
+    initPropFunc(
+        propObj, &miterLimit, _miterLimitJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          // set default miterLimit to 10.0
+          miterLimit.initializeValue(10.0);
+        });
 
-        miterLimit.initializeFromJSONObj(mitr->value, _miterLimitJsonPath, _dataPtr);
-      } else {
-        _miterLimitJsonPath = _propertiesJsonPath.Append(miterLimitProp.c_str(), miterLimitProp.length());
-      }
-    } else {
-      // set default miterLimit to 10.0
-      // TODO(croot): expose miterLimit default as a static somewhere
-      miterLimit.initializeValue(10.0);
-      _miterLimitJsonPath = rapidjson::Pointer();
-    }
+    initPropFunc(
+        propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+        });
 
-    // TODO(croot): move "strokeColor" to a const somewhere
-    std::string strokeColorProp = "strokeColor";
-    if ((mitr = propObj.FindMember(strokeColorProp.c_str())) != propObj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_strokeColorJsonPath, mitr->value)) {
-        _strokeColorJsonPath = _propertiesJsonPath.Append(strokeColorProp.c_str(), strokeColorProp.length());
-        RUNTIME_EX_ASSERT(
-            (mitr->value.IsObject() || mitr->value.IsString() || mitr->value.IsInt() || mitr->value.IsUint()),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
-                mitr->value,
-                "\"" + strokeColorProp +
-                    "\" mark property must be a scale/data reference, a string, or packed into a 32-bit int/uint."));
-        strokeColor.initializeFromJSONObj(mitr->value, _strokeColorJsonPath, _dataPtr);
-      } else {
-        _strokeColorJsonPath = _propertiesJsonPath.Append(strokeColorProp.c_str(), strokeColorProp.length());
-      }
-    } else {
-      // set default strokeColor to white
-      // TODO(croot): expose strokeColor default as a static somewhere
-      strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-      _strokeColorJsonPath = rapidjson::Pointer();
-    }
-
-    if (_ctx->doHitTest()) {
-      // TODO(croot): move "id" to a const somewhere
-      std::string idProp = "id";
-
-      if ((mitr = propObj.FindMember(idProp.c_str())) != propObj.MemberEnd()) {
-        if (!_ctx->isJSONCacheUpToDate(_idJsonPath, mitr->value)) {
-          _idJsonPath = _propertiesJsonPath.Append(idProp.c_str(), idProp.length());
-          RUNTIME_EX_ASSERT(mitr->value.IsObject(),
-                            RapidJSONUtils::getJsonParseErrorStr(
-                                _ctx->getUserWidgetIds(),
-                                mitr->value,
-                                "\"id\" is a special mark property that must be defined by a data reference."));
-          id.initializeFromJSONObj(mitr->value, _idJsonPath, _dataPtr);
-        } else {
-          // update the json path, if it's been changed
-          _idJsonPath = _propertiesJsonPath.Append(idProp.c_str(), idProp.length());
-        }
-      } else {
-        // clear out the json path
-        _idJsonPath = rapidjson::Pointer();
-        if (_dataPtr != nullptr) {
-          id.initializeFromData(DataTable::defaultIdColumnName, _dataPtr);
-        } else {
-          id.initializeValue(0);  // reaching here "should" guarantee that there's only
-                                  // 1 row of data
-        }
-      }
-    } else {
-      // clear out id path
-      _idJsonPath = rapidjson::Pointer();
-    }
+    BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
     _updateProps(_getUsedProps());
-  } else {
-    _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
   }
 }
 
@@ -844,34 +701,6 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   }
 
   return true;
-}
-
-bool PolyMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {
-  bool rtn = false;
-  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
-    BaseMark::_initFromJSONObj(obj, objPath, QueryDataTableBaseType::POLY, false);
-    _initPropertiesFromJSONObj(obj, objPath);
-    _initGpuResources(_ctx.get(), false);
-    rtn = true;
-  } else if (_jsonPath != objPath) {
-    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we need to update
-    // the paths for this and all sub-objects that manage paths.
-    // NOTE: We should never get in here since marks
-    // are stored as an array but if we ever change the storage container
-    // in the future (i.e. an unordered_map or the like), we'd reach this
-    THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" + RapidJSONUtils::getPointerPath(objPath) +
-                     "\" is up-to-date, but the path in the JSON has changed from " +
-                     RapidJSONUtils::getPointerPath(_jsonPath) + " to " + RapidJSONUtils::getPointerPath(objPath) +
-                     ", so the path caches need updating. This "
-                     "has yet to be implemented.");
-  }
-
-  // TODO(croot): if the obj hasn't changed, but the path has, we need
-  // to trickle that path change to all subobjects who cache their
-  // json data. How should we handle this?
-  _jsonPath = objPath;
-
-  return rtn;
 }
 
 PolyMark::operator std::string() const {

@@ -73,6 +73,8 @@ class ColorUnion {
 
   float opacity() const;
 
+  bool operator==(const ColorUnion& other) const;
+  bool operator!=(const ColorUnion& other) const { return !operator==(other); }
   operator std::string() const;
 
   ColorType getType() const { return _tag; }

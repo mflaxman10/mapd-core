@@ -18,12 +18,13 @@ enum class ScaleInterpType {
 };
 
 enum class AccumulatorType : uint8_t {
-  MIN = 0x1,
-  MAX = 0x2,
-  BLEND = 0x4,
-  DENSITY = 0x8,
+  MIN = 0x01,
+  MAX = 0x02,
+  BLEND = 0x04,
+  PCT = 0x08,
+  DENSITY = 0x10,
   UNDEFINED = DENSITY + 1,
-  ALL = 0xF
+  ALL = 0xFF
 };
 
 class BaseScaleDomainRangeData;

@@ -60,6 +60,9 @@ struct QueryDataLayout {
 
   uint64_t getDecimalExp(const std::string& attr) const;
 
+  bool isKnownAlias(const std::string& alias) const;
+  std::pair<std::string, std::string> getTableAndColumnFromAlias(const std::string& alias) const;
+
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
 

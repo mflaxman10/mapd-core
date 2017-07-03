@@ -17,9 +17,41 @@
 
 namespace QueryRenderer {
 
-template <class T>
-struct is_std_string
-    : std::integral_constant<bool, std::is_same<std::string, typename std::remove_cv<T>::type>::value> {};
+template <typename T>
+T convertType(const QueryDataType type, const boost::any& value) {
+  switch (type) {
+    case QueryDataType::UINT: {
+      unsigned int val = boost::any_cast<unsigned int>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::INT: {
+      int val = boost::any_cast<int>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::FLOAT: {
+      float val = boost::any_cast<float>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::DOUBLE: {
+      double val = boost::any_cast<double>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::UINT64: {
+      uint64_t val = boost::any_cast<uint64_t>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::INT64: {
+      int64_t val = boost::any_cast<int64_t>(value);
+      return static_cast<T>(val);
+    }
+    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+      int val = boost::any_cast<unsigned int>(value);
+      return static_cast<T>(val);
+    }
+    default:
+      THROW_RUNTIME_EX("Converting " + to_string(type) + " to " + typeid(T).name() + " is currently unsupported.");
+  }
+}
 
 class AnyDataType {
  private:
@@ -31,12 +63,17 @@ class AnyDataType {
   AnyDataType(const QueryDataType type, const boost::any& val) : _type(type), _val(val) {}
   ~AnyDataType() {}
 
-  void set(const QueryDataType type, const boost::any& val) {
-    _type = type;
-    _val = val;
+  void set(const QueryDataType type, const boost::any& val);
+  QueryDataType getType() const { return _type; }
+
+  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  void convertToType() {
+    // TODO(croot): check that when _val is converted that it is lossless?
+    _val = convertType<T>(_type, _val);
+    _type = TypeToQueryDataTypeSelector<T>::getQueryDataType();
   }
 
-  QueryDataType getType() const { return _type; }
+  void convertToType(const QueryDataType newType);
 
   template <typename T>
   T getVal() const {
@@ -99,77 +136,12 @@ class AnyDataType {
     return const_cast<T&>(static_cast<const AnyDataType&>(*this).getColorRef<T>());
   }
 
-  std::string getStringVal() const {
-    // TODO(croot): support converting any type to a string
-    RUNTIME_EX_ASSERT(
-        _type == QueryDataType::STRING,
-        "Cannot extract a string from the AnyDataType object. It is marked as a " + to_string(_type) + ".");
-    if (_val.empty()) {
-      return "";
-    }
+  std::string getStringVal() const;
 
-    try {
-      return boost::any_cast<std::string>(_val);
-    } catch (boost::bad_any_cast& err) {
-      THROW_RUNTIME_EX(
-          "Cannot get a string value of the AnyDataType. Its internals have gotten out of sync. It's labeled as a " +
-          to_string(_type) + " but its value is not.");
-    }
-  }
+  bool operator==(const AnyDataType& other) const;
+  bool operator!=(const AnyDataType& other) const { return !operator==(other); }
 
-  operator std::string() const {
-    std::string rtn = "type: " + to_string(_type) + " val: ";
-    if (_val.empty()) {
-      rtn += "empty";
-    }
-
-    try {
-      switch (_type) {
-        case QueryDataType::INT:
-          rtn += std::to_string(boost::any_cast<int>(_val));
-          return rtn;
-        case QueryDataType::UINT:
-          rtn += std::to_string(boost::any_cast<unsigned int>(_val));
-          return rtn;
-        case QueryDataType::FLOAT:
-          rtn += std::to_string(boost::any_cast<float>(_val));
-          return rtn;
-        case QueryDataType::INT64:
-          rtn += std::to_string(boost::any_cast<int64_t>(_val));
-          return rtn;
-        case QueryDataType::UINT64:
-          rtn += std::to_string(boost::any_cast<uint64_t>(_val));
-          return rtn;
-        case QueryDataType::DOUBLE:
-          rtn += std::to_string(boost::any_cast<double>(_val));
-          return rtn;
-        case QueryDataType::COLOR:
-          rtn += std::string(boost::any_cast<::Rendering::Colors::ColorUnion>(_val));
-          return rtn;
-        case QueryDataType::STRING:
-          rtn += std::string(boost::any_cast<std::string>(_val));
-          return rtn;
-        case QueryDataType::BOOL:
-          rtn += std::to_string(boost::any_cast<bool>(_val));
-          return rtn;
-        case QueryDataType::LINE_JOIN_ENUM:
-          rtn += to_string(static_cast<LineJoinType>(boost::any_cast<int>(_val)));
-          return rtn;
-        case QueryDataType::SYMBOL_SHAPE_ENUM:
-          rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
-          return rtn;
-        case QueryDataType::POLYGON_DOUBLE:
-          break;
-      }
-    } catch (boost::bad_any_cast& err) {
-      THROW_RUNTIME_EX(
-          "Cannot convert AnyDataType to a string. Its internals have gotten out of sync. It's labeled as a " +
-          to_string(_type) + " but its value is not.");
-    }
-
-    THROW_RUNTIME_EX("Conversion of AnyDataType type " + to_string(_type) + " to a string is not yet supported");
-    return rtn;
-  }
+  operator std::string() const;
 };
 
 struct RapidJSONUtils {

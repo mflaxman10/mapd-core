@@ -28,7 +28,7 @@ elseif(_MAPDGL_EGL)
   list(APPEND QUERY_RENDERER_SOURCES Rendering/egl/EglQueryRenderCompositorImpl.cpp)
 endif()
 
-list(APPEND QUERY_RENDERER_SOURCES Scales/Scale.cpp Scales/ScaleDomainRangeData.cpp Scales/ScaleRef.cpp Scales/Types.cpp Scales/Utils.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Scales/Scale.cpp Scales/ScaleDomainRangeData.cpp Scales/ScaleRef.cpp Scales/Types.cpp Scales/Utils.cpp Scales/shaders/accumulatorScalePct_1stPass_vert.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Utils/RapidJSONUtils.cpp Utils/Utils.cpp Utils/ShaderUtils.cpp)
 

@@ -72,6 +72,9 @@ class BaseScaleRef {
   QueryRendererContextShPtr _ctx;
   ScaleShPtr _scalePtr;
 
+  std::unique_ptr<AnyDataType> _pctCatValPtr;
+  std::unique_ptr<AnyDataType> _pctMarginValPtr;
+
  private:
   BaseRenderProperty* _rndrPropPtr;
 };
@@ -83,8 +86,11 @@ struct ConvertDomainRangeData {
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(
-        ctx, srcData->getName(), getDataTypeForType<T>(), srcVec.size(), srcData->useString()));
+    destData.reset(new ScaleDomainRangeData<T>(ctx,
+                                               srcData->getName(),
+                                               TypeToQueryDataTypeSelector<T>::getQueryDataType(),
+                                               srcVec.size(),
+                                               srcData->useString()));
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       destVec[i] = static_cast<T>(srcVec[i]);
@@ -143,15 +149,15 @@ class ScaleRef : public BaseScaleRef {
   ScaleRef(const QueryRendererContextShPtr& ctx,
            const ScaleShPtr& scalePtr,
            BaseRenderProperty* rndrProp,
-           const QueryDataType domainDataType = getDataTypeForType<DomainType>(),
-           const QueryDataType rangeDataType = getDataTypeForType<RangeType>())
+           const QueryDataType domainDataType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType(),
+           const QueryDataType rangeDataType = TypeToQueryDataTypeSelector<RangeType>::getQueryDataType())
       : BaseScaleRef(ctx, scalePtr, rndrProp),
         _coercedDomainData(nullptr),
         _coercedRangeData(nullptr),
         _coercedDomainDataType(domainDataType),
         _coercedRangeDataType(rangeDataType),
         _sorted(false) {
-    _updateDomainRange(true, true);
+    _updateDomainRange(true, true, true);
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
@@ -194,11 +200,16 @@ class ScaleRef : public BaseScaleRef {
   std::string getGLSLCode(const std::string& extraSuffix = "") {
     _verifyScalePointer();
 
-    bool coerceDomain = (_coercedDomainData != nullptr);
-    bool coerceRange = (_coercedRangeData != nullptr);
+    const bool coerceDomain = (_coercedDomainData != nullptr);
+    const bool coerceRange = (_coercedRangeData != nullptr);
+    const bool overridePctAccum = (_scalePtr->getAccumulatorType() == AccumulatorType::PCT && _pctCatValPtr);
 
     // force to ignore the domain of the original scale
-    std::string shaderCode = _scalePtr->getGLSLCode(extraSuffix, coerceDomain, coerceRange);
+    std::string shaderCode = _scalePtr->getGLSLCode(extraSuffix, coerceDomain, coerceRange, overridePctAccum);
+
+    if (overridePctAccum) {
+      BaseScale::updatePctAccumulatorShaderSrc(shaderCode, _scalePtr.get(), _pctCatValPtr, _pctMarginValPtr);
+    }
 
     if (coerceDomain) {
       boost::replace_first(shaderCode, "<domainType>", _coercedDomainData->getTypeGL()->glslType());
@@ -219,7 +230,8 @@ class ScaleRef : public BaseScaleRef {
       _scalePtr = scalePtr;
     }
 
-    _updateDomainRange(_scalePtr->hasDomainDataChanged(), _scalePtr->hasRangeDataChanged());
+    _updateDomainRange(
+        _scalePtr->hasDomainDataChanged(), _scalePtr->hasRangeDataChanged(), _scalePtr->hasPctAccumChanged());
 
     // if we get to this point, that means the scale is going to be used by a mark.
     // So we'll initialize any gpu resources the scale may use now.
@@ -232,7 +244,8 @@ class ScaleRef : public BaseScaleRef {
     _verifyScalePointer();
 
     auto accumType = _scalePtr->getAccumulatorType();
-    bool coerceDomain = (accumType != AccumulatorType::DENSITY && _coercedDomainData != nullptr);
+    bool coerceDomain =
+        (accumType != AccumulatorType::DENSITY && accumType != AccumulatorType::PCT && _coercedDomainData != nullptr);
     bool coerceRange = (accumType == AccumulatorType::UNDEFINED && _coercedRangeData != nullptr);
 
     if (coerceDomain) {
@@ -248,6 +261,13 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
+    bool ignoreAccum = false;
+    if (accumType == AccumulatorType::PCT && _pctCatValPtr) {
+      BaseScale::bindPctAccumulatorUniforms(
+          activeShader, _scalePtr.get(), extraSuffix, _pctCatValPtr, _pctMarginValPtr);
+      ignoreAccum = true;
+    }
+
     if (coerceRange) {
       activeShader->setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
                                         _coercedRangeData->getVectorDataRef());
@@ -261,7 +281,7 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
-    _scalePtr->bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, coerceDomain, coerceRange);
+    _scalePtr->bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, coerceDomain, coerceRange, ignoreAccum);
   }
 
   BaseScaleDomainRangeData* getDomainData() final {
@@ -295,7 +315,10 @@ class ScaleRef : public BaseScaleRef {
 
   bool _sorted;
 
-  void _updateDomainRange(bool updateDomain, bool updateRange, bool force = false) {
+  void _updateDomainRange(const bool updateDomain,
+                          const bool updateRange,
+                          const bool updateAccum = false,
+                          const bool force = false) {
     CHECK(_scalePtr != nullptr);
 
     ScaleDomainRangeData<unsigned int>* uintDomain;
@@ -315,9 +338,10 @@ class ScaleRef : public BaseScaleRef {
     // reset the sort flag
     _sorted = false;
 
-    if (updateDomain) {
+    const bool isQuantScale = isQuantitativeScale(_scalePtr->getType());
+    const bool isPctAccum = _scalePtr->getAccumulatorType() == AccumulatorType::PCT;
+    if (updateDomain && !isPctAccum) {
       BaseScaleDomainRangeData* domainDataPtr = _scalePtr->getDomainData(true);
-      bool isQuantScale = isQuantitativeScale(_scalePtr->getType());
       const auto& theirDomainType = domainDataPtr->getTypeInfo();
       const auto& ourDomainType = typeid(DomainType);
       if (force || (!isQuantScale && theirDomainType != ourDomainType) ||
@@ -345,6 +369,42 @@ class ScaleRef : public BaseScaleRef {
       }
 
       updatedDomain = true;
+    }
+
+    if (updateAccum && isPctAccum) {
+      const auto& theirPctCat = _scalePtr->getPctAccumCategoryVal();
+      CHECK(theirPctCat);
+      const auto theirPctType = theirPctCat->getType();
+      const auto ourPctType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
+
+      if (force || (!isQuantScale && theirPctType != ourPctType) ||
+          (isQuantScale && !areTypesCompatible(theirPctType, ourPctType))) {
+        if (!_pctCatValPtr) {
+          _pctCatValPtr.reset(new AnyDataType());
+        }
+
+        (*_pctCatValPtr) = (*theirPctCat);
+        if (theirPctType == QueryDataType::STRING) {
+          _doStringToDataConversion(nullptr, _pctCatValPtr.get());
+        } else {
+          _pctCatValPtr->convertToType(ourPctType);
+        }
+
+        const auto& theirPctMargin = _scalePtr->getPctAccumMargin();
+        if (theirPctMargin) {
+          if (!_pctMarginValPtr) {
+            _pctMarginValPtr.reset(new AnyDataType());
+          }
+
+          (*_pctMarginValPtr) = (*theirPctMargin);
+          _pctMarginValPtr->convertToType(ourPctType);
+        } else {
+          _pctMarginValPtr.reset();
+        }
+      }
+    } else if (!isPctAccum) {
+      _pctCatValPtr.reset();
+      _pctMarginValPtr.reset();
     }
 
     // make sure to un-sort the range if it was previously sorted
@@ -396,7 +456,9 @@ class ScaleRef : public BaseScaleRef {
     }
   }
 
-  void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData) {
+  void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData = nullptr,
+                                 AnyDataType* pctAccumData = nullptr) {
+    CHECK(domainData || pctAccumData);
     const Executor* const executor = _ctx->getExecutor();
 
     RUNTIME_EX_ASSERT(executor != nullptr,
@@ -434,10 +496,6 @@ class ScaleRef : public BaseScaleRef {
         std::string(*this) + ": The render property \"" + _getRndrPropName() +
             "\" is missing a column name to reference in the data. Cannot numerically convert a string column.");
 
-    auto& vec = domainData->getVectorDataRef();
-    _coercedDomainData.reset(new ScaleDomainRangeData<DomainType>(
-        _ctx, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
-
     QueryDataLayoutShPtr queryDataLayoutPtr = sqlDataTable->getVboQueryDataLayout();
     // TODO(croot): check whether the colName exists in the layout
     if (!queryDataLayoutPtr || !queryDataLayoutPtr->hasAttribute(colName)) {
@@ -455,12 +513,26 @@ class ScaleRef : public BaseScaleRef {
                             " does not have a layout that contains the attribute \"" + colName + "\"");
     }
 
-    std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-    // get data from the executor
-    auto stringIds = executor->getStringIds(colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows());
-    CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
-    for (size_t i = 0; i < stringIds.size(); ++i) {
-      coercedVec[i] = static_cast<DomainType>(stringIds[i]);
+    if (domainData) {
+      auto& vec = domainData->getVectorDataRef();
+      _coercedDomainData.reset(new ScaleDomainRangeData<DomainType>(
+          _ctx, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
+
+      // get data from the executor
+      std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
+      auto stringIds = executor->getStringIds(colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows());
+      CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
+      for (size_t i = 0; i < stringIds.size(); ++i) {
+        coercedVec[i] = static_cast<DomainType>(stringIds[i]);
+      }
+    }
+
+    if (pctAccumData) {
+      CHECK(pctAccumData->getType() == QueryDataType::STRING);
+      const auto newType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
+      auto stringIds = executor->getStringIds(
+          colName, {pctAccumData->getStringVal()}, queryDataLayoutPtr.get(), sqlDataTable->getResultRows());
+      pctAccumData->set(newType, static_cast<DomainType>(stringIds[0]));
     }
   }
 
@@ -471,7 +543,7 @@ class ScaleRef : public BaseScaleRef {
     bool hasRange = (rangeUpdated && _coercedRangeData != nullptr);
 
     // force a copy of both the domain and range to sort
-    _updateDomainRange(!hasDomain, !hasRange, true);
+    _updateDomainRange(!hasDomain, !hasRange, false, true);
 
     // TODO(croot): somehow do a sort in place? Not sure how to do this without
     // creating an iterator class on the ScaleRef objects (which might be nice

@@ -14,8 +14,6 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
 
-#include <Shared/measure.h>
-
 namespace QueryRenderer {
 
 ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj) {
@@ -65,14 +63,117 @@ const size_t BaseScale::maxAccumTextures = 30;
 size_t BaseScale::convertNumAccumValsToNumAccumTextures(size_t numAccumVals, AccumulatorType accumType) {
   if (accumType == AccumulatorType::DENSITY) {
     return 1;
+  } else if (accumType == AccumulatorType::PCT) {
+    return 2;
   }
   return (numAccumVals + 1) / 2;
 }
 
 size_t BaseScale::convertNumAccumTexturesToNumAccumVals(size_t numAccumTxts, AccumulatorType accumType) {
-  RUNTIME_EX_ASSERT(accumType != AccumulatorType::DENSITY,
-                    "Cannot determine the number of accumulator values from a density accumulator type.");
+  RUNTIME_EX_ASSERT(accumType != AccumulatorType::DENSITY && accumType != AccumulatorType::PCT,
+                    "Cannot determine the number of accumulator values from a density/pct accumulator type.");
   return numAccumTxts * 2;
+}
+
+::Rendering::GL::TypeGLShPtr BaseScale::getPctAccumulatorTypeGL(BaseScale* scalePtr,
+                                                                const std::unique_ptr<AnyDataType>& pctCatValPtr) {
+  CHECK(scalePtr);
+  if (pctCatValPtr) {
+    auto rootGpuCache = scalePtr->_ctx->getRootGpuCache();
+    CHECK(rootGpuCache);
+    switch (pctCatValPtr->getType()) {
+      case QueryDataType::UINT:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::UINT>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      case QueryDataType::INT:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::INT>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      case QueryDataType::FLOAT:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::FLOAT>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      case QueryDataType::DOUBLE:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      case QueryDataType::UINT64:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::UINT64>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      case QueryDataType::INT64:
+        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<QueryDataType::INT64>::type>::getTypeGLPtr(
+            rootGpuCache->supportedExtensions);
+        break;
+      default:
+        THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
+                         to_string(pctCatValPtr->getType()) + " is not supported.");
+    }
+  }
+  return nullptr;
+}
+
+void BaseScale::updatePctAccumulatorShaderSrc(std::string& shaderCode,
+                                              BaseScale* scalePtr,
+                                              const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                                              const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
+  CHECK(scalePtr && pctCatValPtr && (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
+  auto typeGLPtr = getPctAccumulatorTypeGL(scalePtr, pctCatValPtr);
+  boost::replace_first(shaderCode, "<domainType>", typeGLPtr->glslType());
+  boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(typeGLPtr->glslGLType()));
+}
+
+template <typename T>
+static void bindPctUniforms(::Rendering::GL::Resources::GLShader* activeShader,
+                            BaseScale* scalePtr,
+                            const std::string& extraSuffix,
+                            const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                            const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
+  CHECK(scalePtr && pctCatValPtr && (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
+  activeShader->setUniformAttribute(scalePtr->getPctAccumCategoryUniformName() + extraSuffix,
+                                    pctCatValPtr->getVal<T>());
+  if (pctMarginValPtr) {
+    activeShader->setUniformAttribute(scalePtr->getPctAccumMarginUniformName() + extraSuffix,
+                                      pctMarginValPtr->getVal<T>());
+  }
+}
+
+void BaseScale::bindPctAccumulatorUniforms(::Rendering::GL::Resources::GLShader* activeShader,
+                                           BaseScale* scalePtr,
+                                           const std::string& extraSuffix,
+                                           const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                                           const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
+  CHECK(scalePtr && pctCatValPtr);
+  switch (pctCatValPtr->getType()) {
+    case QueryDataType::UINT:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::UINT>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    case QueryDataType::INT:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::INT>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    case QueryDataType::FLOAT:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    case QueryDataType::DOUBLE:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    case QueryDataType::UINT64:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::UINT64>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    case QueryDataType::INT64:
+      bindPctUniforms<QueryDataTypeSelector<QueryDataType::INT64>::type>(
+          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
+      break;
+    default:
+      THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
+                       to_string(pctCatValPtr->getType()) + " is not supported. Cannot bind attributes.");
+  }
 }
 
 BaseScale::BaseScale(const rapidjson::Value& obj,
@@ -101,6 +202,7 @@ BaseScale::BaseScale(const rapidjson::Value& obj,
       _maxDensity(0),
       _findMaxDensity(false),
       _findStdDev(false),
+      _pctAccumChanged(false),
       _justBuilt(false) {}
 
 BaseScale::~BaseScale() {
@@ -120,8 +222,12 @@ const ::Rendering::GL::TypeGLShPtr& BaseScale::getRangeTypeGL() {
   return _rangeTypeGL;
 }
 
-std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix) {
+std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix, const bool ignoreAccumulator) {
   std::string scaleName;
+
+  if (!ignoreAccumulator && _accumType == AccumulatorType::PCT) {
+    return "getPctScale_" + _name + extraSuffix;
+  }
 
   switch (_type) {
     case ScaleType::LINEAR:
@@ -298,6 +404,11 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
       ignoreDomain = false;
       ignoreRange = false;
       break;
+    case AccumulatorType::PCT:
+      accumFunc = "getPctAccumulatedColor";
+      ignoreDomain = false;
+      ignoreRange = false;
+      break;
     default:
       THROW_RUNTIME_EX("Accumulator type " + to_string(_accumType) + " is currently unsupported for rendering");
   }
@@ -308,6 +419,7 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
                          "_ACCUMULATION",  // TODO(croot): expose as a global
                          ignoreDomain,
                          ignoreRange,
+                         true,
                          true);
 
   itr->second.accumulator2ndPassShaderPtr->setSubroutines(subroutines);
@@ -386,8 +498,8 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const
       _numMinStdDev = 0;
       _numMaxStdDev = 0;
 
-      static const std::string densityMin = "minDensityCnt";
-      static const std::string densityMax = "maxDensityCnt";
+      const std::string densityMin = "minDensityCnt";
+      const std::string densityMax = "maxDensityCnt";
 
       RUNTIME_EX_ASSERT(
           (mitr = obj.FindMember(densityMax.c_str())) != obj.MemberEnd(),
@@ -478,6 +590,60 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const
       } else {
         _minDensity = 0;
       }
+    } else if (accumTypeStr == "PCT") {
+      type = AccumulatorType::PCT;
+
+      const std::string pctCat = "pctCategory";
+      const std::string pctCatMargin = "pctCategoryMargin";
+
+      RUNTIME_EX_ASSERT(
+          (mitr = obj.FindMember(pctCat.c_str())) != obj.MemberEnd(),
+          RapidJSONUtils::getJsonParseErrorStr(
+              _ctx->getUserWidgetIds(),
+              obj,
+              "A \"" + pctCat + "\" attribute is missing which is required for percent-based accumulations"));
+
+      if (!_pctCatValPtr) {
+        _pctCatValPtr.reset(new AnyDataType());
+      }
+      const auto newPctCatVal = RapidJSONUtils::getAnyDataFromJSONObj(mitr->value, true);
+      if (newPctCatVal != (*_pctCatValPtr)) {
+        _pctAccumChanged = true;
+        (*_pctCatValPtr) = newPctCatVal;
+      }
+      const auto pctCatType = _pctCatValPtr->getType();
+      if (isArithmeticQueryDataType(pctCatType) && (mitr = obj.FindMember(pctCatMargin.c_str())) != obj.MemberEnd()) {
+        RUNTIME_EX_ASSERT(
+            mitr->value.IsNumber(),
+            RapidJSONUtils::getJsonParseErrorStr(
+                _ctx->getUserWidgetIds(),
+                obj,
+                "A \"" + pctCatMargin + "\" attribute must be a numeric value for percent-based accumulations"));
+
+        if (!_pctMarginValPtr) {
+          _pctMarginValPtr.reset(new AnyDataType());
+        }
+        const auto newPctMargin = RapidJSONUtils::getAnyDataFromJSONObj(mitr->value, false);
+        if (newPctMargin != (*_pctMarginValPtr)) {
+          _pctAccumChanged = true;
+          (*_pctMarginValPtr) = newPctMargin;
+        }
+        auto mainType = RapidJSONUtils::getHigherPriorityDataType(*_pctCatValPtr, *_pctMarginValPtr);
+        if (mainType != pctCatType) {
+          _pctAccumChanged = true;
+          _pctCatValPtr->convertToType(mainType);
+        }
+
+        if (mainType != _pctMarginValPtr->getType()) {
+          _pctAccumChanged = true;
+          _pctMarginValPtr->convertToType(mainType);
+        }
+      } else {
+        if (_pctMarginValPtr) {
+          _pctAccumChanged = true;
+        }
+        _pctMarginValPtr.reset();
+      }
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getUserWidgetIds(),
@@ -494,6 +660,12 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const
   } else {
     // set an undefined default
     type = AccumulatorType::UNDEFINED;
+  }
+
+  if (type != AccumulatorType::PCT) {
+    _pctCatValPtr.reset();
+    _pctMarginValPtr.reset();
+    _pctAccumChanged = _accumType == AccumulatorType::PCT;
   }
 
   rtn = (type != _accumType);
@@ -537,7 +709,9 @@ void BaseScale::_setNumAccumulatorVals(int numAccumulatorVals) {
 
 void BaseScale::_bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
                                         std::unordered_map<std::string, std::string>& subroutineMap,
-                                        bool ignoreAccum) {
+                                        const std::string& extraSuffix,
+                                        const bool ignoreAccumAttrs,
+                                        const bool ignoreAccum) {
   if (!ignoreAccum && hasAccumulator()) {
     auto gpuId = activeShader->getGLRenderer()->getGpuId();
     auto itr = this->_perGpuData.find(gpuId);
@@ -554,6 +728,15 @@ void BaseScale::_bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* ac
       case AccumulatorType::DENSITY:
         accumFunc = "densityAccumulate";
         break;
+      case AccumulatorType::PCT: {
+        accumFunc = "pctAccumulate";
+
+        if (!ignoreAccumAttrs) {
+          // TODO(croot): Do we need to be concerned about the possibility of
+          // the pct data being overridden?
+          bindPctAccumulatorUniforms(activeShader, this, extraSuffix, _pctCatValPtr, _pctMarginValPtr);
+        }
+      } break;
       default:
         THROW_RUNTIME_EX("Accumulator type " + to_string(getAccumulatorType()) +
                          " is not currently supported for mark rendering.");
@@ -580,9 +763,12 @@ void BaseScale::_bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* ac
 
   std::string suffix = "_ACCUMULATION";
   auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, "getDensityColor");
-  std::string scaleCode = getGLSLCode(suffix, false, false, true);
+  std::string scaleCode = getGLSLCode(suffix, false, false, true, true);
   boost::replace_range(fragSrc, funcRange, scaleCode);
-  boost::replace_all(fragSrc, "getDensityColor(pct)", getScaleGLSLFuncName(suffix) + "(pct)");
+
+  const auto funcSignature = getScaleGLSLFuncName(suffix, true) + "(pct)";
+  boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
+  boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
 
   return rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(vertSrc),
                                ShaderUtils::addShaderExtensionAndPreprocessorInfo(fragSrc));

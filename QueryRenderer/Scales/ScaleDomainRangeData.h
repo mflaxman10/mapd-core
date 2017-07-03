@@ -212,7 +212,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     if (!_cachedTypeGL) {
       auto rootGpuCache = _ctx->getRootGpuCache();
       CHECK(rootGpuCache);
-      _cachedTypeGL.reset(new ::Rendering::GL::TypeGL<T, 1>(rootGpuCache->supportedExtensions));
+      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->supportedExtensions);
     }
     return _cachedTypeGL;
   }
@@ -298,9 +298,6 @@ template <>
 double ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::getDifference(const double divisor) const;
 
 template <>
-const ::Rendering::GL::TypeGLShPtr& ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::getTypeGL();
-
-template <>
 ::Rendering::Colors::ColorRGBA ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
@@ -317,9 +314,6 @@ void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateVectorDataByTy
  */
 template <>
 double ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDifference(const double divisor) const;
-
-template <>
-const ::Rendering::GL::TypeGLShPtr& ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getTypeGL();
 
 template <>
 ::Rendering::Colors::ColorHSL ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDataValueFromJSONObj(
@@ -341,9 +335,6 @@ template <>
 double ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::getDifference(const double divisor) const;
 
 template <>
-const ::Rendering::GL::TypeGLShPtr& ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::getTypeGL();
-
-template <>
 ::Rendering::Colors::ColorLAB ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
@@ -363,9 +354,6 @@ template <>
 double ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDifference(const double divisor) const;
 
 template <>
-const ::Rendering::GL::TypeGLShPtr& ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getTypeGL();
-
-template <>
 ::Rendering::Colors::ColorHCL ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
@@ -383,9 +371,6 @@ void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateVectorDataByTyp
  */
 template <>
 double ScaleDomainRangeData<std::string>::getDifference(const double divisor) const;
-
-template <>
-const ::Rendering::GL::TypeGLShPtr& ScaleDomainRangeData<std::string>::getTypeGL();
 
 template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj);

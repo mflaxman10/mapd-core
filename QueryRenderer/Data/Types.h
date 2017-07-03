@@ -1,6 +1,12 @@
 #ifndef QUERYRENDERER_DATA_TYPES_H_
 #define QUERYRENDERER_DATA_TYPES_H_
 
+#include <Rendering/Colors/ColorRGBA.h>
+#include <Rendering/Colors/ColorHSL.h>
+#include <Rendering/Colors/ColorLAB.h>
+#include <Rendering/Colors/ColorHCL.h>
+#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+
 #include <memory>
 
 namespace QueryRenderer {
@@ -50,6 +56,136 @@ typedef std::shared_ptr<SqlQueryPolyDataTableCache> SqlQueryPolyDataTableCacheSh
 std::string to_string(QueryDataType dataType);
 std::string to_string(QueryDataTableType dataTableType);
 std::string to_string(QueryDataTableBaseType dataTableBaseType);
+
+template <typename T>
+struct TypeToQueryDataTypeSelector {};
+
+template <>
+struct TypeToQueryDataTypeSelector<unsigned int> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<int> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<float> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<uint64_t> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<int64_t> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<double> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorRGBA> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHSL> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorLAB> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHCL> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorUnion> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+template <>
+struct TypeToQueryDataTypeSelector<std::string> {
+  static QueryDataType getQueryDataType();
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+};
+
+bool isArithmeticQueryDataType(const QueryDataType type);
+
+template <QueryDataType dataType>
+struct QueryDataTypeSelector {
+  using type = void;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::UINT> {
+  using type = unsigned int;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::INT> {
+  using type = int;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::FLOAT> {
+  using type = float;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::DOUBLE> {
+  using type = double;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::UINT64> {
+  using type = uint64_t;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::INT64> {
+  using type = int64_t;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::COLOR> {
+  using type = Rendering::Colors::ColorUnion;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::STRING> {
+  using type = std::string;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::BOOL> {
+  using type = bool;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::LINE_JOIN_ENUM> {
+  using type = unsigned int;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::SYMBOL_SHAPE_ENUM> {
+  using type = unsigned int;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::POLYGON_DOUBLE> {
+  using type = double;
+};
 
 }  // namespace QueryRenderer
 

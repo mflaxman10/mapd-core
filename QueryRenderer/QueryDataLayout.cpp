@@ -211,6 +211,28 @@ uint64_t QueryDataLayout::getDecimalExp(const std::string& attr) const {
   return itr->second;
 }
 
+bool QueryDataLayout::isKnownAlias(const std::string& alias) const {
+  return attrAliasToName.find(alias) != attrAliasToName.end();
+}
+
+std::pair<std::string, std::string> QueryDataLayout::getTableAndColumnFromAlias(const std::string& alias) const {
+  const auto itr = attrAliasToName.find(alias);
+  if (itr == attrAliasToName.end()) {
+    std::string aliases = "[";
+    for (auto itr = attrAliasToName.begin(); itr != attrAliasToName.end(); ++itr) {
+      if (itr != attrAliasToName.begin()) {
+        aliases += ", ";
+      }
+      aliases += itr->first;
+    }
+
+    THROW_RUNTIME_EX("Cannot find the column alias \"" + alias +
+                     "\" in the render data layout map. The map knows of these aliases: " + aliases + ".");
+  }
+
+  return itr->second;
+}
+
 bool QueryDataLayout::operator==(const QueryDataLayout& layout) const {
   if (hasBeenConverted() && layout.hasBeenConverted()) {
     return *_convertedLayout == *(layout._convertedLayout);

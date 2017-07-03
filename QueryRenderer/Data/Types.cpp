@@ -2,6 +2,13 @@
 
 namespace QueryRenderer {
 
+using ::Rendering::Colors::ColorRGBA;
+using ::Rendering::Colors::ColorHSL;
+using ::Rendering::Colors::ColorLAB;
+using ::Rendering::Colors::ColorHCL;
+using ::Rendering::Colors::ColorUnion;
+using ::Rendering::GL::Resources::GLBufferAttrType;
+
 std::string to_string(QueryDataType dataType) {
   switch (dataType) {
     case QueryDataType::UINT:
@@ -58,6 +65,119 @@ std::string to_string(QueryDataTableBaseType dataTableBaseType) {
       return "<QueryDataTableBaseType " + std::to_string(static_cast<int>(dataTableBaseType)) + ">";
   }
   return "";
+}
+
+QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {
+  return QueryDataType::UINT;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<unsigned int>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<unsigned int, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
+  return QueryDataType::INT;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
+  return QueryDataType::FLOAT;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
+  return QueryDataType::UINT64;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<uint64_t, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
+  return QueryDataType::INT64;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int64_t, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
+  return QueryDataType::DOUBLE;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<double, 1>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
+  return QueryDataType::COLOR;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
+  return QueryDataType::COLOR;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
+  return QueryDataType::COLOR;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
+  return QueryDataType::COLOR;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
+  return QueryDataType::COLOR;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+}
+
+QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
+  return QueryDataType::STRING;
+}
+
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
+    const std::set<std::string>& supportedExtensions) {
+  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+}
+
+bool isArithmeticQueryDataType(const QueryDataType type) {
+  return type == QueryDataType::UINT || type == QueryDataType::INT || type == QueryDataType::FLOAT ||
+         type == QueryDataType::DOUBLE || type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
 }  // namespace QueryRenderer

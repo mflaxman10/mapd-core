@@ -226,6 +226,13 @@ float ColorUnion::opacity() const {
       _tag, colorData, &ColorRGBA::opacity, &ColorHSL::opacity, &ColorLAB::opacity, &ColorHCL::opacity);
 }
 
+bool ColorUnion::operator==(const ColorUnion& other) const {
+  if (_tag != other._tag) {
+    return false;
+  }
+  return getColorArrayRef() == other.getColorArrayRef();
+}
+
 ColorUnion::operator std::string() const {
   return baseColorMemberFuncCallConst(
       _tag, colorData, &ColorRGBA::operator std::string, & ColorHSL::operator std::string, & ColorLAB::operator std::string, & ColorHCL::operator std::string);

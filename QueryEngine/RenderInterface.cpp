@@ -798,9 +798,17 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
   auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner, false);
   CHECK(sdp);
 
+  int32_t stringId;
   std::vector<int32_t> stringIds;
   for (const auto& col_val : col_vals) {
-    stringIds.push_back(sdp->getIdOfStringNoGeneration(col_val));
+    stringId = sdp->getIdOfStringNoGeneration(col_val);
+    if (stringId == StringDictionary::INVALID_STR_ID) {
+      throw std::runtime_error("The string \"" + col_val +
+                               "\" does not have a valid id in the dictionary-encoded string column \"" +
+                               col_real_name_it->second.second + "\" (aliased by \"" + col_name + "\") for table " +
+                               col_real_name_it->second.first);
+    }
+    stringIds.push_back(stringId);
   }
   return stringIds;
 }

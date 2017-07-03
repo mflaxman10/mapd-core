@@ -173,6 +173,16 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
 
   bool inchanged, outchanged;
   std::tie(inchanged, outchanged) = _initTypeFromBuffer(hasScale);
+
+  std::string realColName = "", realTableName;
+  auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
+  if (layout && layout->isKnownAlias(_vboAttrName)) {
+    std::tie(realTableName, realColName) = layout->getTableAndColumnFromAlias(_vboAttrName);
+  }
+  bool realcolchanged = (realColName != _realColName || realTableName != _realTableName);
+  _realColName = realColName;
+  _realTableName = realTableName;
+
   if (inchanged || outchanged) {
     if (inchanged && hasScale && !updatingScale && _scalePtr) {
       // need to make sure our scale reference is properly
@@ -180,6 +190,13 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
       _updateScalePtr(_scalePtr);
     }
     _setPropsDirty();
+  } else if (realcolchanged && hasScale && !updatingScale && _scalePtr &&
+             _scalePtr->getPrimaryDomainDataType() == QueryDataType::STRING) {
+    // we've got a scenario where the _vboAttrName hasn't changed between queries, but it is an alias
+    // and the column it references has changed and it is a dictionary-encoded string column.
+    // The scale in this case should be using strings for its domain, so the scale ref needs to be rebuilt
+    // to account for the new column so the dictionary-encoded values for the new column are rebuilt
+    _updateScalePtr(_scalePtr);
   }
 
   if (dataPtrChanged) {
@@ -406,8 +423,8 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName + "\", parent mark type: " +
-         to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
+         "\", parent mark type: " + to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
@@ -533,8 +550,9 @@ void BaseRenderProperty::_clearScalePtr() {
 bool BaseRenderProperty::_checkAccumulator(const ScaleShPtr& scalePtr) {
   bool scaleAccumulation = scalePtr->hasAccumulator();
   RUNTIME_EX_ASSERT(_allowsAccumulatorScale || !scaleAccumulation,
-                    std::string(*this) + " The scale \"" + scalePtr->getName() +
-                        "\" is an accumulator scale but this mark property doesn't accept accumulator scales.");
+                    std::string(*this) + " The scale \"" + scalePtr->getName() + "\" is an accumulator scale but " +
+                        to_string(_prntMark->getType()) + " mark property \"" + _name +
+                        "\" doesn't accept accumulator scales.");
   return scaleAccumulation;
 }
 
@@ -775,21 +793,30 @@ static ScaleRefShPtr createColorScaleRef(const ::Rendering::Colors::ColorType co
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const ScaleShPtr& scalePtr) {
-  bool scaleAccumulation = _checkAccumulator(scalePtr);
-  bool scaleDensityAccumulation = (scaleAccumulation && scalePtr->getAccumulatorType() == AccumulatorType::DENSITY);
+  CHECK(scalePtr);
 
-  const ::Rendering::GL::TypeGLShPtr* inTypeToUse = &_inType;
-  if (*inTypeToUse) {
+  const bool scaleAccumulation = _checkAccumulator(scalePtr);
+  const bool scaleDensityPctAccumulation =
+      (scaleAccumulation && (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
+                             scalePtr->getAccumulatorType() == AccumulatorType::PCT));
+
+  auto inTypeToUse = _inType;
+  if (inTypeToUse) {
     if (!_scaleConfigPtr) {
       _setShaderDirty();
     }
 
     if (_vboInitType != VboInitType::FROM_DATAREF) {
-      inTypeToUse = &(scalePtr->getDomainTypeGL());
-      if (_inType != *inTypeToUse && (*_inType) != (**inTypeToUse)) {
+      if (scaleAccumulation && scalePtr->getAccumulatorType() == AccumulatorType::PCT) {
+        inTypeToUse = scalePtr->getPctAccumTypeGL();
+      } else {
+        inTypeToUse = scalePtr->getDomainTypeGL();
+      }
+      CHECK(inTypeToUse);
+      if (_inType != inTypeToUse && (*_inType) != (*inTypeToUse)) {
         _setShaderDirty();
       }
-      _inType = *inTypeToUse;
+      _inType = inTypeToUse;
       _vboInitType = VboInitType::FROM_SCALEREF;
       _validateValue(true);
     }
@@ -812,23 +839,23 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const S
 
     if (isDecimal()) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<unsigned int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<float>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int64_t>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>((*inTypeToUse).get())) {
+    } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<uint64_t>(colorType, _ctx, scalePtr, this);
     } else {
-      RUNTIME_EX_ASSERT(scaleDensityAccumulation,
+      RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                         std::string(*this) + ": Scale domain with shader type \"" +
                             scalePtr->getDomainTypeGL()->glslType() + "\" and data with shader type \"" +
-                            (*inTypeToUse)->glslType() + "\" are not supported to work together.");
+                            inTypeToUse->glslType() + "\" are not supported to work together.");
 
       switch (scalePtr->getDomainDataType()) {
         case QueryDataType::DOUBLE:

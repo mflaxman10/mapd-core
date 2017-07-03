@@ -20,72 +20,10 @@ using ::Rendering::Colors::ColorHCL;
 using ::Rendering::Colors::ColorUnion;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLVertexBufferShPtr;
-
 using ::Rendering::GL::GLRenderer;
-
 using ::Rendering::GL::Resources::GLSequentialBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
-
-template <>
-QueryDataType getDataTypeForType<unsigned int>() {
-  return QueryDataType::UINT;
-}
-
-template <>
-QueryDataType getDataTypeForType<int>() {
-  return QueryDataType::INT;
-}
-
-template <>
-QueryDataType getDataTypeForType<float>() {
-  return QueryDataType::FLOAT;
-}
-
-template <>
-QueryDataType getDataTypeForType<uint64_t>() {
-  return QueryDataType::UINT64;
-}
-
-template <>
-QueryDataType getDataTypeForType<int64_t>() {
-  return QueryDataType::INT64;
-}
-
-template <>
-QueryDataType getDataTypeForType<double>() {
-  return QueryDataType::DOUBLE;
-}
-
-template <>
-QueryDataType getDataTypeForType<ColorRGBA>() {
-  return QueryDataType::COLOR;
-}
-
-template <>
-QueryDataType getDataTypeForType<ColorHSL>() {
-  return QueryDataType::COLOR;
-}
-
-template <>
-QueryDataType getDataTypeForType<ColorLAB>() {
-  return QueryDataType::COLOR;
-}
-
-template <>
-QueryDataType getDataTypeForType<ColorHCL>() {
-  return QueryDataType::COLOR;
-}
-
-template <>
-QueryDataType getDataTypeForType<ColorUnion>() {
-  return QueryDataType::COLOR;
-}
-
-template <>
-QueryDataType getDataTypeForType<std::string>() {
-  return QueryDataType::STRING;
-}
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;

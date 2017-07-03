@@ -122,4 +122,19 @@ QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
   return QueryDataTableVBOShPtr(nullptr);
 }
 
+QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& inDataPtr, const std::string& attrName) {
+  QueryDataLayoutShPtr rtnLayout;
+  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
+  if (dataPtr) {
+    rtnLayout = dataPtr->getVboQueryDataLayout();
+    if (!rtnLayout || !rtnLayout->hasAttribute(attrName)) {
+      rtnLayout = dataPtr->getUboQueryDataLayout();
+      if (rtnLayout && !rtnLayout->hasAttribute(attrName)) {
+        rtnLayout = nullptr;
+      }
+    }
+  }
+  return rtnLayout;
+}
+
 }  // namespace QueryRenderer

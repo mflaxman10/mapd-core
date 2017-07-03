@@ -5,10 +5,6 @@
 #include "BaseQueryDataTable.h"
 #include "../PerGpuData.h"
 #include "../Utils/RapidJSONUtils.h"
-#include <Rendering/Colors/ColorRGBA.h>
-#include <Rendering/Colors/ColorHSL.h>
-#include <Rendering/Colors/ColorLAB.h>
-#include <Rendering/Colors/ColorHCL.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 
@@ -25,53 +21,11 @@
 
 namespace QueryRenderer {
 
-template <typename T>
-QueryDataType getDataTypeForType();
-
-template <>
-QueryDataType getDataTypeForType<unsigned int>();
-
-template <>
-QueryDataType getDataTypeForType<int>();
-
-template <>
-QueryDataType getDataTypeForType<float>();
-
-template <>
-QueryDataType getDataTypeForType<double>();
-
-template <>
-QueryDataType getDataTypeForType<Rendering::Colors::ColorRGBA>();
-
-template <>
-QueryDataType getDataTypeForType<Rendering::Colors::ColorHSL>();
-
-template <>
-QueryDataType getDataTypeForType<Rendering::Colors::ColorLAB>();
-
-template <>
-QueryDataType getDataTypeForType<Rendering::Colors::ColorHCL>();
-
-template <>
-QueryDataType getDataTypeForType<Rendering::Colors::ColorUnion>();
-
-template <>
-QueryDataType getDataTypeForType<std::string>();
-
 class BaseQueryDataTableVBO : public BaseQueryDataTable {
  public:
   BaseQueryDataTableVBO(const RootCacheShPtr& qrmGpuCache, QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::BASIC_VBO) {}
 
-  // explicit BaseQueryDataTableVBO(const QueryRendererContextShPtr& ctx,
-  //                                const std::string& name,
-  //                                const rapidjson::Value& obj,
-  //                                const rapidjson::Pointer& objPath,
-  //                                QueryDataTableType type,
-  //                                const std::map<GpuId, QueryVertexBufferShPtr>& vboMap)
-  //     : BaseQueryDataTableVBO(ctx, name, obj, objPath, type) {
-  //   _initVBOs(vboMap);
-  // }
   virtual ~BaseQueryDataTableVBO() {}
 
   std::set<GpuId> getUsedGpuIds() const final;
@@ -103,17 +57,8 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
   void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache, const QueryDataLayoutShPtr& layoutPtr = nullptr);
 
  private:
-  // void _initVBOs(const std::map<GpuId, QueryVertexBufferShPtr>& vboMap);
-
   friend class QueryRendererContext;
 };
-
-// class SqlQueryDataTable : public BaseQueryDataTableVBO {
-//  public:
-//   SqlQueryDataTable(const RootCacheShPtr& qrmGpuCache)
-//       : BaseQueryDataTableVBO(qrmGpuCache, QueryDataTableType::SQLQUERY) {}
-//   virtual ~SqlQueryDataTable() {}
-// };
 
 class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryDataTableSQLJSON {
  public:
@@ -198,8 +143,6 @@ class TDataColumn : public DataColumn {
 
   T& operator[](unsigned int i) { return (*_columnDataPtr)[i]; }
 
-  // void push_back(const T& val) { _columnDataPtr->push_back(val); }
-
   void push_back(const std::string& val) {
     // TODO(croot): this would throw a boost::bad_lexical_cast error
     // if the conversion can't be done.. I may need to throw
@@ -207,7 +150,7 @@ class TDataColumn : public DataColumn {
     _columnDataPtr->push_back(boost::lexical_cast<T>(val));
   }
 
-  QueryDataType getColumnType() { return getDataTypeForType<T>(); }
+  QueryDataType getColumnType() { return TypeToQueryDataTypeSelector<T>::getQueryDataType(); }
 
   std::shared_ptr<std::vector<T>> getColumnData() { return _columnDataPtr; }
   TypelessColumnData getTypelessColumnData() {
@@ -231,7 +174,6 @@ class TDataColumn : public DataColumn {
 
  private:
   std::shared_ptr<std::vector<T>> _columnDataPtr;
-  // TypeGL<T> _typeGL;
 
   void _initFromRowMajorJSONObj(const rapidjson::Value& dataArrayObj) {
     RUNTIME_EX_ASSERT(dataArrayObj.IsArray(),

@@ -15,6 +15,8 @@ QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
                                     const QueryRendererContextShPtr& ctx,
                                     const std::string& name = "");
 
+QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& inDataPtr, const std::string& attrName);
+
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_DATA_UTILS_H_

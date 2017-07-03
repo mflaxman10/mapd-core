@@ -4,6 +4,7 @@
 #include "Types.h"
 #include "../Types.h"
 #include "../Data/Types.h"
+#include "../Data/Utils.h"
 #include "../Scales/Types.h"
 #include "../Scales/Scale.h"
 #include "../Scales/ScaleRef.h"
@@ -37,6 +38,8 @@ class BaseRenderProperty {
         _allowsNonColorStrings(allowsNonColorStrings),
         _decimalExpScale(0),
         _vboAttrName(""),
+        _realColName(""),
+        _realTableName(""),
         _perGpuData(),
         _vboInitType(VboInitType::UNDEFINED),
         _dataPtr(nullptr),
@@ -117,6 +120,8 @@ class BaseRenderProperty {
   uint64_t _decimalExpScale;
 
   std::string _vboAttrName;
+  std::string _realColName;
+  std::string _realTableName;
 
   struct PerGpuData : BasePerGpuData {
     QueryVertexBufferWkPtr vbo;
@@ -232,7 +237,7 @@ class RenderProperty : public BaseRenderProperty {
 
   virtual ~RenderProperty() {}
 
-  virtual QueryDataType getDataType() const { return getDataTypeForType<T>(); }
+  virtual QueryDataType getDataType() const { return TypeToQueryDataTypeSelector<T>::getQueryDataType(); }
 
   void initializeValue(const T& val) {
     // TODO: this is a public function.. should I protect from already existing data?
@@ -319,44 +324,51 @@ class RenderProperty : public BaseRenderProperty {
   void _updateScalePtr(const ScaleShPtr& scalePtr) {
     CHECK(scalePtr);
 
-    bool scaleAccumulation = _checkAccumulator(scalePtr);
-    bool scaleDensityAccumulation = (scaleAccumulation && scalePtr->getAccumulatorType() == AccumulatorType::DENSITY);
+    const bool scaleAccumulation = _checkAccumulator(scalePtr);
+    const bool scaleDensityPctAccumulation =
+        (scaleAccumulation && (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
+                               scalePtr->getAccumulatorType() == AccumulatorType::PCT));
 
-    const ::Rendering::GL::TypeGLShPtr* inTypeToUse = &_inType;
-    if (*inTypeToUse) {
+    auto inTypeToUse = _inType;
+    if (inTypeToUse) {
       if (!_scaleConfigPtr) {
         _setShaderDirty();
       }
 
       if (_vboInitType != VboInitType::FROM_DATAREF) {
-        inTypeToUse = &(scalePtr->getDomainTypeGL());
-        if (_inType != *inTypeToUse && (*_inType) != (**inTypeToUse)) {
+        if (scaleAccumulation && scalePtr->getAccumulatorType() == AccumulatorType::PCT) {
+          inTypeToUse = scalePtr->getPctAccumTypeGL();
+        } else {
+          inTypeToUse = scalePtr->getDomainTypeGL();
+        }
+        CHECK(inTypeToUse);
+        if (_inType != inTypeToUse && (*_inType) != (*inTypeToUse)) {
           _setShaderDirty();
         }
-        _inType = *inTypeToUse;
+        _inType = inTypeToUse;
         _vboInitType = VboInitType::FROM_SCALEREF;
         _validateValue(true);
       }
 
       if (isDecimal()) {
         _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<unsigned int, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<int, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<float, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<int64_t, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>((*inTypeToUse).get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<uint64_t, T>(_ctx, scalePtr, this));
       } else {
-        RUNTIME_EX_ASSERT(scaleDensityAccumulation,
+        RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
                               scalePtr->getDomainTypeGL()->glslType() + "\" and data with shader type \"" +
-                              (*inTypeToUse)->glslType() + "\" are not supported to work together.");
+                              inTypeToUse->glslType() + "\" are not supported to work together.");
 
         switch (scalePtr->getDomainDataType()) {
           case QueryDataType::DOUBLE:
@@ -480,17 +492,7 @@ class RenderProperty : public BaseRenderProperty {
                           ": Vertex/uniform buffer is uninitialized. Cannot initialize type for mark property \"" +
                           _name + "\".");
 
-    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-    QueryDataLayoutShPtr layout;
-    if (dataPtr) {
-      layout = dataPtr->getVboQueryDataLayout();
-      if (!layout || !layout->hasAttribute(_vboAttrName)) {
-        layout = dataPtr->getUboQueryDataLayout();
-        if (layout && !layout->hasAttribute(_vboAttrName)) {
-          layout = nullptr;
-        }
-      }
-    }
+    auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
     auto vboType = bufToUse->getAttributeTypeGL(_vboAttrName, layout);
     auto typeToUse = vboType;
 

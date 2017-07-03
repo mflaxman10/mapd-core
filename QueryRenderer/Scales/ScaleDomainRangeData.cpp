@@ -21,16 +21,6 @@ double ScaleDomainRangeData<ColorRGBA>::getDifference(const double divisor) cons
 }
 
 template <>
-const TypeGLShPtr& ScaleDomainRangeData<ColorRGBA>::getTypeGL() {
-  if (!_cachedTypeGL) {
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
-    _cachedTypeGL = ColorRGBA::getTypeGLPtr(rootGpuCache->supportedExtensions);
-  }
-  return _cachedTypeGL;
-}
-
-template <>
 ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorRGBA(ColorUnion(obj.GetString()));
 }
@@ -56,16 +46,6 @@ void ScaleDomainRangeData<ColorRGBA>::_updateVectorDataByType(TDataColumn<ColorR
 template <>
 double ScaleDomainRangeData<ColorHSL>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX("Mathematical operations on color objects aren't currently supported.");
-}
-
-template <>
-const TypeGLShPtr& ScaleDomainRangeData<ColorHSL>::getTypeGL() {
-  if (!_cachedTypeGL) {
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
-    _cachedTypeGL = ColorHSL::getTypeGLPtr(rootGpuCache->supportedExtensions);
-  }
-  return _cachedTypeGL;
 }
 
 template <>
@@ -96,16 +76,6 @@ double ScaleDomainRangeData<ColorLAB>::getDifference(const double divisor) const
 }
 
 template <>
-const TypeGLShPtr& ScaleDomainRangeData<ColorLAB>::getTypeGL() {
-  if (!_cachedTypeGL) {
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
-    _cachedTypeGL = ColorLAB::getTypeGLPtr(rootGpuCache->supportedExtensions);
-  }
-  return _cachedTypeGL;
-}
-
-template <>
 ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorLAB(ColorUnion(obj.GetString()));
 }
@@ -130,16 +100,6 @@ void ScaleDomainRangeData<ColorLAB>::_updateVectorDataByType(TDataColumn<ColorLA
 template <>
 double ScaleDomainRangeData<ColorHCL>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX("Mathematical operations on color objects aren't currently supported.");
-}
-
-template <>
-const TypeGLShPtr& ScaleDomainRangeData<ColorHCL>::getTypeGL() {
-  if (!_cachedTypeGL) {
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
-    _cachedTypeGL = ColorHCL::getTypeGLPtr(rootGpuCache->supportedExtensions);
-  }
-  return _cachedTypeGL;
 }
 
 template <>
@@ -168,15 +128,6 @@ void ScaleDomainRangeData<ColorHCL>::_updateVectorDataByType(TDataColumn<ColorHC
 template <>
 double ScaleDomainRangeData<std::string>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX("Cannot run mathematical operations on string objects.");
-}
-
-template <>
-const TypeGLShPtr& ScaleDomainRangeData<std::string>::getTypeGL() {
-  if (_cachedTypeGL) {
-    // NOTE: we should never get in here, but just in case :)
-    _cachedTypeGL = nullptr;
-  }
-  return _cachedTypeGL;
 }
 
 template <>

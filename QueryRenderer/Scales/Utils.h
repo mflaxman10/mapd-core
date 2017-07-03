@@ -40,42 +40,6 @@ bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inT
 
 QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
-template <typename T>
-T convertType(const QueryDataType type, const boost::any& value) {
-  switch (type) {
-    case QueryDataType::UINT: {
-      unsigned int val = boost::any_cast<unsigned int>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::INT: {
-      int val = boost::any_cast<int>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::FLOAT: {
-      float val = boost::any_cast<float>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::DOUBLE: {
-      double val = boost::any_cast<double>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::UINT64: {
-      uint64_t val = boost::any_cast<uint64_t>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::INT64: {
-      int64_t val = boost::any_cast<int64_t>(value);
-      return static_cast<T>(val);
-    }
-    case QueryDataType::SYMBOL_SHAPE_ENUM: {
-      int val = boost::any_cast<unsigned int>(value);
-      return static_cast<T>(val);
-    }
-    default:
-      THROW_RUNTIME_EX("Converting " + to_string(type) + " to " + typeid(T).name() + " is currently unsupported.");
-  }
-}
-
 template <>
 Rendering::Colors::ColorRGBA convertType(const QueryDataType type, const boost::any& value);
 

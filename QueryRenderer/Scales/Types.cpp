@@ -35,14 +35,14 @@ std::string to_string(const AccumulatorType accumType) {
       return "MAX";
     case AccumulatorType::BLEND:
       return "BLEND";
+    case AccumulatorType::PCT:
+      return "PCT";
     case AccumulatorType::DENSITY:
       return "DENSITY";
     case AccumulatorType::UNDEFINED:
       return "UNDEFINED";
     case AccumulatorType::ALL:
       return "ALL";
-    default:
-      return "<scale type " + std::to_string(static_cast<int>(accumType)) + ">";
   }
 
   return "";

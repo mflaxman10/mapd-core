@@ -5,6 +5,7 @@
 #include "../Types.h"
 #include "../Data/Types.h"
 #include "ScaleDomainRangeData.h"
+#include "shaders/accumulatorScalePct_1stPass_vert.h"
 
 #include "../PerGpuData.h"
 #include "../Utils/Utils.h"
@@ -33,6 +34,17 @@ class BaseScale : public JSONRefObject {
   static const size_t maxAccumTextures;
   static size_t convertNumAccumValsToNumAccumTextures(size_t numAccumVals, AccumulatorType accumType);
   static size_t convertNumAccumTexturesToNumAccumVals(size_t numAccumTxts, AccumulatorType accumType);
+  static ::Rendering::GL::TypeGLShPtr getPctAccumulatorTypeGL(BaseScale* scalePtr,
+                                                              const std::unique_ptr<AnyDataType>& pctCatValPtr);
+  static void updatePctAccumulatorShaderSrc(std::string& shaderCode,
+                                            BaseScale* scalePtr,
+                                            const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                                            const std::unique_ptr<AnyDataType>& pctMarginValPtr);
+  static void bindPctAccumulatorUniforms(::Rendering::GL::Resources::GLShader* activeShader,
+                                         BaseScale* scalePtr,
+                                         const std::string& extraSuffix,
+                                         const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                                         const std::unique_ptr<AnyDataType>& pctMarginValPtr);
 
   enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE, THRESHOLD };
   const static std::vector<std::string> scaleVertexShaderSource;
@@ -58,17 +70,24 @@ class BaseScale : public JSONRefObject {
   virtual QueryDataType getDomainDataType() const = 0;
   virtual QueryDataType getRangeDataType() const = 0;
   virtual ::Rendering::Colors::ColorType getRangeColorType() const = 0;
+  QueryDataType getPrimaryDomainDataType() const {
+    if (_accumType == AccumulatorType::PCT && _pctCatValPtr) {
+      return _pctCatValPtr->getType();
+    }
+    return getDomainDataType();
+  }
 
   const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL();
   const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL();
 
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix = "");
+  std::string getScaleGLSLFuncName(const std::string& extraSuffix = "", const bool ignoreAccumulator = false);
   std::string getAccumulator1stPassFragSrc() const;
 
   virtual std::string getGLSLCode(const std::string& extraSuffix = "",
-                                  bool ignoreDomain = false,
-                                  bool ignoreRange = false,
-                                  bool ignoreAccum = false) = 0;
+                                  const bool ignoreDomain = false,
+                                  const bool ignoreRange = false,
+                                  const bool ignoreAccumAttrs = false,
+                                  const bool ignoreAccum = false) = 0;
 
   std::string getDomainGLSLTypeName(const std::string& extraSuffix = "") { return "domainType_" + _name + extraSuffix; }
   std::string getRangeGLSLTypeName(const std::string& extraSuffix = "") { return "rangeType_" + _name + extraSuffix; }
@@ -81,10 +100,17 @@ class BaseScale : public JSONRefObject {
                                       const std::string& extraSuffix = "",
                                       bool ignoreDomain = false,
                                       bool ignoreRange = false,
+                                      bool ignoreAccumAttrs = false,
                                       bool ignoreAccum = false) = 0;
 
   virtual BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) = 0;
   virtual BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) = 0;
+
+  std::string getPctAccumCategoryUniformName() const { return "uPctVal_" + _name; }
+  std::string getPctAccumMarginUniformName() const { return "uPctMargin_" + _name; }
+  ::Rendering::GL::TypeGLShPtr getPctAccumTypeGL() { return getPctAccumulatorTypeGL(this, _pctCatValPtr); }
+  const std::unique_ptr<AnyDataType>& getPctAccumCategoryVal() const { return _pctCatValPtr; }
+  const std::unique_ptr<AnyDataType>& getPctAccumMargin() const { return _pctMarginValPtr; }
 
   virtual bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
 
@@ -97,6 +123,8 @@ class BaseScale : public JSONRefObject {
   bool hasRangeDataChanged() const { return _rangeSizeChanged || _rangeValsChanged; }
   bool hasAccumulatorTypeChanged() const { return _accumTypeChanged; }
   bool hasNumAccumulatorTexturesChanged() const { return _numAccumulatorTxtsChanged; }
+
+  bool hasPctAccumChanged() const { return _pctAccumChanged; }
 
   virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> getDomainTypeUniforms(
       const std::string& extraSuffix,
@@ -164,7 +192,9 @@ class BaseScale : public JSONRefObject {
   void _setNumAccumulatorVals(int numAccumulatorVals);
   void _bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
                                std::unordered_map<std::string, std::string>& subroutineMap,
-                               bool ignoreAccum);
+                               const std::string& extraSuffix,
+                               const bool ignoreAccumAttrs,
+                               const bool ignoreAccum);
 
   bool hasNumAccumulatorValsChanged() const { return _numAccumulatorValsChanged; }
 
@@ -180,6 +210,13 @@ class BaseScale : public JSONRefObject {
 
   OverrideData _domainOverrideData;
   ScaleDomainRangeDataShPtr _rangeOverrideData;
+
+  void _updateState(const rapidjson::Pointer& objPath, const bool updated) {
+    _jsonPath = objPath;
+    if (!updated) {
+      _pctAccumChanged = false;
+    }
+  }
 
  private:
   struct PerGpuData : BasePerGpuData {
@@ -228,6 +265,10 @@ class BaseScale : public JSONRefObject {
   uint32_t _maxDensity;
   bool _findMaxDensity;
   bool _findStdDev;
+
+  std::unique_ptr<AnyDataType> _pctCatValPtr;
+  std::unique_ptr<AnyDataType> _pctMarginValPtr;
+  bool _pctAccumChanged;
 
   // using this bool to determine whether the gpu resources for an accumulator
   // scale were just built in the current render configuration update.
@@ -399,47 +440,71 @@ class Scale : public BaseScale {
 
  protected:
   std::string _getGLSLCode(const std::string& extraSuffix,
-                           bool ignoreDomain,
-                           bool ignoreRange,
-                           bool ignoreAccum,
+                           const bool ignoreDomain,
+                           const bool ignoreRange,
+                           const bool ignoreAccumAttrs,
+                           const bool ignoreAccum,
                            const BaseScale::ScaleShaderType scaleShader) {
     CHECK(!_domainOverrideData.dataPtr || _domainOverrideData.dataPtr->size() == _domainPtr.size());
     RUNTIME_EX_ASSERT(_domainPtr.size() > 0 && _rangePtr.size() > 0,
                       std::string(*this) + " getGLSLCode(): domain/range of scale \"" + _name + "\" has no value.");
 
-    std::string shaderCode = scaleVertexShaderSource[static_cast<int>(scaleShader)];
+    bool hasAccum = (ignoreAccum ? false : hasAccumulator());
+    bool hasPctAccum = hasAccum && getAccumulatorType() == AccumulatorType::PCT;
+
+    std::string shaderCode;
+    if (hasPctAccum) {
+      shaderCode = AccumulatorScalePct_1stPass_vert::source;
+
+      if (!ignoreAccumAttrs) {
+        updatePctAccumulatorShaderSrc(shaderCode, this, getPctAccumCategoryVal(), getPctAccumMargin());
+      }
+
+      if (!ignoreRange) {
+        // TODO(croot): Right now, since PCT accumulation is the only accumulation
+        // type requiring a specific shader such as this, we can get by with
+        // this logic, but if other accumulation types come along, we
+        // probably need to designate between domain-related accumAttrs and
+        // range-related accumAttrs, so two flags:
+        // ignoreDomainAccumAttrs and ignoreRangeAccumAttrs
+        boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
+        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(_rangeTypeGL->glslGLType()));
+      }
+    } else {
+      shaderCode = scaleVertexShaderSource[static_cast<int>(scaleShader)];
+    }
 
     std::ostringstream ss;
 
-    if (!ignoreDomain) {
-      auto typeGLToUse = _domainTypeGL;
-      if (_domainOverrideData.dataPtr) {
-        typeGLToUse = _domainOverrideData.dataPtr->getTypeGL();
+    if (!hasPctAccum) {
+      if (!ignoreDomain) {
+        auto typeGLToUse = _domainTypeGL;
+        if (_domainOverrideData.dataPtr) {
+          typeGLToUse = _domainOverrideData.dataPtr->getTypeGL();
+        }
+
+        CHECK(typeGLToUse);
+        boost::replace_first(shaderCode, "<domainType>", typeGLToUse->glslType());
+        boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(typeGLToUse->glslGLType()));
       }
 
-      CHECK(typeGLToUse);
-      boost::replace_first(shaderCode, "<domainType>", typeGLToUse->glslType());
-      boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(typeGLToUse->glslGLType()));
+      if (!ignoreRange) {
+        // NOTE: not using the range override data here because it should
+        // be the same type as the original range data
+        boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
+        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(_rangeTypeGL->glslGLType()));
+      }
+
+      ss << _domainPtr.size();
+      boost::replace_first(shaderCode, "<numDomains>", ss.str());
+
+      ss.str("");
+      ss << _rangePtr.size();
+      boost::replace_first(shaderCode, "<numRanges>", ss.str());
+      boost::replace_all(shaderCode, "<doAccum>", std::to_string(hasAccum));
     }
-
-    if (!ignoreRange) {
-      // NOTE: not using the range override data here because it should
-      // be the same type as the original range data
-      boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
-      boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(_rangeTypeGL->glslGLType()));
-    }
-
-    ss << _domainPtr.size();
-    boost::replace_first(shaderCode, "<numDomains>", ss.str());
-
-    ss.str("");
-    ss << _rangePtr.size();
-    boost::replace_first(shaderCode, "<numRanges>", ss.str());
 
     boost::replace_all(shaderCode, "<name>", _name + extraSuffix);
-
-    bool hasAccum = (ignoreAccum ? false : hasAccumulator());
-    boost::replace_all(shaderCode, "<doAccum>", std::to_string(hasAccum));
 
     shaderCode += '\n';
 
@@ -524,11 +589,13 @@ class Scale : public BaseScale {
   void _bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
                                std::unordered_map<std::string, std::string>& subroutineMap,
                                const std::string& extraSuffix,
-                               bool ignoreDomain,
-                               bool ignoreRange,
-                               bool ignoreAccum,
-                               bool ignoreNull = false) {
-    if (!ignoreDomain) {
+                               const bool ignoreDomain,
+                               const bool ignoreRange,
+                               const bool ignoreAccumAttrs,
+                               const bool ignoreAccum,
+                               const bool ignoreNull = false) {
+    const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
+    if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
       auto overridePtr = _domainOverrideData.dataPtr;
       if (overridePtr) {
         auto uintDomain = std::dynamic_pointer_cast<ScaleDomainRangeData<unsigned int>>(overridePtr);
@@ -641,7 +708,7 @@ class Scale : public BaseScale {
     // can be turned off.
     // TODO(croot): Should we find a better way to deactive null vals for
     // accumulation passes?
-    if (!ignoreNull) {
+    if (!ignoreNull && (!isPctAccum || ignoreAccum == isPctAccum)) {
       if (_useNullVal && !ignoreAccum) {
         subroutineMap["isNullValFunc_" + this->_name + extraSuffix] = "isNullVal_" + this->_name + extraSuffix;
       } else {
@@ -649,7 +716,7 @@ class Scale : public BaseScale {
       }
     }
 
-    BaseScale::_bindUniformsToRenderer(activeShader, subroutineMap, ignoreAccum);
+    BaseScale::_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);
   }
 
   std::string _printInfo() const {
@@ -707,15 +774,16 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                     const std::string& name,
                     const ScaleType scaleType,
                     const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : Scale<DomainType, RangeType>(obj,
-                                     objPath,
-                                     ctx,
-                                     domainDataType,
-                                     rangeDataType,
-                                     name,
-                                     scaleType,
-                                     true,
-                                     static_cast<uint8_t>(AccumulatorType::DENSITY)),
+      : Scale<DomainType, RangeType>(
+            obj,
+            objPath,
+            ctx,
+            domainDataType,
+            rangeDataType,
+            name,
+            scaleType,
+            true,
+            static_cast<uint8_t>(AccumulatorType::DENSITY) | static_cast<uint8_t>(AccumulatorType::PCT)),
         _useClamp(false),
         _interpType(interpType) {}
 
@@ -729,6 +797,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                       const std::string& extraSuffix = "",
                                       bool ignoreDomain = false,
                                       bool ignoreRange = false,
+                                      bool ignoreAccumAttrs = false,
                                       bool ignoreAccum = false) {
     bool doAccum = false;
     if (!ignoreAccum && this->hasAccumulator()) {
@@ -737,7 +806,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       doAccum = true;
     }
     this->_bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, doAccum);
+        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, doAccum);
 
     if (!doAccum) {
       // TODO(croot): cache these name bindings so we're not building up these strings
@@ -785,11 +854,16 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   std::string getGLSLCode(const std::string& extraSuffix = "",
-                          bool ignoreDomain = false,
-                          bool ignoreRange = false,
-                          bool ignoreAccum = false) final {
-    std::string shaderCode = this->_getGLSLCode(
-        extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, BaseScale::ScaleShaderType::QUANTITATIVE);
+                          const bool ignoreDomain = false,
+                          const bool ignoreRange = false,
+                          const bool ignoreAccumAttrs = false,
+                          const bool ignoreAccum = false) final {
+    std::string shaderCode = this->_getGLSLCode(extraSuffix,
+                                                ignoreDomain,
+                                                ignoreRange,
+                                                ignoreAccumAttrs,
+                                                ignoreAccum,
+                                                BaseScale::ScaleShaderType::QUANTITATIVE);
 
     std::ostringstream ss;
     ss << _useClamp;
@@ -853,7 +927,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
     }
 
-    this->_jsonPath = objPath;
+    this->_updateState(objPath, cacheUpdated);
 
     return drUpdated;
   }
@@ -947,9 +1021,7 @@ class LinearScale : public QuantitativeScale<DomainType, RangeType> {
   ~LinearScale() {}
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool updated = this->_updateQuantitativeFromJSONObj(obj, objPath);
-    this->_jsonPath = objPath;
-    return updated;
+    return this->_updateQuantitativeFromJSONObj(obj, objPath);
   }
 
   operator std::string() const final { return "LinearScale" + this->_printInfo(); }
@@ -979,9 +1051,7 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
   ~LogScale() {}
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool updated = this->_updateQuantitativeFromJSONObj(obj, objPath, logFunc);
-    this->_jsonPath = objPath;
-    return updated;
+    return this->_updateQuantitativeFromJSONObj(obj, objPath, logFunc);
   }
 
   operator std::string() const final { return "LogScale" + this->_printInfo(); }
@@ -1022,9 +1092,10 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
                               bool ignoreAccum = false) final {
     QuantitativeScale<DomainType, RangeType>::bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
+        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
 
     if (this->hasAccumulator() == ignoreAccum) {
       activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix, _exponent);
@@ -1051,11 +1122,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
       }
     }
 
-    bool updated =
-        this->_updateQuantitativeFromJSONObj(obj, objPath, std::bind(powFunc, std::placeholders::_1, _exponent));
-
-    this->_jsonPath = objPath;
-    return updated;
+    return this->_updateQuantitativeFromJSONObj(obj, objPath, std::bind(powFunc, std::placeholders::_1, _exponent));
   }
 
   operator std::string() const final { return "PowScale" + this->_printInfo(); }
@@ -1094,9 +1161,7 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
   ~SqrtScale() {}
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool updated = this->_updateQuantitativeFromJSONObj(obj, objPath, sqrtFunc);
-    this->_jsonPath = objPath;
-    return updated;
+    return this->_updateQuantitativeFromJSONObj(obj, objPath, sqrtFunc);
   }
 
   operator std::string() const final { return "SqrtScale" + this->_printInfo(); }
@@ -1141,11 +1206,14 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
                               bool ignoreAccum = false) final {
     if (!ignoreAccum && this->hasAccumulator()) {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccumAttrs, ignoreAccum);
     } else {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
 
       if (!ignoreRange) {
         activeShader->setUniformAttribute(this->getRangeDefaultGLSLUniformName() + extraSuffix, _defaultVal);
@@ -1154,17 +1222,19 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
   }
 
   std::string getGLSLCode(const std::string& extraSuffix = "",
-                          bool ignoreDomain = false,
-                          bool ignoreRange = false,
-                          bool ignoreAccum = false) final {
-    std::string shaderCode =
-        this->_getGLSLCode(extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, BaseScale::ScaleShaderType::ORDINAL);
+                          const bool ignoreDomain = false,
+                          const bool ignoreRange = false,
+                          const bool ignoreAccumAttrs = false,
+                          const bool ignoreAccum = false) final {
+    std::string shaderCode = this->_getGLSLCode(
+        extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, BaseScale::ScaleShaderType::ORDINAL);
 
     return shaderCode;
   }
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool rtn = this->_updateFromJSONObj(obj, objPath).first;
+    bool drUpdated, cacheUpdated;
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
 
     if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, obj)) {
       // TODO(croot): expose "default" as a constant somewhere;
@@ -1189,7 +1259,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
       }
     }
 
-    this->_jsonPath = objPath;
+    this->_updateState(objPath, cacheUpdated);
     _updateDefaultJSONPath(objPath);
 
     // add an additional accumulator for "defaults"
@@ -1198,7 +1268,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
       this->_setNumAccumulatorVals(this->_rangePtr.size() + 1 + (this->_useNullVal ? 1 : 0));
     }
 
-    return rtn;
+    return drUpdated;
   }
 
   std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> getRangeTypeUniforms(
@@ -1266,38 +1336,46 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
                               bool ignoreAccum = false) final {
     if (!ignoreAccum && this->hasAccumulator()) {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccumAttrs, ignoreAccum);
     } else {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
     }
 
     // TODO(croot): do I need to worry about any domain overrides here?
     // I don't believe I do, since string domains would not be used in quantize scales
-    double diff = this->_domainPtr.getDifference(this->_rangePtr.size());
-    activeShader->setUniformAttribute<double>("quantizeDiff_" + this->_name + extraSuffix, diff);
+    const auto isPctAccum = this->getAccumulatorType() == AccumulatorType::PCT;
+    if (ignoreAccum == isPctAccum) {
+      double diff = this->_domainPtr.getDifference(this->_rangePtr.size());
+      activeShader->setUniformAttribute<double>("quantizeDiff_" + this->_name + extraSuffix, diff);
+    }
   }
 
   std::string getGLSLCode(const std::string& extraSuffix = "",
-                          bool ignoreDomain = false,
-                          bool ignoreRange = false,
-                          bool ignoreAccum = false) final {
-    std::string shaderCode =
-        this->_getGLSLCode(extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, BaseScale::ScaleShaderType::QUANTIZE);
+                          const bool ignoreDomain = false,
+                          const bool ignoreRange = false,
+                          const bool ignoreAccumAttrs = false,
+                          const bool ignoreAccum = false) final {
+    std::string shaderCode = this->_getGLSLCode(
+        extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, BaseScale::ScaleShaderType::QUANTIZE);
     return shaderCode;
   }
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool rtn = this->_updateFromJSONObj(obj, objPath).first;
-    this->_jsonPath = objPath;
+    bool drUpdated, cacheUpdated;
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
+    this->_updateState(objPath, cacheUpdated);
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
       this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
     }
 
-    return rtn;
+    return drUpdated;
   }
 
   operator std::string() const final { return "QuantizeScale" + this->_printInfo(); }
@@ -1340,26 +1418,31 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
                               bool ignoreAccum = false) final {
     if (!ignoreAccum && this->hasAccumulator()) {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, true, ignoreAccumAttrs, ignoreAccum);
     } else {
-      this->_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccum);
+      this->_bindUniformsToRenderer(
+          activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
     }
   }
 
   std::string getGLSLCode(const std::string& extraSuffix = "",
-                          bool ignoreDomain = false,
-                          bool ignoreRange = false,
-                          bool ignoreAccum = false) final {
-    std::string shaderCode =
-        this->_getGLSLCode(extraSuffix, ignoreDomain, ignoreRange, ignoreAccum, BaseScale::ScaleShaderType::THRESHOLD);
+                          const bool ignoreDomain = false,
+                          const bool ignoreRange = false,
+                          const bool ignoreAccumAttrs = false,
+                          const bool ignoreAccum = false) final {
+    std::string shaderCode = this->_getGLSLCode(
+        extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, BaseScale::ScaleShaderType::THRESHOLD);
     return shaderCode;
   }
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    bool rtn = this->_updateFromJSONObj(obj, objPath).first;
-    this->_jsonPath = objPath;
+    bool drUpdated, cacheUpdated;
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
+    this->_updateState(objPath, cacheUpdated);
 
     // Threshold scales require N + 1 range elements where domain is of size N
     RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
@@ -1369,7 +1452,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
       // null values will be accumulated separately, where appropriate
       this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
     }
-    return rtn;
+    return drUpdated;
   }
 
   operator std::string() const final { return "ThresholdScale" + this->_printInfo(); }

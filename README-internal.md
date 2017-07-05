@@ -46,7 +46,7 @@ Dependencies for `mapd_web_server` and other Go utils are in [`ThirdParty/go`](T
 
 ## CentOS 6/7
 
-[scripts/mapd-deps-linux.sh](scripts/mapd-deps-linux.sh) is provided that will automatically download, build, and install most dependencies. Before running this script, make sure you have the basic build tools installed:
+[scripts/mapd-deps-centos.sh](scripts/mapd-deps-centos.sh) is provided that will automatically download, build, and install most dependencies. Before running this script, make sure you have the basic build tools installed:
 
     yum groupinstall -y "Development Tools"
     yum install -y zlib-devel \
@@ -78,7 +78,7 @@ CUDA should be installed via the .rpm method, following the instructions provide
 
 ### Environment Variables
 
-[scripts/mapd-deps-linux.sh](scripts/mapd-deps-linux.sh) generates two files with the appropriate environment variables: `mapd-deps-<date>.sh` (for sourcing from your shell config) and `mapd-deps-<date>.modulefile` (for use with [Environment Modules](http://modules.sf.net), yum package `environment-modules`). These files are placed in mapd-deps install directory, usually `/usr/local/mapd-deps/<date>`. Either of these may be used to configure your environment: the `.sh` may be sourced in your shell config; the `.modulefile` needs to be moved to the modulespath.
+[scripts/mapd-deps-centos.sh](scripts/mapd-deps-centos.sh) generates two files with the appropriate environment variables: `mapd-deps-<date>.sh` (for sourcing from your shell config) and `mapd-deps-<date>.modulefile` (for use with [Environment Modules](http://modules.sf.net), yum package `environment-modules`). These files are placed in mapd-deps install directory, usually `/usr/local/mapd-deps/<date>`. Either of these may be used to configure your environment: the `.sh` may be sourced in your shell config; the `.modulefile` needs to be moved to the modulespath.
 
 The Java server lib directory containing `libjvm.so` must also be added to your `LD_LIBRARY_PATH`. Add one of the following to your shell config:
 
@@ -228,7 +228,7 @@ CUDA is installed to `/opt/cuda` instead of the default `/usr/local/cuda`. You m
 
 # Environment variables
 
-If using `mapd-deps-linux.sh` or Ubuntu 15.10, you will need to add following environment variables to your `~/.bashrc` or a file such as `/etc/profile.d/mapd-deps.sh` (or use [Environment Modules](http://modules.sourceforge.net/)):
+If using `mapd-deps-centos.sh` or Ubuntu 15.10, you will need to add following environment variables to your `~/.bashrc` or a file such as `/etc/profile.d/mapd-deps.sh` (or use [Environment Modules](http://modules.sourceforge.net/)):
 
     MAPD_PATH=/usr/local/mapd-deps
     PATH=$MAPD_PATH/bin:$PATH

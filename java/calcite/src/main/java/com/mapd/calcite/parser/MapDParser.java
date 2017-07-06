@@ -84,7 +84,6 @@ public final class MapDParser {
     final SchemaPlus rootSchema = Frameworks.createRootSchema(true);
     final FrameworkConfig config = Frameworks.newConfigBuilder()
             .defaultSchema(rootSchema.add("mapd", mapd))
-            //.operatorTable(stdOpTab)
             .operatorTable(createOperatorTable(extSigs))
             .parserConfig(SqlParser.configBuilder()
                     .setUnquotedCasing(Casing.UNCHANGED)

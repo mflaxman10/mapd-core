@@ -66,7 +66,8 @@ union TCountDistinctSetStorage {
 
 struct TCountDistinctSet {
   1: TCountDistinctImplType type,
-  2: TCountDistinctSetStorage storage
+  2: TCountDistinctSetStorage storage,
+  3: i64 remote_ptr
 }
 
 struct TSerializedRows {
@@ -75,6 +76,6 @@ struct TSerializedRows {
   3: list<TTargetInfo> targets,
   4: list<i64> target_init_vals,
   5: list<string> none_encoded_strings,
-  6: map<i64, TCountDistinctSet> count_distinct_sets,
+  6: list<TCountDistinctSet> count_distinct_sets,
   7: string explanation
 }

@@ -9,6 +9,8 @@
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 
+#include <future>
+
 namespace {
 
 #define THRIFT_LAYOUT_CASE(layout)  \
@@ -454,17 +456,15 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
     TCountDistinctSet thrift_bitmap;
     thrift_bitmap.type = TCountDistinctImplType::Bitmap;
     thrift_bitmap.storage.__set_bitmap(std::string(reinterpret_cast<const char*>(bitmap.ptr), bitmap.size));
-    const auto it_ok =
-        serialized_rows.count_distinct_sets.emplace(reinterpret_cast<int64_t>(bitmap.ptr), thrift_bitmap);
-    CHECK(it_ok.second);
+    thrift_bitmap.remote_ptr = reinterpret_cast<const int64_t>(bitmap.ptr);
+    serialized_rows.count_distinct_sets.emplace_back(thrift_bitmap);
   }
   for (const auto sparse_set : row_set_mem_owner_->count_distinct_sets_) {
     TCountDistinctSet thrift_sparse_set;
     thrift_sparse_set.type = TCountDistinctImplType::StdSet;
     thrift_sparse_set.storage.__set_sparse_set(*sparse_set);
-    const auto it_ok =
-        serialized_rows.count_distinct_sets.emplace(reinterpret_cast<int64_t>(sparse_set), thrift_sparse_set);
-    CHECK(it_ok.second);
+    thrift_sparse_set.remote_ptr = reinterpret_cast<const int64_t>(sparse_set);
+    serialized_rows.count_distinct_sets.emplace_back(thrift_sparse_set);
   }
 }
 
@@ -496,27 +496,60 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str, const 
 }
 
 void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialized_rows) {
-  for (const auto& kv : serialized_rows.count_distinct_sets) {
-    const auto remote_ptr = kv.first;
-    CHECK(remote_ptr);
-    switch (kv.second.type) {
+  for (const auto& count_distinct_set : serialized_rows.count_distinct_sets) {
+    CHECK(count_distinct_set.remote_ptr);
+    switch (count_distinct_set.type) {
       case TCountDistinctImplType::Bitmap: {
-        CHECK(!kv.second.storage.bitmap.empty());
-        const auto bitmap_byte_sz = kv.second.storage.bitmap.size();
+        CHECK(!count_distinct_set.storage.bitmap.empty());
+        const auto bitmap_byte_sz = count_distinct_set.storage.bitmap.size();
         auto count_distinct_buffer = static_cast<int8_t*>(checked_malloc(bitmap_byte_sz));
-        memcpy(count_distinct_buffer, &kv.second.storage.bitmap[0], bitmap_byte_sz);
+        memcpy(count_distinct_buffer, &count_distinct_set.storage.bitmap[0], bitmap_byte_sz);
         row_set_mem_owner_->addCountDistinctBuffer(count_distinct_buffer, bitmap_byte_sz, true);
-        storage_->addCountDistinctSetPointerMapping(kv.first, reinterpret_cast<int64_t>(count_distinct_buffer));
+        storage_->addCountDistinctSetPointerMapping(count_distinct_set.remote_ptr,
+                                                    reinterpret_cast<int64_t>(count_distinct_buffer));
         break;
       }
       case TCountDistinctImplType::StdSet: {
-        auto count_distinct_set = new std::set<int64_t>(kv.second.storage.sparse_set);
-        row_set_mem_owner_->addCountDistinctSet(count_distinct_set);
-        storage_->addCountDistinctSetPointerMapping(kv.first, reinterpret_cast<int64_t>(count_distinct_set));
+        auto count_distinct_sparse_set = new std::set<int64_t>(count_distinct_set.storage.sparse_set);
+        row_set_mem_owner_->addCountDistinctSet(count_distinct_sparse_set);
+        storage_->addCountDistinctSetPointerMapping(count_distinct_set.remote_ptr,
+                                                    reinterpret_cast<int64_t>(count_distinct_sparse_set));
         break;
       }
       default:
         CHECK(false);
     }
   }
+  if (!serialized_rows.count_distinct_sets.empty()) {
+    fixupCountDistinctPointers();
+  }
+}
+
+void ResultSet::fixupCountDistinctPointers() {
+  CHECK_EQ(size_t(0), query_mem_desc_.entry_count_small);
+  if (query_mem_desc_.entry_count > 100000) {
+    const size_t worker_count = cpu_threads();
+    std::vector<std::future<void>> fixup_threads;
+    for (size_t i = 0, start_entry = 0, stride = (query_mem_desc_.entry_count + worker_count - 1) / worker_count;
+         i < worker_count && start_entry < query_mem_desc_.entry_count;
+         ++i, start_entry += stride) {
+      const auto end_entry = std::min(start_entry + stride, query_mem_desc_.entry_count);
+      fixup_threads.push_back(std::async(std::launch::async,
+                                         [this](const size_t start, const size_t end) {
+                                           for (size_t i = start; i < end; ++i) {
+                                             getRowAt(i, false, false, true);
+                                           }
+                                         },
+                                         start_entry,
+                                         end_entry));
+    }
+    for (auto& child : fixup_threads) {
+      child.get();
+    }
+  } else {
+    for (size_t i = 0; i < query_mem_desc_.entry_count; ++i) {
+      getRowAt(i, false, false, true);
+    }
+  }
+  decltype(storage_->count_distinct_sets_mapping_)().swap(storage_->count_distinct_sets_mapping_);
 }

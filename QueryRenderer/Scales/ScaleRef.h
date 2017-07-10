@@ -520,7 +520,8 @@ class ScaleRef : public BaseScaleRef {
 
       // get data from the executor
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-      auto stringIds = executor->getStringIds(colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows());
+      auto stringIds =
+          executor->getStringIds(colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows(), true);
       CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
       for (size_t i = 0; i < stringIds.size(); ++i) {
         coercedVec[i] = static_cast<DomainType>(stringIds[i]);

@@ -742,7 +742,8 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
 std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
                                             const std::vector<std::string>& col_vals,
                                             const ::QueryRenderer::QueryDataLayout* query_data_layout,
-                                            const ResultRows* results) const {
+                                            const ResultRows* results,
+                                            const bool warn) const {
   if (!col_vals.size()) {
     return {};
   }
@@ -803,10 +804,16 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
   for (const auto& col_val : col_vals) {
     stringId = sdp->getIdOfStringNoGeneration(col_val);
     if (stringId == StringDictionary::INVALID_STR_ID) {
-      throw std::runtime_error("The string \"" + col_val +
-                               "\" does not have a valid id in the dictionary-encoded string column \"" +
-                               col_real_name_it->second.second + "\" (aliased by \"" + col_name + "\") for table " +
-                               col_real_name_it->second.first);
+      const auto errStr = "The string \"" + col_val +
+                          "\" does not have a valid id in the dictionary-encoded string column \"" +
+                          col_real_name_it->second.second + "\" (aliased by \"" + col_name + "\") for table " +
+                          col_real_name_it->second.first;
+
+      if (warn) {
+        LOG(WARNING) << errStr;
+      } else {
+        throw std::runtime_error(errStr);
+      }
     }
     stringIds.push_back(stringId);
   }

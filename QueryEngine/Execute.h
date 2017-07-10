@@ -391,7 +391,8 @@ class Executor {
   std::vector<int32_t> getStringIds(const std::string& col_name,
                                     const std::vector<std::string>& col_vals,
                                     const ::QueryRenderer::QueryDataLayout*,
-                                    const ResultRows* results) const;
+                                    const ResultRows* results,
+                                    const bool warn = false) const;
 
   std::vector<double> getShapeVertices(const Catalog_Namespace::SessionInfo& session,
                                        const TableDescriptor* td,

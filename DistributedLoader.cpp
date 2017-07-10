@@ -1,5 +1,7 @@
 #include "DistributedLoader.h"
 
+#include <future>
+
 DistributedLoader::DistributedLoader(const Catalog_Namespace::SessionInfo& parent_session_info,
                                      const TableDescriptor* t,
                                      LeafAggregator* aggregator)
@@ -28,12 +30,19 @@ bool DistributedLoader::loadDistImpl(const std::vector<std::unique_ptr<Importer_
     std::vector<size_t> all_shard_row_counts;
     const auto total_shard_count = table_desc->nShards * aggregator_->leafCount();
     distributeToShards(all_shard_import_buffers, all_shard_row_counts, import_buffers, row_count, total_shard_count);
+    std::vector<std::future<bool>> leaf_load_tasks;
     bool success = true;
     for (size_t shard_idx = 0; shard_idx < total_shard_count; ++shard_idx) {
       if (!all_shard_row_counts[shard_idx]) {
         continue;
       }
-      success = success && loadToShard(all_shard_import_buffers[shard_idx], all_shard_row_counts[shard_idx], shard_idx);
+      leaf_load_tasks.push_back(
+          std::async(std::launch::async, [this, &all_shard_import_buffers, &all_shard_row_counts, shard_idx]() {
+            return loadToShard(all_shard_import_buffers[shard_idx], all_shard_row_counts[shard_idx], shard_idx);
+          }));
+    }
+    for (auto& leaf_load_task : leaf_load_tasks) {
+      success = success && leaf_load_task.get();
     }
     return success;
   }

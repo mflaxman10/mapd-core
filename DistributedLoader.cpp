@@ -57,7 +57,8 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
   const auto shard_leaf_idx = shards_per_leaf ? shard_idx / shards_per_leaf : 0;
   TInsertData thrift_insert_data;
   thrift_insert_data.db_id = insert_data.databaseId;
-  thrift_insert_data.table_id = shards_per_leaf ? shard_tables[shard_leaf_idx]->tableId : insert_data.tableId;
+  thrift_insert_data.table_id =
+      shards_per_leaf ? shard_tables[shard_idx % shards_per_leaf]->tableId : insert_data.tableId;
   thrift_insert_data.column_ids = insert_data.columnIds;
   thrift_insert_data.num_rows = row_count;
   for (const auto& import_buff : import_buffers) {

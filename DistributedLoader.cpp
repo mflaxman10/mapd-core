@@ -23,9 +23,36 @@ bool DistributedLoader::load(const std::vector<std::unique_ptr<Importer_NS::Type
 
 bool DistributedLoader::loadDistImpl(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                                      size_t row_count) {
+  if (table_desc->nShards) {
+    std::vector<OneShardBuffers> all_shard_import_buffers;
+    std::vector<size_t> all_shard_row_counts;
+    const auto shard_tables = catalog.getPhysicalTablesDescriptors(table_desc);
+    const auto total_shard_count = shard_tables.size() * aggregator_->leafCount();
+    distributeToShards(all_shard_import_buffers, all_shard_row_counts, import_buffers, row_count, total_shard_count);
+    bool success = true;
+    for (size_t shard_idx = 0; shard_idx < total_shard_count; ++shard_idx) {
+      if (!all_shard_row_counts[shard_idx]) {
+        continue;
+      }
+      success = success && loadToShard(all_shard_import_buffers[shard_idx],
+                                       all_shard_row_counts[shard_idx],
+                                       shard_tables[shard_idx]->tableId,
+                                       shard_idx,
+                                       shard_tables.size());
+    }
+    return success;
+  }
+  return loadToShard(import_buffers, row_count, insert_data.tableId, 0, 0);
+}
+
+bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+                                    size_t row_count,
+                                    const int table_id,
+                                    const size_t shard_idx,
+                                    const size_t shards_per_leaf) {
   TInsertData thrift_insert_data;
   thrift_insert_data.db_id = insert_data.databaseId;
-  thrift_insert_data.table_id = insert_data.tableId;
+  thrift_insert_data.table_id = table_id;
   thrift_insert_data.column_ids = insert_data.columnIds;
   thrift_insert_data.num_rows = row_count;
   for (const auto& import_buff : import_buffers) {
@@ -94,7 +121,7 @@ bool DistributedLoader::loadDistImpl(const std::vector<std::unique_ptr<Importer_
     return true;
   }
   const auto old_call_count = load_call_count_.fetch_add(1);
-  const size_t leaf_idx = old_call_count % aggregator_->leafCount();
+  const size_t leaf_idx = shards_per_leaf ? shard_idx / shards_per_leaf : old_call_count % aggregator_->leafCount();
   try {
     aggregator_->insertDataToLeaf(parent_session_info_, leaf_idx, thrift_insert_data);
   } catch (const std::exception& e) {

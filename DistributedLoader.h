@@ -38,6 +38,11 @@ class DistributedLoader : public Importer_NS::Loader {
  private:
   bool loadDistImpl(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                     size_t row_count);
+  bool loadToShard(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+                   size_t row_count,
+                   const int table_id,
+                   const size_t shard_idx,
+                   const size_t shards_per_leaf);
   const Catalog_Namespace::SessionInfo& parent_session_info_;
   LeafAggregator* aggregator_;
   std::atomic<uint64_t> load_call_count_;

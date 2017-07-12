@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+  <!ELEMENT Messages (Package*)>
+
+  <!ELEMENT Package (Error*)>
+  <!ATTLIST Package ID CDATA #REQUIRED>
+  <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+  <!ELEMENT Error (#PCDATA)>
+  <!ATTLIST Error Key ID #REQUIRED>
+  <!ATTLIST Error Component CDATA #IMPLIED>
+  <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+  <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+	<!-- Package CLIDSI_ERROR. ID corresponds to component identifier CLIDSI_ERROR in CLIDSI.h -->
+    <Package ID="100" DefaultComponent="CLIDSI">
+
+      <!-- Error thrown when failing to lookup the driver property key. -->
+      <Error Key="CLIDSIUnknownDriverPropertyKey" NativeErrorCode="10">Unknown driver property key.</Error>
+
+      <!-- Error thrown when failing to lookup the connection property key. -->
+      <Error Key="CLIDSIUnknownDSIConnPropertyKey" NativeErrorCode="20">Unknown connection property key.</Error>
+
+      <!-- Error thrown when failing to lookup the statement property key. -->
+      <Error Key="CLIDSIUnknownDSIStmtPropertyKey" NativeErrorCode="25">Unknown statement property key.</Error>
+
+      <!-- Error thrown when attempting to use an unsupported function. -->
+      <Error Key="CLIDSIUnsupportedFunc" NativeErrorCode="30">Function not supported.</Error>
+
+      <!-- Error thrown when failing to lookup the metadata source ID. -->
+      <Error Key="CLIDSIInvalidMetadataSourceID" NativeErrorCode="40">Unknown metadata source ID.</Error>
+
+      <!-- Error thrown when failing to lookup the metadata source column tag. -->
+      <Error Key="CLIDSIInvalidMetadataSourceColumnTag" NativeErrorCode="50">Unknown metadata source column tag.</Error>
+
+      <!-- Error thrown when failing to lookup the cursor direction. -->
+      <Error Key="CLIDSIInvalidDirectionType" NativeErrorCode="60">Unknown cursor direction.</Error>
+
+      <!-- Error thrown when failing to lookup a variant type. -->
+      <Error Key="CLIDSIUnsupportedVariantType" NativeErrorCode="70">Unsupported Variant type.</Error>
+
+      <!-- Error thrown when failing to lookup a SQL type. -->
+      <Error Key="CLIDSIUnsupportedSqlType" Params="1" NativeErrorCode="80">Unsupported SQL type: %1%</Error>
+
+      <!-- Error thrown when an unhandled Managed exception is caught. -->
+      <Error Key="CLIDSIUnhandledManagedException" Params="3" NativeErrorCode="90">Unhandled managed exception caught: %1%: %2% (Stack Trace: %3%)</Error>
+
+      <!-- Error thrown when an unhandled Managed exception is caught but failed to get managed exception info. -->
+      <Error Key="CLIDSIUnhandledManagedExceptionNoInfo" NativeErrorCode="91">Unhandled managed exception caught: Error getting managed exception information.</Error>
+
+	    <!-- Error thrown when failing to lookup the column metadata Updatable type. -->
+      <Error Key="CLIDSIUnknownUpdatableType" NativeErrorCode="100">Unknown column metadata Updatable type for the column.</Error>
+	  
+	    <!-- Error thrown when failing to lookup the column metadata Nullability type. -->
+      <Error Key="CLIDSIUnknownNullabilityType" NativeErrorCode="101">Unknown column metadata Nullability type for the column.</Error>
+	  
+	    <!-- Error thrown when failing to lookup the column metadata Searchable type. -->
+      <Error Key="CLIDSIUnknownSearchableType" NativeErrorCode="102">Unknown column metadata Searchable type for the column.</Error>
+	  
+	    <!-- Error thrown when failing to lookup the column metadata Collating Coercibility type. -->
+      <Error Key="CLIDSIUnknownCollationCoercibilityType" NativeErrorCode="103">Unknown column metadata Collating Coercibility type for the column.</Error>
+	  
+	    <!-- Error thrown when failing to lookup the column metadata Collating Method. -->
+      <Error Key="CLIDSIUnknownCollationMethodType" NativeErrorCode="104">Unknown column metadata Collating Method for the column.</Error>
+
+      <!-- Error thrown when failing to lookup the column metadata Collating Type. -->
+      <Error Key="CLIDSIUnknownCollationType" NativeErrorCode="105">Unknown column metadata Collating Type for the column.</Error>
+
+      <!-- Error thrown when converting from C++ numeric to C# Decimal and the value is out of range. -->
+      <Error Key="CLIDSINumericValueOutOfRange" Params="2" NativeErrorCode="106">Numeric value is out of range of C# Decimal. The value must be in the range [%1%, %2%].</Error>
+
+	  <!-- Error thrown when failing to look up a PromptType -->
+	  <Error Key="CLIDSIUnsupportedPromptType" NativeErrorCode="107">Unknown prompt type.</Error>
+        
+      <!-- Error thrown when unsupported JDBC catalog funciton is called. -->
+      <Error Key="CLIDSIUnsupportedJdbcCatalogFun" Params="1" NativeErrorCode="108">Unsupported JDBC catalog function. Function ID: %1%.</Error>
+        
+    </Package>
+</Messages>

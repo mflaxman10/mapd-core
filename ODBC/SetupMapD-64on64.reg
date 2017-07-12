@@ -1,0 +1,59 @@
+REGEDIT4
+
+; This registry file is for 64-bit data sources on 64-bit Windows.
+; Make sure to replace all instances of C:\\Simba Technologies\\ with the installation directory for SimbaEngine before merging with Windows Registry.
+; Notice the double backslashes in the following example: 
+;   "C:\\Simba Technologies"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBC.INI]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBC.INI\ODBC Data Sources]
+"MapD"="MapDDriver"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBC.INI\MapD]
+"Driver"="MapDDriver"
+"UID"="uid"
+"PWD"="pwd"
+"Description"=" 64-bit MapD ODBC Driver"
+"Locale"="en-US"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBCINST.INI]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBCINST.INI\ODBC Drivers]
+"MapDDriver"="Installed"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\ODBC\ODBCINST.INI\MapDDriver]
+"Driver"="C:\\MapD\\ODBC\\bin\\MapDODBC64.dll"
+"Description"=" 64-bit MapD ODBC Driver"
+"Setup"="C:\\MapD\\ODBC\\bin\\MapDODBC64.dll"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\MapD]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\MapD\ODBC]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\MapD\ODBC\Driver]
+"DriverManagerEncoding"="UTF-16"
+"DriverLocale"="en-US"
+"ErrorMessagesPath"="C:\\MapD\\ODBC\\ErrorMessages"
+"LogLevel"="0"
+"LogNamespace"=""
+"LogPath"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\MapD\ODBC\Server]
+"DriverManagerEncoding"="UTF-16"
+"DriverLocale"="en-US"
+"ErrorMessagesPath"="C:\\MapD\\ODBC\\ErrorMessages"
+"LogLevel"="0"
+"LogNamespace"=""
+"LogPath"=""
+"MaxConnections"="64"
+"ListenAddress"=""
+"IdleTimeout"="86400"
+"ListenPort"="1543"
+"UseSsl"="0"
+"SslCertfile"="C:\\Simba Technologies\\SimbaEngineSDK\\10.1\\Documentation\\SSLCertificates\\SampleServerCertificate.pem"
+"SslKeyFile"="C:\\Simba Technologies\\SimbaEngineSDK\\10.1\\Documentation\\SSLCertificates\\SampleServerKey.pem"
+"MinWorkerThreads"="10"
+"MaxWorkerThreads"="0"

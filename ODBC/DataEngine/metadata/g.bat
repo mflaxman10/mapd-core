@@ -1,0 +1,10 @@
+git add ULCatalogOnlyMetadataSource.cpp
+git add ULCatalogOnlyMetadataSource.h
+git add ULColumnsMetadataSource.cpp
+git add ULColumnsMetadataSource.h
+git add ULSchemaOnlyMetadataSource.cpp
+git add ULSchemaOnlyMetadataSource.h
+git add ULTablesMetadataSource.cpp
+git add ULTablesMetadataSource.h
+git add ULTypeInfoMetadataSource.cpp
+git add ULTypeInfoMetadataSource.h

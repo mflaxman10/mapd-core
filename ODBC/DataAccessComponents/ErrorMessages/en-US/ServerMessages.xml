@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+    <!ELEMENT Messages (Package*)>
+
+    <!ELEMENT Package (Error*)>
+    <!ATTLIST Package ID CDATA #REQUIRED>
+    <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+    <!ELEMENT Error (#PCDATA)>
+    <!ATTLIST Error Key ID #REQUIRED>
+    <!ATTLIST Error Component CDATA #IMPLIED>
+    <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+    <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+    <Package ID="7" DefaultComponent="Server">
+
+      <!-- Error thrown when an client provides an invalid DSI object handle. -->
+      <Error Key="InvalidHandle" NativeErrorCode="80006">Handle does not correlate to a DSI object.</Error>
+
+      <!-- The server requires integrated security authentication. -->
+      <Error Key="IntegratedSecurityAuthRequired" NativeErrorCode="80702">Integrated security authentication is required. Connection refused.</Error>
+
+      <!-- General error thrown during data retrieval of an executed statement. -->
+      <Error Key="UnknownReadError" NativeErrorCode="80900">Unknown preparation error.</Error>
+      
+      <!-- Error thrown during an attempt to get connection properties. -->
+      <Error Key="GetAllConnPropsError" NativeErrorCode="81302">Error getting connection properties: %1%</Error>
+      
+      <!-- Error thrown during an attempt to get connection properties. -->
+      <Error Key="GetCustomConnPropError" NativeErrorCode="81303">Error getting custom connection properties: %1%</Error>
+      
+      <!-- Error thrown during an attempt to get connection properties. -->
+      <Error Key="GetConnPropError" NativeErrorCode="81304">Error getting connection property: %1%</Error>
+      
+       <!-- Error thrown during an attempt to set connection properties. -->
+      <Error Key="ConnPropOverflowError" NativeErrorCode="81305">A conneciton property value overflowed.</Error>
+      
+      <!-- Error thrown during an attempt to set connection properties. -->
+      <Error Key="SetCustomConnPropError" NativeErrorCode="81306">Atempt to set custom connection property failed: %1%</Error>
+      
+      <!-- Error thrown during an attempt to set connection properties. -->
+      <Error Key="SetConnPropError" NativeErrorCode="81307">Atempt to set connection property failed: %1%</Error>
+      
+      <!-- Error thrown during an attempt to get statement properties. -->
+      <Error Key="GetAllStmtPropsError" NativeErrorCode="81309">Error getting statement properties: %1%</Error>
+      
+      <!-- Error thrown during an attempt to get statement properties. -->
+      <Error Key="GetCustomStmtPropError" NativeErrorCode="81310">Error getting custom statement properties: %1%</Error>
+      
+      <!-- Error thrown during an attempt to get statement properties. -->
+      <Error Key="GetStmtPropError" NativeErrorCode="81311">Error getting statement property: %1%.</Error>
+      
+       <!-- Error thrown during an attempt to get statement properties. -->
+      <Error Key="CustomStmtPropOverflowError" NativeErrorCode="81312">A custom statement property value overflowed.</Error>
+      
+      <!-- Error thrown during an attempt to get statement properties. -->
+      <Error Key="ConnStmtOverflowError" NativeErrorCode="81313">A statement property value overflowed.</Error>
+      
+      <!-- Error thrown during an attempt to set statement properties. -->
+      <Error Key="SetCustomStmtPropError" NativeErrorCode="81314">There was an error setting a custom statement property: %1%</Error>
+      
+      <!-- Error thrown during an attempt to set statement properties. -->
+      <Error Key="SetStmtPropError" NativeErrorCode="81315">There was an error setting a statement property: %1%</Error>
+      
+      <!-- Error thrown during pre-login GET. -->
+      <Error Key="PreLoginGetError" NativeErrorCode="81316">Error during pre-login GET: %1%</Error>
+      
+      <!-- Error thrown during pre-login SET. -->
+      <Error Key="PreLoginSetError" NativeErrorCode="81317">Error during pre-login SET: %1%</Error>
+      
+      <!-- Error thrown during MoveToNextRow. -->
+      <Error Key="MoveNextError" NativeErrorCode="81318">Error attempting to fetch next row: %1%</Error>
+      
+      <!-- Error thrown when trying to retrieve data. -->
+      <Error Key="RetrieveDataError" NativeErrorCode="81319">Error attempting to fetch data: %1%</Error>
+
+      <!-- Missing a required setting. -->
+      <Error Key="MissingRequiredSetting" NativeErrorCode="81320" Params="1">Missing required setting: %1%.</Error>
+
+      <!-- Error thrown during GetResponses. -->
+      <Error Key="ServerGetResponsesError" NativeErrorCode="81321" Params="1">Error during GetResponses: %1%.</Error>
+    </Package>
+</Messages>

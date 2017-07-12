@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+  <!ELEMENT Messages (Package*)>
+
+  <!ELEMENT Package (Error*)>
+  <!ATTLIST Package ID CDATA #REQUIRED>
+  <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+  <!ELEMENT Error (#PCDATA)>
+  <!ATTLIST Error Key ID #REQUIRED>
+  <!ATTLIST Error Component CDATA #IMPLIED>
+  <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+  <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+    <!-- Package Package ID corresponds to the CB_ERROR constant defined in CodeBase.h -->
+    <Package ID="100" DefaultComponent="CodeBase">
+        <!-- Error thrown when failed to manage or allocate memory. --> 
+        <Error Key="CBMemMgmtErr" NativeErrorCode="1">Memory management error.</Error>
+
+        <!-- Error thrown when cannot find the requested metadata column. --> 
+        <Error Key="CBMetadataColumnNotFound" NativeErrorCode="2">Metadata column not found.</Error>
+
+        <!-- Error thrown when result set traversal direction is not supported. --> 
+        <Error Key="CBResultSetTraverseDirNotSupported" NativeErrorCode="3">Result set traversal direction is not supported.</Error>
+
+        <!-- Error thrown when metadata source ID is invalid or not supported. --> 
+        <Error Key="CBMetadataSourceIDNotSupported" NativeErrorCode="4">Metadata source ID not supported.</Error>
+
+        <!-- Error thrown when attempting to map CB type to SQL type. -->
+        <Error Key="CBUnknownType" Params="1" NativeErrorCode="5">Unknown CodeBase data type: %1%</Error>
+
+        <!-- Error thrown when attempting to map SQL type to CB type. -->
+        <Error Key="CBUnknownSqlType" Params="1" NativeErrorCode="6">Unknown SQL data type: %1%</Error>
+
+        <!-- Error thrown when opening a table fails. -->
+        <Error Key="CBTableOpenError" Params="1" NativeErrorCode="7">Unable to open table: %1%.</Error>
+
+        <!-- Error thrown when attempting to access an invalid column. -->
+        <Error Key="CBInvalidColumnIndex" Params="1" NativeErrorCode="8">Invalid column index: %1%.</Error>
+
+        <!-- Error thrown when an error occurs while converting data in the DSII. -->
+        <Error Key="CBConvError" NativeErrorCode="9">Error converting CodeBase data to SQL data.</Error>
+
+        <!-- Error thrown when an error occurs while using a closed a table binary file. -->
+        <Error Key="CBBinaryFileOpenError" NativeErrorCode="10">Error opening binary file for table.</Error>
+
+        <!-- Error thrown when an error occurs while seeking within a table binary file. -->
+        <Error Key="CBBinaryFileSeekError" NativeErrorCode="11">Error attempting to seek within binary file.</Error>
+
+        <!-- Error thrown when an error occurs while reading from a table binary file. -->
+        <Error Key="CBBinaryFileReadError" NativeErrorCode="12">Error attempting to read data from binary file.</Error>
+
+        <!-- Error thrown when an error occurs while writing to a table binary file. -->
+        <Error Key="CBBinaryFileWriteError" NativeErrorCode="13">Error attempting to write data to binary file.</Error>
+
+        <!-- Error thrown when the DBF path isn't found in the registry. -->
+        <Error Key="CBDbfNotFound" NativeErrorCode="14">DBF key not found in connection string.</Error>
+
+        <!-- Error thrown when the row number is invalid for the table. -->
+        <Error Key="CBInvalidRowNum" Params="2" NativeErrorCode="15">Invalid row number (%1%) for table %2%.</Error>
+
+        <!-- Error thrown when there are no tables when running the Result on ResultsAndParams stored procedures. -->
+        <Error Key="CBNoTablesForStoredProcedure" NativeErrorCode="16">No available table to return for stored procedure.</Error>
+
+        <!-- Error thrown when there is an attempt to write to a read-only file. -->
+        <Error Key="CBReadOnlyWriteFileError" NativeErrorCode="17">Error attempting to write to a read-only file.</Error>
+
+        <!-- Error thrown when there is an attempt to write to negative date. -->
+        <Error Key="CBNegativeDate" NativeErrorCode="18">Error attempting to write a negative date value. Negative years for dates are unsupported by CodeBase.</Error>
+
+        <!-- Error thrown when a column name doesn't have the correct prefix for its type -->
+        <Error Key="CBInvalidColumnPrefix" Params="3" NativeErrorCode="19">Invalid column name '%1%' for column of type '%2%'. Columns of this type must have the prefix '%3%'.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column name which is too long. -->
+        <Error Key="CBColumnNameTooLong" Params="1" NativeErrorCode="20">Cannot create table: The column name '%1%' is too long. Codebase column names can be at most 10 characters long.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with an empty column name (''). -->
+        <Error Key="CBEmptyColumnName" Params="0" NativeErrorCode="21">Cannot create table: Column name is empty.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column of an invalid type. -->
+        <Error Key="CBInvalidColumnType" Params="1" NativeErrorCode="22">Cannot create table: '%1%' is not a valid CodeBase type.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with too many type parameters. -->
+        <Error Key="CBTooManyTypeParams" Params="1" NativeErrorCode="23">Cannot create table: Column '%1%' has too many type parameters.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a column size type parameter which is too large for the given type. -->
+        <Error Key="CBColumnSizeTooLarge" Params="3" NativeErrorCode="24">Cannot create table: Column size for '%3%', %1%, is larger than the maximum (%2%).</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a precision type parameter which is too large for the given type. -->
+        <Error Key="CBPrecisionTooLarge" Params="3" NativeErrorCode="25">Cannot create table: Precision for '%3%', %1%, is larger than the maximum (%2%).</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a scale type parameter which is too large for the given type. -->
+        <Error Key="CBScaleTooLarge" Params="3" NativeErrorCode="26">Cannot create table: Scale for '%3%', %1%, is larger than the maximum (%2%).</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a seconds precision type parameter which is too large for the given type. -->
+        <Error Key="CBSecondsPrecisionTooLarge" Params="3" NativeErrorCode="27">Cannot create table: Seconds precision for '%3%', %1%, is larger than the maximum (%2%).</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a column size which couldn't be converted to an integer. -->
+        <Error Key="CBCannotConvertColumnSize" Params="2" NativeErrorCode="28">Cannot create table: '%1%' is not a valid column size for '%2%'</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a precision which couldn't be converted to an integer. -->
+        <Error Key="CBCannotConvertPrecision" Params="2" NativeErrorCode="29">Cannot create table: '%1%' is not a valid precision for '%2%'</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a precision which couldn't be converted to an integer. -->
+        <Error Key="CBCannotConvertScale" Params="2" NativeErrorCode="30">Cannot create table: '%1%' is not a valid scale for '%2%'</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column with a precision which couldn't be converted to an integer. -->
+        <Error Key="CBCannotConvertSecondsPrecision" Params="2" NativeErrorCode="31">Cannot create table: '%1%' is not a valid seconds precision for '%2%'</Error>
+
+        <!-- Error thrown when the application attempts to create a table with a column of a type which will be stored in the binary file, but has a column size too small to hold the length/offset. -->
+        <Error Key="CBBinColumnTooSmall" Params="2" NativeErrorCode="32">Cannot create table: The column size of '%1%' must be at least '%2%' as it will be stored in the binary file.</Error>
+
+        <!-- Error thrown when the application attempts to create a table with the same name as one which already exists. -->
+        <Error Key="CBTableAlreadyExists" Params="1" NativeErrorCode="33">Cannot create table: Table '%1%' already exists.</Error>
+
+        <!-- Error thrown when the application attempts to create a table, but cannot create the binary file for it as a file with the same name already exists. -->
+        <Error Key="CBBinaryFileAlreadyExists" Params="2" NativeErrorCode="34">Cannot create table: Can't create binary file for new table '%1%' as the file '%2%' already exists.</Error>
+
+        <!-- Error thrown when the application attempts to create a table, but cannot create the binary file for it -->
+        <Error Key="CBCannotCreateBinaryFile" Params="2" NativeErrorCode="35">Cannot create table: Can't create binary file for new table '%1%' under the name '%2%'.</Error>
+
+        <!-- Error thrown when the CodeBase API returns an error when trying to create a table. -->
+        <Error Key="CBErrorCreatingTable" Params="2" NativeErrorCode="36">Cannot create table: CodeBase error occurred while attempting to create table '%1%' : '%2%'.</Error>
+
+        <!-- Error thrown when the CodeBase API returns an error when trying to close a table. -->
+        <Error Key="CBErrorClosingTable" Params="2" NativeErrorCode="37">Cannot create table: CodeBase error occurred while attempting to close table '%1%' : '%2%'.</Error>
+
+        <!-- Error thrown when attempting to create a table with an empty catalog. -->
+        <Error Key="CBEmptyCatalog" Params="0" NativeErrorCode="38">Cannot create table: Catalog must be non-empty.</Error>
+
+        <!-- Error thrown when there's a problem creating the directory structure for a catalog/schema combination. -->
+        <Error Key="CBCreatingDirectoryStructure" Params="2" NativeErrorCode="39">Could not create directory '%1%' : %2%</Error>
+
+        <!-- Error thrown when the application tries to drop a table which doesn't exist. -->
+        <Error Key="CBDropNonExistentTable" Params="1" NativeErrorCode="40">Could not drop table '%1%' : Table does not exist.</Error>
+
+        <!-- Error thrown when we can't open a table that is to be dropped. -->
+        <Error Key="CBCannotOpenDropTable" Params="2" NativeErrorCode="41">Could not open table '%1%' exclusively to drop it : %2%</Error>
+
+        <!-- Error thrown when we can't delete the binary file for a dropped table. -->
+        <Error Key="CBCannotDeleteBinaryFile" Params="2" NativeErrorCode="42">Could not delete the binary file located at '%1%' when dropping the table : %2%</Error>
+
+        <!-- Error thrown when we can't delete the a file when dropping an index/table. -->
+        <Error Key="CBCannotDeleteFile" Params="2" NativeErrorCode="42">Could not delete the file located at '%1%' when dropping the index or table : %2%</Error>
+
+        <!-- Error thrown when we can't drop a table. -->
+        <Error Key="CBCannotDropTable" Params="2" NativeErrorCode="43">Could not drop table '%1%' : %2%</Error>
+
+        <!-- Error thrown when the application tries to create an index with an invalid custom type. -->
+        <Error Key="CBInvalidIndexType" Params="1" NativeErrorCode="44">Invalid index type '%1%'. If specified, index type must be one of 'BTREE', 'CLUSTERED', 'CONTENT', 'HASHED', or 'OTHER'.</Error>
+
+        <!-- Error thrown when the application tries to create an index with an invalid name. -->
+        <Error Key="CBInvalidIndexName" Params="1" NativeErrorCode="45">Invalid index name '%1%'. The name of an index may not contain tab characters.</Error>
+
+        <!-- Error thrown when the index file for a table is malformed. -->
+        <Error Key="CBMalformedIndexFile" Params="2" NativeErrorCode="46">Index file for table '%1%' is malformed: %2%</Error>
+
+        <!-- Error thrown when an argument for an aggregate function type is incorrect. -->
+        <Error Key="CBAggrFnTypeErr" Params="2" NativeErrorCode="47">Argument %2% for scalar function '%1%' is not of the expected type.</Error>
+
+        <!-- Error thrown when an argument for the concat scalar function is incorrect. -->
+        <Error Key="CBConcatTypeErr" Params="2" NativeErrorCode="48">Argument %1% for the SF_CONCAT scalar function is of type '%2%' when only character types are valid.</Error>
+    </Package>
+  
+    <!-- Package CB_CONFIG_ERROR. Package ID corresponds to the CB_CONFIG_ERROR constant defined in CodeBaseConfig.h -->
+    <Package ID="1000" DefaultComponent="CodeBase Configuration">
+
+        <!-- Error thrown when an invalid DSN is set. -->
+        <Error Key="CBInvalidDsn" Params="1" NativeErrorCode="2000">Invalid DSN name: %1%.</Error>
+
+        <!-- Error thrown when an error occurs while trying to write a configuration value. -->
+        <Error Key="CBWriteError" Params="1" NativeErrorCode="2010">Error writing configuration value: %1%</Error>
+      
+    </Package>
+</Messages>

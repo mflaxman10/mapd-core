@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+  <!ELEMENT Messages (Package*)>
+
+  <!ELEMENT Package (Error*)>
+  <!ATTLIST Package ID CDATA #REQUIRED>
+  <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+  <!ELEMENT Error (#PCDATA)>
+  <!ATTLIST Error Key ID #REQUIRED>
+  <!ATTLIST Error Component CDATA #IMPLIED>
+  <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+  <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+      <Package ID="22" DefaultComponent="SimbaNetwork">
+
+      <!-- Error thrown when communication link error. --> 
+      <Error Key="NetworkCommLinkErr" NativeErrorCode="17">Error occurred during communication with the server.</Error>
+      
+      <!-- Error thrown when the client has an internal error. -->
+      <Error Key="NetworkInternalError" NativeErrorCode="42">Internal Client Error.</Error>
+      
+      <!-- Error thrown execution is cancelled on the client. -->
+      <Error Key="ExecutionCanceled" NativeErrorCode="61">Execution canceled.</Error>
+      
+      <!-- Error thrown when the connection timeout has been reached. -->
+      <Error Key="ConnectionTimeout" NativeErrorCode="50">The timeout has been reached before a response from the server was received.</Error>
+      
+      <!-- Called when there is an SSL verification error. -->
+      <Error Key="SslVerifyIdentity" NativeErrorCode="73">SSL could not verify the identity of the server.</Error>
+      
+      <!--  Failed to start up SSL. -->
+      <Error Key="SslStartupFailed" NativeErrorCode="74">SSL startup failed.</Error>
+      
+      <!-- Failed to disconnect SSL. -->
+      <Error Key="SslDisconnectFailed" NativeErrorCode="75">Failed disconnecting SSL"</Error>
+      
+      <!-- Error thrown when the client has an internal error. -->
+      <Error Key="NetworkInternalErrorWParam" NativeErrorCode="76" Params="1">Internal Client Error: %1%</Error>
+      
+       <!-- Failed to encrypt. -->
+      <Error Key="EncryptionFailure" NativeErrorCode="77" Params="1">Encryption failed: %1%</Error>
+      
+      <!-- Failed to sign. -->
+      <Error Key="SSLSignFailure" NativeErrorCode="78" Params="1">SSL Sign failed.</Error>
+      
+       <!-- Failed to create the SSL context. -->
+      <Error Key="SSLContextCreationFailure" NativeErrorCode="79" Params="1">Failed to create SSL context.</Error>
+
+    </Package>
+</Messages>

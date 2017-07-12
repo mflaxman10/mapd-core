@@ -1,0 +1,65 @@
+REGEDIT4
+
+; This registry file is for 32-bit data sources on 64-bit Windows.
+; Make sure to replace all instances of [INSTALL_DIRECTORY] with the installation directory for SimbaEngine before merging with Windows Registry.
+; Notice the double backslashes in the following example: 
+;   "C:\\Simba Technologies"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\ODBC Data Sources]
+"MapD32"="MapDDriver32"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\MapD32]
+"Database"="mapd"
+"Description"="MapD 32-bit Data Source"
+"Driver"="MapDDriver32"
+"Host"="kali.mapd.com:9091"
+"Max_Rows"="50"
+"PWD"="HyperInteractive"
+"UID"="mapd"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBCINST.INI]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBCINST.INI\ODBC Drivers]
+"MapDDriver32"="Installed"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBCINST.INI\MapDDriver32]
+"APILevel"="1"
+"ConnectFunctions"="YYY"
+"Description"="32-bit MapD Driver"
+"Driver"="c:\\MapD\\odbc\\bin32\\MapDODBC32.dll"
+"DriverODBCVer"="03.08"
+"Setup"="c:\\MapD\\odbc\\bin32\\MapDODBC32.dll"
+"SQLLevel"="1"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\MapD]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\MapD\ODBC]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\MapD\ODBC\Driver]
+"DriverManagerEncoding"="UTF-16"
+"DriverLocale"="en-US"
+"ErrorMessagesPath"="c:\\MapD\\ODBC\\ErrorMessages"
+"LogLevel"="0"
+"LogNamespace"=""
+"LogPath"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\MapD\ODBC\Server]
+"DriverManagerEncoding"="UTF-16"
+"DriverLocale"="en-US"
+"ErrorMessagesPath"="c:\\MapD\\ODBC\\ErrorMessages"
+"LogLevel"="0"
+"LogNamespace"=""
+"LogPath"=""
+"MaxConnections"="64"
+"ListenAddress"=""
+"IdleTimeout"="86400"
+"ListenPort"="1543"
+"UseSsl"="0"
+"SslCertfile"="c:\\Simba Technologies\\SimbaEngineSDK\\10.1\\Documentation\\SSLCertificates\\SampleServerCertificate.pem"
+"SslKeyFile"="c:\\Simba Technologies\\SimbaEngineSDK\\10.1\\Documentation\\SSLCertificates\\SampleServerKey.pem"
+"MinWorkerThreads"="10"
+"MaxWorkerThreads"="10"

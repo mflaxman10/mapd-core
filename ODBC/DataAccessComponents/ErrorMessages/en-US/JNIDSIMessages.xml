@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+  <!ELEMENT Messages (Package*)>
+
+  <!ELEMENT Package (Error*)>
+  <!ATTLIST Package ID CDATA #REQUIRED>
+  <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+  <!ELEMENT Error (#PCDATA)>
+  <!ATTLIST Error Key ID #REQUIRED>
+  <!ATTLIST Error Component CDATA #IMPLIED>
+  <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+  <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+    <!-- #################################################################################### -->
+	<!-- Package JNIDSI_ERROR. ID corresponds to JNIDSI_ERROR constant defined in JNIDSI.h -->
+    <Package ID="50" DefaultComponent="JNIDSI">
+
+      <!-- Error thrown when converting Java attribute data but the attribute data type is invalid or not supported in C++ attribute data. -->
+      <Error Key="JavaAttrDataTypeInvalidOrNotSupportedInCPlusPlus" NativeErrorCode="60001">Java attribute data type is invalid or not supported in C++ attribute data.</Error>
+
+      <!-- Error thrown when converting C++ attribute data but the attribute data type is invalid or not supported in Java attribute data.  -->
+      <Error Key="CPlusPlusAttrDataTypeInvalidOrNotSupportedInJava" NativeErrorCode="60002">C++ attribute data type is invalid or not supported in Java attribute data.</Error>
+
+      <!-- Error thrown when using a method that has not been implemented yet. -->
+      <Error Key="NotImplYet" NativeErrorCode="60003">Method not implemented yet.</Error>
+
+      <!-- Error thrown when Java variant is invalid or not found. -->
+      <Error Key="InvalidJavaVariant" NativeErrorCode="60004">Java variant invalid or not found.</Error>
+
+      <!-- Error thrown when converting Java variant but the variant type is invalid or not supported in C++ variant. -->
+      <Error Key="JavaVariantTypeInvalidOrNotSupportedInCPlusPlus" NativeErrorCode="60005">Java variant type is invalid or not supported in C++ variant.</Error>
+
+      <!-- Error thrown when converting C++ variant but the variant type is invalid or not supported in Java variant.  -->
+      <Error Key="CPlusPlusVariantTypeInvalidOrNotSupportedInJava" NativeErrorCode="60006">C++ variant type is invalid or not supported in Java variant.</Error>
+
+      <!-- Error thrown when JNI raw environment is invalid or not found. -->
+      <Error Key="InvalidJNIRawEnvironment" NativeErrorCode="60007">JNI raw environment is invalid or not found.</Error>
+
+      <!-- Error thrown when Java throwable exception is invalid or not found. -->
+      <Error Key="InvalidJavaThrowableException" NativeErrorCode="60008">Java throwable exception is invalid or not found.</Error>
+
+      <!-- Error thrown when exception wrapper is invalid or not found. -->
+      <Error Key="InvalidExceptionWrapper" NativeErrorCode="60009">Exception wrapper is invalid or not found.</Error>
+
+      <!-- Error thrown when failed to convert jstring to jchar*. -->
+      <Error Key="JavaStringToCharacterBufferConvFail" NativeErrorCode="60012">Failed to convert Java string to Java character buffer.</Error>
+
+      <!-- Error thrown when failed to attach thread to jvm. -->
+      <Error Key="JVMAttachThreadFail" NativeErrorCode="60013">Failed to attach thread to JVM.</Error>
+
+      <!-- Error thrown when string data cannot align properly with target buffer. -->
+      <Error Key="ByteAlignError" NativeErrorCode="60014">String data cannot align properly with target buffer.</Error>
+
+      <!-- Error thrown when string conversion resulted in truncation. -->
+      <Error Key="StringConvTrunError" NativeErrorCode="60015">Truncation during string converstion.</Error>
+
+      <!-- Error thrown when byte array converion failed. -->
+      <Error Key="ByteArrayConError" NativeErrorCode="60016">Byte array conversion failed.</Error>
+
+      <!-- Error thrown when jobject is invalid or not found. -->
+      <Error Key="InvalidJavaObject" NativeErrorCode="60018">Java object is invalid or not found.</Error>
+
+      <!-- Error thrown when C++ proxy mananger is invalid or not found. -->
+      <Error Key="InvalidProxyManager" NativeErrorCode="60019">Proxy manager is invalid or not found. </Error>
+
+      <!-- Error thrown when using C++ proxy manager but proxy manager is not initialized yet. -->
+      <Error Key="ProxyManagerNotInitYet" NativeErrorCode="60020">Unable to use proxy manager that is not initialized yet.</Error>
+
+      <!-- Error thrown when JVM is invalid or not found. -->
+      <Error Key="InvalidJVM" NativeErrorCode="60021">JVM is invalid or not found.</Error>
+
+      <!-- Error thrown when Java OutOfMemoryError is caught. -->
+      <Error Key="OutOfMemError" NativeErrorCode="60027">Out of memory: Java OutOfMemoryError caught.</Error>
+
+      <!-- Error thrown when local reference frame is invalid. -->
+      <Error Key="InvalidLocalRefFrame" NativeErrorCode="60028">Local reference frame is invalid.</Error>
+
+      <!-- Error thrown when C++ code cannot obtain method IDs for Java methods. -->
+      <Error Key="CannotObtainJavaMethodID" Params="1" NativeErrorCode="60029">Cannot obtain Java method ID: %1%</Error>
+
+      <!-- Error thrown when C++ code cannot find a Java class. -->
+      <Error Key="CannotFindJavaClass" Params="1" NativeErrorCode="60030">Cannot find Java class: %1%</Error>
+
+      <!-- Error thrown when SQL Data type is invalid. -->
+      <Error Key="InvalidSQLDataType" NativeErrorCode="60031">SQL data type is invalid.</Error>
+
+      <!-- Error thrown when converting from Java to a specified C++ SQL type, but the types do not match. -->
+      <Error Key="SQLTypesNotMatch" NativeErrorCode="60032">Conversion from Java to C++ SQL type failed, source and destination SQL types do not match.</Error>
+
+      <!-- Error thrown when execution result type is invalid. -->
+      <Error Key="InvalidExecResultType" NativeErrorCode="60040">Execution result type is invalid.</Error>
+
+      <!-- Error thrown when parameter metadata is invalid or not found. -->
+      <Error Key="InvalidParamMetadata" NativeErrorCode="60041">Parameter metadata is invalid or not found.</Error>
+
+      <!-- Error thrown when type metadata is invalid or not found. -->
+      <Error Key="InvalidTypeMetadata" NativeErrorCode="60042">Type metadata is invalid or not found.</Error>
+
+      <!-- Error thrown when getting data but data has not been set yet. -->
+      <Error Key="CannotGetDataNotSetYet" NativeErrorCode="60043">Cannot get data that has not been set yet. Ensure that a set*() function has been called on the DataWrapper object, or setNull() has been called if the data is NULL.</Error>
+
+      <!-- Error thrown when inserting a parmaeter metadata into array list but replaced an existing parameter metadata. -->
+      <Error Key="ReplacedParamMetadata" NativeErrorCode="60044">Replaced existing parameter metadata with another parameter metadata.</Error>
+
+      <!-- Error thrown when the C++ and Java parameter set batches does not match in size. -->
+      <Error Key="ParamBatchSizeMismatch" NativeErrorCode="60045">Parameter set batches size mismatch, different number of parameter sets in batches.</Error>
+
+      <!-- Error thrown when the translation from Java exception to C++ exception failed. -->
+      <Error Key="VerifyJavaAndExceptionTranslateFail" NativeErrorCode="60055">Failed translating a Java exception to a C++ exception.</Error>
+
+      <!-- Error thrown when null data is provided while non-null data is expected. -->
+      <Error Key="NonNullDataExpected" NativeErrorCode="60056">Null data provided while non-null data is expected.</Error>
+
+      <!-- Error thrown when an output parameter set is expected but cannot be found. -->
+      <Error Key="OutputParamSetExpectedButNotFound" NativeErrorCode="60057">Output parameter set is expected but cannot be found.</Error>
+
+      <!-- Error thrown when metadata column tag is invalid. -->
+      <Error Key="InvalidMetadataColumnTag" Params="1" NativeErrorCode="60061">Invalid metadata column tag: %1%.</Error>
+
+      <!-- Error thrown when cursor type invalid or not supported. -->
+      <Error Key="CursorTypeNotSupported" Params="1" NativeErrorCode="60062">Cursor type is not supported: %1%</Error>
+
+      <!-- Error thrown when execution result type is not recognized. -->
+      <Error Key="InvalidExecutionResultType" Params="0" NativeErrorCode="60064">Invalid execution result type.</Error>
+
+    </Package>
+</Messages>

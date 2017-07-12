@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages [
+    <!ELEMENT Messages (Package*)>
+
+    <!ELEMENT Package (Error*)>
+    <!ATTLIST Package ID CDATA #REQUIRED>
+    <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+    <!ELEMENT Error (#PCDATA)>
+    <!ATTLIST Error Key ID #REQUIRED>
+    <!ATTLIST Error Component CDATA #IMPLIED>
+    <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+    <!ATTLIST Error Params CDATA "0">
+]>
+
+<Messages>
+  <!-- #################################################################################### -->
+  <Package ID="11" DefaultComponent="OLEDB">
+    <!-- Errors and warnings in general operation. -->
+    
+    <!-- Error thrown when an unexpected exception is caught. --> 
+    <Error Key="GenErr" NativeErrorCode="100000">General error: Unexpected exception has been caught.</Error>
+
+    <!-- Error thrown when an exception with message is caught. --> 
+    <Error Key="ErrWithMsg" Params="1" NativeErrorCode="100010">General error: %1%</Error>
+
+    <!-- Error thrown when extra connections are required, but DBPROP_MULTIPLECONNECTIONS is disabled. --> 
+    <Error Key="ConnLimitReached" NativeErrorCode="100020">The operation required an additional connection to be created, but DBPROP_MULTIPLECONNECTIONS was disabled, or the connection limit was reached for the data source.</Error>
+
+    <!-- Error thrown when ClassFactoryWrapper::CreateInstanceImpl() fails to create an instance, i.e. ClassFactoryWrapper::CreateInstanceImpl() called ClassFactory::CreateInstance(), which failed.--> 
+    <Error Key="CreateInstanceFailed" Params="1" NativeErrorCode="100030">ClassFactory::CreateInstance() failed with HRESULT %1%.</Error>
+
+    <!-- Error thrown when creating a classfactory instance in the constructor of ClassFactoryWrapper fails. --> 
+    <Error Key="CreateClassFactoryFailed" Params="1" NativeErrorCode="100040">Failed to create IClassFactory instance in constructor of ClassFactoryWrapper: CoGetClassObject() returned %1%.</Error>
+
+    <!-- Error thrown when trying to access a query manager's current result, but none exists. --> 
+    <Error Key="NoResultGenerated" NativeErrorCode="100050">The command generated no result. This is a logic error in the provider.</Error>
+
+    <!-- Error thrown when the IResult created within IOpenRowset::OpenRowset() is a rowcount result. --> 
+    <Error Key="OpenRowsetGeneratedRowcount" Params="1" NativeErrorCode="100060">Rowcount was generated when attempting to open table %1%. This is a logic error in the provider.</Error>
+
+    <!-- Error thrown when trying to get or set the wrong type of VARIANT value. -->
+    <Error Key="IncorrectVariantType" Params="2" NativeErrorCode="100070">Incorrect variant type: %1%. Expected %2%.</Error>
+
+    <!-- Error thrown when a handle generator returns 0 because it was out of handles.. -->
+    <Error Key="HandleLimitReached" NativeErrorCode="100080">Too many handles. Free handles to generate more.</Error>
+      
+    <!-- Error thrown when a trying to ready a VT_BOOL value with invalid data. -->
+    <Error Key="InvalidVTBOOL" NativeErrorCode="100100">Invalid VT_BOOL value.</Error>
+    
+    <!-- Error thrown when the branding information for registering the provider into the registry is missing. -->
+    <Error Key="BrandingInformationMissing" NativeErrorCode="100110">Branding information for registering the provider into the registry is missing.</Error>
+      
+    <!-- Errors and warnings when creating accessors. -->
+
+    <!-- Error thrown when we are given an invalid value for dwAccessorFlags. --> 
+    <Error Key="InvalidAccessorFlags" NativeErrorCode="101000">Invalid dwAccessorFlags: dwAccessorFlags must be a bitmask of one or more of DBACCESSOR_PASSBYREF, DBACCESSOR_ROWDATA, DBACCESSOR_PARAMETERDATA, DBACCESSOR_OPTIMIZED, and/or DBACCESSOR_INHERITED.</Error>
+
+    <!-- Error thrown when the consumer attempts to create a parameter accessor on a rowset. --> 
+    <Error Key="ParamAccessorOnRowset" NativeErrorCode="101010">Cannot create a parameter accessor on a rowset.</Error>
+
+    <!-- Error thrown when the consumer attempts to create an accessor without specifying either DBACCESSOR_ROWDATA or DBACCESSOR_PARAMETERDATA. --> 
+    <Error Key="AccessorNeitherParamOrRow" NativeErrorCode="101020">Invalid dwAccessorFlags: dwAccessorFlags must contain at least one of DBACCESSOR_ROWDATA and DBACCESSOR_PARAMETERDATA.</Error>
+    
+    <!-- Error thrown when using DBACCESSOR_INHERITED flag on non-row accessor. --> 
+    <Error Key="InheritedAccessorOnNonRowAccessor" NativeErrorCode="101030">Invalid dwAccessorFlags: DBACCESSOR_INHERITED dwAccessorFlag can only be set for row accessors.</Error>
+    
+    <!-- Error thrown when using DBACCESSOR_INHERITED flag on non-row accessor. --> 
+    <Error Key="InheritedAccessorOnRowAccessorNoParentCommand" NativeErrorCode="101040">Invalid dwAccessorFlags: DBACCESSOR_INHERITED dwAccessorFlag can only be set when creating accessor on a rowset with a parent command.</Error>
+    
+    <!-- Error thrown when we are given an invalid column/parameter ordinal in an accessor binding. --> 
+    <Error Key="InvalidBindingOrdinal" Params="1" NativeErrorCode="101050">In binding %1%: Bad binding ordinal 0.</Error>
+
+    <!-- Error thrown when we are given a column ordinal in an accessor binding which is too large for the number of columns in the resultset. --> 
+    <Error Key="InvalidBindingColumnOrdinal" Params="3" NativeErrorCode="101060">In binding %1%: Invalid column ordinal %2%. The result has only %3% columns.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwPart in an accessor binding. --> 
+    <Error Key="InvalidBindingDwPart" Params="2" NativeErrorCode="101070">In binding %1%: Bad dwPart value %2%. dwPart must be a bitmask composed of at least one of DBPART_VALUE, DBPART_LENGTH, and DBPART_STATUS.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::eParamIO in an accessor binding. --> 
+    <Error Key="InvalidBindingEParamIo" Params="2" NativeErrorCode="101080">In binding %1%: Bad eParamIO value %2%. eParamIO must be a bitmask composed of at least one of DBPARAMIO_INPUT and DBPARAMIO_OUTPUT for parameter accessors.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::eParamIO in an accessor binding. --> 
+    <Error Key="InputParamNoValueBound" Params="1" NativeErrorCode="101090">In binding %1%: For input parameters, dwPart must contain DBPART_VALUE.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="InvalidBindingTypeOnlyModifiers" Params="2" NativeErrorCode="101100">In binding %1%: Bad dwType value %2%. It cannot consist only of some combination of DBTYPE_BYREF, DBTYPE_RESERVED, DBTYPE_ARRAY, and DBTYPE_VECTOR.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="InvalidBindingTypeMultipleModifiers" Params="2" NativeErrorCode="101110">In binding %1%: Bad dwType value %2%. Cannot use more than one of DBTYPE_BYREF, DBTYPE_VECTOR, or DBTYPE_ARRAY simultaneously.</Error>
+    
+    <!-- Error thrown when we are given an unsupported DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="UnsupportedBindingTypeModifier" Params="3" NativeErrorCode="101120">In binding %1%: Bad dwType value %2%. %3% is not supported.</Error>
+
+    <!-- Error thrown when we are given an unsupported DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="UnsupportedDBTypeInBinding" Params="2" NativeErrorCode="101130">In binding %1%: Unsupported dwType value %2%.</Error>
+
+    <!-- Error thrown when we are given an unsupported DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="UnsupportedBindingTypeConsumerOwnedByRefBSTR" Params="2" NativeErrorCode="101140">In binding %1%: Bad dwType value %2%. DBTYPE_BSTR|DBTYPE_BYREF is not supported with consumer-owned memory.</Error>
+    
+    <!-- Error thrown when we are given an invalid DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="InvalidParameterBindingProviderOwnedMemory" Params="1" NativeErrorCode="101150">In binding %1%: Cannot use provider-owned memory for parameter bindings.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwType in an accessor binding. --> 
+    <Error Key="InvalidColumnBindingProviderOwnedMemory" Params="1" NativeErrorCode="101160">In binding %1%: Can only use provider-owned memory for DBTYPE_BSTR, X|DBTYPE_BYREF, X|DBTYPE_ARRAY, or X|DBTYPE_VECTOR.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwMemOwner in an accessor binding. --> 
+    <Error Key="InvalidBindingDwMemOwner" Params="2" NativeErrorCode="101170">In binding %1%: Bad dwMemOwner %2%. dwMemOwner must be either DBMEMOWNER_CLIENTOWNED or DBMEMOWNER_PROVIDEROWNED.</Error>
+
+    <!-- Error thrown when we are given an invalid DBBINDING::dwFlags in an accessor binding. --> 
+    <Error Key="UnsupportedBindingDwFlags" Params="2" NativeErrorCode="101180">In binding %1%: Unsupported dwFlags %2%.</Error>
+
+    <!-- Error thrown when we are given a DBTYPE to convert to which we do not support for the given source type. --> 
+    <Error Key="UnsupportedConversion" Params="3" NativeErrorCode="101190">In binding %1%: Conversion from %2% to %3% is not supported.</Error>
+
+    <!-- Error thrown when an input parameter is bound more than once in a single accessor. --> 
+    <Error Key="InputParamBoundMultipleTimes" Params="2" NativeErrorCode="101200">Input parameter bound multiple times: Parameter %1% was bound in bindings %2%.</Error>
+
+    <!-- Error thrown when binding DBTYPE_BYTES by reference without also binding length, as that leaves no way to figure out the length of the data. --> 
+    <Error Key="BoundBytesByRefWithoutLength" Params="1" NativeErrorCode="101210">In binding %1%: Cannot bind DBTYPE_BYTES|DBTYPE_BYREF without binding the associated length.</Error>
+
+    <!-- Error thrown when binding a column with provider-owned memory with a DBTYPE distinct from the column's DBTYPE. --> 
+    <Error Key="InvalidBindingProvOwnedMemWrongType" Params="1" NativeErrorCode="101220">In binding %1%: When binding using provider-owned memory, the DBTYPE must match the column's type.</Error>
+
+    
+    <!-- Errors and warnings from the command object. -->
+
+    <!-- Error thrown when implicitly re-preparing a statement on a command fails. --> 
+    <Error Key="ImplicitReprepareFailed" NativeErrorCode="102000">Failed to implicitly re-prepare command.</Error>
+
+    <!-- Error thrown when Command::Execute() is called, but not all required parameters have metadata populated (either by the DSII or the consumer via ICommandWithParameters::SetParameterInfo(). --> 
+    <Error Key="MissingParameterRecord" Params="1" NativeErrorCode="102010">Missing parameter record for parameter %1%.</Error>
+
+    <!-- Error thrown when Command::Execute() is called for a statement with parameters, and no parameters are given by the consumer. --> 
+    <Error Key="NoParamsGivenForStmtWithParams" NativeErrorCode="102020">No parameter data was supplied for the execution of a statement with parameters.</Error>
+
+    <!-- Error thrown when Command::Execute() is called for a statement with parameters, and a binding in the supplied accessor has an ordinal higher than the # of parameters in the statement. --> 
+    <Error Key="BadParamBindingInvalidOrdinal" Params="3" NativeErrorCode="102030">In binding %1%: Invalid parameter ordinal %2%. The statement has only %3% parameters.</Error>
+
+    <!-- Error thrown when Command::Execute() is called, but one of the parameters has no binding in the supplied accessor. --> 
+    <Error Key="ParameterNotBound" Params="1" NativeErrorCode="102040">Required parameter %1% not bound.</Error>
+
+    <!-- Error thrown when Command::Execute() is called, but one of the input-only parameters has was bound as output in the supplied accessor. -->
+    <Error Key="InputOnlyParamBoundAsOutput" Params="1" NativeErrorCode="102050">Input-only parameter %1% was bound as output.</Error>
+
+    <!-- Error thrown when Command::Execute() is called, but one of the output-only parameters has was bound as input in the supplied accessor. -->
+    <Error Key="OutputOnlyParamBoundAsInput" Params="1" NativeErrorCode="102060">Output-only parameter %1% was bound as input.</Error>
+
+    <!-- Error thrown when Command::SetParameterInfo() is called, but one of the param info entries has an invalid type name. -->
+    <Error Key="InvalidTypeName" Params="1" NativeErrorCode="102070">Invalid type name: "%1%"</Error>
+
+    <!-- Error posted ICommandWithParameters::SetParameterInfo is called with a null pwszDataSourceType indicating default conversion. -->
+    <Error Key="DefaultTypeConversionNotSupported" NativeErrorCode="102080">Default type conversion is not supported.</Error>
+
+    <!-- Error thrown when one or more parameters in a parameter set failed to convert. -->
+    <Error Key="InputParamSetFailed" NativeErrorCode="102090">One or more input parameters could not be converted.</Error>
+
+    <!-- Error thrown when command interface functions are used while an asynchronous execution is in progress. -->
+    <Error Key="AsyncExecInProgress" NativeErrorCode="102100">Asynchronous execution in progress.</Error>
+
+    <!-- Errors and warnings from the rowset object. -->
+
+    <!-- Error thrown when calling certain methods on a rowset after it has been put into an invalid state (no underlying IResult) due to a failed RestartPosition() call. -->
+    <Error Key="RowsetHasNoResult" NativeErrorCode="103000">Rowset is in an invalid state due to a previous call to IRowset::RestartPosition() which failed.</Error>
+  </Package>
+</Messages>

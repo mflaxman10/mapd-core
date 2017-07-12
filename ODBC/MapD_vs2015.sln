@@ -1,0 +1,66 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 15
+VisualStudioVersion = 15.0.26228.9
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MapD", "MapD_vs2015.vcxproj", "{E01390E9-A52F-4F38-BB11-B04216BD4221}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		debug_MTDLL_Server|Win32 = debug_MTDLL_Server|Win32
+		debug_MTDLL_Server|x64 = debug_MTDLL_Server|x64
+		debug_MTDLL|Win32 = debug_MTDLL|Win32
+		debug_MTDLL|x64 = debug_MTDLL|x64
+		debug_Server|Win32 = debug_Server|Win32
+		debug_Server|x64 = debug_Server|x64
+		debug|Win32 = debug|Win32
+		debug|x64 = debug|x64
+		release_MTDLL_Server|Win32 = release_MTDLL_Server|Win32
+		release_MTDLL_Server|x64 = release_MTDLL_Server|x64
+		release_MTDLL|Win32 = release_MTDLL|Win32
+		release_MTDLL|x64 = release_MTDLL|x64
+		release_Server|Win32 = release_Server|Win32
+		release_Server|x64 = release_Server|x64
+		release|Win32 = release|Win32
+		release|x64 = release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL_Server|Win32.ActiveCfg = debug_MTDLL_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL_Server|Win32.Build.0 = debug_MTDLL_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL_Server|x64.ActiveCfg = debug_MTDLL_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL_Server|x64.Build.0 = debug_MTDLL_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL|Win32.ActiveCfg = debug_MTDLL|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL|Win32.Build.0 = debug_MTDLL|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL|x64.ActiveCfg = debug_MTDLL|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_MTDLL|x64.Build.0 = debug_MTDLL|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_Server|Win32.ActiveCfg = debug_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_Server|Win32.Build.0 = debug_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_Server|x64.ActiveCfg = debug_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug_Server|x64.Build.0 = debug_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug|Win32.ActiveCfg = debug|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug|Win32.Build.0 = debug|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug|x64.ActiveCfg = debug|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.debug|x64.Build.0 = debug|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL_Server|Win32.ActiveCfg = release_MTDLL_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL_Server|Win32.Build.0 = release_MTDLL_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL_Server|x64.ActiveCfg = release_MTDLL_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL_Server|x64.Build.0 = release_MTDLL_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL|Win32.ActiveCfg = release_MTDLL|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL|Win32.Build.0 = release_MTDLL|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL|x64.ActiveCfg = release_MTDLL|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_MTDLL|x64.Build.0 = release_MTDLL|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_Server|Win32.ActiveCfg = release_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_Server|Win32.Build.0 = release_Server|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_Server|x64.ActiveCfg = release_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release_Server|x64.Build.0 = release_Server|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release|Win32.ActiveCfg = release|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release|Win32.Build.0 = release|Win32
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release|x64.ActiveCfg = release|x64
+		{E01390E9-A52F-4F38-BB11-B04216BD4221}.release|x64.Build.0 = release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(DPCodeReviewSolutionGUID) = preSolution
+		DPCodeReviewSolutionGUID = {00000000-0000-0000-0000-000000000000}
+	EndGlobalSection
+EndGlobal

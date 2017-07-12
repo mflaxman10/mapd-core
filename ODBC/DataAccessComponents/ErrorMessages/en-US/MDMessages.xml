@@ -1,0 +1,38 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Messages[
+    <!ELEMENT Messages (Package*)>
+
+    <!ELEMENT Package (Error*)>
+    <!ATTLIST Package ID CDATA #REQUIRED>
+    <!ATTLIST Package DefaultComponent CDATA #REQUIRED>
+
+    <!ELEMENT Error (#PCDATA)>
+    <!ATTLIST Error Key ID #REQUIRED>
+    <!ATTLIST Error Component CDATA #IMPLIED>
+    <!ATTLIST Error NativeErrorCode CDATA #REQUIRED>
+    <!ATTLIST Error Params CDATA "0">
+]>
+<Messages>
+  <!-- Package ID corresponds to the MD_ERROR constant defined in UltraLight.h -->
+  <Package ID="101" DefaultComponent="MapD">
+    <!-- Error thrown when result set traversal direction is not supported. -->
+    <Error Key="MDResultSetTraverseDirNotSupported" NativeErrorCode="3" Params="0">Result set traversal direction is not supported.</Error>
+    <!-- Configuration dialog error messages. -->
+    <!-- Error thrown when an unknown error occurs while trying to connect. -->
+    <Error Key="MDConnectionErrorGen" NativeErrorCode="1000" Params="0">Unknown error occurred while trying to connect.</Error>
+    <!-- Error thrown when an error occurs while trying to connect. -->
+    <Error Key="MDConnectionError" Params="1" NativeErrorCode="1010">Error occurred while trying to connect: %1%</Error>
+    <!-- Error thrown when an error occurs while trying to load a string resource for the dialog. -->
+    <Error Key="MDStringResourceError" Params="1" NativeErrorCode="1020">String resource %1% not found.</Error>
+    <!-- Error thrown when an error occurs while trying to load a cursor resource.. -->
+    <Error Key="MDCursorResourceError" Params="1" NativeErrorCode="1030">An error occurred while attempting to load a cursor: %1%</Error>
+    <Error Key="MDEmptyConnectAttr" Params="1" NativeErrorCode="10">Empty string for required connect attribute: %1%</Error>
+    <Error Key="MDInvalidHostPort" Params="0" NativeErrorCode="10">Host format must be in the form HOST:PORT.</Error>
+    <Error Key="MDPortNotNumeric" Params="0" NativeErrorCode="10">Port specification must be numeric.</Error>
+    <Error Key="MDBothServerHost" Params="0" NativeErrorCode="10">You cannot specify both HOST and SERVER.</Error>
+    <Error Key="MDNoServerHost" Params="0" NativeErrorCode="10">You must speicfy either HOST or SERVER connection attributes.</Error>
+    <Error Key="MDTooManyHostValues" Params="0" NativeErrorCode="10">Too many HOST attributes.  You must specify only HOST or HOST:PORT.</Error>
+    <Error Key="MDThriftException" Params="1" NativeErrorCode="10">Protocol error: %1%</Error>
+    <Error Key="MDMapDException" Params="1" NativeErrorCode="10">General MapD Error: %1%</Error>
+  </Package>
+</Messages>

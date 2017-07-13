@@ -725,6 +725,9 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
       CHECK_EQ(kINSERT, stmt_type);
       const auto td = session_info.get_catalog().getMetadataForTable(plan_ptr->get_result_table_id());
       CHECK(td);
+      if (td && td->nShards) {
+        throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
+      }
       if (td->partitions == "REPLICATED") {
         // This is just a placeholder, we need real replication.
         auto all_results = leaf_aggregator_.forwardQueryToLeaves(session_info, query_str);
@@ -2726,6 +2729,18 @@ void MapDHandler::convert_result(TQueryResult& _return, const ResultRows& result
   create_simple_result(_return, results, column_format, "Result");
 }
 
+namespace {
+
+void check_table_not_sharded(const Catalog_Namespace::Catalog& cat, const int table_id) {
+  const auto td = cat.getMetadataForTable(table_id);
+  CHECK(td);
+  if (td->nShards) {
+    throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
+  }
+}
+
+}  // namespace
+
 void MapDHandler::sql_execute_impl(TQueryResult& _return,
                                    const Catalog_Namespace::SessionInfo& session_info,
                                    const std::string& query_str,
@@ -2817,6 +2832,9 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
         root_plan = optimizer.optimize();
         CHECK(root_plan);
         std::unique_ptr<Planner::RootPlan> plan_ptr(root_plan);  // make sure it's deleted
+        if (g_cluster && plan_ptr->get_stmt_type() == kINSERT) {
+          check_table_not_sharded(session_info.get_catalog(), plan_ptr->get_result_table_id());
+        }
         if (explain_stmt != nullptr) {
           root_plan->set_plan_dest(Planner::RootPlan::Dest::kEXPLAIN);
         }

@@ -514,9 +514,9 @@ size_t get_hash_entry_count(const ExpressionRange& col_range) {
     CHECK_EQ(col_range.getIntMin(), int64_t(0));
     CHECK_EQ(col_range.getIntMax(), int64_t(-1));
     CHECK(col_range.hasNulls());
-    return 1;
+    return 0;
   }
-  return col_range.getIntMax() - col_range.getIntMin() + 1 + (col_range.hasNulls() ? 1 : 0);
+  return col_range.getIntMax() - col_range.getIntMin() + 1;
 }
 
 }  // namespace
@@ -528,6 +528,9 @@ int JoinHashTable::initHashTableForDevice(const ChunkKey& chunk_key,
                                           const Data_Namespace::MemoryLevel effective_memory_level,
                                           const int device_id) {
   auto hash_entry_count = get_hash_entry_count(col_range_);
+  if (!hash_entry_count) {
+    return 0;
+  }
 #ifdef HAVE_CUDA
   const auto shard_count = get_shard_count(qual_bin_oper_.get(), ra_exe_unit_, executor_);
   const size_t entries_per_shard{shard_count ? get_entries_per_shard(hash_entry_count, shard_count) : 0};

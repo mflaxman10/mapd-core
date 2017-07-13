@@ -854,7 +854,7 @@ TEST(Select, ComplexQueries) {
     c("SELECT x, y FROM (SELECT a.str AS str, b.x AS x, a.y AS y FROM test a, join_test b WHERE a.x = b.x) WHERE str = "
       "'foo' ORDER BY x LIMIT 1;",
       dt);
-    c("SELECT * FROM (SELECT y, b.str FROM test a JOIN join_test b ON a.x = b.x) ORDER BY y, str;", dt);
+    c("SELECT * FROM (SELECT a.y, b.str FROM test a JOIN join_test b ON a.x = b.x) ORDER BY y, str;", dt);
     const auto rows = run_multiple_agg(
         "SELECT x + y AS a, COUNT(*) * MAX(y) - SUM(z) AS b FROM test "
         "WHERE z BETWEEN 100 AND 200 GROUP BY x, y ORDER BY a DESC LIMIT 2;",
@@ -1986,27 +1986,27 @@ void import_join_test() {
   g_sqlite_comparator.query(drop_old_test);
   const std::string create_test{
 #ifdef ENABLE_MULTIFRAG_JOIN
-      "CREATE TABLE join_test(x int not null, str text encoding dict, dup_str text encoding dict) WITH "
+      "CREATE TABLE join_test(x int not null, y int, str text encoding dict, dup_str text encoding dict) WITH "
       "(fragment_size=2);"
 #else
-      "CREATE TABLE join_test(x int not null, str text encoding dict, dup_str text encoding dict) WITH "
+      "CREATE TABLE join_test(x int not null, y int str text encoding dict, dup_str text encoding dict) WITH "
       "(fragment_size=3);"
 #endif
   };
   run_ddl_statement(create_test);
-  g_sqlite_comparator.query("CREATE TABLE join_test(x int not null, str text, dup_str text);");
+  g_sqlite_comparator.query("CREATE TABLE join_test(x int not null, y int, str text, dup_str text);");
   {
-    const std::string insert_query{"INSERT INTO join_test VALUES(7, 'foo', 'foo');"};
+    const std::string insert_query{"INSERT INTO join_test VALUES(7, 43, 'foo', 'foo');"};
     run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
     g_sqlite_comparator.query(insert_query);
   }
   {
-    const std::string insert_query{"INSERT INTO join_test VALUES(8, 'bar', 'foo');"};
+    const std::string insert_query{"INSERT INTO join_test VALUES(8, null, 'bar', 'foo');"};
     run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
     g_sqlite_comparator.query(insert_query);
   }
   {
-    const std::string insert_query{"INSERT INTO join_test VALUES(9, 'baz', 'bar');"};
+    const std::string insert_query{"INSERT INTO join_test VALUES(9, null, 'baz', 'bar');"};
     run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
     g_sqlite_comparator.query(insert_query);
   }
@@ -2539,12 +2539,15 @@ TEST(Select, Subqueries) {
 TEST(Select, InnerJoins) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
+    c("SELECT COUNT(*) FROM test a JOIN single_row_test b ON a.x = b.x;", dt);
     c("SELECT COUNT(*) FROM test JOIN test_inner ON test.x = test_inner.x;", dt);
-    c("SELECT y, z FROM test JOIN test_inner ON test.x = test_inner.x order by y;", dt);
+    c("SELECT a.y, z FROM test a JOIN test_inner b ON a.x = b.x order by a.y;", dt);
     c("SELECT COUNT(*) FROM test, test_inner WHERE test.real_str = test_inner.str;", dt);
     c("SELECT COUNT(*) FROM test JOIN test_inner ON test.str = test_inner.str AND test.x = 7;", dt);
     c("SELECT a.x, b.str FROM test AS a JOIN join_test AS b ON a.str = b.str AND a.x = b.x ORDER BY a.x, b.str;", dt);
     c("SELECT a.x, b.str FROM test AS a JOIN join_test AS b ON a.x = b.x AND a.str = b.str ORDER BY a.x, b.str;", dt);
+    c("SELECT a.z, b.str FROM test a JOIN join_test b ON a.y = b.y AND a.x = b.x ORDER BY a.z, b.str;", dt);
+    c("SELECT a.z, b.str FROM test a JOIN test_inner b ON a.y = b.y AND a.x = b.x ORDER BY a.z, b.str;", dt);
     ASSERT_EQ(7,
               v<int64_t>(run_simple_agg(
                   "SELECT test.x FROM test, test_inner WHERE test.x = test_inner.x AND test.rowid = 19;", dt)));
@@ -2559,8 +2562,9 @@ TEST(Select, InnerJoins) {
     c("SELECT a.y, count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
       "GROUP BY a.y;",
       dt);
-    c("SELECT a.x AS x, y, b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
-      "ORDER BY y;",
+    c("SELECT a.x AS x, a.y, b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
+      "c.str "
+      "ORDER BY a.y;",
       dt);
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str WHERE a.y "
       "< 43;",
@@ -2590,9 +2594,10 @@ TEST(Select, InnerJoins) {
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str JOIN "
       "hash_join_test AS d ON c.x = d.x;",
       dt);
-    c("SELECT a.x AS x, y, b.str FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
+    c("SELECT a.x AS x, a.y, b.str FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str "
+      "= "
       "c.str "
-      "ORDER BY y;",
+      "ORDER BY a.y;",
       dt);
     c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
       "WHERE a.y "
@@ -2951,17 +2956,19 @@ int create_and_populate_tables() {
     run_ddl_statement(drop_old_test);
     g_sqlite_comparator.query(drop_old_test);
     const std::string create_test{
-        "CREATE TABLE test_inner(x int not null, str text encoding dict) WITH (fragment_size=2, "
+        "CREATE TABLE test_inner(x int not null, y int, str text encoding dict) WITH (fragment_size=2, "
         "partitions='REPLICATED');"};
     run_ddl_statement(create_test);
-    g_sqlite_comparator.query("CREATE TABLE test_inner(x int not null, str text encoding none);");
+    g_sqlite_comparator.query("CREATE TABLE test_inner(x int not null, y int, str text encoding none);");
   } catch (...) {
     LOG(ERROR) << "Failed to (re-)create table 'test_inner'";
     return -EEXIST;
   }
-  const std::string insert_query{"INSERT INTO test_inner VALUES(7, 'foo');"};
-  run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
-  g_sqlite_comparator.query(insert_query);
+  {
+    const std::string insert_query{"INSERT INTO test_inner VALUES(7, 43, 'foo');"};
+    run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
+    g_sqlite_comparator.query(insert_query);
+  }
   try {
     const std::string drop_old_array_test{"DROP TABLE IF EXISTS array_test_inner;"};
     run_ddl_statement(drop_old_array_test);
@@ -2977,6 +2984,22 @@ int create_and_populate_tables() {
     return -EEXIST;
   }
   import_array_test("array_test_inner");
+  try {
+    const std::string drop_old_single_row_test{"DROP TABLE IF EXISTS single_row_test;"};
+    run_ddl_statement(drop_old_single_row_test);
+    g_sqlite_comparator.query(drop_old_single_row_test);
+    const std::string create_single_row_test{"CREATE TABLE single_row_test(x int);"};
+    run_ddl_statement(create_single_row_test);
+    g_sqlite_comparator.query(create_single_row_test);
+  } catch (...) {
+    LOG(ERROR) << "Failed to (re-)create table 'single_row_test'";
+    return -EEXIST;
+  }
+  {
+    const std::string insert_query{"INSERT INTO single_row_test VALUES(null);"};
+    run_multiple_agg(insert_query, ExecutorDeviceType::CPU);
+    g_sqlite_comparator.query(insert_query);
+  }
   try {
     import_gpu_sort_test();
   } catch (...) {

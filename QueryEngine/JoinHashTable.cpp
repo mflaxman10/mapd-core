@@ -473,17 +473,15 @@ int JoinHashTable::initHashTableOnCpu(const int8_t* col_buff,
                                           thread_count,
                                           &ti,
                                           &err] {
-        int partial_err = fill_hash_join_buff(&(*cpu_hash_table_buff_)[0],
-                                              hash_join_invalid_val,
-                                              {col_buff, num_elements},
-                                              {static_cast<size_t>(ti.get_size()),
-                                               col_range_.getIntMin(),
-                                               inline_fixed_encoding_null_val(ti),
-                                               col_range_.getIntMax() + 1},
-                                              sd_inner_proxy,
-                                              sd_outer_proxy,
-                                              thread_idx,
-                                              thread_count);
+        int partial_err = fill_hash_join_buff(
+            &(*cpu_hash_table_buff_)[0],
+            hash_join_invalid_val,
+            {col_buff, num_elements},
+            {static_cast<size_t>(ti.get_size()), col_range_.getIntMin(), inline_fixed_encoding_null_val(ti)},
+            sd_inner_proxy,
+            sd_outer_proxy,
+            thread_idx,
+            thread_count);
         __sync_val_compare_and_swap(&err, 0, partial_err);
       });
     }
@@ -593,10 +591,8 @@ int JoinHashTable::initHashTableForDevice(const ChunkKey& chunk_key,
                                   executor_->blockSize(),
                                   executor_->gridSize());
     JoinColumn join_column{col_buff, num_elements};
-    JoinColumnTypeInfo type_info{static_cast<size_t>(ti.get_size()),
-                                 col_range_.getIntMin(),
-                                 inline_fixed_encoding_null_val(ti),
-                                 col_range_.getIntMax() + 1};
+    JoinColumnTypeInfo type_info{
+        static_cast<size_t>(ti.get_size()), col_range_.getIntMin(), inline_fixed_encoding_null_val(ti)};
     if (shard_count) {
       CHECK_GT(device_count_, 0);
       for (size_t shard = device_id; shard < shard_count; shard += device_count_) {

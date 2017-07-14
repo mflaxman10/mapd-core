@@ -106,6 +106,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getVboGLBufferLayout() const;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getUboGLBufferLayout() const;
   const ResultRows* getResultRows() const { return _resultRows.get(); }
+  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemoryOwner() const { return _rowSetMemOwner; }
 
  protected:
   std::string _printInfo() const {
@@ -124,6 +125,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
  private:
   bool _isPolyQuery;
   std::shared_ptr<ResultRows> _resultRows;
+  std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 };
 
 }  // namespace QueryRenderer

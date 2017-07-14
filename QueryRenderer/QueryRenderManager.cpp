@@ -276,9 +276,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
       gpuDataPtr->compositorPtr = _compositorPtr;
       gpuDataPtr->msFramebufferPtr.reset(new QueryFramebuffer(_compositorPtr.get(), renderer.get()));
     } else {
-      // TODO(croot): do depth testing
       gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, numSamples));
+          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));
     }
 
     gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));

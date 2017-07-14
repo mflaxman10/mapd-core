@@ -231,6 +231,7 @@ struct RenderQueryExecuteData {
   bool in_situ_data;  // true if the results of the query are written directly to opengl buffers without going to CPU.
   std::shared_ptr<QueryDataLayout> vbo_data_layout;
   std::shared_ptr<QueryDataLayout> ubo_data_layout;
+  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 };
 
 typedef std::function<

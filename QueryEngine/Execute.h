@@ -75,6 +75,7 @@ class RenderInfo {
   const int render_widget_id;
   const std::string render_vega;
   const size_t render_small_groups_buffer_entry_count{2 * 1024 * 1024};
+  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
   RenderInfo(const std::string& session_id,
              const int render_widget_id,
@@ -123,6 +124,7 @@ class RenderInfo {
     query_ubo_layout = nullptr;
     targets.clear();
     table_names.clear();
+    row_set_mem_owner = nullptr;
   }
 
  private:
@@ -392,6 +394,7 @@ class Executor {
                                     const std::vector<std::string>& col_vals,
                                     const ::QueryRenderer::QueryDataLayout*,
                                     const ResultRows* results,
+                                    const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
                                     const bool warn = false) const;
 
   std::vector<double> getShapeVertices(const Catalog_Namespace::SessionInfo& session,

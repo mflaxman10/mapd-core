@@ -1861,6 +1861,7 @@ void MapDHandler::render_vega(TRenderResult& _return,
 
             rtnData.vbo_data_layout = render_info->getQueryVboLayout();
             rtnData.ubo_data_layout = render_info->getQueryUboLayout();
+            rtnData.row_set_mem_owner = render_info->row_set_mem_owner;
 
             if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
               render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
@@ -3260,6 +3261,7 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
 
           rtnData.vbo_data_layout = render_info->getQueryVboLayout();
           rtnData.ubo_data_layout = render_info->getQueryUboLayout();
+          rtnData.row_set_mem_owner = render_info->row_set_mem_owner;
 
           if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
             render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);

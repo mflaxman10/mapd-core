@@ -132,8 +132,9 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
 
       _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
       _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
-
       _resultRows = render_execute_info.result_rows;
+      _rowSetMemOwner = render_execute_info.row_set_mem_owner;
+
       if (!render_execute_info.in_situ_data) {
         // should only have results returned from the query execute callback when
         // it's a non-projection query.
@@ -179,6 +180,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
     _tableIds = {NonProjectionRenderQueryCacheMap::emptyTableId};
     _queryCachePtr = nullptr;
     _resultRows = nullptr;
+    _rowSetMemOwner = nullptr;
   }
 
   return false;

@@ -51,7 +51,12 @@ ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
   if (g_enable_dynamic_watchdog) {
     executor_->resetInterrupt();
   }
-  ScopeGuard row_set_holder = [this] {
+  ScopeGuard row_set_holder = [this, &render_info] {
+    if (render_info) {
+      // need to hold onto the RowSetMemOwner for potential
+      // string id lookups during render vega validation
+      render_info->row_set_mem_owner = executor_->row_set_mem_owner_;
+    }
     executor_->row_set_mem_owner_ = nullptr;
     executor_->lit_str_dict_proxy_ = nullptr;
   };

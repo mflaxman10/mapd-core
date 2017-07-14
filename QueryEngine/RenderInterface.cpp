@@ -681,7 +681,8 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
   auto raw_data = new char[num_data_bytes];
   std::memset(raw_data, 0, num_data_bytes);
 
-  auto query_data_layout = new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, decimal_to_scale);
+  auto query_data_layout =
+      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_to_name, decimal_to_scale);
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
           std::unique_ptr<char[]>(raw_data),
@@ -743,6 +744,7 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
                                             const std::vector<std::string>& col_vals,
                                             const ::QueryRenderer::QueryDataLayout* query_data_layout,
                                             const ResultRows* results,
+                                            const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
                                             const bool warn) const {
   if (!col_vals.size()) {
     return {};
@@ -759,6 +761,7 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
       }
       aliases += itr->first;
     }
+    aliases += "]";
 
     throw std::runtime_error("Cannot find the column alias \"" + col_name +
                              "\" in the render data layout map. The map knows of these aliases: " + aliases +
@@ -787,16 +790,28 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
   }
 
   const int dict_id = cd->columnType.get_comp_param();
-  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
+  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
   if (results) {
-    row_set_mem_owner = results->getRowSetMemOwner();
+    row_set_mem_owner_to_use = results->getRowSetMemOwner();
   }
 
-  if (!row_set_mem_owner) {
-    row_set_mem_owner = row_set_mem_owner_;
+  if (!row_set_mem_owner_to_use) {
+    row_set_mem_owner_to_use = row_set_mem_owner_;
   }
 
-  auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner, false);
+  if (!row_set_mem_owner_to_use) {
+    row_set_mem_owner_to_use = row_set_mem_owner;
+  }
+
+  if (!row_set_mem_owner_to_use) {
+    throw std::runtime_error(
+        "A RowSetMemoryOwner object is not defined which is required to retrieve the string dictionary proxy. Cannot "
+        "get string ids for column alias \"" +
+        col_name + "\" which maps to column \"" + col_real_name_it->second.second + "\" in table \"" + table_name +
+        "\".");
+  }
+
+  auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
   CHECK(sdp);
 
   int32_t stringId;

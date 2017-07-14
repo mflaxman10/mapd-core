@@ -225,6 +225,7 @@ std::pair<std::string, std::string> QueryDataLayout::getTableAndColumnFromAlias(
       }
       aliases += itr->first;
     }
+    aliases += "]";
 
     THROW_RUNTIME_EX("Cannot find the column alias \"" + alias +
                      "\" in the render data layout map. The map knows of these aliases: " + aliases + ".");

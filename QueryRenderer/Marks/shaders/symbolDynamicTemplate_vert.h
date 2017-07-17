@@ -82,6 +82,7 @@ const std::string SymbolDynamicTemplate_Vert::source =
 #define EXP_TYPE uint
 #endif
 
+uniform uint totalNumInstances;
 uniform mat3x2 uViewProjMatrix;
 
 #if useUshape == 1
@@ -429,9 +430,9 @@ out mat3x2 gmvp;
 out inTid gPrimitiveId;  // the id of the primitive
 out vec4 gColor;        // the output color of the primitive
 out uint gShapeType; // the shape type enum val
-#if isFillPass == 0
 out float gWidth;
 out float gHeight;
+#if isFillPass == 0
 out float gStrokeWidth;
 out int gLineJoin;
 out float gMiterLimit;
@@ -482,8 +483,6 @@ void processVertex() {
 #endif
   }
   gColor = transformColorToRGB(getstrokeColor(strokeColor));
-  gWidth = widthToUse;
-  gHeight = heightToUse;
   gStrokeWidth = strokeWidth;
   gLineJoin = lineJoin;
   if (gLineJoin == 2) {
@@ -493,8 +492,10 @@ void processVertex() {
   gColor = transformColorToRGB(getfillColor(fillColor));
 #endif // isFillPass == 0
 
+  gWidth = widthToUse;
+  gHeight = heightToUse;
   gmvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0, 0, uViewProjMatrix[1][1] * heightToUse, uViewProjMatrix[0][0] * finalxPos + uViewProjMatrix[2][0], uViewProjMatrix[1][1] * finalyPos + uViewProjMatrix[2][1]);
-  gl_Position = vec4(0.0, 0.0, 0.5, 1.0);
+  gl_Position = vec4(0.0, 0.0, 2.0 * float(gl_VertexID) / float(totalNumInstances) - 1.0, 1.0);
 }
 
 void main() {

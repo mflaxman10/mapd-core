@@ -249,6 +249,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
   renderer->makeActiveOnCurrentThread();
   renderer->disable(GL_BLEND);
+  renderer->disable(GL_DEPTH_TEST);
 
   // run the edge detection pass first
   // TODO(croot): use a stencil buffer here to use in

@@ -16,8 +16,7 @@ AttachmentContainer::AttachmentContainer() {
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &_maxColorAttachments));
 }
 
-AttachmentContainer::~AttachmentContainer() {
-}
+AttachmentContainer::~AttachmentContainer() {}
 
 inline bool AttachmentContainer::isColorAttachment(GLenum attachment, int maxColorAttachments) {
   return static_cast<int>(attachment - GL_COLOR_ATTACHMENT0) < maxColorAttachments;
@@ -322,11 +321,15 @@ void GLFramebuffer::readPixels(GLenum attachment,
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, _fbo));
   }
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
-  MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
+  const auto isColor =
+      detail::AttachmentContainer::isColorAttachment(attachment, _attachmentManager._maxColorAttachments);
+  if (isColor) {
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
+  }
   MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, data));
 
-  if (currReadBuffer != static_cast<GLint>(attachment)) {
+  if (isColor && currReadBuffer != static_cast<GLint>(attachment)) {
     MAPD_CHECK_GL_ERROR(glReadBuffer(currReadBuffer));
   }
 

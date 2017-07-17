@@ -778,13 +778,15 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
       // TODO(croot): may want to change this API
 
       if (i == 0) {
-        framebufferPtr->setHitTest(ctx->doHitTest());
-        framebufferPtr->setDepthTest(ctx->doDepthTest());
+        framebufferPtr->setHitTest(doHitTest);
+        framebufferPtr->setDepthTest(doDepthTest);
 
         // TODO(croot): enable a push/pop state stack for the renderer state...
         renderer->enable(GL_BLEND);
         renderer->setBlendEquation(GL_FUNC_ADD);
         renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+        renderer->disable(GL_DEPTH_TEST);
 
         renderer->setViewport(0, 0, ctx->getWidth(), ctx->getHeight());
         renderer->setClearColor(0, 0, 0, 0);

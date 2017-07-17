@@ -554,13 +554,14 @@ void SymbolMark::_updateShader() {
     return;
   }
 
-  std::string fragSrc(SymbolTemplate_Frag::source);
-
   std::vector<std::string> fillShaders, lineShaders;
   const bool doFill = _doFill();
   if (doFill) {
+    std::string fragSrc(SymbolTemplate_Frag::source);
+
     const bool staticShape = isEnumExplicitlyDefined(shape);
     std::string fillVertSrc = staticShape ? SymbolTemplate_Vert::source : SymbolDynamicTemplate_Vert::source;
+
     boost::replace_first(fillVertSrc, "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
     boost::replace_first(fillVertSrc, "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
     boost::replace_first(fillVertSrc, "<computeWidth>", std::to_string(static_cast<int>(_posDimTypes.widthType)));
@@ -620,7 +621,7 @@ void SymbolMark::_updateShader() {
                          "  fouterUVCoord = gouterUVCoord[idx];\n"
                          "  finnerUVCoord = ginnerUVCoord[idx];\n"
                          "  fStrokeWidth = gStrokeWidth[idx];\n"
-                         "  emitVertex(gl_in[idx].gl_Position.xy, vec2(0.5, 1.0));\n"
+                         "  emitVertex(gl_in[idx].gl_Position.xy, gl_in[idx].gl_Position.zw);\n"
                          "}\n");
 
     strokeGeomSrc.insert(range.end() - strokeGeomSrc.cbegin() - 1,
@@ -983,6 +984,22 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
   CHECK(rndr == renderer);
 
+  const bool doDepth = itr->second.shaderPtr && itr->second.strokeShaderPtr;
+
+  const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
+  float currClearDepth;
+  int currDepthFunc;
+  if (doDepth) {
+    renderer->enable(GL_DEPTH_TEST);
+    currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
+    renderer->setClearDepth(0.0f);
+    currDepthFunc = renderer->getAttr<int>(GL_DEPTH_FUNC);
+    renderer->setDepthFunc(GL_GEQUAL);
+    renderer->clearDepth();
+  } else {
+    renderer->disable(GL_DEPTH_TEST);
+  }
+
   // now bind the shader
 
   // now draw symbols
@@ -994,11 +1011,15 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
     _bindUniformProperties(itr->second.shaderPtr.get(), _fillProps, true);
     if (isEnumExplicitlyDefined(shape, gpuId)) {
       auto idx = shape.getUniformValue();
+      const auto numInstances = itr->second.vaoPtr->numInstances();
       itr->second.shaderPtr->setUniformAttribute("currShapeType", idx);
+      itr->second.shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
       renderer->drawInstancedIndexBuffers(
-          GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, itr->second.vaoPtr->numInstances());
+          GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, 0, numInstances);
     } else {
-      renderer->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
+      const auto numInstances = itr->second.vaoPtr->numVertices();
+      itr->second.shaderPtr->setUniformAttribute("totalNumInstances", numInstances - 1);
+      renderer->drawVertexBuffers(GL_POINTS, 0, numInstances);
     }
   }
 
@@ -1020,13 +1041,15 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
     // NOTE: the ibo will be bound with the vao object
     renderer->bindVertexArray(itr->second.strokeVaoPtr);
     _bindUniformProperties(itr->second.strokeShaderPtr.get(), _strokeProps, false);
+
+    const auto numInstances = itr->second.strokeVaoPtr->numInstances();
+    itr->second.strokeShaderPtr->setUniformAttribute("totalNumInstances",
+                                                     std::max(static_cast<int>(numInstances) - 1, 1));
     if (isEnumExplicitlyDefined(shape, gpuId)) {
       auto idx = shape.getUniformValue();
-      itr->second.shaderPtr->setUniformAttribute("currShapeType", idx);
-      renderer->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
-                                           geomStrokeData[idx].firstIndex,
-                                           geomStrokeData[idx].count,
-                                           itr->second.strokeVaoPtr->numInstances());
+      itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", idx);
+      renderer->drawInstancedVertexBuffers(
+          GL_LINE_STRIP_ADJACENCY, geomStrokeData[idx].firstIndex, geomStrokeData[idx].count, 0, numInstances);
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are
       // actually used in the scale.
@@ -1037,12 +1060,18 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       // sql if we had a structured API
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", i);
-        renderer->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
-                                             geomStrokeData[i].firstIndex,
-                                             geomStrokeData[i].count,
-                                             itr->second.strokeVaoPtr->numInstances());
+        renderer->drawInstancedVertexBuffers(
+            GL_LINE_STRIP_ADJACENCY, geomStrokeData[i].firstIndex, geomStrokeData[i].count, 0, numInstances);
       }
     }
+  }
+
+  // restore state
+  // TODO(croot): have a push/pop state
+  renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
+  if (doDepth) {
+    renderer->setDepthFunc(currDepthFunc);
+    renderer->setClearDepth(currClearDepth);
   }
 
   return true;

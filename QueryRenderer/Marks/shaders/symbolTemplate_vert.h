@@ -78,11 +78,12 @@ const std::string SymbolTemplate_Vert::source =
 
 #if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1
 #define EXP_TYPE uint64_t
-#else
+  #else
 #define EXP_TYPE uint
 #endif
 
 uniform uint currShapeType;
+uniform uint totalNumInstances;
 uniform mat3x2 uViewProjMatrix;
 uniform float uPivotx;
 uniform float uPivoty;
@@ -450,8 +451,9 @@ viewport.y);
 */
 #if isFillPass == 1
 flat out inTid fPrimitiveId;  // the id of the primitive
-flat out vec4 fColor;        // the output color of the primitive
-flat out uint fShapeType; // the shape type enum val
+flat out vec4 fColor;         // the output color of the primitive
+flat out uint fShapeType;     // the shape type enum val
+flat out float fPointSize;
 out vec2 fouterUVCoord;
 #else
 out inTid gId;
@@ -469,7 +471,7 @@ out vec2 ginnerUVCoord;
 #define computeWidth <computeWidth>
 #define computeHeight <computeHeight>
 void processEmptyVertex() {
-  gl_Position = vec4(0, 0, 0, 0);
+  gl_Position = vec4(-10, -10, -10, 0);
 #if isFillPass == 1
   fShapeType = 0;
   fColor = vec4(0, 0, 0, 0);
@@ -510,22 +512,26 @@ void processVertex() {
 #else
     float heightToUse = float(gety2(y2)) - finalyPos;
 #endif // computeHeight
-#if isFillPass == 0
-    float strokeWidth = float(getstrokeWidth(strokeWidth));
+#if isFillPass == 1
+    if (shapeType == 0) {
+      fPointSize = sqrt(widthToUse * heightToUse);
+    }
+#else // isFillPass == 0
+    float finalStrokeWidth = float(getstrokeWidth(strokeWidth));
     if (shapeType == 0) {
       // bulge the shape's dimensions to account for the circle's stroke
       // The circle is stroked in the fragment shader, unlike poly geom
-      widthToUse += sign(widthToUse) * strokeWidth;
-      heightToUse += sign(heightToUse) * strokeWidth;
+      widthToUse += sign(widthToUse) * finalStrokeWidth;
+      heightToUse += sign(heightToUse) * finalStrokeWidth;
 #if computeX != 2
-      finalxPos -= strokeWidth / 2.0;
+      finalxPos -= finalStrokeWidth / 2.0;
 #endif
 #if computeY != 2
-      finalyPos -= strokeWidth / 2.0;
+      finalyPos -= finalStrokeWidth / 2.0;
 #endif
-      float strokewRatio = strokeWidth / widthToUse;
+      float strokewRatio = finalStrokeWidth / widthToUse;
       float strokewDenom = 1.0 - 2*strokewRatio;
-      float strokehRatio = strokeWidth / heightToUse;
+      float strokehRatio = finalStrokeWidth / heightToUse;
       float strokehDenom = 1.0 - 2*strokehRatio;
       if (strokewDenom <= 0 || strokehDenom <= 0) {
         ginnerUVCoord = vec2(0.0);
@@ -534,22 +540,22 @@ void processVertex() {
         ginnerUVCoord.y = (shapev - strokehRatio) / strokehDenom;
       }
     }
-#endif // isFillPass == 0
+#endif // isFillPass == 1
     mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0, 0, uViewProjMatrix[1][1] * heightToUse,
 uViewProjMatrix[0][0] * finalxPos + uViewProjMatrix[2][0], uViewProjMatrix[1][1] * finalyPos +
 uViewProjMatrix[2][1]);
 
 #if isFillPass == 1
     gl_Position = vec4((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) * mvp[1][1] +
-mvp[2][1], 0.5, 1.0);
+mvp[2][1], 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
     fShapeType = shapeType;
     fColor = transformColorToRGB(getfillColor(fillColor));
 #else
     gl_Position = vec4(NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) *
-mvp[1][1] + mvp[2][1]), 0.5, 1.0);
+mvp[1][1] + mvp[2][1]), 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
     gShapeType = shapeType;
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
-    gStrokeWidth = strokeWidth;
+    gStrokeWidth = finalStrokeWidth;
     gLineJoin = lineJoin;
     if (gLineJoin == 2) {
       gMiterLimit = float(getmiterLimit(miterLimit));

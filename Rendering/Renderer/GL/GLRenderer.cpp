@@ -190,19 +190,75 @@ void GLRenderer::setClearColor(const ColorRGBA& color) {
   MAPD_CHECK_GL_ERROR(glClearColor(color.r(), color.g(), color.b(), color.a()));
 }
 
-void GLRenderer::setClearColor(float r, float g, float b, float a) {
+void GLRenderer::setClearColor(const float r, const float g, const float b, const float a) {
   MAPD_CHECK_GL_ERROR(glClearColor(r, g, b, a));
+}
+
+void GLRenderer::setClearDepth(const float depth) {
+  MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
+}
+
+void GLRenderer::clearColorAttachment(const Colors::ColorRGBA& color, const int drawBufferId) {
+  clearColorAttachment(color.getColorArray(), drawBufferId);
+}
+
+void GLRenderer::clearColorAttachment(const std::array<int, 4>& values, const int drawBufferId) {
+  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_COLOR, drawBufferId, &values[0]));
+}
+
+void GLRenderer::clearColorAttachment(const std::array<unsigned, 4>& values, const int drawBufferId) {
+  MAPD_CHECK_GL_ERROR(glClearBufferuiv(GL_COLOR, drawBufferId, &values[0]));
+}
+
+void GLRenderer::clearColorAttachment(const std::array<float, 4>& values, const int drawBufferId) {
+  MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_COLOR, drawBufferId, &values[0]));
+}
+
+void GLRenderer::clearDepthAttachment(const float depth) {
+  MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_DEPTH, 0, &depth));
+}
+
+void GLRenderer::clearStencilAttachment(const int stencil) {
+  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
+}
+
+void GLRenderer::clearDepthAndStencil(const float depth, const int stencil) {
+  MAPD_CHECK_GL_ERROR(glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil));
 }
 
 void GLRenderer::clearColor() {
   MAPD_CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT));
 }
 
+void GLRenderer::clearDepth() {
+  MAPD_CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
+}
+
 void GLRenderer::clearAll() {
   MAPD_CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }
 
-void GLRenderer::setViewport(int x, int y, int width, int height) {
+void GLRenderer::setColorMask(const bool writeRed,
+                              const bool writeGreen,
+                              const bool writeBlue,
+                              const bool writeAlpha,
+                              const int drawBufferId) {
+  if (drawBufferId >= 0) {
+    MAPD_CHECK_GL_ERROR(glColorMaski(drawBufferId, writeRed, writeGreen, writeBlue, writeAlpha));
+  } else {
+    MAPD_CHECK_GL_ERROR(glColorMask(writeRed, writeGreen, writeBlue, writeAlpha));
+  }
+}
+
+void GLRenderer::setDepthMask(const bool writeDepth) {
+  MAPD_CHECK_GL_ERROR(glDepthMask(writeDepth));
+}
+
+void GLRenderer::setDepthFunc(const GLenum func) {
+  MAPD_CHECK_GL_ERROR(glDepthFunc(func));
+}
+
+void GLRenderer::setViewport(const int x, const int y, const int width, const int height) {
   // TODO(croot): support indexed viewports?
   MAPD_CHECK_GL_ERROR(glViewport(x, y, width, height));
 }
@@ -221,15 +277,31 @@ Objects::Viewport GLRenderer::getViewport() const {
   return Objects::Viewport(data);
 }
 
-void GLRenderer::enable(GLenum attr) {
+void GLRenderer::enable(const GLenum attr) {
   MAPD_CHECK_GL_ERROR(glEnable(attr));
 }
 
-void GLRenderer::disable(GLenum attr) {
+void GLRenderer::disable(const GLenum attr) {
   MAPD_CHECK_GL_ERROR(glDisable(attr));
 }
 
-void GLRenderer::setBlendFunc(GLenum srcFactor, GLenum dstFactor, int drawBufferId) {
+void GLRenderer::setEnabled(const GLenum attr, const bool enabled) {
+  if (enabled) {
+    enable(attr);
+  } else {
+    disable(attr);
+  }
+}
+
+void GLRenderer::setBlendColor(const Colors::ColorRGBA& color) {
+  setBlendColor(color.r(), color.g(), color.b(), color.a());
+}
+
+void GLRenderer::setBlendColor(const float r, const float g, const float b, const float a) {
+  MAPD_CHECK_GL_ERROR(glBlendColor(r, g, b, a));
+}
+
+void GLRenderer::setBlendFunc(const GLenum srcFactor, const GLenum dstFactor, const int drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendFunci(drawBufferId, srcFactor, dstFactor));
   } else {
@@ -237,11 +309,11 @@ void GLRenderer::setBlendFunc(GLenum srcFactor, GLenum dstFactor, int drawBuffer
   }
 }
 
-void GLRenderer::setBlendFuncSeparate(GLenum srcRGB,
-                                      GLenum dstRGB,
-                                      GLenum srcAlpha,
-                                      GLenum dstAlpha,
-                                      int drawBufferId) {
+void GLRenderer::setBlendFuncSeparate(const GLenum srcRGB,
+                                      const GLenum dstRGB,
+                                      const GLenum srcAlpha,
+                                      const GLenum dstAlpha,
+                                      const int drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendFuncSeparatei(drawBufferId, srcRGB, dstRGB, srcAlpha, dstAlpha));
   } else {
@@ -249,7 +321,7 @@ void GLRenderer::setBlendFuncSeparate(GLenum srcRGB,
   }
 }
 
-void GLRenderer::setBlendEquation(GLenum mode, int drawBufferId) {
+void GLRenderer::setBlendEquation(const GLenum mode, const int drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendEquationi(drawBufferId, mode));
   } else {
@@ -257,7 +329,7 @@ void GLRenderer::setBlendEquation(GLenum mode, int drawBufferId) {
   }
 }
 
-void GLRenderer::setBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha, int drawBufferId) {
+void GLRenderer::setBlendEquationSeparate(const GLenum modeRGB, const GLenum modeAlpha, const int drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendEquationSeparatei(drawBufferId, modeRGB, modeAlpha));
   } else {
@@ -349,11 +421,11 @@ bool GLRenderer::hasBoundVertexBuffer() const {
   return _bindState.hasBoundVertexBuffer();
 }
 
-GLFramebufferShPtr GLRenderer::getBoundFramebuffer(FboBind bindType) const {
+GLFramebufferShPtr GLRenderer::getBoundFramebuffer(const FboBind bindType) const {
   return _bindState.getBoundFramebuffer(bindType);
 }
 
-bool GLRenderer::hasBoundFramebuffer(Resources::FboBind bindType) const {
+bool GLRenderer::hasBoundFramebuffer(const Resources::FboBind bindType) const {
   return _bindState.hasBoundFramebuffer(bindType);
 }
 
@@ -437,8 +509,8 @@ bool GLRenderer::hasBoundIndirectDrawIndexBuffer() const {
   return _bindState.hasBoundIndirectDrawIndexBuffer();
 }
 
-void GLRenderer::drawVertexBuffers(GLenum primitiveMode,
-                                   size_t startIndex,
+void GLRenderer::drawVertexBuffers(const GLenum primitiveMode,
+                                   const size_t startIndex,
                                    int numItemsToDraw,
                                    const Resources::GLBufferLayoutShPtr& layoutPtr) {
   GLResourceShPtr vertRsrc = getBoundVertexArray();
@@ -464,7 +536,7 @@ void GLRenderer::drawVertexBuffers(GLenum primitiveMode,
   MAPD_CHECK_GL_ERROR(glDrawArrays(primitiveMode, startIndex, numItemsToDraw));
 }
 
-void GLRenderer::drawIndirectVertexBuffers(GLenum primitiveMode, size_t startIndex, int numItemsToDraw) {
+void GLRenderer::drawIndirectVertexBuffers(const GLenum primitiveMode, const size_t startIndex, int numItemsToDraw) {
   Resources::GLIndirectDrawVertexBufferShPtr indirectBuffer = getBoundIndirectDrawVertexBuffer();
   CHECK(indirectBuffer != nullptr && indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER &&
         (hasBoundVertexBuffer() || hasBoundVertexArray()));
@@ -478,8 +550,9 @@ void GLRenderer::drawIndirectVertexBuffers(GLenum primitiveMode, size_t startInd
 }
 
 void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
-                                            size_t startIndex,
+                                            const size_t startInstancedIndex,
                                             int numItemsToDrawInstanced,
+                                            const int startInstancesIndex,
                                             int numInstances) {
   GLResourceShPtr vertRsrc = getBoundVertexArray();
   if (!vertRsrc) {
@@ -489,20 +562,27 @@ void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
                     "An active and usable vertex buffer or vertex array object needs to be bound to the renderer to "
                     "draw instanced vertices");
 
-  if (numItemsToDrawInstanced < 0) {
+  if (numItemsToDrawInstanced < 0 || numInstances < 0) {
     RUNTIME_EX_ASSERT(vertRsrc->getResourceType() == GLResourceType::VERTEXARRAY,
                       "Automatically determining the number of vertices and instances to draw is only supported when a "
                       "vertex array object is bound.");
     auto vao = std::dynamic_pointer_cast<Resources::GLVertexArray>(vertRsrc);
     CHECK(vao);
-    numItemsToDrawInstanced = vao->numVertices();
-    numInstances = vao->numInstances();
+    if (numItemsToDrawInstanced < 0) {
+      numItemsToDrawInstanced = vao->numVertices();
+    }
+    if (numInstances < 0) {
+      numInstances = vao->numInstances();
+    }
   }
 
-  MAPD_CHECK_GL_ERROR(glDrawArraysInstanced(primitiveMode, startIndex, numItemsToDrawInstanced, numInstances));
+  // TODO(croot): This assumes a glVertexAttribDivisor of 1
+  // Should we generalize this somehow for other vertex attrib divisors?
+  MAPD_CHECK_GL_ERROR(glDrawArraysInstancedBaseInstance(
+      primitiveMode, startInstancedIndex, numItemsToDrawInstanced, numInstances, startInstancesIndex));
 }
 
-void GLRenderer::drawIndexBuffers(GLenum primitiveMode, size_t startIndex, int numItemsToDraw) {
+void GLRenderer::drawIndexBuffers(const GLenum primitiveMode, const size_t startIndex, int numItemsToDraw) {
   GLIndexBufferShPtr ibo = getBoundIndexBuffer();
   CHECK(ibo != nullptr);
 
@@ -516,7 +596,7 @@ void GLRenderer::drawIndexBuffers(GLenum primitiveMode, size_t startIndex, int n
                                      BUFFER_OFFSET(startIndex * ibo->getIndexTypeByteSize())));
 }
 
-void GLRenderer::drawIndirectIndexBuffers(GLenum primitiveMode, size_t startIndex, int numItemsToDraw) {
+void GLRenderer::drawIndirectIndexBuffers(const GLenum primitiveMode, const size_t startIndex, int numItemsToDraw) {
   Resources::GLIndirectDrawIndexBufferShPtr indirectBuffer = getBoundIndirectDrawIndexBuffer();
   GLIndexBufferShPtr ibo = getBoundIndexBuffer();
   CHECK(indirectBuffer != nullptr && indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_INDEX_BUFFER &&
@@ -533,9 +613,10 @@ void GLRenderer::drawIndirectIndexBuffers(GLenum primitiveMode, size_t startInde
                                                   0));
 }
 
-void GLRenderer::drawInstancedIndexBuffers(GLenum primitiveMode,
-                                           size_t startIndex,
+void GLRenderer::drawInstancedIndexBuffers(const GLenum primitiveMode,
+                                           const size_t startInstancedIndex,
                                            int numItemsToDrawInstanced,
+                                           const size_t startInstancesIndex,
                                            int numInstances) {
   GLIndexBufferShPtr ibo = getBoundIndexBuffer();
   CHECK(ibo != nullptr);
@@ -552,20 +633,24 @@ void GLRenderer::drawInstancedIndexBuffers(GLenum primitiveMode,
     numInstances = vaoPtr->numInstances();
   }
 
-  MAPD_CHECK_GL_ERROR(glDrawElementsInstanced(primitiveMode,
-                                              numItemsToDrawInstanced,
-                                              static_cast<GLenum>(ibo->getIndexType()),
-                                              BUFFER_OFFSET(startIndex * ibo->getIndexTypeByteSize()),
-                                              numInstances));
+  // TODO(croot): This assumes a glVertexAttribDivisor of 1
+  // Should we generalize this somehow for other vertex attrib divisors?
+  MAPD_CHECK_GL_ERROR(
+      glDrawElementsInstancedBaseInstance(primitiveMode,
+                                          numItemsToDrawInstanced,
+                                          static_cast<GLenum>(ibo->getIndexType()),
+                                          BUFFER_OFFSET(startInstancedIndex * ibo->getIndexTypeByteSize()),
+                                          numInstances,
+                                          startInstancesIndex));
 }
 
-void GLRenderer::getReadFramebufferPixels(GLenum readBuffer,
-                                          size_t startx,
-                                          size_t starty,
-                                          size_t width,
-                                          size_t height,
-                                          GLenum format,
-                                          GLenum type,
+void GLRenderer::getReadFramebufferPixels(const GLenum readBuffer,
+                                          const size_t startx,
+                                          const size_t starty,
+                                          const size_t width,
+                                          const size_t height,
+                                          const GLenum format,
+                                          const GLenum type,
                                           GLvoid* data) {
   // TODO(croot): validate that this renderer is active on the current thread
   // Such a test could be made into a macro and is only activated in debug
@@ -583,7 +668,11 @@ void GLRenderer::getReadFramebufferPixels(GLenum readBuffer,
   }
 }
 
-void GLRenderer::getBoundTexture2dPixels(size_t width, size_t height, GLenum format, GLenum type, GLvoid* data) {
+void GLRenderer::getBoundTexture2dPixels(const size_t width,
+                                         const size_t height,
+                                         const GLenum format,
+                                         const GLenum type,
+                                         GLvoid* data) {
   GLTexture2dShPtr boundTex = _bindState.getBoundTexture2d();
   RUNTIME_EX_ASSERT(boundTex != nullptr,
                     "Cannot get pixels of bound 2D texture. There isn't a 2D texture currently bound.");
@@ -608,11 +697,11 @@ void GLRenderer::getBoundTexture2dPixels(size_t width, size_t height, GLenum for
   MAPD_CHECK_GL_ERROR(glGetTexImage(target, 0, format, type, data));
 }
 
-void GLRenderer::getBoundTexture2dArrayPixels(size_t width,
-                                              size_t height,
-                                              size_t depth,
-                                              GLenum format,
-                                              GLenum type,
+void GLRenderer::getBoundTexture2dArrayPixels(const size_t width,
+                                              const size_t height,
+                                              const size_t depth,
+                                              const GLenum format,
+                                              const GLenum type,
                                               GLvoid* data) {
   GLTexture2dArrayShPtr boundTexArray = _bindState.getBoundTexture2dArray();
   RUNTIME_EX_ASSERT(boundTexArray != nullptr,
@@ -630,8 +719,8 @@ void GLRenderer::getBoundTexture2dArrayPixels(size_t width,
       width == texWidth && height == texHeight && depth == texDepth,
       "Cannot get pixels of bound 2D texture array. Resolution of output data does not match the resolution of "
       "the bound texture: (" +
-          std::to_string(width) + "x" + std::to_string(height) + "x" + std::to_string(depth) + " != " +
-          std::to_string(texWidth) + "x" + std::to_string(texHeight) + "x" + std::to_string(texDepth) + ")");
+          std::to_string(width) + "x" + std::to_string(height) + "x" + std::to_string(depth) +
+          " != " + std::to_string(texWidth) + "x" + std::to_string(texHeight) + "x" + std::to_string(texDepth) + ")");
 
   // TODO(croot): expose mipmap level
 

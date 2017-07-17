@@ -59,10 +59,10 @@ size_t QueryRenderCompositor::getHeight() {
   return _implPtr->getHeight();
 }
 
-// size_t QueryRenderCompositor::getNumSamples() {
-//   CHECK(_framebufferPtr);
-//   return _framebufferPtr->getNumSamples();
-// }
+size_t QueryRenderCompositor::getNumSamples() {
+  CHECK(_implPtr);
+  return _implPtr->getNumSamples();
+}
 
 bool QueryRenderCompositor::doHitTest() {
   CHECK(_implPtr);

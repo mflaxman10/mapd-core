@@ -42,9 +42,6 @@ PointMark::~PointMark() {}
 
 std::set<BaseRenderProperty*> PointMark::_getUsedProps() {
   std::set<BaseRenderProperty*> rtn = {&x, &y, &size, &fillColor};  // TODO(croot) add z
-  if (_ctx->doDepthTest()) {
-    rtn.insert(&z);
-  }
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }

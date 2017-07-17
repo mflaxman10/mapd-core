@@ -59,23 +59,49 @@ class GLRenderer : public Renderer {
   std::vector<T> getAttrv(GLenum attrName);
 
   void setClearColor(const Colors::ColorRGBA& color) final;
-  void setClearColor(float r, float g, float b, float a) final;
+  void setClearColor(const float r, const float g, const float b, const float a) final;
+  void setClearDepth(const float depth) final;
+
+  void clearColorAttachment(const Colors::ColorRGBA& color, int drawBufferId = 0);
+  void clearColorAttachment(const std::array<int, 4>& values, int drawBufferId = 0);
+  void clearColorAttachment(const std::array<unsigned, 4>& values, int drawBufferId = 0);
+  void clearColorAttachment(const std::array<float, 4>& values, int drawBufferId = 0);
+  void clearDepthAttachment(const float depth);
+  void clearStencilAttachment(const int stencil);
+  void clearDepthAndStencil(const float depth, const int stencil);
 
   void clearColor() final;
+  void clearDepth() final;
   void clearAll() final;
 
-  void setViewport(int x, int y, int width, int height);
+  void setColorMask(const bool writeRed,
+                    const bool writeGreen,
+                    const bool writeBlue,
+                    const bool writeAlpha,
+                    const int drawBufferId = -1);
+  void setDepthMask(const bool writeDepth);
+
+  void setDepthFunc(const GLenum func);
+
+  void setViewport(const int x, const int y, const int width, const int height);
   void setViewport(const Objects::Viewport& viewport);
   Objects::Viewport getViewport() const;
 
-  void enable(GLenum attr);
-  void disable(GLenum attr);
+  void enable(const GLenum attr);
+  void disable(const GLenum attr);
+  void setEnabled(const GLenum attr, const bool enabled);
 
-  void setBlendFunc(GLenum srcFactor, GLenum dstFactor, int drawBufferId = -1);
-  void setBlendFuncSeparate(GLenum srcRGB, GLenum dstRGB, GLenum srcAlpha, GLenum dstAlpha, int drawBufferId = -1);
+  void setBlendColor(const Colors::ColorRGBA& color);
+  void setBlendColor(const float r, const float g, const float b, const float a);
+  void setBlendFunc(const GLenum srcFactor, const GLenum dstFactor, const int drawBufferId = -1);
+  void setBlendFuncSeparate(const GLenum srcRGB,
+                            const GLenum dstRGB,
+                            const GLenum srcAlpha,
+                            const GLenum dstAlpha,
+                            const int drawBufferId = -1);
 
-  void setBlendEquation(GLenum mode, int drawBufferId = -1);
-  void setBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha, int drawBufferId = -1);
+  void setBlendEquation(const GLenum mode, const int drawBufferId = -1);
+  void setBlendEquationSeparate(const GLenum modeRGB, const GLenum modeAlpha, const int drawBufferId = -1);
 
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
@@ -104,8 +130,8 @@ class GLRenderer : public Renderer {
   Resources::GLVertexBufferShPtr getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
-  Resources::GLFramebufferShPtr getBoundFramebuffer(Resources::FboBind bindType) const;
-  bool hasBoundFramebuffer(Resources::FboBind bindType) const;
+  Resources::GLFramebufferShPtr getBoundFramebuffer(const Resources::FboBind bindType) const;
+  bool hasBoundFramebuffer(const Resources::FboBind bindType) const;
 
   Resources::GLShaderShPtr getBoundShader() const;
   bool hasBoundShader() const;
@@ -137,46 +163,52 @@ class GLRenderer : public Renderer {
   Resources::GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
 
-  void drawVertexBuffers(GLenum primitiveMode,
-                         size_t startIndex = 0,
+  void drawVertexBuffers(const GLenum primitiveMode,
+                         const size_t startIndex = 0,
                          int numItemsToDraw = -1,
                          const Resources::GLBufferLayoutShPtr& layoutPtr = nullptr);
 
-  void drawIndirectVertexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndirectVertexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
 
-  void drawInstancedVertexBuffers(GLenum primitiveMode,
-                                  size_t startIndex = 0,
+  void drawInstancedVertexBuffers(const GLenum primitiveMode,
+                                  const size_t startInstancedIndex = 0,
                                   int numItemsToDrawInstanced = -1,
+                                  const int startInstancesIndex = 0,
                                   int numInstances = -1);
 
-  void drawIndexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
-  void drawIndirectIndexBuffers(GLenum primitiveMode, size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndirectIndexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
 
-  void drawInstancedIndexBuffers(GLenum primitiveMode,
-                                 size_t startIndex = 0,
+  void drawInstancedIndexBuffers(const GLenum primitiveMode,
+                                 const size_t startInstancedIndex = 0,
                                  int numItemsToDrawInstanced = -1,
+                                 const size_t startInstancesIndex = 0,
                                  int numInstances = -1);
 
-  void getReadFramebufferPixels(GLenum attachment,
-                                size_t startx,
-                                size_t starty,
-                                size_t width,
-                                size_t height,
-                                GLenum format,
-                                GLenum type,
+  void getReadFramebufferPixels(const GLenum attachment,
+                                const size_t startx,
+                                const size_t starty,
+                                const size_t width,
+                                const size_t height,
+                                const GLenum format,
+                                const GLenum type,
                                 GLvoid* data);
 
-  void getBoundTexture2dPixels(size_t width, size_t height, GLenum format, GLenum type, GLvoid* data);
+  void getBoundTexture2dPixels(const size_t width,
+                               const size_t height,
+                               const GLenum format,
+                               const GLenum type,
+                               GLvoid* data);
 
   // TODO(croot): get the pixels from a specific layer in a texture2d array?
   // Not sure how to do this without first getting all the data in the texture
   // array and then returning a subset of that data. This could be costly depending
   // on the size of the texture array.
-  void getBoundTexture2dArrayPixels(size_t width,
-                                    size_t height,
-                                    size_t depth,
-                                    GLenum format,
-                                    GLenum type,
+  void getBoundTexture2dArrayPixels(const size_t width,
+                                    const size_t height,
+                                    const size_t depth,
+                                    const GLenum format,
+                                    const GLenum type,
                                     GLvoid* data);
 
   static GLRenderer* getCurrentThreadRenderer();

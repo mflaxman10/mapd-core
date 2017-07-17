@@ -39,9 +39,11 @@ class Renderer {
   }
 
   virtual void setClearColor(const Colors::ColorRGBA& color) = 0;
-  virtual void setClearColor(float r, float g, float b, float a) = 0;
+  virtual void setClearColor(const float r, const float g, const float b, const float a) = 0;
+  virtual void setClearDepth(const float depth) = 0;
 
   virtual void clearColor() = 0;
+  virtual void clearDepth() = 0;
   virtual void clearAll() = 0;
 
   virtual bool isGLRenderer() { return false; }

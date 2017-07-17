@@ -38,9 +38,9 @@ in mat3x2 gmvp[];
 in inTid gPrimitiveId[];
 in vec4 gColor[];        // the output color of the primitive
 in uint gShapeType[];
-#if isFillPass == 0
 in float gWidth[];
 in float gHeight[];
+#if isFillPass == 0
 in float gStrokeWidth[];
 in int gLineJoin[];
 in float gMiterLimit[];
@@ -51,6 +51,7 @@ in float gMiterLimit[];
 flat out inTid fPrimitiveId;  // the id of the primitive
 flat out vec4 fColor;        // the output color of the primitive
 flat out uint fShapeType; // the shape type enum val
+flat out float fPointSize;
 out vec2 fouterUVCoord;
 #if isFillPass == 0
 flat out int fLineJoin;
@@ -577,8 +578,9 @@ void emitCircleStrokeVertex(in Vertex v) {
 
 void emitCircle() {
   Vertex v;
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
 #if isFillPass == 1
+  fPointSize = sqrt(gWidth[0] * gHeight[0]);
   setAndEmitVertex(v, vec2(-0.5, -0.5), zw, vec2(0.0, 0.0));
   setAndEmitVertex(v, vec2(-0.5, 0.5), zw, vec2(0.0, 1.0));
   setAndEmitVertex(v, vec2(0.5, -0.5), zw, vec2(1.0, 0.0));
@@ -598,7 +600,7 @@ void emitCircle() {
 
 void emitSquare() {
   Vertex verts[4];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(-0.5, -0.5), zw, vec2(0.0, 0.0));
   setVertex(verts[1], vec2(0.5, -0.5), zw, vec2(1.0, 0.0));
   setVertex(verts[2], vec2(0.5, 0.5), zw, vec2(1.0, 1.0));
@@ -619,7 +621,7 @@ void emitSquare() {
 
 void emitCross() {
   Vertex verts[12];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(-0.1667, -0.5), zw, vec2(0.3333, 0.0));
   setVertex(verts[1], vec2(0.1667, -0.5), zw, vec2(0.6667, 0.0));
   setVertex(verts[2], vec2(0.1667, -0.1667), zw, vec2(0.6667, 0.3333));
@@ -678,7 +680,7 @@ void emitCross() {
 
 void emitDiamond() {
   Vertex verts[4];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(0.0, -0.5), zw, vec2(0.5, 0.0));
   setVertex(verts[1], vec2(0.5, 0.0), zw, vec2(1.0, 0.5));
   setVertex(verts[2], vec2(0.0, 0.5), zw, vec2(0.5, 1.0));
@@ -699,7 +701,7 @@ void emitDiamond() {
 
 void emitTriangleUp() {
   Vertex verts[3];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(-0.5, -0.5), zw, vec2(0.0, 0.0));
   setVertex(verts[1], vec2(0.5, -0.5), zw, vec2(1.0, 0.0));
   setVertex(verts[2], vec2(0.0, 0.5), zw, vec2(0.5, 1.0));
@@ -717,7 +719,7 @@ void emitTriangleUp() {
 
 void emitTriangleDown() {
   Vertex verts[3];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(0.0, -0.5), zw, vec2(0.5, 0.0));
   setVertex(verts[1], vec2(0.5, 0.5), zw, vec2(1.0, 1.0));
   setVertex(verts[2], vec2(-0.5, 0.5), zw, vec2(0.0, 1.0));
@@ -735,7 +737,7 @@ void emitTriangleDown() {
 
 void emitTriangleRight() {
   Vertex verts[3];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(-0.5, -0.5), zw, vec2(0.0, 0.0));
   setVertex(verts[1], vec2(0.5, 0.0), zw, vec2(1.0, 0.5));
   setVertex(verts[2], vec2(-0.5, 0.5), zw, vec2(0.0, 1.0));
@@ -753,7 +755,7 @@ void emitTriangleRight() {
 
 void emitTriangleLeft() {
   Vertex verts[3];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(0.5, -0.5), zw, vec2(1.0, 0.0));
   setVertex(verts[1], vec2(0.5, 0.5), zw, vec2(1.0, 1.0));
   setVertex(verts[2], vec2(-0.5, 0.0), zw, vec2(0.0, 0.5));
@@ -771,7 +773,7 @@ void emitTriangleLeft() {
 
 void emitHexagonHoriz() {
   Vertex verts[6];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(0.0, -0.5), zw, vec2(0.5, 0.0));
   setVertex(verts[1], vec2(0.5, -0.25), zw, vec2(1.0, 0.25));
   setVertex(verts[2], vec2(0.5, 0.25), zw, vec2(1.0, 0.75));
@@ -804,7 +806,7 @@ void emitHexagonHoriz() {
 
 void emitHexagonVert() {
   Vertex verts[6];
-  vec2 zw = vec2(0.5, 1.0);
+  vec2 zw = gl_in[0].gl_Position.zw;
   setVertex(verts[0], vec2(-0.5, 0.0), zw, vec2(0.0, 0.5));
   setVertex(verts[1], vec2(-0.25, -0.5), zw, vec2(0.25, 0.0));
   setVertex(verts[2], vec2(0.25, -0.5), zw, vec2(0.75, 0.0));

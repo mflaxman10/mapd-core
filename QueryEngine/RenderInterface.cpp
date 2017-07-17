@@ -43,7 +43,7 @@ void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
                        const int render_widget_id) {
   CHECK(render_manager);
   if (!render_manager->hasUserWidget(session_id, render_widget_id)) {
-    render_manager->addUserWidget(session_id, render_widget_id, true);
+    render_manager->addUserWidget(session_id, render_widget_id, true, true);
   }
   render_manager->setActiveUserWidget(session_id, render_widget_id);
 }

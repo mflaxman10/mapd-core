@@ -6,18 +6,6 @@
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
-// #include <vector>
-// #include <unordered_map>
-// #include <GL/glew.h>
-// #include <memory>
-
-// #include <boost/multi_index_container.hpp>
-// #include <boost/multi_index/hashed_index.hpp>
-// #include <boost/multi_index/random_access_index.hpp>
-// #include <boost/multi_index/member.hpp>
-
-// using namespace ::boost;
-// using namespace ::boost::multi_index;
 
 namespace QueryRenderer {
 
@@ -45,7 +33,8 @@ class QueryFramebuffer {
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
                    ::Rendering::GL::GLRenderer* renderer,
-                   const bool useInt64Id = true);
+                   const bool useInt64Id = true,
+                   const bool* overrideDepth = nullptr);
   ~QueryFramebuffer();
 
   void resize(int width, int height);
@@ -62,6 +51,7 @@ class QueryFramebuffer {
                                                 int width = -1,
                                                 int height = -1);
   std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+  std::shared_ptr<float> readDepthBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
 
   void blitToFramebuffer(QueryFramebuffer& dstFboPtr, size_t startx, size_t starty, size_t width, size_t height);
 
@@ -112,18 +102,6 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLTexture2dShPtr _idTex2;
   ::Rendering::GL::Resources::GLRenderbufferShPtr _rbo;
   ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
-
-  // framebuffer object id
-  // GLuint _fbo;
-
-  // texture buffers
-  // std::vector<GLuint> _textureBuffers;
-
-  // render buffers
-  // std::vector<GLuint> _renderBuffers;
-
-  // attachment manager
-  // AttachmentContainer _attachmentManager;
 
   void _init(::Rendering::GL::GLRenderer* renderer, int width, int height, size_t numSamples, const bool useInt64Id);
   void _init(QueryRenderCompositor* compositor, ::Rendering::GL::GLRenderer* renderer, const bool useInt64Id);

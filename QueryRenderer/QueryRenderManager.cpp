@@ -154,8 +154,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   RUNTIME_EX_ASSERT(numGpus == static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                        std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
-                        std::to_string(numGpus));
+                        std::to_string(_cudaMgr->deviceProperties.size()) +
+                        ", num GL devices: " + std::to_string(numGpus));
 
 #ifdef MAPDGL_EGL
   if (numSamples > 1 && numGpus > 1) {
@@ -274,7 +274,9 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     if (_compositorPtr) {
       gpuDataPtr->compositorPtr = _compositorPtr;
-      gpuDataPtr->msFramebufferPtr.reset(new QueryFramebuffer(_compositorPtr.get(), renderer.get()));
+      const bool overrideCompositorDepth = true;
+      gpuDataPtr->msFramebufferPtr.reset(
+          new QueryFramebuffer(_compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
     } else {
       gpuDataPtr->msFramebufferPtr.reset(
           new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));

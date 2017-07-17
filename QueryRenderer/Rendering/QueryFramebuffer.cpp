@@ -5,12 +5,6 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <cstring>
 
-// #include "MapDGL.h"
-// #include "QueryRendererError.h"
-// #include "QueryFramebuffer.h"
-// #include <iostream>
-// #include <stdexcept>
-
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;
@@ -74,11 +68,20 @@ QueryFramebuffer::QueryFramebuffer(GLRenderer* renderer,
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
                                    ::Rendering::GL::GLRenderer* renderer,
-                                   const bool useInt64Id)
+                                   const bool useInt64Id,
+                                   const bool* overrideDepth)
+    // TODO(croot): Temporarily creating a way to override whether depth
+    // testing can be activated for the framebuffer. We're doing this
+    // because we're currently only using depth testing for symbols/polys in
+    // order to properly layer filled and stroked geom. This rendering doesn't
+    // need to be composited using depth across multi gpus.
+    // When we get to a point that we need to composite using depth
+    // too, then we can remove the overrideDepth argument.
+
     : _defaultDoHitTest(compositor->doHitTest()),
-      _defaultDoDepthTest(compositor->doDepthTest()),
+      _defaultDoDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
       _doHitTest(compositor->doHitTest()),
-      _doDepthTest(compositor->doDepthTest()) {
+      _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()) {
   _init(compositor, renderer, useInt64Id);
 }
 
@@ -138,7 +141,20 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
   }
 
   if (_defaultDoDepthTest) {
-    _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
+    // TODO(croot): Temporarily creating a render buffer here that isn't
+    // registered with the compositor. This is because we're currently only
+    // using depth rendering for symbols/polys to properly layer filled
+    // and stroked geom and don't need to composite using depth across multi
+    // gpus. When we get to a point that we need to composite using depth
+    // too, replace the following createFboRenderbuffer(...) call with:
+    //
+    // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
+    //
+    _rbo = createFboRenderbuffer(rsrcMgr,
+                                 FboRenderBuffer::DEPTH_BUFFER,
+                                 compositor->getWidth(),
+                                 compositor->getHeight(),
+                                 compositor->getNumSamples());
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
   }
 
@@ -396,6 +412,42 @@ std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx, size_t s
   return pixels;
 }
 
+std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(size_t startx, size_t starty, int width, int height) {
+  RUNTIME_EX_ASSERT(_defaultDoDepthTest,
+                    "QueryFramebuffer: The framebuffer was not setup for depth testing. Cannot read the depth buffer.");
+
+  LOG_IF(WARNING, !_doDepthTest) << "Requesting to read depth values from a framebuffer with depth-testing disabled";
+
+  size_t myWidth = getWidth();
+  size_t myHeight = getHeight();
+
+  if (width < 0) {
+    width = myWidth;
+  }
+
+  if (height < 0) {
+    height = myHeight;
+  }
+
+  int widthToUse, heightToUse;
+  if (clampWidthAndHeightToSrc(startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+    LOG(WARNING) << "QueryFramebuffer: bounds of the depth buffer to read ((x, y) = (" << startx << ", " << starty
+                 << "), width = " << width << ", height = " << height
+                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth << ", height = " << myHeight
+                 << "). Only pixels within the bounds will be read. The rest will be initialized to 0.";
+  }
+
+  std::shared_ptr<float> pixels(new float[width * height], std::default_delete<float[]>());
+  auto rawPixels = pixels.get();
+  std::memset(rawPixels, 0, width * height * sizeof(float));
+  if (widthToUse > 0 && heightToUse > 0) {
+    _fbo->readPixels(
+        GL_DEPTH_ATTACHMENT, startx, starty, widthToUse, heightToUse, GL_DEPTH_COMPONENT, GL_FLOAT, rawPixels);
+  }
+
+  return pixels;
+}
+
 void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                                          size_t startx,
                                          size_t starty,
@@ -449,9 +501,20 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                             GL_NEAREST);
   }
 
-  // if (_doDepthTest) {
-  //   _fbo->blitToFramebuffer(GL_COLOR_ATTACHMENT0, dstFboPtr->getGLFramebuffer());
-  // }
+  if (_doDepthTest) {
+    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+                            GL_DEPTH_ATTACHMENT,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_DEPTH_ATTACHMENT,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_NEAREST);
+  }
 }
 
 void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits) {
@@ -546,7 +609,7 @@ GLRenderbufferShPtr QueryFramebuffer::createFboRenderbuffer(GLResourceManagerShP
                                                             size_t numSamples) {
   switch (rboType) {
     case FboRenderBuffer::DEPTH_BUFFER:
-      return rsrcMgr->createRenderbuffer(width, height, GL_DEPTH_COMPONENT, numSamples);
+      return rsrcMgr->createRenderbuffer(width, height, GL_DEPTH_COMPONENT32F, numSamples);
     default:
       CHECK(false);
   }

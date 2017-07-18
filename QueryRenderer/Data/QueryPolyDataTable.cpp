@@ -323,21 +323,7 @@ QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::
                      "\" does not exist in the poly data.");
   }
 
-  switch (attrType) {
-    case GLBufferAttrType::UINT:
-      return QueryDataType::UINT;
-    case GLBufferAttrType::INT:
-      return QueryDataType::INT;
-    case GLBufferAttrType::FLOAT:
-      return QueryDataType::FLOAT;
-    case GLBufferAttrType::DOUBLE:
-      return QueryDataType::DOUBLE;
-    case GLBufferAttrType::VEC4F:
-      return QueryDataType::COLOR;
-    default:
-      THROW_RUNTIME_EX(printInfo(true) + " getAttributeType(): buffer attribute type: " +
-                       std::to_string(static_cast<int>(attrType)) + " is not a supported data type.");
-  }
+  return getQueryDataTypeFromGLBufferAttrType(attrType);
 }
 
 int SqlQueryPolyDataTableCache::numRows(const GpuId& gpuId) {
@@ -1335,21 +1321,7 @@ QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) {
                      "\" does not exist in table.");
   }
 
-  switch (attrType) {
-    case GLBufferAttrType::UINT:
-      return QueryDataType::UINT;
-    case GLBufferAttrType::INT:
-      return QueryDataType::INT;
-    case GLBufferAttrType::FLOAT:
-      return QueryDataType::FLOAT;
-    case GLBufferAttrType::DOUBLE:
-      return QueryDataType::DOUBLE;
-    case GLBufferAttrType::VEC4F:
-      return QueryDataType::COLOR;
-    default:
-      THROW_RUNTIME_EX(std::string(*this) + " getColumnType(): Vertex buffer attribute type: " +
-                       std::to_string(static_cast<int>(attrType)) + " is not a supported type.");
-  }
+  return getQueryDataTypeFromGLBufferAttrType(attrType);
 }
 
 DataColumnShPtr PolyDataTable::getColumn(const std::string& columnName) {

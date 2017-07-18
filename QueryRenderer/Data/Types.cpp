@@ -180,6 +180,30 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::DOUBLE || type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
+QueryDataType getQueryDataTypeFromGLBufferAttrType(const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
+  switch (attrType) {
+    case GLBufferAttrType::UINT:
+      return QueryDataType::UINT;
+    case GLBufferAttrType::INT:
+      return QueryDataType::INT;
+    case GLBufferAttrType::FLOAT:
+      return QueryDataType::FLOAT;
+    case GLBufferAttrType::DOUBLE:
+      return QueryDataType::DOUBLE;
+    case GLBufferAttrType::VEC4F:
+      return QueryDataType::COLOR;
+    case GLBufferAttrType::UINT64:
+      return QueryDataType::UINT64;
+    case GLBufferAttrType::INT64:
+      return QueryDataType::INT64;
+    default:
+      THROW_RUNTIME_EX("GL buffer attribute type: " + std::to_string(static_cast<int>(attrType)) +
+                       " cannot be converted into a query data type.");
+  }
+
+  return QueryDataType::INT;
+}
+
 }  // namespace QueryRenderer
 
 std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataType value) {

@@ -167,22 +167,7 @@ QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrNam
                     "Cannot get attribute type for " + attrName + " in table " + getPrimaryTableName() +
                         ". The table's vbo has not been initialized yet.");
 
-  GLBufferAttrType attrType = itr->second.vbo->getAttributeType(attrName);
-  switch (attrType) {
-    case GLBufferAttrType::UINT:
-      return QueryDataType::UINT;
-    case GLBufferAttrType::INT:
-      return QueryDataType::INT;
-    case GLBufferAttrType::FLOAT:
-      return QueryDataType::FLOAT;
-    case GLBufferAttrType::DOUBLE:
-      return QueryDataType::DOUBLE;
-    case GLBufferAttrType::VEC4F:
-      return QueryDataType::COLOR;
-    default:
-      THROW_RUNTIME_EX(_printInfo(true) + " getColumnType(): Vertex buffer attribute type: " +
-                       std::to_string(static_cast<int>(attrType)) + " is not a supported type.");
-  }
+  return getQueryDataTypeFromGLBufferAttrType(itr->second.vbo->getAttributeType(attrName));
 }
 
 int SqlQueryDataTableJSON::numRows(const GpuId& gpuId) {

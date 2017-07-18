@@ -375,7 +375,8 @@ int JoinHashTable::reifyForDevice(const int device_id) {
   ThrustAllocator dev_buff_owner(&data_mgr, device_id);
   if (has_multi_frag) {
     try {
-      std::tie(col_buff, elem_count) = getAllColumnFragments(*inner_col, fragments, chunks_owner, frags_owner);
+      std::tie(col_buff, elem_count) =
+          getAllColumnFragments(*inner_col, query_info.fragments, chunks_owner, frags_owner);
     } catch (...) {
       return ERR_FAILED_TO_FETCH_COLUMN;
     }

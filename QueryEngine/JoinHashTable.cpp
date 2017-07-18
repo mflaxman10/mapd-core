@@ -318,7 +318,9 @@ bool needs_dictionary_translation(const Analyzer::ColumnVar* inner_col,
 
 int JoinHashTable::reify(const int device_count) {
   CHECK_LT(0, device_count);
+#ifdef HAVE_CUDA
   gpu_hash_table_buff_.resize(device_count);
+#endif  // HAVE_CUDA
   std::vector<int> errors(device_count);
   std::vector<std::thread> init_threads;
   for (int device_id = 0; device_id < device_count; ++device_id) {

@@ -205,8 +205,6 @@ class RelAlgExecutor {
 
   void handleNop(const RelAlgNode*);
 
-  static std::vector<std::string> getScanTableNamesInRelAlgSeq(std::vector<RaExecutionDesc>& exec_descs);
-
   Executor* executor_;
   const Catalog_Namespace::Catalog& cat_;
   TemporaryTables temporary_tables_;

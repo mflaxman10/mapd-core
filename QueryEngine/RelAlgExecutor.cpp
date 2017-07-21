@@ -38,6 +38,67 @@ bool node_is_aggregate(const RelAlgNode* ra) {
   return ((compound && compound->isAggregate()) || aggregate);
 }
 
+void scanForTablesAndAggsInRelAlgSeqForRender(std::vector<RaExecutionDesc>& exec_descs, RenderInfo* render_info) {
+  CHECK(render_info);
+
+  std::vector<std::string>& rtn_table_names = render_info->table_names;
+  rtn_table_names.clear();
+  if (exec_descs.empty()) {
+    return;
+  }
+
+  std::unordered_set<std::string> table_names;
+  std::unordered_set<const RelAlgNode*> visited;
+  std::vector<const RelAlgNode*> work_set;
+  for (const auto& exec_desc : exec_descs) {
+    const auto body = exec_desc.getBody();
+    if (visited.count(body)) {
+      continue;
+    }
+    work_set.push_back(body);
+    while (!work_set.empty()) {
+      auto walker = work_set.back();
+      work_set.pop_back();
+      if (visited.count(walker)) {
+        continue;
+      }
+      visited.insert(walker);
+      if (walker->isNop()) {
+        CHECK_EQ(size_t(1), walker->inputCount());
+        work_set.push_back(walker->getInput(0));
+        continue;
+      }
+      if (const auto scan = dynamic_cast<const RelScan*>(walker)) {
+        auto td = scan->getTableDescriptor();
+        CHECK(td);
+        if (table_names.insert(td->tableName).second) {
+          // keeping the traversed table names in order
+          rtn_table_names.push_back(td->tableName);
+        }
+        continue;
+      }
+      if (node_is_aggregate(walker)) {
+        // set the render to be non in-situ if we have an
+        // aggregate node
+        render_info->setInSituDataIfUnset(false);
+      }
+      const auto compound = dynamic_cast<const RelCompound*>(walker);
+      const auto join = dynamic_cast<const RelJoin*>(walker);
+      const auto project = dynamic_cast<const RelProject*>(walker);
+      const auto aggregate = dynamic_cast<const RelAggregate*>(walker);
+      const auto filter = dynamic_cast<const RelFilter*>(walker);
+      const auto sort = dynamic_cast<const RelSort*>(walker);
+      if (compound || join || project || aggregate || filter || sort) {
+        for (int i = walker->inputCount(); i > 0; --i) {
+          work_set.push_back(walker->getInput(i - 1));
+        }
+        continue;
+      }
+      CHECK(false);
+    }
+  }
+}
+
 }  // namespace
 
 ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
@@ -72,11 +133,10 @@ ExecutionResult RelAlgExecutor::executeRelAlgQuery(const std::string& query_ra,
     // set whether the render will be done in-situ (in_situ_data = true) or
     // set whether the query results will be transferred to the host and then
     // back to the device for rendering (in_situ_data = false)
-    if (co.device_type_ != ExecutorDeviceType::GPU || ed_list.size() != 1 ||
-        node_is_aggregate(ed_list.front().getBody())) {
+    if (co.device_type_ != ExecutorDeviceType::GPU || ed_list.size() != 1) {
       render_info->setInSituDataIfUnset(false);
     }
-    render_info->table_names = getScanTableNamesInRelAlgSeq(ed_list);
+    scanForTablesAndAggsInRelAlgSeqForRender(ed_list, render_info);
   }
   // Dispatch the subqueries first
   for (auto subquery : subqueries_) {
@@ -405,59 +465,6 @@ void RelAlgExecutor::executeRelAlgStep(const size_t i,
   } catch (const UnfoldedMultiJoinRequired&) {
     executeUnfoldedMultiJoin(body, exec_desc, co, eo, queue_time_ms);
   }
-}
-
-std::vector<std::string> RelAlgExecutor::getScanTableNamesInRelAlgSeq(std::vector<RaExecutionDesc>& exec_descs) {
-  if (exec_descs.empty()) {
-    return {};
-  }
-  std::unordered_set<std::string> table_names;
-  std::vector<std::string> rtn_table_names;
-  std::unordered_set<const RelAlgNode*> visited;
-  std::vector<const RelAlgNode*> work_set;
-  for (const auto& exec_desc : exec_descs) {
-    const auto body = exec_desc.getBody();
-    if (visited.count(body)) {
-      continue;
-    }
-    work_set.push_back(body);
-    while (!work_set.empty()) {
-      auto walker = work_set.back();
-      work_set.pop_back();
-      if (visited.count(walker)) {
-        continue;
-      }
-      visited.insert(walker);
-      if (walker->isNop()) {
-        CHECK_EQ(size_t(1), walker->inputCount());
-        work_set.push_back(walker->getInput(0));
-        continue;
-      }
-      if (const auto scan = dynamic_cast<const RelScan*>(walker)) {
-        auto td = scan->getTableDescriptor();
-        CHECK(td);
-        if (table_names.insert(td->tableName).second) {
-          // keeping the traversed table names in order
-          rtn_table_names.push_back(td->tableName);
-        }
-        continue;
-      }
-      const auto compound = dynamic_cast<const RelCompound*>(walker);
-      const auto join = dynamic_cast<const RelJoin*>(walker);
-      const auto project = dynamic_cast<const RelProject*>(walker);
-      const auto aggregate = dynamic_cast<const RelAggregate*>(walker);
-      const auto filter = dynamic_cast<const RelFilter*>(walker);
-      const auto sort = dynamic_cast<const RelSort*>(walker);
-      if (compound || join || project || aggregate || filter || sort) {
-        for (int i = walker->inputCount(); i > 0; --i) {
-          work_set.push_back(walker->getInput(i - 1));
-        }
-        continue;
-      }
-      CHECK(false);
-    }
-  }
-  return rtn_table_names;
 }
 
 void RelAlgExecutor::handleNop(const RelAlgNode* body) {

@@ -3,6 +3,8 @@ set(catalog_source_files
     Catalog.h
     LdapServer.cpp
     LdapServer.h
+    DBObject.cpp
+    Role.cpp
 )
 
 get_target_property(StringDictionary_BINARY_DIR StringDictionary BINARY_DIR)

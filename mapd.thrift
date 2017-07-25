@@ -297,7 +297,7 @@ struct TVarLen {
   2: bool is_null
 }
 
-struct TDataBlockPtr {
+union TDataBlockPtr {
   1: binary fixed_len_data
   2: list<TVarLen> var_len_data
 }

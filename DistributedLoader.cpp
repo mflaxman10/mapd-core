@@ -67,7 +67,7 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
         import_buff->getTypeInfo().get_type() == kBOOLEAN) {
       const auto ptr = reinterpret_cast<const char*>(import_buff->getAsBytes());
       const auto size = import_buff->getElementSize() * row_count;
-      p.fixed_len_data = std::string(ptr, size);
+      p.__set_fixed_len_data(std::string(ptr, size));
     } else if (import_buff->getTypeInfo().is_string()) {
       auto string_payload_ptr = import_buff->getStringBuffer();
       CHECK_EQ(row_count, string_payload_ptr->size());
@@ -76,6 +76,7 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
           TVarLen varlen_str;
           varlen_str.payload = str;
           varlen_str.is_null = false;
+          p.__isset.var_len_data = true;
           p.var_len_data.push_back(varlen_str);
         }
       } else {
@@ -83,7 +84,7 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
         import_buff->addDictEncodedString(*string_payload_ptr);
         const auto ptr = reinterpret_cast<const char*>(import_buff->getStringDictBuffer());
         const auto size = import_buff->getTypeInfo().get_size() * row_count;
-        p.fixed_len_data = std::string(ptr, size);
+        p.__set_fixed_len_data(std::string(ptr, size));
       }
     } else {
       CHECK(import_buff->getTypeInfo().get_type() == kARRAY);
@@ -104,6 +105,7 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
           t_arr_datum.payload = std::string(reinterpret_cast<const char*>(arr_datum.pointer), arr_datum.length);
           t_arr_datum.is_null = false;
         }
+        p.__isset.var_len_data = true;
         p.var_len_data.push_back(t_arr_datum);
       }
     }

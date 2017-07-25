@@ -44,8 +44,6 @@ class DistributedLoader : public Importer_NS::Loader {
   const Catalog_Namespace::SessionInfo& parent_session_info_;
   LeafAggregator* aggregator_;
   std::atomic<uint64_t> load_call_count_;
-  std::unordered_set<size_t> leaves_pending_checkpoint_;
-  std::mutex leaves_pending_checkpoint_mutex_;
 };
 
 #endif  // DISTRIBUTEDLOADER_H

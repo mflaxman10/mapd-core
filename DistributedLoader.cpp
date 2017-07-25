@@ -120,12 +120,6 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
         return false;
       }
     }
-    {
-      std::lock_guard<std::mutex> lock(leaves_pending_checkpoint_mutex_);
-      for (size_t leaf_idx = 0; leaf_idx < aggregator_->leafCount(); ++leaf_idx) {
-        leaves_pending_checkpoint_.insert(leaf_idx);
-      }
-    }
     return true;
   }
   const auto old_call_count = load_call_count_.fetch_add(1);
@@ -135,10 +129,6 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
   } catch (const std::exception& e) {
     LOG(ERROR) << "DistributedLoader Insert Exception: " << e.what();
     return false;
-  }
-  {
-    std::lock_guard<std::mutex> lock(leaves_pending_checkpoint_mutex_);
-    leaves_pending_checkpoint_.insert(leaf_idx);
   }
   return true;
 }

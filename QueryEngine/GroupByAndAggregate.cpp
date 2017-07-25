@@ -2237,19 +2237,13 @@ GroupByAndAggregate::KeylessInfo GroupByAndAggregate::getKeylessInfo(
           found = true;
           break;
         case kSUM: {
-          if (!arg_expr->get_type_info().get_notnull()) {
-            auto expr_range_info = getExpressionRange(arg_expr, query_infos_, executor_);
-            if (expr_range_info.getType() != ExpressionRangeType::Invalid && !expr_range_info.hasNulls()) {
-              init_val =
-                  get_agg_initial_val(agg_info.agg_kind,
-                                      arg_expr->get_type_info(),
-                                      is_group_by || float_argument_input,
-                                      float_argument_input ? sizeof(float) : query_mem_desc_.getCompactByteWidth());
-              found = true;
-            }
-          } else {
-            init_val = 0;
-            auto expr_range_info = getExpressionRange(arg_expr, query_infos_, executor_);
+          auto expr_range_info = getExpressionRange(arg_expr, query_infos_, executor_);
+          if (expr_range_info.getType() != ExpressionRangeType::Invalid && !expr_range_info.hasNulls()) {
+            init_val =
+                get_agg_initial_val(agg_info.agg_kind,
+                                    arg_expr->get_type_info(),
+                                    is_group_by || float_argument_input,
+                                    float_argument_input ? sizeof(float) : query_mem_desc_.getCompactByteWidth());
             switch (expr_range_info.getType()) {
               case ExpressionRangeType::Float:
               case ExpressionRangeType::Double:

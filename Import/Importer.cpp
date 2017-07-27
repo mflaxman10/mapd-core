@@ -674,18 +674,9 @@ static ImportStatus import_thread(int thread_id,
       } else
         p = get_row(
             p, thread_buf_end, buf_end, copy_params, p == thread_buf, importer->get_is_array(), row, try_single_thread);
-      /*
-      std::cout << "Row " << row_count << " : ";
-      for (auto p : row)
-        std::cout << p << ", ";
-      std::cout << std::endl;
-      */
       if (row.size() != col_descs.size()) {
         import_status.rows_rejected++;
         LOG(ERROR) << "Incorrect Row (expected " << col_descs.size() << " columns, has " << row.size() << "): " << row;
-        // for (auto p : row)
-        // std::cerr << p << ", ";
-        // std::cerr << std::endl;
         continue;
       }
       us = measure<std::chrono::microseconds>::execution([&]() {

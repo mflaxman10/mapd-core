@@ -296,9 +296,12 @@ void UniformSamplerAttr::setAttr(const void* data, GLint attrSize) {
   }
 }
 
-void UniformSamplerAttr::setTexImgUnit(GLint texImgUnit) {
+GLint UniformSamplerAttr::setTexImgUnit(const GLint texImgUnit, const int numElems) {
   GLint maxTexImgUnits;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTexImgUnits));
+
+  const int sizeToUse = (numElems >= 0 ? std::min(numElems, size) : size);
+  CHECK_GT(sizeToUse, 0);
 
   RUNTIME_EX_ASSERT(texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
                     "Invalid start texture image unit set for uniform sampler attr. Start texture image unit: " +
@@ -306,13 +309,16 @@ void UniformSamplerAttr::setTexImgUnit(GLint texImgUnit) {
                         " is not in the texture image unit range: [" + std::to_string(GL_TEXTURE0) + ", " +
                         std::to_string(GL_TEXTURE0 + maxTexImgUnits) + "]");
 
-  for (int i = 0; i < size; ++i) {
-    // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint *textures​) instead as
-    // described here: https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
-    MAPD_CHECK_GL_ERROR(glUniform1i(location, texImgUnit + i - GL_TEXTURE0));
-  }
+  GLint lastUsedUnit = texImgUnit;
+  std::vector<GLint> usedImgUnits(sizeToUse);
+  std::generate(usedImgUnits.begin(), usedImgUnits.end(), [&lastUsedUnit] { return lastUsedUnit++ - GL_TEXTURE0; });
+
+  // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint *textures​) instead as
+  // described here: https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
+  MAPD_CHECK_GL_ERROR(glUniform1iv(location, sizeToUse, &usedImgUnits[0]));
 
   startTexImgUnit = texImgUnit;
+  return usedImgUnits.back() + GL_TEXTURE0;
 }
 
 UniformImageLoadStoreAttr::UniformImageLoadStoreAttr(GLint t,
@@ -1446,9 +1452,63 @@ void GLShader::setSamplerAttribute(const std::string& attrName, const GLResource
   setSamplerAttribute(attrName, rsrc.get());
 }
 
-void GLShader::setSamplerTextureImageUnit(const std::string& attrName, GLenum startTexImageUnit) {
+void GLShader::setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures) {
+  auto samplerAttr = _validateSamplerAttr(attrName);
+
+  RUNTIME_EX_ASSERT(textures.size(), "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
+  RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textures.size()),
+                    "The sampler attribute \"" + attrName + "\" is of size " + std::to_string(samplerAttr->size) +
+                        " and the number of textures to set is " + std::to_string(textures.size()) +
+                        ". The number of textures must be less than or equal to the sampler array size.");
+
+  std::vector<GLuint> rsrcIds(textures.size());
+  for (size_t i = 0; i < textures.size(); ++i) {
+    RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
+                      "Attr mismatch. Sampler expects a " + std::to_string(samplerAttr->target) +
+                          " target but at least one texture in the texture array is a " +
+                          std::to_string(textures[i]->getTarget()) + ".");
+    rsrcIds[i] = textures[i]->getId();
+  }
+  samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
+}
+
+void GLShader::setSamplerArrayAttribute(const std::string& attrName,
+                                        const std::vector<GLTexture2dArrayShPtr>& textures) {
+  auto samplerAttr = _validateSamplerAttr(attrName);
+
+  RUNTIME_EX_ASSERT(textures.size(), "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
+  RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textures.size()),
+                    "The sampler attribute \"" + attrName + "\" is of size " + std::to_string(samplerAttr->size) +
+                        " and the number of textures to set is " + std::to_string(textures.size()) +
+                        ". The number of textures must be less than or equal to the sampler array size.");
+
+  std::vector<GLuint> rsrcIds(textures.size());
+  for (size_t i = 0; i < textures.size(); ++i) {
+    RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
+                      "Attr mismatch. Sampler expects a " + std::to_string(samplerAttr->target) +
+                          " target but at least one texture in the texture array is a " +
+                          std::to_string(textures[i]->getTarget()) + ".");
+    rsrcIds[i] = textures[i]->getId();
+  }
+  samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
+}
+
+void GLShader::setSamplerTextureImageUnit(const std::string& attrName, const GLenum startTexImageUnit) {
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
+
+  RUNTIME_EX_ASSERT(samplerAttr->size == 1,
+                    "The sampler attribute \"" + attrName + "\" is an array of size " +
+                        std::to_string(samplerAttr->size) +
+                        " and its image unit must be set using setSamplerArrayTextureImageUnit()");
+
   samplerAttr->setTexImgUnit(startTexImageUnit);
+}
+
+GLint GLShader::setSamplerArrayTextureImageUnit(const std::string& attrName,
+                                                const GLenum startTexImageUnit,
+                                                const int numElemsToSet) {
+  UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
+  return samplerAttr->setTexImgUnit(startTexImageUnit, numElemsToSet);
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName, const GLResource* rsrc, int layerIdx) {

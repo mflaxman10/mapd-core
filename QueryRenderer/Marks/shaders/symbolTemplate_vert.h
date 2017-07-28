@@ -445,25 +445,30 @@ viewport.y);
 }
 #endif // isFillPass
 
+#define isCircle <isCircle>
+
 ////////////////////////////////////////////////////////////////
 /**
 * Non-interpolated shader outputs.
 */
-#if isFillPass == 1
-flat out inTid fPrimitiveId;  // the id of the primitive
+#if isFillPass == 1 || isCircle == 1
+flat out inTid fId;  // the id of the primitive
 flat out vec4 fColor;         // the output color of the primitive
-flat out uint fShapeType;     // the shape type enum val
-flat out float fPointSize;
+#if isCircle == 1
+flat out float fWidth;
+flat out float fHeight;
 out vec2 fouterUVCoord;
+#if isFillPass == 0
+out vec2 finnerUVCoord;
+flat out float fStrokeWidth;
+#endif // isFillPass == 0
+#endif // isCircle == 1
 #else
 out inTid gId;
 out vec4 gColor;
 out float gStrokeWidth;
 out int gLineJoin;
 out float gMiterLimit;
-out uint gShapeType;
-out vec2 gouterUVCoord;
-out vec2 ginnerUVCoord;
 #endif // isFillPass
 
 #define computeX <computeX>
@@ -472,11 +477,18 @@ out vec2 ginnerUVCoord;
 #define computeHeight <computeHeight>
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);
-#if isFillPass == 1
-  fShapeType = 0;
+#if isFillPass == 1 || isCircle == 1
   fColor = vec4(0, 0, 0, 0);
+#if isCircle == 1
+  fWidth = 0;
+  fHeight = 0;
+  fouterUVCoord = vec2(0);
+#if isFillPass == 0
+  finnerUVCoord = vec2(0);
+  fStrokeWidth = 0;
+#endif
+#endif
 #else
-  gShapeType = 0;
   gColor = vec4(0, 0, 0, 0);
   gStrokeWidth = 0;
   gLineJoin = 0;
@@ -512,54 +524,64 @@ void processVertex() {
 #else
     float heightToUse = float(gety2(y2)) - finalyPos;
 #endif // computeHeight
-#if isFillPass == 1
-    if (shapeType == 0) {
-      fPointSize = sqrt(widthToUse * heightToUse);
-    }
-#else // isFillPass == 0
+#if isFillPass == 0
     float finalStrokeWidth = float(getstrokeWidth(strokeWidth));
-    if (shapeType == 0) {
-      // bulge the shape's dimensions to account for the circle's stroke
-      // The circle is stroked in the fragment shader, unlike poly geom
-      widthToUse += sign(widthToUse) * finalStrokeWidth;
-      heightToUse += sign(heightToUse) * finalStrokeWidth;
+#if isCircle == 1
+    // bulge the shape's dimensions to account for the circle's stroke
+    // The circle is stroked in the fragment shader, unlike poly geom
+    widthToUse += sign(widthToUse) * finalStrokeWidth;
+    heightToUse += sign(heightToUse) * finalStrokeWidth;
 #if computeX != 2
-      finalxPos -= finalStrokeWidth / 2.0;
+    finalxPos -= finalStrokeWidth / 2.0;
 #endif
 #if computeY != 2
-      finalyPos -= finalStrokeWidth / 2.0;
+    finalyPos -= finalStrokeWidth / 2.0;
 #endif
-      float strokewRatio = finalStrokeWidth / widthToUse;
-      float strokewDenom = 1.0 - 2*strokewRatio;
-      float strokehRatio = finalStrokeWidth / heightToUse;
-      float strokehDenom = 1.0 - 2*strokehRatio;
-      if (strokewDenom <= 0 || strokehDenom <= 0) {
-        ginnerUVCoord = vec2(0.0);
-      } else {
-        ginnerUVCoord.x = (shapeu - strokewRatio) / strokewDenom;
-        ginnerUVCoord.y = (shapev - strokehRatio) / strokehDenom;
-      }
+    float strokewRatio = finalStrokeWidth / widthToUse;
+    float strokewDenom = 1.0 - 2*strokewRatio;
+    float strokehRatio = finalStrokeWidth / heightToUse;
+    float strokehDenom = 1.0 - 2*strokehRatio;
+    if (strokewDenom <= 0 || strokehDenom <= 0) {
+      finnerUVCoord = vec2(0.0);
+    } else {
+      finnerUVCoord.x = (shapeu - strokewRatio) / strokewDenom;
+      finnerUVCoord.y = (shapev - strokehRatio) / strokehDenom;
     }
-#endif // isFillPass == 1
+#endif // isCircle == 1
+#endif // isFillPass == 0
+    // vec2 screenPt = floor(vec2(finalxPos, finalyPos)) + vec2(0.5) - vec2(uPivotx, uPivoty);
+    vec2 screenPt = vec2(finalxPos, finalyPos);
     mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0, 0, uViewProjMatrix[1][1] * heightToUse,
-uViewProjMatrix[0][0] * finalxPos + uViewProjMatrix[2][0], uViewProjMatrix[1][1] * finalyPos +
+uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0], uViewProjMatrix[1][1] * screenPt.y +
 uViewProjMatrix[2][1]);
 
-#if isFillPass == 1
+#if isFillPass == 1 || isCircle == 1
     gl_Position = vec4((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) * mvp[1][1] +
 mvp[2][1], 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
-    fShapeType = shapeType;
+#if isCircle == 1
+    fWidth = widthToUse;
+    fHeight = heightToUse;
+    fouterUVCoord = vec2(shapeu, shapev);
+#if isFillPass == 1
     fColor = transformColorToRGB(getfillColor(fillColor));
 #else
+    fColor = transformColorToRGB(getstrokeColor(strokeColor));
+    fStrokeWidth = finalStrokeWidth;
+#endif
+#else
+    fColor = transformColorToRGB(getfillColor(fillColor));
+#endif
+#else
+    // start stroke output data
     gl_Position = vec4(NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) *
 mvp[1][1] + mvp[2][1]), 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
-    gShapeType = shapeType;
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
     gStrokeWidth = finalStrokeWidth;
     gLineJoin = lineJoin;
     if (gLineJoin == 2) {
       gMiterLimit = float(getmiterLimit(miterLimit));
     }
+    // end stroke output data
 #endif // isFillPass
   }
 }
@@ -579,12 +601,10 @@ void main() {
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that
   // offset here
-#if isFillPass == 1
-  fPrimitiveId = id + 1;
-  fouterUVCoord = vec2(shapeu, shapev);
+#if isFillPass == 1 || isCircle == 1
+  fId = id + 1;
 #else
   gId = id + 1;
-  gouterUVCoord = vec2(shapeu, shapev);
 #endif
 }
 )glsl";

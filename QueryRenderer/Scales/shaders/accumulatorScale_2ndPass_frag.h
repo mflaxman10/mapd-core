@@ -190,9 +190,13 @@ subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {
   // NOTE: had to convert totalCnt and myMinDensity to floats/doubles before the first subtraction
   // to care for the case when totalCnt < myMinDensity (if we cast after the subtraction, we'd get a huge number).
   // However, there's no need to do that in the myMaxDensity-myMinDensity case as max should always be >= min.
-  domainType_<name>_ACCUMULATION pct =
-    (domainType_<name>_ACCUMULATION(totalCnt) - domainType_<name>_ACCUMULATION(myMinDensity)) /
-    domainType_<name>_ACCUMULATION(myMaxDensity - myMinDensity);
+  domainType_<name>_ACCUMULATION pct;
+  if (myMinDensity == myMaxDensity) {
+    pct = 1.0;
+  } else {
+    pct = (domainType_<name>_ACCUMULATION(totalCnt) - domainType_<name>_ACCUMULATION(myMinDensity)) /
+          domainType_<name>_ACCUMULATION(myMaxDensity - myMinDensity);
+  }
   return getDensityColor(pct);
 }
 

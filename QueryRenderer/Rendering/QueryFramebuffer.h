@@ -53,7 +53,14 @@ class QueryFramebuffer {
   std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
   std::shared_ptr<float> readDepthBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
 
-  void blitToFramebuffer(QueryFramebuffer& dstFboPtr, size_t startx, size_t starty, size_t width, size_t height);
+  void blitToFramebuffer(QueryFramebuffer& dstFboPtr,
+                         const size_t startx,
+                         const size_t starty,
+                         const size_t width,
+                         const size_t height,
+                         const bool doColor = true,
+                         const bool doHit = true,
+                         const bool doDepth = true);
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);

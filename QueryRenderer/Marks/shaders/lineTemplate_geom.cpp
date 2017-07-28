@@ -1,519 +1,520 @@
 #include "lineTemplate_geom.h"
 
 namespace QueryRenderer {
-const std::string LineTemplate_Geom::source =
-    "// GEOMETRY SHADER\n"
-    "\n"
-    "#version 450 core\n"
-    "\n"
-    "layout(lines_adjacency) in;\n"
-    "layout(triangle_strip, max_vertices = 10) out;\n"
-    "\n"
-    "#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1\n"
-    "#define EXP_TYPE uint64_t\n"
-    "#else\n"
-    "#define EXP_TYPE uint\n"
-    "#endif\n"
-    "\n"
-    "struct Viewport\n"
-    "{\n"
-    "  int x;\n"
-    "  int y;\n"
-    "  int width;\n"
-    "  int height;\n"
-    "};\n"
-    "uniform Viewport viewport;\n"
-    "\n"
-    "#define usePerVertId <usePerVertId>\n"
-    "#define inTid <inTidType>\n"
-    "#define inTidEnum <inTidEnum>\n"
-    "\n"
-    "#define usePerVertColor <usePerVertColor>\n"
-    "\n"
-    "// start input data\n"
-    "in inTid gId[];\n"
-    "in vec4 gColor[];\n"
-    "in float gStrokeWidth[];\n"
-    "in int gLineJoin[];\n"
-    "in float gMiterLimit[];\n"
-    "// end input data\n"
-    "\n"
-    "#define useUniformBuffer <useUniformBuffer>\n"
-    "#if useUniformBuffer == 1\n"
-    "<lineData>\n"
-    "#endif\n"
-    "\n"
-    "// start output data\n"
-    "flat out int fLineJoin;\n"
-    "out vec2 fNormDistCoords;\n"
-    "flat out int fIsCorner;\n"
-    "flat out inTid fPrimitiveId;  // the id of the primitive\n"
-    "#if usePerVertColor == 1\n"
-    "out vec4 fColor;\n"
-    "#else\n"
-    "flat out vec4 fColor;\n"
-    "#endif\n"
-    "// end output data\n"
-    "\n"
-    "vec2 ScreentoNDC(in vec2 v) {\n"
-    "  return vec2(((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1, ((2.0 / float(viewport.height)) * (v.y - "
-    "viewport.y)) - 1);\n"
-    "}\n"
-    "\n"
-    "void emitVertex(in vec2 pos, in vec2 zw) {\n"
-    "  gl_Position = vec4(ScreentoNDC(pos), zw);\n"
-    "  EmitVertex();\n"
-    "}\n"
-    "\n"
-    "void emitBevelVertexData(\n"
-    "      in vec2 pos1,\n"
-    "      in vec2 zw1,\n"
-    "      in vec2 miter1,\n"
-    "      in vec2 halfMiter1,\n"
-    "      in float halfMiterLength1,\n"
-    "      in float halfThickness1,\n"
-    "      in float fullThickness1,\n"
-    "      in inTid id1,\n"
-    "      in vec4 color1,\n"
-    "      in vec2 pos2,\n"
-    "      in vec2 zw2,\n"
-    "      in vec2 miter2,\n"
-    "      in vec2 halfMiter2,\n"
-    "      in float halfMiterLength2,\n"
-    "      in float halfThickness2,\n"
-    "      in float fullThickness2,\n"
-    "#if usePerVertId == 1\n"
-    "      in inTid id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "      in vec4 color2,\n"
-    "#endif\n"
-    "      in vec2 lineNorm,\n"
-    "      bool swap)\n"
-    "{\n"
-    "  float ratio;\n"
-    "  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;\n"
-    "  vec2 halfNextLineNorm = halfThickness2 * lineNorm;\n"
-    "\n"
-    "  vec2 miterPt1 = pos1 + halfMiter1;\n"
-    "  vec2 miterPt2 = pos2 + halfMiter2;\n"
-    "  vec2 cornerPt1a = pos1 + halfPrevLineNorm;\n"
-    "  vec2 cornerPt1b = pos1 - halfPrevLineNorm;\n"
-    "  vec2 cornerPt2a = pos2 + halfNextLineNorm;\n"
-    "  vec2 cornerPt2b = pos2 - halfNextLineNorm;\n"
-    "\n"
-    "  fNormDistCoords = vec2(0, 0);\n"
-    "\n"
-    "  fPrimitiveId = id1;\n"
-    "  fColor = color1;\n"
-    "  fIsCorner = 1;\n"
-    "  fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);\n"
-    "  emitVertex(miterPt1, zw1);\n"
-    "\n"
-    "  fNormDistCoords[0] = 1.0;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "\n"
-    "  // will be 0 the rest of the way out\n"
-    "  fNormDistCoords[0] = 0.0;\n"
-    "  emitVertex(pos1, zw1);\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "  // will not be a vertex of a corner triangle until we write out\n"
-    "  // the last tri\n"
-    "  fIsCorner = 0;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "  emitVertex(cornerPt1b, zw1);\n"
-    "  emitVertex(cornerPt2a, zw1);\n"
-    "  emitVertex(cornerPt2b, zw1);\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "#if usePerVertId == 1\n"
-    "  fPrimitiveId = id2;\n"
-    "#endif\n"
-    "\n"
-    "#if usePerVertColor == 1\n"
-    "  fColor = color2;\n"
-    "#endif\n"
-    "\n"
-    "  fIsCorner = 1;\n"
-    "  emitVertex(pos2, zw2);\n"
-    "\n"
-    "  if (swap) {\n"
-    "    fNormDistCoords[0] = 1.0;\n"
-    "    emitVertex(cornerPt2b, zw2);\n"
-    "\n"
-    "    fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  } else {\n"
-    "    fNormDistCoords[0] = 1.0;\n"
-    "    emitVertex(cornerPt2a, zw2);\n"
-    "\n"
-    "    fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  }\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "}\n"
-    "\n"
-    "void emitRoundVertexData(\n"
-    "      in vec2 pos1,\n"
-    "      in vec2 zw1,\n"
-    "      in vec2 miter1,\n"
-    "      in vec2 halfMiter1,\n"
-    "      in float halfMiterLength1,\n"
-    "      in float halfThickness1,\n"
-    "      in float fullThickness1,\n"
-    "      in inTid id1,\n"
-    "      in vec4 color1,\n"
-    "      in vec2 pos2,\n"
-    "      in vec2 zw2,\n"
-    "      in vec2 miter2,\n"
-    "      in vec2 halfMiter2,\n"
-    "      in float halfMiterLength2,\n"
-    "      in float halfThickness2,\n"
-    "      in float fullThickness2,\n"
-    "#if usePerVertId == 1\n"
-    "      in inTid id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "      in vec4 color2,\n"
-    "#endif\n"
-    "      in vec2 lineNorm,\n"
-    "      bool swap)\n"
-    "{\n"
-    "\n"
-    "  float ratio;\n"
-    "  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;\n"
-    "  vec2 halfNextLineNorm = halfThickness2 * lineNorm;\n"
-    "\n"
-    "  vec2 miterPt1 = pos1 + halfMiter1;\n"
-    "  vec2 cornerPt1a = pos1 + halfPrevLineNorm;\n"
-    "  vec2 cornerPt1b = pos1 - halfPrevLineNorm;\n"
-    "\n"
-    "  vec2 miterPt2 = pos2 + halfMiter2;\n"
-    "  vec2 cornerPt2a = pos2 + halfNextLineNorm;\n"
-    "  vec2 cornerPt2b = pos2 - halfNextLineNorm;\n"
-    "\n"
-    "  fNormDistCoords = vec2(0, 0);\n"
-    "\n"
-    "  fPrimitiveId = id1;\n"
-    "  fColor = color1;\n"
-    "  fIsCorner = 1;\n"
-    "  fNormDistCoords = halfMiter1 / halfThickness1;\n"
-    "  emitVertex(miterPt1, zw1);\n"
-    "\n"
-    "  fNormDistCoords = lineNorm;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "\n"
-    "  // will be 0 the rest of the way out\n"
-    "  fNormDistCoords = vec2(0, 0);\n"
-    "  emitVertex(pos1, zw1);\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "  // will not be a vertex of a corner triangle until we write out\n"
-    "  // the last tri\n"
-    "  fIsCorner = 0;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "  emitVertex(cornerPt1b, zw1);\n"
-    "  emitVertex(cornerPt2a, zw1);\n"
-    "  emitVertex(cornerPt2b, zw1);\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "#if usePerVertId == 1\n"
-    "  fPrimitiveId = id2;\n"
-    "#endif\n"
-    "\n"
-    "#if usePerVertColor == 1\n"
-    "  fColor = color2;\n"
-    "#endif\n"
-    "\n"
-    "  fIsCorner = 1;\n"
-    "  emitVertex(pos2, zw2);\n"
-    "\n"
-    "  if (swap) {\n"
-    "    fNormDistCoords = -1 * lineNorm;\n"
-    "    emitVertex(cornerPt2b, zw2);\n"
-    "\n"
-    "    fNormDistCoords = halfMiter2 / halfThickness2;\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  } else {\n"
-    "    fNormDistCoords = lineNorm;\n"
-    "    emitVertex(cornerPt2a, zw2);\n"
-    "\n"
-    "    fNormDistCoords = halfMiter2 / halfThickness2;\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  }\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "}\n"
-    "\n"
-    "void emitMiterVertexData(\n"
-    "      in vec2 pos1,\n"
-    "      in vec2 zw1,\n"
-    "      in float miterLimit,\n"
-    "      in vec2 miter1,\n"
-    "      in vec2 halfMiter1,\n"
-    "      in float halfMiterLength1,\n"
-    "      in float halfThickness1,\n"
-    "      in float fullThickness1,\n"
-    "      in inTid id1,\n"
-    "      in vec4 color1,\n"
-    "      in vec2 pos2,\n"
-    "      in vec2 zw2,\n"
-    "      in vec2 miter2,\n"
-    "      in vec2 halfMiter2,\n"
-    "      in float halfMiterLength2,\n"
-    "      in float halfThickness2,\n"
-    "      in float fullThickness2,\n"
-    "#if usePerVertId == 1\n"
-    "      in inTid id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "      in vec4 color2,\n"
-    "#endif\n"
-    "      in vec2 lineNorm,\n"
-    "      bool swap)\n"
-    "{\n"
-    "  float ratio;\n"
-    "  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;\n"
-    "  vec2 halfNextLineNorm = halfThickness2 * lineNorm;\n"
-    "\n"
-    "  vec2 miterPt1 = pos1 + halfMiter1;\n"
-    "  vec2 cornerPt1a = pos1 + halfPrevLineNorm;\n"
-    "  vec2 cornerPt1b = pos1 - halfPrevLineNorm;\n"
-    "\n"
-    "  vec2 miterPt2 = pos2 + halfMiter2;\n"
-    "  vec2 cornerPt2a = pos2 + halfNextLineNorm;\n"
-    "  vec2 cornerPt2b = pos2 - halfNextLineNorm;\n"
-    "\n"
-    "  fNormDistCoords = vec2(0, 0);\n"
-    "\n"
-    "  fPrimitiveId = id1;\n"
-    "  fColor = color1;\n"
-    "  fIsCorner = 1;\n"
-    "  if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {\n"
-    "    fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);\n"
-    "  } else {\n"
-    "    fNormDistCoords[0] = 1.0;\n"
-    "  }\n"
-    "\n"
-    "  emitVertex(miterPt1, zw1);\n"
-    "\n"
-    "  fNormDistCoords[0] = 1.0;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "\n"
-    "  // will be 0 the rest of the way out\n"
-    "  fNormDistCoords[0] = 0.0;\n"
-    "  emitVertex(pos1, zw1);\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "  // will not be a vertex of a corner triangle until we write out\n"
-    "  // the last tri\n"
-    "  fIsCorner = 0;\n"
-    "  emitVertex(cornerPt1a, zw1);\n"
-    "  emitVertex(cornerPt1b, zw1);\n"
-    "  emitVertex(cornerPt2a, zw1);\n"
-    "  emitVertex(cornerPt2b, zw1);\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "\n"
-    "\n"
-    "#if usePerVertId == 1\n"
-    "  fPrimitiveId = id2;\n"
-    "#endif\n"
-    "\n"
-    "#if usePerVertColor == 1\n"
-    "  fColor = color2;\n"
-    "#endif\n"
-    "\n"
-    "  fIsCorner = 1;\n"
-    "  emitVertex(pos2, zw2);\n"
-    "\n"
-    "  if (swap) {\n"
-    "    fNormDistCoords[0] = 1.0;\n"
-    "    emitVertex(cornerPt2b, zw2);\n"
-    "\n"
-    "    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {\n"
-    "      fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);\n"
-    "    }\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  } else {\n"
-    "    fNormDistCoords[0] = 1.0;\n"
-    "    emitVertex(cornerPt2a, zw2);\n"
-    "\n"
-    "    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {\n"
-    "      fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);\n"
-    "    }\n"
-    "    emitVertex(miterPt2, zw2);\n"
-    "  }\n"
-    "\n"
-    "  EndPrimitive();\n"
-    "}\n"
-    "\n"
-    "void emitShapeInfo() {\n"
-    "  fLineJoin = gLineJoin[1];\n"
-    "}\n"
-    "\n"
-    "void renderStroke(\n"
-    "  in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,\n"
-    "  in inTid id1,\n"
-    "#if usePerVertId == 1\n"
-    "  in inTid id2,\n"
-    "#endif\n"
-    "  in vec4 color1,\n"
-    "#if usePerVertColor == 1\n"
-    "  in vec4 color2,\n"
-    "#endif\n"
-    "  in vec2 zw1, in vec2 zw2,\n"
-    "  in float strokeWidth1, in float strokeWidth2,\n"
-    "  in float miterLimit\n"
-    ") {\n"
-    "  vec2 lineDir = pos2 - pos1;\n"
-    "  if (length(lineDir) > 0) {\n"
-    "    float prevThickness = strokeWidth1;\n"
-    "    float nextThickness = strokeWidth2;\n"
-    "\n"
-    "    float prevHalfThickness = 0.5 * prevThickness;\n"
-    "    float nextHalfThickness = 0.5 * nextThickness;\n"
-    "    float prevMiterDot, nextMiterDot;\n"
-    "\n"
-    "    lineDir = normalize(lineDir);\n"
-    "\n"
-    "    vec2 prevTangent = pos1 - pos0;\n"
-    "    if (length(prevTangent) > 0) {\n"
-    "      prevTangent = normalize(prevTangent);\n"
-    "      if (length(lineDir + prevTangent) > 0) {\n"
-    "        prevTangent = normalize(lineDir + prevTangent);\n"
-    "      }\n"
-    "      prevMiterDot = dot(prevTangent, lineDir);\n"
-    "      if (abs(prevMiterDot) < 0.01) {\n"
-    "        prevTangent = lineDir;\n"
-    "        prevMiterDot = 1.0;\n"
-    "      }\n"
-    "    } else {\n"
-    "      prevTangent = lineDir;\n"
-    "      prevMiterDot = 1.0;\n"
-    "    }\n"
-    "\n"
-    "    vec2 prevMiter = vec2(prevTangent.y, -prevTangent.x);\n"
-    "    vec2 prevLineNorm = vec2(lineDir.y, -lineDir.x);\n"
-    "    float prevDot = dot(lineDir, prevMiter);\n"
-    "    if (prevDot > 0) {\n"
-    "      prevMiter *= -1;\n"
-    "      prevLineNorm *= -1;\n"
-    "    }\n"
-    "    float prevMiterHalfLength = prevHalfThickness / prevMiterDot;\n"
-    "    vec2 prevMiterHalf = prevMiterHalfLength * prevMiter;\n"
-    "\n"
-    "    vec2 nextTangent = pos3 - pos2;\n"
-    "    if (length(nextTangent) > 0) {\n"
-    "      nextTangent = normalize(nextTangent);\n"
-    "      if (length(nextTangent + lineDir) > 0) {\n"
-    "        nextTangent = normalize(nextTangent + lineDir);\n"
-    "      }\n"
-    "      nextMiterDot = dot(lineDir, nextTangent);\n"
-    "      if (abs(nextMiterDot) < 0.01) {\n"
-    "        nextTangent = lineDir;\n"
-    "        nextMiterDot = 1.0;\n"
-    "      }\n"
-    "    } else {\n"
-    "      nextTangent = lineDir;\n"
-    "      nextMiterDot = 1.0;\n"
-    "    }\n"
-    "\n"
-    "    vec2 nextMiter = vec2(nextTangent.y, -nextTangent.x);\n"
-    "    vec2 nextLineNorm = vec2(lineDir.y, -lineDir.x);\n"
-    "    float nextDot = dot(lineDir, nextMiter);\n"
-    "    if (nextDot < 0) {\n"
-    "      nextMiter *= -1;\n"
-    "      nextLineNorm *= -1;\n"
-    "    }\n"
-    "    float nextMiterHalfLength = nextHalfThickness / nextMiterDot;\n"
-    "    vec2 nextMiterHalf = nextMiterHalfLength * nextMiter;\n"
-    "\n"
-    "    bool swap = (dot(prevLineNorm, nextLineNorm) < 0);\n"
-    "\n"
-    "    emitShapeInfo();\n"
-    "    if (fLineJoin == 0) {\n"
-    "      emitBevelVertexData(\n"
-    "        pos1, zw1,\n"
-    "        prevMiter, prevMiterHalf, prevMiterHalfLength,\n"
-    "        prevHalfThickness, prevThickness,\n"
-    "        id1,\n"
-    "        color1,\n"
-    "        pos2, zw2,\n"
-    "        nextMiter, nextMiterHalf, nextMiterHalfLength,\n"
-    "        nextHalfThickness, nextThickness,\n"
-    "#if usePerVertId == 1\n"
-    "        id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "        color2,\n"
-    "#endif\n"
-    "        prevLineNorm, swap);\n"
-    "    } else if (fLineJoin == 1) {\n"
-    "      emitRoundVertexData(\n"
-    "        pos1, zw1,\n"
-    "        prevMiter, prevMiterHalf, prevMiterHalfLength,\n"
-    "        prevHalfThickness, prevThickness,\n"
-    "        id1,\n"
-    "        color1,\n"
-    "        pos2, zw2,\n"
-    "        nextMiter, nextMiterHalf, nextMiterHalfLength,\n"
-    "        nextHalfThickness, nextThickness,\n"
-    "#if usePerVertId == 1\n"
-    "        id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "        color2,\n"
-    "#endif\n"
-    "        prevLineNorm, swap);\n"
-    "    } else {\n"
-    "      emitMiterVertexData(\n"
-    "        pos1, zw1,\n"
-    "        miterLimit, prevMiter, prevMiterHalf, prevMiterHalfLength,\n"
-    "        prevHalfThickness, prevThickness,\n"
-    "        id1,\n"
-    "        color1,\n"
-    "        pos2, zw2,\n"
-    "        nextMiter, nextMiterHalf, nextMiterHalfLength,\n"
-    "        nextHalfThickness, nextThickness,\n"
-    "#if usePerVertId == 1\n"
-    "        id2,\n"
-    "#endif\n"
-    "#if usePerVertColor == 1\n"
-    "        color2,\n"
-    "#endif\n"
-    "        prevLineNorm, swap);\n"
-    "    }\n"
-    "  }\n"
-    "}\n"
-    "\n"
-    "void main() {\n"
-    "  if (gColor[1].a > 0.0) {\n"
-    "    vec2 pos0 = gl_in[0].gl_Position.xy;\n"
-    "    vec2 pos1 = gl_in[1].gl_Position.xy;\n"
-    "    vec2 pos2 = gl_in[2].gl_Position.xy;\n"
-    "    vec2 pos3 = gl_in[3].gl_Position.xy;\n"
-    "\n"
-    "    renderStroke(\n"
-    "      pos0, pos1, pos2, pos3,\n"
-    "      gId[1],\n"
-    "#if usePerVertId == 1\n"
-    "      gId[2],\n"
-    "#endif\n"
-    "      gColor[1],\n"
-    "#if usePerVertColor == 1\n"
-    "      gColor[2],\n"
-    "#endif\n"
-    "      gl_in[1].gl_Position.zw, gl_in[2].gl_Position.zw,\n"
-    "      gStrokeWidth[1], gStrokeWidth[2],\n"
-    "      gMiterLimit[1]);\n"
-    "  }\n"
-    "}\n";
+const std::string LineTemplate_Geom::source = R"glsl(
+// GEOMETRY SHADER
+
+#version 450 core
+
+layout(lines_adjacency) in;
+layout(triangle_strip, max_vertices = 10) out;
+
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1
+#define EXP_TYPE uint64_t
+#else
+#define EXP_TYPE uint
+#endif
+
+struct Viewport
+{
+  int x;
+  int y;
+  int width;
+  int height;
+};
+uniform Viewport viewport;
+
+#define usePerVertId <usePerVertId>
+#define inTid <inTidType>
+#define inTidEnum <inTidEnum>
+
+#define usePerVertColor <usePerVertColor>
+
+// start input data
+in inTid gId[];
+in vec4 gColor[];
+in float gStrokeWidth[];
+in int gLineJoin[];
+in float gMiterLimit[];
+// end input data
+
+#define useUniformBuffer <useUniformBuffer>
+#if useUniformBuffer == 1
+<lineData>
+#endif
+
+// start output data
+flat out int fLineJoin;
+out vec2 fNormDistCoords;
+flat out int fIsCorner;
+flat out inTid fPrimitiveId;  // the id of the primitive
+#if usePerVertColor == 1
+out vec4 fColor;
+#else
+flat out vec4 fColor;
+#endif
+// end output data
+
+vec2 ScreentoNDC(in vec2 v) {
+  return vec2(((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1, ((2.0 / float(viewport.height)) * (v.y -
+viewport.y)) - 1);
+}
+
+void emitVertex(in vec2 pos, in vec2 zw) {
+  gl_Position = vec4(ScreentoNDC(pos), zw);
+  EmitVertex();
+}
+
+void emitBevelVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fIsCorner = 1;
+  fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords[0] = 0.0;
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+  EndPrimitive();
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2);
+
+    fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2);
+
+    fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitRoundVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fIsCorner = 1;
+  fNormDistCoords = halfMiter1 / halfThickness1;
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords = lineNorm;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords = vec2(0, 0);
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+
+  EndPrimitive();
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords = -1 * lineNorm;
+    emitVertex(cornerPt2b, zw2);
+
+    fNormDistCoords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords = lineNorm;
+    emitVertex(cornerPt2a, zw2);
+
+    fNormDistCoords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitMiterVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in float miterLimit,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fIsCorner = 1;
+  if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {
+    fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+  } else {
+    fNormDistCoords[0] = 1.0;
+  }
+
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords[0] = 0.0;
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+
+  EndPrimitive();
+
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2);
+
+    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
+      fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+    }
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2);
+
+    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
+      fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+    }
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitShapeInfo() {
+  fLineJoin = gLineJoin[1];
+}
+
+void renderStroke(
+  in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
+  in inTid id1,
+#if usePerVertId == 1
+  in inTid id2,
+#endif
+  in vec4 color1,
+#if usePerVertColor == 1
+  in vec4 color2,
+#endif
+  in vec2 zw1, in vec2 zw2,
+  in float strokeWidth1, in float strokeWidth2,
+  in float miterLimit
+) {
+  vec2 lineDir = pos2 - pos1;
+  if (length(lineDir) > 0) {
+    float prevThickness = strokeWidth1;
+    float nextThickness = strokeWidth2;
+
+    float prevHalfThickness = 0.5 * prevThickness;
+    float nextHalfThickness = 0.5 * nextThickness;
+    float prevMiterDot, nextMiterDot;
+
+    lineDir = normalize(lineDir);
+
+    vec2 prevTangent = pos1 - pos0;
+    if (length(prevTangent) > 0) {
+      prevTangent = normalize(prevTangent);
+      if (length(lineDir + prevTangent) > 0) {
+        prevTangent = normalize(lineDir + prevTangent);
+      }
+      prevMiterDot = dot(prevTangent, lineDir);
+      if (abs(prevMiterDot) < 0.01) {
+        prevTangent = lineDir;
+        prevMiterDot = 1.0;
+      }
+    } else {
+      prevTangent = lineDir;
+      prevMiterDot = 1.0;
+    }
+
+    vec2 prevMiter = vec2(prevTangent.y, -prevTangent.x);
+    vec2 prevLineNorm = vec2(lineDir.y, -lineDir.x);
+    float prevDot = dot(lineDir, prevMiter);
+    if (prevDot > 0) {
+      prevMiter *= -1;
+      prevLineNorm *= -1;
+    }
+    float prevMiterHalfLength = prevHalfThickness / prevMiterDot;
+    vec2 prevMiterHalf = prevMiterHalfLength * prevMiter;
+
+    vec2 nextTangent = pos3 - pos2;
+    if (length(nextTangent) > 0) {
+      nextTangent = normalize(nextTangent);
+      if (length(nextTangent + lineDir) > 0) {
+        nextTangent = normalize(nextTangent + lineDir);
+      }
+      nextMiterDot = dot(lineDir, nextTangent);
+      if (abs(nextMiterDot) < 0.01) {
+        nextTangent = lineDir;
+        nextMiterDot = 1.0;
+      }
+    } else {
+      nextTangent = lineDir;
+      nextMiterDot = 1.0;
+    }
+
+    vec2 nextMiter = vec2(nextTangent.y, -nextTangent.x);
+    vec2 nextLineNorm = vec2(lineDir.y, -lineDir.x);
+    float nextDot = dot(lineDir, nextMiter);
+    if (nextDot < 0) {
+      nextMiter *= -1;
+      nextLineNorm *= -1;
+    }
+    float nextMiterHalfLength = nextHalfThickness / nextMiterDot;
+    vec2 nextMiterHalf = nextMiterHalfLength * nextMiter;
+
+    bool swap = (dot(prevLineNorm, nextLineNorm) < 0);
+
+    emitShapeInfo();
+    if (fLineJoin == 0) {
+      emitBevelVertexData(
+        pos1, zw1,
+        prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+        prevLineNorm, swap);
+    } else if (fLineJoin == 1) {
+      emitRoundVertexData(
+        pos1, zw1,
+        prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+        prevLineNorm, swap);
+    } else {
+      emitMiterVertexData(
+        pos1, zw1,
+        miterLimit, prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+        prevLineNorm, swap);
+    }
+  }
+}
+
+void main() {
+  if (gColor[1].a > 0.0) {
+    vec2 pos0 = gl_in[0].gl_Position.xy;
+    vec2 pos1 = gl_in[1].gl_Position.xy;
+    vec2 pos2 = gl_in[2].gl_Position.xy;
+    vec2 pos3 = gl_in[3].gl_Position.xy;
+
+    renderStroke(
+      pos0, pos1, pos2, pos3,
+      gId[1],
+#if usePerVertId == 1
+      gId[2],
+#endif
+      gColor[1],
+#if usePerVertColor == 1
+      gColor[2],
+#endif
+      gl_in[1].gl_Position.zw, gl_in[2].gl_Position.zw,
+      gStrokeWidth[1], gStrokeWidth[2],
+      gMiterLimit[1]);
+  }
+}
+)glsl";
 
 }  // namespace QueryRenderer

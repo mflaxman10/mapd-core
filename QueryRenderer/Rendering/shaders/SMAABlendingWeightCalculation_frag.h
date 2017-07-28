@@ -551,6 +551,7 @@ const std::string SMAABlendingWeightCalculation_frag::source =
     "uniform sampler2D edgeTex;\n"
     "uniform sampler2D areaTex;\n"
     "uniform sampler2D searchTex;\n"
+    "uniform vec4 subsampleIndices;\n"
     "\n"
     "in vec2 fTexCoord;\n"
     "\n"
@@ -569,7 +570,7 @@ const std::string SMAABlendingWeightCalculation_frag::source =
     "                                   edgeTex,\n"
     "                                   areaTex,\n"
     "                                   searchTex,\n"
-    "                                   vec4(0.0, 0.0, 0.0, 0.0)); // Just pass zero for SMAA 1x, see "
+    "                                   subsampleIndices); // Just pass zero for SMAA 1x, see "
     "@SUBSAMPLE_INDICES.\n"
     "}\n";
 

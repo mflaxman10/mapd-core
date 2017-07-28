@@ -3,6 +3,7 @@
 
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <vector>
 
 namespace QueryRenderer {
 
@@ -21,6 +22,10 @@ class QueryRenderSMAAPass {
 
   size_t getWidth() const;
   size_t getHeight() const;
+  inline size_t getNumSamples() const { return _numSamples; }
+  const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& getSeparateMSTextures() const {
+    return _separateMSTexs;
+  }
 
   ::Rendering::GL::GLRenderer* getGLRenderer() { return _rendererPtr.get(); }
 
@@ -36,7 +41,13 @@ class QueryRenderSMAAPass {
                size_t height,
                ::Rendering::GL::GLRenderer* renderer,
                ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo,
-               ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo);
+               ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo,
+               const bool clearOutputFbo = true);
+
+  void runSeparateMSPass(size_t width,
+                         size_t height,
+                         ::Rendering::GL::GLRenderer* renderer,
+                         ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo);
 
   ::Rendering::GL::Resources::GLFramebufferShPtr getEdgeDetectionFBO() const { return _edgeDetectionFbo; }
   ::Rendering::GL::Resources::GLFramebufferShPtr getBlendingWeightFBO() const { return _blendingWeightFbo; }
@@ -54,6 +65,11 @@ class QueryRenderSMAAPass {
 
   ::Rendering::GL::Resources::GLShaderShPtr _neighborhoodBlendShader;
 
+  ::Rendering::GL::Resources::GLShaderShPtr _separateMSShader;
+  ::Rendering::GL::Resources::GLFramebufferShPtr _separateMSFbo;
+  std::vector<::Rendering::GL::Resources::GLTexture2dShPtr> _separateMSTexs;
+  std::vector<std::array<float, 4>> _subsampleIndices;
+
   ::Rendering::GL::Resources::GLVertexBufferShPtr _rectvbo;
   ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;
 
@@ -65,8 +81,9 @@ class QueryRenderSMAAPass {
 
   bool _usePredication;   // TODO(croot)
   bool _useReprojection;  // TODO(croot)
+  size_t _numSamples;
 
-  void _initializeRsrcs(const size_t width, const size_t height, const size_t numSamples);
+  void _initializeRsrcs(const size_t width, const size_t height);
   void _buildShaders(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr);
 };
 

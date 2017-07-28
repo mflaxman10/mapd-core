@@ -157,16 +157,6 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                         std::to_string(_cudaMgr->deviceProperties.size()) +
                         ", num GL devices: " + std::to_string(numGpus));
 
-#ifdef MAPDGL_EGL
-  if (numSamples > 1 && numGpus > 1) {
-    LOG(WARNING) << "QueryRenderManager: initializing the render manager with " << numGpus
-                 << " gpus and the compositing will be performed using EGLImage objects. EGLImage objects do not "
-                    "support multisampling, so forcing the number of samples from "
-                 << numSamples << " to 1.";
-    numSamples = 1;
-  }
-#endif
-
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
 
   // setup the window settings
@@ -272,6 +262,25 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), queryResultBufferSize));
 
+    // create a framebuffer for anti-aliasing.
+    // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers into
+    // Otherwise it's used to store the output of an anti-aliasing post-processing pass
+
+    // NOTE: the anti-aliasing framebuffer and smaa pass need to be built before the
+    // compositor. This is because the aaFramebuffer and the smaa pass is used
+    // by the EGL compositor when multi-sampling is enabled. This is because
+    // the EGL compositor uses these resources to blit/sample multi-sampled textures
+    // because the EGL compositor does not support multi-sampled textures
+    gpuDataPtr->aaFramebufferPtr.reset(
+        new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, 1));
+
+    gpuDataPtr->smaaPassPtr.reset(new QueryRenderSMAAPass(renderer,
+                                                          defaultWidth,
+                                                          defaultHeight,
+                                                          numSamples,
+                                                          QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
+                                                          QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
+
     if (_compositorPtr) {
       gpuDataPtr->compositorPtr = _compositorPtr;
       const bool overrideCompositorDepth = true;
@@ -284,19 +293,6 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
     gpuDataPtr->pboPoolIntPtr.reset(new QueryIdMapPboPool<int>(renderer));
-
-    // create a framebuffer for anti-aliasing.
-    // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers into
-    // Otherwise it's used to store the output of an anti-aliasing post-processing pass
-    gpuDataPtr->aaFramebufferPtr.reset(
-        new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, 1));
-
-    gpuDataPtr->smaaPassPtr.reset(new QueryRenderSMAAPass(renderer,
-                                                          defaultWidth,
-                                                          defaultHeight,
-                                                          numSamples,
-                                                          QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
-                                                          QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
 
     // make sure to clear the renderer from the current thread
     gpuDataPtr->makeInactive();

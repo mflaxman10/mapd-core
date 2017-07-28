@@ -510,6 +510,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
       deleteVao = false;
     } else if (!itr.second.shaderPtr || deleteVao) {
       itr.second.vaoPtr = nullptr;
+      itr.second.extraFillVaos.clear();
     }
 
     if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty || !dataPtr || !deleteVao)) {
@@ -518,6 +519,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
       _buildStrokeVAO(itr.first, currRenderer, rsrcMgr, itr.second);
     } else if (!itr.second.strokeShaderPtr || deleteVao) {
       itr.second.strokeVaoPtr = nullptr;
+      itr.second.extraStrokeVaos.clear();
     }
   }
 
@@ -691,6 +693,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           _buildFillVAO(itr.first, renderer, rsrcMgr, itr.second);
         } else {
           itr.second.vaoPtr = nullptr;
+          itr.second.extraFillVaos.clear();
         }
 
         if (itr.second.strokeShaderPtr) {
@@ -698,6 +701,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           _buildStrokeVAO(itr.first, renderer, rsrcMgr, itr.second);
         } else {
           itr.second.strokeVaoPtr = nullptr;
+          itr.second.extraStrokeVaos.clear();
         }
       }
     }

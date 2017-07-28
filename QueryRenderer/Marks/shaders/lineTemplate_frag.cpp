@@ -1,62 +1,63 @@
 #include "lineTemplate_frag.h"
 
 namespace QueryRenderer {
-const std::string LineTemplate_Frag::source =
-    "#version 450 core\n"
-    "\n"
-    "layout(location = 0) out vec4 finalColor;\n"
-    "layout(location = 1) out uint finalIdA;\n"
-    "layout(location = 2) out uint finalIdB;\n"
-    "layout(location = 3) out int finalTableId;\n"
-    "\n"
-    "#define useUniformBuffer <useUniformBuffer>\n"
-    "\n"
-    "uniform int uTableId;\n"
-    "uniform int uDataId;\n"
-    "uniform int uNodeIdx;\n"
-    "\n"
-    "#define inTid <inTidType>\n"
-    "#define inTidEnum <inTidEnum>\n"
-    "flat in inTid fPrimitiveId;\n"
-    "\n"
-    "#define usePerVertColor <usePerVertColor>\n"
-    "#if usePerVertColor == 1\n"
-    "in vec4 fColor;\n"
-    "#else\n"
-    "flat in vec4 fColor;\n"
-    "#endif\n"
-    "\n"
-    "// start input data\n"
-    "flat in int fLineJoin;\n"
-    "in vec2 fNormDistCoords;\n"
-    "flat in int fIsCorner;\n"
-    "// end input data\n"
-    "\n"
-    "void main() {\n"
-    "  finalColor = fColor;\n"
-    "  if (fIsCorner == 1) {\n"
-    "    if ((fLineJoin == 1 && length(fNormDistCoords) > 1) ||\n"
-    "        (fLineJoin != 1 && fNormDistCoords[0] > 1)) {\n"
-    "      discard;\n"
-    "    }\n"
-    "  }\n"
-    "#if inTidEnum == UNSIGNED_INT64_NV\n"
-    "  uvec2 vals = unpackUint2x32(fPrimitiveId + 1);\n"
-    "  finalIdA = vals[0];\n"
-    "  finalIdB = vals[1];\n"
-    "#elif inTidEnum == INT64_NV\n"
-    "  ivec2 vals = unpackInt2x32(fPrimitiveId + 1);\n"
-    "  finalIdA = uint(vals[0]);\n"
-    "  finalIdB = uint(vals[1]);\n"
-    "#else\n"
-    "  finalIdA = fPrimitiveId + 1;\n"
-    "  finalIdB = 0;\n"
-    "#endif\n"
-    "\n"
-    "  // make sure the output color is premultiplied\n"
-    "  finalColor.rgb *= finalColor.a;\n"
-    "  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 5) | (uDataId + 1));\n"
-    "  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));\n"
-    "}\n";
+const std::string LineTemplate_Frag::source = R"glsl(
+#version 450 core
+
+layout(location = 0) out vec4 finalColor;
+layout(location = 1) out uint finalIdA;
+layout(location = 2) out uint finalIdB;
+layout(location = 3) out int finalTableId;
+
+#define useUniformBuffer <useUniformBuffer>
+
+uniform int uTableId;
+uniform int uDataId;
+uniform int uNodeIdx;
+
+#define inTid <inTidType>
+#define inTidEnum <inTidEnum>
+flat in inTid fPrimitiveId;
+
+#define usePerVertColor <usePerVertColor>
+#if usePerVertColor == 1
+in vec4 fColor;
+#else
+flat in vec4 fColor;
+#endif
+
+// start input data
+flat in int fLineJoin;
+in vec2 fNormDistCoords;
+flat in int fIsCorner;
+// end input data
+
+void main() {
+  finalColor = fColor;
+  if (fIsCorner == 1) {
+    if ((fLineJoin == 1 && length(fNormDistCoords) > 1) ||
+        (fLineJoin != 1 && fNormDistCoords[0] > 1)) {
+      discard;
+    }
+  }
+#if inTidEnum == UNSIGNED_INT64_NV
+  uvec2 vals = unpackUint2x32(fPrimitiveId);
+  finalIdA = vals[0];
+  finalIdB = vals[1];
+#elif inTidEnum == INT64_NV
+  ivec2 vals = unpackInt2x32(fPrimitiveId);
+  finalIdA = uint(vals[0]);
+  finalIdB = uint(vals[1]);
+#else
+  finalIdA = fPrimitiveId;
+  finalIdB = 0;
+#endif
+
+  // make sure the output color is premultiplied
+  finalColor.rgb *= finalColor.a;
+  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 5) | (uDataId + 1));
+  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+}
+)glsl";
 
 }  // namespace QueryRenderer

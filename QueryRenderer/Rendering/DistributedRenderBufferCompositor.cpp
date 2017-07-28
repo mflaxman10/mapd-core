@@ -4,6 +4,7 @@
 #include "shaders/multiGpuComposite_vert.h"
 #include "shaders/distributedCompositor_frag.h"
 #include "shaders/multiGpuCompositeAccumulator_frag.h"
+#include "QueryRenderSMAAPass.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
@@ -204,6 +205,17 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
     }
   }
 
+  auto qrmGpuCache = ctx->getRootGpuCache();
+  CHECK(qrmGpuCache);
+  auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
+  auto qrmItr = qrmPerGpuDataPtr->find(renderer->getGpuId());
+  CHECK(qrmItr != qrmPerGpuDataPtr->end());
+  auto rndrFbo = (*qrmItr)->getAntiAliasingFramebuffer();
+  CHECK(rndrFbo != _framebufferPtr);
+
+  auto aaPassPtr = (*qrmItr)->getSMAAPassPtr();
+  CHECK(aaPassPtr);
+
   _framebufferPtr->setHitTest(doHitTest);
   _framebufferPtr->setDepthTest(doDepthTest);
   _framebufferPtr->bindToRenderer(renderer);
@@ -239,7 +251,20 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               auto scalePtr = geomConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), false);
+
+              rndrFbo->setHitTest(false);
+              rndrFbo->setDepthTest(false);
+              rndrFbo->bindToRenderer(renderer);
               scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
+
+              // run an antialiasing pass only for accumulation layers
+              // all other layers should have been anti-aliased at the
+              // leaf level
+              auto inFbo = rndrFbo->getGLFramebuffer();
+              auto outFbo = _framebufferPtr->getGLFramebuffer();
+              aaPassPtr->runPass(bufferData.width, bufferData.height, renderer, inFbo, outFbo, false);
+
+              _framebufferPtr->bindToRenderer(renderer);
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
               _framebufferPtr->bindToRenderer(renderer);
@@ -286,10 +311,6 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
 
           if (doHitTest || !isAccumPass) {
             renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
-          }
-
-          if (isAccumPass) {
-            break;
           }
         }
       }

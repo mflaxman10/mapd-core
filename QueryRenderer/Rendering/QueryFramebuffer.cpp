@@ -449,10 +449,13 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(size_t startx, size_t s
 }
 
 void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
-                                         size_t startx,
-                                         size_t starty,
-                                         size_t width,
-                                         size_t height) {
+                                         const size_t startx,
+                                         const size_t starty,
+                                         const size_t width,
+                                         const size_t height,
+                                         const bool doColor,
+                                         const bool doHit,
+                                         const bool doDepth) {
   CHECK(dstFboPtr.getGLRenderer() == getGLRenderer());
 
   size_t myWidth = getWidth();
@@ -460,40 +463,14 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
 
   CHECK(myWidth == dstFboPtr.getWidth() && myHeight == dstFboPtr.getHeight());
 
-  _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
-                          GL_COLOR_ATTACHMENT0,
-                          startx,
-                          starty,
-                          width,
-                          height,
-                          GL_COLOR_ATTACHMENT0,
-                          startx,
-                          starty,
-                          width,
-                          height,
-                          GL_NEAREST);
-
-  if (_doHitTest) {
+  if (doColor) {
     _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
-                            GL_COLOR_ATTACHMENT1,
+                            GL_COLOR_ATTACHMENT0,
                             startx,
                             starty,
                             width,
                             height,
-                            GL_COLOR_ATTACHMENT1,
-                            startx,
-                            starty,
-                            width,
-                            height,
-                            GL_NEAREST);
-
-    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
-                            GL_COLOR_ATTACHMENT2,
-                            startx,
-                            starty,
-                            width,
-                            height,
-                            GL_COLOR_ATTACHMENT2,
+                            GL_COLOR_ATTACHMENT0,
                             startx,
                             starty,
                             width,
@@ -501,7 +478,50 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                             GL_NEAREST);
   }
 
-  if (_doDepthTest) {
+  if (_doHitTest && doHit && dstFboPtr.doHitTest()) {
+    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+                            GL_COLOR_ATTACHMENT1,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_COLOR_ATTACHMENT1,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_NEAREST);
+
+    if (_idTex1B) {
+      _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+                              GL_COLOR_ATTACHMENT2,
+                              startx,
+                              starty,
+                              width,
+                              height,
+                              GL_COLOR_ATTACHMENT2,
+                              startx,
+                              starty,
+                              width,
+                              height,
+                              GL_NEAREST);
+    }
+
+    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+                            GL_COLOR_ATTACHMENT3,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_COLOR_ATTACHMENT3,
+                            startx,
+                            starty,
+                            width,
+                            height,
+                            GL_NEAREST);
+  }
+
+  if (_doDepthTest && doDepth && dstFboPtr.doDepthTest()) {
     _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
                             GL_DEPTH_ATTACHMENT,
                             startx,

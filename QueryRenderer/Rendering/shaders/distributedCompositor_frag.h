@@ -9,55 +9,58 @@ struct DistributedCompositor_frag {
   static const std::string source;
 };
 
-const std::string DistributedCompositor_frag::source =
-    "#version 450 core\n"
-    "\n"
-    "layout(location = 0) out vec4 color;\n"
-    "layout(location = 1) out uint idA;\n"
-    "layout(location = 2) out uint idB;\n"
-    "layout(location = 3) out int tableId;\n"
-    "\n"
-    "uniform sampler2D rgbaSampler;\n"
-    "uniform usampler2D id1ASampler;\n"
-    "uniform usampler2D id1BSampler;\n"
-    "uniform isampler2D id2Sampler;\n"
-    "\n"
-    "uniform bool useIdBSampler;\n"
-    "\n"
-    "subroutine void compositeFunc();\n"
-    "subroutine uniform compositeFunc Compositor;\n"
-    "subroutine(compositeFunc) void compositeColor() {\n"
-    "    vec4 srcColor = texelFetch(rgbaSampler, ivec2(gl_FragCoord.xy), 0);\n"
-    "    if (srcColor.a == 0.0) {\n"
-    "        discard;\n"
-    "    }\n"
-    "    // NOTE: the color from the rgbaSampler should be premultiplied\n"
-    "    color = srcColor;\n"
-    "    idA = texelFetch(id1ASampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "    if (useIdBSampler) {\n"
-    "        idB = texelFetch(id1BSampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "    }\n"
-    "    tableId = texelFetch(id2Sampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "}\n"
-    "\n"
-    "subroutine(compositeFunc) void compositeAccumulatorIds() {\n"
-    "    uint primitiveIdA = texelFetch(id1ASampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "    uint primitiveIdB = 0;\n"
-    "    if (useIdBSampler) {\n"
-    "        primitiveIdB = texelFetch(id1BSampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "    }\n"
-    "    int primitiveTableId = texelFetch(id2Sampler, ivec2(gl_FragCoord.xy), 0).r;\n"
-    "    if (primitiveIdA == 0 && primitiveIdB == 0 && primitiveTableId == 0) {\n"
-    "      discard;\n"
-    "    }\n"
-    "    idA = primitiveIdA;\n"
-    "    idB = primitiveIdB;\n"
-    "    tableId = primitiveTableId;\n"
-    "}\n"
-    "\n"
-    "void main() {\n"
-    "    Compositor();\n"
-    "}\n";
+const std::string DistributedCompositor_frag::source = R"glsl(
+#version 450 core
+
+layout(location = 0) out vec4 color;
+layout(location = 1) out uint idA;
+layout(location = 2) out uint idB;
+layout(location = 3) out int tableId;
+
+uniform sampler2D rgbaSampler;
+uniform usampler2D id1ASampler;
+uniform usampler2D id1BSampler;
+uniform isampler2D id2Sampler;
+
+uniform bool useIdBSampler;
+
+subroutine void compositeFunc();
+subroutine uniform compositeFunc Compositor;
+subroutine(compositeFunc) void compositeColor() {
+  ivec2 coord = ivec2(gl_FragCoord.xy);
+  vec4 srcColor = texelFetch(rgbaSampler, coord, 0);
+  if (srcColor.a == 0.0) {
+    discard;
+  }
+  // NOTE: the color from the rgbaSampler should be premultiplied
+  color = srcColor;
+  idA = texelFetch(id1ASampler, coord, 0).r;
+  if (useIdBSampler) {
+    idB = texelFetch(id1BSampler, coord, 0).r;
+  }
+  tableId = texelFetch(id2Sampler, coord, 0).r;
+}
+
+subroutine(compositeFunc) void compositeAccumulatorIds() {
+  ivec2 coord = ivec2(gl_FragCoord.xy);
+  uint primitiveIdA = texelFetch(id1ASampler, coord, 0).r;
+  uint primitiveIdB = 0;
+  if (useIdBSampler) {
+    primitiveIdB = texelFetch(id1BSampler, coord, 0).r;
+  }
+  int primitiveTableId = texelFetch(id2Sampler, coord, 0).r;
+  if (primitiveIdA == 0 && primitiveIdB == 0 && primitiveTableId == 0) {
+    discard;
+  }
+  idA = primitiveIdA;
+  idB = primitiveIdB;
+  tableId = primitiveTableId;
+}
+
+void main() {
+  Compositor();
+}
+)glsl";
 
 }  // namespace QueryRenderer
 

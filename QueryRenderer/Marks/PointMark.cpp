@@ -463,17 +463,9 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // TODO(croot): render state stack -- push/pop
   renderer->enable(GL_PROGRAM_POINT_SIZE);
 
-  if (!hasAccumulator()) {
-    // Because we're doing a "discard" in the point shader,
-    // we can benefit from turning on GL_SAMPLE_SHADING so
-    // that all multi-samples are evaluated in the shader.
-    // TODO(croot): evaluating the frag shader for every
-    // sample can be constly, so look into only doing so
-    // if points can be small, i.e. < 3 pixels wide. That's
-    // where we get the most benefit from GL_SAMPLE_SHADING.
-    renderer->enable(GL_SAMPLE_SHADING);
-    renderer->setMinSampleShading(1.0);
-  }
+  // TODO(croot): make a wrapper function for changing this point setting in the renderer? Or automatically set this for
+  // every gl context?
+  MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points
   // auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
@@ -481,7 +473,6 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
 
   // unset state
   renderer->disable(GL_PROGRAM_POINT_SIZE);
-  renderer->disable(GL_SAMPLE_SHADING);
 
   return true;
 }

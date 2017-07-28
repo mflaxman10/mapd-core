@@ -223,8 +223,9 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
   // or cpu-mode with software rendering is supported.
   if (enable_rendering_ && !cpu_mode_only_) {
     try {
-      render_manager_.reset(
-          new ::QueryRenderer::QueryRenderManager(data_mgr_->cudaMgr_, num_gpus, start_gpu, render_mem_bytes, 500));
+      // leaves will have 4-samples per pixel. The aggregator will get 1.
+      render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
+          data_mgr_->cudaMgr_, num_gpus, start_gpu, render_mem_bytes, 500, (leaf_aggregator_.leafCount() > 0 ? 1 : 4)));
     } catch (const std::exception& e) {
       enable_rendering_ = false;
       LOG(ERROR) << "Backend rendering disabled: " << e.what();
@@ -1106,8 +1107,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
-                                     std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name +
+                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1152,8 +1153,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
-                                                       << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name)
+            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;

@@ -94,6 +94,10 @@ class BaseMark {
     ::Rendering::GL::Resources::GLVertexArrayShPtr strokeVaoPtr;
     ::Rendering::GL::Resources::GLVertexBufferShPtr instancedGeomVboPtr;
     ::Rendering::GL::Resources::GLIndexBufferShPtr instancedGeomIboPtr;
+    std::vector<::Rendering::GL::Resources::GLShaderShPtr> extraFillShaders;
+    std::vector<::Rendering::GL::Resources::GLVertexArrayShPtr> extraFillVaos;
+    std::vector<::Rendering::GL::Resources::GLShaderShPtr> extraStrokeShaders;
+    std::vector<::Rendering::GL::Resources::GLVertexArrayShPtr> extraStrokeVaos;
 
     PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,

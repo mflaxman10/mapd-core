@@ -46,19 +46,26 @@ class GLRenderer : public Renderer {
   // that could handle push/pop of state for passes
   // in addition to querying, but for now, just to get things
   // up and running, just do a fixed-function state lookup
-  // bool getBoolAttr(GLenum attrName);
-  // int getIntAttr(GLenum attrName);
-  // float getFloatAttr(GLenum attrName);
-  // double getDoubleAttr(GLenum attrName);
-  // int64_t getInt64Attr(GLenum attrName);
-
   template <typename T>
-  T getAttr(GLenum attrName);
+  T getAttr(const GLenum attrName) {
+    typename TypeToGLGetSelector<T>::gltype rtn;
+    TypeToGLGetSelector<T>::getFunc(attrName, &rtn);
+    return rtn;
+  }
 
-  template <typename T>
-  std::vector<T> getAttrv(GLenum attrName);
+  template <typename T, int numElems = 1>
+  std::array<T, numElems> getAttrv(const GLenum attrName) {
+    std::array<typename TypeToGLGetSelector<T>::gltype, numElems> data;
+    TypeToGLGetSelector<T>::getFunc(attrName, &data[0]);
+    std::array<T, numElems> rtn;
+    for (int i = 0; i < numElems; ++i) {
+      rtn[i] = static_cast<T>(data[i]);
+    }
+    return rtn;
+  }
 
   void setClearColor(const Colors::ColorRGBA& color) final;
+  void setClearColor(const std::array<float, 4>& color) final;
   void setClearColor(const float r, const float g, const float b, const float a) final;
   void setClearDepth(const float depth) final;
 
@@ -92,6 +99,7 @@ class GLRenderer : public Renderer {
   void setEnabled(const GLenum attr, const bool enabled);
 
   void setBlendColor(const Colors::ColorRGBA& color);
+  void setBlendColor(const std::array<float, 4>& color);
   void setBlendColor(const float r, const float g, const float b, const float a);
   void setBlendFunc(const GLenum srcFactor, const GLenum dstFactor, const int drawBufferId = -1);
   void setBlendFuncSeparate(const GLenum srcRGB,
@@ -228,6 +236,9 @@ class GLRenderer : public Renderer {
   GLResourceManagerShPtr _glRsrcMgrPtr;
 
  private:
+  template <typename T>
+  struct TypeToGLGetSelector {};
+
   virtual void initializeGL() = 0;
   void _initExtensions();
 
@@ -259,9 +270,41 @@ class GLRenderer : public Renderer {
   friend class ::Rendering::WindowManager;
 };
 
-// template <int size = 1>
-// std::array<bool, size> GLRenderer::getAttrv(GLenum attrName) {
-// }
+// specializations
+template <>
+struct GLRenderer::TypeToGLGetSelector<bool> {
+  using gltype = GLboolean;
+  static void getFunc(const GLenum, gltype*);
+  static void getIndexedFunc(const GLenum, const int, gltype*);
+};
+
+template <>
+struct GLRenderer::TypeToGLGetSelector<int> {
+  using gltype = int;
+  static void getFunc(const GLenum, gltype*);
+  static void getIndexedFunc(const GLenum, const int, gltype*);
+};
+
+template <>
+struct GLRenderer::TypeToGLGetSelector<float> {
+  using gltype = float;
+  static void getFunc(const GLenum, gltype*);
+  static void getIndexedFunc(const GLenum, const int, gltype*);
+};
+
+template <>
+struct GLRenderer::TypeToGLGetSelector<double> {
+  using gltype = double;
+  static void getFunc(const GLenum, gltype*);
+  static void getIndexedFunc(const GLenum, const int, gltype*);
+};
+
+template <>
+struct GLRenderer::TypeToGLGetSelector<int64_t> {
+  using gltype = int64_t;
+  static void getFunc(const GLenum, gltype*);
+  static void getIndexedFunc(const GLenum, const int, gltype*);
+};
 
 }  // namespace GL
 

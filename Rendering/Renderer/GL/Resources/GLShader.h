@@ -43,7 +43,7 @@ struct UniformSamplerAttr : UniformAttrInfo {
   UniformSamplerAttr(GLint t, GLint s, GLuint l, GLenum target, GLint startTxImgUnit = -1);
 
   void setAttr(const void* data, GLint dataSize) final;
-  void setTexImgUnit(GLint texImgUnit);
+  GLint setTexImgUnit(const GLint texImgUnit, const int numElems = -1);
 
   GLenum target;
   GLint startTexImgUnit;
@@ -180,7 +180,12 @@ class GLShader : public GLResource {
 
   void setSamplerAttribute(const std::string& attrName, const GLResource* rsrc);
   void setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc);
-  void setSamplerTextureImageUnit(const std::string& attrName, GLenum startTexImageUnit);
+  void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures);
+  void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dArrayShPtr>& textures);
+  void setSamplerTextureImageUnit(const std::string& attrName, const GLenum startTexImageUnit);
+  GLint setSamplerArrayTextureImageUnit(const std::string& attrName,
+                                        const GLenum startTexImageUnit,
+                                        const int numElemsToSet = -1);
 
   // TODO(croot): support mip-maps
   void setImageLoadStoreAttribute(const std::string& attrName, const GLResource* rsrc, int layerIdx = 0);

@@ -15,6 +15,7 @@
 
 #include "../QueryRenderCompositor.h"
 #include "../../Scales/Types.h"
+#include "../../RootCache.h"
 #include <memory>
 #include <map>
 #include <boost/multi_index_container.hpp>
@@ -120,8 +121,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   ::Rendering::GL::Resources::GLShaderShPtr _shader;
   ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;
 
-  ::Rendering::GL::Resources::GLTexture2dArrayShPtr _rgbaTextureArray;
-  CUgraphicsResource _rgbaRsrc;
+  std::vector<::Rendering::GL::Resources::GLTexture2dArrayShPtr> _rgbaTextureArrays;
+  std::vector<CUgraphicsResource> _rgbaRsrcs;
 
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _id1ATextureArray;
   CUgraphicsResource _id1ARsrc;
@@ -188,6 +189,11 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     // TODO(croot): support depth
 
     std::vector<ConsumedRsrc> accumTextures;
+
+    std::vector<CUgraphicsResource> rgbaSamplesRsrcs;
+    CUgraphicsResource id1ABlitRsrc;
+    CUgraphicsResource id1BBlitRsrc;
+    CUgraphicsResource id2BlitRsrc;
   };
   bool _rebuildCudaConsumedRsrcs;
 
@@ -197,6 +203,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   PerPassGpuCBFunc _perPassGpuOverrideCB;
   PassCompleteCBFunc _passCompleteOverrideCB;
+  std::shared_ptr<RootPerGpuDataMap> _qrmPerGpuDataPtr;
 
   friend class ::QueryRenderer::QueryRenderCompositor;
   friend struct ActiveRendererGuard;

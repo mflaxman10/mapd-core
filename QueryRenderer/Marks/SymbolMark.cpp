@@ -1,8 +1,6 @@
 #include "SymbolMark.h"
 #include "shaders/symbolTemplate_vert.h"
 #include "shaders/symbolTemplate_frag.h"
-#include "shaders/symbolDynamicTemplate_vert.h"
-#include "shaders/symbolDynamicTemplate_geom.h"
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
@@ -237,7 +235,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_7,
                                         std::placeholders::_8);
 
-    auto preIsStaticShape = isEnumExplicitlyDefined(shape);
+    const auto preIsStaticShape = isEnumExplicitlyDefined(shape);
     initPropFunc(propObj,
                  &shape,
                  _shapeJsonPath,
@@ -554,13 +552,13 @@ void SymbolMark::_updateShader() {
     return;
   }
 
-  std::vector<std::string> fillShaders, lineShaders;
+  bool doCircleFill = false, doCircleStroke = false, doPolyFill = false, doPolyStroke = false;
+  std::vector<std::string> fillShaders, strokeShaders;
+  const bool staticShape = isEnumExplicitlyDefined(shape);
   const bool doFill = _doFill();
   if (doFill) {
-    std::string fragSrc(SymbolTemplate_Frag::source);
-
-    const bool staticShape = isEnumExplicitlyDefined(shape);
-    std::string fillVertSrc = staticShape ? SymbolTemplate_Vert::source : SymbolDynamicTemplate_Vert::source;
+    std::string fillVertSrc = SymbolTemplate_Vert::source;
+    std::string fillFragSrc = SymbolTemplate_Frag::source;
 
     boost::replace_first(fillVertSrc, "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
     boost::replace_first(fillVertSrc, "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
@@ -569,16 +567,36 @@ void SymbolMark::_updateShader() {
     boost::replace_first(fillVertSrc, "<isFillPass>", "1");
     BaseMark::_setKeyInShaderSrc(fillVertSrc);
 
-    std::string geomSrc = staticShape ? "" : SymbolDynamicTemplate_Geom::source;
-    boost::replace_first(geomSrc, "<isFillPass>", "1");
+    boost::replace_first(fillFragSrc, "<isFillPass>", "1");
 
-    fillShaders = {fillVertSrc, fragSrc, geomSrc};
+    if (!staticShape || shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
+      doCircleFill = true;
+      std::string circleFillVertSrc = fillVertSrc;
+      std::string circleFillFragSrc = fillFragSrc;
+
+      boost::replace_first(circleFillVertSrc, "<isCircle>", "1");
+      boost::replace_first(circleFillFragSrc, "<isCircle>", "1");
+
+      fillShaders.push_back(circleFillVertSrc);
+      fillShaders.push_back(circleFillFragSrc);
+    }
+
+    if (!staticShape || shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
+      doPolyFill = true;
+      boost::replace_first(fillVertSrc, "<isCircle>", "0");
+      boost::replace_first(fillFragSrc, "<isCircle>", "0");
+      fillShaders.push_back(fillVertSrc);
+      fillShaders.push_back(fillFragSrc);
+    }
 
     std::vector<BaseRenderProperty*> fillProps = {
         &shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &fillColor};  // TODO(croot): add z
     _buildShaderSrc(fillShaders, fillProps);
 
     BaseMark::_updateShader(fillShaders[0], fillShaders[1]);
+    if (doCircleFill && doPolyFill) {
+      BaseMark::_updateShader(fillShaders[2], fillShaders[3]);
+    }
   }
 
   const bool doStroke = _doStroke();
@@ -591,108 +609,31 @@ void SymbolMark::_updateShader() {
     BaseMark::_setKeyInShaderSrc(strokeVertSrc);
 
     boost::replace_first(strokeVertSrc, "<isFillPass>", "0");
-    std::string strokeGeomSrc = LineTemplate_Geom::source;
-    auto range = boost::find_first(strokeGeomSrc, "// end input data");
-    CHECK(!range.empty());
-    strokeGeomSrc.insert(range.begin() - strokeGeomSrc.cbegin(),
-                         "in uint gShapeType[];\n"
-                         "in vec2 gouterUVCoord[];\n"
-                         "in vec2 ginnerUVCoord[];\n");
 
-    range = boost::find_first(strokeGeomSrc, "// end output data");
-    CHECK(!range.empty());
-    strokeGeomSrc.insert(range.begin() - strokeGeomSrc.cbegin(),
-                         "flat out uint fShapeType;\n"
-                         "out vec2 fouterUVCoord;\n"
-                         "out vec2 finnerUVCoord;\n"
-                         "flat out float fStrokeWidth;\n");
+    if (!staticShape || shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
+      doCircleStroke = true;
 
-    range = ShaderUtils::getGLSLFunctionBounds(strokeGeomSrc, "emitShapeInfo");
-    CHECK(!range.empty());
-    strokeGeomSrc.insert(range.end() - strokeGeomSrc.cbegin() + 1,
-                         "void emitCircleVertex(in int idx) {\n"
-                         "  fLineJoin = gLineJoin[idx];\n"
-                         "  fNormDistCoords = vec2(0);\n"
-                         "  fIsCorner = 0;\n"
-                         "  fPrimitiveId = gId[idx];\n"
-                         "  fColor = gColor[idx];\n"
-                         "\n"
-                         "  fShapeType = gShapeType[idx];\n"
-                         "  fouterUVCoord = gouterUVCoord[idx];\n"
-                         "  finnerUVCoord = ginnerUVCoord[idx];\n"
-                         "  fStrokeWidth = gStrokeWidth[idx];\n"
-                         "  emitVertex(gl_in[idx].gl_Position.xy, gl_in[idx].gl_Position.zw);\n"
-                         "}\n");
+      std::string circleStrokeVertSrc = strokeVertSrc;
+      std::string circleStrokeFragSrc = SymbolTemplate_Frag::source;
 
-    strokeGeomSrc.insert(range.end() - strokeGeomSrc.cbegin() - 1,
-                         "  fShapeType = gShapeType[1];\n"
-                         "  fouterUVCoord = gouterUVCoord[1];\n"
-                         "  finnerUVCoord = ginnerUVCoord[1];\n"
-                         "  fStrokeWidth = gStrokeWidth[1];\n");
+      boost::replace_first(circleStrokeVertSrc, "<isCircle>", "1");
+      boost::replace_first(circleStrokeFragSrc, "<isCircle>", "1");
+      boost::replace_first(circleStrokeFragSrc, "<isFillPass>", "0");
 
-    range = ShaderUtils::getGLSLFunctionBounds(strokeGeomSrc, "main", false);
-    CHECK(!range.empty());
-    strokeGeomSrc.insert(range.end() - strokeGeomSrc.cbegin() - 1, "}\n");
-    const std::string startstr = "if (gColor[1].a > 0.0) {";
-    auto idx = strokeGeomSrc.find(startstr, range.begin() - strokeGeomSrc.cbegin());
-    CHECK(idx != std::string::npos);
-    strokeGeomSrc.insert(idx + startstr.length() + 1,
-                         "  fShapeType = gShapeType[1];\n"
-                         "  if (fShapeType == 0) { // this is a circle, so not doing polygonal line drawing\n"
-                         "    emitCircleVertex(3);\n"
-                         "    emitCircleVertex(2);\n"
-                         "    emitCircleVertex(0);\n"
-                         "    emitCircleVertex(1);\n"
-                         "    EndPrimitive();\n"
-                         "  } else {\n");
+      strokeShaders.push_back(circleStrokeVertSrc);
+      strokeShaders.push_back(circleStrokeFragSrc);
+      strokeShaders.push_back("");
+    }
 
-    std::string strokeFragSrc = LineTemplate_Frag::source;
-    range = boost::find_first(strokeFragSrc, "// end input data");
-    CHECK(!range.empty());
-    strokeFragSrc.insert(range.begin() - strokeFragSrc.cbegin(),
-                         "flat in uint fShapeType;\n"
-                         "in vec2 fouterUVCoord;\n"
-                         "in vec2 finnerUVCoord;\n"
-                         "flat in float fStrokeWidth;\n"
-                         "const float halfpi = 1.5707963267948966;\n");
-
-    range = ShaderUtils::getGLSLFunctionBounds(strokeFragSrc, "main", false);
-    CHECK(!range.empty());
-    idx = strokeFragSrc.find("#if inTidEnum", range.begin() - strokeFragSrc.cbegin());
-    CHECK(idx != std::string::npos);
-    strokeFragSrc.insert(idx, "}\n");
-    const std::string colorstr = "finalColor = fColor;";
-    idx = strokeFragSrc.find(colorstr, range.begin() - strokeFragSrc.cbegin());
-    CHECK(idx != std::string::npos);
-    strokeFragSrc.insert(idx + colorstr.length() + 1,
-                         "  if (fShapeType == 0) {\n"
-                         "    float dist = distance(fouterUVCoord, vec2(0.5));\n"
-                         "    float alpha = 1.0;\n"
-                         "    if (fStrokeWidth < 3.0) {\n"
-                         "      if (dist > 0.5) {\n"
-                         "        alpha = 0.0;\n"
-                         "      } else {\n"
-                         "        dist = distance(finnerUVCoord, vec2(0.5));\n"
-                         "        if (dist < 0.5) {\n"
-                         "          alpha = 0.0;\n"
-                         "        }\n"
-                         "      }\n"
-                         "    } else {\n"
-                         "      float delta = fwidth(dist);\n"
-                         "      alpha = 1.0 - smoothstep(0.5-delta, 0.5, dist);\n"
-                         "      if (alpha == 1.0) {\n"
-                         "        dist = distance(finnerUVCoord, vec2(0.5));\n"
-                         "        delta = fwidth(dist);\n"
-                         "        alpha = smoothstep(0.5-delta, 0.5, dist);\n"
-                         "      }\n"
-                         "    }\n"
-                         "    if (alpha == 0.0) {\n"
-                         "      discard;\n"
-                         "    }\n"
-                         "    finalColor.a *= alpha;\n"
-                         "  } else {\n");
-
-    lineShaders = {strokeVertSrc, strokeFragSrc, strokeGeomSrc};
+    if (!staticShape || shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
+      doPolyStroke = true;
+      boost::replace_first(strokeVertSrc, "<isCircle>", "0");
+      std::string strokeGeomSrc = LineTemplate_Geom::source;
+      std::string strokeFragSrc = LineTemplate_Frag::source;
+      strokeShaders.push_back(strokeVertSrc);
+      strokeShaders.push_back(strokeFragSrc);
+      strokeShaders.push_back(strokeGeomSrc);
+    }
 
     std::vector<BaseRenderProperty*> strokeProps = {&shape,
                                                     &x,
@@ -707,8 +648,11 @@ void SymbolMark::_updateShader() {
                                                     &strokeWidth,
                                                     &lineJoin,
                                                     &miterLimit};  // TODO(croot) : add z
-    _buildShaderSrc(lineShaders, strokeProps);
-    BaseMark::_updateShader(lineShaders[0], lineShaders[1]);
+    _buildShaderSrc(strokeShaders, strokeProps);
+    BaseMark::_updateShader(strokeShaders[0], strokeShaders[1]);
+    if (doCircleStroke && doPolyStroke) {
+      BaseMark::_updateShader(strokeShaders[3], strokeShaders[4]);
+    }
   }
 
   GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
@@ -722,21 +666,31 @@ void SymbolMark::_updateShader() {
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
 
     if (doFill) {
-      itr.second.shaderPtr = rsrcMgr->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(fillShaders[0]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(fillShaders[1]),
-          fillShaders[2].length() ? ShaderUtils::addShaderExtensionAndPreprocessorInfo(fillShaders[2]) : "");
+      itr.second.extraFillShaders.resize(fillShaders.size() / 2);
+      for (size_t i = 0; i < fillShaders.size(); i += 2) {
+        itr.second.extraFillShaders[i / 2] =
+            rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(fillShaders[i]),
+                                  ShaderUtils::addShaderExtensionAndPreprocessorInfo(fillShaders[i + 1]));
+      }
+      itr.second.shaderPtr = itr.second.extraFillShaders[0];
     } else {
       itr.second.shaderPtr.reset();
+      itr.second.extraFillShaders.clear();
     }
 
     if (doStroke) {
-      itr.second.strokeShaderPtr =
-          rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[0]),
-                                ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[1]),
-                                ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[2]));
+      itr.second.extraStrokeShaders.resize(strokeShaders.size() / 3);
+      for (size_t i = 0; i < strokeShaders.size(); i += 3) {
+        itr.second.extraStrokeShaders[i / 3] = rsrcMgr->createShader(
+            ShaderUtils::addShaderExtensionAndPreprocessorInfo(strokeShaders[i]),
+            ShaderUtils::addShaderExtensionAndPreprocessorInfo(strokeShaders[i + 1]),
+            (strokeShaders[i + 2].length() ? ShaderUtils::addShaderExtensionAndPreprocessorInfo(strokeShaders[i + 2])
+                                           : ""));
+      }
+      itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];
     } else {
       itr.second.strokeShaderPtr.reset();
+      itr.second.extraStrokeShaders.clear();
     }
 
     // TODO(croot): for marks requiring uniform buffers,
@@ -766,15 +720,10 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
-  const bool isStaticShape = isEnumExplicitlyDefined(shape);
-  if (isStaticShape) {
-    buildInstancedGeomData(
-        renderer, rsrcMgr, gpuData.instancedGeomVboPtr, gpuData.instancedGeomIboPtr, geomFillData, geomStrokeData);
+  buildInstancedGeomData(
+      renderer, rsrcMgr, gpuData.instancedGeomVboPtr, gpuData.instancedGeomIboPtr, geomFillData, geomStrokeData);
 
-    CHECK(gpuData.instancedGeomVboPtr->getNumBufferLayouts() == 1);
-    instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
-                         {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-  }
+  CHECK(gpuData.instancedGeomVboPtr->getNumBufferLayouts() == 1);
 
   int cnt = 0;
   int vboSize = 0;
@@ -799,11 +748,42 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  if (isStaticShape) {
-    gpuData.vaoPtr = rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
-  } else {
-    gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap);
+  gpuData.extraFillVaos.clear();
+  gpuData.extraFillVaos.resize(gpuData.extraFillShaders.size());
+
+  if (gpuData.extraFillShaders.size() == 1) {
+    const bool isExplicitCircle =
+        (isEnumExplicitlyDefined(shape, gpuId) && shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
+    if (isExplicitCircle) {
+      instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    } else {
+      instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    }
+
+    gpuData.extraFillVaos[0] =
+        rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+  } else if (gpuData.extraFillShaders.size() > 1) {
+    CHECK(gpuData.extraFillShaders.size() == 2);
+    // The circle will be the first shader
+    instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                         {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    renderer->bindShader(gpuData.extraFillShaders[0]);
+    gpuData.extraFillVaos[0] =
+        rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+
+    instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    for (size_t i = 1; i < gpuData.extraFillShaders.size(); ++i) {
+      renderer->bindShader(gpuData.extraFillShaders[i]);
+      gpuData.extraFillVaos[i] =
+          rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+    }
   }
+
+  CHECK(gpuData.extraFillVaos.size());
+  gpuData.vaoPtr = gpuData.extraFillVaos[0];
 }
 
 void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
@@ -841,7 +821,41 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  gpuData.strokeVaoPtr = rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1);
+  gpuData.extraStrokeVaos.clear();
+  gpuData.extraStrokeVaos.resize(gpuData.extraStrokeShaders.size());
+
+  if (gpuData.extraStrokeShaders.size() == 1) {
+    const bool isExplicitCircle =
+        (isEnumExplicitlyDefined(shape, gpuId) && shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
+    if (isExplicitCircle) {
+      instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+      gpuData.extraStrokeVaos[0] =
+          rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+    } else {
+      instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      gpuData.extraStrokeVaos[0] = rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1);
+    }
+  } else if (gpuData.extraStrokeShaders.size() > 1) {
+    CHECK(gpuData.extraStrokeShaders.size() == 2);
+    // The circle will be the first shader
+    instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                         {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    renderer->bindShader(gpuData.extraStrokeShaders[0]);
+    gpuData.extraStrokeVaos[0] =
+        rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+
+    instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    for (size_t i = 1; i < gpuData.extraStrokeShaders.size(); ++i) {
+      renderer->bindShader(gpuData.extraStrokeShaders[i]);
+      gpuData.extraStrokeVaos[i] = rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1);
+    }
+  }
+
+  CHECK(gpuData.extraStrokeVaos.size());
+  gpuData.strokeVaoPtr = gpuData.extraStrokeVaos[0];
 }
 
 void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
@@ -984,72 +998,35 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
   CHECK(rndr == renderer);
 
-  const bool doDepth = itr->second.shaderPtr && itr->second.strokeShaderPtr;
+  // TODO(croot): if the stroke/fill color has transparency in it,
+  // we should probably reverse the order of rendering so transparency
+  // is propely built up (to a degree). That or have proper depth
+  // sorting (at a pixel level?). If we reverse the order, be sure
+  // to set the depth clear value to 0.0 as it's 1.0 by default:
+  // renderer->setClearDepth(0.0f);
 
   const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
-  float currClearDepth;
-  int currDepthFunc;
-  if (doDepth) {
-    renderer->enable(GL_DEPTH_TEST);
-    currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
-    renderer->setClearDepth(0.0f);
-    currDepthFunc = renderer->getAttr<int>(GL_DEPTH_FUNC);
-    renderer->setDepthFunc(GL_GEQUAL);
-    renderer->clearDepth();
-  } else {
-    renderer->disable(GL_DEPTH_TEST);
-  }
-
-  // now bind the shader
+  const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
+  const auto currDepthFunc = renderer->getAttr<int>(GL_DEPTH_FUNC);
+  renderer->enable(GL_DEPTH_TEST);
+  renderer->setDepthFunc(GL_LEQUAL);
+  renderer->clearDepth();
 
   // now draw symbols
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
-    renderer->bindShader(itr->second.shaderPtr);
-    renderer->bindVertexArray(itr->second.vaoPtr);
-
-    _bindUniformProperties(itr->second.shaderPtr.get(), _fillProps, true);
     if (isEnumExplicitlyDefined(shape, gpuId)) {
-      auto idx = shape.getUniformValue();
+      renderer->bindShader(itr->second.shaderPtr);
+      renderer->bindVertexArray(itr->second.vaoPtr);
+      _bindUniformProperties(itr->second.shaderPtr.get(), _fillProps, true);
+
       const auto numInstances = itr->second.vaoPtr->numInstances();
-      itr->second.shaderPtr->setUniformAttribute("currShapeType", idx);
       itr->second.shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
+
+      auto idx = shape.getUniformValue();
+      itr->second.shaderPtr->setUniformAttribute("currShapeType", idx);
       renderer->drawInstancedIndexBuffers(
           GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, 0, numInstances);
-    } else {
-      const auto numInstances = itr->second.vaoPtr->numVertices();
-      itr->second.shaderPtr->setUniformAttribute("totalNumInstances", numInstances - 1);
-      renderer->drawVertexBuffers(GL_POINTS, 0, numInstances);
-    }
-  }
-
-  // now draw outlines
-  if (itr->second.strokeShaderPtr) {
-    CHECK(itr->second.strokeVaoPtr);
-
-    // now bind the shader
-    renderer->bindShader(itr->second.strokeShaderPtr);
-
-    // set the viewport in the shader, the viewport is needed
-    // to do screen-space line widths
-    auto viewport = renderer->getViewport();
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
-
-    // NOTE: the ibo will be bound with the vao object
-    renderer->bindVertexArray(itr->second.strokeVaoPtr);
-    _bindUniformProperties(itr->second.strokeShaderPtr.get(), _strokeProps, false);
-
-    const auto numInstances = itr->second.strokeVaoPtr->numInstances();
-    itr->second.strokeShaderPtr->setUniformAttribute("totalNumInstances",
-                                                     std::max(static_cast<int>(numInstances) - 1, 1));
-    if (isEnumExplicitlyDefined(shape, gpuId)) {
-      auto idx = shape.getUniformValue();
-      itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", idx);
-      renderer->drawInstancedVertexBuffers(
-          GL_LINE_STRIP_ADJACENCY, geomStrokeData[idx].firstIndex, geomStrokeData[idx].count, 0, numInstances);
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are
       // actually used in the scale.
@@ -1058,7 +1035,111 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       // shape type and draw instanced vertex buffers for each sorted shape (with associated
       // instance count). The latter sort and possibly shape counts could be done in
       // sql if we had a structured API
+
+      CHECK(itr->second.extraFillShaders.size() == 2 && itr->second.extraFillVaos.size() == 2);
+
+      // do circle first, it's rendered differently than the rest, so it
+      // uses a different shader. Circle shader will be the first one in
+      // the extra list
+      auto shaderPtr = itr->second.extraFillShaders[0];
+      auto vaoPtr = itr->second.extraFillVaos[0];
+      renderer->bindShader(shaderPtr);
+      renderer->bindVertexArray(vaoPtr);
+      _bindUniformProperties(shaderPtr.get(), _fillProps, true);
+      auto numInstances = vaoPtr->numInstances();
+      shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
+
+      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      shaderPtr->setUniformAttribute("currShapeType", circleIdx);
+      renderer->drawInstancedIndexBuffers(
+          GL_TRIANGLES, geomFillData[circleIdx].firstIndex, geomFillData[circleIdx].count, 0, numInstances);
+
+      shaderPtr = itr->second.extraFillShaders[1];
+      vaoPtr = itr->second.extraFillVaos[1];
+      renderer->bindShader(shaderPtr);
+      renderer->bindVertexArray(vaoPtr);
+      _bindUniformProperties(shaderPtr.get(), _fillProps, true);
+      numInstances = vaoPtr->numInstances();
+      shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
+        if (i == circleIdx) {
+          continue;
+        }
+        shaderPtr->setUniformAttribute("currShapeType", i);
+        renderer->drawInstancedIndexBuffers(
+            GL_TRIANGLES, geomFillData[i].firstIndex, geomFillData[i].count, 0, numInstances);
+      }
+    }
+  }
+
+  // now draw outlines
+  if (itr->second.strokeShaderPtr) {
+    CHECK(itr->second.strokeVaoPtr);
+
+    if (isEnumExplicitlyDefined(shape, gpuId)) {
+      renderer->bindShader(itr->second.strokeShaderPtr);
+      renderer->bindVertexArray(itr->second.strokeVaoPtr);
+      _bindUniformProperties(itr->second.strokeShaderPtr.get(), _strokeProps, false);
+      const auto numInstances = itr->second.strokeVaoPtr->numInstances();
+      itr->second.strokeShaderPtr->setUniformAttribute("totalNumInstances",
+                                                       std::max(static_cast<int>(numInstances) - 1, 1));
+      auto idx = shape.getUniformValue();
+      itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", idx);
+      if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
+        renderer->drawInstancedIndexBuffers(
+            GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, 0, numInstances);
+      } else {
+        auto viewport = renderer->getViewport();
+        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
+        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
+        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
+        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+        renderer->drawInstancedVertexBuffers(
+            GL_LINE_STRIP_ADJACENCY, geomStrokeData[idx].firstIndex, geomStrokeData[idx].count, 0, numInstances);
+      }
+    } else {
+      // TODO(croot): if a scale is being used, just traverse the shapes that are
+      // actually used in the scale.
+      // TODO(croot): do a pre-compute pass that will A) compute all the scales first
+      // to avoid duplicating efforts in multiple passes and B) possibly sort by
+      // shape type and draw instanced vertex buffers for each sorted shape (with associated
+      // instance count). The latter sort and possibly shape counts could be done in
+      // sql if we had a structured API
+
+      // do circle first, it's rendered differently than the rest, so it
+      // uses a different shader. Circle shader will be the first one in
+      // the extra list
+      auto shaderPtr = itr->second.extraStrokeShaders[0];
+      auto vaoPtr = itr->second.extraStrokeVaos[0];
+      renderer->bindShader(shaderPtr);
+      renderer->bindVertexArray(vaoPtr);
+      _bindUniformProperties(shaderPtr.get(), _strokeProps, false);
+      auto numInstances = vaoPtr->numInstances();
+      shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
+
+      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      shaderPtr->setUniformAttribute("currShapeType", circleIdx);
+      renderer->drawInstancedIndexBuffers(
+          GL_TRIANGLES, geomFillData[circleIdx].firstIndex, geomFillData[circleIdx].count, 0, numInstances);
+
+      shaderPtr = itr->second.extraStrokeShaders[1];
+      vaoPtr = itr->second.extraStrokeVaos[1];
+      renderer->bindShader(shaderPtr);
+      renderer->bindVertexArray(vaoPtr);
+      _bindUniformProperties(shaderPtr.get(), _strokeProps, false);
+      numInstances = vaoPtr->numInstances();
+      shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
+
+      auto viewport = renderer->getViewport();
+      shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
+      shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
+      shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
+      shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+
+      for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
+        if (i == circleIdx) {
+          continue;
+        }
         itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", i);
         renderer->drawInstancedVertexBuffers(
             GL_LINE_STRIP_ADJACENCY, geomStrokeData[i].firstIndex, geomStrokeData[i].count, 0, numInstances);
@@ -1069,10 +1150,8 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // restore state
   // TODO(croot): have a push/pop state
   renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
-  if (doDepth) {
-    renderer->setDepthFunc(currDepthFunc);
-    renderer->setClearDepth(currClearDepth);
-  }
+  renderer->setDepthFunc(currDepthFunc);
+  renderer->setClearDepth(currClearDepth);
 
   return true;
 }

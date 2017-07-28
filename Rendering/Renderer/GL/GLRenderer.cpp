@@ -187,7 +187,11 @@ size_t GLRenderer::getGpuId() const {
 }
 
 void GLRenderer::setClearColor(const ColorRGBA& color) {
-  MAPD_CHECK_GL_ERROR(glClearColor(color.r(), color.g(), color.b(), color.a()));
+  setClearColor(color.r(), color.g(), color.b(), color.a());
+}
+
+void GLRenderer::setClearColor(const std::array<float, 4>& color) {
+  setClearColor(color[0], color[1], color[2], color[3]);
 }
 
 void GLRenderer::setClearColor(const float r, const float g, const float b, const float a) {
@@ -295,6 +299,10 @@ void GLRenderer::setEnabled(const GLenum attr, const bool enabled) {
 
 void GLRenderer::setBlendColor(const Colors::ColorRGBA& color) {
   setBlendColor(color.r(), color.g(), color.b(), color.a());
+}
+
+void GLRenderer::setBlendColor(const std::array<float, 4>& color) {
+  setBlendColor(color[0], color[1], color[2], color[3]);
 }
 
 void GLRenderer::setBlendColor(const float r, const float g, const float b, const float a) {
@@ -769,88 +777,47 @@ void GLRenderer::_cleanupResources() {
 }
 
 /**
- * TEMPLATE SPECIALIZATIONS -- need to enclose this in a "namespace {}" block
- * for certain compilers
+ * TEMPLATE SPECIALIZATIONS
  */
 
-template <>
-bool GLRenderer::getAttr(GLenum attrName) {
-  GLboolean rtn;
-  MAPD_CHECK_GL_ERROR(glGetBooleanv(attrName, &rtn));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<bool>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetBooleanv(pname, params));
 }
 
-template <>
-int GLRenderer::getAttr(GLenum attrName) {
-  int rtn;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(attrName, &rtn));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<bool>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetBooleani_v(pname, index, data));
 }
 
-template <>
-float GLRenderer::getAttr(GLenum attrName) {
-  float rtn;
-  MAPD_CHECK_GL_ERROR(glGetFloatv(attrName, &rtn));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<int>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(pname, params));
 }
 
-template <>
-double GLRenderer::getAttr(GLenum attrName) {
-  double rtn;
-  MAPD_CHECK_GL_ERROR(glGetDoublev(attrName, &rtn));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<int>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }
 
-template <>
-int64_t GLRenderer::getAttr(GLenum attrName) {
-  int64_t rtn;
-  MAPD_CHECK_GL_ERROR(glGetInteger64v(attrName, &rtn));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<float>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetFloatv(pname, params));
 }
 
-template <>
-std::string GLRenderer::getAttr(GLenum attrName) {
-  std::string rtn = reinterpret_cast<const char*>(glGetString(attrName));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<float>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetFloati_v(pname, index, data));
 }
 
-template <>
-std::vector<bool> GLRenderer::getAttrv(GLenum attrName) {
-  std::vector<GLboolean> data(1);
-  MAPD_CHECK_GL_ERROR(glGetBooleanv(attrName, &data[0]));
-  std::vector<bool> rtn(data.size());
-  for (size_t i = 0; i < data.size(); ++i) {
-    rtn[i] = static_cast<bool>(data[i]);
-  }
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<double>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetDoublev(pname, params));
 }
 
-template <>
-std::vector<int> GLRenderer::getAttrv(GLenum attrName) {
-  std::vector<int> rtn(1);
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(attrName, &rtn[0]));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<double>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetDoublei_v(pname, index, data));
 }
 
-template <>
-std::vector<float> GLRenderer::getAttrv(GLenum attrName) {
-  std::vector<float> rtn(1);
-  MAPD_CHECK_GL_ERROR(glGetFloatv(attrName, &rtn[0]));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<int64_t>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetInteger64v(pname, params));
 }
 
-template <>
-std::vector<double> GLRenderer::getAttrv(GLenum attrName) {
-  std::vector<double> rtn(1);
-  MAPD_CHECK_GL_ERROR(glGetDoublev(attrName, &rtn[0]));
-  return rtn;
-}
-
-template <>
-std::vector<int64_t> GLRenderer::getAttrv(GLenum attrName) {
-  std::vector<int64_t> rtn(1);
-  MAPD_CHECK_GL_ERROR(glGetInteger64v(attrName, &rtn[0]));
-  return rtn;
+void GLRenderer::TypeToGLGetSelector<int64_t>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetInteger64i_v(pname, index, data));
 }
 
 }  // namespace GL

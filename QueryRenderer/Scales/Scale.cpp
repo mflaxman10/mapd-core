@@ -304,6 +304,7 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
 
   // there will be no multisampling for rendering based on
   // accumulation textures
+  const auto multisampleEnabled = glRenderer->getAttr<bool>(GL_MULTISAMPLE);
   glRenderer->disable(GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
@@ -434,7 +435,7 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
   glRenderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   // restore state/multi-sampling
-  glRenderer->enable(GL_MULTISAMPLE);
+  glRenderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
     auto& accumTxPool = itr->second.getAccumTxPool();

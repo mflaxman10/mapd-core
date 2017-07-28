@@ -7,10 +7,13 @@
 #include "EglQueryRenderCompositorImpl.h"
 #include "../shaders/multiGpuComposite_vert.h"
 #include "../shaders/multiGpuComposite_frag.h"
+#include "shaders/eglMultiGpuComposite_frag.h"
 #include "../shaders/multiGpuCompositeAccumulator_frag.h"
+#include "../QueryRenderSMAAPass.h"
 #include <Rendering/RenderError.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/egl/EglDisplayManager.h>
+#include <Shared/scope.h>
 
 namespace QueryRenderer {
 namespace Impl {
@@ -235,10 +238,8 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(CUgraphicsResou
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 #ifdef HAVE_CUDA
-  size_t cnt = 0;
   for (auto rsrc : mappedCudaRsrcs) {
     checkCudaErrors(cuGraphicsUnmapResources(1, &rsrc, 0), __FILE__, __LINE__, gpuId);
-    cnt++;
   }
   mappedCudaRsrcs.clear();
 #endif
@@ -279,8 +280,17 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-  std::string fragSrc(MultiGpuComposite_frag::source);
-  bool doMultiSample = (getNumSamples() > 1);
+  std::string fragSrc;
+
+  const auto numSamples = getNumSamples();
+  bool doMultiSample = (numSamples > 1);
+
+  if (doMultiSample) {
+    fragSrc = EGLMultiGpuComposite_frag::source;
+    boost::replace_first(fragSrc, "<numSamples>", std::to_string(numSamples));
+  } else {
+    fragSrc = MultiGpuComposite_frag::source;
+  }
   boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
@@ -288,10 +298,10 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   _rendererPtr->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
-  _shader->setSamplerTextureImageUnit("rgbaArraySampler", GL_TEXTURE0);
-  _shader->setSamplerTextureImageUnit("id1AArraySampler", GL_TEXTURE1);
-  _shader->setSamplerTextureImageUnit("id1BArraySampler", GL_TEXTURE2);
-  _shader->setSamplerTextureImageUnit("id2ArraySampler", GL_TEXTURE3);
+  auto lastUsedImgUnit = _shader->setSamplerArrayTextureImageUnit("rgbaArraySampler", GL_TEXTURE0, numSamples);
+  _shader->setSamplerTextureImageUnit("id1AArraySampler", lastUsedImgUnit + 1);
+  _shader->setSamplerTextureImageUnit("id1BArraySampler", lastUsedImgUnit + 2);
+  _shader->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
 
   _vao = rsrcMgr->createVertexArray({{_rectvbo, {}}});
 
@@ -303,22 +313,30 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
     depth = 1;
   }
   GLTexture2dSampleProps sampleProps;
-  size_t numSamples = getNumSamples();
 
-  _rgbaTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_RGBA8, numSamples, sampleProps);
-  _rgbaRsrc = initCudaGraphicsResource(
-      gpuId, _rgbaTextureArray->getId(), _rgbaTextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+  _rgbaTextureArrays.resize(numSamples);
+  _rgbaRsrcs.resize(numSamples);
+
+  for (size_t i = 0; i < numSamples; ++i) {
+    _rgbaTextureArrays[i] = rsrcMgr->createTexture2dArray(width, height, depth, GL_RGBA8, 1, sampleProps);
+    _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
+                                             _rgbaTextureArrays[i]->getId(),
+                                             _rgbaTextureArrays[i]->getTarget(),
+                                             CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+  }
 
   if (doHitTest()) {
-    _id1ATextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, numSamples, sampleProps);
+    _id1ATextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, 1, sampleProps);
     _id1ARsrc = initCudaGraphicsResource(
         gpuId, _id1ATextureArray->getId(), _id1ATextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+
     if (supportsInt64) {
-      _id1BTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, numSamples, sampleProps);
+      _id1BTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, 1, sampleProps);
       _id1BRsrc = initCudaGraphicsResource(
           gpuId, _id1BTextureArray->getId(), _id1BTextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
     }
-    _id2TextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32I, numSamples, sampleProps);
+
+    _id2TextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32I, 1, sampleProps);
     _id2Rsrc = initCudaGraphicsResource(
         gpuId, _id2TextureArray->getId(), _id2TextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
@@ -339,11 +357,16 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
   _rendererPtr->makeActiveOnCurrentThread();
 
   CudaStateGuard cudaStateGuard(this);
-  if (_rgbaTextureArray) {
-    destroyCudaGraphicsResource(gpuId, _rgbaRsrc);
-    _rgbaTextureArray->resize(width, height);
-    _rgbaRsrc = initCudaGraphicsResource(
-        gpuId, _rgbaTextureArray->getId(), _rgbaTextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+  if (_rgbaTextureArrays.size()) {
+    CHECK_EQ(_rgbaTextureArrays.size(), _rgbaRsrcs.size());
+    for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
+      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
+      _rgbaTextureArrays[i]->resize(width, height);
+      _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
+                                               _rgbaTextureArrays[i]->getId(),
+                                               _rgbaTextureArrays[i]->getTarget(),
+                                               CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+    }
   }
 
   if (_id1ATextureArray) {
@@ -391,6 +414,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
   }
 
   if (!_rebuildCudaConsumedRsrcs) {
+    const auto doMultiSample = (getNumSamples() > 1);
     auto qrmPerGpuDataPtr = _renderManager->getPerGpuData();
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
     for (auto& itr : _consumedRsrcs) {
@@ -401,28 +425,43 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
       auto gpuIdx = itr.first - _startGpuId;
       CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], itr.first);
 
-      CUgraphicsResource tmp;
-      for (auto& rsrc : itr.second.rgbaTextures) {
-        tmp = rsrc.txCudaRsrc;
-        destroyCudaGraphicsResource(itr.first, tmp);
-      }
+      if (doMultiSample) {
+        for (auto& rsrc : itr.second.rgbaSamplesRsrcs) {
+          destroyCudaGraphicsResource(itr.first, rsrc);
+        }
+        if (itr.second.id1ABlitRsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id1ABlitRsrc);
+        }
+        if (itr.second.id1BBlitRsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id1BBlitRsrc);
+        }
+        if (itr.second.id2BlitRsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id2BlitRsrc);
+        }
+      } else {
+        CUgraphicsResource tmp;
+        for (auto& rsrc : itr.second.rgbaTextures) {
+          tmp = rsrc.txCudaRsrc;
+          destroyCudaGraphicsResource(itr.first, tmp);
+        }
 
-      for (auto& rsrc : itr.second.id1ATextures) {
-        tmp = rsrc.txCudaRsrc;
-        destroyCudaGraphicsResource(itr.first, tmp);
-      }
+        for (auto& rsrc : itr.second.id1ATextures) {
+          tmp = rsrc.txCudaRsrc;
+          destroyCudaGraphicsResource(itr.first, tmp);
+        }
 
-      for (auto& rsrc : itr.second.id1BTextures) {
-        tmp = rsrc.txCudaRsrc;
-        destroyCudaGraphicsResource(itr.first, tmp);
-      }
+        for (auto& rsrc : itr.second.id1BTextures) {
+          tmp = rsrc.txCudaRsrc;
+          destroyCudaGraphicsResource(itr.first, tmp);
+        }
 
-      for (auto& rsrc : itr.second.id2Textures) {
-        tmp = rsrc.txCudaRsrc;
-        destroyCudaGraphicsResource(itr.first, tmp);
-      }
+        for (auto& rsrc : itr.second.id2Textures) {
+          tmp = rsrc.txCudaRsrc;
+          destroyCudaGraphicsResource(itr.first, tmp);
+        }
 
-      // TODO(croot): handle depth
+        // TODO(croot): handle depth
+      }
     }
     _rebuildCudaConsumedRsrcs = true;
   }
@@ -695,6 +734,15 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
   auto rsrcItr = _consumedRsrcs.find(srcGpuId);
   CHECK(rsrcItr != _consumedRsrcs.end());
 
+  const auto numSamples = getNumSamples();
+
+  RootPerGpuDataMap::iterator perGpuItem;
+  if (numSamples > 1) {
+    CHECK(_qrmPerGpuDataPtr);
+    perGpuItem = _qrmPerGpuDataPtr->find(srcGpuId);
+    CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
+  }
+
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   std::unique_ptr<CudaStateGuard> localCudaStateGuard;
 
@@ -771,45 +819,66 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     _rendererPtr->disable(GL_BLEND);
 
     // no multisampling, so force-disable any sample shading
-    _rendererPtr->disable(GL_SAMPLE_SHADING);
+    const auto multisampleEnabled = _rendererPtr->getAttr<bool>(GL_MULTISAMPLE);
+    _rendererPtr->disable(GL_MULTISAMPLE);
 
     _rendererPtr->setViewport(0, 0, width, height);
 
     _rendererPtr->drawVertexBuffers(GL_TRIANGLE_STRIP);
+
+    // TODO(croot): push/pop state
+    _rendererPtr->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
   } else {
     _rendererPtr->makeActiveOnCurrentThread();
-    _rndrCudaStateGuard->mapCudaRsrc(_rgbaRsrc);
+    for (size_t i = 0; i < numSamples; ++i) {
+      _rndrCudaStateGuard->mapCudaRsrc(_rgbaRsrcs[i]);
+    }
 
     renderer->makeActiveOnCurrentThread();
     localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
     auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
     CHECK(rgbaTex);
+    CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
 
-    auto rgbaRsrc = rsrcItr->second.rgbaTextures.find(rgbaTex.get());
-    CHECK(rgbaRsrc != rsrcItr->second.rgbaTextures.end());
-    auto rgbaCudaRsrc = rgbaRsrc->txCudaRsrc;
+    if (numSamples == 1) {
+      auto rgbaRsrc = rsrcItr->second.rgbaTextures.find(rgbaTex.get());
+      CHECK(rgbaRsrc != rsrcItr->second.rgbaTextures.end());
+      auto rgbaCudaRsrc = rgbaRsrc->txCudaRsrc;
 
-    copyTextureToTextureArray(*localCudaStateGuard,
-                              cudaCtxVector[srcGpuIdx],
-                              srcGpuId,
-                              rgbaCudaRsrc,
-                              cudaCtxVector[dstGpuIdx],
-                              dstGpuId,
-                              _rgbaRsrc,
-                              gpuCnt,
-                              width,
-                              height,
-                              4);
+      copyTextureToTextureArray(*localCudaStateGuard,
+                                cudaCtxVector[srcGpuIdx],
+                                srcGpuId,
+                                rgbaCudaRsrc,
+                                cudaCtxVector[dstGpuIdx],
+                                dstGpuId,
+                                _rgbaRsrcs[0],
+                                gpuCnt,
+                                width,
+                                height,
+                                4);
+    } else {
+      auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
+      auto glFramebuffer = framebufferPtr->getGLFramebuffer();
+      smaaPass->runSeparateMSPass(width, height, renderer, glFramebuffer);
+      for (size_t i = 0; i < rsrcItr->second.rgbaSamplesRsrcs.size(); ++i) {
+        copyTextureToTextureArray(*localCudaStateGuard,
+                                  cudaCtxVector[srcGpuIdx],
+                                  srcGpuId,
+                                  rsrcItr->second.rgbaSamplesRsrcs[i],
+                                  cudaCtxVector[dstGpuId],
+                                  dstGpuId,
+                                  _rgbaRsrcs[i],
+                                  gpuCnt,
+                                  width,
+                                  height,
+                                  4);
+      }
+    }
   }
 
   if (doHitTest) {
-    auto id1ATex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
-    auto id1BTex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
-    auto id2Tex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
-    CHECK(id1ATex && id2Tex);
-
     std::vector<CUgraphicsResource> rsrcs = {_id1ARsrc, _id2Rsrc};
-    if (id1BTex) {
+    if (_id1BRsrc) {
       rsrcs.push_back(_id1BRsrc);
     }
     _rendererPtr->makeActiveOnCurrentThread();
@@ -820,9 +889,39 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
       localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
     }
 
-    auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex.get());
-    CHECK(id1ARsrc != rsrcItr->second.id1ATextures.end());
-    auto id1ACudaRsrc = id1ARsrc->txCudaRsrc;
+    GLTexture2dShPtr id1ATex, id1BTex, id2Tex;
+    CUgraphicsResource id1ACudaRsrc, id1BCudaRsrc, id2CudaRsrc;
+    if (numSamples > 1) {
+      auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
+      framebufferPtr->blitToFramebuffer(*(aaFbo), 0, 0, width, height, false, true, false);
+      id1ATex = aaFbo->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
+      id1BTex = aaFbo->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
+      id2Tex = aaFbo->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+      CHECK(id1ATex && id2Tex);
+      id1ACudaRsrc = rsrcItr->second.id1ABlitRsrc;
+      if (id1BTex) {
+        id1BCudaRsrc = rsrcItr->second.id1BBlitRsrc;
+      }
+      id2CudaRsrc = rsrcItr->second.id2BlitRsrc;
+    } else {
+      id1ATex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
+      id1BTex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
+      id2Tex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+      CHECK(id1ATex && id2Tex);
+
+      auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex.get());
+      CHECK(id1ARsrc != rsrcItr->second.id1ATextures.end());
+      id1ACudaRsrc = id1ARsrc->txCudaRsrc;
+
+      if (id1BTex) {
+        auto id1BRsrc = rsrcItr->second.id1BTextures.find(id1BTex.get());
+        CHECK(id1BRsrc != rsrcItr->second.id1BTextures.end());
+        id1BCudaRsrc = id1BRsrc->txCudaRsrc;
+      }
+      auto id2Rsrc = rsrcItr->second.id2Textures.find(id2Tex.get());
+      CHECK(id2Rsrc != rsrcItr->second.id2Textures.end());
+      id2CudaRsrc = id2Rsrc->txCudaRsrc;
+    }
 
     copyTextureToTextureArray(*localCudaStateGuard,
                               cudaCtxVector[srcGpuIdx],
@@ -837,9 +936,6 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
                               sizeof(unsigned int));
 
     if (id1BTex) {
-      auto id1BRsrc = rsrcItr->second.id1BTextures.find(id1BTex.get());
-      CHECK(id1BRsrc != rsrcItr->second.id1BTextures.end());
-      auto id1BCudaRsrc = id1BRsrc->txCudaRsrc;
       copyTextureToTextureArray(*localCudaStateGuard,
                                 cudaCtxVector[srcGpuIdx],
                                 srcGpuId,
@@ -852,10 +948,6 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
                                 height,
                                 sizeof(unsigned int));
     }
-
-    auto id2Rsrc = rsrcItr->second.id2Textures.find(id2Tex.get());
-    CHECK(id2Rsrc != rsrcItr->second.id2Textures.end());
-    auto id2CudaRsrc = id2Rsrc->txCudaRsrc;
 
     copyTextureToTextureArray(*localCudaStateGuard,
                               cudaCtxVector[srcGpuIdx],
@@ -894,7 +986,10 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   _rndrCudaStateGuard->unmapAllCudaRsrcs();
 
   _framebufferPtr->setHitTest(accumulatorScalePtr ? false : doHitTest);
-  _framebufferPtr->setDepthTest(doDepthTest);
+
+  // TODO(croot): when full depth testing is supported, make sure to
+  // do setDepthTest(doDepthTest)
+  _framebufferPtr->setDepthTest(false);
   _framebufferPtr->bindToRenderer(_rendererPtr.get());
 
   _rendererPtr->setViewport(0, 0, width, height);
@@ -928,7 +1023,9 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     }
 
     _framebufferPtr->setHitTest(doHitTest);
-    _framebufferPtr->setDepthTest(doDepthTest);
+    // TODO(croot): when full depth testing is supported, make sure to
+    // do setDepthTest(doDepthTest)
+    _framebufferPtr->setDepthTest(false);
     _framebufferPtr->bindToRenderer(_rendererPtr.get());
   }
 
@@ -942,10 +1039,8 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   // When multi-sampling, we want to read from all the samples too,
   // so enable sample shading to enforce that.
-  _rendererPtr->enable(GL_SAMPLE_SHADING);
-  _rendererPtr->setMinSampleShading(1.0);
-
-  _shader->setSamplerAttribute("rgbaArraySampler", _rgbaTextureArray);
+  _rendererPtr->enable(GL_MULTISAMPLE);
+  _shader->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
   _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
 
   if (doHitTest) {
@@ -967,9 +1062,6 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   _shader->setSubroutine("Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
   _rendererPtr->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
-  // TODO(croot): push/pop a state?
-  _rendererPtr->disable(GL_SAMPLE_SHADING);
-
   if (_passCompleteOverrideCB) {
     _passCompleteOverrideCB(
         renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
@@ -983,55 +1075,96 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
                                           PassCompleteCBFunc passCompleteOverrideCB) {
 #ifdef HAVE_CUDA
   QueryRendererContext* ctx = queryRenderer->getContext();
-  auto qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
 
-  bool doHitTest = ctx->doHitTest();
-  // bool doDepthTest = ctx->doDepthTest();
+  ScopeGuard compositeStateHolder = [this] {
+    _perPassGpuOverrideCB = nullptr;
+    _passCompleteOverrideCB = nullptr;
+    _qrmPerGpuDataPtr = nullptr;
+  };
+
+  _qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
+
+  const auto doHitTest = ctx->doHitTest();
+  // const auto doDepthTest = ctx->doDepthTest();
+  const auto doMultiSample = getNumSamples() > 1;
 
   if (_rebuildCudaConsumedRsrcs) {
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
     for (auto& itr : _consumedRsrcs) {
-      auto perGpuItem = qrmPerGpuDataPtr->find(itr.first);
-      CHECK(perGpuItem != qrmPerGpuDataPtr->end());
+      auto perGpuItem = _qrmPerGpuDataPtr->find(itr.first);
+      CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
       (*perGpuItem)->makeActiveOnCurrentThread();
       auto gpuIdx = itr.first - _startGpuId;
       CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], itr.first);
-      for (auto rsrcItr = itr.second.rgbaTextures.begin(); rsrcItr != itr.second.rgbaTextures.end(); rsrcItr++) {
-        CHECK(!rsrcItr->txWkPtr.expired());
-        itr.second.rgbaTextures.modify(rsrcItr,
-                                       UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
-                                                                               rsrcItr->txPtr->getId(),
-                                                                               rsrcItr->txPtr->getTarget(),
-                                                                               CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
-      }
 
-      for (auto rsrcItr = itr.second.id1ATextures.begin(); rsrcItr != itr.second.id1ATextures.end(); rsrcItr++) {
-        CHECK(!rsrcItr->txWkPtr.expired());
-        itr.second.id1ATextures.modify(rsrcItr,
-                                       UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
-                                                                               rsrcItr->txPtr->getId(),
-                                                                               rsrcItr->txPtr->getTarget(),
-                                                                               CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
-      }
+      if (doMultiSample) {
+        auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
+        CHECK_EQ(smaaPass->getNumSamples(), getNumSamples());
+        auto& msTextures = smaaPass->getSeparateMSTextures();
+        CHECK_EQ(msTextures.size(), getNumSamples());
+        itr.second.rgbaSamplesRsrcs.resize(msTextures.size());
+        for (size_t i = 0; i < msTextures.size(); ++i) {
+          itr.second.rgbaSamplesRsrcs[i] = initCudaGraphicsResource(
+              itr.first, msTextures[i]->getId(), msTextures[i]->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
+        }
+        if (doHitTest) {
+          auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
+          auto id1ATex = aaFbo->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
+          if (id1ATex) {
+            itr.second.id1ABlitRsrc = initCudaGraphicsResource(
+                itr.first, id1ATex->getId(), id1ATex->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
+          }
+          auto id1BTex = aaFbo->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
+          if (id1BTex) {
+            itr.second.id1BBlitRsrc = initCudaGraphicsResource(
+                itr.first, id1BTex->getId(), id1BTex->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
+          }
+          auto id2Tex = aaFbo->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+          if (id2Tex) {
+            itr.second.id2BlitRsrc = initCudaGraphicsResource(
+                itr.first, id2Tex->getId(), id2Tex->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
+          }
+        }
+      } else {
+        for (auto rsrcItr = itr.second.rgbaTextures.begin(); rsrcItr != itr.second.rgbaTextures.end(); rsrcItr++) {
+          CHECK(!rsrcItr->txWkPtr.expired());
+          itr.second.rgbaTextures.modify(
+              rsrcItr,
+              UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
+                                                      rsrcItr->txPtr->getId(),
+                                                      rsrcItr->txPtr->getTarget(),
+                                                      CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
+        }
 
-      for (auto rsrcItr = itr.second.id1BTextures.begin(); rsrcItr != itr.second.id1BTextures.end(); rsrcItr++) {
-        CHECK(!rsrcItr->txWkPtr.expired());
-        itr.second.id1BTextures.modify(rsrcItr,
-                                       UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
-                                                                               rsrcItr->txPtr->getId(),
-                                                                               rsrcItr->txPtr->getTarget(),
-                                                                               CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
-      }
+        for (auto rsrcItr = itr.second.id1ATextures.begin(); rsrcItr != itr.second.id1ATextures.end(); rsrcItr++) {
+          CHECK(!rsrcItr->txWkPtr.expired());
+          itr.second.id1ATextures.modify(
+              rsrcItr,
+              UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
+                                                      rsrcItr->txPtr->getId(),
+                                                      rsrcItr->txPtr->getTarget(),
+                                                      CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
+        }
 
-      for (auto rsrcItr = itr.second.id2Textures.begin(); rsrcItr != itr.second.id2Textures.end(); rsrcItr++) {
-        CHECK(!rsrcItr->txWkPtr.expired());
-        itr.second.id2Textures.modify(rsrcItr,
-                                      UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
-                                                                              rsrcItr->txPtr->getId(),
-                                                                              rsrcItr->txPtr->getTarget(),
-                                                                              CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
-      }
+        for (auto rsrcItr = itr.second.id1BTextures.begin(); rsrcItr != itr.second.id1BTextures.end(); rsrcItr++) {
+          CHECK(!rsrcItr->txWkPtr.expired());
+          itr.second.id1BTextures.modify(
+              rsrcItr,
+              UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
+                                                      rsrcItr->txPtr->getId(),
+                                                      rsrcItr->txPtr->getTarget(),
+                                                      CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
+        }
 
+        for (auto rsrcItr = itr.second.id2Textures.begin(); rsrcItr != itr.second.id2Textures.end(); rsrcItr++) {
+          CHECK(!rsrcItr->txWkPtr.expired());
+          itr.second.id2Textures.modify(rsrcItr,
+                                        UpdateCudaRsrc(initCudaGraphicsResource(itr.first,
+                                                                                rsrcItr->txPtr->getId(),
+                                                                                rsrcItr->txPtr->getTarget(),
+                                                                                CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
+        }
+      }
       // TODO(croot): handle depth
     }
     _rebuildCudaConsumedRsrcs = false;
@@ -1056,14 +1189,18 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     }
   }
   auto gpuId = _rendererPtr->getGpuId();
-  CHECK(_rgbaTextureArray && numFbos);
-  if (_rgbaTextureArray->getDepth() != numFbos) {
-    _rendererPtr->makeActiveOnCurrentThread();
-    destroyCudaGraphicsResource(gpuId, _rgbaRsrc);
-    _rgbaTextureArray->resize(numFbos);
-    _rgbaRsrc = initCudaGraphicsResource(
-        gpuId, _rgbaTextureArray->getId(), _rgbaTextureArray->getTarget(), CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-    CHECK(numFbos == _rgbaTextureArray->getDepth());
+  CHECK(_rgbaTextureArrays.size() && numFbos);
+  for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
+    if (_rgbaTextureArrays[i]->getDepth() != numFbos) {
+      _rendererPtr->makeActiveOnCurrentThread();
+      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
+      _rgbaTextureArrays[i]->resize(numFbos);
+      _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
+                                               _rgbaTextureArrays[i]->getId(),
+                                               _rgbaTextureArrays[i]->getTarget(),
+                                               CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+      CHECK(numFbos == _rgbaTextureArrays[i]->getDepth());
+    }
   }
 
   if (doHitTest) {
@@ -1103,7 +1240,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   _perPassGpuOverrideCB = perPassGpuOverrideCB;
   _passCompleteOverrideCB = passCompleteOverrideCB;
 
-  QueryRenderer::renderPasses(qrmPerGpuDataPtr,
+  QueryRenderer::renderPasses(_qrmPerGpuDataPtr,
                               ctx,
                               usedGpus,
                               true,

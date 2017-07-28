@@ -406,11 +406,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     _renderer->disable(GL_BLEND);
 
     // no multisampling, so force-disable any sample shading
-    _renderer->disable(GL_SAMPLE_SHADING);
+    const auto multisampleEnabled = _renderer->getAttr<bool>(GL_MULTISAMPLE);
+    _renderer->disable(GL_MULTISAMPLE);
 
     _renderer->setViewport(0, 0, width, height);
 
     _renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+
+    // TODO(croot): push/pop state
+    _renderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
   } else {
     auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
     CHECK(rgbaTex);
@@ -576,11 +580,7 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   // TODO(croot): but what about multiple passes? Is this going to work then?
   // I think this will be a bug!!!!
   // _renderer->disable(GL_BLEND);
-
-  // When multi-sampling, we want to read from all the samples too,
-  // so enable sample shading to enforce that.
-  _renderer->enable(GL_SAMPLE_SHADING);
-  _renderer->setMinSampleShading(1.0);
+  _renderer->enable(GL_MULTISAMPLE);
 
   _shader->setSamplerAttribute("rgbaArraySampler", _rgbaTextureArray);
   _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
@@ -603,9 +603,6 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   _shader->setSubroutine("Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
   _renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
-
-  // TODO(croot): push/pop a state?
-  _renderer->disable(GL_SAMPLE_SHADING);
 
   if (_passCompleteOverrideCB) {
     _passCompleteOverrideCB(

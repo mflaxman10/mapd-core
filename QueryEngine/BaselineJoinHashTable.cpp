@@ -20,6 +20,7 @@
 #include "HashJoinRuntime.h"
 
 #include <future>
+#include <type_traits>
 
 std::vector<std::pair<BaselineJoinHashTable::HashTableCacheKey, std::shared_ptr<std::vector<int8_t>>>>
     BaselineJoinHashTable::hash_table_cache_;
@@ -42,7 +43,7 @@ std::shared_ptr<BaselineJoinHashTable> BaselineJoinHashTable::getInstance(
   const auto& query_info = get_inner_query_info(getInnerTableId(condition.get(), executor), query_infos).info;
   const auto shard_count_info = memory_level == Data_Namespace::GPU_LEVEL
                                     ? get_baseline_shard_count(condition.get(), ra_exe_unit, executor)
-                                    : ShardCountInfo{};
+                                    : ShardCountInfo{0, nullptr};
   const auto shard_count = shard_count_info.count;
   const auto total_entries = 2 * query_info.getNumTuplesUpperBound();
   if (total_entries > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
@@ -241,7 +242,7 @@ std::pair<const int8_t*, size_t> BaselineJoinHashTable::getAllColumnFragments(
 
 ShardCountInfo BaselineJoinHashTable::shardCount() const {
   if (memory_level_ != Data_Namespace::GPU_LEVEL) {
-    return {};
+    return {0, nullptr};
   }
   return computeShardCount();
 }
@@ -261,7 +262,7 @@ ShardCountInfo get_baseline_shard_count(const Analyzer::BinOper* condition,
       return {pair_shard_count, inner_outer_pair.first};
     }
   }
-  return {};
+  return {0, nullptr};
 }
 
 namespace {
@@ -280,7 +281,7 @@ size_t get_key_component_width(const std::shared_ptr<Analyzer::BinOper> conditio
 
 template <class T>
 T* transfer_pod_vector_to_gpu(const std::vector<T>& vec, Data_Namespace::DataMgr* data_mgr, const int device_id) {
-  static_assert(std::is_pod<T>());
+  static_assert(std::is_pod<T>::value);
   const auto vec_bytes = vec.size() * sizeof(T);
   auto gpu_vec = alloc_gpu_mem(data_mgr, vec_bytes, device_id, nullptr);
   copy_to_gpu(data_mgr, gpu_vec, &vec[0], vec_bytes, device_id);

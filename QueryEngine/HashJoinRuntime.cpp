@@ -337,8 +337,6 @@ DEVICE int SUFFIX(fill_baseline_hash_join_buff)(int8_t* hash_buff,
         elem = outer_id;
       }
 #endif
-      // TODO(alex): Can we use alloca here instead of using externally provided scratch buffer?
-      // Not sure how it behaves in CUDA.
       key_scratch_buff[key_component_index] = elem;
     }
     if (!skip_entry) {

@@ -557,7 +557,7 @@ uViewProjMatrix[2][1]);
 
 #if isFillPass == 1 || isCircle == 1
     gl_Position = vec4((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) * mvp[1][1] +
-mvp[2][1], 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
+mvp[2][1], max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)), 1.0);
 #if isCircle == 1
     fWidth = widthToUse;
     fHeight = heightToUse;
@@ -574,7 +574,7 @@ mvp[2][1], 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
 #else
     // start stroke output data
     gl_Position = vec4(NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) *
-mvp[1][1] + mvp[2][1]), 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0);
+mvp[1][1] + mvp[2][1]), max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)), 1.0);
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
     gStrokeWidth = finalStrokeWidth;
     gLineJoin = lineJoin;

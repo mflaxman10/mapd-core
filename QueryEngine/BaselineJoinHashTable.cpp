@@ -281,7 +281,7 @@ size_t get_key_component_width(const std::shared_ptr<Analyzer::BinOper> conditio
 
 template <class T>
 T* transfer_pod_vector_to_gpu(const std::vector<T>& vec, Data_Namespace::DataMgr* data_mgr, const int device_id) {
-  static_assert(std::is_pod<T>::value);
+  static_assert(std::is_pod<T>::value, "Transferring a vector to GPU only works for POD elements");
   const auto vec_bytes = vec.size() * sizeof(T);
   auto gpu_vec = alloc_gpu_mem(data_mgr, vec_bytes, device_id, nullptr);
   copy_to_gpu(data_mgr, gpu_vec, &vec[0], vec_bytes, device_id);

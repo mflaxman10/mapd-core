@@ -170,6 +170,7 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
     rangeType = (isWidthHeight ? QueryDataType::FLOAT : QueryDataType::SYMBOL_SHAPE_ENUM);
   } else {
     AnyDataType rangeAnyType = RapidJSONUtils::getAnyDataFromJSONObj(itr->value[0]), itemAnyType;
+    rangeType = rangeAnyType.getType();
 
     for (size_t i = 1; i < itr->value.Size(); ++i) {
       itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(itr->value[i]);

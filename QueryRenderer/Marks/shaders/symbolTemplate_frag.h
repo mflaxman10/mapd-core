@@ -46,9 +46,8 @@ vec4 getFragColor() {
 }
 
 void main() {
-  vec4 fragColor = getFragColor();
-#if isCircle == 1
   float alpha = 1.0;
+#if isCircle == 1
 #if isFillPass == 1
   float minDim = min(fWidth, fHeight);
   if (minDim <= 1.0) {
@@ -75,8 +74,9 @@ void main() {
     discard;
   }
 #endif
-  fragColor.a *= alpha;
 #endif
+  vec4 fragColor = getFragColor();
+  fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
 #if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fId);

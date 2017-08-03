@@ -377,12 +377,15 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 }
 
 bool SymbolMark::_doFill() {
-  return (fillColor.hasVboPtr() || fillColor.hasUboPtr() || fillColor.getUniformValue().opacity() > 0);
+  return (fillColor.hasVboPtr() || fillColor.hasUboPtr() || fillColor.usesScaleConfig() ||
+          fillColor.getUniformValue().opacity() > 0);
 }
 
 bool SymbolMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.getUniformValue().opacity() > 0));
+  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.usesScaleConfig() ||
+           strokeWidth.getUniformValue() > 0) &&
+          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.usesScaleConfig() ||
+           strokeColor.getUniformValue().opacity() > 0));
 }
 
 void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
@@ -886,7 +889,8 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
   }
 
   for (auto prop : _vboProps) {
-    if (props.find(prop) != props.end() && activeShader->hasVertexAttribute(prop->getName())) {
+    if ((props.find(prop) != props.end() && activeShader->hasVertexAttribute(prop->getName())) ||
+        prop->hasAccumulatorScale()) {
       const ScaleRefShPtr& scalePtr = prop->getScaleReference();
       if (scalePtr != nullptr) {
         scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
@@ -895,7 +899,8 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
   }
 
   for (auto prop : _uniformProps) {
-    if (props.find(prop) != props.end() && activeShader->hasUniformAttribute(prop->getName())) {
+    if ((props.find(prop) != props.end() && activeShader->hasUniformAttribute(prop->getName())) ||
+        prop->hasAccumulatorScale()) {
       const ScaleRefShPtr& scalePtr = prop->getScaleReference();
 
       bool hasDensityAccumulator = false;

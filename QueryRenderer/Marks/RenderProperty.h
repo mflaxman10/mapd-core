@@ -91,6 +91,7 @@ class BaseRenderProperty {
   bool usesScaleConfig() const { return (_scaleConfigPtr != nullptr || _scalePtr != nullptr); }
 
   const ScaleRefShPtr& getScaleReference() const { return _scaleConfigPtr; }
+  bool hasAccumulatorScale() const { return (_scaleConfigPtr ? _scaleConfigPtr->hasAccumulator() : false); }
 
   void addToVboAttrMap(const GpuId& gpuId, ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const;
 

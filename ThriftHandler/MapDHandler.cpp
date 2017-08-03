@@ -2926,6 +2926,10 @@ void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& 
             result_rows.getTargetInfos(), ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
       }
       _return.serialized_rows = result_set->serialize();
+      if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
+        throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) +
+                                 " bytes");
+      }
       _return.execution_finished = first_step_result.is_outermost_query;
       _return.merge_type = first_step_result.merge_type == MergeType::Reduce ? TMergeType::REDUCE : TMergeType::UNION;
       _return.sharded = true;  // TODO(alex)

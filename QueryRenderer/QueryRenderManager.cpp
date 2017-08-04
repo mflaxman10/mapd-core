@@ -648,6 +648,12 @@ PolyTableDataInfo QueryRenderManager::getPolyTableCacheDataInfo(const std::strin
   return _gpuCache->polyCacheMap->getPolyBufferData(inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
 }
 
+PolyTableLayoutInfo QueryRenderManager::getPolyTableCacheLayoutInfo(const std::string& polyTableName,
+                                                                    const std::string& queryStr) const {
+  std::lock_guard<std::mutex> render_lock(_polyMtx);
+  return _gpuCache->polyCacheMap->getPolyBufferLayoutData(polyTableName, queryStr);
+}
+
 void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx,

@@ -380,10 +380,15 @@ void SqlQueryPolyDataTableCache::reset() {
       itr.second.indibo->reset();
     }
   }
+
+  _cachedVboQueryDataLayoutPtr.reset();
+  _cachedUboQueryDataLayoutPtr.reset();
 }
 
 void SqlQueryPolyDataTableCache::clear() {
   _perGpuData.clear();
+  _cachedVboQueryDataLayoutPtr.reset();
+  _cachedUboQueryDataLayoutPtr.reset();
 }
 
 #ifdef HAVE_CUDA

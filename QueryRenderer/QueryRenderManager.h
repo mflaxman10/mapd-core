@@ -93,6 +93,7 @@ class QueryRenderManager {
   PolyTableDataInfo getPolyTableCacheDataInfo(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx) const;
+  PolyTableLayoutInfo getPolyTableCacheLayoutInfo(const std::string& polyTableName, const std::string& queryStr) const;
   void createPolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const size_t gpuIdx,

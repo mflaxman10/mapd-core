@@ -42,12 +42,12 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
     PerGpuData() : BasePerGpuData(), vbo(nullptr), ibo(nullptr), ubo(nullptr), indvbo(nullptr), indibo(nullptr) {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
-                        const decltype(vbo)& vbo = nullptr,
-                        const decltype(ibo)& ibo = nullptr,
-                        const decltype(ubo)& ubo = nullptr,
-                        const decltype(indvbo)& indvbo = nullptr,
-                        const decltype(indibo)& indibo = nullptr,
-                        const decltype(rowDataPtr)& rowDataPtr = nullptr)
+                        const QueryVertexBufferShPtr& vbo = nullptr,
+                        const QueryIndexBufferShPtr& ibo = nullptr,
+                        const QueryUniformBufferShPtr& ubo = nullptr,
+                        const QueryIndirectVboShPtr& indvbo = nullptr,
+                        const QueryIndirectIboShPtr& indibo = nullptr,
+                        const PolyRowDataShPtr& rowDataPtr = nullptr)
         : BasePerGpuData(rootData),
           vbo(vbo),
           ibo(ibo),
@@ -56,12 +56,12 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
           indibo(indibo),
           rowDataPtr(rowDataPtr) {}
     explicit PerGpuData(const BasePerGpuData& data,
-                        const decltype(vbo)& vbo = nullptr,
-                        const decltype(ibo)& ibo = nullptr,
-                        const decltype(ubo)& ubo = nullptr,
-                        const decltype(indvbo)& indvbo = nullptr,
-                        const decltype(indibo)& indibo = nullptr,
-                        const decltype(rowDataPtr)& rowDataPtr = nullptr)
+                        const QueryVertexBufferShPtr& vbo = nullptr,
+                        const QueryIndexBufferShPtr& ibo = nullptr,
+                        const QueryUniformBufferShPtr& ubo = nullptr,
+                        const QueryIndirectVboShPtr& indvbo = nullptr,
+                        const QueryIndirectIboShPtr& indibo = nullptr,
+                        const PolyRowDataShPtr& rowDataPtr = nullptr)
         : BasePerGpuData(data), vbo(vbo), ibo(ibo), ubo(ubo), indvbo(indvbo), indibo(indibo), rowDataPtr(rowDataPtr) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
@@ -132,6 +132,9 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 
   const std::string& getPolyTableNameRef() const { return _polyTableName; }
   const std::string& getSqlQueryStrRef() const { return _sqlQueryStr; }
+  PolyTableLayoutInfo getPolyBufferLayoutData() const {
+    return PolyTableLayoutInfo({_cachedVboQueryDataLayoutPtr, _cachedUboQueryDataLayoutPtr});
+  }
 
   std::string printInfo(bool useClassSuffix = false) const {
     std::string rtn = BaseQueryPolyDataTable::_printInfo();
@@ -156,6 +159,14 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   void reset();
   void clear();
   BaseQueryPolyDataTable::PerGpuData& setUsedGpu(const RootPerGpuDataShPtr& rootData);
+
+  void setVboLayout(const QueryDataLayoutShPtr& vboLayout) { _cachedVboQueryDataLayoutPtr = vboLayout; }
+  void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
+  void setUboLayout(const QueryDataLayoutShPtr& uboLayout) { _cachedUboQueryDataLayoutPtr = uboLayout; }
+  void unsetUboLayout() { _cachedUboQueryDataLayoutPtr = nullptr; }
+
+  QueryDataLayoutShPtr _cachedVboQueryDataLayoutPtr;
+  QueryDataLayoutShPtr _cachedUboQueryDataLayoutPtr;
 
 #ifdef HAVE_CUDA
   PolyCudaHandles getCudaHandlesPreQuery(const GpuId& gpuId);

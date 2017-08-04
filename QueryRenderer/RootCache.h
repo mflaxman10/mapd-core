@@ -35,8 +35,11 @@ class SqlPolyQueryCacheMap {
     _polyCaches.clear();
     _polyTableMap.clear();
   }
-  PolyTableByteData getPolyBufferByteData(GpuId gpuId, const std::string& polyTableName, const std::string& queryStr);
-  PolyTableDataInfo getPolyBufferData(GpuId gpuId, const std::string& polyTableName, const std::string& queryStr);
+  PolyTableByteData getPolyBufferByteData(const GpuId gpuId,
+                                          const std::string& polyTableName,
+                                          const std::string& queryStr);
+  PolyTableDataInfo getPolyBufferData(const GpuId gpuId, const std::string& polyTableName, const std::string& queryStr);
+  PolyTableLayoutInfo getPolyBufferLayoutData(const std::string& polyTableName, const std::string& queryStr);
   PolyCudaHandles getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
                                          GpuId gpuId,
                                          const std::string& polyTableName,

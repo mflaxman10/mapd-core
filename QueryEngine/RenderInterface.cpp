@@ -399,6 +399,13 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
 
     render_query_data->setInSituDataIfUnset(false);
     render_query_data->setQueryUboLayout(data_query_result.render_data_layout);
+  } else {
+    auto cachedLayoutInfo = render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
+    CHECK(cachedLayoutInfo.uboLayout);
+    // TODO(croot): could there be a case where the uboLayout is unset when we get here?
+    // I can't think of a case. Perhaps, if the ubo layout is undefined, we build it by calling
+    // getRenderDataTemplate()
+    render_query_data->setQueryUboLayout(cachedLayoutInfo.uboLayout);
   }
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {

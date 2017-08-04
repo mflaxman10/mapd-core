@@ -470,15 +470,7 @@ class ScaleRef : public BaseScaleRef {
                       std::string(*this) + ": A data table is not referenced by render property \"" +
                           _getRndrPropName() + "\". Cannot numerically convert a string column.");
 
-    RUNTIME_EX_ASSERT(dataTable->getBaseType() == QueryDataTableBaseType::BASIC_VBO,
-                      std::string(*this) + ": data table referenced is not the correct type. It is " +
-                          to_string(dataTable->getBaseType()) + " but needs to be a vertex buffer table type.");
-
-    QueryDataTableVBOShPtr vboDataTable = std::dynamic_pointer_cast<BaseQueryDataTableVBO>(dataTable);
-    CHECK(vboDataTable != nullptr);
-
-    SqlQueryDataTableJSON* sqlDataTable = dynamic_cast<SqlQueryDataTableJSON*>(vboDataTable.get());
-
+    BaseQueryDataTableSQLJSON* sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataTable.get());
     RUNTIME_EX_ASSERT(sqlDataTable != nullptr,
                       std::string(*this) + ": The data table referenced by render property \"" + _getRndrPropName() +
                           "\" is not an sql data table. Cannot numerically convert a string column");

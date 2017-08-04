@@ -381,11 +381,13 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     if (polyCache->vbo) {
       polyCache->vbo->resize(0);
     }
+    sqlPolyCache->unsetVboLayout();
   }
 
   if (vertLayoutPtr && polyCache->vbo) {
     polyCache->vbo->setBufferLayout(
         vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions), initTableData.numVertBytes, 0);
+    sqlPolyCache->setVboLayout(vertLayoutPtr);
   }
   cachedBuffers->vbo = polyCache->vbo;
 
@@ -411,6 +413,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   } else if (initTableData.numDataBytes == 0 && cachedBuffers->ubo) {
     inactivateBuffer(gpuData.uboPool, cachedBuffers->ubo, true);
     cachedBuffers->ubo.reset();
+    sqlPolyCache->unsetUboLayout();
   }
 
   if (uniformLayoutPtr && cachedBuffers->ubo) {
@@ -418,6 +421,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         uniformLayoutPtr->convertToUniformBufferLayout(prntGpuCache->supportedExtensions),
         initTableData.numDataBytes,
         0);
+    sqlPolyCache->setUboLayout(uniformLayoutPtr);
   }
 
   if (initTableData.numLineLoopBytes > 0) {
@@ -560,6 +564,21 @@ PolyTableDataInfo SqlPolyQueryCacheMap::getPolyBufferData(GpuId gpuId,
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferData(gpuId);
 }
 
+PolyTableLayoutInfo SqlPolyQueryCacheMap::getPolyBufferLayoutData(const std::string& polyTableName,
+                                                                  const std::string& queryStr) {
+  auto itr = _polyTableMap.find(polyTableName);
+  RUNTIME_EX_ASSERT(itr != _polyTableMap.end() && itr->use_count() == 2 && (*itr)->perGpuDataPtr,
+                    "Cannot find poly cached data for table " + polyTableName);
+
+  bool found;
+  PolyCacheMap::iterator polyitr;
+  SqlCache_by_sql::iterator sqlitr;
+  std::tie(found, polyitr, sqlitr) = _getSqlItr((*itr)->perGpuDataPtr, polyTableName, queryStr);
+  RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
+
+  return sqlitr->sqlPolyDataTablePtr->getPolyBufferLayoutData();
+}
+
 PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
                                                              GpuId gpuId,
                                                              const std::string& polyTableName,
@@ -601,6 +620,12 @@ void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,
   }
 
   sqlitr->sqlPolyDataTablePtr->updatePostQuery(gpuId, vertLayoutPtr, uniformLayoutPtr, rowDataPtr);
+  if (vertLayoutPtr) {
+    sqlitr->sqlPolyDataTablePtr->setVboLayout(vertLayoutPtr);
+  }
+  if (uniformLayoutPtr) {
+    sqlitr->sqlPolyDataTablePtr->setUboLayout(uniformLayoutPtr);
+  }
 
   auto& sqlLookup = (*polyitr)->sqlCacheMap.get<CacheSqlTag>();
   sqlLookup.modify(sqlitr, ChangeLastUsedTime());

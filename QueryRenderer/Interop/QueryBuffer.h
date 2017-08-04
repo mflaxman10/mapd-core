@@ -62,6 +62,11 @@ struct PolyTableDataInfo {
   PolyTableDataInfo() : numVerts(0), numTris(0), numLineLoops(0), numPolys(0), numDataBytes(0) {}
 };
 
+struct PolyTableLayoutInfo {
+  QueryDataLayoutShPtr vboLayout;
+  QueryDataLayoutShPtr uboLayout;
+};
+
 struct PolyCudaHandles {
   CudaHandle verts;
   CudaHandle polyIndices;

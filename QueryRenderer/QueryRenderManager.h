@@ -172,7 +172,7 @@ class QueryRenderManager {
   bool isPolyQueryCache(const TableId tableId) const;
   std::string getQueryForQueryCache(const TableId tableId) const;
   std::pair<TableId, std::string> getPrimaryQueryCacheTableInfo(const TableId tableId) const;
-  std::pair<const ResultRows*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
+  std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
 
  private:
   struct UserId {};

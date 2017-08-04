@@ -5,7 +5,7 @@
 #include "Data/QueryPolyDataTable.h"
 #include "Utils/Utils.h"
 #include "Rendering/QueryBufferPool.h"
-#include <QueryEngine/ResultRows.h>
+#include "QueryEngine/ResultSet.h"
 
 #include <boost/multi_index_container.hpp>
 #include <boost/multi_index/ordered_index.hpp>
@@ -228,7 +228,7 @@ struct NonProjectionRenderQueryCache {
   TableId tableId;
   std::string sqlStr;
   size_t cachedBytes;
-  std::shared_ptr<ResultRows> results;
+  std::shared_ptr<ResultSet> results;
   std::vector<TargetMetaInfo> resultsRowShape;
   std::vector<std::pair<TableId, std::string>> usedTablesInQuery;
   std::chrono::milliseconds lastUsedTime;
@@ -236,7 +236,7 @@ struct NonProjectionRenderQueryCache {
   explicit NonProjectionRenderQueryCache(const TableId tableId,
                                          const std::string& sqlStr,
                                          const size_t numBytes,
-                                         const std::shared_ptr<ResultRows>& results,
+                                         const std::shared_ptr<ResultSet>& results,
                                          const std::vector<TargetMetaInfo>&& resultsRowShape,
                                          const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery)
       : tableId(tableId),
@@ -264,7 +264,7 @@ class NonProjectionRenderQueryCacheMap {
       : _totalCachedBytes(0), _maxTotalCachedBytes(maxTotalCachedBytes) {}
 
   NPRQueryCacheShPtr addQueryResultToCache(const std::string& sqlStr,
-                                           const std::shared_ptr<ResultRows>& results,
+                                           const std::shared_ptr<ResultSet>& results,
                                            const std::vector<TargetMetaInfo>&& resultRowShape,
                                            const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery);
 
@@ -272,10 +272,10 @@ class NonProjectionRenderQueryCacheMap {
                                          const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery);
 
   NPRQueryCacheShPtr updateQueryResultsInCache(const std::string& sqlStr,
-                                               const std::shared_ptr<ResultRows>& results,
+                                               const std::shared_ptr<ResultSet>& results,
                                                const std::vector<TargetMetaInfo>&& resultRowShape);
   NPRQueryCacheShPtr updateQueryResultsInCache(const TableId tableId,
-                                               const std::shared_ptr<ResultRows>& results,
+                                               const std::shared_ptr<ResultSet>& results,
                                                const std::vector<TargetMetaInfo>&& resultRowShape);
 
   NPRQueryCacheShPtr removeQueryResultsFromCache(const TableId tableId);
@@ -287,11 +287,11 @@ class NonProjectionRenderQueryCacheMap {
   std::string getQueryForCache(const TableId tableId) const;
   std::pair<TableId, std::string> getQueryCachePrimaryTableInfo(const TableId tableId) const;
 
-  bool canFitResults(const std::shared_ptr<ResultRows>& newResults);
-  bool canFitUpdatedResults(const std::string& sqlStr, const std::shared_ptr<ResultRows>& updatedResults);
-  bool canFitUpdatedResults(const TableId tableId, const std::shared_ptr<ResultRows>& updatedResults);
+  bool canFitResults(const std::shared_ptr<ResultSet>& newResults);
+  bool canFitUpdatedResults(const std::string& sqlStr, const std::shared_ptr<ResultSet>& updatedResults);
+  bool canFitUpdatedResults(const TableId tableId, const std::shared_ptr<ResultSet>& updatedResults);
 
-  std::pair<const ResultRows*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
+  std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
 
  private:
   static const std::chrono::milliseconds maxCacheIdleTime;
@@ -303,7 +303,7 @@ class NonProjectionRenderQueryCacheMap {
   struct SqlStrTag {};
 
   struct UpdateCacheResults {
-    UpdateCacheResults(const std::shared_ptr<ResultRows>& results,
+    UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
                        const std::vector<TargetMetaInfo>&& resultsRowShape,
                        const size_t numBytes,
                        bool udpateTime = true);
@@ -312,7 +312,7 @@ class NonProjectionRenderQueryCacheMap {
 
    private:
     std::chrono::milliseconds new_time;
-    std::shared_ptr<ResultRows> new_results;
+    std::shared_ptr<ResultSet> new_results;
     std::vector<TargetMetaInfo> new_results_row_shape;
     size_t new_size;
     bool update_time;

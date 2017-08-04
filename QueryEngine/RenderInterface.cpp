@@ -183,15 +183,15 @@ ChunkWithMetaInfo get_poly_shapes_chunk(const Catalog_Namespace::Catalog& cat,
 
 }  // namespace
 
-ResultRows Executor::renderPolygons(const std::string& queryStr,
-                                    const ResultRows& rows,
-                                    const Catalog_Namespace::SessionInfo& session,
-                                    const int render_widget_id,
-                                    const rapidjson::Value& data_desc,
-                                    RenderInfo* render_query_data,
-                                    const std::string* render_config_json,
-                                    const bool is_projection_query,
-                                    const std::string& poly_table_name) {
+std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
+                                                    const ResultSet& rows,
+                                                    const Catalog_Namespace::SessionInfo& session,
+                                                    const int render_widget_id,
+                                                    const rapidjson::Value& data_desc,
+                                                    RenderInfo* render_query_data,
+                                                    const std::string* render_config_json,
+                                                    const bool is_projection_query,
+                                                    const std::string& poly_table_name) {
 #ifdef HAVE_CUDA
   CHECK(render_query_data);
 
@@ -410,7 +410,7 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
     int64_t render_time_ms = timer_stop(clock_begin);
-    return ResultRows(std::string(), queue_time_ms, render_time_ms, row_set_mem_owner_);
+    return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
   }
 
   // now configure the render like normal
@@ -429,20 +429,21 @@ ResultRows Executor::renderPolygons(const std::string& queryStr,
 
   int64_t render_time_ms = timer_stop(clock_begin);
 
-  return ResultRows(std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms);
+  return std::make_shared<ResultSet>(
+      std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   LOG(ERROR) << "Cannot run testRenderSimplePolys() without cuda enabled";
-  return ResultRows(std::string(), 0, 0);
+  return ResultSet(std::string(), 0, 0);
 #endif  // HAVE_CUDA
 }
 
-ResultRows Executor::renderNonInSituData(const std::string& queryStr,
-                                         const ResultRows& rows,
-                                         const Catalog_Namespace::SessionInfo& session,
-                                         const int render_widget_id,
-                                         const rapidjson::Value& data_desc,
-                                         RenderInfo* render_query_data,
-                                         const std::string* render_config_json) {
+std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& queryStr,
+                                                         const ResultSet& rows,
+                                                         const Catalog_Namespace::SessionInfo& session,
+                                                         const int render_widget_id,
+                                                         const rapidjson::Value& data_desc,
+                                                         RenderInfo* render_query_data,
+                                                         const std::string* render_config_json) {
 #ifdef HAVE_CUDA
   CHECK(render_query_data && render_query_data->render_allocator_map_ptr && !render_query_data->hasInSituData());
 
@@ -497,7 +498,7 @@ ResultRows Executor::renderNonInSituData(const std::string& queryStr,
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
     int64_t render_time_ms = timer_stop(clock_begin);
-    return ResultRows(std::string(), queue_time_ms, render_time_ms, row_set_mem_owner_);
+    return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
   }
 
   // now configure the render like normal
@@ -516,10 +517,11 @@ ResultRows Executor::renderNonInSituData(const std::string& queryStr,
 
   int64_t render_time_ms = timer_stop(clock_begin);
 
-  return ResultRows(std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms);
+  return std::make_shared<ResultSet>(
+      std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   LOG(ERROR) << "Cannot run renderNonInSituData() without cuda enabled";
-  return ResultRows(std::string(), 0, 0);
+  return ResultSet(std::string(), 0, 0);
 #endif  // HAVE_CUDA
 }
 
@@ -750,7 +752,7 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
 std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
                                             const std::vector<std::string>& col_vals,
                                             const ::QueryRenderer::QueryDataLayout* query_data_layout,
-                                            const ResultRows* results,
+                                            const ResultSet* results,
                                             const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
                                             const bool warn) const {
   if (!col_vals.size()) {

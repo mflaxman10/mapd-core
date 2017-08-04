@@ -584,12 +584,12 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
       ra_executor.addLeafResult(node_id, leaves_result);
       auto ed_list = get_execution_descriptors(ra.get());
       const auto aggregated_result = ra_executor.executeRelAlgSeq(ed_list, co, eo, nullptr, 0);
-      const auto& aggregated_result_rows = aggregated_result.getRows();
-      auto aggregated_rs =
-          aggregated_result_rows.definitelyHasNoRows() ? empty_result_set : aggregated_result_rows.getResultSet();
-      CHECK(aggregated_rs);
-      aggregated_rs->setQueueTime(queue_time_ms);
-      return {aggregated_rs, aggregated_result.getTargetsMeta()};
+      auto aggregated_result_rows = aggregated_result.getRows();
+      if (aggregated_result_rows->definitelyHasNoRows()) {
+        aggregated_result_rows = empty_result_set;
+      }
+      aggregated_result_rows->setQueueTime(queue_time_ms);
+      return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
     } else {
       CHECK_GE(crt_subquery_idx, 0);
       CHECK(!execution_finished);
@@ -599,11 +599,11 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
       auto aggregated_result =
           std::make_shared<ExecutionResult>(subquery_executor.executeRelAlgSubQuery(current_subquery, co, eo));
       current_subquery->setExecutionResult(aggregated_result);
-      const auto& aggregated_result_rows = aggregated_result->getRows();
-      auto aggregated_rs =
-          aggregated_result_rows.definitelyHasNoRows() ? empty_result_set : aggregated_result_rows.getResultSet();
-      CHECK(aggregated_rs);
-      broadcastResultSet(aggregated_rs.get(), row_desc, pending_queries);
+      auto aggregated_result_rows = aggregated_result->getRows();
+      if (aggregated_result_rows->definitelyHasNoRows()) {
+        aggregated_result_rows = empty_result_set;
+      }
+      broadcastResultSet(aggregated_result_rows.get(), row_desc, pending_queries);
     }
   }
   CHECK(false);

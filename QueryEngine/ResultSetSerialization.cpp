@@ -276,13 +276,13 @@ QueryMemoryDescriptor query_mem_desc_from_thrift(const TResultSetBufferDescripto
 
 std::string ResultSet::serialize() const {
   CHECK(permutation_.empty());
-  if (explanation_.empty() && query_mem_desc_.hash_type == GroupByColRangeType::Projection) {
+  if (!just_explain_ && query_mem_desc_.hash_type == GroupByColRangeType::Projection) {
     return serializeProjection();
   }
   auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>();
   auto proto = boost::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   TSerializedRows serialized_rows;
-  if (explanation_.empty()) {
+  if (!just_explain_) {
     if (storage_) {
       const auto storage_buffer = reinterpret_cast<const char*>(storage_->getUnderlyingBuffer());
       serialized_rows.buffer = std::string(storage_buffer, storage_->query_mem_desc_.getBufferSizeBytes(device_type_));

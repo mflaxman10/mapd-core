@@ -113,18 +113,6 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id, const Cata
 }
 #endif  // HAVE_RENDERING
 
-std::string image_from_rendered_rows(const ResultRows& rendered_results) {
-  const auto img_row = rendered_results.getNextRow(false, false);
-  CHECK_EQ(size_t(1), img_row.size());
-  const auto& img_tv = img_row.front();
-  const auto scalar_tv = boost::get<ScalarTargetValue>(&img_tv);
-  const auto nullable_sptr = boost::get<NullableString>(scalar_tv);
-  CHECK(nullable_sptr);
-  auto sptr = boost::get<std::string>(nullable_sptr);
-  CHECK(sptr);
-  return *sptr;
-}
-
 MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
                          const std::vector<LeafHostInfo>& string_leaves,
                          const std::string& base_data_path,
@@ -699,7 +687,7 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
       const auto query_ra = MapDHandler::parse_to_ra(query_str, session_info);
       if (pw.is_select_calcite_explain) {
         // return the ra as the result
-        convert_explain(_return, ResultRows(query_ra, 0), true);
+        convert_explain(_return, ResultSet(query_ra), true);
         return;
       }
       ExecutionOptions eo = {false,
@@ -927,8 +915,11 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
             return;
           }
 
-          ExecutionResult result{ResultRows({}, {}, nullptr, nullptr, {}, ExecutorDeviceType::CPU), {}};
-          const ResultRows* resultRowPtr;
+          ExecutionResult result{
+              std::make_shared<ResultSet>(
+                  std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
+              {}};
+          const ResultSet* resultRowPtr;
           const std::vector<TargetMetaInfo>* resultRowShapePtr;
           std::tie(resultRowPtr, resultRowShapePtr) = render_manager_->getQueryCacheResults(cache_table_id);
 
@@ -956,7 +947,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
               RelAlgExecutor ra_executor(executor.get(), cat);
               result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
 
-              resultRowPtr = &(result.getRows());
+              resultRowPtr = result.getRows().get();
               resultRowShapePtr = &(result.getTargetsMeta());
 
               // TODO(croot): if the query takes too long here, should we add the results to
@@ -2334,15 +2325,18 @@ void MapDHandler::execute_rel_alg(TQueryResult& _return,
   auto executor = Executor::getExecutor(
       cat.get_currentDB().dbId, jit_debug_ ? "/tmp" : "", jit_debug_ ? "mapdquery" : "", mapd_parameters_, nullptr);
   RelAlgExecutor ra_executor(executor.get(), cat);
-  ExecutionResult result{ResultRows({}, {}, nullptr, nullptr, {}, executor_device_type), {}};
+  ExecutionResult result{
+      std::make_shared<ResultSet>(
+          std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
+      {}};
   _return.execution_time_ms +=
       measure<>::execution([&]() { result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr); });
   // reduce execution time by the time spent during queue waiting
-  _return.execution_time_ms -= result.getRows().getQueueTime();
+  _return.execution_time_ms -= result.getRows()->getQueueTime();
   if (just_explain) {
-    convert_explain(_return, result.getRows(), column_format);
+    convert_explain(_return, *result.getRows(), column_format);
   } else {
-    convert_rows(_return, result.getTargetsMeta(), result.getRows(), column_format, first_n);
+    convert_rows(_return, result.getTargetsMeta(), *result.getRows(), column_format, first_n);
   }
 }
 
@@ -2368,18 +2362,13 @@ void MapDHandler::execute_rel_alg_df(TDataFrame& _return,
   auto executor = Executor::getExecutor(
       cat.get_currentDB().dbId, jit_debug_ ? "/tmp" : "", jit_debug_ ? "mapdquery" : "", mapd_parameters_, nullptr);
   RelAlgExecutor ra_executor(executor.get(), cat);
-  ExecutionResult result{ResultRows({}, {}, nullptr, nullptr, {}, device_type), {}};
-  result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
-  if (auto rs = result.getRows().getResultSet()) {
-    const auto copy =
-        rs->getArrowCopy(data_mgr_.get(), device_type, device_id, getTargetNames(result.getTargetsMeta()));
-    _return.sm_handle = std::string(copy.sm_handle.begin(), copy.sm_handle.end());
-    _return.sm_size = copy.sm_size;
-    _return.df_handle = std::string(copy.df_handle.begin(), copy.df_handle.end());
-    _return.df_size = copy.df_size;
-  } else {
-    throw std::runtime_error("use-result-set might not be set");
-  }
+  const auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
+  const auto rs = result.getRows();
+  const auto copy = rs->getArrowCopy(data_mgr_.get(), device_type, device_id, getTargetNames(result.getTargetsMeta()));
+  _return.sm_handle = std::string(copy.sm_handle.begin(), copy.sm_handle.end());
+  _return.sm_size = copy.sm_size;
+  _return.df_handle = std::string(copy.df_handle.begin(), copy.df_handle.end());
+  _return.df_size = copy.df_size;
 }
 #endif  // ENABLE_ARROW_CONVERTER
 
@@ -2398,7 +2387,7 @@ void MapDHandler::execute_root_plan(TQueryResult& _return,
 #else
                                         nullptr);
 #endif
-  ResultRows results({}, {}, nullptr, nullptr, {}, executor_device_type);
+  std::shared_ptr<ResultSet> results;
   _return.execution_time_ms += measure<>::execution([&]() {
     results = executor->execute(root_plan,
                                 session_info,
@@ -2409,15 +2398,15 @@ void MapDHandler::execute_root_plan(TQueryResult& _return,
                                 allow_loop_joins_);
   });
   // reduce execution time by the time spent during queue waiting
-  _return.execution_time_ms -= results.getQueueTime();
+  _return.execution_time_ms -= results->getQueueTime();
   if (root_plan->get_plan_dest() == Planner::RootPlan::Dest::kEXPLAIN) {
-    convert_explain(_return, results, column_format);
+    convert_explain(_return, *results, column_format);
     return;
   }
   const auto plan = root_plan->get_plan();
   CHECK(plan);
   const auto& targets = plan->get_targetlist();
-  convert_rows(_return, getTargetMetaInfo(targets), results, column_format, -1);
+  convert_rows(_return, getTargetMetaInfo(targets), *results, column_format, -1);
 }
 
 #ifdef HAVE_RENDERING
@@ -2453,8 +2442,8 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
   render_info->targets = plan->get_targetlist();
 
   // reduce execution time by the time spent during queue waiting
-  int64_t execute_time_ms = timer_stop(clock_begin) - results.getQueueTime();
-  render_timer.queue_time_ms += results.getQueueTime();
+  int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
+  render_timer.queue_time_ms += results->getQueueTime();
 
   auto tableId = root_plan->get_result_table_id();
   auto tableName = session_info.get_catalog().getMetadataForTable(tableId)->tableName;
@@ -2470,19 +2459,19 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   if (is_poly_query) {
     auto rendered_results = executor->renderPolygons(
-        query_str, results, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
-    render_timer.queue_time_ms += rendered_results.getQueueTime();
-    render_timer.render_time_ms += rendered_results.getRenderTime();
+        query_str, *results, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
+    render_timer.queue_time_ms += rendered_results->getQueueTime();
+    render_timer.render_time_ms += rendered_results->getRenderTime();
   } else {
     // reduce execution time by time spend rendering
-    execute_time_ms -= results.getRenderTime();
-    render_timer.render_time_ms += results.getRenderTime();
+    execute_time_ms -= results->getRenderTime();
+    render_timer.render_time_ms += results->getRenderTime();
   }
 
   render_timer.execution_time_ms += execute_time_ms;
 
   rndrExecuteData.in_situ_data = render_info->hasInSituData();
-  rndrExecuteData.result_rows = std::shared_ptr<ResultRows>(new ResultRows(results));
+  rndrExecuteData.result_rows = results;
   rndrExecuteData.target_meta_info = getTargetMetaInfo(render_info->targets);
   rndrExecuteData.referenced_tables = {std::make_pair(tableId, tableName)};
   rndrExecuteData.execute_time_ms = execute_time_ms;
@@ -2520,8 +2509,8 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
-  int64_t execute_time_ms = timer_stop(clock_begin) - results.getQueueTime();
-  render_timer.queue_time_ms += results.getQueueTime();
+  int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
+  render_timer.queue_time_ms += results->getQueueTime();
 
   QueryRenderer::RenderQueryExecuteData rndrExecuteData;
   auto& referenced_tables = rndrExecuteData.referenced_tables;
@@ -2564,7 +2553,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
       }
 
       auto rendered_results = executor->renderPolygons(query_str,
-                                                       results,
+                                                       *results,
                                                        session_info,
                                                        1,
                                                        *data_desc,
@@ -2572,24 +2561,24 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
                                                        nullptr,
                                                        render_info->table_names.size() == 1,
                                                        referenced_tables[0].second);
-      render_timer.render_time_ms += rendered_results.getRenderTime();
-      render_timer.queue_time_ms += rendered_results.getQueueTime();
+      render_timer.render_time_ms += rendered_results->getRenderTime();
+      render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else {
       auto rendered_results =
-          executor->renderNonInSituData(query_str, results, session_info, 1, *data_desc, render_info, nullptr);
-      render_timer.render_time_ms += rendered_results.getRenderTime();
-      render_timer.queue_time_ms += rendered_results.getQueueTime();
+          executor->renderNonInSituData(query_str, *results, session_info, 1, *data_desc, render_info, nullptr);
+      render_timer.render_time_ms += rendered_results->getRenderTime();
+      render_timer.queue_time_ms += rendered_results->getQueueTime();
     }
   } else {
     // reduce execution time by time spend rendering
-    execute_time_ms -= results.getRenderTime();
-    render_timer.render_time_ms += results.getRenderTime();
+    execute_time_ms -= results->getRenderTime();
+    render_timer.render_time_ms += results->getRenderTime();
   }
 
   render_timer.execution_time_ms += execute_time_ms;
 
   rndrExecuteData.in_situ_data = render_info->hasInSituData();
-  rndrExecuteData.result_rows.reset(new ResultRows(results));
+  rndrExecuteData.result_rows = results;
   rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
   rndrExecuteData.execute_time_ms = execute_time_ms;
 
@@ -2712,7 +2701,7 @@ TRowDescriptor MapDHandler::fixup_row_descriptor(const TRowDescriptor& row_desc,
 
 // create simple result set to return a single column result
 void MapDHandler::create_simple_result(TQueryResult& _return,
-                                       const ResultRows& results,
+                                       const ResultSet& results,
                                        const bool column_format,
                                        const std::string label) const {
   CHECK_EQ(size_t(1), results.rowCount());
@@ -2748,11 +2737,11 @@ void MapDHandler::create_simple_result(TQueryResult& _return,
   }
 }
 
-void MapDHandler::convert_explain(TQueryResult& _return, const ResultRows& results, const bool column_format) const {
+void MapDHandler::convert_explain(TQueryResult& _return, const ResultSet& results, const bool column_format) const {
   create_simple_result(_return, results, column_format, "Explanation");
 }
 
-void MapDHandler::convert_result(TQueryResult& _return, const ResultRows& results, const bool column_format) const {
+void MapDHandler::convert_result(TQueryResult& _return, const ResultSet& results, const bool column_format) const {
   create_simple_result(_return, results, column_format, "Result");
 }
 
@@ -2796,7 +2785,7 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
       _return.execution_time_ms += measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
       if (pw.is_select_calcite_explain) {
         // return the ra as the result
-        convert_explain(_return, ResultRows(query_ra, 0), true);
+        convert_explain(_return, ResultSet(query_ra), true);
         return;
       }
       execute_rel_alg(
@@ -2850,7 +2839,7 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
         }
         // check if it was a copy statement gather response message
         if (copy_stmt) {
-          convert_result(_return, ResultRows(*copy_stmt->return_message.get(), 0), true);
+          convert_result(_return, ResultSet(*copy_stmt->return_message.get()), true);
         }
       } else {
         const Parser::DMLStmt* dml;
@@ -2935,13 +2924,7 @@ void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& 
           column_ranges_from_thrift(pending_query.column_ranges),
           string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
           table_generations_from_thrift(pending_query.table_generations));
-      const auto& result_rows = first_step_result.result.getRows();
-      auto result_set = result_rows.getResultSet();
-      if (!result_set) {
-        QueryMemoryDescriptor empty_query_mem_desc{};
-        result_set = std::make_shared<ResultSet>(
-            result_rows.getTargetInfos(), ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
-      }
+      const auto& result_set = first_step_result.result.getRows();
       _return.serialized_rows = result_set->serialize();
       if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
         throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) +
@@ -3061,10 +3044,11 @@ void MapDHandler::broadcast_serialized_rows(const std::string& serialized_rows,
                                             const TQueryId query_id) {
   LOG(INFO) << "BROADCAST-SERIALIZED-ROWS  id:" << query_id;
   auto time_ms = measure<>::execution([&]() {
-    auto result_set = ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
-    ResultRows rows(std::shared_ptr<ResultSet>(result_set.release()));
+    auto unserialized_result_set =
+        ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
+    std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
     const auto target_meta = target_meta_infos_from_thrift(row_desc);
-    const auto subquery_result = std::make_shared<const ExecutionResult>(rows, target_meta);
+    const auto subquery_result = std::make_shared<const ExecutionResult>(result_set, target_meta);
     PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
   });
   LOG(INFO) << "BROADCAST-SERIALIZED-ROWS COMPLETED " << time_ms << "ms";

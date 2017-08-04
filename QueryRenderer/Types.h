@@ -224,7 +224,7 @@ struct HitInfo {
 typedef std::pair<TableId, decltype(TableDescriptor::tableName)> TableIdNamePair;
 
 struct RenderQueryExecuteData {
-  std::shared_ptr<ResultRows> result_rows;
+  std::shared_ptr<ResultSet> result_rows;
   std::vector<TargetMetaInfo> target_meta_info;
   std::vector<TableIdNamePair> referenced_tables;
   int64_t execute_time_ms;

@@ -799,7 +799,7 @@ const std::chrono::milliseconds NonProjectionRenderQueryCacheMap::maxCacheIdleTi
 const TableId NonProjectionRenderQueryCacheMap::emptyTableId = -1;
 
 NonProjectionRenderQueryCacheMap::UpdateCacheResults::UpdateCacheResults(
-    const std::shared_ptr<ResultRows>& results,
+    const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultsRowShape,
     const size_t numBytes,
     bool updateTime)
@@ -848,7 +848,7 @@ void NonProjectionRenderQueryCacheMap::_purgeUnusedCaches() {
 
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
     const std::string& sqlStr,
-    const std::shared_ptr<ResultRows>& results,
+    const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultRowShape,
     const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery) {
   // TODO(croot): make thread safe?
@@ -905,8 +905,8 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
       tableId,
       sqlStr,
       0,
-      std::shared_ptr<ResultRows>(
-          new ResultRows({}, {}, nullptr, nullptr, {}, ExecutorDeviceType::CPU, nullptr, 0, 0, 0, 0)),
+      std::make_shared<ResultSet>(
+          std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
       std::vector<TargetMetaInfo>(),
       std::move(usedTablesInQuery)));
   CHECK(rtnpair.second);
@@ -916,7 +916,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
 
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
     const std::string& sqlStr,
-    const std::shared_ptr<ResultRows>& results,
+    const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultRowShape) {
   // TODO(croot): make thread safe?
   _purgeUnusedCaches();
@@ -945,7 +945,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
 
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
     const TableId tableId,
-    const std::shared_ptr<ResultRows>& results,
+    const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultRowShape) {
   // TODO(croot): make thread safe?
   _purgeUnusedCaches();
@@ -982,10 +982,11 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache
   auto bytes = (*itr)->cachedBytes;
   _queryResultMap.modify(
       itr,
-      UpdateCacheResults(std::shared_ptr<ResultRows>(new ResultRows(
-                             {}, {}, nullptr, nullptr, {}, ExecutorDeviceType::CPU, nullptr, 0, 0, 0, 0)),
-                         std::vector<TargetMetaInfo>(),
-                         0));
+      UpdateCacheResults(
+          std::make_shared<ResultSet>(
+              std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
+          std::vector<TargetMetaInfo>(),
+          0));
   _totalCachedBytes -= bytes;
 
   return *itr;
@@ -1003,10 +1004,11 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache
   auto bytes = (*itr)->cachedBytes;
   cacheMapBySql.modify(
       itr,
-      UpdateCacheResults(std::shared_ptr<ResultRows>(new ResultRows(
-                             {}, {}, nullptr, nullptr, {}, ExecutorDeviceType::CPU, nullptr, 0, 0, 0, 0)),
-                         std::vector<TargetMetaInfo>(),
-                         0));
+      UpdateCacheResults(
+          std::make_shared<ResultSet>(
+              std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
+          std::vector<TargetMetaInfo>(),
+          0));
 
   _totalCachedBytes -= bytes;
 
@@ -1039,14 +1041,14 @@ std::pair<TableId, std::string> NonProjectionRenderQueryCacheMap::getQueryCacheP
   return (*itr)->getPrimaryTableInfo();
 }
 
-bool NonProjectionRenderQueryCacheMap::canFitResults(const std::shared_ptr<ResultRows>& newResults) {
+bool NonProjectionRenderQueryCacheMap::canFitResults(const std::shared_ptr<ResultSet>& newResults) {
   _purgeUnusedCaches();
   auto numBytes = newResults->getQueryMemDesc().getBufferSizeBytes(newResults->getDeviceType());
   return _totalCachedBytes + numBytes <= _maxTotalCachedBytes;
 }
 
 bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const std::string& sqlStr,
-                                                            const std::shared_ptr<ResultRows>& updatedResults) {
+                                                            const std::shared_ptr<ResultSet>& updatedResults) {
   _purgeUnusedCaches();
   auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
   auto itr = cacheMapBySql.find(sqlStr);
@@ -1059,7 +1061,7 @@ bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const std::string& s
 }
 
 bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const TableId tableId,
-                                                            const std::shared_ptr<ResultRows>& updatedResults) {
+                                                            const std::shared_ptr<ResultSet>& updatedResults) {
   _purgeUnusedCaches();
   auto itr = _queryResultMap.find(tableId);
 
@@ -1070,7 +1072,7 @@ bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const TableId tableI
   return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
 }
 
-std::pair<const ResultRows*, const std::vector<TargetMetaInfo>*> NonProjectionRenderQueryCacheMap::getQueryCacheResults(
+std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> NonProjectionRenderQueryCacheMap::getQueryCacheResults(
     const TableId tableId) const {
   auto itr = _queryResultMap.find(tableId);
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),

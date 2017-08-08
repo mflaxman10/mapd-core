@@ -24,6 +24,8 @@
 #endif  // HAVE_RENDERING
 #include "Shared/mapd_shared_mutex.h"
 #include "gen-cpp/MapD.h"
+#include "DataMgr/BufferMgr/Buffer.h"
+#include "DataMgr/BufferMgr/BufferMgr.h"
 
 #include <cstdint>
 #include <memory>
@@ -47,6 +49,7 @@ class PersistentLeafClient {
  public:
   PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
 
+  std::string get_leaf_host_name();
   TSessionId connect(const std::string& user, const std::string& passwd, const std::string& dbname);
   void disconnect(const TSessionId session);
   void interrupt(const TSessionId session);
@@ -79,6 +82,11 @@ class PersistentLeafClient {
                    const bool column_format,
                    const std::string& nonce);
   void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
+
+  std::vector<TServerStatus> get_leaf_status(const TSessionId session);
+
+  std::vector<TNodeMemoryInfo> get_Leaf_memory(const TSessionId session,
+                                               const Data_Namespace::MemoryLevel memory_level);
 
  private:
   void setupClientIfNull();
@@ -144,6 +152,10 @@ class LeafAggregator {
   void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
 
   size_t leafCount() const;
+
+  std::vector<TServerStatus> getLeafStatus(TSessionId session);
+
+  std::vector<TNodeMemoryInfo> getLeafMemoryInfo(TSessionId session, Data_Namespace::MemoryLevel memory_level);
 
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,

@@ -96,6 +96,10 @@ void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
   mapd_handler_->get_server_status(_return, session);
 };
 
+void HAHandler::get_status(std::vector<TServerStatus>& _return, const TSessionId& session) {
+  mapd_handler_->get_status(_return, session);
+};
+
 void HAHandler::sql_execute(TQueryResult& _return,
                             const TSessionId& session,
                             const std::string& query,
@@ -206,12 +210,10 @@ void HAHandler::get_version(std::string& _return) {
   mapd_handler_->get_version(_return);
 };
 
-void HAHandler::get_memory_gpu(std::string& _return, const TSessionId& session) {
-  mapd_handler_->get_memory_gpu(_return, session);
-};
-
-void HAHandler::get_memory_summary(TMemorySummary& _return, const TSessionId& session) {
-  mapd_handler_->get_memory_summary(_return, session);
+void HAHandler::get_memory(std::vector < TNodeMemoryInfo _return,
+                           const TSessionId& session,
+                           const std::string& memory_level) {
+  mapd_handler_->get_memory(_return, session, memory_level);
 };
 
 void HAHandler::load_table_binary(const TSessionId& session,

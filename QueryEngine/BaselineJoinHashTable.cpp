@@ -420,10 +420,10 @@ int BaselineJoinHashTable::initHashTableOnGpu(const std::vector<JoinColumn>& joi
                                               const size_t key_component_width,
                                               const size_t key_component_count,
                                               const int device_id) {
-  const auto catalog = executor_->getCatalog();
-  auto& data_mgr = catalog->get_dataMgr();
   int err = 0;
 #ifdef HAVE_CUDA
+  const auto catalog = executor_->getCatalog();
+  auto& data_mgr = catalog->get_dataMgr();
   auto dev_err_buff = alloc_gpu_mem(&data_mgr, sizeof(int), device_id, nullptr);
   copy_to_gpu(&data_mgr, dev_err_buff, &err, sizeof(err), device_id);
   switch (key_component_width) {
@@ -493,10 +493,10 @@ int BaselineJoinHashTable::initHashTableForDevice(const std::vector<JoinColumn>&
   const auto col_tuple_expr = std::dynamic_pointer_cast<Analyzer::ColumnVarTuple>(condition_->get_own_right_operand());
   CHECK(col_tuple_expr);
   const auto inner_outer_pairs = normalize_column_pairs(condition_.get(), *catalog, executor_->getTemporaryTables());
-  int err = 0;
-#ifdef HAVE_CUDA
   const auto key_component_width = get_key_component_width(condition_, executor_);
   const auto key_component_count = inner_outer_pairs.size();
+  int err = 0;
+#ifdef HAVE_CUDA
   auto& data_mgr = catalog->get_dataMgr();
   if (memory_level_ == Data_Namespace::GPU_LEVEL) {
     const auto entry_size = (key_component_count + 1) * key_component_width;

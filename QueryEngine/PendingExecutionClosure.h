@@ -23,6 +23,7 @@ struct RelAlgExecutionOptions {
 
 class PendingExecutionClosure {
  public:
+  static void flush();
   static PendingExecutionClosure* create(std::shared_ptr<const RelAlgNode> ra,
                                          std::unique_ptr<RelAlgExecutor>& ra_executor,
                                          const Catalog_Namespace::Catalog& cat,
@@ -46,6 +47,7 @@ class PendingExecutionClosure {
   const TableGenerations& getTableGenerations() const;
 
  private:
+  static void flushWithExternalLock();
   PendingExecutionClosure(std::shared_ptr<const RelAlgNode> ra,
                           const int64_t id,
                           std::unique_ptr<RelAlgExecutor>& ra_executor,

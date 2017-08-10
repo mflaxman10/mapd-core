@@ -1112,8 +1112,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name +
-                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
+                                     std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1158,8 +1158,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name)
-            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
+                                                       << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;
@@ -2763,6 +2763,11 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
                                    const std::string& nonce,
                                    const ExecutorDeviceType executor_device_type,
                                    const int32_t first_n) {
+  if (g_cluster && !leaf_aggregator_.leafCount()) {
+    // check if there is a distributed query running already
+    // this will remove it if it is once lock is available
+    PendingExecutionClosure::flush();
+  }
   _return.nonce = nonce;
   _return.execution_time_ms = 0;
   auto& cat = session_info.get_catalog();

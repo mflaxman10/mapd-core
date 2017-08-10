@@ -371,6 +371,14 @@ class Executor {
                                                  RenderInfo* render_query_data,
                                                  const std::string* render_config_json = nullptr);
 
+  std::shared_ptr<ResultSet> renderLines(const std::string& queryStr,
+                                         const ExecutionResult& results,
+                                         const Catalog_Namespace::SessionInfo& session,
+                                         const int render_widget_id,
+                                         const rapidjson::Value& data_desc,
+                                         RenderInfo* render_query_data,
+                                         const bool is_projection_query = true);
+
 #ifdef HAVE_RENDERING
   std::vector<int32_t> getStringIds(const std::string& col_name,
                                     const std::vector<std::string>& col_vals,
@@ -394,28 +402,46 @@ class Executor {
     std::vector<size_t> offsets;
   };
 
+  struct RenderRowIdIndexInfo {
+    int idx;
+    bool use_idx;
+  };
+
   struct RenderDataQueryResult {
     std::shared_ptr<::QueryRenderer::QueryDataLayout> render_data_layout;
+    std::vector<unsigned int> target_column_indices;
     std::unique_ptr<char[]> data;
+    size_t num_elements;
     const size_t num_data_bytes;
     const size_t align_bytes;
   };
 
   RenderDataQueryResult getRenderDataTemplate(const std::vector<TargetMetaInfo>& targets_meta,
                                               const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+                                              const std::vector<unsigned int>& target_column_indices,
                                               const size_t entry_count,
                                               const size_t gpuId,
-                                              const int rowid_idx,
-                                              const bool is_poly_render,
-                                              const bool is_projection_query);
+                                              const RenderRowIdIndexInfo& rowid_info,
+                                              const QueryRenderer::RenderQuerySpecialtyType renderQueryType,
+                                              const bool is_projection_query,
+                                              const size_t additional_col_count = 0);
 
   void setRenderDataEntry(RenderDataQueryResult& render_data,
                           const std::vector<TargetValue>& row,
                           const std::vector<TargetMetaInfo>& targets,
                           const size_t rowidx,
-                          const int rowid_idx,
+                          const RenderRowIdIndexInfo& rowid_info,
                           const size_t align_bytes,
                           const bool is_projection_query);
+
+  void setLineVertexBufferDataEntry(
+      ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& vertex_data,
+      const std::unordered_map<unsigned int, ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo>&
+          vertex_col_info,
+      const std::vector<TargetValue>& row,
+      const std::vector<TargetMetaInfo>& targets,
+      const size_t rowidx,
+      const size_t num_duplicate_entries = 0);
 
 #endif  // HAVE_RENDERING
 

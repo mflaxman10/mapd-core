@@ -97,7 +97,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
                             const std::string& name,
                             const rapidjson::Value& obj,
                             const rapidjson::Pointer& objPath,
-                            bool isPolyQuery);
+                            const RenderQuerySpecialtyType renderQueryTyoe);
 
   virtual ~BaseQueryDataTableSQLJSON() {}
 
@@ -123,7 +123,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
   QueryDataLayoutShPtr _uboQueryDataLayoutPtr;
 
  private:
-  bool _isPolyQuery;
+  RenderQuerySpecialtyType _renderQueryType;
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 

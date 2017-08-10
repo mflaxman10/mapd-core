@@ -76,6 +76,44 @@ struct PolyCudaHandles {
   PolyCudaHandles() {}
 };
 
+struct LineTableByteData {
+  int numVertexBytes;
+  int numIndexBytes;
+  int numRowDataBytes;
+  int numIndirectVertexBytes;
+  int numIndirectIndexBytes;
+};
+
+struct LineRowDataItem {
+  size_t rowIdx;
+  size_t numVerts;
+  size_t startVertIdx;
+  size_t numLineSegments;
+};
+
+typedef std::vector<LineRowDataItem> LineRowData;
+typedef std::shared_ptr<LineRowData> LineRowDataShPtr;
+
+struct LineTableDataInfo {
+  size_t numVerts;
+  size_t numIndices;
+  size_t numLineSegments;
+  size_t numDataBytes;
+  LineRowDataShPtr rowDataPtr;
+
+  LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
+};
+
+struct LineCudaHandles {
+  CudaHandle verts;
+  CudaHandle indices;
+  CudaHandle perRowData;
+  CudaHandle indirectVertexStruct;
+  CudaHandle indirectIndexStruct;
+
+  LineCudaHandles() {}
+};
+
 class QueryBuffer {
  public:
   enum class BufType { QUERY_BUFFER = 0, QUERY_RESULT_BUFFER };

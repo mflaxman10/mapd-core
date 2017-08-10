@@ -14,6 +14,8 @@ class Executor;
 
 namespace QueryRenderer {
 
+enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
+
 struct RenderQueryExecuteTimer {
   int64_t queue_time_ms;
   int64_t execution_time_ms;
@@ -262,8 +264,11 @@ struct RenderQueryExecuteData {
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 };
 
-typedef std::function<
-    RenderQueryExecuteData(RenderQueryExecuteTimer&, Executor*, const std::string&, const rapidjson::Value*, bool)>
+typedef std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
+                                             Executor*,
+                                             const std::string&,
+                                             const rapidjson::Value*,
+                                             RenderQuerySpecialtyType)>
     QueryExecCB;
 
 typedef std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)> QueryRenderCB;

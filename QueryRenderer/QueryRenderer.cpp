@@ -113,6 +113,7 @@ void QueryRenderer::_clear(bool preserveDimensions) {
 
 void QueryRenderer::_clearGpuResources() {
   _releasePbo();
+  _releaseLineBuffers();
 }
 
 void QueryRenderer::_clearAll(bool preserveDimensions) {
@@ -586,6 +587,8 @@ void QueryRenderer::unsetQueryExecutionParams() {
   _ctx->execFunc_ = nullptr;
   _ctx->renderTimer_ = nullptr;
 
+  _releaseLineBuffers();
+
   // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
   // but the data needed for string dictionary proxies and clear out that data
   // here. RowSetMemoryOwner objects are being held onto by BaseQueryDataTableSQLJSON
@@ -688,6 +691,48 @@ void QueryRenderer::_updatePbo() {
 
     if (deletePBO) {
       _releasePbo();
+    }
+  }
+}
+
+void QueryRenderer::_releaseLineBuffers() {
+  auto qrmGpuCache = _ctx->getRootGpuCache();
+  if (qrmGpuCache) {
+    for (auto dataPtr : _ctx->_dataTableMap) {
+      auto dtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
+      if (dtPtr) {
+        dtPtr->_cleanupGpuResources();
+
+        const auto lineTableName = dtPtr->getName();
+        auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
+
+        if (qrmPerGpuData) {
+          for (auto dataPtr : *qrmPerGpuData) {
+            dataPtr->makeActiveOnCurrentThread();
+
+            auto itr = dataPtr->_tmpBufferPoolPtrMap.find(lineTableName);
+
+            if (itr != dataPtr->_tmpBufferPoolPtrMap.end()) {
+              auto tmpWkPtrs = itr->second;
+              if (!tmpWkPtrs.vboWkPtr.expired()) {
+                dataPtr->vboBufferPoolPtr->deleteRsrc(tmpWkPtrs.vboWkPtr);
+              }
+              if (!tmpWkPtrs.iboWkPtr.expired()) {
+                dataPtr->iboBufferPoolPtr->deleteRsrc(tmpWkPtrs.iboWkPtr);
+              }
+              if (!tmpWkPtrs.uboWkPtr.expired()) {
+                dataPtr->uboBufferPoolPtr->deleteRsrc(tmpWkPtrs.uboWkPtr);
+              }
+              if (!tmpWkPtrs.indvboWkPtr.expired()) {
+                dataPtr->indvboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indvboWkPtr);
+              }
+              if (!tmpWkPtrs.indiboWkPtr.expired()) {
+                dataPtr->indiboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indiboWkPtr);
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
@@ -917,6 +962,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
         currRenderer->makeInactive();
       }
     }
+
   } catch (const ::Rendering::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;

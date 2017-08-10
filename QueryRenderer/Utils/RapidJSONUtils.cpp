@@ -113,6 +113,8 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
         return boost::any_cast<bool>(_val) == boost::any_cast<bool>(other._val);
       case QueryDataType::POLYGON_DOUBLE:
         CHECK(false);
+      case QueryDataType::LINE_DOUBLE:
+        CHECK(false);
     }
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
@@ -168,6 +170,8 @@ AnyDataType::operator std::string() const {
         rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
         return rtn;
       case QueryDataType::POLYGON_DOUBLE:
+        break;
+      case QueryDataType::LINE_DOUBLE:
         break;
     }
   } catch (boost::bad_any_cast& err) {

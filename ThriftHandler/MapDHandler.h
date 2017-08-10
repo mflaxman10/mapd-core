@@ -388,14 +388,15 @@ class MapDHandler : public MapDIf {
                       const std::string& render_type,
                       const bool is_projection_query);
 #ifdef HAVE_RENDERING
-  QueryRenderer::RenderQueryExecuteData execute_render_query(QueryRenderer::RenderQueryExecuteTimer& render_timer,
-                                                             const std::string& query_ra,
-                                                             const std::string& query_str,
-                                                             const Catalog_Namespace::SessionInfo& session_info,
-                                                             Executor* executor,
-                                                             const rapidjson::Value* data_desc,
-                                                             RenderInfo* render_info,
-                                                             const bool is_poly_query);
+  QueryRenderer::RenderQueryExecuteData execute_render_query(
+      QueryRenderer::RenderQueryExecuteTimer& render_timer,
+      const std::string& query_ra,
+      const std::string& query_str,
+      const Catalog_Namespace::SessionInfo& session_info,
+      Executor* executor,
+      const rapidjson::Value* data_desc,
+      RenderInfo* render_info,
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type);
 
   QueryRenderer::RenderQueryExecuteData execute_distributed_render_query(
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
@@ -405,7 +406,7 @@ class MapDHandler : public MapDIf {
       Executor* executor,
       const rapidjson::Value* data_desc,
       RenderInfo* render_info,
-      const bool is_poly_query);
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type);
 #endif
 
   TColumnType create_array_column(const TDatumType::type type, const std::string& name);
@@ -441,14 +442,15 @@ class MapDHandler : public MapDIf {
   std::vector<std::string> getTargetNames(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) const;
 
 #ifdef HAVE_RENDERING
-  QueryRenderer::RenderQueryExecuteData execute_render_root_plan(QueryRenderer::RenderQueryExecuteTimer& render_timer,
-                                                                 Planner::RootPlan* root_plan,
-                                                                 const std::string& query_str,
-                                                                 const Catalog_Namespace::SessionInfo& session_info,
-                                                                 Executor* executor,
-                                                                 const rapidjson::Value* data_desc,
-                                                                 RenderInfo* render_info,
-                                                                 bool is_poly_query);
+  QueryRenderer::RenderQueryExecuteData execute_render_root_plan(
+      QueryRenderer::RenderQueryExecuteTimer& render_timer,
+      Planner::RootPlan* root_plan,
+      const std::string& query_str,
+      const Catalog_Namespace::SessionInfo& session_info,
+      Executor* executor,
+      const rapidjson::Value* data_desc,
+      RenderInfo* render_info,
+      QueryRenderer::RenderQuerySpecialtyType render_query_type);
 #endif
 
   void render_root_plan(TRenderResult& _return,

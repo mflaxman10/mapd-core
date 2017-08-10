@@ -23,10 +23,11 @@ enum class QueryDataType {
   BOOL,
   LINE_JOIN_ENUM,
   SYMBOL_SHAPE_ENUM,
-  POLYGON_DOUBLE
+  POLYGON_DOUBLE,
+  LINE_DOUBLE
 };
 enum class QueryDataTableType { SQLQUERY = 0, EMBEDDED, URL, UNSUPPORTED };
-enum class QueryDataTableBaseType { BASIC_VBO = 0, POLY, UNSUPPORTED };
+enum class QueryDataTableBaseType { BASIC_VBO = 0, POLY, LINE, UNSUPPORTED };
 
 class BaseQueryDataTable;
 typedef std::unique_ptr<BaseQueryDataTable> QueryDataTableUqPtr;
@@ -47,8 +48,15 @@ class BaseQueryPolyDataTable;
 typedef std::unique_ptr<BaseQueryPolyDataTable> QueryPolyDataTableUqPtr;
 typedef std::shared_ptr<BaseQueryPolyDataTable> QueryPolyDataTableShPtr;
 
+class BaseQueryLineDataTable;
+typedef std::unique_ptr<BaseQueryLineDataTable> QueryLineDataTableUqPtr;
+typedef std::shared_ptr<BaseQueryLineDataTable> QueryLineDataTableShPtr;
+
 class SqlQueryPolyDataTableJSON;
 typedef std::shared_ptr<SqlQueryPolyDataTableJSON> SqlQueryPolyDataTableShPtr;
+
+class SqlQueryLineDataTableJSON;
+typedef std::shared_ptr<SqlQueryLineDataTableJSON> SqlQueryLineDataTableShPtr;
 
 class SqlQueryPolyDataTableCache;
 typedef std::shared_ptr<SqlQueryPolyDataTableCache> SqlQueryPolyDataTableCacheShPtr;

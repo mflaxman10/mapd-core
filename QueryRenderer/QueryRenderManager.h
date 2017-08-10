@@ -82,7 +82,7 @@ class QueryRenderManager {
                                const QueryDataLayoutShPtr& vertLayoutPtr);
   void setCudaHandleUsedBytes(size_t gpuIdx, size_t numUsedBytes, const QueryDataLayoutShPtr& vertLayoutPtr);
 
-  int getPolyDataBufferAlignmentBytes(const size_t gpuIdx) const;
+  int getUniformBufferAlignmentBytes(const size_t gpuIdx) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const size_t gpuIdx) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr, const size_t gpuIdx) const;
@@ -119,6 +119,16 @@ class QueryRenderManager {
                                   const QueryDataLayoutShPtr& uniformLayoutPtr,
                                   const PolyRowDataShPtr& rowDataPtr = nullptr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
+
+  LineCudaHandles getLineTableCudaHandles(const std::string& lineTableName,
+                                          const LineTableByteData& tableByteData,
+                                          const size_t gpuIdx);
+
+  void setLineQueryReadyForRender(const std::string& lineTableName,
+                                  size_t gpuIdx,
+                                  const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                  const LineRowDataShPtr& rowDataPtr,
+                                  const QueryDataLayoutShPtr& vertLayoutPtr);
 
   /* Deprecated render API */
   void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, Executor* executor = nullptr);

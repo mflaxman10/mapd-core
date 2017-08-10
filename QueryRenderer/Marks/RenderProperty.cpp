@@ -3,6 +3,7 @@
 #include "../Data/BaseQueryDataTable.h"
 #include "../Data/QueryDataTable.h"
 #include "../Data/QueryPolyDataTable.h"
+#include "../Data/QueryLineDataTable.h"
 #include "../Scales/Scale.h"
 
 #include <Rendering/Renderer/GL/Resources/GLShader.h>

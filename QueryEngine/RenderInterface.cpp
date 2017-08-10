@@ -20,7 +20,11 @@
 #include "RelAlgExecutionDescriptor.h"
 #include "Shared/scope.h"
 
+#include <numeric>
+
 namespace {
+
+static const int DefaultNumBytesPerColumnType = 8;
 
 ::QueryRenderer::QueryDataLayout::AttrType sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti) {
   if (ti.is_fp()) {
@@ -180,6 +184,223 @@ ChunkWithMetaInfo get_poly_shapes_chunk(const Catalog_Namespace::Catalog& cat,
 
 }  // namespace
 
+std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
+                                                 const ExecutionResult& results,
+                                                 const Catalog_Namespace::SessionInfo& session,
+                                                 const int render_widget_id,
+                                                 const rapidjson::Value& data_desc,
+                                                 RenderInfo* render_query_data,
+                                                 const bool is_projection_query) {
+#ifdef HAVE_CUDA
+  CHECK(render_query_data);
+
+  // capture the lock acquistion time
+  auto clock_begin = timer_start();
+
+  std::lock_guard<std::mutex> lock(execute_mutex_);
+  ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
+  int64_t queue_time_ms = timer_stop(clock_begin);
+  clock_begin = timer_start();
+  const auto session_id = session.get_session_id();
+
+  CHECK(data_desc.HasMember("name"));
+  auto mitr = data_desc.FindMember("name");
+  CHECK(mitr->value.IsString());
+  std::string vega_data_table_name = mitr->value.GetString();
+
+  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
+  // which gpu to use
+  const int gpu_idx = 0;
+  session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
+
+  const auto& rows = results.getRows();
+  const auto row_count = rows->rowCount();
+
+  QueryRenderer::LineRowDataShPtr rowData(new QueryRenderer::LineRowData(row_count));
+
+  // TODO(adb): Determine whether or not to use indices based on the vega specification
+  bool use_index_buffer = false;
+
+  const auto& resultTargets = results.getTargetsMeta();
+  const auto rowid_idx = get_rowid_idx(resultTargets);
+
+  std::unordered_map<std::string, unsigned int> query_column_indices;
+  unsigned int query_column_index_ctr = 0;
+  for (const auto& target : resultTargets) {
+    query_column_indices.insert(std::make_pair(target.get_resname(), query_column_index_ctr++));
+  }
+
+  // Parse vega specification to get vertex layout and indices of vertex columns in query
+  auto itr = data_desc.FindMember("format");
+  CHECK(itr != data_desc.MemberEnd());
+  auto vertex_layout = ::QueryRenderer::SqlQueryLineJSONParser::SetVertexLayout(itr->value);
+  const auto lineVertexQueryTargets =
+      ::QueryRenderer::SqlQueryLineJSONParser::SetVertexQueryTargets(itr->value, query_column_indices, vertex_layout);
+
+  // Populate data query indices
+  std::vector<unsigned int> data_query_indices;
+  std::set<unsigned int> vertex_query_col_index_set(lineVertexQueryTargets.primary_vertex_query_indices.begin(),
+                                                    lineVertexQueryTargets.primary_vertex_query_indices.end());
+  vertex_query_col_index_set.insert(lineVertexQueryTargets.secondary_vertex_query_indices.begin(),
+                                    lineVertexQueryTargets.secondary_vertex_query_indices.end());
+  for (unsigned int i = 0; i < resultTargets.size(); i++) {
+    auto itr = vertex_query_col_index_set.find(i);
+    if (itr == vertex_query_col_index_set.end()) {
+      data_query_indices.push_back(i);
+    }
+  }
+
+  // Build the vertex data template assuming two points per vertex
+  ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData primaryVertexData(
+      {lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType});
+  ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData secondaryVertexData(
+      {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType});
+
+  auto data_query_result = getRenderDataTemplate(resultTargets,
+                                                 render_query_data->targets,
+                                                 data_query_indices,
+                                                 row_count,
+                                                 gpu_idx,
+                                                 RenderRowIdIndexInfo({rowid_idx, true}),
+                                                 ::QueryRenderer::RenderQuerySpecialtyType::LINES,
+                                                 is_projection_query);
+
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> indvboData;
+  indvboData.reserve(row_count);
+  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> indiboData;
+  indiboData.reserve(row_count);
+
+  // TODO(adb): perhaps we can move this into the vertex data struct
+  std::vector<unsigned int> indices;
+
+  size_t rowidx = 0;
+  size_t vertex_ctr = 0;
+  while (true) {
+    const auto crt_row = rows->getNextRow(false, false);
+    if (crt_row.empty()) {
+      break;
+    }
+
+    const auto tv = crt_row[rowid_idx];
+    const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
+    const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
+    CHECK(rowid_ptr);
+
+    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED) {
+      setLineVertexBufferDataEntry(primaryVertexData,
+                                   lineVertexQueryTargets.vertex_target_map,
+                                   crt_row,
+                                   resultTargets,
+                                   rowidx,
+                                   /*num_duplicate_entries=*/2);
+      (*rowData)[rowidx].numVerts = primaryVertexData.data.size() / 2 - vertex_ctr;
+    } else {
+      setLineVertexBufferDataEntry(primaryVertexData,
+                                   lineVertexQueryTargets.vertex_target_map,
+                                   crt_row,
+                                   resultTargets,
+                                   rowidx,
+                                   /*num_duplicate_entries=*/1);
+      setLineVertexBufferDataEntry(secondaryVertexData,
+                                   lineVertexQueryTargets.vertex_target_map,
+                                   crt_row,
+                                   resultTargets,
+                                   rowidx,
+                                   /*num_duplicate_entries=*/1);
+      (*rowData)[rowidx].numVerts = (primaryVertexData.data.size() + secondaryVertexData.data.size()) / 2 - vertex_ctr;
+    }
+
+    setRenderDataEntry(data_query_result,
+                       crt_row,
+                       resultTargets,
+                       rowidx,
+                       RenderRowIdIndexInfo({rowid_idx, true}),
+                       data_query_result.align_bytes,
+                       is_projection_query);
+
+    (*rowData)[rowidx].rowIdx = *rowid_ptr;
+
+    (*rowData)[rowidx].startVertIdx = vertex_ctr;
+
+    vertex_ctr += (*rowData)[rowidx].numVerts;
+
+    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData((*rowData)[rowidx].numVerts,
+                                                                            (*rowData)[rowidx].startVertIdx));
+
+    if (use_index_buffer) {
+      // TODO(adb): support indices and indirect draw index buffer
+      indiboData.push_back(::Rendering::GL::Resources::IndirectDrawIndexData());
+    }
+
+    rowidx++;
+  }
+
+  // At this point we have loaded all vertex data from the query. Combine any data remaining in the secondary vertex
+  // buffer into the primary index buffer
+  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+    primaryVertexData.data.reserve(primaryVertexData.data.size() + secondaryVertexData.data.size());
+    primaryVertexData.data.insert(primaryVertexData.data.end(),
+                                  std::make_move_iterator(secondaryVertexData.data.begin()),
+                                  std::make_move_iterator(secondaryVertexData.data.end()));
+    std::vector<double>().swap(secondaryVertexData.data);
+  }
+
+  size_t num_vertex_bytes = primaryVertexData.data.size() * DefaultNumBytesPerColumnType;
+
+  ::QueryRenderer::LineTableByteData lineByteData(
+      {static_cast<int>(num_vertex_bytes),
+       -1,
+       static_cast<int>(data_query_result.num_data_bytes),
+       static_cast<int>(row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+       static_cast<int>(use_index_buffer ? row_count * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData) : 0)});
+
+  std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(new ::QueryRenderer::QueryDataLayout(
+      {"x", "y"},
+      {::QueryRenderer::QueryDataLayout::AttrType::DOUBLE, ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE},
+      {{}},
+      {{}},
+      vertex_layout));
+
+  // get cuda handles for each of the 5 buffers for line rendering
+  auto lineDataCudaHandles = render_manager_->getLineTableCudaHandles(vega_data_table_name, lineByteData, gpu_idx);
+
+  // use simple cuda driver calls to push data to buffers
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle),
+               &primaryVertexData.data[0],
+               lineByteData.numVertexBytes);
+  if ((lineByteData.numIndexBytes > 0) && lineDataCudaHandles.indices.handle) {
+    cuMemcpyHtoD(
+        reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indices.handle), &indices[0], lineByteData.numIndexBytes);
+  }
+
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.perRowData.handle),
+               data_query_result.data.get(),
+               lineByteData.numRowDataBytes);
+
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indirectVertexStruct.handle),
+               &indvboData[0],
+               lineByteData.numIndirectVertexBytes);
+
+  if (use_index_buffer) {
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indirectIndexStruct.handle),
+                 &indiboData[0],
+                 lineByteData.numIndirectIndexBytes);
+  }
+
+  render_manager_->setLineQueryReadyForRender(
+      vega_data_table_name, gpu_idx, data_query_result.render_data_layout, rowData, vertLayout);
+
+  render_query_data->setQueryVboLayout(vertLayout);
+  render_query_data->setQueryUboLayout(data_query_result.render_data_layout);
+
+  int64_t render_time_ms = timer_stop(clock_begin);
+  return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
+#else
+  LOG(ERROR) << "Cannot run renderLineData() without cuda enabled";
+  return std::make_shared<ResultSet>("", 0, 0, nullptr);
+#endif  // HAVE_CUDA
+}
+
 std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                                     const ExecutionResult& results,
                                                     const Catalog_Namespace::SessionInfo& session,
@@ -258,8 +479,16 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto rowid_idx = get_rowid_idx(resultTargets);
     CHECK(rowid_idx >= 0);
 
-    auto data_query_result = getRenderDataTemplate(
-        resultTargets, render_query_data->targets, row_count, gpuId, rowid_idx, true, is_projection_query);
+    std::vector<unsigned int> target_column_indices(render_query_data->targets.size());
+    std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+    auto data_query_result = getRenderDataTemplate(resultTargets,
+                                                   render_query_data->targets,
+                                                   target_column_indices,
+                                                   row_count,
+                                                   gpuId,
+                                                   RenderRowIdIndexInfo({rowid_idx, true}),
+                                                   ::QueryRenderer::RenderQuerySpecialtyType::POLYS,
+                                                   is_projection_query);
 
     size_t rowidx = 0;
     while (true) {
@@ -303,7 +532,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                          crt_row,
                          resultTargets,
                          rowidx++,
-                         rowid_idx,
+                         RenderRowIdIndexInfo({rowid_idx, true}),
                          data_query_result.align_bytes,
                          is_projection_query);
     }
@@ -463,8 +692,17 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
 
   const auto& resultTargets = results.getTargetsMeta();
   const auto rowid_idx = get_rowid_idx(resultTargets);
-  auto data_query_result =
-      getRenderDataTemplate(resultTargets, render_query_data->targets, row_count, gpu_idx, rowid_idx, false, false);
+
+  std::vector<unsigned int> target_column_indices(render_query_data->targets.size());
+  std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+  auto data_query_result = getRenderDataTemplate(resultTargets,
+                                                 render_query_data->targets,
+                                                 target_column_indices,
+                                                 row_count,
+                                                 gpu_idx,
+                                                 RenderRowIdIndexInfo({rowid_idx, true}),
+                                                 ::QueryRenderer::RenderQuerySpecialtyType::NONE,
+                                                 false);
 
   size_t rowidx = 0;
   while (true) {
@@ -473,8 +711,13 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
       break;
     }
 
-    setRenderDataEntry(
-        data_query_result, crt_row, resultTargets, rowidx++, rowid_idx, data_query_result.align_bytes, false);
+    setRenderDataEntry(data_query_result,
+                       crt_row,
+                       resultTargets,
+                       rowidx++,
+                       RenderRowIdIndexInfo({rowid_idx, true}),
+                       data_query_result.align_bytes,
+                       false);
   }
 
   auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
@@ -583,9 +826,11 @@ std::vector<unsigned> Executor::getShapeIndices(const Catalog_Namespace::Session
 
 namespace {
 
-size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets) {
+size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets,
+                         const std::vector<unsigned int>& target_column_indices) {
   size_t sz = 0;
-  for (const auto& target : targets) {
+  for (auto index : target_column_indices) {
+    const auto& target = targets[index];
     const auto& target_ti = target.get_type_info();
     sz += target_ti.get_logical_size();
   }
@@ -598,22 +843,24 @@ size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets) {
 Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
     const std::vector<TargetMetaInfo>& targets_meta,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+    const std::vector<unsigned int>& target_column_indices,
     const size_t entry_count,
     const size_t gpuId,
-    const int rowid_idx,
-    const bool is_poly_render,
-    const bool is_projection_query) {
-  auto row_size = get_data_row_size(targets_meta);
-  auto align_bytes = targets_meta.size() * 8;  // 8 bytes per column type
-                                               // TODO(croot): support smaller types. This is straight forward
-                                               // to do in a non in-situ data case, but in the in situ case, it appears
-                                               // that all data is encoded into 8-byte chunks. Keeping this consistent
-                                               // in both cases for now.
+    const RenderRowIdIndexInfo& rowid_info,
+    const ::QueryRenderer::RenderQuerySpecialtyType renderQueryType,
+    const bool is_projection_query,
+    const size_t additional_col_count) {
+  auto row_size = get_data_row_size(targets_meta, target_column_indices);
+  auto align_bytes = target_column_indices.size() * DefaultNumBytesPerColumnType;
+  // TODO(croot): support smaller types. This is straight forward
+  // to do in a non in-situ data case, but in the in situ case, it appears
+  // that all data is encoded into 8-byte chunks. Keeping this consistent
+  // in both cases for now.
 
-  if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
-                        // adding the rowid column automatically if it doesn't exist
-    row_size += 8;
-    align_bytes += 8;
+  if (rowid_info.use_idx && rowid_info.idx < 0) {  // TODO(croot): optionally add the rowid column
+                                                   // adding the rowid column automatically if it doesn't exist
+    row_size += DefaultNumBytesPerColumnType;
+    align_bytes += DefaultNumBytesPerColumnType;
   }
 
   std::vector<std::string> attr_names;
@@ -621,11 +868,12 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
   std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
 
-  for (int i = 0; i < static_cast<int>(targets_meta.size()); ++i) {
-    auto alias = targets_meta[i].get_resname();
+  for (auto i : target_column_indices) {
+    const auto& te = targets[i];
+    const auto alias = te->get_resname();
     attr_names.push_back(alias);
 
-    if (i == rowid_idx && !is_projection_query) {
+    if (rowid_info.use_idx && static_cast<int>(i) == rowid_info.idx && !is_projection_query) {
       // Adding the row index as our rowid in these cases, not the rowid of
       // the primary table
 
@@ -664,21 +912,34 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
     }
   }
 
-  if (rowid_idx < 0) {
+  if (rowid_info.use_idx && rowid_info.idx < 0) {
     attr_names.push_back("rowid");
     attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
   }
 
-  if (is_poly_render) {
-    // when rendering polygonal data, the rendering/rowid data is put in a special "uniform" buffer. This buffer
-    // has specific byte alignment rules. As long as we're dealing with
-    // basic types here (and not arrays or structs), then the only rule we need
-    // to worry about is the padding/byte alignment. The number of bytes per row must
-    // be a multiple of the alignBytes below.
-    align_bytes = render_manager_->getPolyDataBufferAlignmentBytes(gpuId);
+  switch (renderQueryType) {
+    case ::QueryRenderer::RenderQuerySpecialtyType::POLYS:
+    case ::QueryRenderer::RenderQuerySpecialtyType::LINES: {
+      // when rendering line / polygonal data, the rendering/rowid data is put in a special "uniform" buffer. This
+      // buffer
+      // has specific byte alignment rules. As long as we're dealing with
+      // basic types here (and not arrays or structs), then the only rule we need
+      // to worry about is the padding/byte alignment. The number of bytes per row must
+      // be a multiple of the alignBytes below.
+      align_bytes = render_manager_->getUniformBufferAlignmentBytes(gpuId);
+    } break;
+    default:
+      break;
   }
 
   CHECK_LE(row_size, align_bytes);
+
+  // For some rendering queries, we may want to pad the returned result with additional values (e.g. duplicate
+  // vertices at the beginning and end of each line segment for line strip rendering). additional_col_count
+  // allows us to pad the data buffer with additional columns.
+  if (additional_col_count > 0) {
+    align_bytes += additional_col_count * DefaultNumBytesPerColumnType;
+  }
 
   size_t num_data_bytes = entry_count * align_bytes;
 
@@ -691,7 +952,9 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
       new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_to_name, decimal_to_scale);
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
+          target_column_indices,
           std::unique_ptr<char[]>(raw_data),
+          0,
           num_data_bytes,
           align_bytes};
 }
@@ -700,7 +963,7 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
                                   const std::vector<TargetValue>& row,
                                   const std::vector<TargetMetaInfo>& targets,
                                   const size_t rowidx,
-                                  const int rowid_idx,
+                                  const RenderRowIdIndexInfo& rowid_info,
                                   const size_t align_bytes,
                                   const bool is_projection_query) {
   CHECK_EQ(row.size(), targets.size());
@@ -708,7 +971,8 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
   auto offset = startoffset;
 
   auto dataptr = render_data.data.get() + offset;
-  for (int col_idx = 0; col_idx < static_cast<int>(targets.size()); ++col_idx) {
+  for (auto col_idx : render_data.target_column_indices) {
+    render_data.num_elements++;
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
     const auto i64_ptr = boost::get<int64_t>(scalar_tv);
@@ -716,7 +980,7 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
     // TODO(croot): get attr offset per row from the layout
     // and use here
     if (i64_ptr) {
-      if (col_idx == rowid_idx && !is_projection_query) {
+      if (rowid_info.use_idx && static_cast<int>(col_idx) == rowid_info.idx && !is_projection_query) {
         std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
         dataptr += sizeof(decltype(rowidx));
       } else {
@@ -738,12 +1002,70 @@ void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
     dataptr += sizeof(double);
   }
 
-  if (rowid_idx < 0) {
+  if (rowid_info.use_idx && rowid_info.idx < 0) {
     std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
     dataptr += sizeof(decltype(rowidx));
+    render_data.num_elements++;
   }
 
   CHECK(offset - startoffset <= align_bytes);
+}
+
+void Executor::setLineVertexBufferDataEntry(
+    ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& vertex_data,
+    const std::unordered_map<unsigned int, ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo>&
+        vertex_col_info,
+    const std::vector<TargetValue>& row,
+    const std::vector<TargetMetaInfo>& targets,
+    const size_t rowidx,
+    const size_t num_duplicate_entries) {
+  CHECK_EQ(row.size(), targets.size());
+
+  auto DataFromTargetValue = [&](const ScalarTargetValue* scalar_tv) {
+    const auto i64_ptr = boost::get<int64_t>(scalar_tv);
+    if (i64_ptr) {
+      return static_cast<double>(*i64_ptr);
+    }
+    const auto float_ptr = boost::get<float>(scalar_tv);
+    if (float_ptr) {
+      return static_cast<double>(*float_ptr);
+    }
+    const auto double_ptr = boost::get<double>(scalar_tv);
+    CHECK(double_ptr);
+    return *double_ptr;
+  };
+
+  int ctr = num_duplicate_entries - 1;
+  size_t offset = vertex_data.data.size();
+  for (auto col_idx : vertex_data.target_column_indices) {
+    const auto tv = row[col_idx];
+    const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
+    if (scalar_tv) {
+      vertex_data.data.push_back(DataFromTargetValue(scalar_tv));
+      if (ctr == 0) {
+        for (size_t i = 0; i < num_duplicate_entries; i++) {
+          vertex_data.data.push_back(vertex_data.data[offset + i]);
+        }
+      }
+      ctr--;
+      continue;
+    }
+    const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
+    CHECK(scalar_tv_vector);
+    for (const ScalarTargetValue scalar_tv : *scalar_tv_vector) {
+      vertex_data.data.push_back(DataFromTargetValue(&scalar_tv));
+      if (ctr == 0) {
+        for (size_t i = 0; i < num_duplicate_entries; i++) {
+          vertex_data.data.push_back(vertex_data.data[offset + i]);
+        }
+      }
+      ctr--;
+    }
+  }
+  // Duplicate the last num_duplicate_vertices vertices (in reverse order)
+  for (size_t i = 0; i < num_duplicate_entries; i++) {
+    vertex_data.data.push_back(*(vertex_data.data.end() - num_duplicate_entries));
+  }
 }
 
 std::vector<int32_t> Executor::getStringIds(const std::string& col_name,

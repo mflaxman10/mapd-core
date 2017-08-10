@@ -35,6 +35,8 @@ std::string to_string(QueryDataType dataType) {
       return "SYMBOL_SHAPE_ENUM";
     case QueryDataType::POLYGON_DOUBLE:
       return "POLYGON_DOUBLE";
+    case QueryDataType::LINE_DOUBLE:
+      return "LINE_DOUBLE";
   }
   return "";
 }

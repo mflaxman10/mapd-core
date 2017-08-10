@@ -1,0 +1,246 @@
+#ifndef QUERYRENDERER_DATA_QUERYLINEDATATABLE_H_
+#define QUERYRENDERER_DATA_QUERYLINEDATATABLE_H_
+
+#include "QueryDataTable.h"
+#include <Rendering/Renderer/GL/Resources/Types.h>
+
+namespace QueryRenderer {
+class BaseQueryLineDataTable : public BaseQueryDataTable {
+ public:
+  static const std::string xcoordName;
+  static const std::string ycoordName;
+
+  BaseQueryLineDataTable(const RootCacheShPtr& qrmGpuCache, QueryDataTableType type)
+      : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
+  virtual ~BaseQueryLineDataTable() {}
+
+  ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndexBufferWkPtr getGLIndexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLUniformBufferWkPtr getGLUniformBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const;
+  const LineRowDataShPtr getRowDataPtr(const GpuId& gpuId) const;
+
+  bool isEmpty() const { return _perGpuData.empty(); }
+  bool usesGpu(const GpuId& gpuId) const { return (_perGpuData.find(gpuId) != _perGpuData.end()); }
+  std::set<GpuId> getUsedGpuIds() const final;
+
+  LineTableByteData getLineBufferByteData(const GpuId& gpuId) const;
+  LineTableDataInfo getLineBufferData(const GpuId& gpuId) const;
+
+  void _cleanupGpuResources();
+
+  BaseQueryLineDataTable& operator=(const BaseQueryLineDataTable& rhs);
+
+ protected:
+  struct PerGpuData : public BasePerGpuData {
+    QueryVertexBufferShPtr vbo;
+    QueryIndexBufferShPtr ibo;
+    QueryUniformBufferShPtr ubo;
+    QueryIndirectVboShPtr indvbo;
+    QueryIndirectIboShPtr indibo;
+    LineRowDataShPtr rowDataPtr;
+
+    PerGpuData() : BasePerGpuData(), vbo(nullptr), ibo(nullptr), ubo(nullptr), indvbo(nullptr), indibo(nullptr) {}
+    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+                        const QueryVertexBufferShPtr& vbo = nullptr,
+                        const QueryIndexBufferShPtr& ibo = nullptr,
+                        const QueryUniformBufferShPtr& ubo = nullptr,
+                        const QueryIndirectVboShPtr& indvbo = nullptr,
+                        const QueryIndirectIboShPtr& indibo = nullptr,
+                        const LineRowDataShPtr& rowDataPtr = nullptr)
+        : BasePerGpuData(rootData),
+          vbo(vbo),
+          ibo(ibo),
+          ubo(ubo),
+          indvbo(indvbo),
+          indibo(indibo),
+          rowDataPtr(rowDataPtr) {}
+    explicit PerGpuData(const BasePerGpuData& data,
+                        const QueryVertexBufferShPtr& vbo = nullptr,
+                        const QueryIndexBufferShPtr& ibo = nullptr,
+                        const QueryUniformBufferShPtr& ubo = nullptr,
+                        const QueryIndirectVboShPtr& indvbo = nullptr,
+                        const QueryIndirectIboShPtr& indibo = nullptr,
+                        const LineRowDataShPtr& rowDataPtr = nullptr)
+        : BasePerGpuData(data), vbo(vbo), ibo(ibo), ubo(ubo), indvbo(indvbo), indibo(indibo), rowDataPtr(rowDataPtr) {}
+    PerGpuData(const PerGpuData& data)
+        : BasePerGpuData(data),
+          vbo(data.vbo),
+          ibo(data.ibo),
+          ubo(data.ubo),
+          indvbo(data.indvbo),
+          indibo(data.indibo),
+          rowDataPtr(data.rowDataPtr) {}
+    PerGpuData(PerGpuData&& data)
+        : BasePerGpuData(std::move(data)),
+          vbo(std::move(data.vbo)),
+          ibo(std::move(data.ibo)),
+          ubo(std::move(data.ubo)),
+          indvbo(std::move(data.indvbo)),
+          indibo(std::move(data.indibo)),
+          rowDataPtr(std::move(data.rowDataPtr)) {}
+
+    ~PerGpuData() {
+      // need to make active to properly delete gpu resources
+      // TODO(croot): reset to previously active renderer?
+      makeActiveOnCurrentThread();
+    }
+  };
+  typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
+
+  RootCacheShPtr rootGpuCache;
+  PerGpuDataMap _perGpuData;
+
+  std::string _printInfo(bool useClassSuffix = false) const;
+
+  void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+                                    const QueryDataLayoutShPtr& layoutPtr = nullptr,
+                                    bool use_index_buffer = false,
+                                    const std::string& lineTableName = "");
+
+ private:
+  friend class QueryRendererContext;
+};
+
+struct SqlQueryLineJSONParser {
+  struct LineVertexData {
+    const std::vector<unsigned int> target_column_indices;
+    const size_t align_bytes;
+    std::vector<double> data;
+  };
+
+  struct LineVertexColumnInfo {
+    std::string name;
+    int target_column_index;
+    bool is_reference;
+  };
+
+  static ::QueryRenderer::QueryDataLayout::LayoutType SetVertexLayout(const rapidjson::Value& format_obj_value);
+
+  struct LineVertexQueryTargetInfo {
+    std::unordered_map<unsigned int, ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo> vertex_target_map;
+    // Separate query targets by rendering buffer
+    std::vector<unsigned int> primary_vertex_query_indices;
+    std::vector<unsigned int> secondary_vertex_query_indices;
+  };  // TODO(adb): pass this by ref?
+
+  static LineVertexQueryTargetInfo SetVertexQueryTargets(
+      const rapidjson::Value& format_obj_value,
+      const std::unordered_map<std::string, unsigned int>& query_column_indices,
+      const ::QueryRenderer::QueryDataLayout::LayoutType vertex_layout);
+};
+
+class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQueryDataTableSQLJSON {
+ public:
+  SqlQueryLineDataTableJSON(const QueryRendererContextShPtr& ctx,
+                            const std::string& name,
+                            const rapidjson::Value& obj,
+                            const rapidjson::Pointer& objPath);
+  ~SqlQueryLineDataTableJSON();
+
+  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttributeFromLayout(const std::string& attrName,
+                              const QueryDataLayoutShPtr& vertLayout = nullptr,
+                              const QueryDataLayoutShPtr& uniformLayout = nullptr);
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBufferFromLayout(const GpuId& gpuId,
+                                                    const std::string& attrName,
+                                                    const QueryDataLayoutShPtr& vboLayout,
+                                                    const QueryDataLayoutShPtr& uboLayout);
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffersFromLayout(const std::string& attrName,
+                                                                      const QueryDataLayoutShPtr& vboLayout,
+                                                                      const QueryDataLayoutShPtr& uboLayout);
+  QueryDataType getAttributeType(const std::string& attrName) final;
+  QueryDataType getAttributeTypeFromLayout(const std::string& attrName,
+                                           const QueryDataLayoutShPtr& vboLayout = nullptr,
+                                           const QueryDataLayoutShPtr& uboLayout = nullptr);
+  int numRows(const GpuId& gpuId) final;
+  QueryDataLayoutShPtr getVboQueryDataLayout() const final;
+  QueryDataLayoutShPtr getUboQueryDataLayout() const final;
+
+  operator std::string() const final;
+
+ protected:
+  std::string _printInfo(bool useClassSuffix = false) const;
+
+ private:
+  bool _justInitialized;
+  bool _layoutChanged;
+
+  bool _isInternalCacheUpToDate() final;
+  void _updateFromJSONObj(const rapidjson::Value& obj,
+                          const rapidjson::Pointer& objPath,
+                          const bool force = false) final;
+  void _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+                                 bool isInitializing,
+                                 const rapidjson::Value* dataObj = nullptr);
+  void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+};
+
+class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJSON {
+ public:
+  static std::string defaultLineDataColumnName;
+
+  LineDataTable(const QueryRendererContextShPtr& ctx,
+                const std::string& name,
+                const rapidjson::Value& obj,
+                const rapidjson::Pointer& objPath,
+                QueryDataTableType type,
+                bool buildIdColumn = false,
+                DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
+  ~LineDataTable();
+
+  int numRows(const GpuId& gpuId) { return _numRows; }
+
+  bool hasAttribute(const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  QueryDataType getAttributeType(const std::string& attrName) final;
+  DataColumnShPtr getColumn(const std::string& columnName);
+
+  operator std::string() const final;
+
+ private:
+  DataTable::VboType _vboType;
+  int _numRows;
+  int _numVerts;
+  int _numLineSegments;
+
+  typedef boost::multi_index_container<
+      DataColumnShPtr,
+      boost::multi_index::indexed_by<boost::multi_index::random_access<>,
+
+                                     // hashed on name
+                                     boost::multi_index::hashed_unique<
+                                         boost::multi_index::tag<DataColumn::ColumnName>,
+                                         boost::multi_index::member<DataColumn, std::string, &DataColumn::columnName>>>>
+      ColumnMap;
+
+  typedef ColumnMap::index<DataColumn::ColumnName>::type ColumnMap_by_name;
+
+  ColumnMap _columns;
+
+  void _updateFromJSONObj(const rapidjson::Value& obj,
+                          const rapidjson::Pointer& objPath,
+                          const bool force = false) final;
+  void _buildLineRowsFromJSONObj(const rapidjson::Value& obj);
+  void _buildLineDataFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool buildIdColumn);
+
+  DataColumnShPtr _getLineDataColumn();
+
+  void _initBuffers(BaseQueryLineDataTable::PerGpuData& perGpuData);
+  std::tuple<::Rendering::GL::Resources::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> _createVBOData();
+  std::tuple<::Rendering::GL::Resources::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> _createUBOData();
+  std::vector<unsigned int> _createIBOData();
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineVertexData();
+  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createLineIndexData();
+  LineRowDataShPtr _createRowData();
+
+  void _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+};
+
+};  // namespace QueryRenderer
+
+#endif  // QUERYRENDERER_DATA_QUERYLINEDATATABLE_H_

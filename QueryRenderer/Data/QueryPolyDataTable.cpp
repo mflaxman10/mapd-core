@@ -487,7 +487,7 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextS
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath)
     : BaseQueryDataTable(QueryDataTableType::SQLQUERY, QueryDataTableBaseType::POLY),
-      BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, true),
+      BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::POLYS),
       _justInitialized(false),
       _rootCachePtr(ctx->getRootGpuCache()) {
   _updateFromJSONObj(obj, objPath);

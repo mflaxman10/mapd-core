@@ -115,6 +115,8 @@ class QueryRenderer {
   void _releasePbo(bool makeContextInactive = false);
   void _updatePbo();
 
+  void _releaseLineBuffers();
+
   void _render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread = true);
 
   bool _updateIdBuffers();

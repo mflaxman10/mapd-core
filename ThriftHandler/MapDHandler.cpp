@@ -2046,11 +2046,13 @@ void MapDHandler::render_vega(TRenderResult& _return,
             executor.get(),
             render_manager_.get(),
             render_info.get(),
-            [this, &_return, &session_info, &render_info](QueryRenderer::RenderQueryExecuteTimer& render_timer,
-                                                          Executor* executor,
-                                                          const std::string& query_str,
-                                                          const rapidjson::Value* dataObj,
-                                                          const bool is_poly_query = false) {
+            [this, &_return, &session_info, &render_info](
+                QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                Executor* executor,
+                const std::string& query_str,
+                const rapidjson::Value* dataObj,
+                const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                    QueryRenderer::RenderQuerySpecialtyType::NONE) {
               std::string query_ra;
               _return.execution_time_ms +=
                   measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
@@ -2058,19 +2060,26 @@ void MapDHandler::render_vega(TRenderResult& _return,
               // reset any layouts from prior executions
               render_info->reset();
 
-              if (!is_aggregate_query(query_ra, session_info) && !is_poly_query) {
+              if (!is_aggregate_query(query_ra, session_info) &&
+                  (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE)) {
                 return QueryRenderer::RenderQueryExecuteData();
               }
 
               // all distributed renders are non in-situ renders when rendered on the aggregator
               render_info->setInSituDataIfUnset(false);
 
-              if (!is_poly_query) {
+              if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
                 init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
               }
 
-              auto rtnData = execute_distributed_render_query(
-                  render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
+              auto rtnData = execute_distributed_render_query(render_timer,
+                                                              query_ra,
+                                                              query_str,
+                                                              session_info,
+                                                              executor,
+                                                              dataObj,
+                                                              render_info.get(),
+                                                              render_query_type);
 
               CHECK(rtnData.referenced_tables.size() > 0);
 
@@ -2093,7 +2102,8 @@ void MapDHandler::render_vega(TRenderResult& _return,
                 Executor* executor,
                 const std::string& query_str,
                 const rapidjson::Value* dataObj,
-                const bool is_poly_query = false) {
+                const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                    QueryRenderer::RenderQuerySpecialtyType::NONE) {
 
               std::string query_ra;
               _return.execution_time_ms +=
@@ -2102,16 +2112,24 @@ void MapDHandler::render_vega(TRenderResult& _return,
               // reset any layouts from prior executions
               render_info->reset();
 
-              if (is_poly_query) {
+              if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
+                  render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
                 render_info->setInSituDataIfUnset(false);  // do not perform the render post query
                                                            // so force the data to be non-insitu
                                                            // For polys, we call an explicit executor->renderPolygons()
+                                                           // For lines, we call an explicit executor->renderLines()
               } else {
                 init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
               }
 
-              auto rtnData = execute_render_query(
-                  render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
+              auto rtnData = execute_render_query(render_timer,
+                                                  query_ra,
+                                                  query_str,
+                                                  session_info,
+                                                  executor,
+                                                  dataObj,
+                                                  render_info.get(),
+                                                  render_query_type);
 
               CHECK(rtnData.referenced_tables.size() > 0);
 
@@ -2674,11 +2692,11 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
-    bool is_poly_query = false) {
+    QueryRenderer::RenderQuerySpecialtyType render_query_type = QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
   QueryRenderer::RenderQueryExecuteData rndrExecuteData;
 
-  if (!is_poly_query) {
+  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
     root_plan->set_plan_dest(Planner::RootPlan::Dest::kRENDER);
   }
 
@@ -2714,9 +2732,14 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
     plan = plan->get_child_plan();
   }
 
-  if (is_poly_query) {
+  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
     auto rendered_results = executor->renderPolygons(
         query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
+    render_timer.queue_time_ms += rendered_results->getQueueTime();
+    render_timer.render_time_ms += rendered_results->getRenderTime();
+  } else if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
+    auto rendered_results =
+        executor->renderLines(query_str, exe_result, session_info, 1, *data_desc, render_info, is_projection_query);
     render_timer.queue_time_ms += rendered_results->getQueueTime();
     render_timer.render_time_ms += rendered_results->getRenderTime();
   } else {
@@ -2744,7 +2767,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_query(
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
-    const bool is_poly_query) {
+    const QueryRenderer::RenderQuerySpecialtyType render_query_type = QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
 
@@ -2779,7 +2802,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_query(
   }
 
   if (!render_info->hasInSituData()) {
-    if (is_poly_query) {
+    if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
       int polyTableIdx = -1;
       for (size_t i = 0; i < referenced_tables.size(); ++i) {
         if (is_poly_table(referenced_tables[i].first, cat)) {
@@ -2820,6 +2843,11 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_query(
                                                        referenced_tables[0].second);
       render_timer.render_time_ms += rendered_results->getRenderTime();
       render_timer.queue_time_ms += rendered_results->getQueueTime();
+    } else if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
+      auto rendered_results = executor->renderLines(
+          query_str, exe_result, session_info, 1, *data_desc, render_info, render_info->table_names.size() == 1);
+      render_timer.render_time_ms += rendered_results->getRenderTime();
+      render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else {
       auto rendered_results =
           executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
@@ -2853,7 +2881,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_distributed_render_qu
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
-    const bool is_poly_query) {
+    const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
 
@@ -2887,8 +2915,9 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_distributed_render_qu
   }
 
   CHECK(!render_info->hasInSituData());
-  if (is_poly_query) {
-    throw std::runtime_error("Distributed rendering on poly queries in not yet supported.");
+  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
+      render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
+    throw std::runtime_error("Distributed rendering on line queries or poly queries is not yet supported.");
   } else {
     auto rendered_results =
         executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
@@ -3560,7 +3589,7 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
             Executor* executor,
             const std::string& query_str,
             const rapidjson::Value* dataObj,
-            bool is_poly_query = false) {
+            QueryRenderer::RenderQuerySpecialtyType render_query_type = QueryRenderer::RenderQuerySpecialtyType::NONE) {
           std::string query_ra;
           _return.execution_time_ms += measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
 
@@ -3572,16 +3601,18 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
             return QueryRenderer::RenderQueryExecuteData();
           }
 
-          if (is_poly_query) {
+          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
+              render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
             render_info->setInSituDataIfUnset(false);  // do not perform the render post query
                                                        // so force the data to be non-insitu
                                                        // For polys, we call an explicit executor->renderPolygons()
+                                                       // For lines, we call an explicit executor->renderLines()
           } else {
             init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
           }
 
           auto rtnData = execute_render_query(
-              render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
+              render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), render_query_type);
 
           CHECK(rtnData.referenced_tables.size() > 0);
 

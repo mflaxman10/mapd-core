@@ -3,6 +3,7 @@
 
 #include "Types.h"
 #include "Rendering/Types.h"
+#include "Rendering/QueryBufferPool.h"
 #include "Interop/Types.h"
 #include "Interop/QueryBuffer.h"
 
@@ -15,6 +16,16 @@
 #include <boost/multi_index/tag.hpp>
 
 namespace QueryRenderer {
+
+struct TmpBufferPoolWkPtrs {
+  std::weak_ptr<QueryResultVertexBuffer> vboWkPtr;
+  std::weak_ptr<QueryResultIndexBuffer> iboWkPtr;
+  std::weak_ptr<QueryResultUniformBuffer> uboWkPtr;
+  std::weak_ptr<QueryResultIndirectVbo> indvboWkPtr;
+  std::weak_ptr<QueryResultIndirectIbo> indiboWkPtr;
+  LineRowDataShPtr lineRowDataPtr;
+};
+typedef std::unordered_map<std::string, TmpBufferPoolWkPtrs> TmpBufferPoolPtrMap;
 
 struct RootPerGpuData {
   GpuId gpuId;
@@ -31,6 +42,16 @@ struct RootPerGpuData {
   QueryIdMapPboPoolUIntShPtr pboPoolUIntPtr;
   QueryIdMapPboPoolIntShPtr pboPoolIntPtr;
   QueryAccumTxPoolShPtr accumTxPoolPtr;
+
+  std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboBufferPoolPtr;
+  std::shared_ptr<QueryBufferPool<QueryResultIndexBuffer>> iboBufferPoolPtr;
+  std::shared_ptr<QueryBufferPool<QueryResultUniformBuffer>> uboBufferPoolPtr;
+  std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboBufferPoolPtr;
+  std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboBufferPoolPtr;
+
+  // Support multi-layer rendering using buffer pool allocations by mapping the data table name to the temporary buffer
+  // pointers
+  TmpBufferPoolPtrMap _tmpBufferPoolPtrMap;
 
   QueryRenderSMAAPassShPtr smaaPassPtr;
   QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;

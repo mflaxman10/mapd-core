@@ -2,6 +2,7 @@
 #include "../Utils/RapidJSONUtils.h"
 #include "PointMark.h"
 #include "PolyMark.h"
+#include "LineMark.h"
 #include "SymbolMark.h"
 
 namespace QueryRenderer {
@@ -17,6 +18,8 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
     return GeomType::POINTS;
   } else if (strGeomType == "polys") {
     return GeomType::POLYS;
+  } else if (strGeomType == "lines") {
+    return GeomType::LINES;
   } else if (strGeomType == "symbol") {
     return GeomType::SYMBOLS;
   } else {
@@ -37,6 +40,8 @@ GeomConfigShPtr createMark(const rapidjson::Value& obj,
       return GeomConfigShPtr(new PolyMark(obj, objPath, ctx));
     case GeomType::SYMBOLS:
       return GeomConfigShPtr(new SymbolMark(obj, objPath, ctx));
+    case GeomType::LINES:
+      return GeomConfigShPtr(new LineMark(obj, objPath, ctx));
   }
 
   return GeomConfigShPtr(nullptr);

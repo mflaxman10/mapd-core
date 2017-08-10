@@ -114,7 +114,7 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(const QueryRendererContextShPtr& ct
                                              const rapidjson::Value& obj,
                                              const rapidjson::Pointer& objPath)
     : BaseQueryDataTableVBO(ctx->getRootGpuCache(), QueryDataTableType::SQLQUERY),
-      BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, false),
+      BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::NONE),
       _justInitialized(false),
       _layoutOffsetChanged(false),
       _layoutChanged(false) {

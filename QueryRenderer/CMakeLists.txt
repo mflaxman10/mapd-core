@@ -10,11 +10,11 @@ set(QUERY_RENDERER_INCLUDE_DIRS ${Boost_INCLUDE_DIR} ${GL_INCLUDE_DIR} ${PNG_INC
 
 set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/Utils.cpp Data/Types.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/QueryLineDataTable.cpp Data/Utils.cpp Data/Types.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Interop/QueryBuffer.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/SymbolMark.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp Marks/shaders/lineTemplate_geom.cpp Marks/shaders/lineTemplate_frag.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/LineMark.cpp Marks/SymbolMark.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp Marks/shaders/lineTemplate_vert.cpp Marks/shaders/lineTemplate_geom.cpp Marks/shaders/lineTemplate_frag.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Rendering/QueryAccumTxPool.cpp Rendering/QueryFramebuffer.cpp Rendering/QueryIdMapPixelBuffer.cpp Rendering/QueryRenderCompositor.cpp Rendering/QueryRenderSMAAPass.cpp Rendering/QueryRenderUnpremultiplyPass.cpp Rendering/DistributedRenderBufferCompositor.cpp Rendering/shaders/shaderSource.cpp)
 

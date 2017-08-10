@@ -98,6 +98,8 @@ std::string to_string(const GeomType value) {
       return "POLYS";
     case GeomType::SYMBOLS:
       return "SYMBOLS";
+    case GeomType::LINES:
+      return "LINES";
   }
 
   return "";

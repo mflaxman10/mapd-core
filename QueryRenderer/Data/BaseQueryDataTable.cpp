@@ -40,8 +40,8 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(const QueryRendererContextS
                                                      const std::string& name,
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath,
-                                                     bool isPolyQuery)
-    : BaseQueryDataTableJSON(ctx, name, obj, objPath), BaseQueryDataTableSQL(), _isPolyQuery(isPolyQuery) {}
+                                                     const RenderQuerySpecialtyType renderQueryType)
+    : BaseQueryDataTableJSON(ctx, name, obj, objPath), BaseQueryDataTableSQL(), _renderQueryType(renderQueryType) {}
 
 ::Rendering::GL::Resources::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
   auto qlayout = getVboQueryDataLayout();
@@ -119,7 +119,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
         obj = _ctx->getJSONObj(_jsonPath);
       }
       CHECK(obj);
-      auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _isPolyQuery);
+      auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _renderQueryType);
 
       if (render_execute_info.result_rows) {
         auto& tables = render_execute_info.referenced_tables;

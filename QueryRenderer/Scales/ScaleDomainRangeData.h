@@ -136,17 +136,16 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         std::string columnName = mitr->value.GetString();
         if (dataTablePtr) {
           columnPtr = dataTablePtr->getColumn(columnName);
+        } else if (auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(tablePtr.get())) {
+          columnPtr = polyDataTablePtr->getColumn(columnName);
+        } else if (auto lineDataTablePtr = dynamic_cast<LineDataTable*>(tablePtr.get())) {
+          columnPtr = lineDataTablePtr->getColumn(columnName);
         } else {
-          auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(tablePtr.get());
-
-          RUNTIME_EX_ASSERT(
-              polyDataTablePtr != nullptr,
+          THROW_RUNTIME_EX(
               RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
                                                    jsonObj,
                                                    "Unsupported data reference table type. Data reference is not a "
-                                                   "vertex or poly buffer-based data table."));
-
-          columnPtr = polyDataTablePtr->getColumn(columnName);
+                                                   "vertex, line or poly buffer-based data table."));
         }
 
         auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());

@@ -1,6 +1,7 @@
 #include "Utils.h"
 #include "QueryDataTable.h"
 #include "QueryPolyDataTable.h"
+#include "QueryLineDataTable.h"
 #include "../QueryRendererContext.h"
 #include "../Utils/RapidJSONUtils.h"
 
@@ -29,16 +30,30 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
   rapidjson::Value::ConstMemberIterator itr;
 
   if ((itr = obj.FindMember("format")) != obj.MemberEnd()) {
-    RUNTIME_EX_ASSERT(itr->value.IsString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          itr->value, "The format of a data table is declared as a wrong type. It must be a string."));
-
-    std::string format = itr->value.GetString();
-    if (format == "polys") {
-      baseType = QueryDataTableBaseType::POLY;
+    if (itr->value.IsString()) {
+      std::string format = itr->value.GetString();
+      if (format == "polys") {
+        baseType = QueryDataTableBaseType::POLY;
+      } else {
+        THROW_RUNTIME_EX(
+            RapidJSONUtils::getJsonParseErrorStr(itr->value, "Unsupported table format type \"" + format + "\""));
+      }
+    } else if (itr->value.IsObject()) {
+      auto formatObj = itr->value.GetObject();
+      if ((itr = formatObj.FindMember("type")) != formatObj.MemberEnd()) {
+        std::string type = itr->value.GetString();
+        if (type == "lines") {
+          baseType = QueryDataTableBaseType::LINE;
+        } else {
+          THROW_RUNTIME_EX(
+              RapidJSONUtils::getJsonParseErrorStr(itr->value, "Unsupported table format type \"" + type + "\""));
+        }
+      }
     } else {
-      THROW_RUNTIME_EX(
-          RapidJSONUtils::getJsonParseErrorStr(itr->value, "Unsupported table format type \"" + format + "\""));
+      RUNTIME_EX_ASSERT(itr->value.IsString(),
+                        RapidJSONUtils::getJsonParseErrorStr(itr->value,
+                                                             "The format of a data table is declared as a wrong type. "
+                                                             "It must be a string (polys) or an object (lines)."));
     }
   }
 
@@ -86,7 +101,8 @@ QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
           return QueryDataTableVBOShPtr(new SqlQueryDataTableJSON(ctx, tableName, obj, objPath));
         case QueryDataTableBaseType::POLY:
           return SqlQueryPolyDataTableShPtr(new SqlQueryPolyDataTableJSON(ctx, tableName, obj, objPath));
-
+        case QueryDataTableBaseType::LINE:
+          return SqlQueryLineDataTableShPtr(new SqlQueryLineDataTableJSON(ctx, tableName, obj, objPath));
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj,
                                                                 "Cannot create data table \"" + tableName + "\". " +
@@ -102,6 +118,10 @@ QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
 
         case QueryDataTableBaseType::POLY:
           return QueryPolyDataTableShPtr(new PolyDataTable(
+              ctx, tableName, obj, objPath, tableTypes.second, ctx->doHitTest(), DataTable::VboType::INTERLEAVED));
+
+        case QueryDataTableBaseType::LINE:
+          return QueryLineDataTableShPtr(new LineDataTable(
               ctx, tableName, obj, objPath, tableTypes.second, ctx->doHitTest(), DataTable::VboType::INTERLEAVED));
 
         default:

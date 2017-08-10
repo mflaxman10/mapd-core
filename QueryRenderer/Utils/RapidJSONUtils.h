@@ -102,6 +102,7 @@ class AnyDataType {
         case QueryDataType::STRING:
         case QueryDataType::BOOL:
         case QueryDataType::POLYGON_DOUBLE:
+        case QueryDataType::LINE_DOUBLE:
           break;
       }
     } catch (boost::bad_any_cast& err) {

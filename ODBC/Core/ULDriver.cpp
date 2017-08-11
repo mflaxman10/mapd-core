@@ -65,27 +65,27 @@ ILogger* ULDriver::GetDriverLog()
 // Private =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDriver::SetDriverPropertyValues()
+
 {
-    // Set the following
-    //      DSI_DRIVER_DRIVER_NAME
-    //          The name of the driver that is shown to the application.
-    //
-    // Ensure that the following is set for your driver:
-    //      DSI_DRIVER_STRING_DATA_ENCODING
-    //          The encoding of character data from the perspective of the data store. 
-    //          For this driver, the encoding is ENC_CP1252.
-    //      DSI_DRIVER_WIDE_STRING_DATA_ENCODING
-    //          The encoding of wide character data from the perspective of the data store.  
-    //          For this driver, the encoding is ENC_UTF16_LE.
+	// Set the following
+	//      DSI_DRIVER_DRIVER_NAME
+	//          The name of the driver that is shown to the application.
+	//
+	// Ensure that the following is set for your driver:
+	//      DSI_DRIVER_STRING_DATA_ENCODING
+	//          The encoding of character data from the perspective of the data store. 
+	//          For this driver, the encoding is ENC_CP1252.
+	//      DSI_DRIVER_WIDE_STRING_DATA_ENCODING
+	//          The encoding of wide character data from the perspective of the data store.  
+	//          For this driver, the encoding is ENC_UTF16_LE.
+	SetProperty(
+		DSI_DRIVER_DRIVER_NAME,
+		AttributeData::MakeNewWStringAttributeData("MapD"));
 
-    SetProperty(
-        DSI_DRIVER_DRIVER_NAME, 
-        AttributeData::MakeNewWStringAttributeData("MapD"));
-
-    // The default encoding used for string data and input/output parameter values.
-    SetProperty(
-        DSI_DRIVER_STRING_DATA_ENCODING,
-        AttributeData::MakeNewInt16AttributeData(ENC_CP1252));
+	// The default encoding used for string data and input/output parameter values.
+	SetProperty(
+		DSI_DRIVER_STRING_DATA_ENCODING,
+		AttributeData::MakeNewInt16AttributeData(ENC_CP1252));
 
 	SetProperty(
 		DSI_FILTER_METADATA_SOURCE,
@@ -95,14 +95,14 @@ void ULDriver::SetDriverPropertyValues()
 		DSI_FILTER_METADATA_SOURCE,
 		AttributeData::MakeNewUInt32AttributeData(DSI_AM_NONE));
 
-    // The default encoding used for wide string data and input/output parameter values.
+// The default encoding used for wide string data and input/output parameter values.
 #if (1 == PLATFORM_IS_LITTLE_ENDIAN)
-    SetProperty(
-        DSI_DRIVER_WIDE_STRING_DATA_ENCODING, 
-        AttributeData::MakeNewInt16AttributeData(ENC_UTF16_LE));
+	SetProperty(
+		DSI_DRIVER_WIDE_STRING_DATA_ENCODING,
+		AttributeData::MakeNewInt16AttributeData(ENC_UTF16_LE));
 #else
-    SetProperty(
-        DSI_DRIVER_WIDE_STRING_DATA_ENCODING, 
-        AttributeData::MakeNewInt16AttributeData(ENC_UTF16_BE));
+	SetProperty(
+		DSI_DRIVER_WIDE_STRING_DATA_ENCODING,
+		AttributeData::MakeNewInt16AttributeData(ENC_UTF16_BE));
 #endif
 }

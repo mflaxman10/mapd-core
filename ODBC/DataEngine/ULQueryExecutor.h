@@ -44,10 +44,10 @@ namespace UltraLight
         /// @param in_log               The logger to use for this object. (NOT OWN)
         /// @param in_isSelect          True if doing a SELECT query; false otherwise.
         /// @param in_isParameterized   True if a parameter exists in the query; false otherwise.
-        ULQueryExecutor(
-            Simba::Support::ILogger* in_log, 
-            bool in_isSelect,
-            bool in_isParameterized, boost::shared_ptr<MapDClient>client, const TSessionId sessionId,
+		ULQueryExecutor(
+			Simba::Support::ILogger* in_log,
+			bool in_isSelect,
+			bool in_isParameterized, boost::shared_ptr<MapDClient>client, const TSessionId sessionId,
 			std::string query, simba_int32 maxRows);
 
         /// @brief Destructor.

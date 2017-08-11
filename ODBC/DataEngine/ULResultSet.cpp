@@ -109,32 +109,36 @@ bool ULResultSet::RetrieveData(
 	switch (m_colItr[in_column].col_type.type)
     {
 	case TDatumType::BOOL:
-    	*reinterpret_cast<simba_uint8*>(in_data->GetBuffer()) = (simba_uint8)datumVal.int_val;
+    	*reinterpret_cast<simba_uint8*>(in_data->GetBuffer()) = static_cast<const simba_int8>(datumVal.int_val);
 		return false;
 	case TDatumType::SMALLINT:
-		*reinterpret_cast<simba_int16*>(in_data->GetBuffer()) = (simba_int16)datumVal.int_val;
+		*reinterpret_cast<simba_int16*>(in_data->GetBuffer()) = static_cast<const simba_int16>(datumVal.int_val);
 		return false;
 	case TDatumType::INT:
-		*reinterpret_cast<simba_int32*>(in_data->GetBuffer()) = (simba_int32)datumVal.int_val;
+		*reinterpret_cast<simba_int32*>(in_data->GetBuffer()) = static_cast<const simba_int32>(datumVal.int_val);
 		return false;
 	case TDatumType::BIGINT:
-		*reinterpret_cast<simba_int64*>(in_data->GetBuffer()) = (simba_int64)datumVal.int_val;
+		*reinterpret_cast<simba_int64*>(in_data->GetBuffer()) = static_cast<const simba_int64>(datumVal.int_val);
 		return false;
 	case TDatumType::FLOAT:
 	case TDatumType::DOUBLE:
 	case TDatumType::DECIMAL:
-		*reinterpret_cast<simba_double64*>(in_data->GetBuffer()) = datumVal.real_val;
-		return false;
+         *reinterpret_cast<simba_double64*>(in_data->GetBuffer()) = static_cast<const simba_double64>(datumVal.real_val);
+          return false;
 
 	case TDatumType::STR:
+	{
 		// This utility function will automatically handle chunking data back if the amount of
 		// data in the column exceeds the amount of data requested, which will result in 
 		// multiple calls to retrieve the data with increasing offsets.
-		return DSITypeUtilities::OutputWVarCharStringData(
-			datumVal.str_val.c_str(),
+		simba_wstring wstr = wstr.CreateFromUTF8(simba_string(datumVal.str_val));
+		 
+ 	    return DSITypeUtilities::OutputWVarCharStringData(
+			wstr,
 			in_data,
 			in_offset,
 			in_maxSize);
+	}
 	case TDatumType::TIME:
 	{
 		SQL_TIME_STRUCT sts;
@@ -280,9 +284,9 @@ void ULResultSet::InitializeColumns()
 			labelName = L"DOUBLE";
 			break;
 		case TDatumType::STR:
-			colMetadata->m_charOrBinarySize = 32600;
-			dataType = SQL_VARCHAR;
-			labelName = L"VARCHAR";
+			colMetadata->m_charOrBinarySize = MAX_VARCHAR_LEN;
+			dataType = SQL_WVARCHAR;
+			labelName = L"WVARCHAR";
 			break;
 		case TDatumType::TIME:
 			dataType = SQL_TYPE_TIME;

@@ -4,16 +4,15 @@
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <RemoteDebuggerCommandArguments>
     </RemoteDebuggerCommandArguments>
-    <LocalDebuggerCommand>c:\tests\sandbox\test1b.exe</LocalDebuggerCommand>
-    <LocalDebuggerCommandArguments>mapd32</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommand>C:\tests\basic\test4a.exe</LocalDebuggerCommand>
+    <LocalDebuggerCommandArguments>ralph</LocalDebuggerCommandArguments>
     <LocalDebuggerAttach>false</LocalDebuggerAttach>
-    <LocalDebuggerWorkingDirectory>
-    </LocalDebuggerWorkingDirectory>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|Win32'">
-    <LocalDebuggerCommand>c:\tests\sandbox\test2.exe</LocalDebuggerCommand>
+    <LocalDebuggerCommand>"C:\windows\system32\odbcad32.exe</LocalDebuggerCommand>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
-    <LocalDebuggerCommandArguments>mapd32 test2</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>
+    </LocalDebuggerCommandArguments>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|x64'">
     <LocalDebuggerCommand>c:\tests\basic\test8.exe</LocalDebuggerCommand>
@@ -30,9 +29,8 @@
     <RESOURCE_FILE>Resources\UltraLight.rc</RESOURCE_FILE>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release|x64'">
-    <LocalDebuggerCommand>C:\tests\basic\test1.exe</LocalDebuggerCommand>
-    <LocalDebuggerCommandArguments>
-    </LocalDebuggerCommandArguments>
+    <LocalDebuggerCommand>C:\tests\tableau\test1.exe</LocalDebuggerCommand>
+    <LocalDebuggerCommandArguments>ralph</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
 </Project>

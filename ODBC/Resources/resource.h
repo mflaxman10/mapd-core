@@ -62,9 +62,7 @@
 #define IDC_STATIC_LOGPATH              1016
 #define IDC_STATIC_LOGNAMESPACE         1017
 #define IDC_EDIT_TESTRESULT             1018
-#define IDC_STATIC_LNG                  1020
 #define IDC_STATIC_HOST                 1020
-#define IDC_STATIC_LNG2                 1021
 #define IDC_STATIC_DATABASE             1021
 #define IDC_EDIT_LNG                    1022
 #define IDC_EDIT_HOST                   1022
@@ -73,14 +71,14 @@
 #define IDC_EDIT_PWD                    1025
 #define IDC_EDIT_DATABASE               1026
 #define IDC_STATIC_PWD                  1027
-#define IDC_STATIC_ROTATION             1028
 #define IDC_EDIT_MAX_ROWS               1028
 #define IDC_EDIT_LOGNUM                 1029
-#define IDC_STATIC_DATABASE2            1029
-#define IDC_STATIC_MAX_ROWS             1029
-#define IDC_EDIT_LOGSIZE                1030
-#define IDC_STATIC_LOGNUM               1031
-#define IDC_STATIC_LOGSIZE              1032
+#define IDC_STATIC_MAX_ROWS             1030
+#define IDC_EDIT_LOGSIZE                1031
+#define IDC_STATIC_LOGNUM               1032
+#define IDC_STATIC_LOGSIZE              1033
+#define IDC_STATIC_ROTATION             1034 
+#define IDC_STATIC                      -1
 
 // Next default values for new objects
 // 
@@ -88,7 +86,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        145
 #define _APS_NEXT_COMMAND_VALUE         40001
-#define _APS_NEXT_CONTROL_VALUE         1033
+#define _APS_NEXT_CONTROL_VALUE         1035
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

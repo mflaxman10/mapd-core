@@ -6,6 +6,7 @@
 ///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
 // =================================================================================================
 
+
 #include <boost/regex.hpp>
 #include "ULConnection.h"
 #include "gen-cpp/MapD.h"
@@ -15,10 +16,12 @@
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 
+#undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
+#include <boost/algorithm/string.hpp>
+
 using namespace ::apache::thrift;
 using namespace ::apache::thrift::protocol;
 using namespace ::apache::thrift::transport;
-
 
 #include "IDriver.h"
 #include "IEnvironment.h"
@@ -26,6 +29,7 @@ using namespace ::apache::thrift::transport;
 #include "ULStatement.h"
 #include <sstream>
 #include <vector>
+#include <string>
 
 #if !defined(SERVERTARGET) && (defined(WIN32) || defined(_WIN64))
     #include "ULConnectionDialog.h"
@@ -95,7 +99,8 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 	else
 		hostp = hostV->GetStringValue();
 
-	std::vector<std::string>hostPortPair = split(hostp, ":");
+	std::vector<std::string> hostPortPair;
+	boost::algorithm::split(hostPortPair, hostp, boost::algorithm::is_any_of(":"));
 	std::string host;
 	std::string portStr;
 	if (gotPort)
@@ -132,7 +137,6 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 	m_maxRows = atoi(maxRows.c_str());
 	if (!m_maxRows || m_maxRows < 0)
 		m_maxRows = -1;
-
 	m_uid = uid;
 	m_pwd = pwd;
 	m_server = host;
@@ -155,6 +159,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 
 		m_client->connect(m_SessionId, m_uid, pwd, database);
 		m_client->get_version(version);
+
 	}
 	catch (TMapDException& e)
 	{
@@ -171,37 +176,49 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 	SetProperty(DSI_CONN_DATA_SOURCE_READ_ONLY, AttributeData::MakeNewWStringAttributeData("N"));
 	SetProperty(DSI_CONN_SERVER_NAME, AttributeData::MakeNewWStringAttributeData(m_server));
 	SetProperty(DSI_CONN_USER_NAME, AttributeData::MakeNewWStringAttributeData(m_uid));
+	//
+	//  From this point, m_uid get used as a schema for catalog functions, but schemas are not 
+	//  supported in MapD, only catalogs (databases), tables and columns.  Set m_uid to an 
+	//  emptry string so it doesn't get misused.
+	//
+	m_uid = "";
 	SetProperty(DSI_CONN_CURRENT_CATALOG, AttributeData::MakeNewWStringAttributeData(m_database));
 	SetProperty(DSI_CONN_SPECIAL_CHARACTERS, AttributeData::MakeNewWStringAttributeData("$"));
 	SetProperty(DSI_CONN_CATALOG_TERM, AttributeData::MakeNewWStringAttributeData("database"));
-	SetProperty(DSI_CONN_SCHEMA_TERM, AttributeData::MakeNewWStringAttributeData("owner"));
+	SetProperty(DSI_CONN_SCHEMA_TERM, AttributeData::MakeNewWStringAttributeData(""));
 	SetProperty(DSI_CONN_PROCEDURE_TERM, AttributeData::MakeNewWStringAttributeData(""));
 	SetProperty(DSI_CONN_SEARCH_PATTERN_ESCAPE, AttributeData::MakeNewWStringAttributeData(""));
 	SetProperty(DSI_CONN_MULTIPLE_ACTIVE_TXN, AttributeData::MakeNewWStringAttributeData("N"));
 	SetProperty(DSI_CONN_DESCRIBE_PARAMETER, AttributeData::MakeNewWStringAttributeData("N"));
-	SetProperty(DSI_CONN_IDENTIFIER_QUOTE_CHAR, AttributeData::MakeNewWStringAttributeData(""));
+//	SetProperty(DSI_CONN_IDENTIFIER_QUOTE_CHAR, AttributeData::MakeNewWStringAttributeData(""));
 	SetProperty(DSI_CONN_DBMS_NAME, AttributeData::MakeNewWStringAttributeData("MapD Core"));
 #ifdef _WIN64
 	SetProperty(DSI_CONN_DRIVER_NAME, AttributeData::MakeNewWStringAttributeData("MapDDriver"));
 #else
 	SetProperty(DSI_CONN_DRIVER_NAME, AttributeData::MakeNewWStringAttributeData("MapDDriver32"));
 #endif
-	SetProperty(DSI_CONN_CONVERT_FUNCTIONS, AttributeData::MakeNewUInt32AttributeData(DSI_FN_CVT_CONVERT));
+	SetProperty(DSI_CONN_CONVERT_FUNCTIONS, AttributeData::MakeNewUInt32AttributeData(DSI_FN_CVT_CAST));
+	SetProperty(DSI_CONN_SUPPORTED_SQL_TIME_CONVERSIONS, AttributeData::MakeNewUInt32AttributeData(DSI_CVT_TIME));
+	SetProperty(DSI_CONN_SUPPORTED_SQL_TIMESTAMP_CONVERSIONS, AttributeData::MakeNewUInt32AttributeData(DSI_CVT_DATE 
+		| DSI_CVT_TIMESTAMP));
+	SetProperty(DSI_CONN_SUPPORTED_SQL_DATE_CONVERSIONS, AttributeData::MakeNewUInt32AttributeData(DSI_CVT_DATE
+		| DSI_CVT_TIMESTAMP));
 	SetProperty(DSI_CONN_CATALOG_LOCATION, AttributeData::MakeNewUInt16AttributeData(DSI_CL_START));
-	
 	SetProperty(DSI_CONN_CURSOR_COMMIT_BEHAVIOR, AttributeData::MakeNewUInt16AttributeData(0));
 	SetProperty(DSI_CONN_CURSOR_ROLLBACK_BEHAVIOR, AttributeData::MakeNewUInt16AttributeData(0));
 	SetProperty(DSI_CONN_CORRELATION_NAME, AttributeData::MakeNewUInt16AttributeData(0));
 
-//	SetProperty(DSI_CONN_SCHEMA_USAGE, AttributeData::MakeNewUInt32AttributeData(DSI_SU_PROCEDURE_INVOCATION));
-//	SetProperty(DSI_CONN_CATALOG_USAGE, AttributeData::MakeNewUInt32AttributeData(DSI_CU_PROCEDURE_INVOCATION));
-	SetProperty(DSI_CONN_CATALOG_USAGE, AttributeData::MakeNewUInt32AttributeData(0));
+	SetProperty(DSI_CONN_CREATE_TABLE, AttributeData::MakeNewUInt32AttributeData(DSI_CT_CREATE_TABLE));
+	SetProperty(DSI_CONN_CREATE_VIEW, AttributeData::MakeNewUInt32AttributeData(DSI_CV_CREATE_VIEW));
+  	SetProperty(DSI_CONN_SCHEMA_USAGE, AttributeData::MakeNewUInt32AttributeData(DSI_SU_PROCEDURE_INVOCATION));
+ 	SetProperty(DSI_CONN_CATALOG_USAGE, AttributeData::MakeNewUInt32AttributeData(DSI_CU_PROCEDURE_INVOCATION));
+//	SetProperty(DSI_CONN_CATALOG_USAGE, AttributeData::MakeNewUInt32AttributeData(0));
 	SetProperty(DSI_CONN_TIMEDATE_FUNCTIONS, AttributeData::MakeNewUInt32AttributeData(DSI_FN_TD_NOW | DSI_FN_TD_CURDATE |
 		DSI_FN_TD_CURTIME | DSI_FN_TD_CURRENT_DATE | DSI_FN_TD_CURRENT_TIMESTAMP | DSI_FN_TD_DAYNAME | DSI_FN_TD_QUARTER |
 		DSI_FN_TD_DAYOFMONTH | DSI_FN_TD_DAYOFWEEK | DSI_FN_TD_DAYOFYEAR | DSI_FN_TD_MONTH |
 		DSI_FN_TD_WEEK | DSI_FN_TD_YEAR | DSI_FN_TD_HOUR | DSI_FN_TD_MINUTE | DSI_FN_TD_SECOND));
-	SetProperty(DSI_CONN_TIMEDATE_ADD_INTERVALS, AttributeData::MakeNewUInt32AttributeData(0));
-	SetProperty(DSI_CONN_TIMEDATE_DIFF_INTERVALS, AttributeData::MakeNewUInt32AttributeData(0));
+//  SetProperty(DSI_CONN_TIMEDATE_ADD_INTERVALS, AttributeData::MakeNewUInt32AttributeData(0));
+//	SetProperty(DSI_CONN_TIMEDATE_DIFF_INTERVALS, AttributeData::MakeNewUInt32AttributeData(0));
 
 	SetProperty(DSI_CONN_DYNAMIC_CURSOR_ATTRIBUTES1, AttributeData::MakeNewUInt32AttributeData(0));
 	SetProperty(DSI_CONN_KEYSET_CURSOR_ATTRIBUTES1, AttributeData::MakeNewUInt32AttributeData(0));
@@ -242,6 +259,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 //	SetProperty(DSI_CONN_NUMERIC_FUNCTIONS, AttributeData::MakeNewUInt16AttributeData(0));  // Default should be OK
 	SetProperty(DSI_CONN_ODBC_SQL_CONFORMANCE, AttributeData::MakeNewInt16AttributeData(SQL_OSC_CORE));
 	SetProperty(DSI_CONN_OUTER_JOINS, AttributeData::MakeNewWStringAttributeData("Y"));
+	SetProperty(DSI_CONN_SQL92_RELATIONAL_JOIN_OPERATORS, AttributeData::MakeNewUInt32AttributeData(DSI_SRJO_CROSS_JOIN));
 	SetProperty(DSI_CONN_STRING_FUNCTIONS, AttributeData::MakeNewUInt32AttributeData(DSI_FN_STR_LENGTH |
 		DSI_FN_STR_OCTET_LENGTH));
 	SetProperty(DSI_CONN_SYSTEM_FUNCTIONS, AttributeData::MakeNewUInt32AttributeData(0));
@@ -249,6 +267,8 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
  //   SetProperty(DSI_CONN_DEFAULT_TXN_ISOLATION, AttributeData::MakeNewUInt16AttributeData(0));
  
 	SetProperty(DSI_CONN_MAX_CATALOG_NAME_LEN, AttributeData::MakeNewUInt16AttributeData(128));
+	//  TEST CODE for performance (next line only)
+	SetProperty(DSI_CONN_EXPRESSIONS_IN_ORDERBY, AttributeData::MakeNewWStringAttributeData("N"));
 	SetProperty(DSI_CONN_MAX_SCHEMA_NAME_LEN, AttributeData::MakeNewUInt16AttributeData(128));
 	SetProperty(DSI_CONN_MAX_IDENTIFIER_LEN, AttributeData::MakeNewUInt16AttributeData(128));
     SetProperty(DSI_CONN_MAX_TABLE_NAME_LEN, AttributeData::MakeNewUInt16AttributeData(128));
@@ -312,26 +332,9 @@ void ULConnection::Disconnect()
 	{
 		ULTHROW1(DIAG_CONN_FAILURE_IN_TRANSACTION, L"MDThriftException", te.what());
 	}
-	
     m_isConnected = false;
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
-std::vector<std::string> ULConnection::split(std::string s, char *delim)
-{
-        std::vector<std::string> strVector;
-        strVector.clear();
-        char *pch = strtok((char *)s.c_str(), delim);
-        if (pch)
-                strVector.push_back(std::string(pch));
-        while (pch)
-        {
-                pch = strtok(NULL, delim);
-                if (pch)
-                        strVector.push_back(std::string(pch));
-        }
-        return strVector;
-}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ILogger* ULConnection::GetLog()
 {

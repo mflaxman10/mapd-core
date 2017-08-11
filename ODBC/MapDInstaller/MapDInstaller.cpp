@@ -17,7 +17,6 @@
 #define MESSAGE_DIRECTORY "C:\\MapD\\ODBC\\ErrorMessages\\en-US\\"
 #define ERR_MESSAGE_DIR "C:\\MapD\\ODBC\\ErrorMessages\\"
 #define DRIVER_NAME "MapDDriver"
-#define DRIVER_NAME32 "MapDDriver32"
 
 void DisplayError(HWND handle, DWORD err, char *auxMsg)
 {
@@ -197,11 +196,18 @@ void InstallDriver(HWND hwndDlg, char *path)
 		}
 	}
 
-	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver32", 0, NULL,
+        errCode = RegCloseKey(regHandle);
+	if (errCode != ERROR_SUCCESS)
+	{
+	    DisplayError(hwndDlg, errCode, "Close key");
+	    return;
+	}
+
+	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver", 0, NULL,
 		REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &regHandle, NULL);
 	if (errCode != ERROR_SUCCESS)
 	{
-		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver32");
+		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver");
 		return;
 	}
 
@@ -214,7 +220,7 @@ void InstallDriver(HWND hwndDlg, char *path)
 		errCode = RegSetValueEx(regHandle, driver32_value[i].key, 0, REG_SZ, 
 			(const BYTE *)destPath,
 			(DWORD)strlen(destPath) + 1);
-        if (errCode != ERROR_SUCCESS)
+                if (errCode != ERROR_SUCCESS)
 		{
 			DisplayError(hwndDlg, errCode, outPath);
 			return;
@@ -233,6 +239,13 @@ void InstallDriver(HWND hwndDlg, char *path)
 		}
 	}
 
+        errCode = RegCloseKey(regHandle);
+	if (errCode != ERROR_SUCCESS)
+	{
+	    DisplayError(hwndDlg, errCode, "Close key");
+	    return;
+	}
+
 	errCode = RegOpenKeyEx(HKEY_LOCAL_MACHINE, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers", 0, KEY_WRITE,
 		&regHandle);
 	if (errCode != ERROR_SUCCESS)
@@ -241,12 +254,44 @@ void InstallDriver(HWND hwndDlg, char *path)
 		return;
 	}
 
-	errCode = RegSetValueEx(regHandle, DRIVER_NAME32, 0, REG_SZ, (const BYTE *)"Installed",
+	errCode = RegSetValueEx(regHandle, DRIVER_NAME, 0, REG_SZ, (const BYTE *)"Installed",
 		(DWORD)strlen("Installed") + 1);
 	if (errCode != ERROR_SUCCESS)
 	{
-		DisplayError(hwndDlg, errCode, DRIVER_NAME32);
+		DisplayError(hwndDlg, errCode, DRIVER_NAME);
 		return;
+	}
+
+        errCode = RegCloseKey(regHandle);
+	if (errCode != ERROR_SUCCESS)
+	{
+	    DisplayError(hwndDlg, errCode, "Close key");
+	    return;
+	}
+
+	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "Software\\Wow6432Node\\MapD\\ODBC\\Driver", 0, NULL, 
+		REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &regHandle, NULL);
+	if (errCode != ERROR_SUCCESS)
+	{
+		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers");
+		return;
+	}
+	for (i = 0; i < 6; i++)
+	{
+		errCode = RegSetValueEx(regHandle, driver_msg_value[i].key, 0, REG_SZ, (const BYTE *)driver_msg_value[i].value, 
+			(DWORD)strlen(driver_msg_value[i].value)+1);
+		if (errCode != ERROR_SUCCESS)
+		{
+			DisplayError(hwndDlg, errCode, driver_msg_value[i].key );
+			return;
+		}
+	}
+
+        errCode = RegCloseKey(regHandle);
+	if (errCode != ERROR_SUCCESS)
+	{
+	    DisplayError(hwndDlg, errCode, "Close key");
+	    return;
 	}
 
 	// The sbi DLL's require Visual C runtime libraries.  If the target machine does not have

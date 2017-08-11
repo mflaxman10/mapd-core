@@ -332,7 +332,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table, boost::shared_pt
 			case TDatumType::STR:
 			{
 				info.m_dataType = SQL_VARCHAR;
-				info.m_bufferLength = info.m_columnSize = 32600;
+				info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
 				info.m_decimalDigits = 0;
 				break;
 			}

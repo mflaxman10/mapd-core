@@ -6,6 +6,7 @@
 ///  Copyright (C) 2014 Simba Technologies Incorporated.
 //==================================================================================================
 
+
 #include "ULMainDialog.h"
 
 #include "NumberConverter.h"
@@ -16,6 +17,12 @@
 #include "ULLoggingDialog.h"
 #include "ULResourceHelper.h"
 #include "ULSetupException.h"
+
+#include <iostream>
+#include <vector>
+#undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
+#include <boost/algorithm/string.hpp>
+
 
 using namespace Simba::UltraLight;
 using namespace std; 
@@ -445,7 +452,9 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword)
     config->SetDescription(GetEditText(in_dialogHandle, IDC_EDIT_DESC));
  //   config->SetLanguage(GetEditText(in_dialogHandle, IDC_EDIT_LNG));
     config->SetUser(GetEditText(in_dialogHandle, IDC_EDIT_USER));
-	std::vector<std::string> hostp = ULConnection::split(GetEditText(in_dialogHandle, IDC_EDIT_HOST).GetAsPlatformString(), ":");
+	std::vector<std::string> hostp;
+	std::string hostStr = GetEditText(in_dialogHandle, IDC_EDIT_HOST).GetAsPlatformString();
+	boost::algorithm::split(hostp, hostStr, boost::algorithm::is_any_of(":"));
 	if (hostp.size() == 2)
 		config->SetPort(simba_wstring(hostp[1]));
 	else
@@ -453,6 +462,7 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword)
 	config->SetServer(simba_wstring(hostp[0])); 
 	config->SetDatabase(GetEditText(in_dialogHandle, IDC_EDIT_DATABASE));
 	config->SetMaxRows(GetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS));
+	
     if (in_savePassword)
     {
         // Ensure the password is passed back to the connection.

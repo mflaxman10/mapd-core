@@ -84,7 +84,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
     <TargetName>setup</TargetName>
-    <OutDir>c:\mapd\odbc\installer</OutDir>
+    <OutDir>c:\mapd\odbc\installer\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -154,7 +154,8 @@ C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\o
     </Link>
     <PostBuildEvent>
       <Command>xcopy /y readme.md c:\mapd\odbc\installer\readme.txt
-C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\odbc\installer\*.xml c:\mapd\odbc\installer\*.dll c:\mapd\odbc\installer\*.exe c:\mapd\odbc\installer\*.txt -mem=AES256</Command>
+xcopy /y c:\mapd\odbc\bin\*.dll c:\mapd\odbc\installer
+xcopy /y c:\MapD\ODBC\ErrorMessages\en-us\*.xml c:\mapd\odbc\installer</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>

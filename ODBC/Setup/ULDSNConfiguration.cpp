@@ -545,7 +545,6 @@ void ULDSNConfiguration::SetMaxRows(const simba_wstring& in_maxRows)
 	m_configuration[UL_MAX_ROWS_KEY] = in_maxRows;
 }
 
-
 // Private =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::LoadLoggingProperties()

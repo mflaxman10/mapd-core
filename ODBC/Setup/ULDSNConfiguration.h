@@ -109,25 +109,25 @@ namespace UltraLight
         /// @return The user value.
         const simba_wstring& GetUser() const;
 
-		/// @brief Gets the Server of the DSN entry.
-		///
-		/// @return The Server(host) value.
-		const simba_wstring& GetServer() const;
+        /// @brief Gets the Server of the DSN entry.
+        ///
+        /// @return The Server(host) value.
+        const simba_wstring& GetServer() const;
 
-		/// @brief Gets the Port of the DSN entry.
-		///
-		/// @return The Port value.
-		const simba_wstring& GetPort() const;
+        /// @brief Gets the Port of the DSN entry.
+        ///		
+        /// @return The Port value.
+        const simba_wstring& GetPort() const;
 
-		/// @brief Gets the database of the DSN entry.
-		///
-		/// @return The database value.
-		const simba_wstring& GetDatabase() const;
+        /// @brief Gets the database of the DSN entry.
+        ///
+        /// @return The database value.
+        const simba_wstring& GetDatabase() const;
 
-		/// @brief Gets the MaxRows of the DSN entry.
-		///
-		/// @return The MaxRows value.
-		const simba_wstring& GetMaxRows() const;
+        /// @brief Gets the MaxRows of the DSN entry.
+        ///
+        /// @return The MaxRows value.
+        const simba_wstring& GetMaxRows() const;
 
         /// @brief Loads the DSN entry specified by the arguments from the registry
         ///
@@ -215,9 +215,9 @@ namespace UltraLight
 		/// @param in_database                  New database value.
 		void SetDatabase(const simba_wstring& in_database);
 
-		// @brief Sets the port of the DSN entry.
+		// @brief Sets the max rows of the DSN entry.
 		///
-		/// @param in_database                  New database value
+		/// @param in_database                  New max rows value
 		void SetMaxRows(const simba_wstring& in_maxRows);
 
     // Private =====================================================================================

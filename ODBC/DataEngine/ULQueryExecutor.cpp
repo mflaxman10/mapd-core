@@ -9,7 +9,7 @@
 #include <boost/regex.hpp>
 #include "gen-cpp/MapD.h"
 
-
+#include "ULConnection.h"
 #include "ULQueryExecutor.h"
 #include "BadDefaultParamException.h"
 #include "DSIResults.h"
@@ -47,7 +47,7 @@ ULQueryExecutor::ULQueryExecutor(
     ILogger* in_log, 
     bool in_isSelect,
     bool in_isParameterized, boost::shared_ptr<MapDClient>client, const TSessionId sessionId, std::string query,
-	    simba_int32 maxRows) :
+	    simba_int32 maxRows ) :
         m_log(in_log),
         m_isParameterized(in_isParameterized),
         m_results(new DSIResults())
@@ -71,8 +71,8 @@ ULQueryExecutor::ULQueryExecutor(
 		", *SQL_FLOAT", " AS FLOAT",
 		", *SQL_REAL", " AS REAL",
 		", *SQL_DOUBLE", " AS DOUBLE",
-		", *SQL_CHAR", " AS VARCHAR(32600)",
-		", *SQL_VARCHAR", " AS VARCHAR(32600)",
+		", *SQL_CHAR", " AS VARCHAR(32767)",
+		", *SQL_VARCHAR", " AS VARCHAR(32767)",
 		", *SQL_TIMESTAMP", " AS TIMESTAMP",
 		", *SQL_DATE", " AS DATE",
 		", *SQL_TIME", " AS TIME"
@@ -98,7 +98,7 @@ ULQueryExecutor::ULQueryExecutor(
 		"fn +WEEK *\\(*", "extract (week from "
 	};
 	size_t ec_size = sizeof(ec) / sizeof(ec[0]);
-
+	 
 	boost::regex semiColonEx("(;$)");
 	boost::regex dateEx("(\\{ *d *'\\d{4}-\\d{2}-\\d{2}' *\\})");
 	boost::regex timeEx("(\\{ *t *'\\d{2}:\\d{2}:\\d{2}' *\\})");
@@ -115,16 +115,16 @@ ULQueryExecutor::ULQueryExecutor(
 	boost::regex doubleQuoteEx("(\")");
 	boost::regex endLineEx("($)");
 	boost::regex defaultEx("(\\{ *fn +)");
-	
-	ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "ULQueryExecutor");
+	boost::regex partEx("([a-zA-Z0-9+-_]{1,} *\\.)");
+	boost::regex mapdEx("(mapd\\.mapd)");
 
-	ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", ("query: " + query).c_str());
+	ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "ULQueryExecutor");
 
 	query = trim(query);
 
 	//  Add missing semicolons at the end of the query.
-	if (!regex_search(query, semiColonEx))
-		query = query + ";";
+	//if (!regex_search(query, semiColonEx))
+	//	query = query + ";";
 
 	// Remove any double quotes from the query.
 	query = regex_replace(query, doubleQuoteEx, "");
@@ -154,12 +154,12 @@ ULQueryExecutor::ULQueryExecutor(
 	// Take out the "{ fn " and hope for the best.  This all you need to
 	// do for many function scalars.
 	query = boost::regex_replace(query, defaultEx, "");
-
+	
 	//  Finally, remove all curly brackets from the query.
 	query = regex_replace(query, bracketEx, "");
 
 	DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", ("converted query: " + query).c_str());
-	
+
 	TQueryResult result;
 	std::string nonce;
 

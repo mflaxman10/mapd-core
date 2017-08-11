@@ -40,6 +40,9 @@ namespace UltraLight
     // The driver vendor name.
     #define DRIVER_VENDOR "MapD"
 
+    // Maximum length of a TEXT column.
+    #define MAX_VARCHAR_LEN 0x7fff
+
     /// The connection key to use when looking up the DSN in the connection string.
     static const simba_wstring UL_DSN_KEY(L"DSN");
 

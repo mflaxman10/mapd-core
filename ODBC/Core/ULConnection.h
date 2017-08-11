@@ -159,8 +159,6 @@ namespace UltraLight
 		// Maximum fetched rows.
 		simba_int32 m_maxRows;
 
-		static std::vector<std::string> split(std::string s, char *delim);
-
     // Private =====================================================================================
     private:
         /// @brief Called by Reset() to reset subclass-specific state.

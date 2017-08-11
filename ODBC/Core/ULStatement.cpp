@@ -44,6 +44,5 @@ ULStatement::~ULStatement()
 IDataEngine* ULStatement::CreateDataEngine()
 {
     ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULStatement", "CreateDataEngine");
-	// ULConnection *conn = (ULConnection *)ULStatement::GetParentConnection();
     return new ULDataEngine(this);
 }

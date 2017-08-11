@@ -478,7 +478,7 @@ void ULTypeInfoMetadataSource::InitializeData(bool in_isODBCV3)
 
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_VARCHAR;
-    typeInfo.m_columnSize = 32600;
+    typeInfo.m_columnSize = MAX_VARCHAR_LEN;
     typeInfo.m_literalPrefix = L"\'";
     typeInfo.m_literalSuffix = L"\'";
     typeInfo.m_createParams = L"max length";

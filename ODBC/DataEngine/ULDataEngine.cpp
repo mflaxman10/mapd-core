@@ -80,7 +80,7 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
     //  the number of rows that are returned from the metadata source.
 
     // Columns, Tables, CatalogOnly, SchemaOnly, TableTypeOnly, TypeInfo.
-	ULConnection *conn = (ULConnection *)m_statement->GetParentConnection();
+	ULConnection *conn = static_cast<ULConnection *>(m_statement->GetParentConnection());
     switch (in_metadataTableID)
     {
         case DSI_TABLES_METADATA:
@@ -92,11 +92,14 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
         {
             return new ULCatalogOnlyMetadataSource(in_restrictions, conn->m_database);
         }
-
+        /*
+		**  MapD does not support schemas, so return an empty data set if only schemas are requested.
+	    **
         case DSI_SCHEMAONLY_METADATA:
         {
 			return new ULSchemaOnlyMetadataSource(in_restrictions, conn->m_uid);
         }
+		*/
         case DSI_TABLETYPEONLY_METADATA:
 		{
 			return new DSITableTypeOnlyMetadataSource(in_restrictions);
@@ -158,8 +161,8 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery)
     bool isSelect = (SIMBA_NPOS != sqlQuery.Find("select"));
     bool isParameterized = (SIMBA_NPOS != sqlQuery.Find("?"));
 
-	ULConnection *conn = (ULConnection *)m_statement->GetParentConnection();
+	ULConnection *conn = static_cast<ULConnection *>(m_statement->GetParentConnection());
 
-return new ULQueryExecutor(GetLog(), isSelect, isParameterized, conn->m_client, conn->m_SessionId, 
-	in_sqlQuery.GetAsPlatformString(), conn->m_maxRows);
+	return new ULQueryExecutor(GetLog(), isSelect, isParameterized, conn->m_client, conn->m_SessionId,
+		in_sqlQuery.GetAsPlatformString(), conn->m_maxRows);
 }

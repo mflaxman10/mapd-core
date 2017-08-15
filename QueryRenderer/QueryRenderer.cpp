@@ -1114,7 +1114,7 @@ RawRenderData QueryRenderer::renderRawData() {
               if (passUsedGpus.size()) {
                 auto renderer = compositorPtr->getGLRenderer();
                 renderer->makeActiveOnCurrentThread();
-                auto& fboToUse = compositorPtr->getFramebuffer();
+                auto fboToUse = compositorPtr->getFramebuffer();
                 fboToUse->bindToRenderer(renderer);
 
                 std::shared_ptr<uint32_t> rowIdA, rowIdB;

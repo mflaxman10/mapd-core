@@ -84,7 +84,7 @@ bool QueryRenderCompositor::doDepthTest() {
   return _implPtr->getGLRenderer();
 }
 
-QueryFramebufferShPtr& QueryRenderCompositor::getFramebuffer() {
+QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() {
   CHECK(_implPtr);
   return _implPtr->getFramebuffer();
 }
@@ -94,10 +94,10 @@ void QueryRenderCompositor::resize(size_t width, size_t height) {
   _implPtr->resize(width, height);
 }
 
-QueryFramebufferShPtr& QueryRenderCompositor::render(QueryRenderer* queryRenderer,
-                                                     const std::set<GpuId>& usedGpus,
-                                                     PerPassGpuCBFunc perPassGpuOverrideCB,
-                                                     PassCompleteCBFunc passCompleteOverrideCB) {
+QueryFramebufferShPtr QueryRenderCompositor::render(QueryRenderer* queryRenderer,
+                                                    const std::set<GpuId>& usedGpus,
+                                                    PerPassGpuCBFunc perPassGpuOverrideCB,
+                                                    PassCompleteCBFunc passCompleteOverrideCB) {
   CHECK(_implPtr);
   _implPtr->render(queryRenderer, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
   return _implPtr->getFramebuffer();

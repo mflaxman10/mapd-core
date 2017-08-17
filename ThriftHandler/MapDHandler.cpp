@@ -220,8 +220,8 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
   if (enable_rendering_ && !cpu_mode_only_) {
     try {
       // leaves will have 4-samples per pixel. The aggregator will get 1.
-      render_manager_.reset(
-          new ::QueryRenderer::QueryRenderManager(data_mgr_->cudaMgr_, num_gpus, start_gpu, render_mem_bytes, 500, 1));
+      render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
+          data_mgr_->cudaMgr_, num_gpus, start_gpu, render_mem_bytes, 500, (leaf_aggregator_.leafCount() > 0 ? 1 : 4)));
     } catch (const std::exception& e) {
       enable_rendering_ = false;
       LOG(ERROR) << "Backend rendering disabled: " << e.what();

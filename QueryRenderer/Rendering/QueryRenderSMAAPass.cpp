@@ -345,6 +345,12 @@ void QueryRenderSMAAPass::runPass(size_t width,
   const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearColor = renderer->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);
   const auto currBlendColor = renderer->getAttrv<float, 4>(GL_BLEND_COLOR);
+  const auto currBlendEqRGB = renderer->getAttr<int>(GL_BLEND_EQUATION_RGB);
+  const auto currBlendEqAlpha = renderer->getAttr<int>(GL_BLEND_EQUATION_ALPHA);
+  const auto currSrcBlendRGB = renderer->getAttr<int>(GL_BLEND_SRC_RGB);
+  const auto currSrcBlendAlpha = renderer->getAttr<int>(GL_BLEND_SRC_ALPHA);
+  const auto currDstBlendRGB = renderer->getAttr<int>(GL_BLEND_DST_RGB);
+  const auto currDstBlendAlpha = renderer->getAttr<int>(GL_BLEND_DST_ALPHA);
 
   renderer->makeActiveOnCurrentThread();
   renderer->disable(GL_BLEND);
@@ -447,6 +453,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
   renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
   renderer->setClearColor(currClearColor);
   renderer->setBlendColor(currBlendColor);
+  renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+  renderer->setBlendFuncSeparate(currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
 }
 
 }  // namespace QueryRenderer

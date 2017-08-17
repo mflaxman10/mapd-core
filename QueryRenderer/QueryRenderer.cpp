@@ -1174,6 +1174,8 @@ RawRenderData QueryRenderer::renderRawData() {
         if (usedFbo->getNumSamples() > 1) {
           if (_ctx->doHitTest()) {
             // only need to blit the id buffers
+            auto renderer = usedFbo->getGLRenderer();
+            renderer->makeActiveOnCurrentThread();
             usedFbo->blitToFramebuffer(*aaFbo, 0, 0, _ctx->getWidth(), _ctx->getHeight(), false, true, false);
           }
           usedFbo = aaFbo;

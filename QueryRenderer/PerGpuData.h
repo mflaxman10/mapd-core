@@ -18,9 +18,9 @@ namespace QueryRenderer {
 
 struct RootPerGpuData {
   GpuId gpuId;
-  QueryResultVertexBufferShPtr queryResultBufferPtr;
   Rendering::WindowShPtr windowPtr;
   Rendering::RendererShPtr rendererPtr;
+  QueryResultVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
   // This would be necessary if we ever support asynchronous
@@ -28,14 +28,11 @@ struct RootPerGpuData {
   // may be serialized, but the render part could run asynchronously.)
   QueryFramebufferShPtr msFramebufferPtr;
   QueryFramebufferShPtr aaFramebufferPtr;
-  QueryRenderCompositorShPtr compositorPtr;
   QueryIdMapPboPoolUIntUqPtr pboPoolUIntPtr;
   QueryIdMapPboPoolIntUqPtr pboPoolIntPtr;
   QueryAccumTxPoolUqPtr accumTxPoolPtr;
 
   QueryRenderSMAAPassShPtr smaaPassPtr;
-  DistributedRenderBufferCompositorShPtr distCompPtr;
-
   QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;
 
   RootPerGpuData(GpuId gpuId);
@@ -48,13 +45,13 @@ struct RootPerGpuData {
   ::Rendering::GL::GLRenderer* getGLRenderer();
   ::Rendering::GL::GLRendererShPtr getGLRendererShPtr();
 
-  void resize(size_t width, size_t height, bool resizeCompositor = true);
+  void resize(const size_t width,
+              const size_t height,
+              QueryRenderCompositorShPtr& compositorPtr,
+              DistributedRenderBufferCompositorShPtr& distCompPtr);
 
   QueryFramebufferShPtr& getRenderFramebuffer() { return msFramebufferPtr; }
   QueryFramebufferShPtr& getAntiAliasingFramebuffer() { return aaFramebufferPtr; }
-  bool hasCompositor() const { return compositorPtr != nullptr; }
-  QueryRenderCompositorShPtr& getCompositor() { return compositorPtr; }
-  GpuId getCompositorGpuId();
 
   QueryIdMapPboPoolUIntUqPtr& getRowIdMapPboPool() { return pboPoolUIntPtr; }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
@@ -65,13 +62,12 @@ struct RootPerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
-  QueryAccumTxPoolUqPtr& getAccumTxPool();
+  QueryAccumTxPoolUqPtr& getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
   QueryRenderUnpremultiplyPassShPtr getUnpremultPassPtr() const { return unpremultPassPtr; }
 
  private:
-  DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr(const bool supportsInt64);
   friend struct RootCache;
 };
 
@@ -115,13 +111,13 @@ struct BasePerGpuData {
   ::Rendering::GL::GLRenderer* getGLRenderer();
   ::Rendering::GL::GLRendererShPtr getGLRendererShPtr();
 
-  virtual void resize(size_t width, size_t height);
+  virtual void resize(size_t width,
+                      size_t height,
+                      QueryRenderCompositorShPtr& compositorPtr,
+                      DistributedRenderBufferCompositorShPtr& distCompPtr);
 
   QueryFramebufferShPtr& getRenderFramebuffer();
   QueryFramebufferShPtr& getAntiAliasingFramebuffer();
-  bool hasCompositor() const;
-  std::shared_ptr<QueryRenderCompositor>& getCompositor();
-  GpuId getCompositorGpuId();
 
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
@@ -130,7 +126,7 @@ struct BasePerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const;
-  QueryAccumTxPoolUqPtr& getAccumTxPool();
+  QueryAccumTxPoolUqPtr& getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
 };
 
 }  // namespace QueryRenderer

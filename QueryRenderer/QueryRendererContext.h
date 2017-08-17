@@ -58,6 +58,11 @@ class QueryRendererContext {
   const RapidJSONUtils::JsonCachePtr& getJsonCachePtr() { return _jsonCache; }
 
   RootCacheShPtr getRootGpuCache() { return _qrmGpuCache.lock(); }
+  QueryRenderCompositorShPtr getCompositorPtr() {
+    auto rootCache = getRootGpuCache();
+    CHECK(rootCache);
+    return rootCache->compositorPtr;
+  }
   const RootCacheShPtr getRootGpuCache() const { return _qrmGpuCache.lock(); }
 
   bool hasDataTable(const std::string& tableName) const;

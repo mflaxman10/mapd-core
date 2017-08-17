@@ -81,7 +81,6 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
       _rendererMap(),
       _activeItr(_rendererMap.end()),
       _gpuCache(new RootCache(numSamples)),
-      _compositorPtr(nullptr),
       _renderCacheLimit(renderCacheLimit) {
   // NOTE: this constructor needs to be used on the main thread as that is a requirement
   // for a window manager instance.
@@ -107,7 +106,6 @@ QueryRenderManager::QueryRenderManager(Rendering::WindowManager& windowMgr,
       _rendererMap(),
       _activeItr(_rendererMap.end()),
       _gpuCache(new RootCache(numSamples)),
-      _compositorPtr(nullptr),
       _renderCacheLimit(renderCacheLimit) {
 #ifdef HAVE_BLOSC
   // Initialize the blosc compressor that is used to compress distributed rendered
@@ -154,8 +152,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   RUNTIME_EX_ASSERT(numGpus == static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                        std::to_string(_cudaMgr->deviceProperties.size()) +
-                        ", num GL devices: " + std::to_string(numGpus));
+                        std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
+                        std::to_string(numGpus));
 
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
 
@@ -246,18 +244,16 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     gpuDataPtr->makeActiveOnCurrentThread();
 
-    if (i == startDevice) {
-      if (numGpus > 1) {
-        _compositorPtr.reset(new QueryRenderCompositor(this,
-                                                       gpuDataPtr->rendererPtr,
-                                                       defaultWidth,
-                                                       defaultHeight,
-                                                       numSamples,
-                                                       true,
-                                                       // TODO(croot): do depth testing
-                                                       false,
-                                                       supportsInt64));
-      }
+    if (i == startDevice && numGpus > 1) {
+      _gpuCache->compositorPtr.reset(new QueryRenderCompositor(this,
+                                                               gpuDataPtr->rendererPtr,
+                                                               defaultWidth,
+                                                               defaultHeight,
+                                                               numSamples,
+                                                               true,
+                                                               // TODO(croot): do depth testing
+                                                               false,
+                                                               supportsInt64));
     }
 
     gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), queryResultBufferSize));
@@ -281,11 +277,10 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                                                           QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
                                                           QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
 
-    if (_compositorPtr) {
-      gpuDataPtr->compositorPtr = _compositorPtr;
+    if (_gpuCache->compositorPtr) {
       const bool overrideCompositorDepth = true;
       gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(_compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
+          new QueryFramebuffer(_gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
     } else {
       gpuDataPtr->msFramebufferPtr.reset(
           new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));

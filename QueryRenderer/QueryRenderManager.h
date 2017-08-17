@@ -230,7 +230,6 @@ class QueryRenderManager {
   mutable RendererMap::iterator _activeItr;
 
   std::shared_ptr<RootCache> _gpuCache;
-  std::shared_ptr<QueryRenderCompositor> _compositorPtr;
 
   void _initialize(Rendering::WindowManager& windowMgr,
                    int numGpus,

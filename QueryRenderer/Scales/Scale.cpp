@@ -270,7 +270,8 @@ void BaseScale::accumulationPreRender(const GpuId& gpuId) {
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   size_t textureArraySize = getNumAccumulatorTextures();
-  auto& txPool = itr->second.getAccumTxPool();
+  auto compositorPtr = _ctx->getCompositorPtr();
+  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
@@ -283,7 +284,8 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  auto& txPool = itr->second.getAccumTxPool();
+  auto compositorPtr = _ctx->getCompositorPtr();
+  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
   txPool->setAccumTxInactive(itr->second.accumulatorTexPtrArray);
 
   itr->second.accumulatorTexPtrArray.clear();
@@ -326,7 +328,8 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
 
   ::Rendering::GL::Resources::GLTexture2dShPtr extentTx;
   if (_accumType == AccumulatorType::DENSITY && (_findMinDensity || _findMaxDensity || _findStdDev)) {
-    auto& accumPool = itr->second.getAccumTxPool();
+    auto compositorPtr = _ctx->getCompositorPtr();
+    auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
 
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
@@ -438,7 +441,8 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
   glRenderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
-    auto& accumTxPool = itr->second.getAccumTxPool();
+    auto compositorPtr = _ctx->getCompositorPtr();
+    auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
     accumTxPool->setExtentsTxInactive(extentTx);
   }
 }
@@ -874,7 +878,8 @@ void BaseScale::_clearResources() {
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
       gpuData.second.makeActiveOnCurrentThread();
-      auto& accumTxPool = gpuData.second.getAccumTxPool();
+      auto compositorPtr = _ctx->getCompositorPtr();
+      auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool->setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
     }
   }

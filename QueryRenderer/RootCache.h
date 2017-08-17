@@ -342,6 +342,9 @@ class NonProjectionRenderQueryCacheMap {
 
 struct RootCache {
   std::shared_ptr<RootPerGpuDataMap> perGpuData;
+  QueryRenderCompositorShPtr compositorPtr;
+  DistributedRenderBufferCompositorShPtr distCompPtr;
+
   std::set<std::string> supportedExtensions;
 
   std::shared_ptr<SqlPolyQueryCacheMap> polyCacheMap;
@@ -351,6 +354,7 @@ struct RootCache {
 
   RootCache(const size_t numSamples, const size_t maxCacheSize = 1000000)
       : perGpuData(new RootPerGpuDataMap()), numSamples(numSamples), renderQueryCacheMap(maxCacheSize) {}
+  ~RootCache();
 
   bool hasPolyTableGpuCache(const std::string& tableName) { return polyCacheMap->hasCache(tableName); }
   bool hasPolyTableGpuCache(const std::string& tableName, const GpuId gpuId) {
@@ -367,6 +371,7 @@ struct RootCache {
 
   bool supportsInt64() const;
   DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr();
+  GpuId getCompositorGpuId() const;
 
  private:
   mutable std::shared_ptr<bool> _supportsInt64Ptr;

@@ -47,7 +47,10 @@ void RootPerGpuData::makeInactive() const {
   return std::dynamic_pointer_cast<::Rendering::GL::GLRenderer>(rendererPtr);
 }
 
-void RootPerGpuData::resize(size_t width, size_t height, bool resizeCompositor) {
+void RootPerGpuData::resize(const size_t width,
+                            const size_t height,
+                            QueryRenderCompositorShPtr& compositorPtr,
+                            DistributedRenderBufferCompositorShPtr& distCompPtr) {
   CHECK(msFramebufferPtr);
 
   ::Rendering::GL::GLRenderer* prevRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
@@ -62,49 +65,39 @@ void RootPerGpuData::resize(size_t width, size_t height, bool resizeCompositor) 
     }
   };
 
-  width = std::max(width, msFramebufferPtr->getWidth());
-  height = std::max(height, msFramebufferPtr->getHeight());
-
-  // TODO(croot): only resize the compositor if we're on the same gpu unless specified otherwise?
+  const auto widthToUse = std::max(width, msFramebufferPtr->getWidth());
+  const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
 
   // need to resize the compositor first
-  if (resizeCompositor && compositorPtr && (compositorPtr->getWidth() < width || compositorPtr->getHeight() < height)) {
+  if (compositorPtr && (compositorPtr->getWidth() < widthToUse || compositorPtr->getHeight() < heightToUse)) {
     setRenderer(compositorPtr->getGLRenderer());
-    compositorPtr->resize(width, height);
+    compositorPtr->resize(widthToUse, heightToUse);
   }
 
-  msFramebufferPtr->resize(width, height);
+  msFramebufferPtr->resize(widthToUse, heightToUse);
 
   if (accumTxPoolPtr) {
-    accumTxPoolPtr->resize(width, height);
+    accumTxPoolPtr->resize(widthToUse, heightToUse);
   }
 
-  if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < width || aaFramebufferPtr->getHeight() < height)) {
+  if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse || aaFramebufferPtr->getHeight() < heightToUse)) {
     setRenderer(aaFramebufferPtr->getGLRenderer());
-    aaFramebufferPtr->resize(width, height);
+    aaFramebufferPtr->resize(widthToUse, heightToUse);
   }
 
-  if (smaaPassPtr && (smaaPassPtr->getWidth() < width || smaaPassPtr->getHeight() < height)) {
+  if (smaaPassPtr && (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
     setRenderer(smaaPassPtr->getGLRenderer());
-    smaaPassPtr->resize(width, height);
+    smaaPassPtr->resize(widthToUse, heightToUse);
   }
 
-  if (distCompPtr && (distCompPtr->getWidth() < width || distCompPtr->getHeight() < height)) {
+  if (distCompPtr && (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
     setRenderer(distCompPtr->getGLRenderer());
-    distCompPtr->resize(width, height);
+    distCompPtr->resize(widthToUse, heightToUse);
   }
 
   if (reset) {
     prevRenderer->makeActiveOnCurrentThread(prevWindow);
   }
-}
-
-GpuId RootPerGpuData::getCompositorGpuId() {
-  RUNTIME_EX_ASSERT(compositorPtr != nullptr, "Cannot get the compositor gpu id. The compositor is uninitialized.");
-
-  ::Rendering::GL::GLRenderer* renderer = compositorPtr->getGLRenderer();
-  CHECK(renderer);
-  return renderer->getGpuId();
 }
 
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(size_t width, size_t height) {
@@ -127,7 +120,7 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPoolUqPtr& RootPerGpuData::getAccumTxPool() {
+QueryAccumTxPoolUqPtr& RootPerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
   if (!accumTxPoolPtr) {
     auto glRenderer = std::dynamic_pointer_cast<::Rendering::GL::GLRenderer>(rendererPtr);
     CHECK(glRenderer);
@@ -135,19 +128,6 @@ QueryAccumTxPoolUqPtr& RootPerGpuData::getAccumTxPool() {
   }
 
   return accumTxPoolPtr;
-}
-
-DistributedRenderBufferCompositorShPtr RootPerGpuData::getDistributedCompositorPtr(const bool supportsInt64) {
-  if (!distCompPtr) {
-    auto fbo = msFramebufferPtr;
-    RUNTIME_EX_ASSERT(fbo && fbo->getNumSamples() == 1,
-                      "Cannot create distributed render buffer compositor. Framebuffer to use for the compositor has " +
-                          std::to_string(fbo->getNumSamples()) + " samples. It needs to be a 1 sample fbo.");
-    // TODO(croot): pass thru the flag that indicates whether this gpu context supports
-    // 64-bit ints
-    distCompPtr.reset(new DistributedRenderBufferCompositor(fbo, supportsInt64));
-  }
-  return distCompPtr;
 }
 
 GpuId BasePerGpuData::getGpuId() const {
@@ -198,10 +178,13 @@ void BasePerGpuData::makeInactive() const {
   return nullptr;
 }
 
-void BasePerGpuData::resize(size_t width, size_t height) {
+void BasePerGpuData::resize(const size_t width,
+                            const size_t height,
+                            QueryRenderCompositorShPtr& compositorPtr,
+                            DistributedRenderBufferCompositorShPtr& distCompPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->resize(width, height);
+    qrmGpuDataShPtr->resize(width, height, compositorPtr, distCompPtr);
   }
 }
 
@@ -215,24 +198,6 @@ QueryFramebufferShPtr& BasePerGpuData::getAntiAliasingFramebuffer() {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getAntiAliasingFramebuffer();
-}
-
-bool BasePerGpuData::hasCompositor() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  return (qrmGpuDataShPtr != nullptr && qrmGpuDataShPtr->hasCompositor());
-}
-
-std::shared_ptr<QueryRenderCompositor>& BasePerGpuData::getCompositor() {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getCompositor();
-}
-
-GpuId BasePerGpuData::getCompositorGpuId() {
-  auto compositorPtr = getCompositor();
-  ::Rendering::GL::GLRenderer* renderer = compositorPtr->getGLRenderer();
-  CHECK(renderer);
-  return renderer->getGpuId();
 }
 
 QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(size_t width, size_t height) {
@@ -266,10 +231,10 @@ bool BasePerGpuData::hasAccumTxPool() const {
   return (qrmGpuDataShPtr != nullptr && qrmGpuDataShPtr->hasAccumTxPool());
 }
 
-QueryAccumTxPoolUqPtr& BasePerGpuData::getAccumTxPool() {
+QueryAccumTxPoolUqPtr& BasePerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getAccumTxPool();
+  return qrmGpuDataShPtr->getAccumTxPool(compositorPtr);
 }
 
 }  // namespace QueryRenderer

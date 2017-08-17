@@ -130,25 +130,32 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
   // libraries (i.e. GLX) as it will work there too.
 
   // get the iterator to the compositor gpu first
+
+  auto compositorPtr = qrmGpuCache->compositorPtr;
+  auto distCompPtr = qrmGpuCache->distCompPtr;
   if (qrmPerGpuDataPtr->size() > 1) {
     auto qrmItr = qrmPerGpuDataPtr->begin();
-    qrmItr = qrmPerGpuDataPtr->find((*qrmItr)->getCompositorGpuId());
+    qrmItr = qrmPerGpuDataPtr->find(qrmGpuCache->getCompositorGpuId());
     CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
     (*qrmItr)->makeActiveOnCurrentThread();
-    (*qrmItr)->resize(width, height, true);
+    (*qrmItr)->resize(width, height, compositorPtr, distCompPtr);
 
     // resize the non-compositor gpu framebuffers last
+    // but make sure to pass empty compositors to the
+    // resize function
+    compositorPtr = nullptr;
+    distCompPtr = nullptr;
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
       if (gpuDataItr->gpuId != (*qrmItr)->gpuId) {
         gpuDataItr->makeActiveOnCurrentThread();
-        gpuDataItr->resize(width, height, false);
+        gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
       }
     }
   } else {
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
       gpuDataItr->makeActiveOnCurrentThread();
-      gpuDataItr->resize(width, height);
+      gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
     }
   }
 }
@@ -161,8 +168,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
-                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) + ", error: " +
+                                           rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
@@ -603,7 +610,7 @@ void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus, int width, int h
     CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
     if (usedGpus.size() > 1) {
-      qrmItr = qrmPerGpuDataPtr->find((*qrmItr)->getCompositorGpuId());
+      qrmItr = qrmPerGpuDataPtr->find(qrmGpuCache->getCompositorGpuId());
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
     }
 
@@ -675,7 +682,7 @@ void QueryRenderer::_updatePbo() {
       CHECK(rootCache);
       auto itr = rootCache->perGpuData->find(_pboGpu);
       CHECK(itr != rootCache->perGpuData->end());
-      if ((*itr)->getCompositorGpuId() != _pboGpu) {
+      if (rootCache->getCompositorGpuId() != _pboGpu) {
         deletePBO = true;
       }
     }
@@ -900,16 +907,15 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
           usedFbo->copyTableIdBufferToPbo(_pbo2);
         }
       } else {
-        auto compId = (*qrmItr)->getCompositorGpuId();
+        auto compId = qrmGpuCache->getCompositorGpuId();
         if (compId != (*qrmItr)->gpuId) {
           qrmItr = qrmPerGpuDataPtr->find(compId);
           CHECK(qrmItr != qrmPerGpuDataPtr->end());
         }
 
-        auto& compositorPtr = (*qrmItr)->getCompositor();
-        CHECK(compositorPtr);
+        CHECK(qrmGpuCache->compositorPtr);
 
-        auto usedFbo = compositorPtr->render(this, usedGpus);
+        auto usedFbo = qrmGpuCache->compositorPtr->render(this, usedGpus);
         auto aaFbo = _runAntialiasingPass(*qrmItr, usedFbo);
         if (usedFbo->getNumSamples() > 1) {
           usedFbo = aaFbo;
@@ -1032,8 +1038,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
-                  CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
+                                                                << " > " << txHeight;
                   auto txArea = txWidth * txHeight;
                   std::vector<uint32_t> accumTextureData(txArea * textures.size());
                   uint32_t* rawDataPtr = &accumTextureData[0];
@@ -1088,13 +1094,13 @@ RawRenderData QueryRenderer::renderRawData() {
               }
             });
       } else {
-        auto compId = (*qrmItr)->getCompositorGpuId();
+        auto compId = qrmGpuCache->getCompositorGpuId();
         if (compId != (*qrmItr)->gpuId) {
           qrmItr = qrmPerGpuDataPtr->find(compId);
           CHECK(qrmItr != qrmPerGpuDataPtr->end());
         }
 
-        auto& compositorPtr = (*qrmItr)->getCompositor();
+        auto& compositorPtr = qrmGpuCache->compositorPtr;
         CHECK(compositorPtr);
 
         auto& aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
@@ -1126,8 +1132,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   auto txWidth = textureArray->getWidth();
                   auto txHeight = textureArray->getHeight();
                   auto txDepth = textureArray->getDepth();
-                  CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
+                                                                << " > " << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
                   textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
 
@@ -1226,16 +1232,15 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
       CHECK(itr != qrmPerGpuDataPtr->end());
 
       if (numGpus > 1) {
-        auto compId = (*itr)->getCompositorGpuId();
+        auto compId = qrmGpuCache->getCompositorGpuId();
         if (compId != (*itr)->gpuId) {
           itr = qrmPerGpuDataPtr->find(compId);
           CHECK(itr != qrmPerGpuDataPtr->end());
         }
 
-        auto& compositorPtr = (*itr)->getCompositor();
-        CHECK(compositorPtr);
+        CHECK(qrmGpuCache->compositorPtr);
 
-        auto renderer = compositorPtr->getGLRenderer();
+        auto renderer = qrmGpuCache->compositorPtr->getGLRenderer();
         renderer->makeActiveOnCurrentThread();
 
         auto framebufferPtr = (*itr)->getAntiAliasingFramebuffer().get();
@@ -1243,7 +1248,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
           framebufferPtr->bindToRenderer(renderer, FboBind::READ);
           pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
         } else {
-          pixelsPtr = compositorPtr->readColorBuffer(0, 0, width, height);
+          pixelsPtr = qrmGpuCache->compositorPtr->readColorBuffer(0, 0, width, height);
         }
         renderer->makeInactive();
       } else {

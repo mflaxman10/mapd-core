@@ -1,4 +1,7 @@
 #include "RootCache.h"
+#include "Rendering/QueryFramebuffer.h"
+#include "Rendering/QueryRenderCompositor.h"
+#include "Rendering/DistributedRenderBufferCompositor.h"
 #include <Rendering/RenderError.h>
 
 namespace QueryRenderer {
@@ -1075,6 +1078,21 @@ std::pair<const ResultRows*, const std::vector<TargetMetaInfo>*> NonProjectionRe
   return std::make_pair((*itr)->results.get(), &(*itr)->resultsRowShape);
 }
 
+RootCache::~RootCache() {
+  // clear out the compositors first
+  if (compositorPtr.use_count() == 1) {
+    auto renderer = compositorPtr->getGLRenderer();
+    renderer->makeActiveOnCurrentThread();
+    compositorPtr = nullptr;
+  }
+
+  if (distCompPtr.use_count() == 1) {
+    auto renderer = distCompPtr->getGLRenderer();
+    renderer->makeActiveOnCurrentThread();
+    distCompPtr = nullptr;
+  }
+}
+
 bool RootCache::supportsInt64() const {
   if (!_supportsInt64Ptr) {
     _supportsInt64Ptr.reset(
@@ -1087,7 +1105,22 @@ bool RootCache::supportsInt64() const {
 DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() {
   RUNTIME_EX_ASSERT(perGpuData && perGpuData->size(),
                     "Cannot get a distributed render compositor. There are no render contexts initialized.");
-  return (*perGpuData->begin())->getDistributedCompositorPtr(supportsInt64());
+  if (!distCompPtr) {
+    auto fbo = (*perGpuData->begin())->msFramebufferPtr;
+    RUNTIME_EX_ASSERT(fbo && fbo->getNumSamples() == 1,
+                      "Cannot create distributed render buffer compositor. Framebuffer to use for the compositor has " +
+                          std::to_string(fbo->getNumSamples()) + " samples. It needs to be a 1 sample fbo.");
+    distCompPtr.reset(new DistributedRenderBufferCompositor(fbo, supportsInt64()));
+  }
+  return distCompPtr;
+}
+
+GpuId RootCache::getCompositorGpuId() const {
+  RUNTIME_EX_ASSERT(compositorPtr != nullptr, "Cannot get the compositor gpu id. The compositor is uninitialized.");
+
+  ::Rendering::GL::GLRenderer* renderer = compositorPtr->getGLRenderer();
+  CHECK(renderer);
+  return renderer->getGpuId();
 }
 
 }  // namespace QueryRenderer

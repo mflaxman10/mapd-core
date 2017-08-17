@@ -772,7 +772,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
       auto renderer = (*itr)->getGLRenderer();
       CHECK(renderer != nullptr);
 
-      auto& framebufferPtr = (*itr)->getRenderFramebuffer();
+      auto framebufferPtr = (*itr)->getRenderFramebuffer();
 
       RUNTIME_EX_ASSERT(framebufferPtr != nullptr,
                         "QueryRenderer " + to_string(ctx->getUserWidgetIds()) +
@@ -955,8 +955,8 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
   }
 }
 
-QueryFramebufferShPtr& QueryRenderer::_runUnpremultPass(const RootPerGpuDataShPtr& gpuData,
-                                                        QueryFramebufferShPtr& rndrFbo) {
+QueryFramebufferShPtr QueryRenderer::_runUnpremultPass(const RootPerGpuDataShPtr& gpuData,
+                                                       QueryFramebufferShPtr& rndrFbo) {
   auto unpremultPassPtr = gpuData->getUnpremultPassPtr();
   auto renderer = rndrFbo->getGLRenderer();
   CHECK(unpremultPassPtr && renderer->getGpuId() == gpuData->gpuId);
@@ -965,11 +965,11 @@ QueryFramebufferShPtr& QueryRenderer::_runUnpremultPass(const RootPerGpuDataShPt
   return rndrFbo;
 }
 
-QueryFramebufferShPtr& QueryRenderer::_runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
-                                                           QueryFramebufferShPtr& rndrFbo) {
+QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
+                                                          QueryFramebufferShPtr& rndrFbo) {
   auto aaPassPtr = gpuData->getSMAAPassPtr();
   auto renderer = rndrFbo->getGLRenderer();
-  auto& outputFbo = gpuData->getAntiAliasingFramebuffer();
+  auto outputFbo = gpuData->getAntiAliasingFramebuffer();
   CHECK(aaPassPtr && renderer->getGpuId() == gpuData->gpuId && outputFbo);
 
   auto inFbo = rndrFbo->getGLFramebuffer();
@@ -1011,7 +1011,7 @@ RawRenderData QueryRenderer::renderRawData() {
       if (numGpusToRender == 1) {
         auto renderer = (*qrmItr)->getGLRenderer();
         usedFbo = (*qrmItr)->getRenderFramebuffer();
-        auto& aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
+        auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
         QueryRenderer::renderPasses(
             qrmPerGpuDataPtr,
             _ctx.get(),
@@ -1103,7 +1103,7 @@ RawRenderData QueryRenderer::renderRawData() {
         auto& compositorPtr = qrmGpuCache->compositorPtr;
         CHECK(compositorPtr);
 
-        auto& aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
+        auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
 
         usedFbo = compositorPtr->render(
             this,

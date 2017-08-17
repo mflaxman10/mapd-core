@@ -120,7 +120,7 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPoolUqPtr& RootPerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
+QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
   if (!accumTxPoolPtr) {
     auto glRenderer = std::dynamic_pointer_cast<::Rendering::GL::GLRenderer>(rendererPtr);
     CHECK(glRenderer);
@@ -188,13 +188,13 @@ void BasePerGpuData::resize(const size_t width,
   }
 }
 
-QueryFramebufferShPtr& BasePerGpuData::getRenderFramebuffer() {
+QueryFramebufferShPtr BasePerGpuData::getRenderFramebuffer() {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getRenderFramebuffer();
 }
 
-QueryFramebufferShPtr& BasePerGpuData::getAntiAliasingFramebuffer() {
+QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getAntiAliasingFramebuffer();
@@ -231,7 +231,7 @@ bool BasePerGpuData::hasAccumTxPool() const {
   return (qrmGpuDataShPtr != nullptr && qrmGpuDataShPtr->hasAccumTxPool());
 }
 
-QueryAccumTxPoolUqPtr& BasePerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
+QueryAccumTxPoolShPtr BasePerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getAccumTxPool(compositorPtr);

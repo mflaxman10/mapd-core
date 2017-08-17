@@ -23,11 +23,11 @@ typedef std::weak_ptr<QueryIdMapPixelBuffer<int>> QueryIdMapPixelBufferIntWkPtr;
 template <typename T>
 class QueryIdMapPboPool;
 
-typedef std::unique_ptr<QueryIdMapPboPool<unsigned int>> QueryIdMapPboPoolUIntUqPtr;
-typedef std::unique_ptr<QueryIdMapPboPool<int>> QueryIdMapPboPoolIntUqPtr;
+typedef std::shared_ptr<QueryIdMapPboPool<unsigned int>> QueryIdMapPboPoolUIntShPtr;
+typedef std::shared_ptr<QueryIdMapPboPool<int>> QueryIdMapPboPoolIntShPtr;
 
 class QueryAccumTxPool;
-typedef std::unique_ptr<QueryAccumTxPool> QueryAccumTxPoolUqPtr;
+typedef std::shared_ptr<QueryAccumTxPool> QueryAccumTxPoolShPtr;
 
 class QueryRenderCompositor;
 typedef std::shared_ptr<QueryRenderCompositor> QueryRenderCompositorShPtr;

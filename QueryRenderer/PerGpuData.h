@@ -28,9 +28,9 @@ struct RootPerGpuData {
   // may be serialized, but the render part could run asynchronously.)
   QueryFramebufferShPtr msFramebufferPtr;
   QueryFramebufferShPtr aaFramebufferPtr;
-  QueryIdMapPboPoolUIntUqPtr pboPoolUIntPtr;
-  QueryIdMapPboPoolIntUqPtr pboPoolIntPtr;
-  QueryAccumTxPoolUqPtr accumTxPoolPtr;
+  QueryIdMapPboPoolUIntShPtr pboPoolUIntPtr;
+  QueryIdMapPboPoolIntShPtr pboPoolIntPtr;
+  QueryAccumTxPoolShPtr accumTxPoolPtr;
 
   QueryRenderSMAAPassShPtr smaaPassPtr;
   QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;
@@ -50,19 +50,19 @@ struct RootPerGpuData {
               QueryRenderCompositorShPtr& compositorPtr,
               DistributedRenderBufferCompositorShPtr& distCompPtr);
 
-  QueryFramebufferShPtr& getRenderFramebuffer() { return msFramebufferPtr; }
-  QueryFramebufferShPtr& getAntiAliasingFramebuffer() { return aaFramebufferPtr; }
+  QueryFramebufferShPtr getRenderFramebuffer() { return msFramebufferPtr; }
+  QueryFramebufferShPtr getAntiAliasingFramebuffer() { return aaFramebufferPtr; }
 
-  QueryIdMapPboPoolUIntUqPtr& getRowIdMapPboPool() { return pboPoolUIntPtr; }
+  QueryIdMapPboPoolUIntShPtr getRowIdMapPboPool() { return pboPoolUIntPtr; }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
-  QueryIdMapPboPoolIntUqPtr& getTableIdMapPboPool() { return pboPoolIntPtr; }
+  QueryIdMapPboPoolIntShPtr getTableIdMapPboPool() { return pboPoolIntPtr; }
   QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(size_t width, size_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
-  QueryAccumTxPoolUqPtr& getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
+  QueryAccumTxPoolShPtr getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
   QueryRenderUnpremultiplyPassShPtr getUnpremultPassPtr() const { return unpremultPassPtr; }
@@ -116,8 +116,8 @@ struct BasePerGpuData {
                       QueryRenderCompositorShPtr& compositorPtr,
                       DistributedRenderBufferCompositorShPtr& distCompPtr);
 
-  QueryFramebufferShPtr& getRenderFramebuffer();
-  QueryFramebufferShPtr& getAntiAliasingFramebuffer();
+  QueryFramebufferShPtr getRenderFramebuffer();
+  QueryFramebufferShPtr getAntiAliasingFramebuffer();
 
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
@@ -126,7 +126,7 @@ struct BasePerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const;
-  QueryAccumTxPoolUqPtr& getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
+  QueryAccumTxPoolShPtr getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
 };
 
 }  // namespace QueryRenderer

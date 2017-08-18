@@ -865,7 +865,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
                                   cudaCtxVector[srcGpuIdx],
                                   srcGpuId,
                                   rsrcItr->second.rgbaSamplesRsrcs[i],
-                                  cudaCtxVector[dstGpuId],
+                                  cudaCtxVector[dstGpuIdx],
                                   dstGpuId,
                                   _rgbaRsrcs[i],
                                   gpuCnt,

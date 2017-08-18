@@ -858,7 +858,6 @@ void QueryRenderer::render(bool inactivateRendererOnThread) {
 void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread) {
   try {
     // update everything marked dirty before rendering
-    auto usedGpus = _ctx->getUsedGpus();
     _update();
 
     if (_ctx->doHitTest() && ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {

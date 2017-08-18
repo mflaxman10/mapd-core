@@ -125,7 +125,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
       return;
     }
     const auto it_ok =
-        string_dictionaries_.emplace(dict_id, boost::make_unique<StringDictionary>(dict_path.string(), is_temp));
+        string_dictionaries_.emplace(dict_id, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
     CHECK(it_ok.second);
   }
 

@@ -324,7 +324,7 @@ int main(int argc, char** argv) {
   desc_adv.add_options()("allow-loop-joins",
                          po::value<bool>(&allow_loop_joins)->default_value(allow_loop_joins)->implicit_value(true),
                          "Enable loop joins");
-  desc_adv.add_options()("chromwgpu-mem",
+  desc_adv.add_options()("res-gpu-mem",
                          po::value<size_t>(&reserved_gpu_mem)->default_value(reserved_gpu_mem),
                          "Reserved memory for GPU, not use mapd allocator");
 #ifdef HAVE_RENDERING

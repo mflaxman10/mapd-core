@@ -1833,7 +1833,6 @@ void Catalog::removeChunks(const int table_id) {
 
   if (td->fragmenter != nullptr) {
     auto tableDescIt = tableDescriptorMapById_.find(table_id);
-    LOG(INFO) << td->fragmenter->getFragmenterId();
     delete td->fragmenter;
     tableDescIt->second->fragmenter = nullptr;  // get around const-ness
   }

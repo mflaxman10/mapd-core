@@ -2779,7 +2779,7 @@ std::tuple<llvm::Value*, llvm::Value*> GroupByAndAggregate::codegenGroupBy(const
   std::stack<llvm::BasicBlock*> array_loops;
 
   if (query_mem_desc_.hash_type == GroupByColRangeType::Projection) {
-    return {codegenOutputSlot(&*groups_buffer, co, diamond_codegen), nullptr};
+    return std::tuple<llvm::Value*, llvm::Value*>{codegenOutputSlot(&*groups_buffer, co, diamond_codegen), nullptr};
   }
 
   switch (query_mem_desc_.hash_type) {

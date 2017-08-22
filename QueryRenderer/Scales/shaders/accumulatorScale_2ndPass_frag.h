@@ -171,7 +171,7 @@ subroutine(GetExtentFunc) uint getStdDevMaxDensity(in float mean, in float stdde
   return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
 }
 
-vec4 getDensityColor(double pct) {
+vec4 getDensityColor(in domainType_<name>_ACCUMULATION pct) {
   return float(pct)*inColors[0];
 }
 
@@ -192,7 +192,7 @@ subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {
   // However, there's no need to do that in the myMaxDensity-myMinDensity case as max should always be >= min.
   domainType_<name>_ACCUMULATION pct;
   if (myMinDensity == myMaxDensity) {
-    pct = 1.0;
+    pct = domainType_<name>_ACCUMULATION(1);
   } else {
     pct = (domainType_<name>_ACCUMULATION(totalCnt) - domainType_<name>_ACCUMULATION(myMinDensity)) /
           domainType_<name>_ACCUMULATION(myMaxDensity - myMinDensity);
@@ -200,7 +200,7 @@ subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {
   return getDensityColor(pct);
 }
 
-vec4 getPctColor(double pct) {
+vec4 getPctColor(in domainType_<name>_ACCUMULATION pct) {
   return float(pct)*inColors[0];
 }
 

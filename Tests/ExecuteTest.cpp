@@ -3025,11 +3025,11 @@ TEST(Select, Joins_Arrays) {
             "SELECT COUNT(*) FROM test, test_inner WHERE EXTRACT(HOUR FROM test.m) = 22 AND test.x = test_inner.x;",
             dt)));
     ASSERT_EQ(int64_t(1),
-        v<int64_t>(run_simple_agg(
-            "SELECT COUNT(*) FROM array_test, test_inner WHERE array_test.arr_i32[array_test.x - 5] = 20 AND "
-            "array_test.x = "
-            "test_inner.x;",
-            dt)));
+              v<int64_t>(run_simple_agg(
+                  "SELECT COUNT(*) FROM array_test, test_inner WHERE array_test.arr_i32[array_test.x - 5] = 20 AND "
+                  "array_test.x = "
+                  "test_inner.x;",
+                  dt)));
   }
 }
 
@@ -3068,14 +3068,15 @@ TEST(Select, Joins_ImplicitJoins) {
       dt);
     c("SELECT COUNT(*) FROM test a, test b WHERE a.x = b.x AND a.y = b.y;", dt);
     c("SELECT COUNT(*) FROM test a, test b WHERE a.x = b.x AND a.str = b.str;", dt);
-    ASSERT_EQ(int64_t(3),
+    ASSERT_EQ(
+        int64_t(3),
         v<int64_t>(run_simple_agg("SELECT COUNT(*) FROM test, join_test WHERE test.rowid = join_test.rowid;", dt)));
     ASSERT_EQ(7,
-        v<int64_t>(run_simple_agg(
-            "SELECT test.x FROM test, test_inner WHERE test.x = test_inner.x AND test.rowid = 19;", dt)));
+              v<int64_t>(run_simple_agg(
+                  "SELECT test.x FROM test, test_inner WHERE test.x = test_inner.x AND test.rowid = 19;", dt)));
     ASSERT_EQ(0,
-        v<int64_t>(run_simple_agg(
-            "SELECT COUNT(*) FROM test, test_inner WHERE test.x = test_inner.x AND test.rowid = 20;", dt)));
+              v<int64_t>(run_simple_agg(
+                  "SELECT COUNT(*) FROM test, test_inner WHERE test.x = test_inner.x AND test.rowid = 20;", dt)));
   }
 }
 
@@ -3101,31 +3102,41 @@ TEST(Select, Joins_InnerJoin_AtLeastThreeTables) {
 #ifdef ENABLE_JOIN_EXEC
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str;", dt);
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str JOIN "
-      "join_test AS d ON c.x = d.x;", dt);
+      "join_test AS d ON c.x = d.x;",
+      dt);
     c("SELECT a.y, count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
-      "GROUP BY a.y;", dt);
+      "GROUP BY a.y;",
+      dt);
     c("SELECT a.x AS x, a.y, b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
       "c.str "
-      "ORDER BY a.y;", dt);
+      "ORDER BY a.y;",
+      dt);
     c("SELECT a.x, b.x, b.str, c.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.x = c.x "
-      "ORDER BY b.str;", dt);
+      "ORDER BY b.str;",
+      dt);
     c("SELECT a.x, b.x, c.x FROM test a JOIN test_inner b ON a.x = b.x JOIN join_test c ON b.x = c.x;", dt);
-    c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str;", dt);
+    c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str;",
+      dt);
     c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str JOIN "
-      "hash_join_test AS d ON c.x = d.x;", dt);
+      "hash_join_test AS d ON c.x = d.x;",
+      dt);
     c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str JOIN "
-      "join_test AS d ON c.x = d.x;", dt);
+      "join_test AS d ON c.x = d.x;",
+      dt);
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str JOIN "
-      "hash_join_test AS d ON c.x = d.x;", dt);
+      "hash_join_test AS d ON c.x = d.x;",
+      dt);
     c("SELECT a.x AS x, a.y, b.str FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str "
       "= c.str "
-      "ORDER BY a.y;", dt);
+      "ORDER BY a.y;",
+      dt);
     c("SELECT a.x, b.x, c.x FROM test a JOIN test_inner b ON a.x = b.x JOIN hash_join_test c ON b.x = c.x;", dt);
     c("SELECT a.x, b.x FROM test_inner a JOIN test_inner b ON a.x = b.x ORDER BY a.x;", dt);
     c("SELECT a.x, b.x FROM join_test a JOIN join_test b ON a.x = b.x ORDER BY a.x;", dt);
     c("SELECT COUNT(1) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON a.t = c.x;", dt);
     c("SELECT COUNT(*) FROM test a JOIN test_inner b ON a.str = b.str JOIN hash_join_test c ON a.x = c.x JOIN "
-      "join_test d ON a.x > d.x;", dt);
+      "join_test d ON a.x > d.x;",
+      dt);
 #endif
   }
 }
@@ -3134,21 +3145,26 @@ TEST(Select, Joins_InnerJoin_Filters) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     c("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str WHERE a.y "
-      "< 43;", dt);
+      "< 43;",
+      dt);
     c("SELECT SUM(a.x), b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
       "WHERE a.y "
-      "= 43 group by b.str;", dt);
+      "= 43 group by b.str;",
+      dt);
     c("SELECT COUNT(*) FROM test JOIN test_inner ON test.str = test_inner.str AND test.x = 7;", dt);
     c("SELECT test.x, test_inner.str FROM test JOIN test_inner ON test.str = test_inner.str AND test.x <> 7;", dt);
     c("SELECT count(*) FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = c.str "
       "WHERE a.y "
-      "< 43;", dt);
+      "< 43;",
+      dt);
     c("SELECT SUM(a.x), b.str FROM test AS a JOIN hash_join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
       "c.str "
       "WHERE a.y "
-      "= 43 group by b.str;", dt);
+      "= 43 group by b.str;",
+      dt);
     c("SELECT COUNT(*) FROM test a JOIN join_test b ON a.x = b.x JOIN test_inner c ON c.str = a.str WHERE c.str = "
-      "'foo';", dt);
+      "'foo';",
+      dt);
   }
 }
 
@@ -3158,9 +3174,11 @@ TEST(Select, Joins_LeftOuterJoin) {
     c("SELECT test.x, test_inner.x FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x ORDER BY test.x ASC;",
       dt);
     c("SELECT test.x key1, CASE WHEN test_inner.x IS NULL THEN 99 ELSE test_inner.x END key2 FROM test LEFT OUTER JOIN "
-      "test_inner ON test.x = test_inner.x GROUP BY key1, key2 ORDER BY key1;", dt);
+      "test_inner ON test.x = test_inner.x GROUP BY key1, key2 ORDER BY key1;",
+      dt);
     c("SELECT test_inner.x key1 FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x GROUP BY key1 HAVING "
-      "key1 IS NOT NULL;", dt);
+      "key1 IS NOT NULL;",
+      dt);
     c("SELECT COUNT(*) FROM test_inner a LEFT JOIN test b ON a.x = b.x;", dt);
     c("SELECT a.x, b.str FROM join_test a LEFT JOIN test b ON a.x = b.x ORDER BY a.x, b.str;", dt);
     c("SELECT a.x, b.str FROM join_test a LEFT JOIN test b ON a.x = b.x ORDER BY a.x, b.str;", dt);
@@ -3170,9 +3188,11 @@ TEST(Select, Joins_LeftOuterJoin) {
     c("SELECT a.x, b.str FROM test_inner a LEFT OUTER JOIN test_x b ON a.x = b.x ORDER BY a.x, b.str IS NULL, b.str;",
       dt);
     c("SELECT a.x, b.str FROM test a LEFT OUTER JOIN join_test b ON a.str = b.dup_str ORDER BY a.x, b.str IS NULL, "
-      "b.str;", dt);
+      "b.str;",
+      dt);
     c("SELECT a.x, b.str FROM test a LEFT OUTER JOIN join_test b ON a.str = b.dup_str ORDER BY a.x, b.str IS NULL, "
-      "b.str;", dt);
+      "b.str;",
+      dt);
     c("SELECT COUNT(*) FROM test_inner_x a LEFT JOIN test_x b ON a.x = b.x;", dt);
     c("SELECT COUNT(*) FROM test a LEFT JOIN join_test b ON a.str = b.dup_str;", dt);
     c("SELECT COUNT(*) FROM test a LEFT JOIN join_test b ON a.str = b.dup_str;", dt);
@@ -3188,18 +3208,24 @@ TEST(Select, Joins_LeftJoin_Filters) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     c("SELECT test.x, test_inner.x FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x WHERE test.y > 40 "
-      "ORDER BY test.x ASC;", dt);
+      "ORDER BY test.x ASC;",
+      dt);
     c("SELECT test.x, test_inner.x FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x WHERE test.y > 42 "
-      "ORDER BY test.x ASC;", dt);
+      "ORDER BY test.x ASC;",
+      dt);
     c("SELECT test.str AS foobar, test_inner.str FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x WHERE "
-      "test.y > 42 ORDER BY foobar DESC LIMIT 8;", dt);
+      "test.y > 42 ORDER BY foobar DESC LIMIT 8;",
+      dt);
     c("SELECT test.x AS foobar, test_inner.x AS inner_foobar, test.f AS f_foobar FROM test LEFT OUTER JOIN test_inner "
-      "ON test.str = test_inner.str WHERE test.y > 40 ORDER BY foobar DESC, f_foobar DESC;", dt);
+      "ON test.str = test_inner.str WHERE test.y > 40 ORDER BY foobar DESC, f_foobar DESC;",
+      dt);
     c("SELECT test.str AS foobar, test_inner.str FROM test LEFT OUTER JOIN test_inner ON test.x = test_inner.x WHERE "
-      "test_inner.str IS NOT NULL ORDER BY foobar DESC;", dt);
+      "test_inner.str IS NOT NULL ORDER BY foobar DESC;",
+      dt);
     c("SELECT COUNT(*) FROM test_inner a LEFT JOIN (SELECT * FROM test WHERE y > 40) b ON a.x = b.x;", dt);
     c("SELECT a.x, b.str FROM join_test a LEFT JOIN (SELECT * FROM test WHERE y > 40) b ON a.x = b.x ORDER BY a.x, "
-      "b.str;", dt);
+      "b.str;",
+      dt);
     c("SELECT COUNT(*) FROM join_test a LEFT JOIN test b ON a.x = b.x AND a.x = 7;", dt);
     c("SELECT a.x, b.str FROM join_test a LEFT JOIN test b ON a.x = b.x AND a.x = 7 ORDER BY a.x, b.str;", dt);
   }
@@ -3213,9 +3239,11 @@ TEST(Select, Joins_MultiCompositeColumns) {
     c("SELECT a.z, b.str FROM test a JOIN join_test b ON a.y = b.y AND a.x = b.x ORDER BY a.z, b.str;", dt);
     c("SELECT a.z, b.str FROM test a JOIN test_inner b ON a.y = b.y AND a.x = b.x ORDER BY a.z, b.str;", dt);
     c("SELECT COUNT(*) FROM test a JOIN join_test b ON a.x = b.x AND a.y = b.x JOIN test_inner c ON a.x = c.x WHERE "
-      "c.str <> 'foo';", dt);
+      "c.str <> 'foo';",
+      dt);
     c("SELECT a.x, b.x, d.str FROM test a JOIN test_inner b ON a.str = b.str JOIN hash_join_test c ON a.x = c.x JOIN "
-      "join_test d ON a.x >= d.x AND a.x < d.x + 5 ORDER BY a.x, b.x;", dt);
+      "join_test d ON a.x >= d.x AND a.x < d.x + 5 ORDER BY a.x, b.x;",
+      dt);
   }
 }
 
@@ -3232,16 +3260,19 @@ TEST(Select, Joins_ComplexQueries) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     c("SELECT COUNT(*) FROM test a JOIN (SELECT * FROM test WHERE y < 43) b ON a.x = b.x JOIN join_test c ON a.x = c.x "
-      "WHERE a.fixed_str = 'foo';", dt);
+      "WHERE a.fixed_str = 'foo';",
+      dt);
     c("SELECT * FROM (SELECT a.y, b.str FROM test a JOIN join_test b ON a.x = b.x) ORDER BY y, str;", dt);
     c("SELECT x, dup_str FROM (SELECT * FROM test a JOIN join_test b ON a.x = b.x) WHERE y > 40 ORDER BY x, dup_str;",
       dt);
     c("SELECT a.x FROM (SELECT * FROM test WHERE x = 8) AS a JOIN (SELECT * FROM test_inner WHERE x = 7) AS b ON a.str "
-      "= b.str WHERE a.y < 42;", dt);
+      "= b.str WHERE a.y < 42;",
+      dt);
     c("SELECT a.str as key0,a.fixed_str as key1,COUNT(*) AS color FROM test a JOIN (select str,count(*) "
       "from test group by str order by COUNT(*) desc limit 40) b on a.str=b.str JOIN (select "
       "fixed_str,count(*) from test group by fixed_str order by count(*) desc limit 40) c on "
-      "c.fixed_str=a.fixed_str GROUP BY key0, key1 ORDER BY key0,key1;", dt);
+      "c.fixed_str=a.fixed_str GROUP BY key0, key1 ORDER BY key0,key1;",
+      dt);
   }
 }
 
@@ -3249,43 +3280,46 @@ TEST(Select, Joins_Unsupported) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
 #ifndef ENABLE_JOIN_EXEC
-    EXPECT_THROW(run_multiple_agg(
-                     "SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON "
-                     "b.str = c.str;", dt),
-                 std::runtime_error);
+    EXPECT_THROW(
+        run_multiple_agg("SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON "
+                         "b.str = c.str;",
+                         dt),
+        std::runtime_error);
     EXPECT_THROW(run_multiple_agg(
                      "SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
-                     "c.str JOIN join_test AS d ON c.x = d.x;", dt),
+                     "c.str JOIN join_test AS d ON c.x = d.x;",
+                     dt),
                  std::runtime_error);
     EXPECT_THROW(run_multiple_agg(
                      "SELECT a.x AS x, y, b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c "
-                     "ON b.str = c.str ORDER BY x;", dt),
+                     "ON b.str = c.str ORDER BY x;",
+                     dt),
                  std::runtime_error);
     EXPECT_THROW(run_multiple_agg(
                      "SELECT count(*) FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON b.str = "
                      "c.str WHERE a.y "
-                     "< 43;", dt),
+                     "< 43;",
+                     dt),
                  std::runtime_error);
     EXPECT_THROW(run_multiple_agg(
                      "SELECT SUM(a.x), b.str FROM test AS a JOIN join_test AS b ON a.x = b.x JOIN test_inner AS c ON "
                      "b.str = c.str WHERE a.y "
-                     "= 43 group by b.str;", dt),
+                     "= 43 group by b.str;",
+                     dt),
                  std::runtime_error);
     EXPECT_THROW(run_multiple_agg(
                      "SELECT a.str as key0,a.fixed_str as key1,COUNT(*) AS color FROM test a JOIN (select str,count(*) "
                      "from test group by str order by COUNT(*) desc limit 40) b on a.str=b.str JOIN (select "
                      "fixed_str,count(*) from test group by fixed_str order by count(*) desc limit 40) c on "
-                     "c.fixed_str=a.fixed_str GROUP BY key0, key1 ORDER BY key0,key1;", dt),
+                     "c.fixed_str=a.fixed_str GROUP BY key0, key1 ORDER BY key0,key1;",
+                     dt),
                  std::runtime_error);
-    EXPECT_THROW(run_multiple_agg(
-                    "SELECT x, tnone FROM test LEFT JOIN text_group_by_test ON test.str = text_group_by_test.tdef;", dt),
-                 std::runtime_error);
-    EXPECT_THROW(run_multiple_agg(
-                    "SELECT * FROM test a JOIN test b on a.b = b.x;", dt),
-                 std::runtime_error);
-    EXPECT_THROW(run_multiple_agg(
-                    "SELECT * FROM test a JOIN test b on a.f = b.f;", dt),
-                 std::runtime_error);
+    EXPECT_THROW(
+        run_multiple_agg(
+            "SELECT x, tnone FROM test LEFT JOIN text_group_by_test ON test.str = text_group_by_test.tdef;", dt),
+        std::runtime_error);
+    EXPECT_THROW(run_multiple_agg("SELECT * FROM test a JOIN test b on a.b = b.x;", dt), std::runtime_error);
+    EXPECT_THROW(run_multiple_agg("SELECT * FROM test a JOIN test b on a.f = b.f;", dt), std::runtime_error);
 #endif
   }
 }

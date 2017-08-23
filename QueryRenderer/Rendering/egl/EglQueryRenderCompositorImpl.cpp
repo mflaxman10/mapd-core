@@ -736,12 +736,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
   const auto numSamples = getNumSamples();
 
-  RootPerGpuDataMap::iterator perGpuItem;
-  if (numSamples > 1) {
-    CHECK(_qrmPerGpuDataPtr);
-    perGpuItem = _qrmPerGpuDataPtr->find(srcGpuId);
-    CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
-  }
+  CHECK(_qrmPerGpuDataPtr);
+  auto perGpuItem = _qrmPerGpuDataPtr->find(srcGpuId);
+  CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
 
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   std::unique_ptr<CudaStateGuard> localCudaStateGuard;

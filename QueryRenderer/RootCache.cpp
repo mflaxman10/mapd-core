@@ -902,13 +902,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
 
   auto rtnpair = _queryResultMap.emplace(new NonProjectionRenderQueryCache(
-      tableId,
-      sqlStr,
-      0,
-      std::make_shared<ResultSet>(
-          std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
-      std::vector<TargetMetaInfo>(),
-      std::move(usedTablesInQuery)));
+      tableId, sqlStr, 0, nullptr, std::vector<TargetMetaInfo>(), std::move(usedTablesInQuery)));
   CHECK(rtnpair.second);
 
   return *(rtnpair.first);
@@ -980,13 +974,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache
                     "A render query result cache for table id: " + std::to_string(tableId) + " does not exist.");
 
   auto bytes = (*itr)->cachedBytes;
-  _queryResultMap.modify(
-      itr,
-      UpdateCacheResults(
-          std::make_shared<ResultSet>(
-              std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
-          std::vector<TargetMetaInfo>(),
-          0));
+  _queryResultMap.modify(itr, UpdateCacheResults(nullptr, std::vector<TargetMetaInfo>(), 0));
   _totalCachedBytes -= bytes;
 
   return *itr;
@@ -1002,13 +990,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache
                     "A render query result cache for sql \"" + sqlStr + "\" does not exist.");
 
   auto bytes = (*itr)->cachedBytes;
-  cacheMapBySql.modify(
-      itr,
-      UpdateCacheResults(
-          std::make_shared<ResultSet>(
-              std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
-          std::vector<TargetMetaInfo>(),
-          0));
+  cacheMapBySql.modify(itr, UpdateCacheResults(nullptr, std::vector<TargetMetaInfo>(), 0));
 
   _totalCachedBytes -= bytes;
 

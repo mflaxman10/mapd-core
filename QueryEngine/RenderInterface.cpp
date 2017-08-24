@@ -433,7 +433,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   LOG(ERROR) << "Cannot run testRenderSimplePolys() without cuda enabled";
-  return ResultSet(std::string(), 0, 0);
+  return std::make_shared<ResultSet>("", 0, 0, nullptr);
 #endif  // HAVE_CUDA
 }
 
@@ -521,7 +521,7 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
       std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   LOG(ERROR) << "Cannot run renderNonInSituData() without cuda enabled";
-  return ResultSet(std::string(), 0, 0);
+  return std::make_shared<ResultSet>("", 0, 0, nullptr);
 #endif  // HAVE_CUDA
 }
 

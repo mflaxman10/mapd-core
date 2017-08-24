@@ -275,8 +275,7 @@ QueryMemoryDescriptor query_mem_desc_from_thrift(const TResultSetBufferDescripto
 }  // namespace
 
 std::string ResultSet::serialize() const {
-  CHECK(permutation_.empty());
-  if (!just_explain_ && query_mem_desc_.hash_type == GroupByColRangeType::Projection) {
+  if (!just_explain_ && (query_mem_desc_.hash_type == GroupByColRangeType::Projection || !permutation_.empty())) {
     return serializeProjection();
   }
   auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>();
@@ -399,6 +398,11 @@ std::string ResultSet::serializeProjection() const {
   size_t one_row_size{8};  // Store the index of the row for now, although it's
                            // redundant since we only serialize non-empty entries.
   auto proj_query_mem_desc = query_mem_desc_;
+  proj_query_mem_desc.hash_type = GroupByColRangeType::Projection;
+  proj_query_mem_desc.keyless_hash = false;
+  proj_query_mem_desc.output_columnar = false;
+  proj_query_mem_desc.group_col_widths = {8};
+  proj_query_mem_desc.target_groupby_indices.clear();
   proj_query_mem_desc.agg_col_widths.clear();
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);

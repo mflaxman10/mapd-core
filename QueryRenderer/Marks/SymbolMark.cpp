@@ -237,6 +237,10 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_8);
 
     const auto preIsStaticShape = isEnumExplicitlyDefined(shape);
+    auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
+    if (preIsStaticShape) {
+      preShape = shape.getUniformValue();
+    }
     initPropFunc(propObj,
                  &shape,
                  _shapeJsonPath,
@@ -256,58 +260,88 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                    // set default shape to "square"
                    shape.initializeValue(static_cast<int>(SymbolShapeType::SQUARE));
                  });
-    if (preIsStaticShape != isEnumExplicitlyDefined(shape)) {
+
+    const auto isCurrStaticShape = isEnumExplicitlyDefined(shape);
+    if (preIsStaticShape != isCurrStaticShape) {
       setShaderDirty();
+    } else if (isCurrStaticShape) {
+      const auto currShape = shape.getUniformValue();
+      const auto circleVal = static_cast<int>(SymbolShapeType::CIRCLE);
+      if (currShape != preShape && (currShape == circleVal || preShape == circleVal)) {
+        setShaderDirty();
+      }
     }
 
-    initPropFunc(propObj,
-                 &x,
-                 _xJsonPath,
-                 objNumCheck,
-                 [&](const Value& jsonval) {
-                   initPropFunc(propObj, &x2, _x2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-                 },
-                 nullptr,
-                 nullptr,
-                 [&](const Value& jsonval) {
-                   initPropFunc(
-                       propObj, &x2, _x2JsonPath, objNumCheck, nullptr, nullptr, nullptr, [&](const Value& jsonval) {
-                         initPropFunc(propObj,
-                                      &xc,
-                                      _xcJsonPath,
-                                      objNumCheck,
-                                      nullptr,
-                                      nullptr,
-                                      nullptr,
-                                      [this, &propObj](const Value& jsonval) {
-                                        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                                            _ctx->getUserWidgetIds(),
-                                            propObj,
-                                            "An \"" + x.getName() + "\", \"" + x2.getName() + "\", or \"" +
-                                                xc.getName() + "\" mark property must exist for symbol marks."));
-                                      });
-                       });
-                 });
+    initPropFunc(
+        propObj,
+        &x,
+        _xJsonPath,
+        objNumCheck,
+        [&](const Value&) {
+          initPropFunc(propObj, &x2, _x2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
+          xc.clearReferences();
+          _xcJsonPath = rapidjson::Pointer();
+        },
+        nullptr,
+        nullptr,
+        [&](const Value&) {
+          initPropFunc(
+              propObj,
+              &x2,
+              _x2JsonPath,
+              objNumCheck,
+              [&](const Value&) {
+                xc.clearReferences();
+                _xcJsonPath = rapidjson::Pointer();
+              },
+              nullptr,
+              nullptr,
+              [&](const Value&) {
+                initPropFunc(
+                    propObj, &xc, _xcJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "An \"" + x.getName() + "\", \"" + x2.getName() + "\", or \"" + xc.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
+              });
+        });
 
     initPropFunc(
         propObj,
         &y,
         _yJsonPath,
         objNumCheck,
-        [&](const Value&) { initPropFunc(propObj, &y2, _y2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr); },
+        [&](const Value&) {
+          initPropFunc(propObj, &y2, _y2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
+          yc.clearReferences();
+          _ycJsonPath = rapidjson::Pointer();
+        },
         nullptr,
         nullptr,
         [&](const Value&) {
-          initPropFunc(propObj, &y2, _y2JsonPath, objNumCheck, nullptr, nullptr, nullptr, [&](const Value&) {
-            initPropFunc(
-                propObj, &yc, _ycJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-                  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                      _ctx->getUserWidgetIds(),
-                      propObj,
-                      "An \"" + y.getName() + "\", \"" + y2.getName() + "\", or \"" + yc.getName() +
-                          "\" mark property must exist for symbol marks."));
-                });
-          });
+          initPropFunc(
+              propObj,
+              &y2,
+              _y2JsonPath,
+              objNumCheck,
+              [&](const Value&) {
+                yc.clearReferences();
+                _ycJsonPath = rapidjson::Pointer();
+              },
+              nullptr,
+              nullptr,
+              [&](const Value&) {
+                initPropFunc(
+                    propObj, &yc, _ycJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "An \"" + y.getName() + "\", \"" + y2.getName() + "\", or \"" + yc.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
+              });
         });
 
     // TODO(croot): handle z
@@ -756,9 +790,7 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
   gpuData.extraFillVaos.resize(gpuData.extraFillShaders.size());
 
   if (gpuData.extraFillShaders.size() == 1) {
-    const bool isExplicitCircle =
-        (isEnumExplicitlyDefined(shape, gpuId) && shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
-    if (isExplicitCircle) {
+    if (gpuData.extraFillShaders[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     } else {
@@ -829,9 +861,7 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
   gpuData.extraStrokeVaos.resize(gpuData.extraStrokeShaders.size());
 
   if (gpuData.extraStrokeShaders.size() == 1) {
-    const bool isExplicitCircle =
-        (isEnumExplicitlyDefined(shape, gpuId) && shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
-    if (isExplicitCircle) {
+    if (gpuData.extraStrokeShaders[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {{{gpuData.instancedGeomVboPtr, gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
       gpuData.extraStrokeVaos[0] =

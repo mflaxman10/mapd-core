@@ -51,6 +51,9 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
     // empty the json path
     propJsonPath = rapidjson::Pointer();
 
+    // clear the property of all scale/data references
+    prop->clearReferences();
+
     if (postEmptyFunc) {
       postEmptyFunc(mitr->value);
     }
@@ -581,6 +584,28 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
         }
 
+        std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs, strokeGeomSrcs;
+        const auto extraFillSize = beginItr->second.extraFillShaders.size();
+        vertSrcs.resize(extraFillSize);
+        fragSrcs.resize(extraFillSize);
+
+        size_t i(0);
+        for (i = 0; i < extraFillSize; ++i) {
+          vertSrcs[i] = beginItr->second.extraFillShaders[i]->getVertexSource();
+          fragSrcs[i] = beginItr->second.extraFillShaders[i]->getFragmentSource();
+        }
+
+        const auto extraStrokeSize = beginItr->second.extraStrokeShaders.size();
+        strokeVertSrcs.resize(extraStrokeSize);
+        strokeFragSrcs.resize(extraStrokeSize);
+        strokeGeomSrcs.resize(extraStrokeSize);
+
+        for (i = 0; i < extraStrokeSize; ++i) {
+          strokeVertSrcs[i] = beginItr->second.extraStrokeShaders[i]->getVertexSource();
+          strokeFragSrcs[i] = beginItr->second.extraStrokeShaders[i]->getFragmentSource();
+          strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
+        }
+
         (*qrmItr)->makeActiveOnCurrentThread();
         renderer = (*qrmItr)->getGLRenderer();
         CHECK(renderer);
@@ -594,6 +619,25 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
         if (beginItr->second.strokeShaderPtr) {
           gpuData.strokeShaderPtr = rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+        }
+
+        gpuData.extraFillShaders.resize(extraFillSize);
+        for (i = 0; i < extraFillSize; ++i) {
+          if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
+            gpuData.extraFillShaders[i] = gpuData.shaderPtr;
+          } else {
+            gpuData.extraFillShaders[i] = rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
+          }
+        }
+
+        gpuData.extraStrokeShaders.resize(extraStrokeSize);
+        for (i = 0; i < extraStrokeSize; ++i) {
+          if (beginItr->second.extraStrokeShaders[i] == beginItr->second.strokeShaderPtr) {
+            gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
+          } else {
+            gpuData.extraStrokeShaders[i] =
+                rsrcMgr->createShader(strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+          }
         }
 
         // NOTE: we need to create the VAO after the properties have
@@ -637,6 +681,28 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
             strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
           }
 
+          std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs, strokeGeomSrcs;
+          const auto extraFillSize = beginItr->second.extraFillShaders.size();
+          vertSrcs.resize(extraFillSize);
+          fragSrcs.resize(extraFillSize);
+
+          size_t i(0);
+          for (i = 0; i < extraFillSize; ++i) {
+            vertSrcs[i] = beginItr->second.extraFillShaders[i]->getVertexSource();
+            fragSrcs[i] = beginItr->second.extraFillShaders[i]->getFragmentSource();
+          }
+
+          const auto extraStrokeSize = beginItr->second.extraStrokeShaders.size();
+          strokeVertSrcs.resize(extraStrokeSize);
+          strokeFragSrcs.resize(extraStrokeSize);
+          strokeGeomSrcs.resize(extraStrokeSize);
+
+          for (i = 0; i < extraStrokeSize; ++i) {
+            strokeVertSrcs[i] = beginItr->second.extraStrokeShaders[i]->getVertexSource();
+            strokeFragSrcs[i] = beginItr->second.extraStrokeShaders[i]->getFragmentSource();
+            strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
+          }
+
           (*qrmItr)->makeActiveOnCurrentThread();
           renderer = (*qrmItr)->getGLRenderer();
           CHECK(renderer);
@@ -651,6 +717,25 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
           if (beginItr->second.strokeShaderPtr) {
             gpuData.strokeShaderPtr = rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+          }
+
+          gpuData.extraFillShaders.resize(extraFillSize);
+          for (i = 0; i < extraFillSize; ++i) {
+            if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
+              gpuData.extraFillShaders[i] = gpuData.shaderPtr;
+            } else {
+              gpuData.extraFillShaders[i] = rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
+            }
+          }
+
+          gpuData.extraStrokeShaders.resize(extraStrokeSize);
+          for (i = 0; i < extraStrokeSize; ++i) {
+            if (beginItr->second.extraStrokeShaders[i] == beginItr->second.strokeShaderPtr) {
+              gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
+            } else {
+              gpuData.extraStrokeShaders[i] =
+                  rsrcMgr->createShader(strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+            }
           }
 
           // NOTE: we need to create the VAO after the properties have

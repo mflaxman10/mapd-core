@@ -82,6 +82,8 @@ class BaseRenderProperty {
   bool isDecimal() const { return _decimalExpScale != 0; }
   bool isUndefined() const { return !_inType && !_outType; }
 
+  virtual void clearReferences() = 0;
+
   QueryVertexBufferShPtr getVboPtr(const GpuId& gpuId) const;
   QueryVertexBufferShPtr getVboPtr() const;
 
@@ -240,8 +242,17 @@ class RenderProperty : public BaseRenderProperty {
 
   virtual QueryDataType getDataType() const { return TypeToQueryDataTypeSelector<T>::getQueryDataType(); }
 
+  void clearReferences() final {
+    _clearFieldPath();
+    _clearScalePtr();
+    _resetTypes();
+    _resetValue();
+  }
+
   void initializeValue(const T& val) {
     // TODO: this is a public function.. should I protect from already existing data?
+    _clearFieldPath();
+    _clearScalePtr();
     _resetTypes();
     _uniformVal.set(getDataType(), val);
     _validateValue(false);

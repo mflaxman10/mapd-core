@@ -1925,7 +1925,7 @@ int64_t GroupByAndAggregate::getShardedTopBucket(const ColRangeInfo& col_range_i
 
   if (shard_count) {
     CHECK(!col_range_info.bucket);
-    if (static_cast<size_t>(device_count) <= shard_count) {
+    if (static_cast<size_t>(device_count) <= shard_count && g_leaf_count) {
       bucket = shard_count * g_leaf_count;
     } else {
       bucket = device_count;

@@ -94,7 +94,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
   void _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
-                                 bool isInitializing,
+                                 const bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
   void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };

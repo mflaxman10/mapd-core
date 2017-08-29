@@ -261,7 +261,7 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
 }
 
 void SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
-                                                      bool isInitializing,
+                                                      const bool isInitializing,
                                                       const rapidjson::Value* dataObj) {
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -314,7 +314,16 @@ void SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmP
 }
 
 void SqlQueryDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
-  _runQueryAndInitResources(qrmPerGpuDataPtr, false);
+  if (!_justInitialized) {
+    if (!_isInternalCacheUpToDate()) {
+      _runQueryAndInitResources(qrmPerGpuDataPtr, false);
+    } else {
+      _layoutChanged = false;
+      _layoutOffsetChanged = false;
+    }
+  } else {
+    _justInitialized = false;
+  }
 }
 
 const std::string DataTable::defaultIdColumnName = "rowid";

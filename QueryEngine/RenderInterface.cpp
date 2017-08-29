@@ -488,9 +488,10 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
 
   auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
   render_allocator->alloc(data_query_result.num_data_bytes);
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(render_allocator->getBasePtr()),
-               data_query_result.data.get(),
-               data_query_result.num_data_bytes);
+  cuMemcpyHtoD(
+      reinterpret_cast<CUdeviceptr>(render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset()),
+      data_query_result.data.get(),
+      data_query_result.num_data_bytes);
   render_query_data->render_allocator_map_ptr->setDataLayout(data_query_result.render_data_layout);
 
   render_query_data->setInSituDataIfUnset(false);

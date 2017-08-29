@@ -97,7 +97,7 @@ void GLVertexArray::validateBuffers() {
     for (auto& boundLayoutData : vboDataItem.second.layouts) {
       if (!vbo->hasBufferLayout(boundLayoutData.first)) {
         layoutToUse = vbo->getBufferLayoutAtOffset(boundLayoutData.second.second);
-        if (*layoutToUse != *boundLayoutData.first) {
+        if (!layoutToUse || *layoutToUse != *boundLayoutData.first) {
           THROW_RUNTIME_EX("A buffer layout that is used by vertex array " + ::Rendering::GL::to_string(getRsrcId()) +
                            " is no longer attached to the vertex buffer associated with it. The vertex array is now "
                            "unusable. The vertex array will need to be re-initialized to be usable.");

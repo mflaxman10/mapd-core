@@ -434,27 +434,56 @@ bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::P
 
 void BaseMark::update() {
   std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
-  bool force = false;
+  bool force = false, forceFill = false, forceStroke = false;
   if (!_perGpuData.size()) {
     return;
   } else if (!_propsDirty) {
     dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
-    if (!dataPtr || (!(force = dataPtr->hasLayoutChanged()) && !dataPtr->hasLayoutOffsetChanged())) {
+
+    if (!dataPtr || !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
       for (auto& itr : _perGpuData) {
-        if (itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
-          force = true;
+        if (!forceFill && itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
+          forceFill = true;
+        }
+
+        if (!forceStroke && itr.second.strokeVaoPtr && itr.second.strokeVaoPtr->isDirty()) {
+          forceStroke = true;
+        }
+
+        if (!forceFill) {
+          for (auto& vao : itr.second.extraFillVaos) {
+            if (vao != itr.second.vaoPtr && vao->isDirty()) {
+              forceFill = true;
+              break;
+            }
+          }
+        }
+
+        if (!forceStroke) {
+          for (auto& vao : itr.second.extraStrokeVaos) {
+            if (vao != itr.second.strokeVaoPtr && vao->isDirty()) {
+              forceStroke = true;
+              break;
+            }
+          }
+        }
+
+        if (forceFill && forceStroke) {
           break;
         }
       }
-      if (!force && !_shaderDirty) {
+
+      if (!forceFill && !forceStroke && !_shaderDirty) {
         return;
       }
+    } else {
+      forceFill = forceStroke = force;
     }
   }
 
   _updateProps(_getUsedProps());
   _updateShader();
-  _buildVertexArrayObjectFromProperties(dataPtr, force);
+  _buildVertexArrayObjectFromProperties(dataPtr, forceFill, forceStroke);
 }
 
 void BaseMark::_updateShader(std::string& vertSrc, std::string& fragSrc) {
@@ -482,8 +511,9 @@ void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
 }
 
 void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-                                                     const bool force) {
-  if (!_propsDirty && !force) {
+                                                     const bool forceFill,
+                                                     const bool forceStroke) {
+  if (!_propsDirty && !forceFill && !forceStroke) {
     return;
   }
 
@@ -503,7 +533,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
 
     bool deleteVao = true;
-    if (itr.second.shaderPtr && (!itr.second.vaoPtr || _propsDirty || !dataPtr || force ||
+    if (itr.second.shaderPtr && (!itr.second.vaoPtr || _propsDirty || !dataPtr || forceFill ||
                                  (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
       currRenderer->bindShader(itr.second.shaderPtr);
 
@@ -516,7 +546,8 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
       itr.second.extraFillVaos.clear();
     }
 
-    if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty || !dataPtr || !deleteVao)) {
+    if (itr.second.strokeShaderPtr &&
+        (!itr.second.strokeVaoPtr || _propsDirty || !dataPtr || forceStroke || !deleteVao)) {
       currRenderer->bindShader(itr.second.strokeShaderPtr);
 
       _buildStrokeVAO(itr.first, currRenderer, rsrcMgr, itr.second);

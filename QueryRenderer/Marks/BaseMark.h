@@ -170,7 +170,9 @@ class BaseMark {
   void _setKeyInShaderSrc(std::string& shaderSrc);
 
  private:
-  void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr, const bool force);
+  void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+                                             const bool forceFill,
+                                             const bool forceStroke);
 
   virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                           const rapidjson::Pointer& objPath,

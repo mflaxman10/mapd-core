@@ -1,10 +1,6 @@
 #ifndef QUERYRENDERER_IMPL_EGL_EGLQUERYRENDERCOMPOSITORIMPL_H_
 #define QUERYRENDERER_IMPL_EGL_EGLQUERYRENDERCOMPOSITORIMPL_H_
 
-// #define GL_GLEXT_PROTOTYPES  // for GL extensions. NOTE: not using glew here as it
-// doesn't support the GLES extensions we're going to
-// use for EGLImage siblings
-
 #define EGL_EGLEXT_PROTOTYPES  // for EGL extensions
 
 #include <EGL/egl.h>

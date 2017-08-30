@@ -2,16 +2,20 @@
 #include "MapDGL.h"
 #include "GLRenderer.h"
 #include "../../RenderError.h"
+#include <glbinding/ContextInfo.h>
+#include <glbinding/gl/extension.h>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
 
 static bool supports64Ints() {
   CHECK(GLRenderer::getCurrentThreadRenderer());
-  return GLEW_NV_vertex_attrib_integer_64bit;
+  return glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit});
 }
 
-std::string gl_type_to_string(const int glType) {
+std::string gl_type_to_string(const GLenum glType) {
   switch (glType) {
     case GL_BOOL:
       return "GL_BOOL";
@@ -69,9 +73,11 @@ std::string gl_type_to_string(const int glType) {
       return "GL_INT64_VEC3_NV";
     case GL_INT64_VEC4_NV:
       return "GL_INT64_VEC4_NV";
+    default:
+      return "undefined gl type: " + std::to_string(static_cast<unsigned int>(glType));
   }
 
-  return "undefined gl type: " + std::to_string(glType);
+  return "undefined gl type: " + std::to_string(static_cast<unsigned int>(glType));
 }
 
 std::string BaseTypeGL::getTypeDefinesMacroForShader() {
@@ -84,107 +90,134 @@ std::string BaseTypeGL::getTypeDefinesMacroForShader() {
   std::string rtn =
       ""
       "#define BOOL " +
-      std::to_string(GL_BOOL) +
+      std::to_string(static_cast<unsigned int>(GL_BOOL)) +
       "\n"
       "#define BOOL_VEC2 " +
-      std::to_string(GL_BOOL_VEC2) +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC2)) +
       "\n"
       "#define BOOL_VEC3 " +
-      std::to_string(GL_BOOL_VEC3) +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC3)) +
       "\n"
       "#define BOOL_VEC4 " +
-      std::to_string(GL_BOOL_VEC4) +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC4)) +
       "\n"
       "#define INT " +
-      std::to_string(GL_INT) +
+      std::to_string(static_cast<unsigned int>(GL_INT)) +
       "\n"
       "#define INT_VEC2 " +
-      std::to_string(GL_INT_VEC2) +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC2)) +
       "\n"
       "#define INT_VEC3 " +
-      std::to_string(GL_INT_VEC3) +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC3)) +
       "\n"
       "#define INT_VEC4 " +
-      std::to_string(GL_INT_VEC4) +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC4)) +
       "\n"
       "#define FLOAT " +
-      std::to_string(GL_FLOAT) +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT)) +
       "\n"
       "#define FLOAT_VEC2 " +
-      std::to_string(GL_FLOAT_VEC2) +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC2)) +
       "\n"
       "#define FLOAT_VEC3 " +
-      std::to_string(GL_FLOAT_VEC3) +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC3)) +
       "\n"
       "#define FLOAT_VEC4 " +
-      std::to_string(GL_FLOAT_VEC4) +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC4)) +
       "\n"
       "#define DOUBLE " +
-      std::to_string(GL_DOUBLE) +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE)) +
       "\n"
       "#define DOUBLE_VEC2 " +
-      std::to_string(GL_DOUBLE_VEC2) +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC2)) +
       "\n"
       "#define DOUBLE_VEC3 " +
-      std::to_string(GL_DOUBLE_VEC3) +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC3)) +
       "\n"
       "#define DOUBLE_VEC4 " +
-      std::to_string(GL_DOUBLE_VEC4) +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC4)) +
       "\n"
       "#define UNSIGNED_INT " +
-      std::to_string(GL_UNSIGNED_INT) +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT)) +
       "\n"
       "#define UNSIGNED_INT_VEC2 " +
-      std::to_string(GL_UNSIGNED_INT_VEC2) +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC2)) +
       "\n"
       "#define UNSIGNED_INT_VEC3 " +
-      std::to_string(GL_UNSIGNED_INT_VEC3) +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3)) +
       "\n"
       "#define UNSIGNED_INT_VEC4 " +
-      std::to_string(GL_UNSIGNED_INT_VEC4) + "\n";
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
   if (supports64Ints()) {
     rtn +=
         ""
         "#define UNSIGNED_INT64_NV " +
-        std::to_string(GL_UNSIGNED_INT64_NV) +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
         "\n"
         "#define UNSIGNED_INT64_VEC2_NV " +
-        std::to_string(GL_UNSIGNED_INT64_VEC2_NV) +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
         "\n"
         "#define UNSIGNED_INT64_VEC3_NV " +
-        std::to_string(GL_UNSIGNED_INT64_VEC3_NV) +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
         "\n"
         "#define UNSIGNED_INT64_VEC4_NV " +
-        std::to_string(GL_UNSIGNED_INT64_VEC4_NV) +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
         "\n"
         "#define INT64_NV " +
-        std::to_string(GL_INT64_NV) +
+        std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
         "\n"
         "#define INT64_VEC2_NV " +
-        std::to_string(GL_INT64_VEC2_NV) +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
         "\n"
         "#define INT64_VEC3_NV " +
-        std::to_string(GL_INT64_VEC3_NV) +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
         "\n"
         "#define INT64_VEC4_NV " +
-        std::to_string(GL_INT64_VEC4_NV) + "\n";
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
   }
   return rtn + "\n";
 }
 
 std::string BaseTypeGL::getExtensionStr() {
-  if (GLEW_NV_gpu_shader5) {
+  if (glbinding::ContextInfo::supported({GLextension::GL_NV_gpu_shader5})) {
     return "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
-  } else if (GLEW_AMD_gpu_shader_int64) {
+  } else if (glbinding::ContextInfo::supported({GLextension::GL_AMD_gpu_shader_int64})) {
     return "#extension GL_AMD_gpu_shader_int64 : enable\n#define EXT_GL_AMD_gpu_shader_int64 1\n";
   }
 
   return "";
 }
 
+std::string BaseTypeGL::glslType() const {
+  if (_useAsFloat) {
+    auto numComps = numComponents();
+    if (numComps == 1) {
+      return "float";
+    } else {
+      return "vec" + std::to_string(numComps);
+    }
+  }
+  return _glslType;
+}
+
+void BaseTypeGL::bind(const gl::GLuint shaderAttrLoc, const int stride, const int offset) const {
+  if (_useAsFloat) {
+    MAPD_CHECK_GL_ERROR(glVertexAttribPointer(shaderAttrLoc,
+                                              numComponents(),
+                                              baseGLType(),
+                                              (_normalize ? gl::GL_TRUE : gl::GL_FALSE),
+                                              stride,
+                                              BUFFER_OFFSET(offset)));
+  } else {
+    MAPD_CHECK_GL_ERROR(
+        _getAltVertexAttribPointerFunc()(shaderAttrLoc, numComponents(), baseGLType(), stride, BUFFER_OFFSET(offset)));
+  }
+  MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(shaderAttrLoc));
+}
+
 template <>
-TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const int baseGLType,
-                                            const int glslGLType,
+TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const GLenum baseGLType,
+                                            const GLenum glslGLType,
                                             const std::string& glslType,
                                             const bool useAsFloat,
                                             const bool normalize)

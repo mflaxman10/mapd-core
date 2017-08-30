@@ -1,7 +1,6 @@
-#include "X11WindowManager.h"
-// #include "../Settings.h"
-#include "GlxGLWindow.h"
 #include "GlxGLRenderer.h"
+#include "X11WindowManager.h"
+#include "GlxGLWindow.h"
 #include "X11DisplayManager.h"
 #include "../../../RenderError.h"
 #include <X11/Xresource.h>
@@ -14,8 +13,8 @@ static int internalX11ErrorHandler(Display* dpy, XErrorEvent* errEvt) {
   char errtext[1024];
   XGetErrorText(dpy, errEvt->error_code, errtext, 1024);
   // CHECK(false) << "X11/Glx error caught on resource id: " << errEvt->resourceid << ". Error text: " << errtext;
-  THROW_RUNTIME_EX("X11/Glx error caught on resource id: " + std::to_string(errEvt->resourceid) + ". Error text: " +
-                   errtext);
+  THROW_RUNTIME_EX("X11/Glx error caught on resource id: " + std::to_string(errEvt->resourceid) +
+                   ". Error text: " + errtext);
   return errEvt->error_code;
 }
 
@@ -28,8 +27,7 @@ X11WindowManagerImpl::X11WindowManagerImpl() : _displayMgr() {
   XInitThreads();
 }
 
-X11WindowManagerImpl::~X11WindowManagerImpl() {
-}
+X11WindowManagerImpl::~X11WindowManagerImpl() {}
 
 std::string X11WindowManagerImpl::getName() const {
   return "X11/GLX";

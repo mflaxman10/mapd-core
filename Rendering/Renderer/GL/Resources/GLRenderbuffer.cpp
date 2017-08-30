@@ -1,16 +1,19 @@
 #include "GLRenderbuffer.h"
 #include "../MapDGL.h"
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
 namespace Resources {
 
-static void resizeRenderbuffer(GLuint rbo,
-                               GLint width,
-                               GLint height,
-                               GLint internalFormat,
-                               int numSamples = 1,
-                               bool keepBound = false) {
+static void resizeRenderbuffer(const GLuint rbo,
+                               const GLint width,
+                               const GLint height,
+                               const GLenum internalFormat,
+                               const int numSamples = 1,
+                               const bool keepBound = false) {
   int maxSize = -1;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxSize));
 

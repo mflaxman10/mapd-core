@@ -51,8 +51,6 @@ EOF
 
 brew install nodejs
 brew install golang
-brew install glfw3
-brew install glew
 
 brew install gdal --with-libkml
 

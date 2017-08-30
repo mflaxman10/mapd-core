@@ -4,7 +4,6 @@
 #include "GLResource.h"
 #include "Types.h"
 
-#include <GL/glew.h>
 #include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/random_access_index.hpp>
@@ -25,8 +24,8 @@ namespace detail {
  */
 
 struct AttachmentData {
-  GLenum attachmentType;
-  GLuint attachedTextureId;
+  gl::GLenum attachmentType;
+  gl::GLuint attachedTextureId;
   bool active;
 };
 
@@ -45,23 +44,23 @@ class AttachmentContainer {
  public:
   ~AttachmentContainer();
 
-  bool hasAttachment(GLenum attachment);
-  void addTexture2dAttachment(GLenum attachment, GLuint tex, GLenum target);
-  void addRenderbufferAttachment(GLenum attachment, GLuint rbo);
-  void removeAttachment(GLenum attachment);
+  bool hasAttachment(gl::GLenum attachment);
+  void addTexture2dAttachment(gl::GLenum attachment, gl::GLuint tex, gl::GLenum target);
+  void addRenderbufferAttachment(gl::GLenum attachment, gl::GLuint rbo);
+  void removeAttachment(gl::GLenum attachment);
 
   void enableAllAttachments();
   void disableAllAttachments();
-  void enableAttachments(const std::vector<GLenum>& attachments);
-  void disableAttachments(const std::vector<GLenum>& attachments);
-  void enableAttachment(GLenum attachment);
-  void disableAttachment(GLenum attachment);
+  void enableAttachments(const std::vector<gl::GLenum>& attachments);
+  void disableAttachments(const std::vector<gl::GLenum>& attachments);
+  void enableAttachment(gl::GLenum attachment);
+  void disableAttachment(gl::GLenum attachment);
 
   void enableGLAttachments();
 
   void clear();
 
-  static bool isColorAttachment(GLenum attachment, int maxColorAttachments);
+  static bool isColorAttachment(gl::GLenum attachment, int maxColorAttachments);
 
  private:
   AttachmentContainer();
@@ -71,14 +70,15 @@ class AttachmentContainer {
       ::boost::multi_index::indexed_by<
           // hashed on name
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::member<AttachmentData, GLenum, &AttachmentData::attachmentType>>,
+              ::boost::multi_index::member<AttachmentData, gl::GLenum, &AttachmentData::attachmentType>>,
 
-          ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>> AttachmentMap;
+          ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
+      AttachmentMap;
 
   typedef AttachmentMap::index<inorder>::type AttachmentMap_in_order;
 
   bool _dirty;
-  std::vector<GLenum> _activeAttachments;
+  std::vector<gl::GLenum> _activeAttachments;
 
   AttachmentMap _attachmentMap;
 
@@ -89,7 +89,7 @@ class AttachmentContainer {
 
 }  // namespace detail
 
-typedef std::map<GLenum, GLResourceShPtr> GLFramebufferAttachmentMap;
+typedef std::map<gl::GLenum, GLResourceShPtr> GLFramebufferAttachmentMap;
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -101,65 +101,65 @@ class GLFramebuffer : public GLResource {
  public:
   ~GLFramebuffer();
 
-  GLuint getId() const final { return _fbo; }
-  GLenum getTarget() const final { return GL_FRAMEBUFFER; }
+  gl::GLuint getId() const final { return _fbo; }
+  gl::GLenum getTarget() const final { return gl::GL_FRAMEBUFFER; }
 
   size_t getWidth() const;
   size_t getHeight() const;
   size_t getNumSamples() const;
 
-  void readPixels(GLenum attachment,
+  void readPixels(gl::GLenum attachment,
                   size_t startx,
                   size_t starty,
                   size_t width,
                   size_t height,
-                  GLenum format,
-                  GLenum type,
-                  GLvoid* data);
+                  gl::GLenum format,
+                  gl::GLenum type,
+                  gl::GLvoid* data);
 
   void blitToFramebuffer(GLFramebuffer& dstFbo,
-                         GLenum srcAttachment,
+                         gl::GLenum srcAttachment,
                          size_t srcX,
                          size_t srcY,
                          size_t srcWidth,
                          size_t srcHeight,
-                         GLenum dstAttachment,
+                         gl::GLenum dstAttachment,
                          size_t dstX,
                          size_t dstY,
                          size_t dstWidth,
                          size_t dstHeight,
-                         GLenum filter);
+                         gl::GLenum filter);
 
-  void copyPixelsToBoundPixelBuffer(GLenum attachment,
+  void copyPixelsToBoundPixelBuffer(gl::GLenum attachment,
                                     size_t startx,
                                     size_t starty,
                                     size_t width,
                                     size_t height,
                                     size_t offsetBytes,
-                                    GLenum format,
-                                    GLenum type);
+                                    gl::GLenum format,
+                                    gl::GLenum type);
 
-  void copyPixelsToPixelBuffer(GLenum attachment,
+  void copyPixelsToPixelBuffer(gl::GLenum attachment,
                                size_t startx,
                                size_t starty,
                                size_t width,
                                size_t height,
                                size_t offsetBytes,
-                               GLenum format,
-                               GLenum type,
+                               gl::GLenum format,
+                               gl::GLenum type,
                                GLPixelBuffer2dShPtr& pbo);
 
   void resize(size_t width, size_t height);
 
-  bool hasAttachment(GLenum attachment);
+  bool hasAttachment(gl::GLenum attachment);
   void enableAllAttachments();
   void disableAllAttachments();
-  void enableAttachments(const std::vector<GLenum>& activeAttachments);
-  void disableAttachments(const std::vector<GLenum>& attachmentsToDisable);
-  void enableAttachment(GLenum attachment);
-  void disableAttachment(GLenum attachment);
+  void enableAttachments(const std::vector<gl::GLenum>& activeAttachments);
+  void disableAttachments(const std::vector<gl::GLenum>& attachmentsToDisable);
+  void enableAttachment(gl::GLenum attachment);
+  void disableAttachment(gl::GLenum attachment);
 
-  GLResourceShPtr getAttachmentResource(GLenum attachment);
+  GLResourceShPtr getAttachmentResource(gl::GLenum attachment);
 
   void activateEnabledAttachmentsForDrawing();
 
@@ -167,13 +167,13 @@ class GLFramebuffer : public GLResource {
   GLFramebuffer(const RendererWkPtr& rendererPtr, const GLFramebufferAttachmentMap& attachments);
 
   // framebuffer object id
-  GLuint _fbo;
+  gl::GLuint _fbo;
 
   // texture buffers
-  std::unordered_map<GLenum, GLTexture2dShPtr> _textureBuffers;
+  std::unordered_map<gl::GLenum, GLTexture2dShPtr> _textureBuffers;
 
   // render buffers
-  std::unordered_map<GLenum, GLRenderbufferShPtr> _renderBuffers;
+  std::unordered_map<gl::GLenum, GLRenderbufferShPtr> _renderBuffers;
 
   // attachment manager
   detail::AttachmentContainer _attachmentManager;

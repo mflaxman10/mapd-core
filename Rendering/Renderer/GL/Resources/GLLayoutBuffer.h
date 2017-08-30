@@ -44,7 +44,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
   explicit GLLayoutManagerBuffer(const RendererWkPtr& rendererPtr,
                                  GLResourceType rsrcType,
                                  GLBufferType type,
-                                 GLenum target = GL_ARRAY_BUFFER,
+                                 gl::GLenum target = gl::GL_ARRAY_BUFFER,
                                  BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
                                  BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
       : GLBaseBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {}
@@ -160,7 +160,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   explicit GLLayoutBuffer(const RendererWkPtr& rendererPtr,
                           GLResourceType rsrcType,
                           GLBufferType type,
-                          GLenum target = GL_ARRAY_BUFFER,
+                          gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
       : GLLayoutManagerBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {}

@@ -1,6 +1,8 @@
 #include "GLResourceManager.h"
 #include "GLRenderer.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 

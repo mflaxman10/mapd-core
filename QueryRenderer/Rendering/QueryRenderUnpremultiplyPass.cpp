@@ -7,6 +7,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 QueryRenderUnpremultiplyPass::QueryRenderUnpremultiplyPass(::Rendering::GL::GLRendererShPtr& rendererPtr)

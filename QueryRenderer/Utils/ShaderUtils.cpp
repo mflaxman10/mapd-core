@@ -59,7 +59,7 @@ void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& pro
     std::ostringstream in_ss;
     in_ss << "<" << inname << "Enum"
           << ">";
-    boost::replace_first(shaderSrc, in_ss.str(), std::to_string(inGLType->glslGLType()));
+    boost::replace_first(shaderSrc, in_ss.str(), std::to_string(static_cast<int>(inGLType->glslGLType())));
   }
 
   std::string outname = prop.getOutGLSLName();
@@ -76,7 +76,7 @@ void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& pro
     std::ostringstream out_ss;
     out_ss << "<" << outname << "Enum"
            << ">";
-    boost::replace_first(shaderSrc, out_ss.str(), std::to_string(outGLType->glslGLType()));
+    boost::replace_first(shaderSrc, out_ss.str(), std::to_string(static_cast<int>(outGLType->glslGLType())));
   }
 }
 

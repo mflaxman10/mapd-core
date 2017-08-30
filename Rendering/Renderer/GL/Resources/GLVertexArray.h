@@ -29,8 +29,8 @@ class GLVertexArray : public GLResource {
 
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
-  GLuint getId() const final { return _vao; }
-  GLenum getTarget() const final { return GL_VERTEX_ARRAY; }
+  gl::GLuint getId() const final { return _vao; }
+  gl::GLenum getTarget() const final { return gl::GL_VERTEX_ARRAY; }
 
   void initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                   const GLIndexBufferShPtr& iboPtr = nullptr,
@@ -74,7 +74,7 @@ class GLVertexArray : public GLResource {
                          const size_t numInstancesPerAttr = 1,
                          const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
-  GLuint _vao;
+  gl::GLuint _vao;
 
   bool _dirty;
 
@@ -123,8 +123,8 @@ class GLVertexArray : public GLResource {
                           const VboAttrToShaderAttrList& attrPairs,
                           const size_t numInstancesPerAttr = 0);
 
-  std::tuple<GLShaderShPtr, GLint, GLint, GLint> _preInitialize(GLRenderer* renderer);
-  void _postInitialize(const GLIndexBufferShPtr& iboPtr, GLint currVao, GLint currVbo, GLint currIbo);
+  std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize(GLRenderer* renderer);
+  void _postInitialize(const GLIndexBufferShPtr& iboPtr, gl::GLint currVao, gl::GLint currVbo, gl::GLint currIbo);
   void _initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                    const GLIndexBufferShPtr& iboPtr,
                    GLRenderer* renderer);

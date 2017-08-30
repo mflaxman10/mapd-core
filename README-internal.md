@@ -35,8 +35,6 @@ MapD has the following dependencies:
 - [Go 1.5+](https://golang.org/)
 - [OpenJDK](http://openjdk.java.net/)
 - [CUDA 7.0+](http://nvidia.com/cuda)
-- [GLEW](http://glew.sourceforge.net/)
-- [GLFW 3.1.2+](http://www.glfw.org/)
 - [libpng](http://libpng.org/pub/png/libpng.html)
 - [libcurl](https://curl.haxx.se/)
 - [gperftools](https://github.com/gperftools/gperftools)
@@ -113,8 +111,6 @@ Most build dependencies are available via APT. Thrift is the one exception and m
                 golang \
                 libssl-dev \
                 libevent-dev \
-                libglew-dev \
-                libglfw3-dev \
                 libpng-dev \
                 libcurl4-openssl-dev \
                 xserver-xorg \
@@ -126,7 +122,6 @@ Most build dependencies are available via APT. Thrift is the one exception and m
                 maven \
                 libldap2-dev \
                 libncurses5-dev \
-                libglewmx-dev \
                 binutils-dev \
                 google-perftools \
                 libdouble-conversion-dev \
@@ -178,6 +173,16 @@ Most build dependencies are available via APT. Thrift is the one exception and m
     make install
     popd
 
+    wget --continue https://github.com/vastcharade/glbinding/archive/v2.1.4_egl.tar.gz
+    tar xvf v2.1.4_egl.tar.gz
+    mkdir -p glbinding-2.1.4_egl/build
+    pushd glbinding-2.1.4_egl/build
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local/mapd-deps -DOPTION_BUILD_DOCS=OFF -DOPTION_BUILD_EXAMPLES=OFF -DOPTION_BUILD_GPU_TESTS=OFF -DOPTION_BUILD_TESTS=OFF -DOPTION_BUILD_TOOLS=OFF -DOPTION_BUILD_WITH_BOOST_THREAD=OFF ..
+    make -j $(nproc)
+    make install
+    popd
+
+
 
 Next you need to configure symlinks so that `clang`, etc point to the newly installed `clang-3.8`:
 
@@ -208,7 +213,7 @@ CUDA and mapd-deps need to be added to `LD_LIBRARY_PATH`; CUDA and mapd-deps als
 
 Assuming you already have [yaourt](https://wiki.archlinux.org/index.php/Yaourt) or some other manager that supports the AUR installed:
 
-    yaourt -S git cmake boost google-glog extra/jdk8-openjdk clang llvm thrift go cuda nvidia glew glfw libpng
+    yaourt -S git cmake boost google-glog extra/jdk8-openjdk clang llvm thrift go cuda nvidia libpng
     wget https://flexpp-bisonpp.googlecode.com/files/bisonpp-1.21-45.tar.gz
     tar xvf bisonpp-1.21-45.tar.gz
     cd bison++-1.21

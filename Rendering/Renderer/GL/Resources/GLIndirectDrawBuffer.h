@@ -22,7 +22,7 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
                                     GLBufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
-      : GLBaseBuffer(rendererPtr, rsrcType, bufferType, GL_DRAW_INDIRECT_BUFFER, accessType, accessFreq) {}
+      : GLBaseBuffer(rendererPtr, rsrcType, bufferType, gl::GL_DRAW_INDIRECT_BUFFER, accessType, accessFreq) {}
 
   void _makeEmpty() final {}
 };
@@ -38,7 +38,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
     GLBaseBuffer::bufferData(&indirectDrawData[0], indirectDrawData.size() * sizeof(T));
   }
 
-  void bufferData(const void* data, size_t numBytes, GLenum altTarget = 0) {
+  void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = 0) {
     RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
                       "Cannot allocate an indirect draw buffer of type " + to_string(getResourceType()) + " with " +
                           std::to_string(numBytes) + " bytes. The size of the buffer must be a multiple of " +

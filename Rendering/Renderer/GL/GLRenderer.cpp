@@ -1,3 +1,6 @@
+#include <glbinding/Binding.h>
+#include <glbinding/gl/gl.h>
+
 #include "GLRenderer.h"
 #include "GLResourceManager.h"
 #include "../../RenderError.h"
@@ -7,6 +10,8 @@
 #include <thread>
 #include <mutex>
 #include <array>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
@@ -37,27 +42,6 @@ GLRenderer* GLRenderer::getCurrentThreadRenderer() {
 
 Window* GLRenderer::getCurrentThreadWindow() {
   return _currentWindow;
-}
-
-// static void setInactiveRendererOnCurrentThread() {
-//   if (_currentRenderer) {
-//     _currentRenderer->makeInactive();
-//   }
-// }
-
-GLRenderer::GLRenderer(const RendererSettings& settings)
-    : Renderer(settings), _glRsrcMgrPtr(nullptr), _glewInitialized(false), _bindState(this) {
-#ifdef GLEW_MX
-  memset(&_glewContext, 0, sizeof(GLEWContext));
-#endif
-}
-
-GLRenderer::~GLRenderer() {
-  _glewInitialized = false;
-
-  // #ifdef GLEW_MX
-  //   memset(&_glewContext, 0, sizeof(GLEWContext));
-  // #endif
 }
 
 void GLRenderer::initialize() {
@@ -117,6 +101,7 @@ void GLRenderer::makeActiveOnCurrentThread(Window* window) {
   }
 
   _makeActiveOnCurrentThreadImpl(windowToUse);
+  ::glbinding::Binding::useCurrentContext();
 
   _currentRenderer = this;
   _currentWindow = windowToUse;
@@ -156,16 +141,6 @@ void GLRenderer::setResourceManager(const GLResourceManagerShPtr& glRsrcMgr) {
   CHECK(_glRsrcMgrPtr == nullptr);
   _glRsrcMgrPtr = glRsrcMgr;
 }
-
-#ifdef GLEW_MX
-GLEWContext* GLRenderer::glewGetContext() {
-  return &_glewContext;
-}
-
-const GLEWContext* GLRenderer::glewGetContext() const {
-  return &_glewContext;
-}
-#endif
 
 const GLWindow* GLRenderer::getPrimaryGLWindow() const {
   const Window* window = getPrimaryWindow();
@@ -672,7 +647,7 @@ void GLRenderer::getReadFramebufferPixels(const GLenum readBuffer,
   MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, data));
 
   if (currReadBuffer != static_cast<GLint>(readBuffer)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(currReadBuffer));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
   }
 }
 
@@ -737,24 +712,14 @@ void GLRenderer::getBoundTexture2dArrayPixels(const size_t width,
   MAPD_CHECK_GL_ERROR(glGetTexImage(target, 0, format, type, data));
 }
 
-void GLRenderer::_initGLEW(GLWindow* primaryWindow) {
-  if (_glewInitialized) {
+void GLRenderer::_initGLLoader(GLWindow* primaryWindow) {
+  if (_glloaderInitialized) {
     return;
   }
 
   makeActiveOnCurrentThread(primaryWindow);
-
-  glewExperimental = GL_TRUE;  // needed for core profile
-  GLenum err = glewInit();
-  if (err != 0) {
-    char errstr[512];
-    snprintf(errstr, sizeof(errstr), "%s", glewGetErrorString(err));
-    THROW_RUNTIME_EX("GLEW error: Couldn\'t initialize glew. " + std::string(errstr));
-  }
-
-  err = glGetError();  // clear error code? This is due to a deprecated GL function call during glewInit()
-
-  _glewInitialized = true;
+  ::glbinding::Binding::initialize(false);
+  _glloaderInitialized = true;
 }
 
 void GLRenderer::_cleanupResources() {
@@ -768,6 +733,8 @@ void GLRenderer::_cleanupResources() {
 
   makeActiveOnCurrentThread();
   _glRsrcMgrPtr->_cleanupResources();
+  ::glbinding::Binding::releaseCurrentContext();
+  _glloaderInitialized = false;
 
   if (currRenderer) {
     currRenderer->makeActiveOnCurrentThread(currWindow);
@@ -818,6 +785,14 @@ void GLRenderer::TypeToGLGetSelector<int64_t>::getFunc(const GLenum pname, gltyp
 
 void GLRenderer::TypeToGLGetSelector<int64_t>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetInteger64i_v(pname, index, data));
+}
+
+void GLRenderer::TypeToGLGetSelector<GLenum>::getFunc(const GLenum pname, gltype* params) {
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(pname, params));
+}
+
+void GLRenderer::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pname, const int index, gltype* data) {
+  MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }
 
 }  // namespace GL

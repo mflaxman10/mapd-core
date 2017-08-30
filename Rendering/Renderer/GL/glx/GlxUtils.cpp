@@ -2,6 +2,7 @@
 #include "GlxGLRenderer.h"
 #include "../../../RenderError.h"
 #include <vector>
+#include <GL/glx.h>
 
 namespace Rendering {
 
@@ -12,15 +13,37 @@ using Settings::IntConstant;
 namespace GL {
 namespace GLX {
 
+bool supportsGlxExtension(Display* dpy, const int screen, const std::string& extname) {
+  CHECK(dpy == glXGetCurrentDisplay());
+  const char *start, *end;
+  if (!dpy) {
+    return false;
+  }
+  start = glXQueryExtensionsString(dpy, screen);
+  if (!start) {
+    return false;
+  }
+  end = start + strlen(start);
+
+  const char *p, *nameptr = extname.c_str();
+  auto namelen = extname.size();
+  p = start;
+  while (p < end) {
+    auto nptr = strchr(p, ' ');
+    auto n = (nptr != NULL ? nptr - p : strlen(p));
+    if (namelen == n && strncmp(nameptr, p, namelen) == 0) {
+      return true;
+    }
+    p += n + 1;
+  }
+  return false;
+}
+
 /**
  * NOTE: a GlxGLRenderer is passed in as an argument to chooseFbConfigFromSettings
  * to appease the glxewGetContext requirement for GLEW_MX-related extension/version
  * checks.
  */
-
-#ifdef GLEW_MX
-#define glxewGetContext renderer->glxewGetContext
-#endif
 
 void appendFbBufferAttrs(GlxGLRenderer* renderer,
                          IntConstant drawableType,
@@ -41,9 +64,9 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
       switch (colorConstant) {
         case IntConstant::RGBA16F:
         case IntConstant::RGBA32F:
-          // Need GlxGLRenderer* here, which should have called glxewInit()
-          // if GLEW_MX is enabled.
-          RUNTIME_EX_ASSERT(GLXEW_ARB_fbconfig_float, "Error: GlxGLWindow: GLX framebuffer doesn't support floats.");
+          RUNTIME_EX_ASSERT(supportsGlxExtension(
+                                renderer->getXDisplayPtr().get(), renderer->getXScreenId(), "GLX_ARB_fbconfig_float"),
+                            "Error: GlxGLWindow: GLX framebuffer doesn't support floats.");
           attributes.push_back(GLX_RENDER_TYPE);
 #ifdef GLX_RGBA_FLOAT_BIT_ARB
           attributes.push_back(GLX_RGBA_FLOAT_BIT_ARB);

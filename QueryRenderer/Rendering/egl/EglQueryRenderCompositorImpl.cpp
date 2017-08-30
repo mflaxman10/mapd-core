@@ -15,6 +15,12 @@
 #include <Rendering/Renderer/GL/egl/EglDisplayManager.h>
 #include <Shared/scope.h>
 
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+
+#ifdef HAVE_CUDA
+#include <cudaGL.h>
+#endif  // HAVE_CUDA
+
 namespace QueryRenderer {
 namespace Impl {
 namespace EGL {

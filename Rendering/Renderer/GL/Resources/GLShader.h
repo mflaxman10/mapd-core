@@ -5,7 +5,9 @@
 #include "../../../RenderError.h"
 #include "GLResource.h"
 #include "Types.h"
-#include <GL/glew.h>
+
+#include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
 #include <string>
 #include <unordered_map>
 #include <memory>
@@ -18,96 +20,103 @@ namespace Resources {
 namespace detail {
 
 struct AttrInfo {
-  GLint type;
-  GLint size;
-  GLuint location;
+  gl::GLenum type;
+  gl::GLint size;
+  gl::GLuint location;
 
-  AttrInfo(GLint t, GLint s, GLuint l) : type(t), size(s), location(l) {}
+  AttrInfo(const gl::GLenum t, const gl::GLint s, const gl::GLuint l) : type(t), size(s), location(l) {}
   ~AttrInfo() {}
 };
 
 struct UniformAttrInfo : AttrInfo {
-  UniformAttrInfo(GLint t, GLint s, GLuint l) : AttrInfo(t, s, l) {}
-  virtual void setAttr(const void* data, GLint dataSize) = 0;
+  UniformAttrInfo(const gl::GLenum t, const gl::GLint s, const gl::GLuint l) : AttrInfo(t, s, l) {}
+  virtual void setAttr(const void* data, const gl::GLint dataSize) = 0;
 };
 
 struct UniformMatrixfAttr : UniformAttrInfo {
   uint8_t numElems;
   bool transpose;
 
-  UniformMatrixfAttr(GLint t, GLint s, GLuint l, GLuint numCols, GLuint numRows)
+  UniformMatrixfAttr(const gl::GLenum t,
+                     const gl::GLint s,
+                     const gl::GLuint l,
+                     const gl::GLuint numCols,
+                     const gl::GLuint numRows)
       : UniformAttrInfo(t, s, l), numElems(numCols * numRows), transpose(false) {}
 };
 
 struct UniformSamplerAttr : UniformAttrInfo {
-  UniformSamplerAttr(GLint t, GLint s, GLuint l, GLenum target, GLint startTxImgUnit = -1);
+  UniformSamplerAttr(const gl::GLenum t,
+                     const gl::GLint s,
+                     const gl::GLuint l,
+                     const gl::GLenum target,
+                     const gl::GLenum startTxImgUnit = gl::GL_ZERO);
 
-  void setAttr(const void* data, GLint dataSize) final;
-  GLint setTexImgUnit(const GLint texImgUnit, const int numElems = -1);
+  void setAttr(const void* data, const gl::GLint dataSize) final;
+  gl::GLenum setTexImgUnit(const gl::GLenum texImgUnit, const int numElems = -1);
 
-  GLenum target;
-  GLint startTexImgUnit;
+  gl::GLenum target;
+  gl::GLenum startTexImgUnit;
 };
 
 struct UniformImageLoadStoreAttr : UniformAttrInfo {
-  UniformImageLoadStoreAttr(GLint t,
-                            GLint s,
-                            GLuint l,
-                            GLenum format,
-                            GLenum access = GL_READ_ONLY,
-                            bool isMultisampled = false,
-                            GLint startImgUnit = -1);
+  UniformImageLoadStoreAttr(const gl::GLenum t,
+                            const gl::GLint s,
+                            const gl::GLuint l,
+                            const gl::GLenum format,
+                            const gl::GLenum access = gl::GL_READ_ONLY,
+                            const bool isMultisampled = false,
+                            const gl::GLint startImgUnit = -1);
 
-  void setAttr(const void* data, GLint attrSize) final;
-  void setAttr(const void* data, GLint attrSize, bool layered, int layerIdx);
-  void setImgUnit(GLint imgUnit, GLint attrSize);
+  void setAttr(const void* data, const gl::GLint attrSize) final;
+  void setAttr(const void* data, const gl::GLint attrSize, const bool layered, const int layerIdx);
+  void setImgUnit(const gl::GLint imgUnit, const gl::GLint attrSize);
 
-  GLenum format;
-  GLenum access;
+  gl::GLenum format;
+  gl::GLenum access;
   bool isMultisampled;
-  GLint startImgUnit;
+  gl::GLint startImgUnit;
 };
 
 struct UniformBlockAttrInfo {
   std::string blockName;
-  GLint blockIndex;
-  GLint bufferSize;
-  GLint bufferBindingIndex;
+  gl::GLint blockIndex;
+  gl::GLint bufferSize;
+  gl::GLint bufferBindingIndex;
   std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>> activeAttrs;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
   UniformBlockAttrInfo(const std::set<std::string>& supportedExtensions,
                        const GLShaderShPtr& shaderPtr,
                        const std::string& blockName,
-                       GLint blockIndex,
-                       GLint bufferSize,
-                       GLint bufferBindingIndex,
-                       ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED);
+                       const gl::GLint blockIndex,
+                       const gl::GLint bufferSize,
+                       const gl::GLint bufferBindingIndex,
+                       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED);
 
-  void setBufferBinding(GLuint programId, GLint bindingIndex);
-  void bindBuffer(GLuint bufferId);
-  void bindBuffer(GLuint bufferId, size_t offsetBytes, size_t sizeBytes);
+  void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
+  void bindBuffer(const gl::GLuint bufferId);
+  void bindBuffer(const gl::GLuint bufferId, const size_t offsetBytes, const size_t sizeBytes);
 
-  // void addActiveAttr(const std::string& attrName, GLint type, GLint size, GLuint location, GLuint idx);
-  void addActiveAttr(const std::string& attrName, GLint type, GLint size, GLuint idx);
+  void addActiveAttr(const std::string& attrName, const gl::GLenum type, const gl::GLint size, const gl::GLuint idx);
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {
   UniformSubroutineAttrInfo(const std::string& subroutineName,
-                            GLint sz,
-                            GLuint loc,
-                            GLint index,
-                            GLenum shaderStage,
-                            std::unordered_map<std::string, GLuint> compatibleSubroutines);
+                            const gl::GLint sz,
+                            const gl::GLuint loc,
+                            const gl::GLint index,
+                            const gl::GLenum shaderStage,
+                            const std::unordered_map<std::string, gl::GLuint>& compatibleSubroutines);
 
-  void setAttr(const void* data, GLint attrSize) final;
-  GLuint getCompatibleSubroutineIndex(const std::string& compatibleSubroutine);
+  void setAttr(const void* data, const gl::GLint attrSize) final;
+  gl::GLuint getCompatibleSubroutineIndex(const std::string& compatibleSubroutine);
 
   std::string subroutineName;
-  GLuint index;
-  GLenum shaderStage;
+  gl::GLuint index;
+  gl::GLenum shaderStage;
 
-  std::unordered_map<std::string, GLuint> compatibleSubroutines;
+  std::unordered_map<std::string, gl::GLuint> compatibleSubroutines;
 };
 
 }  // namespace detail
@@ -116,15 +125,15 @@ class GLShader : public GLResource {
  public:
   ~GLShader();
 
-  GLuint getId() const final { return _programId; }
-  GLenum getTarget() const final { return GL_SHADER; }
+  gl::GLuint getId() const final { return _programId; }
+  gl::GLenum getTarget() const final { return gl::GL_SHADER; }
 
   std::string getVertexSource() const;
   std::string getGeometrySource() const;
   std::string getFragmentSource() const;
 
   bool hasUniformAttribute(const std::string& attrName);
-  GLint getUniformAttributeGLType(const std::string& attrName);
+  gl::GLenum getUniformAttributeGLType(const std::string& attrName);
 
   GLShaderBlockLayoutShPtr getBlockLayout(const std::string& blockName) const;
 
@@ -132,10 +141,10 @@ class GLShader : public GLResource {
   // shader.setUniformAttribute("attrName", 1+2);
   // Need to find a way to deal with this
   template <typename T>
-  void setUniformAttribute(const std::string& attrName, T attrValue) {
+  void setUniformAttribute(const std::string& attrName, const T attrValue) {
     detail::UniformAttrInfo* info = _validateAttr(attrName);
 
-    GLint attrSz = info->size;
+    gl::GLint attrSz = info->size;
     RUNTIME_EX_ASSERT(attrSz == 1,
                       "Uniform attribute \"" + attrName +
                           "\" is not the appropriate size. It is size 1 but should be " + std::to_string(attrSz) + ".");
@@ -145,10 +154,12 @@ class GLShader : public GLResource {
   }
 
   template <typename T>
-  void setUniformAttribute(const std::string& attrName, const std::vector<T>& attrValue, bool checkFullSize = true) {
+  void setUniformAttribute(const std::string& attrName,
+                           const std::vector<T>& attrValue,
+                           const bool checkFullSize = true) {
     detail::UniformAttrInfo* info = _validateAttr(attrName);
 
-    GLuint attrSz = info->size;
+    gl::GLuint attrSz = info->size;
 
     RUNTIME_EX_ASSERT((checkFullSize && attrSz == attrValue.size()) || (!checkFullSize && attrValue.size() < attrSz),
                       "Uniform attribute: " + attrName + " is not the appropriate size. It is size " +
@@ -162,11 +173,11 @@ class GLShader : public GLResource {
   void setUniformAttribute(const std::string& attrName, const std::array<T, N>& attrValue) {
     detail::UniformAttrInfo* info = _validateAttr(attrName);
 
-    GLuint attrSz = 0;
+    gl::GLuint attrSz = 0;
 
     auto matrixPtr = dynamic_cast<detail::UniformMatrixfAttr*>(info);
     if (matrixPtr) {
-      attrSz = static_cast<GLuint>(matrixPtr->numElems);
+      attrSz = static_cast<gl::GLuint>(matrixPtr->numElems);
     } else {
       attrSz = info->size;
     }
@@ -182,19 +193,19 @@ class GLShader : public GLResource {
   void setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc);
   void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures);
   void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dArrayShPtr>& textures);
-  void setSamplerTextureImageUnit(const std::string& attrName, const GLenum startTexImageUnit);
-  GLint setSamplerArrayTextureImageUnit(const std::string& attrName,
-                                        const GLenum startTexImageUnit,
-                                        const int numElemsToSet = -1);
+  void setSamplerTextureImageUnit(const std::string& attrName, const gl::GLenum startTexImageUnit);
+  gl::GLenum setSamplerArrayTextureImageUnit(const std::string& attrName,
+                                             const gl::GLenum startTexImageUnit,
+                                             const int numElemsToSet = -1);
 
   // TODO(croot): support mip-maps
-  void setImageLoadStoreAttribute(const std::string& attrName, const GLResource* rsrc, int layerIdx = 0);
-  void setImageLoadStoreAttribute(const std::string& attrName, const GLResourceShPtr& rsrc, int layerIdx = 0);
+  void setImageLoadStoreAttribute(const std::string& attrName, const GLResource* rsrc, const int layerIdx = 0);
+  void setImageLoadStoreAttribute(const std::string& attrName, const GLResourceShPtr& rsrc, const int layerIdx = 0);
   void setImageLoadStoreAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& rsrcs);
   // TODO(croot): match this api with the setSamplerTextureImageUnit??
-  // That function uses a GLenum (i.e. GL_TEXTURE0, etc.) to create the
+  // That function uses a gl::GLenum (i.e. GL_TEXTURE0, etc.) to create the
   // image unit. Should we do the same here?
-  void setImageLoadStoreImageUnit(const std::string& attrName, int startImgUnit);
+  void setImageLoadStoreImageUnit(const std::string& attrName, const int startImgUnit);
 
   void setSubroutine(const std::string& subroutineAttrName, const std::string& compatibleSubroutineName);
   void setSubroutines(const std::unordered_map<std::string, std::string>& subroutineVals);
@@ -202,11 +213,11 @@ class GLShader : public GLResource {
   bool hasUniformBlockAttribute(const std::string& attrName);
   void bindUniformBufferToBlock(const std::string& blockName,
                                 const GLUniformBufferShPtr& ubo,
-                                int idx = -1,
+                                const int idx = -1,
                                 const GLShaderBlockLayoutShPtr& layoutPtr = nullptr);
 
   bool hasVertexAttribute(const std::string& attrName) const;
-  GLuint getVertexAttributeLocation(const std::string& attrName) const;
+  gl::GLuint getVertexAttributeLocation(const std::string& attrName) const;
 
  private:
   GLShader(const RendererWkPtr& rendererPtr);
@@ -216,10 +227,10 @@ class GLShader : public GLResource {
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformBlockAttrInfo>> UniformBlockAttrMap;
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformSubroutineAttrInfo>> UniformSubroutineAttrMap;
 
-  GLuint _vertShaderId;
-  GLuint _geomShaderId;
-  GLuint _fragShaderId;
-  GLuint _programId;
+  gl::GLuint _vertShaderId;
+  gl::GLuint _geomShaderId;
+  gl::GLuint _fragShaderId;
+  gl::GLuint _programId;
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
   UniformSubroutineAttrMap _uniformSubroutineAttrs;
@@ -233,9 +244,9 @@ class GLShader : public GLResource {
   detail::UniformImageLoadStoreAttr* _validateImageLoadStoreAttr(const std::string& attrName);
   detail::UniformBlockAttrInfo* _validateBlockAttr(const std::string& blockName,
                                                    const GLUniformBufferShPtr& ubo,
-                                                   size_t idx);
+                                                   const size_t idx);
   detail::UniformSubroutineAttrInfo* _validateSubroutineAttr(const std::string& attrName);
-  std::unordered_map<GLenum, std::vector<GLuint>> _activeSubroutines;
+  std::unordered_map<gl::GLenum, std::vector<gl::GLuint>> _activeSubroutines;
 
   friend class ::Rendering::GL::GLResourceManager;
 };

@@ -6,6 +6,7 @@
 #include "../GLRenderer.h"
 #include "../../../Window.h"
 #include "Types.h"
+#include <glbinding/gl/types.h>
 #include <thread>
 #include <glog/logging.h>
 
@@ -19,8 +20,8 @@ class GLResource {
 
   GLResourceType getResourceType() const { return _rsrcType; }
   UniqueResourceId getRsrcId() const;
-  virtual GLuint getId() const = 0;
-  virtual GLenum getTarget() const = 0;
+  virtual gl::GLuint getId() const = 0;
+  virtual gl::GLenum getTarget() const = 0;
 
   bool isUsable() const { return (!_rendererPtr.expired() && _usable); }
   bool isUsableOnThread() const {

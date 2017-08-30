@@ -3,6 +3,8 @@
 #include "GLIndexBuffer.h"
 #include "../GLResourceManager.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace Resources {

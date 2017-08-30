@@ -95,7 +95,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   static int maxUniformBlockSize;
 
   template <typename T, int numComponents = 1>
-  void addAttribute(const std::string& attrName, GLuint attrIdx) {
+  void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {
     CHECK(_addingAttrs) << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
     RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
                       "GLShaderBlockLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
@@ -107,13 +107,13 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
     CHECK(_layoutType == ShaderBlockLayoutType::PACKED || _layoutType == ShaderBlockLayoutType::SHARED);
 
-    GLint offset = -1;
+    gl::GLint offset = -1;
 
     // TODO(croot): does the appropriate context need to be active?
     GLShaderShPtr shader = _shaderPtr.lock();
 
     CHECK(shader && _itemByteSize > 0);
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(shader->getId(), 1, &attrIdx, GL_UNIFORM_OFFSET, &offset));
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
     CHECK(offset >= 0) << "Attribute " << attrName
                        << " is not a part of a shader storage block. Cannot retrieve its offset";
 

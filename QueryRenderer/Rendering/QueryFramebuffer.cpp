@@ -5,6 +5,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <cstring>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;

@@ -468,7 +468,7 @@ class Scale : public BaseScale {
         // range-related accumAttrs, so two flags:
         // ignoreDomainAccumAttrs and ignoreRangeAccumAttrs
         boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
-        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(_rangeTypeGL->glslGLType()));
+        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
       }
     } else {
       shaderCode = scaleVertexShaderSource[static_cast<int>(scaleShader)];
@@ -485,14 +485,14 @@ class Scale : public BaseScale {
 
         CHECK(typeGLToUse);
         boost::replace_first(shaderCode, "<domainType>", typeGLToUse->glslType());
-        boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(typeGLToUse->glslGLType()));
+        boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(static_cast<int>(typeGLToUse->glslGLType())));
       }
 
       if (!ignoreRange) {
         // NOTE: not using the range override data here because it should
         // be the same type as the original range data
         boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
-        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(_rangeTypeGL->glslGLType()));
+        boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
       }
 
       ss << _domainPtr.size();

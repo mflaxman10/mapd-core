@@ -10,6 +10,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <regex>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;

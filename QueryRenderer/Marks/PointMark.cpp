@@ -10,7 +10,7 @@
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/regex.hpp>
 
-// #include <fstream>
+using namespace gl;
 
 namespace QueryRenderer {
 
@@ -341,7 +341,7 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   static const std::string invalidKeyAttrName = "invalidKey";
   if (key.hasVboPtr()) {
     if (activeShader->hasUniformAttribute(invalidKeyAttrName)) {
-      GLint type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
+      auto type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
       auto vboPtr = key.getVboPtr();
       CHECK(vboPtr);
       auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());

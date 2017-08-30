@@ -5,6 +5,11 @@
 #include "GLRenderbuffer.h"
 #include "GLPixelBuffer2d.h"
 
+#include <glbinding/gl/functions.h>
+#include <glbinding/gl/bitfield.h>
+
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace Resources {
@@ -19,7 +24,7 @@ AttachmentContainer::AttachmentContainer() {
 AttachmentContainer::~AttachmentContainer() {}
 
 inline bool AttachmentContainer::isColorAttachment(GLenum attachment, int maxColorAttachments) {
-  return static_cast<int>(attachment - GL_COLOR_ATTACHMENT0) < maxColorAttachments;
+  return static_cast<int>(attachment) - static_cast<int>(GL_COLOR_ATTACHMENT0) < maxColorAttachments;
 }
 
 bool AttachmentContainer::hasAttachment(GLenum attachment) {
@@ -306,9 +311,9 @@ void GLFramebuffer::readPixels(GLenum attachment,
   // argument, or supply an api to the renderer directly, which will then call this function
   // which would be private.
 
-  RUNTIME_EX_ASSERT(
-      _attachmentManager.hasAttachment(attachment),
-      "Error trying to read pixels from fbo attachment " + std::to_string(attachment) + ". Attachment doesn't exist.");
+  RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
+                    "Error trying to read pixels from fbo attachment " + std::to_string(static_cast<int>(attachment)) +
+                        ". Attachment doesn't exist.");
 
   validateUsability(__FILE__, __LINE__);
 
@@ -330,7 +335,7 @@ void GLFramebuffer::readPixels(GLenum attachment,
   MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, data));
 
   if (isColor && currReadBuffer != static_cast<GLint>(attachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(currReadBuffer));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
   }
 
   if (bind) {
@@ -351,11 +356,11 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                                       size_t dstHeight,
                                       GLenum filter) {
   RUNTIME_EX_ASSERT(hasAttachment(srcAttachment),
-                    "Error trying to blit fbo attachment " + std::to_string(srcAttachment) +
+                    "Error trying to blit fbo attachment " + std::to_string(static_cast<int>(srcAttachment)) +
                         ". Attachment doesn't exist in src fbo.");
 
   RUNTIME_EX_ASSERT(dstFbo.hasAttachment(dstAttachment),
-                    "Error trying to blit fbo attachment " + std::to_string(dstAttachment) +
+                    "Error trying to blit fbo attachment " + std::to_string(static_cast<int>(dstAttachment)) +
                         ". Attachment doesn't exist in dst fbo.");
 
   bool isSrcColor =
@@ -364,13 +369,15 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
       detail::AttachmentContainer::isColorAttachment(dstAttachment, dstFbo._attachmentManager._maxColorAttachments);
 
   RUNTIME_EX_ASSERT(isSrcColor == isDstColor,
-                    "Error trying to blit an fbo to another fbo. The attachments " + std::to_string(srcAttachment) +
-                        " and " + std::to_string(dstAttachment) + " are not compatible types.");
+                    "Error trying to blit an fbo to another fbo. The attachments " +
+                        std::to_string(static_cast<int>(srcAttachment)) + " and " +
+                        std::to_string(static_cast<int>(dstAttachment)) + " are not compatible types.");
 
   if (!isSrcColor) {
     RUNTIME_EX_ASSERT(srcAttachment == dstAttachment,
-                      "Error trying to blit an fbo to another fbo. The attachments " + std::to_string(srcAttachment) +
-                          " and " + std::to_string(dstAttachment) + " are not compatible types.");
+                      "Error trying to blit an fbo to another fbo. The attachments " +
+                          std::to_string(static_cast<int>(srcAttachment)) + " and " +
+                          std::to_string(static_cast<int>(dstAttachment)) + " are not compatible types.");
   }
 
   RUNTIME_EX_ASSERT(srcWidth > 0 && srcHeight > 0 && dstWidth > 0 && dstHeight > 0,
@@ -401,7 +408,7 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                         ", " + std::to_string(dstY0) + "], dims: " + std::to_string(dstFullWidth) + "x" +
                         std::to_string(dstFullHeight));
 
-  GLbitfield mask;
+  ClearBufferMask mask;
 
   if (isSrcColor) {
     mask = GL_COLOR_BUFFER_BIT;
@@ -417,7 +424,8 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
         mask = GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
         break;
       default:
-        THROW_RUNTIME_EX("Error trying to blit fbos: unsupported attachment " + std::to_string(srcAttachment));
+        THROW_RUNTIME_EX("Error trying to blit fbos: unsupported attachment " +
+                         std::to_string(static_cast<int>(srcAttachment)));
     }
   }
 
@@ -452,7 +460,7 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   GLenum err = glGetError();
 
   if (currReadBuffer != static_cast<GLint>(srcAttachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(currReadBuffer));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
   }
 
   if (bindSrc) {
@@ -460,7 +468,7 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   }
 
   if (currDrawBuffer != static_cast<GLint>(dstAttachment)) {
-    MAPD_CHECK_GL_ERROR(glDrawBuffer(currDrawBuffer));
+    MAPD_CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(currDrawBuffer)));
   }
 
   if (bindDst) {
@@ -483,9 +491,9 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   // argument, or supply an api to the renderer directly, which will then call this function
   // which would be private.
 
-  RUNTIME_EX_ASSERT(
-      _attachmentManager.hasAttachment(attachment),
-      "Error trying to read pixels from fbo attachment " + std::to_string(attachment) + ". Attachment doesn't exist.");
+  RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
+                    "Error trying to read pixels from fbo attachment " + std::to_string(static_cast<int>(attachment)) +
+                        ". Attachment doesn't exist.");
 
   validateUsability(__FILE__, __LINE__);
 
@@ -518,7 +526,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, BUFFER_OFFSET(offsetBytes)));
 
   if (currReadBuffer != static_cast<GLint>(attachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(currReadBuffer));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
   }
 
   if (fboBind) {

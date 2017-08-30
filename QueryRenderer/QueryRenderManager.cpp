@@ -9,6 +9,8 @@
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <QueryEngine/Execute.h>
 
+#include <glbinding/gl/types.h>
+
 #ifdef HAVE_BLOSC
 #include <blosc.h>
 #endif
@@ -18,8 +20,11 @@
 
 #include "rapidjson/error/en.h"
 
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+
 #ifdef HAVE_CUDA
 #include <cuda.h>
+#include <cudaGL.h>
 #else
 #include <Shared/nocuda.h>
 #endif  // HAVE_CUDA
@@ -152,8 +157,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   RUNTIME_EX_ASSERT(numGpus == static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                        std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
-                        std::to_string(numGpus));
+                        std::to_string(_cudaMgr->deviceProperties.size()) +
+                        ", num GL devices: " + std::to_string(numGpus));
 
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
 

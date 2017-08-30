@@ -1,22 +1,17 @@
 #ifndef RENDERING_GL_MAPDGL_H_
 #define RENDERING_GL_MAPDGL_H_
 
-#include <GL/glew.h>
+#include <glbinding/gl/enum.h>
 #include <stdexcept>
 
 namespace Rendering {
 
 namespace GL {
 
-#ifdef GLEW_MX
-// #define glewGetContext
-GLEWContext* glewGetContext();
-#endif
-
 #define BUFFER_OFFSET(i) ((char*)NULL + (i))
 
 std::string getGLErrorStr();
-std::string getGLErrorStr(const GLenum err);
+std::string getGLErrorStr(const gl::GLenum err);
 void checkGLError(const char* cmd, const char* file, int line);
 void checkGLMemError(const char* file, int line);
 
@@ -26,7 +21,7 @@ void checkGLMemError(const char* file, int line);
     struct MAPD_GL_ERR {                                                        \
       ~MAPD_GL_ERR() { Rendering::GL::checkGLError(#cmd, __FILE__, __LINE__); } \
     } MAPD_GL_ERR_INST;                                                         \
-    (void) MAPD_GL_ERR_INST;                                                    \
+    (void)MAPD_GL_ERR_INST;                                                     \
     return cmd;                                                                 \
   }())
 #else

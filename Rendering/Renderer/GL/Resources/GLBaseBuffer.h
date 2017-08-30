@@ -3,7 +3,6 @@
 
 #include "Types.h"
 #include "GLResource.h"
-#include <GL/glew.h>
 
 namespace Rendering {
 namespace GL {
@@ -13,12 +12,12 @@ class GLBaseBuffer : public GLResource {
  public:
   virtual ~GLBaseBuffer();
 
-  GLuint getId() const final { return _bufferId; }
-  GLenum getTarget() const final { return _target; }
+  gl::GLuint getId() const final { return _bufferId; }
+  gl::GLenum getTarget() const final { return _target; }
 
   BufferAccessType getAccessType() const { return _accessType; }
   BufferAccessFreq getAccessFreq() const { return _accessFreq; }
-  GLenum getGLUsage() const { return _usage; }
+  gl::GLenum getGLUsage() const { return _usage; }
 
   size_t getNumBytes() const { return _numBytes; }
   GLBufferType getType() const { return _type; }
@@ -34,15 +33,15 @@ class GLBaseBuffer : public GLResource {
   }
 
   virtual void rebuild(const void* data, size_t numBytes);
-  virtual void bufferData(const void* data, size_t numBytes, GLenum altTarget = 0);
-  virtual void bufferSubData(const void* data, size_t numBytes, size_t byteOffset, GLenum altTarget = 0);
+  virtual void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = gl::GL_ZERO);
+  virtual void bufferSubData(const void* data, size_t numBytes, size_t byteOffset, gl::GLenum altTarget = gl::GL_ZERO);
   virtual void getBufferData(void* data, size_t dataSzBytes, size_t byteOffset = 0);
 
  protected:
   explicit GLBaseBuffer(const RendererWkPtr& rendererPtr,
                         GLResourceType rsrcType,
                         GLBufferType type,
-                        GLenum target = GL_ARRAY_BUFFER,
+                        gl::GLenum target = gl::GL_ARRAY_BUFFER,
                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
@@ -50,12 +49,12 @@ class GLBaseBuffer : public GLResource {
 
   virtual void _cleanupResource() override;
   virtual void _makeEmpty() override;
-  static GLenum _getBufferBinding(GLenum target);
+  static gl::GLenum _getBufferBinding(gl::GLenum target);
 
   GLBufferType _type;
-  GLuint _bufferId;
-  GLenum _target;
-  GLenum _usage;
+  gl::GLuint _bufferId;
+  gl::GLenum _target;
+  gl::GLenum _usage;
 
   BufferAccessType _accessType;
   BufferAccessFreq _accessFreq;

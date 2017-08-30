@@ -8,6 +8,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <boost/algorithm/string/find.hpp>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;
@@ -901,7 +903,7 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
   static const std::string invalidKeyAttrName = "invalidKey";
   if (key.hasVboPtr()) {
     if (activeShader->hasUniformAttribute(invalidKeyAttrName)) {
-      GLint type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
+      auto type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
       auto vboPtr = key.getVboPtr();
       CHECK(vboPtr);
       auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());
@@ -1043,7 +1045,7 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
 
   const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
-  const auto currDepthFunc = renderer->getAttr<int>(GL_DEPTH_FUNC);
+  const auto currDepthFunc = renderer->getAttr<GLenum>(GL_DEPTH_FUNC);
   renderer->enable(GL_DEPTH_TEST);
   renderer->setDepthFunc(GL_LEQUAL);
   renderer->clearDepth();

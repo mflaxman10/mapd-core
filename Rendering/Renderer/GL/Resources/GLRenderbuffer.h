@@ -4,7 +4,9 @@
 #include "../Types.h"
 #include "Types.h"
 #include "GLResource.h"
-#include <GL/glew.h>
+
+#include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
 
 namespace Rendering {
 namespace GL {
@@ -15,12 +17,12 @@ class GLRenderbuffer : public GLResource {
  public:
   ~GLRenderbuffer();
 
-  GLuint getId() const final { return _bufferId; }
-  GLenum getTarget() const final { return GL_RENDERBUFFER; }
+  gl::GLuint getId() const final { return _bufferId; }
+  gl::GLenum getTarget() const final { return gl::GL_RENDERBUFFER; }
 
   size_t getWidth() { return _width; }
   size_t getHeight() { return _height; }
-  GLenum getInternalFormat() { return _internalFormat; }
+  gl::GLenum getInternalFormat() { return _internalFormat; }
   size_t getNumSamples() { return _numSamples; }
 
   void resize(size_t width, size_t height);
@@ -31,7 +33,7 @@ class GLRenderbuffer : public GLResource {
   explicit GLRenderbuffer(const RendererWkPtr& rendererPtr,
                           size_t width,
                           size_t height,
-                          GLenum internalFormat,
+                          gl::GLenum internalFormat,
                           size_t numSamples = 1);
 
   void _initResource();
@@ -40,10 +42,10 @@ class GLRenderbuffer : public GLResource {
 
   size_t _width;
   size_t _height;
-  GLenum _internalFormat;
+  gl::GLenum _internalFormat;
   size_t _numSamples;
 
-  GLuint _bufferId;
+  gl::GLuint _bufferId;
 
   friend class ::Rendering::GL::GLResourceManager;
 };

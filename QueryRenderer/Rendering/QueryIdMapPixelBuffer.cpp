@@ -2,6 +2,8 @@
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 template <>

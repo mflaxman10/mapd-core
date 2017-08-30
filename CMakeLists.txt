@@ -256,6 +256,7 @@ if(ENABLE_RENDERING)
   add_subdirectory(Rendering)
   add_subdirectory(QueryRenderer)
 
+  include_directories(${RENDERING_INCLUDE_DIRS})
   set(MAPD_RENDERING_LIBRARIES QueryRenderer Rendering)
 
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")

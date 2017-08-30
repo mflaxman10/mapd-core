@@ -1,6 +1,9 @@
 #include "GLTexture2d.h"
 #include "../MapDGL.h"
 #include "GLPixelBuffer2d.h"
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
@@ -82,7 +85,10 @@ static void resizeTexture2d(GLenum& target,
 GLTexture2dSampleProps::GLTexture2dSampleProps()
     : minFilter(GL_NEAREST), magFilter(GL_LINEAR), wrapS(GL_CLAMP_TO_EDGE), wrapT(GL_CLAMP_TO_EDGE) {}
 
-GLTexture2dSampleProps::GLTexture2dSampleProps(GLint minFilter, GLint magFilter, GLint wrapS, GLint wrapT)
+GLTexture2dSampleProps::GLTexture2dSampleProps(const GLenum minFilter,
+                                               const GLenum magFilter,
+                                               const GLenum wrapS,
+                                               const GLenum wrapT)
     : minFilter(minFilter), magFilter(magFilter), wrapS(wrapS), wrapT(wrapT) {}
 
 GLTexture2dSampleProps::GLTexture2dSampleProps(const GLTexture2dSampleProps& props)
@@ -111,11 +117,11 @@ GLTexture2dSampleProps& GLTexture2dSampleProps::operator=(const GLTexture2dSampl
   return *this;
 }
 
-void GLTexture2dSampleProps::apply(GLenum target) {
-  MAPD_CHECK_GL_ERROR(glTexParameterf(target, GL_TEXTURE_MIN_FILTER, minFilter));
-  MAPD_CHECK_GL_ERROR(glTexParameterf(target, GL_TEXTURE_MAG_FILTER, magFilter));
-  MAPD_CHECK_GL_ERROR(glTexParameterf(target, GL_TEXTURE_WRAP_S, wrapS));
-  MAPD_CHECK_GL_ERROR(glTexParameterf(target, GL_TEXTURE_WRAP_T, wrapT));
+void GLTexture2dSampleProps::apply(const GLenum target) {
+  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter));
+  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_MAG_FILTER, magFilter));
+  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_WRAP_S, wrapS));
+  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_WRAP_T, wrapT));
 }
 
 GLTexture2d::GLTexture2d(const RendererWkPtr& rendererPtr,
@@ -213,8 +219,10 @@ void GLTexture2d::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
   RUNTIME_EX_ASSERT(pbo->getPixelFormat() == _pixelFormat && pbo->getPixelType() == _pixelType,
                     "Cannot copy contents of the pixel buffer to the texture. The pixel formats/types do not match - "
                     "pixel buffer: format: " +
-                        std::to_string(pbo->getPixelFormat()) + ", type: " + std::to_string(pbo->getPixelType()) +
-                        ", texture: format: " + std::to_string(_pixelFormat) + ", type: " + std::to_string(_pixelType));
+                        std::to_string(static_cast<int>(pbo->getPixelFormat())) +
+                        ", type: " + std::to_string(static_cast<int>(pbo->getPixelType())) +
+                        ", texture: format: " + std::to_string(static_cast<int>(_pixelFormat)) +
+                        ", type: " + std::to_string(static_cast<int>(_pixelType)));
 
   size_t widthToUse = (width < 0 ? pbo->getWidth() : static_cast<size_t>(width));
   size_t heightToUse = (height < 0 ? pbo->getHeight() : static_cast<size_t>(height));

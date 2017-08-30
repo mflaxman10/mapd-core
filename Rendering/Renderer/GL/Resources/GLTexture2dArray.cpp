@@ -1,6 +1,9 @@
 #include "GLTexture2dArray.h"
 #include "../MapDGL.h"
 #include "GLPixelBuffer2d.h"
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {

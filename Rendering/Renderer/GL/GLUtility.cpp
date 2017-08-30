@@ -1,6 +1,8 @@
 #include "GLUtility.h"
 #include "../../RenderError.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 
@@ -46,7 +48,7 @@ size_t pixelTypeSize(GLenum pixelType) {
       return 32;
     default:
       std::stringstream stream;
-      stream << "0x" << std::hex << pixelType;
+      stream << "0x" << std::hex << static_cast<unsigned int>(pixelType);
       THROW_RUNTIME_EX("Unsupported pixel type: " + stream.str());
   }
 

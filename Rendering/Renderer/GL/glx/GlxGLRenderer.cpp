@@ -1,9 +1,10 @@
+#include <glbinding/Binding.h>
+#include <glbinding/gl/functions.h>
 #include "GlxGLRenderer.h"
 #include "GlxGLWindow.h"
-// #include "../../../RenderError.h"
-// #include "../Settings.h"
 #include "GlxUtils.h"
 #include <glog/logging.h>
+#include <GL/glx.h>
 
 namespace Rendering {
 
@@ -27,21 +28,13 @@ void makeWindowAndContextCurrent(const Rendering::Window* window,
   glXMakeCurrent(xDisplayPtr.get(), xDrawable, glxContext);
 }
 
-GlxGLRenderer::GlxGLRenderer(const RendererSettings& settings)
-    : GLRenderer(settings),
-      _glxContext(0),
-      _dpyConnection(nullptr, -1),
-      _fbConfigPtr(nullptr, XFree),
-      _glxewInitialized(false) {
-#ifdef GLEW_MX
-  memset(&_glxewContext, 0, sizeof(GLXEWContext));
-#endif
+static int freeGLXFBConfig(ContextConfig* ptr) {
+  auto glxconfig = reinterpret_cast<GLXFBConfig*>(ptr);
+  return XFree(glxconfig);
 }
 
-// GlxGLRenderer::GlxGLRenderer(const WindowShPtr& parentWindowPtr, const FbConfigUqPtr& fbConfigPtr)
-//     : GlxGLRenderer(parentWindowPtr) {
-//   initialize(fbConfigPtr);
-// }
+GlxGLRenderer::GlxGLRenderer(const RendererSettings& settings)
+    : GLRenderer(settings), _glxContext(0), _dpyConnection(nullptr, -1), _fbConfigPtr(nullptr, freeGLXFBConfig) {}
 
 GlxGLRenderer::~GlxGLRenderer() {
   if (_glxContext) {
@@ -50,17 +43,13 @@ GlxGLRenderer::~GlxGLRenderer() {
     // cleanup any resources
     _cleanupResources();
 
-    glXDestroyContext(_dpyConnection.first.get(), _glxContext);
+    glXDestroyContext(_dpyConnection.first.get(), reinterpret_cast<GLXContext>(_glxContext));
   }
-
-  // #ifdef GLEW_MX
-  //   memset(&_glxewContext, 0, sizeof(GLXEWContext));
-  // #endif
 }
 
 void GlxGLRenderer::_makeActiveOnCurrentThreadImpl(Window* window) {
   CHECK(_dpyConnection.first && _glxContext);
-  makeWindowAndContextCurrent(window, _dpyConnection.first, _glxContext);
+  makeWindowAndContextCurrent(window, _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
 }
 
 void GlxGLRenderer::_makeInactiveImpl() {
@@ -68,7 +57,7 @@ void GlxGLRenderer::_makeInactiveImpl() {
   glXMakeCurrent(_dpyConnection.first.get(), None, nullptr);
 }
 
-GLXContext GlxGLRenderer::getGLXContext() const {
+glbinding::ContextHandle GlxGLRenderer::getGLXContext() const {
   return _glxContext;
 }
 
@@ -85,16 +74,6 @@ FbConfigShPtr GlxGLRenderer::getFbConfigPtr() const {
   return _fbConfigPtr;
 }
 
-#ifdef GLEW_MX
-const GLXEWContext* GlxGLRenderer::glxewGetContext() const {
-  return &_glxewContext;
-}
-
-GLXEWContext* GlxGLRenderer::glxewGetContext() {
-  return const_cast<GLXEWContext*>(static_cast<const GlxGLRenderer&>(*this).glxewGetContext());
-}
-#endif
-
 void GlxGLRenderer::_initXDisplay(const GlxGLWindow* primaryWindow) {
   CHECK(_dpyConnection.first == nullptr);
 
@@ -104,112 +83,14 @@ void GlxGLRenderer::_initXDisplay(const GlxGLWindow* primaryWindow) {
   RUNTIME_EX_ASSERT(_dpyConnection.first, "GlxGLRenderer: Cannot connect to X server.");
 }
 
-void GlxGLRenderer::_initGLX(const DisplayScreenPair& altDisplayData) {
-  if (_glxewInitialized) {
-    return;
-  }
-
-  Display* dpy = nullptr;
-  int screen = -1;
-
-  if (_dpyConnection.first && _dpyConnection.second >= 0) {
-    dpy = _dpyConnection.first.get();
-    screen = _dpyConnection.second;
-  } else if (altDisplayData.first && altDisplayData.second >= 0) {
-    dpy = altDisplayData.first.get();
-    screen = altDisplayData.second;
-  }
-
-  CHECK(dpy != nullptr);
-
-  int major, event, error;
-  if (!XQueryExtension(dpy, "GLX", &major, &event, &error)) {
-    THROW_RUNTIME_EX("Error: GlxGLWindow: GLX not found!")
-  }
-
-  //----- Create and make current a temporary GL context to initialize GLXEW
-
-  // visual
-  std::vector<int> attributes;
-  attributes.push_back(GLX_RGBA);
-  attributes.push_back(None);
-
-  std::unique_ptr<XVisualInfo, int (*)(void*)> visualInfoPtr(glXChooseVisual(dpy, screen, &attributes.front()), XFree);
-  RUNTIME_EX_ASSERT(visualInfoPtr != nullptr,
-                    "Error: GlxGLRenderer: GLX initialization failed. Basic RGBA pixel format not found.");
-  XVisualInfo* visualInfo = visualInfoPtr.get();
-
-  // context
-  GLXContext context = glXCreateContext(dpy, visualInfo, 0, True);
-  RUNTIME_EX_ASSERT(context != 0,
-                    "Error: GlxGLRenderer: GLX initialization failed. Failed to create temporary GLX context.");
-
-  // window
-  const X11ID parent = RootWindow(dpy, screen);
-  XSetWindowAttributes wa;
-  wa.colormap = XCreateColormap(dpy, parent, visualInfo->visual, AllocNone);
-  wa.background_pixmap = None;
-  wa.border_pixel = 0;
-  X11ID drawable = XCreateWindow(dpy,
-                                 parent,
-                                 0,
-                                 0,
-                                 16,
-                                 16,
-                                 0,
-                                 visualInfo->depth,
-                                 InputOutput,
-                                 visualInfo->visual,
-                                 CWBackPixmap | CWBorderPixel | CWColormap,
-                                 &wa);
-  RUNTIME_EX_ASSERT(drawable != 0,
-                    "Error: GlxGLRenderer: GLX initialization failed. Failed to create a temporary window.");
-
-  XSync(dpy, False);
-
-  GLRenderer* currRenderer = GLRenderer::getCurrentThreadRenderer();
-
-  glXMakeCurrent(dpy, drawable, context);
-
-// now initialize glxew
-
-#ifdef GLEW_MX
-  const GLenum result = glxewInit();
-#else
-  const GLenum result = glewInit();
-#endif
-
-  bool success = result == GLEW_OK;
-  if (success) {
-    LOG(INFO) << "GLXEW initialization successful";
-  } else {
-    THROW_RUNTIME_EX("Error: GlxGLRenderer: GLX initialization failed. glxewInit() failed.");
-  }
-
-  XSync(dpy, False);
-  glXDestroyContext(dpy, context);
-  XDestroyWindow(dpy, drawable);
-
-  // clear out the current context since we've messed with it here
-  // TODO(croot): should we preserve the context in the state it
-  // was previously? Also, is it possible by destroying the tmp context
-  // above will restore the previous context state?
-
-  // For some reason the glXMakeCurrent() call below caused a BadMatch (invalid parameter attributes)
-  // error, so commenting it out for now.
-  // glXMakeCurrent(dpy, None, nullptr);
-  if (currRenderer) {
-    currRenderer->makeInactive();
-  }
-
-  _glxewInitialized = true;
-}
-
 FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* primaryWindow) {
   CHECK(_dpyConnection.first != nullptr);
   Display* dpy = _dpyConnection.first.get();
+  const int screen = _dpyConnection.second;
 
-  RUNTIME_EX_ASSERT(GLXEW_VERSION_1_3 || GLXEW_SGIX_fbconfig,
+  int major, minor;
+  glXQueryVersion(dpy, &major, &minor);
+  RUNTIME_EX_ASSERT((major == 1 && minor >= 3) || supportsGlxExtension(dpy, screen, "GLX_SGIX_fbconfig"),
                     "Error: GlxGLRenderer: GLX framebuffer config support required!");
 
   std::vector<int> attributes;
@@ -226,15 +107,22 @@ FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* primaryWindow) {
 
   // backoff list? See: Equalizer:src/eq/glx/Window.cpp, lines: 289-302
 
-  PFNGLXCHOOSEFBCONFIGSGIXPROC chooseFBConfig = GLXEW_VERSION_1_3 ? glXChooseFBConfig : glXChooseFBConfigSGIX;
-
-  const int screen = _dpyConnection.second;
-
   int nConfigs = 0;
 
   // make a unique ptr to the config ptrs created in the above chooseFBConfig() call
   // to ensure it gets freed at all possible return locations.
-  FbConfigShPtr fbConfigPtr(chooseFBConfig(dpy, screen, &attributes[0], &nConfigs), XFree);
+  FbConfigShPtr fbConfigPtr;
+  if (major == 1 && minor >= 3) {
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfig(dpy, screen, &attributes[0], &nConfigs)),
+                      freeGLXFBConfig);
+  } else {
+    const std::string funcName = "glXChooseFBConfigSGIX";
+    PFNGLXCHOOSEFBCONFIGSGIXPROC glXChooseFBConfigSGIX =
+        (PFNGLXCHOOSEFBCONFIGSGIXPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+    CHECK(glXChooseFBConfigSGIX);
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfigSGIX(dpy, screen, &attributes[0], &nConfigs)),
+                      freeGLXFBConfig);
+  }
 
   // if couldn't find configs, remove backoff attrs 1 by 1, looking for configs that may work
   // See: Equalizer:src/eq/glx/Window.cpp, lines: 312-324
@@ -255,14 +143,13 @@ void GlxGLRenderer::initializeGL() {
   CHECK(primaryGlxWindow);
 
   _initXDisplay(primaryGlxWindow);
-  _initGLX();
 
   _fbConfigPtr = _chooseFbConfig(primaryGlxWindow);
 
   Display* dpy = _dpyConnection.first.get();
 
   CHECK(_fbConfigPtr != nullptr);
-  GLXFBConfig* fbConfig = _fbConfigPtr.get();
+  auto fbConfig = reinterpret_cast<GLXFBConfig*>(_fbConfigPtr.get());
 
   // now create the GLX context
   // TODO(croot): deal with context sharing appropriately ....
@@ -291,6 +178,9 @@ void GlxGLRenderer::initializeGL() {
 
   bool useCoreProfile = isSettingActive(_settings, IntSetting::USE_CORE_PROFILE, true);
 
+  const std::string funcName = "glXCreateContextAttribsARB";
+  PFNGLXCREATECONTEXTATTRIBSARBPROC glXCreateContextAttribsARB =
+      (PFNGLXCREATECONTEXTATTRIBSARBPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
   if (glXCreateContextAttribsARB && useCoreProfile) {
     LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": True.";
 
@@ -327,8 +217,10 @@ void GlxGLRenderer::initializeGL() {
         // TODO(croot): should we check for the current bound context and set it back
         // to the original when we're done?
         makeWindowAndContextCurrent(primaryWindow, _dpyConnection.first, tmpCtx);
+        glbinding::Binding::initialize(false);
+        glbinding::Binding::useCurrentContext();
 
-        const char* glVersion = (const char*)glGetString(GL_VERSION);
+        const char* glVersion = (const char*)gl::glGetString(static_cast<gl::GLenum>(GL_VERSION));
         if (glVersion) {
           // TODO(croot): store the max glVersion somewhere?
           sscanf(glVersion, "%d.%d", &majorVersion, &minorVersion);
@@ -337,6 +229,8 @@ void GlxGLRenderer::initializeGL() {
           // always gets
           // an appropriate major and minor
         }
+
+        glbinding::Binding::releaseCurrentContext();
 
         // TODO(croot): should we set back to whatever the current context
         // was prior to this code? Not sure that's necessary because
@@ -366,9 +260,19 @@ void GlxGLRenderer::initializeGL() {
 
     glxContext = glXCreateContextAttribsARB(dpy, fbConfig[0], shCtx, True, &ctxAttributes[0]);
   } else {
-    if (GLXEW_VERSION_1_3) {
+    int major, minor;
+    glXQueryVersion(dpy, &major, &minor);
+    if (major == 1 && minor >= 3) {
+      const std::string funcName = "glXCreateNewContext";
+      PFNGLXCREATENEWCONTEXTPROC glXCreateNewContext =
+          (PFNGLXCREATENEWCONTEXTPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+      CHECK(glXCreateNewContext);
       glxContext = glXCreateNewContext(dpy, fbConfig[0], renderType, shCtx, True);
     } else {
+      const std::string funcName = "glXCreateContextWithConfigSGIX";
+      PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC glXCreateContextWithConfigSGIX =
+          (PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+      CHECK(glXCreateContextWithConfigSGIX);
       glxContext = glXCreateContextWithConfigSGIX(dpy, fbConfig[0], renderType, shCtx, True);
     }
   }
@@ -383,9 +287,9 @@ void GlxGLRenderer::initializeGL() {
 
   RUNTIME_EX_ASSERT(glxContext != 0, "Error: GlxGLRenderer: Context creation failed.");
 
-  _glxContext = glxContext;
+  _glxContext = reinterpret_cast<glbinding::ContextHandle>(glxContext);
 
-  _initGLEW(primaryGlxWindow);
+  _initGLLoader(primaryGlxWindow);
 }
 
 bool GlxGLRenderer::_verifyWindowIsAttachable(const Window* window) {

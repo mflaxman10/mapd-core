@@ -1,12 +1,6 @@
 #ifndef QUERYRENDERER_IMPL_GLX_GLXQUERYRENDERCOMPOSITORIMPL_H_
 #define QUERYRENDERER_IMPL_GLX_GLXQUERYRENDERCOMPOSITORIMPL_H_
 
-// #define GL_GLEXT_PROTOTYPES  // for GL extensions. NOTE: not using glew here as it
-// doesn't support the GLES extensions we're going to
-// use for EGLImage siblings
-
-#include <GL/glxew.h>
-
 #include "../QueryRenderCompositor.h"
 #include "../../Scales/Types.h"
 #include <Rendering/Renderer/GL/glx/Types.h>

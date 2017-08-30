@@ -14,6 +14,8 @@
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj) {
@@ -121,7 +123,7 @@ void BaseScale::updatePctAccumulatorShaderSrc(std::string& shaderCode,
   CHECK(scalePtr && pctCatValPtr && (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
   auto typeGLPtr = getPctAccumulatorTypeGL(scalePtr, pctCatValPtr);
   boost::replace_first(shaderCode, "<domainType>", typeGLPtr->glslType());
-  boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(typeGLPtr->glslGLType()));
+  boost::replace_all(shaderCode, "<domainTypeEnum>", std::to_string(static_cast<int>(typeGLPtr->glslGLType())));
 }
 
 template <typename T>

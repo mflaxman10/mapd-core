@@ -1,7 +1,6 @@
 #ifndef RENDERING_GL_GLX_TYPES_H_
 #define RENDERING_GL_GLX_TYPES_H_
 
-#include <GL/glxew.h>
 #include <X11/Xlib.h>
 #include <memory>
 
@@ -10,6 +9,7 @@ namespace GL {
 namespace GLX {
 
 typedef unsigned long X11ID;
+typedef long long ContextConfig;
 
 class X11DisplayManager;
 
@@ -18,8 +18,8 @@ typedef std::shared_ptr<Display> X11DisplayShPtr;
 
 typedef std::pair<X11DisplayShPtr, int> DisplayScreenPair;
 
-typedef std::shared_ptr<GLXFBConfig> FbConfigShPtr;
-typedef std::unique_ptr<GLXFBConfig, int (*)(void*)> FbConfigUqPtr;
+typedef std::shared_ptr<ContextConfig> FbConfigShPtr;
+typedef std::unique_ptr<ContextConfig, int (*)(ContextConfig*)> FbConfigUqPtr;
 
 class GlxGLRenderer;
 typedef std::shared_ptr<GlxGLRenderer> GlxGLRendererShPtr;

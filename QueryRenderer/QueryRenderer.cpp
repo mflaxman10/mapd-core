@@ -23,6 +23,8 @@
 #include "rapidjson/error/en.h"
 #include <boost/algorithm/string/join.hpp>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 using ::Rendering::Renderer;
@@ -168,8 +170,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) + ", error: " +
-                                           rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
+                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
@@ -1037,8 +1039,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
-                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
-                                                                << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight)
+                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
                   auto txArea = txWidth * txHeight;
                   std::vector<uint32_t> accumTextureData(txArea * textures.size());
                   uint32_t* rawDataPtr = &accumTextureData[0];
@@ -1131,8 +1133,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   auto txWidth = textureArray->getWidth();
                   auto txHeight = textureArray->getHeight();
                   auto txDepth = textureArray->getDepth();
-                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
-                                                                << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight)
+                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
                   textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
 

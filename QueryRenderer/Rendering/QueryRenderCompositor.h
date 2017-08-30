@@ -1,10 +1,6 @@
 #ifndef QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 #define QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 
-// #define GL_GLEXT_PROTOTYPES  // for GL extensions. NOTE: not using glew here as it
-// doesn't support some extensions we're going to
-// use for compositing
-
 #include "../Types.h"
 #include "Types.h"
 #include "QueryFramebuffer.h"
@@ -14,7 +10,6 @@
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
-#include <GL/glew.h>
 #include <unordered_set>
 #include <memory>
 

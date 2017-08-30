@@ -1,9 +1,8 @@
 #ifndef RENDERING_GL_GLX_GLXGLWINDOW_H_
 #define RENDERING_GL_GLX_GLXGLWINDOW_H_
 
-#include "Types.h"
-#include <GL/glxew.h>
 #include "../GLWindow.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -23,11 +22,6 @@ class GlxGLWindow : public GLWindow {
 
   // GLXContext getGLXContext() const;
   X11ID getXDrawable() const;
-
-  // #ifdef GLEW_MX
-  //   const GLXEWContext* glxewGetContext() const;
-  //   GLXEWContext* glxewGetContext();
-  // #endif
 
   // void makeActiveOnCurrentThread() final;
   // void makeInactive() final;

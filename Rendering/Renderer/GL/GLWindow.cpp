@@ -1,8 +1,11 @@
 #include "GLWindow.h"
 #include "MapDGL.h"
-// #include "GLRenderer.h"
 #include "Resources/GLFramebuffer.h"
 #include "../../Settings/WindowSettings.h"
+#include <glbinding/gl/functions.h>
+#include <glbinding/gl/bitfield.h>
+
+using namespace gl;
 
 namespace Rendering {
 
@@ -11,27 +14,9 @@ using Settings::IntSetting;
 namespace GL {
 
 GLWindow::GLWindow(const WindowSettings& windowSettings, const WindowShPtr& prnt)
-    : Window(RendererType::OPENGL, windowSettings, prnt) {
-}
+    : Window(RendererType::OPENGL, windowSettings, prnt) {}
 
-// GLWindow::GLWindow(const WindowSettings& windowSettings, const RendererShPtr& rendererPtr, const WindowShPtr& prnt)
-//     : Window(windowSettings, rendererPtr, prnt) {
-// }
-
-// GLWindow::GLWindow(const WindowShPtr& prnt) : Window(prnt) {
-// }
-
-GLWindow::~GLWindow() {
-}
-
-// void GLWindow::bindFramebuffer() {
-//   // TODO(croot): expose ways to bind the framebuffer (i.e. READ, DRAW, READ & DRAW)
-//   // TODO(croot): does this break away from the renderer implementation?
-//   // Everything should probably go thru the renderer.
-
-//   // use the default framebuffer
-//   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-// }
+GLWindow::~GLWindow() {}
 
 // TODO(croot): what if we want to blit a color, depth and/or stencil buffer?
 void GLWindow::blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,
@@ -103,7 +88,7 @@ void GLWindow::blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,
   int dstX1 = dstFboX + dstFboWidth;
   int dstY1 = dstFboY + dstFboHeight;
 
-  GLbitfield mask = GL_COLOR_BUFFER_BIT;
+  ClearBufferMask mask = GL_COLOR_BUFFER_BIT;
   if (attachment == GL_DEPTH_ATTACHMENT) {
     mask = GL_DEPTH_BUFFER_BIT;
   } else if (attachment == GL_STENCIL_ATTACHMENT) {
@@ -115,39 +100,6 @@ void GLWindow::blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, currReadFbo));
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, currDrawFbo));
 }
-
-// void GLWindow::makeActiveOnCurrentThread() {
-//   RUNTIME_EX_ASSERT(_rendererPtr != nullptr, "GLRenderer is not initialized!");
-//   _rendererPtr->makeActiveOnCurrentThread();
-// }
-
-// void GLWindow::makeInactive() {
-//   RUNTIME_EX_ASSERT(_rendererPtr != nullptr, "GLRenderer is not initialized!");
-//   _rendererPtr->makeInactive();
-// }
-
-// bool GLWindow::isActiveOnCurrentThread() {
-//   RUNTIME_EX_ASSERT(_rendererPtr != nullptr, "GLRenderer is not initialized!");
-//   return _rendererPtr->isActiveOnCurrentThread();
-// }
-
-// GLRenderer& GLWindow::getRenderer() {
-//   RUNTIME_EX_ASSERT(_rendererPtr != nullptr, "GLRenderer is not initialized!");
-
-//   GLRenderer* renderer = dynamic_cast<GLRenderer*>(_rendererPtr.get());
-//   CHECK(renderer);
-
-//   return *renderer;
-// }
-
-// void GLWindow::_initGLEW() {
-//   CHECK(_rendererPtr != nullptr);
-
-//   GLRenderer* renderer = dynamic_cast<GLRenderer*>(_rendererPtr.get());
-//   CHECK(renderer);
-
-//   renderer->_initGLEW();
-// }
 
 }  // namespace GL
 

@@ -11,6 +11,8 @@
 
 #include <limits>
 
+using namespace gl;
+
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;

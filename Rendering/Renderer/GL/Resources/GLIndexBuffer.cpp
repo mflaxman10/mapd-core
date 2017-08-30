@@ -1,5 +1,7 @@
 #include "GLIndexBuffer.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace Resources {
@@ -135,8 +137,8 @@ void GLIndexBuffer::bufferData(const std::vector<unsigned short>& indices) {
 
 void GLIndexBuffer::bufferData(const std::vector<unsigned int>& indices) {
   RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_INT,
-                    "Cannot set data of type " + to_string(IndexType::UNSIGNED_INT) + " for an index buffer of type: " +
-                        to_string(_indexType) + ".");
+                    "Cannot set data of type " + to_string(IndexType::UNSIGNED_INT) +
+                        " for an index buffer of type: " + to_string(_indexType) + ".");
   RUNTIME_EX_ASSERT(_vaoSize() == 0,
                     "There are existing vertex array objects that are currently making use of the index buffer. "
                     "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "

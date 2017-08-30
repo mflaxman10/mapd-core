@@ -1,7 +1,7 @@
 #ifndef RENDERING_GL_RESOURCES_ENUMS_H_
 #define RENDERING_GL_RESOURCES_ENUMS_H_
 
-#include <GL/glew.h>
+#include <glbinding/gl/enum.h>
 #include <string>
 
 namespace Rendering {
@@ -44,13 +44,17 @@ enum class StorageQualifier {
   BUFFER  // only opengl 4.3 and later
 };
 
-enum class FboBind { READ = GL_READ_FRAMEBUFFER, DRAW = GL_DRAW_FRAMEBUFFER, READ_AND_DRAW = GL_FRAMEBUFFER };
+enum class FboBind {
+  READ = static_cast<int>(gl::GL_READ_FRAMEBUFFER),
+  DRAW = static_cast<int>(gl::GL_DRAW_FRAMEBUFFER),
+  READ_AND_DRAW = static_cast<int>(gl::GL_FRAMEBUFFER)
+};
 
 // TODO(croot): expose enums for buffer access hints
 enum class BufferAccessType { READ = 0, WRITE, READ_AND_WRITE, COPY };
 enum class BufferAccessFreq { STREAM = 0, STATIC, DYNAMIC };
 
-GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq);
+gl::GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq);
 
 std::string to_string(const GLResourceType value);
 std::string to_string(const BufferAccessType value);

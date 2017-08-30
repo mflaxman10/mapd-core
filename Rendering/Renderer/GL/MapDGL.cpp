@@ -1,26 +1,14 @@
 #include "MapDGL.h"
 #include "GLRenderer.h"
 #include "../../RenderError.h"
-// #include "GLRenderer.h"
-// #include <GL/glew.h>
-// #include <string>
+
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 
 namespace GL {
-
-#ifdef GLEW_MX
-GLEWContext* glewGetContext() {
-  const GLRenderer* curr = GLRenderer::getCurrentThreadRenderer();
-  if (curr) {
-    // TODO(croot): Need to cast away const-ness here, but that's generally
-    // a bad thing.
-    return const_cast<GLEWContext*>(curr->glewGetContext());
-  } else {
-    return nullptr;
-  }
-}
-#endif
 
 std::string getGLErrorStr(const GLenum err) {
   if (err != GL_NO_ERROR) {
@@ -75,7 +63,8 @@ void checkGLMemError(const char* file, int line) {
     if (err != GL_OUT_OF_MEMORY && !errorsLogged) {
       LOG(WARNING) << "More than 1 OpenGL error found in error stack when checking for GL_OUT_OF_MEMORY errors. It is "
                       "recommended to run with a debug build to activate full opengl error checking. The error at the "
-                      "top the stack is: " << getGLErrorStr(err);
+                      "top the stack is: "
+                   << getGLErrorStr(err);
       errorsLogged = true;
     }
   }

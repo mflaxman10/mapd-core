@@ -1,5 +1,8 @@
 #include "GLBaseBuffer.h"
 #include "../MapDGL.h"
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
@@ -78,7 +81,7 @@ void GLBaseBuffer::bufferData(const void* data, size_t numBytes, GLenum altTarge
   // TODO(croot): Apply some kind of push-pop state system
   GLint currArrayBuf;
 
-  GLenum target = (altTarget ? altTarget : _target);
+  GLenum target = (altTarget != GLenum::GL_ZERO ? altTarget : _target);
   MAPD_CHECK_GL_ERROR(glGetIntegerv(_getBufferBinding(target), &currArrayBuf));
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(target, _bufferId));
@@ -120,9 +123,9 @@ void GLBaseBuffer::bufferSubData(const void* data, size_t numBytes, size_t byteO
   // https://www.opengl.org/wiki/Buffer_Object_Streaming
 
   RUNTIME_EX_ASSERT(byteOffset + numBytes < _numBytes,
-                    "Cannot update GL buffer with " + std::to_string(numBytes) + " bytes starting at byteOffset: " +
-                        std::to_string(byteOffset) + " as it would overrun the buffer of " + std::to_string(_numBytes) +
-                        " bytes.");
+                    "Cannot update GL buffer with " + std::to_string(numBytes) +
+                        " bytes starting at byteOffset: " + std::to_string(byteOffset) +
+                        " as it would overrun the buffer of " + std::to_string(_numBytes) + " bytes.");
 
   validateRenderer(__FILE__, __LINE__);
 
@@ -130,7 +133,7 @@ void GLBaseBuffer::bufferSubData(const void* data, size_t numBytes, size_t byteO
   // TODO(croot): Apply some kind of push-pop state system
   GLint currArrayBuf;
 
-  GLenum target = (altTarget ? altTarget : _target);
+  GLenum target = (altTarget != GLenum::GL_ZERO ? altTarget : _target);
   MAPD_CHECK_GL_ERROR(glGetIntegerv(_getBufferBinding(target), &currArrayBuf));
   MAPD_CHECK_GL_ERROR(glBindBuffer(target, _bufferId));
   MAPD_CHECK_GL_ERROR(glBufferSubData(target, byteOffset, numBytes, data));

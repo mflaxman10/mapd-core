@@ -2,6 +2,8 @@
 #include "GLLayoutBuffer.h"
 #include "GLShader.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 
@@ -215,7 +217,7 @@ void GLCustomBufferLayout::addAttribute(const std::string& attrName, GLBufferAtt
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
 
-void GLInterleavedBufferLayout::addAttribute(const std::string& attrName, GLBufferAttrType type) {
+void GLInterleavedBufferLayout::addAttribute(const std::string& attrName, const GLBufferAttrType type) {
   RUNTIME_EX_ASSERT(
       !hasAttribute(attrName) && attrName.length(),
       "GLInterleavedBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");

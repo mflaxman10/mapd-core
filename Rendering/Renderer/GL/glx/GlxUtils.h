@@ -9,6 +9,8 @@ namespace Rendering {
 namespace GL {
 namespace GLX {
 
+bool supportsGlxExtension(Display* dpy, const int screen, const std::string& extname);
+
 void appendFbBufferAttrs(GlxGLRenderer* renderer,
                          Settings::IntConstant drawableType,
                          const Settings::BaseSettings& settings,

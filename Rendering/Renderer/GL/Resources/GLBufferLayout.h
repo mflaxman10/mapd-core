@@ -164,7 +164,7 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
   GLInterleavedBufferLayout(const std::set<std::string>& supportedExtensions)
       : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED) {}
 
-  void addAttribute(const std::string& attrName, GLBufferAttrType type);
+  void addAttribute(const std::string& attrName, const GLBufferAttrType type);
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName) {

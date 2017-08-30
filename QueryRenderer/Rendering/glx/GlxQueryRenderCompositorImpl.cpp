@@ -13,8 +13,10 @@
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2d.h>
 #include <Rendering/Renderer/GL/glx/X11DisplayManager.h>
+#include <Rendering/Renderer/GL/glx/GlxUtils.h>
 
 #include <boost/algorithm/string/replace.hpp>
+#include <GL/glx.h>
 
 namespace QueryRenderer {
 namespace Impl {
@@ -37,11 +39,6 @@ using ::Rendering::GL::Resources::GLVertexArrayShPtr;
 
 using ::Rendering::GL::Resources::GLTexture2dSampleProps;
 
-#ifdef GLEW_MX
-#undef glxewGetContext
-#define glxewGetContext _renderer->glxewGetContext
-#endif
-
 const int GlxQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
     BaseScale::convertNumAccumTexturesToNumAccumVals(BaseScale::maxAccumTextures, AccumulatorType::BLEND));
 
@@ -59,8 +56,11 @@ GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(QueryRenderManager* p
   _renderer = dynamic_cast<GlxGLRenderer*>(rendererPtr.get());
   CHECK(_renderer != nullptr);
 
+  auto dpyPtr = _renderer->getXDisplayPtr();
+  auto screen = _renderer->getXScreenId();
+
   RUNTIME_EX_ASSERT(
-      GLXEW_NV_copy_image,
+      Rendering::GL::GLX::supportsGlxExtension(dpyPtr.get(), screen, "GLX_NV_copy_image"),
       "NV_copy_image GLX extension is not supported. Cannot initialize compositor for multi-gpu rendering.");
 
   _initResources(prnt, supportsInt64);
@@ -85,10 +85,10 @@ void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   _renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
-  _shader->setSamplerTextureImageUnit("rgbaArraySampler", GL_TEXTURE0);
-  _shader->setSamplerTextureImageUnit("id1AArraySampler", GL_TEXTURE1);
-  _shader->setSamplerTextureImageUnit("id1BArraySampler", GL_TEXTURE2);
-  _shader->setSamplerTextureImageUnit("id2ArraySampler", GL_TEXTURE3);
+  _shader->setSamplerTextureImageUnit("rgbaArraySampler", static_cast<gl::GLenum>(GL_TEXTURE0));
+  _shader->setSamplerTextureImageUnit("id1AArraySampler", static_cast<gl::GLenum>(GL_TEXTURE1));
+  _shader->setSamplerTextureImageUnit("id1BArraySampler", static_cast<gl::GLenum>(GL_TEXTURE2));
+  _shader->setSamplerTextureImageUnit("id2ArraySampler", static_cast<gl::GLenum>(GL_TEXTURE3));
 
   _vao = rsrcMgr->createVertexArray({{_rectvbo, {}}});
 
@@ -102,14 +102,18 @@ void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   GLTexture2dSampleProps sampleProps;
   size_t numSamples = getNumSamples();
 
-  _rgbaTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_RGBA8, numSamples, sampleProps);
+  _rgbaTextureArray =
+      rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_RGBA8), numSamples, sampleProps);
 
   if (doHitTest()) {
-    _id1ATextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, numSamples, sampleProps);
+    _id1ATextureArray =
+        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI), numSamples, sampleProps);
     if (supportsInt64) {
-      _id1BTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI, numSamples, sampleProps);
+      _id1BTextureArray = rsrcMgr->createTexture2dArray(
+          width, height, depth, static_cast<gl::GLenum>(GL_R32UI), numSamples, sampleProps);
     }
-    _id2TextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32I, numSamples, sampleProps);
+    _id2TextureArray =
+        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32I), numSamples, sampleProps);
   }
 }
 
@@ -218,12 +222,17 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     }
     rsrcMgr = _renderer->getResourceManager();
 
-    _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
-    _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationCpTextureArray =
+        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
+    _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader =
         rsrcMgr->createShader(MultiGpuComposite_vert::source, MultiGpuCompositeAccumulator_frag::source);
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
+    _clearPboPtr = rsrcMgr->createPixelBuffer2d(width,
+                                                height,
+                                                static_cast<gl::GLenum>(GL_RED_INTEGER),
+                                                static_cast<gl::GLenum>(GL_UNSIGNED_INT),
+                                                clearData.getDataPtr());
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     _renderer->makeActiveOnCurrentThread();
     _accumulationCpTextureArray->resize(depth);
@@ -336,16 +345,21 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
                                                      const int gpuCnt,
                                                      ScaleShPtr& accumulatorScalePtr,
                                                      const int accumulatorCnt) {
-  GLXContext myGlxCtx = _renderer->getGLXContext();
+  auto myGlxCtx = reinterpret_cast<GLXContext>(_renderer->getGLXContext());
   X11DisplayShPtr myDisplayPtr = _renderer->getXDisplayPtr();
 
   GlxGLRenderer* glxRenderer = dynamic_cast<GlxGLRenderer*>(renderer);
   CHECK(glxRenderer != nullptr);
 
-  GLXContext glxCtx = glxRenderer->getGLXContext();
+  auto glxCtx = reinterpret_cast<GLXContext>(glxRenderer->getGLXContext());
   X11DisplayShPtr displayPtr = glxRenderer->getXDisplayPtr();
 
   CHECK(displayPtr == myDisplayPtr);
+
+  const std::string funcName = "glXCopyImageSubDataNV";
+  PFNGLXCOPYIMAGESUBDATANVPROC glXCopyImageSubDataNV =
+      (PFNGLXCOPYIMAGESUBDATANVPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+  CHECK(glXCopyImageSubDataNV);
 
   // TODO(croot): do we need to do a flush/finish before copying?
   // or will the copy take care of that for us?
@@ -364,15 +378,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
             txHeight <= _accumulationTextureArray->getHeight() && width <= txWidth && height <= txHeight);
       glXCopyImageSubDataNV(displayPtr.get(),
                             glxCtx,
-                            textures[i]->getId(),
-                            textures[i]->getTarget(),
+                            static_cast<GLenum>(textures[i]->getId()),
+                            static_cast<GLenum>(textures[i]->getTarget()),
                             0,
                             0,
                             0,
                             0,
                             myGlxCtx,
-                            _accumulationCpTextureArray->getId(),
-                            _accumulationCpTextureArray->getTarget(),
+                            static_cast<GLenum>(_accumulationCpTextureArray->getId()),
+                            static_cast<GLenum>(_accumulationCpTextureArray->getTarget()),
                             0,
                             0,
                             0,
@@ -396,25 +410,25 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     _framebufferPtr->bindToRenderer(_renderer);
     _renderer->bindShader(_accumulatorShader);
-    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
+    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", static_cast<gl::GLenum>(GL_TEXTURE0));
     _accumulatorShader->setSamplerAttribute("accumulatorSampler", _accumulationCpTextureArray);
     _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter", _accumulationTextureArray);
     _accumulatorShader->setUniformAttribute("numAccumTextures", textures.size());
     _renderer->bindVertexArray(_vao);
 
     // we're doing the blending manually in the shader, so disable any blending here
-    _renderer->disable(GL_BLEND);
+    _renderer->disable(static_cast<gl::GLenum>(GL_BLEND));
 
     // no multisampling, so force-disable any sample shading
-    const auto multisampleEnabled = _renderer->getAttr<bool>(GL_MULTISAMPLE);
-    _renderer->disable(GL_MULTISAMPLE);
+    const auto multisampleEnabled = _renderer->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    _renderer->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
 
     _renderer->setViewport(0, 0, width, height);
 
-    _renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    _renderer->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
 
     // TODO(croot): push/pop state
-    _renderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+    _renderer->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisampleEnabled);
   } else {
     auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
     CHECK(rgbaTex);
@@ -424,15 +438,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     glXCopyImageSubDataNV(displayPtr.get(),
                           glxCtx,
-                          rgbaTex->getId(),
-                          rgbaTex->getTarget(),
+                          static_cast<GLenum>(rgbaTex->getId()),
+                          static_cast<GLenum>(rgbaTex->getTarget()),
                           0,
                           0,
                           0,
                           0,
                           myGlxCtx,
-                          _rgbaTextureArray->getId(),
-                          _rgbaTextureArray->getTarget(),
+                          static_cast<GLenum>(_rgbaTextureArray->getId()),
+                          static_cast<GLenum>(_rgbaTextureArray->getTarget()),
                           0,
                           0,
                           0,
@@ -456,15 +470,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     glXCopyImageSubDataNV(displayPtr.get(),
                           glxCtx,
-                          id1ATex->getId(),
-                          id1ATex->getTarget(),
+                          static_cast<GLenum>(id1ATex->getId()),
+                          static_cast<GLenum>(id1ATex->getTarget()),
                           0,
                           0,
                           0,
                           0,
                           myGlxCtx,
-                          _id1ATextureArray->getId(),
-                          _id1ATextureArray->getTarget(),
+                          static_cast<GLenum>(_id1ATextureArray->getId()),
+                          static_cast<GLenum>(_id1ATextureArray->getTarget()),
                           0,
                           0,
                           0,
@@ -478,15 +492,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
       CHECK(id1BItr != _id1BTextures.end());
       glXCopyImageSubDataNV(displayPtr.get(),
                             glxCtx,
-                            id1BTex->getId(),
-                            id1BTex->getTarget(),
+                            static_cast<GLenum>(id1BTex->getId()),
+                            static_cast<GLenum>(id1BTex->getTarget()),
                             0,
                             0,
                             0,
                             0,
                             myGlxCtx,
-                            _id1BTextureArray->getId(),
-                            _id1BTextureArray->getTarget(),
+                            static_cast<GLenum>(_id1BTextureArray->getId()),
+                            static_cast<GLenum>(_id1BTextureArray->getTarget()),
                             0,
                             0,
                             0,
@@ -498,15 +512,15 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     glXCopyImageSubDataNV(displayPtr.get(),
                           glxCtx,
-                          id2Tex->getId(),
-                          id2Tex->getTarget(),
+                          static_cast<GLenum>(id2Tex->getId()),
+                          static_cast<GLenum>(id2Tex->getTarget()),
                           0,
                           0,
                           0,
                           0,
                           myGlxCtx,
-                          _id2TextureArray->getId(),
-                          _id2TextureArray->getTarget(),
+                          static_cast<GLenum>(_id2TextureArray->getId()),
+                          static_cast<GLenum>(_id2TextureArray->getTarget()),
                           0,
                           0,
                           0,
@@ -548,9 +562,9 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
-    _renderer->enable(GL_BLEND);
-    _renderer->setBlendEquation(GL_FUNC_ADD);
-    _renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    _renderer->enable(static_cast<gl::GLenum>(GL_BLEND));
+    _renderer->setBlendEquation(static_cast<gl::GLenum>(GL_FUNC_ADD));
+    _renderer->setBlendFunc(static_cast<gl::GLenum>(GL_ONE), static_cast<gl::GLenum>(GL_ONE_MINUS_SRC_ALPHA));
 
     if (!_passCompleteOverrideCB) {
       accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray.get());
@@ -580,7 +594,7 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   // TODO(croot): but what about multiple passes? Is this going to work then?
   // I think this will be a bug!!!!
   // _renderer->disable(GL_BLEND);
-  _renderer->enable(GL_MULTISAMPLE);
+  _renderer->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
 
   _shader->setSamplerAttribute("rgbaArraySampler", _rgbaTextureArray);
   _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
@@ -602,7 +616,7 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   _shader->setUniformAttribute("passIdx", passCnt);
 
   _shader->setSubroutine("Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
-  _renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  _renderer->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
 
   if (_passCompleteOverrideCB) {
     _passCompleteOverrideCB(

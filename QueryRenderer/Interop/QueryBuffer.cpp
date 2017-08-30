@@ -3,6 +3,12 @@
 #include <Rendering/Renderer/GL/Resources/GLBaseBuffer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+
+#ifdef HAVE_CUDA
+#include <cudaGL.h>
+#endif  // HAVE_CUDA
+
 namespace QueryRenderer {
 
 QueryBuffer::QueryBuffer(BufType type)
@@ -12,7 +18,7 @@ QueryBuffer::QueryBuffer(BufType type)
       _usedBytes(0),
       _cudaResourceMap() {
 #else
-      _usedBytes(0) {
+      _usedBytes(0){
 #endif  // HAVE_CUDA
 }
 
@@ -86,14 +92,14 @@ CudaHandle QueryBuffer::getCudaHandlePreQuery(bool useAllAllocatedBytes) {
   checkCudaErrors(cuGraphicsResourceGetMappedPointer(&devPtr, &num_bytes, cudaRsrc), __FILE__, __LINE__);
 
   if (useAllAllocatedBytes) {
-    LOG_IF(ERROR, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
-                                            << numBufBytes << " bytes. Was only able to map " << num_bytes
-                                            << " bytes for cuda.";
+    LOG_IF(ERROR, num_bytes != numBufBytes)
+        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
+        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
 
   } else {
-    LOG_IF(WARNING, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
-                                              << numBufBytes << " bytes. Was only able to map " << num_bytes
-                                              << " bytes for cuda.";
+    LOG_IF(WARNING, num_bytes != numBufBytes)
+        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
+        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
   }
 
   _isActive = true;

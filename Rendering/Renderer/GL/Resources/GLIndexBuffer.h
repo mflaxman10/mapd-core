@@ -13,9 +13,9 @@ namespace Resources {
 class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
  public:
   enum class IndexType {
-    UNSIGNED_BYTE = GL_UNSIGNED_BYTE,
-    UNSIGNED_SHORT = GL_UNSIGNED_SHORT,
-    UNSIGNED_INT = GL_UNSIGNED_INT
+    UNSIGNED_BYTE = static_cast<int>(gl::GL_UNSIGNED_BYTE),
+    UNSIGNED_SHORT = static_cast<int>(gl::GL_UNSIGNED_SHORT),
+    UNSIGNED_INT = static_cast<int>(gl::GL_UNSIGNED_INT)
   };
 
   ~GLIndexBuffer();
@@ -24,7 +24,7 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
   size_t numItems() const { return _numItems; }
   size_t getIndexTypeByteSize() const;
 
-  void bufferData(const void* data, size_t numBytes, GLenum altTarget = 0) final;
+  void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = gl::GL_ZERO) final;
   void bufferData(const std::vector<unsigned char>& indices);
   void bufferData(const std::vector<unsigned short>& indices);
   void bufferData(const std::vector<unsigned int>& indices);

@@ -6,7 +6,8 @@
 #include "../../Renderer.h"
 #include "../../Objects/Types.h"
 #include "State/GLBindState.h"
-#include <GL/glew.h>
+#include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
 #include <cstdint>
 #include <vector>
 #include <mutex>
@@ -17,7 +18,7 @@ namespace GL {
 
 class GLRenderer : public Renderer {
  public:
-  virtual ~GLRenderer();
+  virtual ~GLRenderer() {}
 
   void initialize() final;
   void makeActiveOnCurrentThread(Window* window = nullptr) final;
@@ -27,11 +28,6 @@ class GLRenderer : public Renderer {
   // TODO(croot): add a renderer type enum and get the renderer type?
   bool isGLRenderer() final { return true; }
   GLResourceManagerShPtr getResourceManager();
-
-#ifdef GLEW_MX
-  GLEWContext* glewGetContext();
-  const GLEWContext* glewGetContext() const;
-#endif
 
   const GLWindow* getPrimaryGLWindow() const;
   GLWindow* getPrimaryGLWindow();
@@ -47,14 +43,14 @@ class GLRenderer : public Renderer {
   // in addition to querying, but for now, just to get things
   // up and running, just do a fixed-function state lookup
   template <typename T>
-  T getAttr(const GLenum attrName) {
+  T getAttr(const gl::GLenum attrName) {
     typename TypeToGLGetSelector<T>::gltype rtn;
     TypeToGLGetSelector<T>::getFunc(attrName, &rtn);
-    return rtn;
+    return static_cast<T>(rtn);
   }
 
   template <typename T, int numElems = 1>
-  std::array<T, numElems> getAttrv(const GLenum attrName) {
+  std::array<T, numElems> getAttrv(const gl::GLenum attrName) {
     std::array<typename TypeToGLGetSelector<T>::gltype, numElems> data;
     TypeToGLGetSelector<T>::getFunc(attrName, &data[0]);
     std::array<T, numElems> rtn;
@@ -88,28 +84,28 @@ class GLRenderer : public Renderer {
                     const int drawBufferId = -1);
   void setDepthMask(const bool writeDepth);
 
-  void setDepthFunc(const GLenum func);
+  void setDepthFunc(const gl::GLenum func);
 
   void setViewport(const int x, const int y, const int width, const int height);
   void setViewport(const Objects::Viewport& viewport);
   Objects::Viewport getViewport() const;
 
-  void enable(const GLenum attr);
-  void disable(const GLenum attr);
-  void setEnabled(const GLenum attr, const bool enabled);
+  void enable(const gl::GLenum attr);
+  void disable(const gl::GLenum attr);
+  void setEnabled(const gl::GLenum attr, const bool enabled);
 
   void setBlendColor(const Colors::ColorRGBA& color);
   void setBlendColor(const std::array<float, 4>& color);
   void setBlendColor(const float r, const float g, const float b, const float a);
-  void setBlendFunc(const GLenum srcFactor, const GLenum dstFactor, const int drawBufferId = -1);
-  void setBlendFuncSeparate(const GLenum srcRGB,
-                            const GLenum dstRGB,
-                            const GLenum srcAlpha,
-                            const GLenum dstAlpha,
+  void setBlendFunc(const gl::GLenum srcFactor, const gl::GLenum dstFactor, const int drawBufferId = -1);
+  void setBlendFuncSeparate(const gl::GLenum srcRGB,
+                            const gl::GLenum dstRGB,
+                            const gl::GLenum srcAlpha,
+                            const gl::GLenum dstAlpha,
                             const int drawBufferId = -1);
 
-  void setBlendEquation(const GLenum mode, const int drawBufferId = -1);
-  void setBlendEquationSeparate(const GLenum modeRGB, const GLenum modeAlpha, const int drawBufferId = -1);
+  void setBlendEquation(const gl::GLenum mode, const int drawBufferId = -1);
+  void setBlendEquationSeparate(const gl::GLenum modeRGB, const gl::GLenum modeAlpha, const int drawBufferId = -1);
 
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
@@ -171,42 +167,42 @@ class GLRenderer : public Renderer {
   Resources::GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
 
-  void drawVertexBuffers(const GLenum primitiveMode,
+  void drawVertexBuffers(const gl::GLenum primitiveMode,
                          const size_t startIndex = 0,
                          int numItemsToDraw = -1,
                          const Resources::GLBufferLayoutShPtr& layoutPtr = nullptr);
 
-  void drawIndirectVertexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndirectVertexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
 
-  void drawInstancedVertexBuffers(const GLenum primitiveMode,
+  void drawInstancedVertexBuffers(const gl::GLenum primitiveMode,
                                   const size_t startInstancedIndex = 0,
                                   int numItemsToDrawInstanced = -1,
                                   const int startInstancesIndex = 0,
                                   int numInstances = -1);
 
-  void drawIndexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
-  void drawIndirectIndexBuffers(const GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndirectIndexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
 
-  void drawInstancedIndexBuffers(const GLenum primitiveMode,
+  void drawInstancedIndexBuffers(const gl::GLenum primitiveMode,
                                  const size_t startInstancedIndex = 0,
                                  int numItemsToDrawInstanced = -1,
                                  const size_t startInstancesIndex = 0,
                                  int numInstances = -1);
 
-  void getReadFramebufferPixels(const GLenum attachment,
+  void getReadFramebufferPixels(const gl::GLenum attachment,
                                 const size_t startx,
                                 const size_t starty,
                                 const size_t width,
                                 const size_t height,
-                                const GLenum format,
-                                const GLenum type,
-                                GLvoid* data);
+                                const gl::GLenum format,
+                                const gl::GLenum type,
+                                gl::GLvoid* data);
 
   void getBoundTexture2dPixels(const size_t width,
                                const size_t height,
-                               const GLenum format,
-                               const GLenum type,
-                               GLvoid* data);
+                               const gl::GLenum format,
+                               const gl::GLenum type,
+                               gl::GLvoid* data);
 
   // TODO(croot): get the pixels from a specific layer in a texture2d array?
   // Not sure how to do this without first getting all the data in the texture
@@ -215,9 +211,9 @@ class GLRenderer : public Renderer {
   void getBoundTexture2dArrayPixels(const size_t width,
                                     const size_t height,
                                     const size_t depth,
-                                    const GLenum format,
-                                    const GLenum type,
-                                    GLvoid* data);
+                                    const gl::GLenum format,
+                                    const gl::GLenum type,
+                                    gl::GLvoid* data);
 
   static GLRenderer* getCurrentThreadRenderer();
   static Window* getCurrentThreadWindow();
@@ -225,12 +221,12 @@ class GLRenderer : public Renderer {
 
  protected:
   // GLRenderer(const WindowShPtr& parentWindowPtr);
-  GLRenderer(const RendererSettings& settings);
+  GLRenderer(const RendererSettings& settings) : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
 
   virtual void _makeActiveOnCurrentThreadImpl(Window* window) = 0;
   virtual void _makeInactiveImpl() = 0;
 
-  void _initGLEW(GLWindow* primaryWindow = nullptr);
+  void _initGLLoader(GLWindow* primaryWindow = nullptr);
   void _cleanupResources();
 
   GLResourceManagerShPtr _glRsrcMgrPtr;
@@ -244,22 +240,7 @@ class GLRenderer : public Renderer {
 
   void setResourceManager(const GLResourceManagerShPtr& glRsrcMgr);
 
-  bool _glewInitialized;
-
-#ifdef GLEW_MX
-  /** Needed for multiple rendering contexts using GLEW. **/
-  // TODO(croot): in http://glew.sourceforge.net/advanced.html
-  // where it discusses GLEW MX, item #4 says:
-  //
-  // "Make sure that you call glewInit() after creating the GLEWContext object "
-  // "in each rendering context. Note, that the GLEWContext pointer returned by "
-  // "glewGetContext() has to reside in global or thread-local memory."
-  //
-  // I'm not sure if creating the context here as part of a GLRenderer class
-  // satisfies this point.. However, pointers to GLRenderer instances can be put
-  // in thread local memory.
-  GLEWContext _glewContext;
-#endif
+  bool _glloaderInitialized;
 
   std::set<std::string> _supportedExtensions;
   State::GLBindState _bindState;
@@ -273,37 +254,44 @@ class GLRenderer : public Renderer {
 // specializations
 template <>
 struct GLRenderer::TypeToGLGetSelector<bool> {
-  using gltype = GLboolean;
-  static void getFunc(const GLenum, gltype*);
-  static void getIndexedFunc(const GLenum, const int, gltype*);
+  using gltype = gl::GLboolean;
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
 };
 
 template <>
 struct GLRenderer::TypeToGLGetSelector<int> {
   using gltype = int;
-  static void getFunc(const GLenum, gltype*);
-  static void getIndexedFunc(const GLenum, const int, gltype*);
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
 };
 
 template <>
 struct GLRenderer::TypeToGLGetSelector<float> {
   using gltype = float;
-  static void getFunc(const GLenum, gltype*);
-  static void getIndexedFunc(const GLenum, const int, gltype*);
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
 };
 
 template <>
 struct GLRenderer::TypeToGLGetSelector<double> {
   using gltype = double;
-  static void getFunc(const GLenum, gltype*);
-  static void getIndexedFunc(const GLenum, const int, gltype*);
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
 };
 
 template <>
 struct GLRenderer::TypeToGLGetSelector<int64_t> {
   using gltype = int64_t;
-  static void getFunc(const GLenum, gltype*);
-  static void getIndexedFunc(const GLenum, const int, gltype*);
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
+};
+
+template <>
+struct GLRenderer::TypeToGLGetSelector<gl::GLenum> {
+  using gltype = gl::GLenum;
+  static void getFunc(const gl::GLenum, gltype*);
+  static void getIndexedFunc(const gl::GLenum, const int, gltype*);
 };
 
 }  // namespace GL

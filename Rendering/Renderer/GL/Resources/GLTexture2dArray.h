@@ -16,13 +16,13 @@ class GLTexture2dArray : public GLResource {
  public:
   ~GLTexture2dArray();
 
-  GLuint getId() const final { return _textureArrayId; }
-  GLenum getTarget() const final { return _target; }
+  gl::GLuint getId() const final { return _textureArrayId; }
+  gl::GLenum getTarget() const final { return _target; }
 
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
   size_t getDepth() const { return _depth; }
-  GLenum getInternalFormat() const { return _internalFormat; }
+  gl::GLenum getInternalFormat() const { return _internalFormat; }
   size_t getNumSamples() const { return _numSamples; }
 
   // NOTE: cannot resize a texture array after it's been initialized.
@@ -56,27 +56,27 @@ class GLTexture2dArray : public GLResource {
                     const size_t width,
                     const size_t height,
                     const size_t depth,
-                    const GLenum pixelFormat,
-                    const GLenum pixelType,
-                    const GLvoid* pixelData);
+                    const gl::GLenum pixelFormat,
+                    const gl::GLenum pixelType,
+                    const gl::GLvoid* pixelData);
 
   void uploadPixelsToBufferIndex(const size_t width,
                                  const size_t height,
-                                 const GLenum pixelFormat,
-                                 const GLenum pixelType,
-                                 const GLvoid* pixelData,
+                                 const gl::GLenum pixelFormat,
+                                 const gl::GLenum pixelType,
+                                 const gl::GLvoid* pixelData,
                                  const int arrayIdx = -1,
                                  const size_t startx = 0,
                                  const size_t starty = 0);
 
-  void getPixels(const GLenum pixelFormat, const GLenum pixelType, GLvoid* pixelData);
+  void getPixels(const gl::GLenum pixelFormat, const gl::GLenum pixelType, gl::GLvoid* pixelData);
 
  private:
   GLTexture2dArray(const RendererWkPtr& rendererPtr,
                    size_t width,
                    size_t height,
                    size_t depth,
-                   GLenum internalFormat,
+                   gl::GLenum internalFormat,
                    size_t numSamples = 1,
                    const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
@@ -91,12 +91,12 @@ class GLTexture2dArray : public GLResource {
   size_t _width;
   size_t _height;
   size_t _depth;
-  GLenum _internalFormat;
+  gl::GLenum _internalFormat;
   GLTexture2dSampleProps _sampleProps;
   size_t _numSamples;
 
-  GLuint _textureArrayId;
-  GLenum _target;
+  gl::GLuint _textureArrayId;
+  gl::GLenum _target;
 
   std::vector<GLTexture2dShPtr> _textureReferences;
 

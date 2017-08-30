@@ -13,29 +13,29 @@ class GLPixelBuffer2d : public GLBaseBuffer {
 
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
-  GLenum getPixelFormat() const { return _pixelFormat; }
-  GLenum getPixelType() const { return _pixelType; }
+  gl::GLenum getPixelFormat() const { return _pixelFormat; }
+  gl::GLenum getPixelType() const { return _pixelType; }
 
-  void resize(size_t width, size_t height, GLvoid* data = nullptr);
+  void resize(size_t width, size_t height, gl::GLvoid* data = nullptr);
 
-  void readPixels(size_t width, size_t height, GLenum dataType, GLvoid* data);
+  void readPixels(size_t width, size_t height, gl::GLenum dataType, gl::GLvoid* data);
 
  private:
   explicit GLPixelBuffer2d(const RendererWkPtr& rendererPtr,
                            size_t width,
                            size_t height,
-                           // GLenum internalFormat,
-                           GLenum pixelFormat,
-                           GLenum pixelType,
+                           // gl::GLenum internalFormat,
+                           gl::GLenum pixelFormat,
+                           gl::GLenum pixelType,
                            BufferAccessType accessType = BufferAccessType::READ,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 
   explicit GLPixelBuffer2d(const RendererWkPtr& rendererPtr,
                            size_t width,
                            size_t height,
-                           GLenum pixelFormat,
-                           GLenum pixelType,
-                           GLvoid* data,
+                           gl::GLenum pixelFormat,
+                           gl::GLenum pixelType,
+                           gl::GLvoid* data,
                            BufferAccessType accessType = BufferAccessType::READ,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 
@@ -43,9 +43,9 @@ class GLPixelBuffer2d : public GLBaseBuffer {
 
   size_t _width;
   size_t _height;
-  // GLenum _internalFormat;
-  GLenum _pixelFormat;
-  GLenum _pixelType;
+  // gl::GLenum _internalFormat;
+  gl::GLenum _pixelFormat;
+  gl::GLenum _pixelType;
 
   friend class ::Rendering::GL::GLResourceManager;
 };

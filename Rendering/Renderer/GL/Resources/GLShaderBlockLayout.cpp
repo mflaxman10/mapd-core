@@ -1,5 +1,7 @@
 #include "GLShaderBlockLayout.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace Resources {

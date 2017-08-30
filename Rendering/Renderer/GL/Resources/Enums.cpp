@@ -1,6 +1,8 @@
 #include "Enums.h"
 #include "../../../RenderError.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace Resources {
@@ -117,7 +119,7 @@ GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq) 
       THROW_RUNTIME_EX("Unsupported buffer access frequency type: " + to_string(accessFreq));
   }
 
-  return 0;
+  return GL_ZERO;
 }
 
 std::string to_string(const ShaderBlockLayoutType value) {

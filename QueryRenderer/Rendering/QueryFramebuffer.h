@@ -6,6 +6,7 @@
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <glbinding/gl/types.h>
 
 namespace QueryRenderer {
 
@@ -39,7 +40,7 @@ class QueryFramebuffer {
 
   void resize(int width, int height);
 
-  std::pair<std::vector<GLenum>, std::vector<GLenum>> getEnabledDisabledAttachments() const;
+  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>> getEnabledDisabledAttachments() const;
   void bindToRenderer(
       ::Rendering::GL::GLRenderer* renderer,
       ::Rendering::GL::Resources::FboBind bindType = ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
@@ -82,8 +83,8 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLRenderbufferShPtr getGLRenderbuffer(
       FboRenderBuffer rboType = FboRenderBuffer::DEPTH_BUFFER) const;
 
-  GLuint getId(FboColorBuffer buffer);
-  GLuint getId(FboRenderBuffer buffer);
+  gl::GLuint getId(FboColorBuffer buffer);
+  gl::GLuint getId(FboRenderBuffer buffer);
 
   static ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,

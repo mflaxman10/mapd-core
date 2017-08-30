@@ -43,7 +43,7 @@ class BaseColor4f : BaseOpacityValidator {
     auto num = typeGL->numComponents();
     auto baseType = typeGL->baseGLType();
 
-    return (num == 4 && baseType == GL_FLOAT);
+    return (num == 4 && baseType == gl::GL_FLOAT);
   }
 
   static ::Rendering::GL::TypeGL<float, 4> getTypeGL(const std::set<std::string>& supportedExtensions) {
@@ -157,17 +157,17 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C
     auto num = typeGL->numComponents();
     auto baseType = typeGL->baseGLType();
 
-    return (num == 4 && baseType == GL_FLOAT) ||
-           (num == 1 && (baseType == GL_INT || baseType == GL_UNSIGNED_INT || baseType == GL_INT64_NV ||
-                         baseType == GL_UNSIGNED_INT64_NV));
+    return (num == 4 && baseType == gl::GL_FLOAT) ||
+           (num == 1 && (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT || baseType == gl::GL_INT64_NV ||
+                         baseType == gl::GL_UNSIGNED_INT64_NV));
   }
 
   static bool isPackedTypeGL(const ::Rendering::GL::TypeGLShPtr& typeGL) {
     CHECK(typeGL);
     auto num = typeGL->numComponents();
     auto baseType = typeGL->baseGLType();
-    return (num == 1 && (baseType == GL_INT || baseType == GL_UNSIGNED_INT || baseType == GL_INT64_NV ||
-                         baseType == GL_UNSIGNED_INT64_NV));
+    return (num == 1 && (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT || baseType == gl::GL_INT64_NV ||
+                         baseType == gl::GL_UNSIGNED_INT64_NV));
   }
 
   static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(const std::set<std::string>& supportedExtensions) {

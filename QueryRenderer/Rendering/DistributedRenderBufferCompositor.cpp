@@ -11,6 +11,7 @@
 
 #include <Shared/measure.h>
 
+using namespace gl;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLTexture2dSampleProps;

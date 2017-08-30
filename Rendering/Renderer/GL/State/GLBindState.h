@@ -4,7 +4,6 @@
 #include "../Resources/Types.h"
 #include "../Resources/Enums.h"
 #include "../Types.h"
-#include "GL/glew.h"
 
 namespace Rendering {
 namespace GL {

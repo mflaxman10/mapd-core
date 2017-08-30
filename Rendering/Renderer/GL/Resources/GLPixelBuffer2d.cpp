@@ -1,8 +1,11 @@
 #include "GLPixelBuffer2d.h"
 #include "../GLUtility.h"
 #include "../MapDGL.h"
+#include <glbinding/gl/functions.h>
 #include <sstream>
 #include <cstring>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {
@@ -20,7 +23,7 @@ static GLenum getBufferTarget(BufferAccessType accessType) {
       return GL_PIXEL_PACK_BUFFER;
   }
 
-  return 0;
+  return GL_ZERO;
 }
 
 GLPixelBuffer2d::GLPixelBuffer2d(const RendererWkPtr& rendererPtr,

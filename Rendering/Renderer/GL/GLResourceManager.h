@@ -28,22 +28,25 @@ class GLResourceManager {
   Resources::GLShaderShPtr createShader(const std::string& vertexShaderSrc,
                                         const std::string& fragmentShaderSrc,
                                         const std::string& geometryShaderSrc = "");
-  Resources::GLRenderbufferShPtr createRenderbuffer(int width, int height, GLenum internalFormat, int numSamples = 1);
+  Resources::GLRenderbufferShPtr createRenderbuffer(int width,
+                                                    int height,
+                                                    gl::GLenum internalFormat,
+                                                    int numSamples = 1);
   Resources::GLTexture2dShPtr createTexture2d(
       size_t width,
       size_t height,
-      GLenum internalFormat,
-      GLenum pixelFormat,
-      GLenum pixelType,
+      gl::GLenum internalFormat,
+      gl::GLenum pixelFormat,
+      gl::GLenum pixelType,
       size_t numSamples = 1,
       const Resources::GLTexture2dSampleProps& sampleProps = Resources::GLTexture2dSampleProps(),
-      const GLvoid* pixelData = nullptr);
+      const gl::GLvoid* pixelData = nullptr);
 
   Resources::GLTexture2dArrayShPtr createTexture2dArray(
       size_t width,
       size_t height,
       size_t depth,
-      GLenum internalFormat,
+      gl::GLenum internalFormat,
       size_t numSamples = 1,
       const Resources::GLTexture2dSampleProps& sampleProps = Resources::GLTexture2dSampleProps());
 
@@ -137,19 +140,19 @@ class GLResourceManager {
   Resources::GLPixelBuffer2dShPtr createPixelBuffer2d(
       size_t width,
       size_t height,
-      // GLenum internalFormat,
-      GLenum pixelFormat,
-      GLenum pixelType,
+      // gl::GLenum internalFormat,
+      gl::GLenum pixelFormat,
+      gl::GLenum pixelType,
       Resources::BufferAccessType accessType = Resources::BufferAccessType::READ,
       Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);
 
   Resources::GLPixelBuffer2dShPtr createPixelBuffer2d(
       size_t width,
       size_t height,
-      // GLenum internalFormat,
-      GLenum pixelFormat,
-      GLenum pixelType,
-      GLvoid* data,
+      // gl::GLenum internalFormat,
+      gl::GLenum pixelFormat,
+      gl::GLenum pixelType,
+      gl::GLvoid* data,
       Resources::BufferAccessType accessType = Resources::BufferAccessType::READ,
       Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);
 

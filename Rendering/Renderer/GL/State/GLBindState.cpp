@@ -13,6 +13,8 @@
 #include "../Resources/GLIndexBuffer.h"
 #include "../Resources/GLIndirectDrawBuffer.h"
 
+using namespace gl;
+
 namespace Rendering {
 namespace GL {
 namespace State {
@@ -20,11 +22,9 @@ namespace State {
 using Resources::BufferAccessType;
 using Resources::BufferAccessFreq;
 
-GLBindState::GLBindState(GLRenderer* prntRenderer) : _prntRenderer(prntRenderer) {
-}
+GLBindState::GLBindState(GLRenderer* prntRenderer) : _prntRenderer(prntRenderer) {}
 
-GLBindState::~GLBindState() {
-}
+GLBindState::~GLBindState() {}
 
 void GLBindState::bindResource(const Resources::GLResourceShPtr& rsrc) {
   Resources::GLResourceType type = rsrc->getResourceType();
@@ -154,7 +154,7 @@ void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc, R
       fbRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
     }
 
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<int>(bindType), fboId));
+    MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<GLenum>(bindType), fboId));
 
     if (bindRead) {
       boundReadFbo = fbRsrc;

@@ -5,6 +5,9 @@
 #include "GLResource.h"
 #include "Types.h"
 
+#include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
+
 namespace Rendering {
 namespace GL {
 
@@ -15,13 +18,16 @@ namespace Resources {
 // A texture needs to be consistent (have texture sampling properties defined) for things
 // like glXCopyImageSubDataNV(), for example.
 struct GLTexture2dSampleProps {
-  GLint minFilter;
-  GLint magFilter;
-  GLint wrapS;
-  GLint wrapT;
+  gl::GLenum minFilter;
+  gl::GLenum magFilter;
+  gl::GLenum wrapS;
+  gl::GLenum wrapT;
 
   GLTexture2dSampleProps();
-  GLTexture2dSampleProps(GLint minFilter, GLint magFilter, GLint wrapS, GLint wrapT);
+  GLTexture2dSampleProps(const gl::GLenum minFilter,
+                         const gl::GLenum magFilter,
+                         const gl::GLenum wrapS,
+                         const gl::GLenum wrapT);
   GLTexture2dSampleProps(const GLTexture2dSampleProps& props);
   GLTexture2dSampleProps(GLTexture2dSampleProps&& props);
 
@@ -30,22 +36,22 @@ struct GLTexture2dSampleProps {
 
   GLTexture2dSampleProps& operator=(const GLTexture2dSampleProps& rhs);
 
-  void apply(GLenum target = GL_TEXTURE_2D);
+  void apply(const gl::GLenum target = gl::GL_TEXTURE_2D);
 };
 
 class GLTexture2d : public GLResource {
  public:
   ~GLTexture2d();
 
-  GLuint getId() const final { return _textureId; }
+  gl::GLuint getId() const final { return _textureId; }
 
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
-  GLenum getInternalFormat() const { return _internalFormat; }
-  GLenum getPixelFormat() const { return _pixelFormat; }
-  GLenum getPixelType() const { return _pixelType; }
+  gl::GLenum getInternalFormat() const { return _internalFormat; }
+  gl::GLenum getPixelFormat() const { return _pixelFormat; }
+  gl::GLenum getPixelType() const { return _pixelType; }
   size_t getNumSamples() const { return _numSamples; }
-  GLenum getTarget() const final { return _target; }
+  gl::GLenum getTarget() const final { return _target; }
   GLTexture2dSampleProps getSamplingProps() const { return _sampleProps; }
 
   void resize(size_t width, size_t height);
@@ -57,40 +63,40 @@ class GLTexture2d : public GLResource {
 
   void uploadPixelsToTexture(const size_t width,
                              const size_t height,
-                             const GLenum pixelFormat,
-                             const GLenum pixelType,
-                             const GLvoid* pixelData,
+                             const gl::GLenum pixelFormat,
+                             const gl::GLenum pixelType,
+                             const gl::GLvoid* pixelData,
                              const int arrayIdx = -1,
                              const size_t startx = 0,
                              const size_t starty = 0);
 
-  void getPixels(const GLenum pixelFormat, const GLenum pixelType, GLvoid* pixelData);
+  void getPixels(const gl::GLenum pixelFormat, const gl::GLenum pixelType, gl::GLvoid* pixelData);
 
  private:
   explicit GLTexture2d(const RendererWkPtr& rendererPtr,
                        size_t width,
                        size_t height,
-                       GLenum internalFormat,
-                       GLenum pixelFormat,
-                       GLenum pixelType,
+                       gl::GLenum internalFormat,
+                       gl::GLenum pixelFormat,
+                       gl::GLenum pixelType,
                        size_t numSamples = 1,
                        const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
-                       const GLvoid* pixelData = nullptr);
+                       const gl::GLvoid* pixelData = nullptr);
 
-  void _initResource(const GLvoid* pixelData);
+  void _initResource(const gl::GLvoid* pixelData);
   void _cleanupResource() final;
   void _makeEmpty() final;
 
   size_t _width;
   size_t _height;
-  GLenum _internalFormat;
-  GLenum _pixelFormat;
-  GLenum _pixelType;
+  gl::GLenum _internalFormat;
+  gl::GLenum _pixelFormat;
+  gl::GLenum _pixelType;
   GLTexture2dSampleProps _sampleProps;
   size_t _numSamples;
 
-  GLuint _textureId;
-  GLenum _target;
+  gl::GLuint _textureId;
+  gl::GLenum _target;
 
   friend class ::Rendering::GL::GLResourceManager;
 };

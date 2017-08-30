@@ -3,7 +3,7 @@
 
 #include "Types.h"
 #include "MapDGL.h"
-#include <GL/glew.h>
+#include <glbinding/gl/functions.h>
 #include <string>
 #include <memory>
 #include <functional>
@@ -14,7 +14,7 @@
 namespace Rendering {
 namespace GL {
 
-std::string gl_type_to_string(const int glType);
+std::string gl_type_to_string(const gl::GLenum glType);
 
 struct BaseTypeGL {
   static std::string getTypeDefinesMacroForShader();
@@ -32,34 +32,11 @@ struct BaseTypeGL {
 
   virtual int numComponents() const = 0;
   virtual int numBytes() const = 0;
-  int baseGLType() const { return _baseGLType; }
-  int glslGLType() const { return _glslGLType; }
-  std::string glslType() const {
-    if (_useAsFloat) {
-      auto numComps = numComponents();
-      if (numComps == 1) {
-        return "float";
-      } else {
-        return "vec" + std::to_string(numComps);
-      }
-    }
-    return _glslType;
-  }
+  gl::GLenum baseGLType() const { return _baseGLType; }
+  gl::GLenum glslGLType() const { return _glslGLType; }
+  std::string glslType() const;
 
-  void bind(const GLuint shaderAttrLoc, const int stride, const int offset) const {
-    if (_useAsFloat) {
-      MAPD_CHECK_GL_ERROR(glVertexAttribPointer(shaderAttrLoc,
-                                                numComponents(),
-                                                baseGLType(),
-                                                (_normalize ? GL_TRUE : GL_FALSE),
-                                                stride,
-                                                BUFFER_OFFSET(offset)));
-    } else {
-      MAPD_CHECK_GL_ERROR(_getAltVertexAttribPointerFunc()(
-          shaderAttrLoc, numComponents(), baseGLType(), stride, BUFFER_OFFSET(offset)));
-    }
-    MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(shaderAttrLoc));
-  }
+  void bind(const gl::GLuint shaderAttrLoc, const int stride, const int offset) const;
 
   inline friend bool operator==(const BaseTypeGL& lhs, const BaseTypeGL& rhs) {
     return (lhs.numComponents() == rhs.numComponents() && lhs.numBytes() == rhs.numBytes() &&
@@ -79,10 +56,10 @@ struct BaseTypeGL {
   }
 
  protected:
-  typedef std::function<void(GLuint, GLint, GLenum, GLsizei, const GLvoid*)> VertexAttribPtrFunc;
+  typedef std::function<void(gl::GLuint, gl::GLint, gl::GLenum, gl::GLsizei, const gl::GLvoid*)> VertexAttribPtrFunc;
 
-  int _baseGLType;
-  int _glslGLType;
+  gl::GLenum _baseGLType;
+  gl::GLenum _glslGLType;
   std::string _glslType;
 
   bool _useAsFloat;  // when binding the attr type, this determines whether the attr
@@ -95,8 +72,8 @@ struct BaseTypeGL {
                     // normalization results in a value from 0 to 1. If signed, then it
                     // results in a value from -1 to 1.
 
-  BaseTypeGL(const int baseGLType,
-             const int glslGLType,
+  BaseTypeGL(const gl::GLenum baseGLType,
+             const gl::GLenum glslGLType,
              const std::string& glslType,
              const bool useAsFloat = false,
              const bool normalize = false)
@@ -127,8 +104,8 @@ struct TypeGLMiddleLayer : BaseTypeGL {
   virtual ~TypeGLMiddleLayer() {}
 
  protected:
-  TypeGLMiddleLayer(const int baseGLType,
-                    const int glslGLType,
+  TypeGLMiddleLayer(const gl::GLenum baseGLType,
+                    const gl::GLenum glslGLType,
                     const std::string& glslType,
                     const bool useAsFloat = false,
                     const bool normalize = false)
@@ -137,12 +114,12 @@ struct TypeGLMiddleLayer : BaseTypeGL {
   TypeGLMiddleLayer(const TypeGLMiddleLayer<T>& typeGLMiddleLayer) : BaseTypeGL(typeGLMiddleLayer) {}
 
  private:
-  VertexAttribPtrFunc _getAltVertexAttribPointerFunc() const final { return glVertexAttribIPointer; }
+  VertexAttribPtrFunc _getAltVertexAttribPointerFunc() const final { return gl::glVertexAttribIPointer; }
 };
 
 template <>
-TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const int baseGLType,
-                                            const int glslGLType,
+TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const gl::GLenum baseGLType,
+                                            const gl::GLenum glslGLType,
                                             const std::string& glslType,
                                             const bool useAsFloat,
                                             const bool normalize);

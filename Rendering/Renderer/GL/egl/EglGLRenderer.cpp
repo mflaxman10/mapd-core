@@ -1,11 +1,13 @@
+#include <glbinding/Binding.h>
+
 #include "EglGLRenderer.h"
 #include "EglDisplayManager.h"
 #include "EglGLWindow.h"
-// #include "EglUtils.h"
 #include "MapDEGL.h"
 #include "../MapDGL.h"
-// #include <EGL/egl.h>
-// #include <GL/glew.h>
+#include <glbinding/gl/functions.h>
+
+using namespace gl;
 
 namespace Rendering {
 
@@ -31,8 +33,7 @@ void makeWindowAndContextCurrent(const Rendering::Window* window,
   MAPD_CHECK_EGL_ERROR(eglMakeCurrent(dpyPtr->getEGLDisplay(), surface, surface, eglCtx));
 }
 
-EglGLRenderer::EglGLRenderer(const RendererSettings& settings) : GLRenderer(settings), _dpyPtr(nullptr), _eglCtx(0) {
-}
+EglGLRenderer::EglGLRenderer(const RendererSettings& settings) : GLRenderer(settings), _dpyPtr(nullptr), _eglCtx(0) {}
 
 EglGLRenderer::~EglGLRenderer() {
   if (_eglCtx) {
@@ -139,6 +140,8 @@ void EglGLRenderer::initializeGL() {
       // TODO(croot): should we check for the current bound context and set it back
       // to the original when we're done?
       makeWindowAndContextCurrent(primaryWindow, _dpyPtr, tmpCtx);
+      glbinding::Binding::initialize(false);
+      glbinding::Binding::useCurrentContext();
 
       const char* glVersion = (const char*)MAPD_CHECK_GL_ERROR(glGetString(GL_VERSION));
       if (glVersion) {
@@ -150,6 +153,7 @@ void EglGLRenderer::initializeGL() {
         // an appropriate major and minor
       }
 
+      glbinding::Binding::releaseCurrentContext();
       MAPD_CHECK_EGL_ERROR(eglDestroyContext(dpy, tmpCtx));
 
       // TODO(croot): should we set back to whatever the current context
@@ -185,7 +189,7 @@ void EglGLRenderer::initializeGL() {
 
   RUNTIME_EX_ASSERT(_eglCtx != EGL_NO_CONTEXT, "Error: EglGLRenderer: Context creation failed.");
 
-  _initGLEW(primaryEglWindow);
+  _initGLLoader(primaryEglWindow);
 }
 
 void EglGLRenderer::_initEGLDisplay(const EglGLWindow* primaryWindow) {
@@ -198,30 +202,6 @@ void EglGLRenderer::_initEGLDisplay(const EglGLWindow* primaryWindow) {
 
 EGLConfig EglGLRenderer::_chooseEGLConfig(const EglGLWindow* primaryWindow) {
   return primaryWindow->getEGLConfig();
-
-  // CHECK(_dpyPtr != nullptr);
-  // EGLDisplay dpy = _dpyPtr->getEGLDisplay();
-
-  // std::vector<int> attributes;
-
-  // // TODO(croot): retrieve render type from settings or argument
-
-  // const IntConstant drawableType = primaryWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
-
-  // // set up attributes for the color and ancillary buffers
-  // appendFbAttrs(this, drawableType, _settings, attributes);
-
-  // // the attribute list needs to always end with None
-  // attributes.push_back(EGL_NONE);
-
-  // int numCfgs;
-  // EGLConfig cfg;
-
-  // EGLBoolean rtn = MAPD_CHECK_EGL_ERROR(eglChooseConfig(dpy, &attributes[0], &cfg, 1, &numCfgs));
-
-  // RUNTIME_EX_ASSERT(rtn == EGL_TRUE && numCfgs > 0, "Error trying to choose an EGL config for renderer.");
-
-  // return cfg;
 }
 
 bool EglGLRenderer::_verifyWindowIsAttachable(const Window* window) {

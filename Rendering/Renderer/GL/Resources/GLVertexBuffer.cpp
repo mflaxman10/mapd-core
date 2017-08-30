@@ -1,9 +1,9 @@
 #include "GLVertexBuffer.h"
 #include "../GLResourceManager.h"
-
-// #include <boost/lambda/lambda.hpp>
 #include <iostream>
 #include <algorithm>
+
+using namespace gl;
 
 namespace Rendering {
 namespace GL {

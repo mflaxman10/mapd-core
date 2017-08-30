@@ -14,7 +14,6 @@
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
-#include <cudaGL.h>
 #endif  // HAVE_CUDA
 
 #include <unordered_map>

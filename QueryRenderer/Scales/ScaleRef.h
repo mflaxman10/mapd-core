@@ -337,7 +337,7 @@ class ScaleRef : public BaseScaleRef {
     ScaleDomainRangeData<::Rendering::Colors::ColorLAB>* colorLABDomain;
     ScaleDomainRangeData<::Rendering::Colors::ColorHCL>* colorHCLDomain;
 
-    bool prevSorted = _sorted, doSort = false, updatedDomain = false, updatedRange = false;
+    bool prevSorted = _sorted, doSort = false;
 
     // reset the sort flag
     _sorted = false;
@@ -371,8 +371,6 @@ class ScaleRef : public BaseScaleRef {
       } else {
         _coercedDomainData = nullptr;
       }
-
-      updatedDomain = true;
     }
 
     if (updateAccum && isPctAccum) {
@@ -429,8 +427,6 @@ class ScaleRef : public BaseScaleRef {
           ConvertDomainRangeData<RangeType, double>()(_ctx, _coercedRangeData, doubleDomain);
         }
         // TODO(croot): support other strings?
-        // else if ((stringDomain = dynamic_cast<ScaleDomainRangeData<std::string>*>(rangeDataPtr))) {
-        // }
         else if ((colorRGBADomain =
                       dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>*>(rangeDataPtr))) {
           ConvertDomainRangeData<RangeType, ::Rendering::Colors::ColorRGBA>()(_ctx, _coercedRangeData, colorRGBADomain);
@@ -449,14 +445,6 @@ class ScaleRef : public BaseScaleRef {
       } else {
         _coercedRangeData = nullptr;
       }
-
-      updatedRange = true;
-    }
-
-    if (!force && (doSort || (prevSorted && !updateDomain && updateRange))) {
-      // make sure to redo the sort if the domain wasn't updated, but the range was
-      // and the data was previously sorted
-      _sort(updatedDomain, updatedRange);
     }
   }
 
@@ -563,23 +551,44 @@ class ScaleRef : public BaseScaleRef {
     std::vector<DomainType>& domainVec = _coercedDomainData->getVectorDataRef();
     std::vector<RangeType>& rangeVec = _coercedRangeData->getVectorDataRef();
 
-    int numItems = std::min(domainVec.size(), rangeVec.size());
-    std::vector<std::pair<DomainType, RangeType>> sortVec(numItems);
+    int numDomains = domainVec.size();
+    int numRanges = rangeVec.size();
 
-    int i;
-    for (i = 0; i < numItems; ++i) {
-      sortVec[i] = std::make_pair(domainVec[i], rangeVec[i]);
-    }
+    if (numRanges < numDomains) {
+      // NOTE: this is a bug as the range colors don't follow along with the domains.
+      // The problem is this - _sort() is currently only called when the domain of a
+      // scale is driven by a string-encoded dict column, which requires a sort since
+      // the GLSL shader used needs the domain in ascending order to do a binary
+      // search through the domain values.
+      // There is no concept of a hash-table (or map) inherent in GLSL so a
+      // binary search is used for O(log n) speed. This means the domain needs
+      // to be sorted. But in this case the range values don't follow along.
+      // That was decided because usually when the user has more domain values than
+      // range values, the intent is to use a subset of colors, but that the color
+      // chosen for each category can be random. So not sorting here.
+      //
+      // NOTE: as of 9/7/17 the shader is not just doing a linear search.
+      // It tends to be slightly faster at smaller number of domains and
+      // solves this problem so that it works appropriately.
+      // We're keeping the _sort function around for possible future use
+      // but it is as of now unused.
+      std::sort(domainVec.begin(), domainVec.end());
+    } else {
+      std::vector<std::pair<DomainType, RangeType>> sortVec(numDomains);
+      for (int i = 0; i < numDomains; ++i) {
+        sortVec[i] = std::make_pair(domainVec[i], rangeVec[i]);
+      }
 
-    std::sort(sortVec.begin(),
-              sortVec.end(),
-              [](const std::pair<DomainType, RangeType>& a, const std::pair<DomainType, RangeType>& b) {
-                return a.first < b.first;
-              });
+      std::sort(sortVec.begin(),
+                sortVec.end(),
+                [](const std::pair<DomainType, RangeType>& a, const std::pair<DomainType, RangeType>& b) {
+                  return a.first < b.first;
+                });
 
-    for (i = 0; i < numItems; ++i) {
-      domainVec[i] = sortVec[i].first;
-      rangeVec[i] = sortVec[i].second;
+      for (int i = 0; i < numDomains; ++i) {
+        domainVec[i] = sortVec[i].first;
+        rangeVec[i] = sortVec[i].second;
+      }
     }
 
     _sorted = true;

@@ -47,51 +47,19 @@ rangeType_<name> getOrdinalScale_<name>(in domainType_<name> category) {
     idx = numDomains_<name> + 1;
     val = nullRangeVal_<name>;
   } else {
-#if numDomains_<name> == 1 || numRanges_<name> == 1
-    if (category == uDomains_<name>[0]) {
-      idx = 0;
-      val = uRanges_<name>[0];
-    }
-#else
-    // performs a binary search so domain needs to be
-    // properly sorted.
-    int startIdx = 0;
-    int endIdx = numDomains_<name>-1;
-    int midIdx = 0;
-
-    domainType_<name> midVal = domainType_<name>(0);
-
-    if (category == uDomains_<name>[startIdx]) {
-      idx = startIdx;
-    } else if (category == uDomains_<name>[endIdx]) {
-      idx = endIdx;
-    } else if (category < uDomains_<name>[startIdx] || category > uDomains_<name>[endIdx]) {
-      idx = -1;
-    } else {
-      while (true) {
-        midIdx = startIdx + ((endIdx - startIdx) / 2);
-        if (midIdx == startIdx) {
-          break;
-        } else {
-          midVal = uDomains_<name>[midIdx];
-          if (category == midVal) {
-            idx = midIdx;
-            break;
-          } else if (category > midVal) {
-            startIdx = midIdx;
-          } else if (category < midVal) {  // for some reason, just an else doesn't work here ????
-            endIdx = midIdx;
-          }
-        }
+    int i = 0;
+    while (i < numDomains_<name>) {
+      if (uDomains_<name>[i] == category) {
+        idx = i;
+        break;
       }
+      ++i;
     }
 
     if (idx >= 0) {
       idx = idx % numRanges_<name>;
       val = uRanges_<name>[idx];
     }
-
-#endif
   }
 
 #if doAccum_OrdinalScale_<name> == 1

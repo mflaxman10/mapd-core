@@ -53,6 +53,7 @@ set(query_engine_source_files
     QueryTemplateGenerator.cpp
     PendingExecutionClosure.cpp
     RelAlgAbstractInterpreter.cpp
+    RelLeftDeepInnerJoin.cpp
     RelAlgExecutionDescriptor.cpp
     RelAlgExecutor.cpp
     RelAlgTranslator.cpp

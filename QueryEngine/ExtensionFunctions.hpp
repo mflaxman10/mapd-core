@@ -404,10 +404,9 @@ float reg_hex_horiz_pixel_bin_x(const float valx,
 
   // get the pixel position of the point
   // assumes a linear scale here
-  // and rounds the pixel to two decimal places to
-  // avoid some floating point error
-  const float pix_x = roundf(100.0f * (imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin)) / 100.0f;
-  const float pix_y = roundf(100.0f * (imgheightf - yoffset) * (valy - ymin) / (maxy - ymin)) / 100.0f;
+  // Rounds to the nearest pixel.
+  const float pix_x = roundf((imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin));
+  const float pix_y = roundf((imgheightf - yoffset) * (valy - ymin) / (maxy - ymin));
 
   // Now convert the pixel position into a
   // cube-coordinate system representation
@@ -479,10 +478,9 @@ float reg_hex_horiz_pixel_bin_y(const float valx,
 
   // get the pixel position of the point
   // assumes a linear scale here
-  // and rounds the pixel to two decimal places to
-  // avoid some floating point error
-  const float pix_x = roundf(100.0f * (imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin)) / 100.0f;
-  const float pix_y = roundf(100.0f * (imgheightf - yoffset) * (valy - ymin) / (maxy - ymin)) / 100.0f;
+  // Rounds to the nearest pixel.
+  const float pix_x = roundf((imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin));
+  const float pix_y = roundf((imgheightf - yoffset) * (valy - ymin) / (maxy - ymin));
 
   // Now convert the pixel position into a
   // cube-coordinate system representation
@@ -550,10 +548,9 @@ float reg_hex_vert_pixel_bin_x(const float valx,
 
   // get the pixel position of the point
   // assumes a linear scale here
-  // and rounds the pixel to two decimal places to
-  // avoid some floating point error
-  const float pix_x = roundf(100.0f * (imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin)) / 100.0f;
-  const float pix_y = roundf(100.0f * (imgheightf - yoffset) * (valy - ymin) / (maxy - ymin)) / 100.0f;
+  // Rounds to the nearest pixel.
+  const float pix_x = roundf((imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin));
+  const float pix_y = roundf((imgheightf - yoffset) * (valy - ymin) / (maxy - ymin));
 
   // Now convert the pixel position into a
   // cube-coordinate system representation
@@ -621,10 +618,9 @@ float reg_hex_vert_pixel_bin_y(const float valx,
 
   // get the pixel position of the point
   // assumes a linear scale here
-  // and rounds the pixel to two decimal places to
-  // avoid some floating point error
-  const float pix_x = roundf(100.0f * (imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin)) / 100.0f;
-  const float pix_y = roundf(100.0f * (imgheightf - yoffset) * (valy - ymin) / (maxy - ymin)) / 100.0f;
+  // Rounds to the nearest pixel.
+  const float pix_x = roundf((imgwidthf - xoffset) * (valx - xmin) / (maxx - xmin));
+  const float pix_y = roundf((imgheightf - yoffset) * (valy - ymin) / (maxy - ymin));
 
   // Now convert the pixel position into a
   // cube-coordinate system representation

@@ -9,156 +9,157 @@ struct MultiGpuComposite_frag {
   static const std::string source;
 };
 
-const std::string MultiGpuComposite_frag::source =
-    "#version 450 core\n"
-    "\n"
-    "layout(location = 0) out vec4 color;\n"
-    "layout(location = 1) out uint idA;\n"
-    "layout(location = 2) out uint idB;\n"
-    "layout(location = 3) out int tableId;\n"
-    "\n"
-    "subroutine void compositeFunc();\n"
-    "subroutine uniform compositeFunc Compositor;\n"
-    "\n"
-    "#define doMultiSample <doMultiSample>\n"
-    "\n"
-    "#if doMultiSample==1\n"
-    "uniform sampler2DMSArray rgbaArraySampler;\n"
-    "uniform usampler2DMSArray id1AArraySampler;\n"
-    "uniform usampler2DMSArray id1BArraySampler;\n"
-    "uniform isampler2DMSArray id2ArraySampler;\n"
-    "#else\n"
-    "uniform sampler2DArray rgbaArraySampler;\n"
-    "uniform usampler2DArray id1AArraySampler;\n"
-    "uniform usampler2DArray id1BArraySampler;\n"
-    "uniform isampler2DArray id2ArraySampler;\n"
-    "#endif\n"
-    "\n"
-    "uniform int rgbaArraySize;\n"
-    "uniform int idArraySize;\n"
-    "uniform int idBArraySize;\n"
-    "uniform int passIdx;\n"
-    "subroutine(compositeFunc) void compositeColor() {\n"
-    "    vec4 dstColor = vec4(0,0,0,0);\n"
-    "    vec4 srcColor = vec4(0,0,0,0);\n"
-    "    float srcFactorRGB;\n"
-    "    float dstFactorRGB;\n"
-    "    float srcFactorA = 1.0;\n"
-    "    float dstFactorA;\n"
-    "\n"
-    "    uint primitiveId1A = 0;\n"
-    "    uint primitiveId1B = 0;\n"
-    "    int primitiveTableId = 0;\n"
-    "    int i = 0;\n"
-    "    int idIdx = -1;\n"
-    "\n"
-    "    while (i < rgbaArraySize) {\n"
-    "\n"
-    "      // doing our own blend here to avoid mulitple texture lookups.\n"
-    "      // We're doing the same blend according to:\n"
-    "      // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)\n"
-    "      // glBlendEquationsSeparate(GL_ADD);\n"
-    "      // This is what is beind done in the query rendering, but if that\n"
-    "      // were to ever change, we'd have to change that here as well.\n"
-    "      // We should look at ways of exposing all those options as subroutines.\n"
-    "\n"
-    "#if doMultiSample == 1\n"
-    "      srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID);\n"
-    "#else\n"
-    "      srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), 0);\n"
-    "#endif\n"
-    "\n"
-    "      if (srcColor.a > 0.0) {\n"
-    "        idIdx = i;\n"
-    "        if (srcColor.a < 1.0) {\n"
-    "          if (dstColor.a > 0.0) {\n"
-    "            srcFactorRGB = srcFactorA;\n"
-    "            dstFactorRGB = 1 - srcColor.a;\n"
-    "            dstFactorA = dstFactorRGB;\n"
-    "\n"
-    "            dstColor = vec4(srcFactorRGB * srcColor.rgb + dstFactorRGB * dstColor.rgb, srcFactorA * srcColor.a + "
-    "dstFactorA * dstColor.a);\n"
-    "\n"
-    "            if (dstColor.a >= 1.0) {\n"
-    "              break;\n"
-    "            }\n"
-    "          } else {\n"
-    "            dstColor = srcColor;\n"
-    "          }\n"
-    "        } else {\n"
-    "          dstColor = srcColor;\n"
-    "          break;\n"
-    "        }\n"
-    "      }\n"
-    "\n"
-    "      ++i;\n"
-    "    }\n"
-    "\n"
-    "    if (passIdx > 0 && idIdx < 0) {\n"
-    "      discard;\n"
-    "    }\n"
-    "\n"
-    "    if (idArraySize > 0) {\n"
-    "#if doMultiSample == 1\n"
-    "      primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;\n"
-    "      if (idBArraySize > 0) {\n"
-    "          primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;\n"
-    "      }\n"
-    "      primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;\n"
-    "#else\n"
-    "      primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;\n"
-    "      if (idBArraySize > 0) {\n"
-    "          primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;\n"
-    "      }\n"
-    "      primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;\n"
-    "#endif\n"
-    "      idA = primitiveId1A;\n"
-    "      idB = primitiveId1B;\n"
-    "      tableId = primitiveTableId;\n"
-    "    }\n"
-    "\n"
-    "    color = dstColor;\n"
-    "}\n"
-    "\n"
-    "subroutine(compositeFunc) void compositeAccumulatorIds() {\n"
-    "    uint primitiveIdA = 0;\n"
-    "    uint primitiveIdB = 0;\n"
-    "    int primitiveTableId = 0;\n"
-    "    int i=0;\n"
-    "    while (i < idArraySize) {\n"
-    "\n"
-    "#if doMultiSample == 1\n"
-    "      primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;\n"
-    "      if (i < idBArraySize) {\n"
-    "          primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;\n"
-    "      }\n"
-    "      primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;\n"
-    "#else\n"
-    "      primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;\n"
-    "      if (i < idBArraySize) {\n"
-    "          primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;\n"
-    "      }\n"
-    "      primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;\n"
-    "#endif\n"
-    "\n"
-    "      if (primitiveIdA > 0 || primitiveIdB > 0) {\n"
-    "          break;\n"
-    "      }\n"
-    "      ++i;\n"
-    "    }\n"
-    "\n"
-    "    if (passIdx > 0 && primitiveIdA == 0 && primitiveIdB == 0) {\n"
-    "      discard;\n"
-    "    }\n"
-    "\n"
-    "    idA = primitiveIdA;\n"
-    "    idB = primitiveIdB;\n"
-    "    tableId = primitiveTableId;\n"
-    "}\n"
-    "\n"
-    "void main() {\n"
-    "    Compositor();\n"
-    "}\n";
+const std::string MultiGpuComposite_frag::source = R"glsl(
+#version 450 core
+
+layout(location = 0) out vec4 color;
+layout(location = 1) out uint idA;
+layout(location = 2) out uint idB;
+layout(location = 3) out int tableId;
+
+subroutine void compositeFunc();
+subroutine uniform compositeFunc Compositor;
+
+#define doMultiSample <doMultiSample>
+
+#if doMultiSample==1
+uniform sampler2DMSArray rgbaArraySampler;
+uniform usampler2DMSArray id1AArraySampler;
+uniform usampler2DMSArray id1BArraySampler;
+uniform isampler2DMSArray id2ArraySampler;
+#else
+uniform sampler2DArray rgbaArraySampler;
+uniform usampler2DArray id1AArraySampler;
+uniform usampler2DArray id1BArraySampler;
+uniform isampler2DArray id2ArraySampler;
+#endif
+
+uniform int rgbaArraySize;
+uniform int idArraySize;
+uniform int idBArraySize;
+uniform int passIdx;
+subroutine(compositeFunc) void compositeColor() {
+  vec4 dstColor = vec4(0,0,0,0);
+  vec4 srcColor = vec4(0,0,0,0);
+  float srcFactorRGB;
+  float dstFactorRGB;
+  float srcFactorA = 1.0;
+  float dstFactorA;
+
+  uint primitiveId1A = 0;
+  uint primitiveId1B = 0;
+  int primitiveTableId = 0;
+  int i = 0;
+  int idIdx = -1;
+
+  while (i < rgbaArraySize) {
+
+    // doing our own blend here to avoid mulitple texture lookups.
+    // We're doing the same blend according to:
+    // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+    // glBlendEquationsSeparate(GL_ADD);
+    // This is what is beind done in the query rendering, but if that
+    // were to ever change, we'd have to change that here as well.
+    // We should look at ways of exposing all those options as subroutines.
+
+#if doMultiSample == 1
+    srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID);
+#else
+    srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), 0);
+#endif
+
+    if (srcColor.a > 0.0) {
+      idIdx = i;
+      if (srcColor.a < 1.0) {
+        if (dstColor.a > 0.0) {
+          srcFactorRGB = srcFactorA;
+          dstFactorRGB = 1 - srcColor.a;
+          dstFactorA = dstFactorRGB;
+
+          dstColor = vec4(srcFactorRGB * srcColor.rgb + dstFactorRGB * dstColor.rgb, srcFactorA * srcColor.a +
+            dstFactorA * dstColor.a);
+
+          if (dstColor.a >= 1.0) {
+            break;
+          }
+        } else {
+          dstColor = srcColor;
+        }
+      } else {
+        dstColor = srcColor;
+        break;
+      }
+    }
+
+    ++i;
+  }
+
+  if (passIdx > 0 && idIdx < 0) {
+    discard;
+  }
+
+  if (idArraySize > 0) {
+#if doMultiSample == 1
+    primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;
+    if (idBArraySize > 0) {
+      primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;
+    }
+    primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), gl_SampleID).r;
+#else
+    primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
+    if (idBArraySize > 0) {
+      primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
+    }
+    primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
+#endif
+    idA = primitiveId1A;
+    idB = primitiveId1B;
+    tableId = primitiveTableId;
+  }
+
+  color = dstColor;
+}
+
+subroutine(compositeFunc) void compositeAccumulatorIds() {
+  uint primitiveIdA = 0;
+  uint primitiveIdB = 0;
+  int primitiveTableId = 0;
+  int i=0;
+  while (i < idArraySize) {
+
+#if doMultiSample == 1
+    primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;
+    if (i < idBArraySize) {
+      primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;
+    }
+    primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), gl_SampleID).r;
+#else
+    primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
+    if (i < idBArraySize) {
+      primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
+    }
+    primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
+#endif
+
+    if (primitiveIdA > 0 || primitiveIdB > 0) {
+      break;
+    }
+    ++i;
+  }
+
+  if (passIdx > 0 && primitiveIdA == 0 && primitiveIdB == 0) {
+    discard;
+  }
+
+  idA = primitiveIdA;
+  idB = primitiveIdB;
+  tableId = primitiveTableId;
+}
+
+void main() {
+  Compositor();
+}
+)glsl";
 
 }  // namespace QueryRenderer
 

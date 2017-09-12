@@ -698,7 +698,6 @@ void QueryRenderer::_updatePbo() {
 void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
                                  QueryRendererContext* ctx,
                                  const std::set<GpuId>& usedGpus,
-                                 bool clearFboEveryPass,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) {
   ScaleShPtr activeScale, prevScale, currScale;
@@ -722,35 +721,12 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
         }
         prevScale = activeScale;
         passGpus.clear();
-
-        if (!clearFboEveryPass && currScale) {
-          // means we're doing an egl composite, or in other words
-          // we're sharing framebuffers/textures across contexts
-          // so we're not running clear all except on first pass
-          // But that also means all textures need to be initialized
-          // and marked as "shared" before any rendering. The
-          // accumulationPreRender() call does this, so we need
-          // to do that first.
-          for (auto gpuId : usedGpus) {
-            auto itr = qrmPerGpuData->find(gpuId);
-            (*itr)->makeActiveOnCurrentThread();
-            currScale->accumulationPreRender(gpuId);
-          }
-        }
         accumulatorCnt = 0;
       } else {
         accumulatorCnt++;
       }
     } else if (currScale) {
       prevScale = nullptr;
-
-      if (!clearFboEveryPass) {
-        for (auto gpuId : usedGpus) {
-          auto itr = qrmPerGpuData->find(gpuId);
-          (*itr)->makeActiveOnCurrentThread();
-          currScale->accumulationPreRender(gpuId);
-        }
-      }
     } else {
       prevScale = nullptr;
       accumulatorCnt = 0;
@@ -767,7 +743,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
         prevScale->accumulationPostRender(gpuId);
       }
 
-      if (clearFboEveryPass && accumulatorCnt == 0 && activeScale) {
+      if (accumulatorCnt == 0 && activeScale) {
         activeScale->accumulationPreRender(gpuId);
       }
 
@@ -802,7 +778,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 
       framebufferPtr->bindToRenderer(renderer);
 
-      if (clearFboEveryPass || (i == 0 && gpuCnt == 0)) {
+      if (i == 0) {
         renderer->clearAll();
       }
 
@@ -811,6 +787,16 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
       if (ctx->_geomConfigs[i]->draw(renderer, gpuId)) {
         passGpus.insert(gpuId);
       }
+
+#if 0
+      // CROOT test/debug code
+      std::shared_ptr<unsigned char> pixelsPtr;
+      auto outputFbo = (*itr)->getAntiAliasingFramebuffer();
+      framebufferPtr->blitToFramebuffer(*outputFbo, 0, 0, width, height, true, false, false);
+      pixelsPtr = outputFbo->readColorBuffer(0, 0, width, height);
+      PngData pngData(width, height, pixelsPtr);
+      pngData.writeToFile("render_" + std::to_string(i) + "_" + std::to_string(gpuId) + ".png");
+#endif
 
       if (perPassGpuCB) {
         perPassGpuCB(
@@ -826,15 +812,6 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
     }
 
     // NOTE: We're not swapping buffers because we're using pbuffers
-
-    // CROOT testing code
-    // int width = ctx->getWidth();
-    // int height = ctx->getHeight();
-    // std::shared_ptr<unsigned char> pixelsPtr;
-    // pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
-
-    // PngData pngData(width, height, pixelsPtr);
-    // pngData.writeToFile("render_" + std::to_string(gpuId) + ".png");
   }
 
   if (activeScale) {
@@ -879,7 +856,6 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
         QueryRenderer::renderPasses(qrmPerGpuDataPtr,
                                     _ctx.get(),
                                     {(*qrmItr)->gpuId},
-                                    false,
                                     nullptr,
                                     [&renderer](const std::set<GpuId>&,
                                                 const std::set<GpuId>&,
@@ -1018,7 +994,6 @@ RawRenderData QueryRenderer::renderRawData() {
             qrmPerGpuDataPtr,
             _ctx.get(),
             {(*qrmItr)->gpuId},
-            false,
             nullptr,
             [this, &qrmItr, &aaFbo, &renderer, &rtn, &usedFbo, &finalFboToUse](const std::set<GpuId>& renderUsedGpus,
                                                                                const std::set<GpuId>& passUsedGpus,

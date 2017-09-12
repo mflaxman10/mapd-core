@@ -228,9 +228,11 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
                                        ::Rendering::GL::Resources::GLTexture2d* tx,
                                        ::Rendering::GL::Resources::GLTexture2dArray* txArray,
                                        bool calcStdDev) {
-  // auto clock_begin = timer_start();
-
   CHECK(clearExtentsPboPtr && extentsShaderPtr);
+
+  // flushing to make sure all commands from the previous passes are complete
+  // to ensure that the accumulation buffers are updated properly
+  glFlush();
 
   extentTx->copyPixelsFromPixelBuffer(clearExtentsPboPtr);
 
@@ -263,6 +265,12 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
   renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   if (calcStdDev) {
+    // flushing to make sure all commands from the above extents pass complete
+    // as we're using the extents texture here.
+    // TODO(croot): It seems as tho we only need to do a glFlush() and not a glFinish()
+    // here. Does that guarantee a sync here? Tests indicate so, but not 100%
+    glFlush();
+
     CHECK(stdDevShaderPtr);
     renderer->bindShader(stdDevShaderPtr);
     stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
@@ -285,18 +293,16 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
     renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
-  // auto extents_time_ms = timer_stop(clock_begin);
-
-  // std::vector<unsigned int> extents({0, 0, 0, 0, 0});
-
-  // renderer->bindTexture2d(extentTx);
-  // renderer->getBoundTexture2dPixels(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &extents[0]);
-
-  // std::cerr << "CROOT - the extents - min: " << extents[0] << ", max: " << extents[1] << ", allCnt: " << extents[2]
-  //           << ", numAccumPixels: " << extents[3] << ", mean: " << (double(extents[2]) / double(extents[3]))
-  //           << ", stdDev cnt: " << extents[4] << ", variance: " << (double(extents[4]) / double(extents[3]))
-  //           << ", std dev: " << std::sqrt(double(extents[4]) / double(extents[3])) << " - time: " << extents_time_ms
-  //           << " ms" << std::endl;
+#if 0
+  // CROOT debug code
+  std::vector<unsigned int> extents({0, 0, 0, 0, 0});
+  renderer->bindTexture2d(extentTx);
+  renderer->getBoundTexture2dPixels(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &extents[0]);
+  std::cerr << "CROOT - the extents - min: " << extents[0] << ", max: " << extents[1] << ", allCnt: " << extents[2]
+            << ", numAccumPixels: " << extents[3] << ", mean: " << (double(extents[2]) / double(extents[3]))
+            << ", stdDev cnt: " << extents[4] << ", variance: " << (double(extents[4]) / double(extents[3]))
+            << ", std dev: " << std::sqrt(double(extents[4]) / double(extents[3])) << std::endl;
+#endif
 }
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::_getInactiveExtentsTxInternal(

@@ -810,6 +810,12 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
       _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
     }
 
+    // deactivate writing to the id/depth buffers - do that by disabling hit/depth
+    // on the fbo before binding
+    const auto currHitTest = _framebufferPtr->doHitTest();
+    const auto currDepthTest = _framebufferPtr->doDepthTest();
+    _framebufferPtr->setHitTest(false);
+    _framebufferPtr->setDepthTest(false);
     _framebufferPtr->bindToRenderer(_rendererPtr.get());
     _rendererPtr->bindShader(_accumulatorShader);
     _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
@@ -818,8 +824,8 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     _accumulatorShader->setUniformAttribute("numAccumTextures", textures.size());
     _rendererPtr->bindVertexArray(_vao);
 
-    // we're doing the blending manually in the shader, so disable any blending here
-    _rendererPtr->disable(GL_BLEND);
+    // NOTE: the blend equations should have been set in QueryRenderer
+    _rendererPtr->enable(GL_BLEND);
 
     // no multisampling, so force-disable any sample shading
     const auto multisampleEnabled = _rendererPtr->getAttr<bool>(GL_MULTISAMPLE);
@@ -831,6 +837,10 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     // TODO(croot): push/pop state
     _rendererPtr->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+
+    // reset framebuffer hit/depth settings
+    _framebufferPtr->setHitTest(currHitTest);
+    _framebufferPtr->setDepthTest(currDepthTest);
   } else {
     _rendererPtr->makeActiveOnCurrentThread();
     for (size_t i = 0; i < numSamples; ++i) {
@@ -1003,10 +1013,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
-
     _rendererPtr->enable(GL_BLEND);
-    _rendererPtr->setBlendEquation(GL_FUNC_ADD);
-    _rendererPtr->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     if (!_passCompleteOverrideCB) {
       accumulatorScalePtr->renderAccumulation(
@@ -1246,7 +1253,6 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   QueryRenderer::renderPasses(_qrmPerGpuDataPtr,
                               ctx,
                               usedGpus,
-                              true,
                               std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
                                         this,
                                         std::placeholders::_1,

@@ -345,8 +345,8 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
     }
   }
 
-  glRenderer->setClearColor(0, 0, 0, 0);
-  glRenderer->clearAll();
+  // make sure the command buffer is flushed to ensure all previous commands are buffered first
+  glFlush();
   glRenderer->bindShader(itr->second.accumulator2ndPassShaderPtr);
 
   if (compTxArrayPtr) {

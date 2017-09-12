@@ -78,7 +78,6 @@ class QueryRenderer {
   static void renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
                            QueryRendererContext* ctx,
                            const std::set<GpuId>& usedGpus,
-                           bool clearFboEveryPass,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
 

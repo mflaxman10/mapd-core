@@ -24,8 +24,7 @@
 #endif  // HAVE_RENDERING
 #include "Shared/mapd_shared_mutex.h"
 #include "gen-cpp/MapD.h"
-#include "DataMgr/BufferMgr/Buffer.h"
-#include "DataMgr/BufferMgr/BufferMgr.h"
+#include "DataMgr/MemoryLevel.h"
 
 #include <cstdint>
 #include <memory>

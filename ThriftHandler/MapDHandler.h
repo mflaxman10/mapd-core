@@ -313,6 +313,7 @@ class MapDHandler : public MapDIf {
   static void value_to_thrift_column(const TargetValue& tv, const SQLTypeInfo& ti, TColumn& column);
   static TDatum value_to_thrift(const TargetValue& tv, const SQLTypeInfo& ti);
   std::string parse_to_ra(const std::string& query_str, const Catalog_Namespace::SessionInfo& session_info);
+  bool is_aggregate_query(const std::string& query_ra, const Catalog_Namespace::SessionInfo& session_info);
 
   void sql_execute_impl(TQueryResult& _return,
                         const Catalog_Namespace::SessionInfo& session_info,

@@ -3028,6 +3028,23 @@ std::string MapDHandler::parse_to_ra(const std::string& query_str, const Catalog
   return "";
 }
 
+bool MapDHandler::is_aggregate_query(const std::string& query_ra, const Catalog_Namespace::SessionInfo& session_info) {
+  rapidjson::Document query_ast;
+  query_ast.Parse(query_ra.c_str());
+  CHECK(!query_ast.HasParseError());
+  CHECK(query_ast.IsObject());
+  const auto& rels = field(query_ast, "rels");
+  CHECK(rels.IsArray());
+  for (auto rels_it = rels.Begin(); rels_it != rels.End(); ++rels_it) {
+    const auto& crt_node = *rels_it;
+    const auto rel_op = json_str(field(crt_node, "relOp"));
+    if (rel_op == std::string("LogicalAggregate")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void MapDHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
   LOG(INFO) << "execute_first_step :  id:" << pending_query.id;
   auto time_ms = measure<>::execution([&]() {

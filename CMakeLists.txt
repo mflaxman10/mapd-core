@@ -227,7 +227,7 @@ add_subdirectory(ThirdParty/linenoise)
 include_directories(ThirdParty/sqlite3)
 add_subdirectory(ThirdParty/sqlite3)
 
-if(ENABLE_HA)
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
 #rdkafka
   include_directories(ThirdParty/librdkafka/src-cpp)
   add_subdirectory(ThirdParty/librdkafka)

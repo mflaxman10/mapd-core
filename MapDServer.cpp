@@ -16,9 +16,9 @@
 
 #include "MapDServer.h"
 #include "ThriftHandler/MapDHandler.h"
-#ifdef ENABLE_HA
+#ifdef MAPD_EDITION_EE
 #include "ThriftHandler/HAHandler.h"
-#endif  // ENABLE_HA
+#endif  //  MAPD_EDITION_EE
 
 #include <thrift/concurrency/ThreadManager.h>
 #include <thrift/concurrency/PlatformThreadFactory.h>
@@ -375,7 +375,7 @@ int main(int argc, char** argv) {
       "Max memory available to calcite JVM");
   desc_adv.add_options()(
       "db-convert", po::value<std::string>(&db_convert_dir), "Directory path to mapd DB to convert from");
-#ifdef ENABLE_HA
+#ifdef MAPD_EDITION_EE
   desc_adv.add_options()(
       "ha-group-id", po::value<std::string>(&mapd_parameters.ha_group_id), "Id of the HA group this server is in");
   desc_adv.add_options()("ha-unique-server-id",
@@ -386,7 +386,7 @@ int main(int argc, char** argv) {
   desc.add_options()("ha-shared-data",
                      po::value<std::string>(&mapd_parameters.ha_shared_data),
                      "Directory path to shared MapD directory");
-#endif  // ENABLE_HA
+#endif  //  MAPD_EDITION_EE
 
   desc_adv.add_options()("use-result-set",
                          po::value<bool>(&g_use_result_set)->default_value(g_use_result_set)->implicit_value(true),
@@ -686,7 +686,7 @@ int main(int argc, char** argv) {
     bufThread.join();
     httpThread.join();
   } else {  // running ha server
-#ifdef ENABLE_HA
+#ifdef MAPD_EDITION_EE
     // Now start the HA server if required
     shared_ptr<HAHandler> ha_handler(new HAHandler(mapd_parameters, handler));
 
@@ -696,7 +696,7 @@ int main(int argc, char** argv) {
     ha_threadManager->threadFactory(make_shared<PlatformThreadFactory>());
     ha_threadManager->start();
 
-    shared_ptr<TServerTransport> ha_bufServerTransport(new TServerSocket(port));
+    shared_ptr<TServerTransport> ha_bufServerTransport(new TServerSocket(mapd_parameters.mapd_server_port));
     shared_ptr<TTransportFactory> ha_bufTransportFactory(new TBufferedTransportFactory());
     shared_ptr<TProtocolFactory> ha_bufProtocolFactory(new TBinaryProtocolFactory());
     TThreadPoolServer ha_bufServer(
@@ -719,7 +719,7 @@ int main(int argc, char** argv) {
     ha_httpThread.join();
 #else
     LOG(FATAL) << "No High Availability module available, please contact MapD support";
-#endif  // ENABLE_HA
+#endif  //  MAPD_EDITION_EE
   }
   return 0;
 }

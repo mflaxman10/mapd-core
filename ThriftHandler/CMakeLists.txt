@@ -1,5 +1,4 @@
-option(ENABLE_HA "Enable HA" OFF)
-if(ENABLE_HA)
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   add_library(thrift_handler HAHandler.cpp HAHandler.h MapDHandler.cpp MapDHandler.h KafkaMgr.h KafkaMgr.cpp)
   target_link_libraries(thrift_handler mapd_thrift Shared ${Glog_LIBRARIES} ${CMAKE_DL_LIBS} rdkafka++)
 else()

@@ -149,7 +149,9 @@ void HAHandler::sql_execute_gdf(TDataFrame& _return,
                                 const TSessionId& session,
                                 const std::string& query,
                                 const int32_t device_id,
-                                const int32_t first_n){};
+                                const int32_t first_n) {
+  mapd_handler_->sql_execute_gdf(_return, session, query, device_id, first_n);
+};
 
 void HAHandler::sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query) {
   mapd_handler_->sql_validate(_return, session, query);
@@ -210,7 +212,7 @@ void HAHandler::get_version(std::string& _return) {
   mapd_handler_->get_version(_return);
 };
 
-void HAHandler::get_memory(std::vector < TNodeMemoryInfo _return,
+void HAHandler::get_memory(std::vector<TNodeMemoryInfo>& _return,
                            const TSessionId& session,
                            const std::string& memory_level) {
   mapd_handler_->get_memory(_return, session, memory_level);
@@ -516,4 +518,38 @@ void HAHandler::get_table_details(TTableDetails& _return, const TSessionId& sess
 
 void HAHandler::clear_gpu_memory(const TSessionId& session) {
   mapd_handler_->clear_gpu_memory(session);
+};
+
+void HAHandler::get_internal_table_details(TTableDetails& _return,
+                                           const TSessionId& session,
+                                           const std::string& table_name) {
+  mapd_handler_->get_internal_table_details(_return, session, table_name);
+};
+
+void HAHandler::rollback_table_epoch(const TSessionId& session,
+                                     const int db_id,
+                                     const int table_id,
+                                     const int new_epoch) {
+  TMapDException ex;
+  ex.error_msg = "HA mode: rollback table epoch not possible here, contact support.";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+};
+
+void HAHandler::sql_execute_df(TDataFrame& _return,
+                               const TSessionId& session,
+                               const std::string& query,
+                               const TDeviceType::type device_type,
+                               const int32_t device_id,
+                               const int32_t first_n) {
+  mapd_handler_->sql_execute_df(_return, session, query, device_type, device_id, first_n);
+};
+
+void HAHandler::load_table_binary_columnar(const TSessionId& session,
+                                           const std::string& table_name,
+                                           const std::vector<TColumn>& cols) {
+  TMapDException ex;
+  ex.error_msg = "HA mode: Unsupported currently";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
 };

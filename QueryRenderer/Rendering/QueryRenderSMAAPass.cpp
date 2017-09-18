@@ -438,8 +438,15 @@ void QueryRenderSMAAPass::runPass(size_t width,
       renderer->setBlendColor(0, 0, 0, 0.5);
       renderer->setBlendEquation(GL_FUNC_ADD);
       renderer->setBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
-    } else if (clearOutputFbo) {
-      renderer->clearAll();
+    } else {
+      if (clearOutputFbo) {
+        renderer->clearAll();
+      } else {
+        renderer->setEnabled(GL_BLEND, currEnableBlend);
+        renderer->setBlendColor(currBlendColor);
+        renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+        renderer->setBlendFuncSeparate(currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
+      }
     }
 
     _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS", viewportMetrics);

@@ -148,6 +148,13 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
       0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &accumData[0]);
   _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
 
+  // deactivate writing to the id/depth buffers - do that by disabling hit/depth
+  // on the fbo before binding
+  const auto currHitTest = _framebufferPtr->doHitTest();
+  const auto currDepthTest = _framebufferPtr->doDepthTest();
+  _framebufferPtr->setHitTest(false);
+  _framebufferPtr->setDepthTest(false);
+
   _framebufferPtr->bindToRenderer(renderer);
   renderer->bindShader(_accumulatorShader);
 
@@ -157,8 +164,12 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
   renderer->bindVertexArray(_vao);
 
-  // we're doing the blending manually in the shader, so disable any blending here
-  renderer->disable(GL_BLEND);
+  // NOTE: the blend equations should have been set in QueryRenderer
+  renderer->enable(GL_BLEND);
+
+  // no multisampling, so force-disable any sample shading
+  const auto multisampleEnabled = renderer->getAttr<bool>(GL_MULTISAMPLE);
+
   renderer->setViewport(0, 0, width, height);
 
   renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
@@ -172,9 +183,12 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
     renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
-  // TODO(croot): support some kind of pass/render structure that'll handle state for us
-  // restore state
-  renderer->enable(GL_BLEND);
+  // TODO(croot): push/pop state
+  renderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+
+  // reset framebuffer hit/depth settings
+  _framebufferPtr->setHitTest(currHitTest);
+  _framebufferPtr->setDepthTest(currDepthTest);
 }
 
 void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& ctx,
@@ -256,6 +270,7 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               rndrFbo->setHitTest(false);
               rndrFbo->setDepthTest(false);
               rndrFbo->bindToRenderer(renderer);
+              renderer->clearAll();
               scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
 
               // run an antialiasing pass only for accumulation layers
@@ -265,7 +280,6 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               auto outFbo = _framebufferPtr->getGLFramebuffer();
               aaPassPtr->runPass(bufferData.width, bufferData.height, renderer, inFbo, outFbo, false);
 
-              _framebufferPtr->bindToRenderer(renderer);
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
               _framebufferPtr->bindToRenderer(renderer);

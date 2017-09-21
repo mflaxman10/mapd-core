@@ -18,6 +18,20 @@ bool DistributedLoader::loadNoCheckpoint(
   return loadDistImpl(import_buffers, row_count);
 }
 
+// only called from bulk load
+void DistributedLoader::checkpoint() {
+  LOG(INFO) << "Executing checkpoint for distributed loader";
+
+  if (get_table_desc()->persistenceLevel ==
+      Data_Namespace::MemoryLevel::DISK_LEVEL) {  // only checkpoint disk-resident tables
+    const auto shard_tables = get_catalog().getPhysicalTablesDescriptors(get_table_desc());
+    for (const auto shard_table : shard_tables) {
+      aggregator_->checkpointLeaf(
+          parent_session_info_, parent_session_info_.get_catalog().get_currentDB().dbId, shard_table->tableId);
+    }
+  }
+}
+
 bool DistributedLoader::load(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                              size_t row_count) {
   return loadDistImpl(import_buffers, row_count);

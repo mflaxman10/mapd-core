@@ -156,6 +156,7 @@ class HAHandler : public MapDIf {
                               const int16_t node_idx,
                               const std::string& vega_json);
   void insert_data(const TSessionId& session, const TInsertData& insert_data);
+  void checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id);
   // deprecated
   void get_table_descriptor(TTableDescriptor& _return, const TSessionId& session, const std::string& table_name);
   void get_row_descriptor(TRowDescriptor& _return, const TSessionId& session, const std::string& table_name);

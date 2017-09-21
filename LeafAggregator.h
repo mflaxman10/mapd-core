@@ -65,6 +65,7 @@ class PersistentLeafClient {
                                  const TQueryId query_id);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
   void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
+
   void render_vega_raw_pixels(TRawPixelDataResult& _return,
                               const TSessionId session,
                               const int64_t widget_id,
@@ -145,7 +146,6 @@ class LeafAggregator {
                         const TInsertData& thrift_insert_data);
 
   void checkpointLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                      const size_t leaf_idx,
                       const int32_t db_id,
                       const int32_t table_id);
 

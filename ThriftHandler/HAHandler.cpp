@@ -562,3 +562,10 @@ void HAHandler::load_table_binary_arrow(const TSessionId& session,
   LOG(ERROR) << ex.error_msg;
   throw ex;
 }
+
+void HAHandler::checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
+  TMapDException ex;
+  ex.error_msg = "HA mode: checkpoint unsupported currently";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+};

@@ -34,6 +34,7 @@ class DistributedLoader : public Importer_NS::Loader {
             size_t row_count) override;
   bool loadNoCheckpoint(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                         size_t row_count) override;
+  void checkpoint() override;
 
  private:
   bool loadDistImpl(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,

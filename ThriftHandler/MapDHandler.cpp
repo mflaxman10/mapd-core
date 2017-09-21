@@ -3449,7 +3449,7 @@ void MapDHandler::insert_data(const TSessionId& session, const TInsertData& thri
   insert_data.numRows = thrift_insert_data.num_rows;
   const auto td = cat.getMetadataForTable(insert_data.tableId);
   try {
-    td->fragmenter->insertData(insert_data);
+    td->fragmenter->insertDataNoCheckpoint(insert_data);
   } catch (const std::exception& e) {
     TMapDException ex;
     ex.error_msg = std::string("Exception: ") + e.what();
@@ -3603,6 +3603,12 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
     throw ex;
   }
 #endif  // HAVE_RENDERING
+}
+
+void MapDHandler::checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
+  const auto session_info = get_session(session);
+  auto& cat = session_info.get_catalog();
+  cat.get_dataMgr().checkpoint(db_id, table_id);
 }
 
 void MapDHandler::throw_profile_exception(const std::string& error_msg) {

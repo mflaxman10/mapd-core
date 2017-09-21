@@ -1,5 +1,5 @@
 MapD Enterprise Edition End User License Agreement
-Last Updated: 08-May-2017
+Last Updated: 21-September-2017
 
 	This End User License Agreement ("Agreement") is a legal agreement
 	between you or the company or legal entity you represent ("you", "your"
@@ -92,9 +92,9 @@ Last Updated: 08-May-2017
        "pre-release" or "trial" software (collectively, "Trial Software").
        Unless otherwise specified in the applicable Order, all Software is
        Trial Software. You may only use Trial Software on a non-production
-       basis for no more than fourteen (14) days, and MapD may terminate your
+       basis for no more than twenty-one (21) days, and MapD may terminate your
        license to use such Trial Software at any time upon written notice. In
-       addition, the following Sections of this Agreement do not to Trial
+       addition, the following Sections of this Agreement do not apply to Trial
        Software: 3.1 (Support Services), 7.1 (Limited Warranty), and 8.1
        (Indemnity by MapD).
 

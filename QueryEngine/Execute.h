@@ -1057,6 +1057,9 @@ class Executor {
                                     const JoinInfo& join_info,
                                     const bool has_cardinality_estimation,
                                     RenderInfo* render_info = nullptr);
+  GroupByAndAggregate::BodyControlFlow compileBody(const RelAlgExecutionUnit& ra_exe_unit,
+                                                   GroupByAndAggregate& group_by_and_aggregate,
+                                                   const CompilationOptions& co);
 
   void createErrorCheckControlFlow(llvm::Function* query_func, bool run_with_dynamic_watchdog);
 

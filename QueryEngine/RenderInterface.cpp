@@ -17,7 +17,7 @@
 #ifdef HAVE_RENDERING
 #include "Execute.h"
 #include "JsonAccessors.h"
-
+#include "RelAlgExecutionDescriptor.h"
 #include "Shared/scope.h"
 
 namespace {
@@ -141,13 +141,10 @@ int64_t Executor::getRowidForPixel(const int64_t x,
 
 namespace {
 
-int get_rowid_idx(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
+int get_rowid_idx(const std::vector<TargetMetaInfo>& targets) {
   for (size_t i = 0; i < targets.size(); ++i) {
-    CHECK(targets[i]);
-    if (targets[i]->get_resname() == "rowid") {
-      auto expr = targets[i]->get_expr();
-      CHECK(expr);
-      const auto& col_ti = expr->get_type_info();
+    if (targets[i].get_resname() == "rowid") {
+      const auto& col_ti = targets[i].get_type_info();
       CHECK_EQ(kBIGINT, col_ti.get_type());
       return i;
     }
@@ -184,7 +181,7 @@ ChunkWithMetaInfo get_poly_shapes_chunk(const Catalog_Namespace::Catalog& cat,
 }  // namespace
 
 std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
-                                                    const ResultSet& rows,
+                                                    const ExecutionResult& results,
                                                     const Catalog_Namespace::SessionInfo& session,
                                                     const int render_widget_id,
                                                     const rapidjson::Value& data_desc,
@@ -197,11 +194,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
   // capture the lock acquistion time
   auto clock_begin = timer_start();
-
   std::lock_guard<std::mutex> lock(execute_mutex_);
   ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
   int64_t queue_time_ms = timer_stop(clock_begin);
   clock_begin = timer_start();
+  const auto& rows = results.getRows();
   const auto session_id = session.get_session_id();
 
   std::string polyTableName = poly_table_name;
@@ -233,7 +230,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto td = cat.getMetadataForTable(polyTableName);
     CHECK(td);  // TODO(alex): throw exception instead
 
-    const auto row_count = rows.rowCount();
+    const auto row_count = rows->rowCount();
 
     QueryRenderer::PolyRowDataShPtr rowData(new QueryRenderer::PolyRowData(row_count));
 
@@ -257,15 +254,16 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     CHECK(polydata_count == lineloop_count);
 
-    const auto rowid_idx = get_rowid_idx(render_query_data->targets);
+    const auto& resultTargets = results.getTargetsMeta();
+    const auto rowid_idx = get_rowid_idx(resultTargets);
     CHECK(rowid_idx >= 0);
 
-    auto data_query_result =
-        getRenderDataTemplate(render_query_data->targets, row_count, gpuId, rowid_idx, true, is_projection_query);
+    auto data_query_result = getRenderDataTemplate(
+        resultTargets, render_query_data->targets, row_count, gpuId, rowid_idx, true, is_projection_query);
 
     size_t rowidx = 0;
     while (true) {
-      const auto crt_row = rows.getNextRow(false, false);
+      const auto crt_row = rows->getNextRow(false, false);
       if (crt_row.empty()) {
         break;
       }
@@ -303,7 +301,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       setRenderDataEntry(data_query_result,
                          crt_row,
-                         render_query_data->targets,
+                         resultTargets,
                          rowidx++,
                          rowid_idx,
                          data_query_result.align_bytes,
@@ -438,7 +436,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 }
 
 std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& queryStr,
-                                                         const ResultSet& rows,
+                                                         const ExecutionResult& results,
                                                          const Catalog_Namespace::SessionInfo& session,
                                                          const int render_widget_id,
                                                          const rapidjson::Value& data_desc,
@@ -460,30 +458,23 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                           // which gpu to use
   session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
 
-  // const auto& cat = session.get_catalog();
-  // const auto td = cat.getMetadataForTable(polyTableName);
-  //     CHECK(td);  // TODO(alex): throw exception instead
+  const auto& rows = results.getRows();
+  const auto row_count = rows->rowCount();
 
-  const auto row_count = rows.rowCount();
-
-  const auto rowid_idx = get_rowid_idx(render_query_data->targets);
+  const auto& resultTargets = results.getTargetsMeta();
+  const auto rowid_idx = get_rowid_idx(resultTargets);
   auto data_query_result =
-      getRenderDataTemplate(render_query_data->targets, row_count, gpu_idx, rowid_idx, false, false);
+      getRenderDataTemplate(resultTargets, render_query_data->targets, row_count, gpu_idx, rowid_idx, false, false);
 
   size_t rowidx = 0;
   while (true) {
-    const auto crt_row = rows.getNextRow(false, false);
+    const auto crt_row = rows->getNextRow(false, false);
     if (crt_row.empty()) {
       break;
     }
 
-    setRenderDataEntry(data_query_result,
-                       crt_row,
-                       render_query_data->targets,
-                       rowidx++,
-                       rowid_idx,
-                       data_query_result.align_bytes,
-                       false);
+    setRenderDataEntry(
+        data_query_result, crt_row, resultTargets, rowidx++, rowid_idx, data_query_result.align_bytes, false);
   }
 
   auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
@@ -592,13 +583,10 @@ std::vector<unsigned> Executor::getShapeIndices(const Catalog_Namespace::Session
 
 namespace {
 
-size_t get_data_row_size(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets) {
+size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets) {
   size_t sz = 0;
   for (const auto& target : targets) {
-    CHECK(target);
-    auto expr = target->get_expr();
-    CHECK(expr);
-    const auto& target_ti = expr->get_type_info();
+    const auto& target_ti = target.get_type_info();
     sz += target_ti.get_logical_size();
   }
   return sz;
@@ -608,18 +596,19 @@ size_t get_data_row_size(const std::vector<std::shared_ptr<Analyzer::TargetEntry
 
 // TODO(alex): We can cache this template based on the row shape.
 Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
+    const std::vector<TargetMetaInfo>& targets_meta,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const size_t entry_count,
     const size_t gpuId,
     const int rowid_idx,
     const bool is_poly_render,
     const bool is_projection_query) {
-  auto row_size = get_data_row_size(targets);
-  auto align_bytes = targets.size() * 8;  // 8 bytes per column type
-                                          // TODO(croot): support smaller types. This is straight forward
-                                          // to do in a non in-situ data case, but in the in situ case, it appears
-                                          // that all data is encoded into 8-byte chunks. Keeping this consistent
-                                          // in both cases for now.
+  auto row_size = get_data_row_size(targets_meta);
+  auto align_bytes = targets_meta.size() * 8;  // 8 bytes per column type
+                                               // TODO(croot): support smaller types. This is straight forward
+                                               // to do in a non in-situ data case, but in the in situ case, it appears
+                                               // that all data is encoded into 8-byte chunks. Keeping this consistent
+                                               // in both cases for now.
 
   if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
                         // adding the rowid column automatically if it doesn't exist
@@ -632,12 +621,9 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
   std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
 
-  for (int i = 0; i < static_cast<int>(targets.size()); ++i) {
-    const auto& te = targets[i];
-    auto alias = te->get_resname();
+  for (int i = 0; i < static_cast<int>(targets_meta.size()); ++i) {
+    auto alias = targets_meta[i].get_resname();
     attr_names.push_back(alias);
-
-    const auto target_expr = te->get_expr();
 
     if (i == rowid_idx && !is_projection_query) {
       // Adding the row index as our rowid in these cases, not the rowid of
@@ -646,23 +632,33 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
       // TODO(croot): can we ever have more than max(size_t) rows?
       attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
     } else {
-      const auto type_info = target_expr->get_type_info();
+      const auto type_info = targets_meta[i].get_type_info();
       attr_types.push_back(sql_type_to_render_type(alias, type_info));
       if (type_info.is_decimal()) {
         decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
       }
     }
+  }
 
-    const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
-    if (col_var) {
-      const int col_id = col_var->get_column_id();
-      const int table_id = col_var->get_table_id();
-      const auto td = catalog_->getMetadataForTable(table_id);
-      if (td) {
-        const auto cd = catalog_->getMetadataForColumn(table_id, col_id);
-        if (cd) {
-          const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
-          CHECK(it_ok.second);
+  if (targets.size()) {
+    CHECK_EQ(targets.size(), targets_meta.size());
+    for (int i = 0; i < static_cast<int>(targets_meta.size()); ++i) {
+      const auto& te = targets[i];
+      const auto alias = te->get_resname();
+      CHECK_EQ(alias, targets_meta[i].get_resname());
+      const auto target_expr = te->get_expr();
+      const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
+      if (col_var) {
+        const int col_id = col_var->get_column_id();
+        const int table_id = col_var->get_table_id();
+        const auto td = catalog_->getMetadataForTable(table_id);
+        if (td) {
+          const auto cd = catalog_->getMetadataForColumn(table_id, col_id);
+          if (cd) {
+            const auto it_ok =
+                alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
+            CHECK(it_ok.second);
+          }
         }
       }
     }
@@ -702,7 +698,7 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
 
 void Executor::setRenderDataEntry(Executor::RenderDataQueryResult& render_data,
                                   const std::vector<TargetValue>& row,
-                                  const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+                                  const std::vector<TargetMetaInfo>& targets,
                                   const size_t rowidx,
                                   const int rowid_idx,
                                   const size_t align_bytes,

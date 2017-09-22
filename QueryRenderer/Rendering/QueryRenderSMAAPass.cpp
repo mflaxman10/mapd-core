@@ -302,7 +302,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
                                   ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo,
                                   ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo,
                                   const bool clearOutputFbo) {
-  RUNTIME_EX_ASSERT(inputFbo->getNumSamples() == _numSamples,
+  RUNTIME_EX_ASSERT(inputFbo->getNumSamples() == _numSamples || inputFbo->getNumSamples() == 1,
                     "SMAA Anti-aliasing is currently configured for " + std::to_string(_numSamples) +
                         " samples per-pixel, but the input framebuffer has " +
                         std::to_string(inputFbo->getNumSamples()) + " samples.");
@@ -353,6 +353,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   const auto currSrcBlendAlpha = renderer->getAttr<GLenum>(GL_BLEND_SRC_ALPHA);
   const auto currDstBlendRGB = renderer->getAttr<GLenum>(GL_BLEND_DST_RGB);
   const auto currDstBlendAlpha = renderer->getAttr<GLenum>(GL_BLEND_DST_ALPHA);
+  const auto currOutputAttachments = outputFbo->getEnabledAttachments();
 
   renderer->makeActiveOnCurrentThread();
   renderer->disable(GL_BLEND);
@@ -363,6 +364,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
   if (doMultisample) {
     renderer->bindFramebuffer(_separateMSFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+    _separateMSFbo->activateEnabledAttachmentsForDrawing();
     renderer->clearAll();
     renderer->bindShader(_separateMSShader);
     renderer->bindVertexArray(_vao);
@@ -371,7 +373,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
-  for (size_t i = 0; i < _numSamples; ++i) {
+  for (size_t i = 0; i < inputFbo->getNumSamples(); ++i) {
     renderer->disable(GL_BLEND);
     inputRsrcTex = (_separateMSTexs.size() ? _separateMSTexs[i] : inputRsrcTex);
 
@@ -426,8 +428,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     renderer->bindFramebuffer(outputFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
 
     // TODO(croot): restore attachments?
-    outputFbo->disableAllAttachments();
-    outputFbo->enableAttachment(GL_COLOR_ATTACHMENT0);
+    outputFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
     outputFbo->activateEnabledAttachmentsForDrawing();
 
     renderer->bindShader(_neighborhoodBlendShader);
@@ -464,6 +465,10 @@ void QueryRenderSMAAPass::runPass(size_t width,
   renderer->setBlendColor(currBlendColor);
   renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
   renderer->setBlendFuncSeparate(currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
+  outputFbo->setEnabledAttachments(currOutputAttachments);
+  // NOTE: althought the above call resets the active attachments, the user still needs
+  // to call activateEnabledAttachmentsForDrawing() before the fbo's next use in a render
+  // pass
 }
 
 }  // namespace QueryRenderer

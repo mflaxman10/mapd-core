@@ -72,19 +72,22 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(const RootCacheShPtr& q
 
     } break;
     case QueryDataTableType::SQLQUERY: {
-      for (const auto& item : *(qrmGpuCache->perGpuData)) {
-        if (item->queryResultBufferPtr->getNumUsedBytes(layoutPtr) > 0) {
-          if (_perGpuData.find(item->gpuId) == _perGpuData.end()) {
-            auto rtn = _perGpuData.emplace(
-                std::piecewise_construct, std::forward_as_tuple(item->gpuId), std::forward_as_tuple(item));
-            rtn.first->second.vbo = item->queryResultBufferPtr;
+      // Must have a layout. If not, there's no data from the query.
+      if (layoutPtr) {
+        for (const auto& item : *(qrmGpuCache->perGpuData)) {
+          if (item->queryResultBufferPtr->getNumUsedBytes(layoutPtr) > 0) {
+            if (_perGpuData.find(item->gpuId) == _perGpuData.end()) {
+              auto rtn = _perGpuData.emplace(
+                  std::piecewise_construct, std::forward_as_tuple(item->gpuId), std::forward_as_tuple(item));
+              rtn.first->second.vbo = item->queryResultBufferPtr;
+            }
+          } else {
+            unusedGpus.push_back(item->gpuId);
           }
-        } else {
-          unusedGpus.push_back(item->gpuId);
         }
-        // TODO(croot): check whether poly data was generated?
+      } else {
+        _perGpuData.clear();
       }
-
     } break;
     default:
       THROW_RUNTIME_EX("Unsupported data table type for mult-gpu configuration: " +

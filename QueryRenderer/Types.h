@@ -223,12 +223,40 @@ struct HitInfo {
 };
 typedef std::pair<TableId, decltype(TableDescriptor::tableName)> TableIdNamePair;
 
+struct RenderRequestInfo {
+  typedef boost::variant<std::string, RawRenderData> RenderOutput;
+
+  RenderOutput renderData;
+  int64_t total_execution_time_ms;
+  int64_t total_render_time_ms;
+
+  RenderRequestInfo() : renderData(""), total_execution_time_ms(0), total_render_time_ms(0) {}
+
+  RenderRequestInfo(const std::string& png_str, const int64_t exec_time, const int64_t render_time)
+      : renderData(png_str), total_execution_time_ms(exec_time), total_render_time_ms(render_time) {}
+
+  RenderRequestInfo(RenderOutput&& data, const int64_t exec_time, const int64_t render_time)
+      : renderData(std::move(data)), total_execution_time_ms(exec_time), total_render_time_ms(render_time) {}
+
+  RenderRequestInfo(RenderRequestInfo&& other)
+      : renderData(std::move(other.renderData)),
+        total_execution_time_ms(std::move(other.total_execution_time_ms)),
+        total_render_time_ms(std::move(other.total_render_time_ms)) {}
+
+  RenderRequestInfo& operator=(RenderRequestInfo&& other) {
+    renderData = std::move(other.renderData);
+    total_execution_time_ms = std::move(other.total_execution_time_ms);
+    total_render_time_ms = std::move(other.total_render_time_ms);
+    return *this;
+  }
+};
+
 struct RenderQueryExecuteData {
   std::shared_ptr<ResultSet> result_rows;
   std::vector<TargetMetaInfo> target_meta_info;
   std::vector<TableIdNamePair> referenced_tables;
-  int64_t execute_time_ms;
-  bool in_situ_data;  // true if the results of the query are written directly to opengl buffers without going to CPU.
+  int64_t execute_time_ms = 0;
+  bool in_situ_data = false;  // true if query results are written directly to gl buffers.
   std::shared_ptr<QueryDataLayout> vbo_data_layout;
   std::shared_ptr<QueryDataLayout> ubo_data_layout;
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
@@ -237,6 +265,8 @@ struct RenderQueryExecuteData {
 typedef std::function<
     RenderQueryExecuteData(RenderQueryExecuteTimer&, Executor*, const std::string&, const rapidjson::Value*, bool)>
     QueryExecCB;
+
+typedef std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)> QueryRenderCB;
 
 std::string to_string(const UserWidgetIdPair& value);
 std::string to_string(const RefType refType);

@@ -211,7 +211,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
     try {
       // leaves will have 4-samples per pixel. The aggregator will get 1.
       render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
-          data_mgr_->cudaMgr_, num_gpus, start_gpu, render_mem_bytes, 500, (leaf_aggregator_.leafCount() > 0 ? 1 : 4)));
+          data_mgr_->cudaMgr_, (leaf_aggregator_.leafCount() > 0 ? 1 : num_gpus), start_gpu, render_mem_bytes, 500, 4));
     } catch (const std::exception& e) {
       enable_rendering_ = false;
       LOG(ERROR) << "Backend rendering disabled: " << e.what();
@@ -718,7 +718,8 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
                              g_enable_dynamic_watchdog,
                              g_dynamic_watchdog_time_limit};
       const auto clock_begin = timer_start();
-      const auto result = leaf_aggregator_.execute(session_info, query_ra, eo);
+      auto executor = Executor::getExecutor(session_info.get_catalog().get_currentDB().dbId);
+      const auto result = leaf_aggregator_.execute(executor.get(), session_info, query_ra, eo);
       _return.total_time_ms = timer_stop(clock_begin);
       _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
       convert_rows(_return, result.targets_meta, *(result.rs), column_format, first_n);
@@ -1113,8 +1114,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
-                                     std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name +
+                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1159,8 +1160,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
-                                                       << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name)
+            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;
@@ -1516,7 +1517,8 @@ void MapDHandler::load_table_binary(const TSessionId& session,
       for (size_t col_idx_to_pop = 0; col_idx_to_pop < col_idx; ++col_idx_to_pop) {
         import_buffers[col_idx_to_pop]->pop_value();
       }
-      LOG(ERROR) << "Input exception thrown: " << e.what() << ". Row discarded, issue at column : " << (col_idx + 1) << " data :" << row;
+      LOG(ERROR) << "Input exception thrown: " << e.what() << ". Row discarded, issue at column : " << (col_idx + 1)
+                 << " data :" << row;
     }
   }
   loader->load(import_buffers, rows.size());
@@ -1854,6 +1856,41 @@ void MapDHandler::render(TRenderResult& _return,
   LOG(ERROR) << "render is deprecated, please fix application";
 }
 
+#ifdef HAVE_RENDERING
+namespace {
+void init_render_allocator(RenderInfo& render_info,
+                           QueryRenderer::QueryRenderManager* render_manager,
+                           const Catalog_Namespace::SessionInfo& session_info,
+                           const MapDParameters& mapd_parameters) {
+  if (!render_info.render_allocator_map_ptr) {
+    const auto& catalog = session_info.get_catalog();
+
+    // NOTE: the following code calculating block_size_x &
+    // grid_size_x was copied from Executor::blockSize() &
+    // Executor::gridSize() respectively.
+    // Had to pull that code out as the Executor might not
+    // have been properly initialized with a catalog yet,
+    // which is required
+    CHECK(catalog.get_dataMgr().cudaMgr_);
+    const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
+
+    size_t t_cuda_block_size = mapd_parameters.cuda_block_size;
+    size_t t_cuda_grid_size = mapd_parameters.cuda_grid_size;
+    if (!t_cuda_block_size) {
+      t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
+    }
+
+    if (!t_cuda_grid_size) {
+      t_cuda_grid_size = 2 * dev_props.front().numMPs;
+    }
+
+    render_info.render_allocator_map_ptr.reset(
+        new RenderAllocatorMap(catalog.get_dataMgr().cudaMgr_, render_manager, t_cuda_block_size, t_cuda_grid_size));
+  }
+}
+}  // namespace
+#endif  // HAVE_RENDERING
+
 void MapDHandler::render_vega(TRenderResult& _return,
                               const TSessionId& session,
                               const int64_t widget_id,
@@ -1862,15 +1899,6 @@ void MapDHandler::render_vega(TRenderResult& _return,
                               const std::string& nonce) {
   LOG(INFO) << "render_vega :" << session << ":widget_id:" << widget_id << ":compressionLevel:" << compressionLevel
             << ":vega_json:" << vega_json;
-#ifdef HAVE_RENDERING
-  if (leaf_aggregator_.leafCount() > 0) {
-    const auto session_info = MapDHandler::get_session(session);
-    _return.image =
-        leaf_aggregator_.render(session_info, vega_json, widget_id, compressionLevel, render_manager_.get());
-    _return.nonce = nonce;
-    return;
-  }
-#endif  // HAVE_RENDERING
   _return.total_time_ms = measure<>::execution([&]() {
     _return.execution_time_ms = 0;
     _return.render_time_ms = 0;
@@ -1884,10 +1912,8 @@ void MapDHandler::render_vega(TRenderResult& _return,
 
     std::lock_guard<std::mutex> render_lock(render_mutex_);
     mapd_shared_lock<mapd_shared_mutex> read_lock(sessions_mutex_);
-    auto session_it = get_session_it(session);
-    auto session_info_ptr = session_it->second.get();
-
-    const auto& cat = session_info_ptr->get_catalog();
+    const auto session_info = MapDHandler::get_session(session);
+    const auto& cat = session_info.get_catalog();
     auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                           jit_debug_ ? "/tmp" : "",
                                           jit_debug_ ? "mapdquery" : "",
@@ -1900,89 +1926,100 @@ void MapDHandler::render_vega(TRenderResult& _return,
 
 #ifdef HAVE_RENDERING
     try {
-      const auto session_id = session_info_ptr->get_session_id();
+      const auto session_id = session_info.get_session_id();
       std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
 
-      std::string png_img_str;
-      int64_t total_execution_time, total_render_time;
-      std::tie(png_img_str, total_execution_time, total_render_time) = render_manager_->runRenderRequest(
-          session_id,
-          widget_id,
-          vega_json,
-          executor.get(),
-          render_info.get(),
-          [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
-              Executor* executor,
-              const std::string& query,
-              const rapidjson::Value* dataObj,
-              bool is_poly_query = false) {
-            std::string query_str = query;
+      QueryRenderer::RenderRequestInfo renderInfo;
+      if (leaf_aggregator_.leafCount() > 0) {
+        renderInfo = leaf_aggregator_.render(
+            session_info,
+            widget_id,
+            vega_json,
+            executor.get(),
+            render_manager_.get(),
+            render_info.get(),
+            [this, &_return, &session_info, &render_info](QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                                                          Executor* executor,
+                                                          const std::string& query_str,
+                                                          const rapidjson::Value* dataObj,
+                                                          const bool is_poly_query = false) {
+              std::string query_ra;
+              _return.execution_time_ms +=
+                  measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
 
-            // reset any layouts from prior executions
-            render_info->reset();
+              // reset any layouts from prior executions
+              render_info->reset();
 
-            if (is_poly_query) {
-              render_info->setInSituDataIfUnset(false);  // do not perform the render post query
-                                                         // so force the data to be non-insitu
-                                                         // For polys, we call an explicit executor->renderPolygons()
-            } else {
-              if (!render_info->render_allocator_map_ptr) {
-                const auto& catalog = session_info_ptr->get_catalog();
-
-                // NOTE: the following code calculating block_size_x &
-                // grid_size_x was copied from Executor::blockSize() &
-                // Executor::gridSize() respectively.
-                // Had to pull that code out as the Executor might not
-                // have been properly initialized with a catalog yet,
-                // which is required
-                CHECK(catalog.get_dataMgr().cudaMgr_);
-                const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
-
-                size_t t_cuda_block_size = mapd_parameters_.cuda_block_size;
-                size_t t_cuda_grid_size = mapd_parameters_.cuda_grid_size;
-                if (!t_cuda_block_size) {
-                  t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
-                }
-
-                if (!t_cuda_grid_size) {
-                  t_cuda_grid_size = 2 * dev_props.front().numMPs;
-                }
-
-                render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(
-                    catalog.get_dataMgr().cudaMgr_, render_manager_.get(), t_cuda_block_size, t_cuda_grid_size));
+              if (!is_aggregate_query(query_ra, session_info) && !is_poly_query) {
+                return QueryRenderer::RenderQueryExecuteData();
               }
-            }
 
-            std::string query_ra;
-            _return.execution_time_ms +=
-                measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
-            auto rtnData = execute_render_rel_alg(render_timer,
-                                                  query_ra,
-                                                  query_str,
-                                                  *session_info_ptr,
-                                                  executor,
-                                                  dataObj,
-                                                  render_info.get(),
-                                                  is_poly_query);
+              // all distributed renders are non in-situ renders when rendered on the aggregator
+              render_info->setInSituDataIfUnset(false);
 
-            CHECK(rtnData.referenced_tables.size() > 0);
+              if (!is_poly_query) {
+                init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
+              }
 
-            rtnData.vbo_data_layout = render_info->getQueryVboLayout();
-            rtnData.ubo_data_layout = render_info->getQueryUboLayout();
-            rtnData.row_set_mem_owner = render_info->row_set_mem_owner;
+              auto rtnData = execute_distributed_render_query(
+                  render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
 
-            if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
-              render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
-            }
+              CHECK(rtnData.referenced_tables.size() > 0);
 
-            return rtnData;
-          },
-          compressionLevel,
-          true);
+              if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
+                render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
+              }
 
-      _return.execution_time_ms = total_execution_time;
-      _return.render_time_ms = total_render_time;
-      _return.image = png_img_str;
+              return rtnData;
+            },
+            compressionLevel,
+            true);
+      } else {
+        renderInfo = render_manager_->runRenderRequest(
+            session_id,
+            widget_id,
+            vega_json,
+            executor.get(),
+            render_info.get(),
+            [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                Executor* executor,
+                const std::string& query_str,
+                const rapidjson::Value* dataObj,
+                const bool is_poly_query = false) {
+
+              std::string query_ra;
+              _return.execution_time_ms +=
+                  measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
+
+              // reset any layouts from prior executions
+              render_info->reset();
+
+              if (is_poly_query) {
+                render_info->setInSituDataIfUnset(false);  // do not perform the render post query
+                                                           // so force the data to be non-insitu
+                                                           // For polys, we call an explicit executor->renderPolygons()
+              } else {
+                init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
+              }
+
+              auto rtnData = execute_render_query(
+                  render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
+
+              CHECK(rtnData.referenced_tables.size() > 0);
+
+              if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
+                render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
+              }
+
+              return rtnData;
+            },
+            compressionLevel,
+            true);
+      }
+
+      _return.execution_time_ms = renderInfo.total_execution_time_ms;
+      _return.render_time_ms = renderInfo.total_render_time_ms;
+      _return.image = boost::get<std::string>(renderInfo.renderData);
     } catch (std::exception& e) {
       TMapDException ex;
       ex.error_msg = std::string("Exception: ") + e.what();
@@ -2553,6 +2590,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
   auto plan = root_plan->get_plan();
   CHECK(plan);
   render_info->targets = plan->get_targetlist();
+  ExecutionResult exe_result(results, getTargetMetaInfo(render_info->targets));
 
   // reduce execution time by the time spent during queue waiting
   int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
@@ -2572,7 +2610,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
 
   if (is_poly_query) {
     auto rendered_results = executor->renderPolygons(
-        query_str, *results, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
+        query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr, is_projection_query, tableName);
     render_timer.queue_time_ms += rendered_results->getQueueTime();
     render_timer.render_time_ms += rendered_results->getRenderTime();
   } else {
@@ -2592,7 +2630,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_root_plan(
   return rndrExecuteData;
 }
 
-QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
+QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_query(
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
@@ -2600,7 +2638,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
-    bool is_poly_query = false) {
+    const bool is_poly_query) {
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
 
@@ -2666,7 +2704,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
       }
 
       auto rendered_results = executor->renderPolygons(query_str,
-                                                       *results,
+                                                       exe_result,
                                                        session_info,
                                                        1,
                                                        *data_desc,
@@ -2678,7 +2716,7 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
       render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else {
       auto rendered_results =
-          executor->renderNonInSituData(query_str, *results, session_info, 1, *data_desc, render_info, nullptr);
+          executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
       render_timer.render_time_ms += rendered_results->getRenderTime();
       render_timer.queue_time_ms += rendered_results->getQueueTime();
     }
@@ -2693,6 +2731,73 @@ QueryRenderer::RenderQueryExecuteData MapDHandler::execute_render_rel_alg(
   rndrExecuteData.in_situ_data = render_info->hasInSituData();
   rndrExecuteData.result_rows = results;
   rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
+  rndrExecuteData.execute_time_ms = execute_time_ms;
+  rndrExecuteData.vbo_data_layout = render_info->getQueryVboLayout();
+  rndrExecuteData.ubo_data_layout = render_info->getQueryUboLayout();
+  rndrExecuteData.row_set_mem_owner = render_info->row_set_mem_owner;
+
+  return rndrExecuteData;
+}
+
+QueryRenderer::RenderQueryExecuteData MapDHandler::execute_distributed_render_query(
+    QueryRenderer::RenderQueryExecuteTimer& render_timer,
+    const std::string& query_ra,
+    const std::string& query_str,
+    const Catalog_Namespace::SessionInfo& session_info,
+    Executor* executor,
+    const rapidjson::Value* data_desc,
+    RenderInfo* render_info,
+    const bool is_poly_query) {
+  CHECK(render_info);
+  const auto& cat = session_info.get_catalog();
+
+  const auto clock_begin = timer_start();
+  ExecutionOptions eo = {false,
+                         allow_multifrag_,
+                         false,
+                         allow_loop_joins_,
+                         g_enable_watchdog,
+                         jit_debug_,
+                         false,
+                         g_enable_dynamic_watchdog,
+                         g_dynamic_watchdog_time_limit};
+  const auto agg_result = leaf_aggregator_.execute(executor, session_info, query_ra, eo, render_info);
+  const ExecutionResult exe_result(std::move(agg_result.rs), std::move(agg_result.targets_meta));
+  auto execute_time_ms = timer_stop(clock_begin);
+
+  const auto& results = exe_result.getRows();
+
+  // reduce execution time by the time spent during queue waiting
+  execute_time_ms -= results->getQueueTime();
+  render_timer.queue_time_ms += results->getQueueTime();
+
+  QueryRenderer::RenderQueryExecuteData rndrExecuteData;
+  auto& referenced_tables = rndrExecuteData.referenced_tables;
+  referenced_tables.resize(render_info->table_names.size());
+
+  size_t cnt = 0;
+  for (auto& tableName : render_info->table_names) {
+    referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
+  }
+
+  CHECK(!render_info->hasInSituData());
+  if (is_poly_query) {
+    throw std::runtime_error("Distributed rendering on poly queries in not yet supported.");
+  } else {
+    auto rendered_results =
+        executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
+    render_timer.render_time_ms += rendered_results->getRenderTime();
+    render_timer.queue_time_ms += rendered_results->getQueueTime();
+  }
+
+  render_timer.execution_time_ms += execute_time_ms;
+
+  rndrExecuteData.in_situ_data = render_info->hasInSituData();
+  rndrExecuteData.result_rows = results;
+  rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
+  rndrExecuteData.vbo_data_layout = render_info->getQueryVboLayout();
+  rndrExecuteData.ubo_data_layout = render_info->getQueryUboLayout();
+  rndrExecuteData.row_set_mem_owner = render_info->row_set_mem_owner;
   rndrExecuteData.execute_time_ms = execute_time_ms;
 
   return rndrExecuteData;
@@ -3321,10 +3426,9 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   mapd_shared_lock<mapd_shared_mutex> read_lock(sessions_mutex_);
-  auto session_it = get_session_it(session);
-  auto session_info_ptr = session_it->second.get();
+  const auto session_info = MapDHandler::get_session(session);
+  const auto& cat = session_info.get_catalog();
 
-  const auto& cat = session_info_ptr->get_catalog();
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         jit_debug_ ? "/tmp" : "",
                                         jit_debug_ ? "mapdquery" : "",
@@ -3337,7 +3441,7 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
 
 #ifdef HAVE_RENDERING
   try {
-    const auto session_id = session_info_ptr->get_session_id();
+    const auto session_id = session_info.get_session_id();
     std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
 
     const auto pixel_data_and_timing = render_manager_->runPixelDataRenderRequest(
@@ -3349,63 +3453,32 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
         render_info.get(),
         [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
-            const std::string& query,
+            const std::string& query_str,
             const rapidjson::Value* dataObj,
             bool is_poly_query = false) {
-          std::string query_str = query;
+          std::string query_ra;
+          _return.execution_time_ms += measure<>::execution([&]() { query_ra = parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
           render_info->reset();
+
+          if (is_aggregate_query(query_ra, session_info)) {
+            // not doing any aggregated rendering on the leaves
+            return QueryRenderer::RenderQueryExecuteData();
+          }
 
           if (is_poly_query) {
             render_info->setInSituDataIfUnset(false);  // do not perform the render post query
                                                        // so force the data to be non-insitu
                                                        // For polys, we call an explicit executor->renderPolygons()
           } else {
-            if (!render_info->render_allocator_map_ptr) {
-              const auto& catalog = session_info_ptr->get_catalog();
-
-              // NOTE: the following code calculating block_size_x &
-              // grid_size_x was copied from Executor::blockSize() &
-              // Executor::gridSize() respectively.
-              // Had to pull that code out as the Executor might not
-              // have been properly initialized with a catalog yet,
-              // which is required
-              CHECK(catalog.get_dataMgr().cudaMgr_);
-              const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
-
-              size_t t_cuda_block_size = mapd_parameters_.cuda_block_size;
-              size_t t_cuda_grid_size = mapd_parameters_.cuda_grid_size;
-              if (!t_cuda_block_size) {
-                t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
-              }
-
-              if (!t_cuda_grid_size) {
-                t_cuda_grid_size = 2 * dev_props.front().numMPs;
-              }
-
-              render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(
-                  catalog.get_dataMgr().cudaMgr_, render_manager_.get(), t_cuda_block_size, t_cuda_grid_size));
-            }
+            init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_parameters_);
           }
 
-          std::string query_ra;
-          _return.execution_time_ms +=
-              measure<>::execution([&]() { query_ra = parse_to_ra(query_str, *session_info_ptr); });
-          auto rtnData = execute_render_rel_alg(render_timer,
-                                                query_ra,
-                                                query_str,
-                                                *session_info_ptr,
-                                                executor,
-                                                dataObj,
-                                                render_info.get(),
-                                                is_poly_query);
+          auto rtnData = execute_render_query(
+              render_timer, query_ra, query_str, session_info, executor, dataObj, render_info.get(), is_poly_query);
 
           CHECK(rtnData.referenced_tables.size() > 0);
-
-          rtnData.vbo_data_layout = render_info->getQueryVboLayout();
-          rtnData.ubo_data_layout = render_info->getQueryUboLayout();
-          rtnData.row_set_mem_owner = render_info->row_set_mem_owner;
 
           if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
             render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
@@ -3415,9 +3488,9 @@ void MapDHandler::render_vega_raw_pixels_impl(TRawPixelDataResult& _return,
         },
         true);
 
-    convert_raw_pixel_data(_return, std::get<0>(pixel_data_and_timing));
-    _return.execution_time_ms = std::get<1>(pixel_data_and_timing);
-    _return.render_time_ms = std::get<2>(pixel_data_and_timing);
+    convert_raw_pixel_data(_return, boost::get<QueryRenderer::RawRenderData>(pixel_data_and_timing.renderData));
+    _return.execution_time_ms = pixel_data_and_timing.total_execution_time_ms;
+    _return.render_time_ms = pixel_data_and_timing.total_render_time_ms;
   } catch (std::exception& e) {
     TMapDException ex;
     ex.error_msg = std::string("Exception: ") + e.what();

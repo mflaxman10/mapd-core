@@ -51,6 +51,7 @@ class QueryRenderSMAAPass {
 
   ::Rendering::GL::Resources::GLFramebufferShPtr getEdgeDetectionFBO() const { return _edgeDetectionFbo; }
   ::Rendering::GL::Resources::GLFramebufferShPtr getBlendingWeightFBO() const { return _blendingWeightFbo; }
+  ::Rendering::GL::Resources::GLFramebufferShPtr getSeparateMSFBO() const { return _separateMSFbo; }
 
  private:
   ::Rendering::GL::GLRendererShPtr _rendererPtr;

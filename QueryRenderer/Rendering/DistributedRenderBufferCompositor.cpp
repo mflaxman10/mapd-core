@@ -176,7 +176,9 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   for (auto itr = startDataItr + 1; itr != endDataItr; itr++) {
     auto passItr = itr->passData.find(layerIdx);
-    CHECK(passItr != itr->passData.end());
+    if (passItr == itr->passData.end() || passItr->second.isEmpty()) {
+      continue;
+    }
     auto passAccumData = passItr->second.getUncompressedAccumData(width, height);
     _accumulationCpTextureArray->uploadPixels(
         0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &passAccumData[0]);
@@ -200,23 +202,23 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
   bool doDepthTest = false;
   int width = 0, height = 0;
 
-  std::array<int, 2> passIdxRange = {-1, -1};
+  std::array<int, 2> passIdxRange = {std::numeric_limits<int>::max(), -1};
   for (auto& bufferData : pixelData) {
     if (!bufferData.isEmpty()) {
       width = bufferData.width;
       height = bufferData.height;
 
-      passIdxRange[0] = bufferData.passData.begin()->first;
-      passIdxRange[1] = bufferData.passData.rbegin()->first;
+      passIdxRange[0] = std::min(passIdxRange[0], bufferData.passData.begin()->first);
+      passIdxRange[1] = std::max(passIdxRange[1], bufferData.passData.rbegin()->first);
 
-      for (auto& passDataItr : bufferData.passData) {
-        if (!passDataItr.second.isEmpty() && passDataItr.second.rowIdsA.size()) {
-          doHitTest = true;
-          break;
+      if (!doHitTest) {
+        for (auto& passDataItr : bufferData.passData) {
+          if (!passDataItr.second.isEmpty() && passDataItr.second.rowIdsA.size()) {
+            doHitTest = true;
+            break;
+          }
         }
       }
-
-      break;
     }
   }
 
@@ -225,11 +227,17 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
   auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
   auto qrmItr = qrmPerGpuDataPtr->find(renderer->getGpuId());
   CHECK(qrmItr != qrmPerGpuDataPtr->end());
-  auto rndrFbo = (*qrmItr)->getAntiAliasingFramebuffer();
-  CHECK(rndrFbo != _framebufferPtr);
 
   auto aaPassPtr = (*qrmItr)->getSMAAPassPtr();
   CHECK(aaPassPtr);
+
+  auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
+  auto rndrFbo = aaFbo->getGLFramebuffer();
+  if (aaFbo == _framebufferPtr) {
+    // hijack the fbo from the anti-alias's separate muli-sample
+    // framebuffer
+    rndrFbo = aaPassPtr->getSeparateMSFBO();
+  }
 
   _framebufferPtr->setHitTest(doHitTest);
   _framebufferPtr->setDepthTest(doDepthTest);
@@ -252,7 +260,10 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
       auto& bufferData = *leafitr;
       if (!bufferData.isEmpty()) {
         auto itr = bufferData.passData.find(i);
-        CHECK(itr != bufferData.passData.end() && bufferData.width == width && bufferData.height == height);
+        if (itr == bufferData.passData.end()) {
+          continue;
+        }
+        CHECK(bufferData.width == width && bufferData.height == height);
 
         if (!itr->second.isEmpty()) {
           if (!passFound) {
@@ -267,18 +278,17 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), false);
 
-              rndrFbo->setHitTest(false);
-              rndrFbo->setDepthTest(false);
-              rndrFbo->bindToRenderer(renderer);
+              renderer->bindFramebuffer(rndrFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+              rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
+              rndrFbo->activateEnabledAttachmentsForDrawing();
               renderer->clearAll();
               scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
 
               // run an antialiasing pass only for accumulation layers
               // all other layers should have been anti-aliased at the
               // leaf level
-              auto inFbo = rndrFbo->getGLFramebuffer();
               auto outFbo = _framebufferPtr->getGLFramebuffer();
-              aaPassPtr->runPass(bufferData.width, bufferData.height, renderer, inFbo, outFbo, false);
+              aaPassPtr->runPass(bufferData.width, bufferData.height, renderer, rndrFbo, outFbo, false);
 
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
@@ -286,6 +296,9 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               renderer->bindShader(_shader);
               renderer->bindVertexArray(_vao);
               _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
+
+              // reset state on the fbo we've hijacked
+              rndrFbo->enableAllAttachments();
             } else {
               _shader->setSubroutine("Compositor", "compositeColor");
             }

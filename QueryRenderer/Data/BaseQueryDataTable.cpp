@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name + ", json path: " +
-         RapidJSONUtils::getPointerPath(_jsonPath);
+  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
+         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath);
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
@@ -92,6 +92,13 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
   return (_sqlQueryStr.length() && _sqlQueryStr != "select x, y from tweets;");
 }
 
+void BaseQueryDataTableSQLJSON::_clear() {
+  _tableIds = {NonProjectionRenderQueryCacheMap::emptyTableId};
+  _queryCachePtr = nullptr;
+  _resultRows = nullptr;
+  _rowSetMemOwner = nullptr;
+}
+
 bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, const std::string& sqlQueryOverride) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
@@ -114,73 +121,74 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       CHECK(obj);
       auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _isPolyQuery);
 
-      auto& tables = render_execute_info.referenced_tables;
-      CHECK(tables.size() > 0);
+      if (render_execute_info.result_rows) {
+        auto& tables = render_execute_info.referenced_tables;
+        CHECK(tables.size() > 0);
 
-      LOG_IF(WARNING, !_tableNames.empty() && _tableNames[0] != tables[0].second)
-          << "The primary table to render \"" << tables[0].second
-          << "\" does not match the dbTableName json attribute: " << _tableNames[0]
-          << ". Using the table referenced in the query.";
+        LOG_IF(WARNING, !_tableNames.empty() && _tableNames[0] != tables[0].second)
+            << "The primary table to render \"" << tables[0].second
+            << "\" does not match the dbTableName json attribute: " << _tableNames[0]
+            << ". Using the table referenced in the query.";
 
-      _tableNames.clear();
-      _tableIds.clear();
+        _tableNames.clear();
+        _tableIds.clear();
 
-      for (auto& tableItr : tables) {
-        _tableNames.push_back(tableItr.second);
-        _tableIds.push_back(tableItr.first);
-      }
-
-      _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
-      _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
-      _resultRows = render_execute_info.result_rows;
-      _rowSetMemOwner = render_execute_info.row_set_mem_owner;
-
-      if (!render_execute_info.in_situ_data) {
-        // should only have results returned from the query execute callback when
-        // it's a non-projection query.
-        auto baseTablePtr = dynamic_cast<BaseQueryDataTable*>(this);
-        CHECK(baseTablePtr);
-
-        auto rootCache = _ctx->getRootGpuCache();
-        CHECK(rootCache);
-        auto& queryCacheMap = rootCache->renderQueryCacheMap;
-
-        if (render_execute_info.execute_time_ms > NonProjectionRenderQueryCacheMap::maxQueryTime) {
-          // cache query results if it took more than a max time
-          // and there's enough memory to store the cache
-
-          if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
-            _queryCachePtr = nullptr;
-            if (queryCacheMap.canFitResults(_resultRows)) {
-              _queryCachePtr = queryCacheMap.addQueryResultToCache(
-                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
-            } else {
-              _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
-            }
-          } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
-            _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
-                sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info));
-          } else {
-            // cannot store the results in the cache, so we need to force
-            // the query to run on hit-testing. That means removing the cached results
-            _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
-          }
-        } else if (queryCacheMap.hasQueryCache(sqlQueryToUse)) {
-          _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
-        } else {
-          _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
+        for (auto& tableItr : tables) {
+          _tableNames.push_back(tableItr.second);
+          _tableIds.push_back(tableItr.first);
         }
-      } else {
-        _queryCachePtr = nullptr;
-      }
 
-      return true;
+        _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
+        _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
+        _resultRows = render_execute_info.result_rows;
+        _rowSetMemOwner = render_execute_info.row_set_mem_owner;
+
+        if (!render_execute_info.in_situ_data) {
+          // should only have results returned from the query execute callback when
+          // it's a non-projection query.
+          auto baseTablePtr = dynamic_cast<BaseQueryDataTable*>(this);
+          CHECK(baseTablePtr);
+
+          auto rootCache = _ctx->getRootGpuCache();
+          CHECK(rootCache);
+          auto& queryCacheMap = rootCache->renderQueryCacheMap;
+
+          if (render_execute_info.execute_time_ms > NonProjectionRenderQueryCacheMap::maxQueryTime) {
+            // cache query results if it took more than a max time
+            // and there's enough memory to store the cache
+
+            if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
+              _queryCachePtr = nullptr;
+              if (queryCacheMap.canFitResults(_resultRows)) {
+                _queryCachePtr = queryCacheMap.addQueryResultToCache(
+                    sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
+              } else {
+                _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
+              }
+            } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
+              _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
+                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info));
+            } else {
+              // cannot store the results in the cache, so we need to force
+              // the query to run on hit-testing. That means removing the cached results
+              _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
+            }
+          } else if (queryCacheMap.hasQueryCache(sqlQueryToUse)) {
+            _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
+          } else {
+            _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
+          }
+        } else {
+          _queryCachePtr = nullptr;
+        }
+
+        return true;
+      } else {
+        _clear();
+      }
     }
   } else {
-    _tableIds = {NonProjectionRenderQueryCacheMap::emptyTableId};
-    _queryCachePtr = nullptr;
-    _resultRows = nullptr;
-    _rowSetMemOwner = nullptr;
+    _clear();
   }
 
   return false;

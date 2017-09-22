@@ -72,6 +72,8 @@ class QueryRenderer {
   HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
   std::string getVegaTableNameFromIndex(const int8_t dataId) const;
   QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
+  size_t getNumTotalMarks() const;
+  size_t getNumAggRenderableMarks() const;
 
   QueryRendererContext* getContext() { return _ctx.get(); }
 

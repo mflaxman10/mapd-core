@@ -299,6 +299,7 @@ ExecutionResult RelAlgExecutor::executeRelAlgSeq(std::vector<RaExecutionDesc>& e
     // only render on the last step
     executeRelAlgStep(i, exec_descs, co, eo, (i == exec_desc_count - 1 ? render_info : nullptr), queue_time_ms);
   }
+
   return exec_descs[exec_desc_count - 1].getResult();
 }
 
@@ -436,6 +437,16 @@ void RelAlgExecutor::executeRelAlgStep(const size_t i,
                                       eo.just_validate,
                                       eo.with_dynamic_watchdog,
                                       eo.dynamic_watchdog_time_limit};
+
+  if (render_info && !render_info->table_names.size() && leaf_results_.find(body->getId()) != leaf_results_.end()) {
+    // Save the table names for render queries for distributed aggregation queries.
+    // Doing this here as the aggregator calls executeRelAlgSeq() directly rather
+    // than going thru the executeRelAlg() path.
+    // TODO(croot): should we propagate these table names from the leaves instead
+    // of populating this here, or expose this api for the aggregator to call directly?
+    scanForTablesAndAggsInRelAlgSeqForRender(exec_descs, render_info);
+  }
+
   try {
     const auto compound = dynamic_cast<const RelCompound*>(body);
     if (compound) {
@@ -1136,6 +1147,7 @@ ExecutionResult RelAlgExecutor::executeSort(const RelSort* sort,
     }
     ExecutionResult result(result_rows, aggregated_result.targets_meta);
     sort->setOutputMetainfo(aggregated_result.targets_meta);
+
     return result;
   }
   while (true) {

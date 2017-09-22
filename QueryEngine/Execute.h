@@ -68,6 +68,8 @@ extern bool g_allow_cpu_retry;
 extern bool g_null_div_by_zero;
 extern bool g_bigint_count;
 
+class ExecutionResult;
+
 class RenderInfo {
  public:
   std::unique_ptr<RenderAllocatorMap> render_allocator_map_ptr;
@@ -374,7 +376,7 @@ class Executor {
                            const int pixelRadius = 0);
 
   std::shared_ptr<ResultSet> renderPolygons(const std::string& queryStr,
-                                            const ResultSet& rows,
+                                            const ExecutionResult& results,
                                             const Catalog_Namespace::SessionInfo& session,
                                             const int render_widget_id,
                                             const rapidjson::Value& data_desc,
@@ -384,7 +386,7 @@ class Executor {
                                             const std::string& poly_table_name = "");
 
   std::shared_ptr<ResultSet> renderNonInSituData(const std::string& queryStr,
-                                                 const ResultSet& rows,
+                                                 const ExecutionResult& results,
                                                  const Catalog_Namespace::SessionInfo& session,
                                                  const int render_widget_id,
                                                  const rapidjson::Value& data_desc,
@@ -421,7 +423,8 @@ class Executor {
     const size_t align_bytes;
   };
 
-  RenderDataQueryResult getRenderDataTemplate(const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+  RenderDataQueryResult getRenderDataTemplate(const std::vector<TargetMetaInfo>& targets_meta,
+                                              const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
                                               const size_t entry_count,
                                               const size_t gpuId,
                                               const int rowid_idx,
@@ -430,7 +433,7 @@ class Executor {
 
   void setRenderDataEntry(RenderDataQueryResult& render_data,
                           const std::vector<TargetValue>& row,
-                          const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
+                          const std::vector<TargetMetaInfo>& targets,
                           const size_t rowidx,
                           const int rowid_idx,
                           const size_t align_bytes,

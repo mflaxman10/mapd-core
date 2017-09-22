@@ -76,6 +76,8 @@ class QueryRendererContext {
   const rapidjson::Value* getJSONObj(const rapidjson::Pointer& objPath);
 
   const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;
+  size_t getNumTotalMarks() const;
+  size_t getNumAggRenderableMarks() const;
 
   RefCallbackId subscribeToRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
   void unsubscribeFromRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);

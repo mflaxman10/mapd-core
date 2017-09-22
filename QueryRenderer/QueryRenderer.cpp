@@ -189,9 +189,6 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         obj->IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), *obj, "Root object is not a JSON object."));
 
-    LOG(INFO) << "Render initFromJSON " << _ctx->getUserWidgetIds()
-              << ", json: " << RapidJSONUtils::getObjAsString(*obj);
-
     rapidjson::Value::ConstMemberIterator mitr;
     rapidjson::Value::ConstValueIterator vitr;
 
@@ -1567,6 +1564,14 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(const TableId 
                         " is not used by any of the vega tables.");
 
   return baseType;
+}
+
+size_t QueryRenderer::getNumTotalMarks() const {
+  return _ctx->getNumTotalMarks();
+}
+
+size_t QueryRenderer::getNumAggRenderableMarks() const {
+  return _ctx->getNumAggRenderableMarks();
 }
 
 }  // namespace QueryRenderer

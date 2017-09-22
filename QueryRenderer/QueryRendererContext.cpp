@@ -194,6 +194,25 @@ const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(const uint
   return rtn;
 }
 
+size_t QueryRendererContext::getNumTotalMarks() const {
+  return _geomConfigs.size();
+}
+
+size_t QueryRendererContext::getNumAggRenderableMarks() const {
+  return std::count_if(_geomConfigs.begin(), _geomConfigs.end(), [](const GeomConfigShPtr& geomConfig) {
+    auto dataPtr = geomConfig->getDataPtr();
+    if (dataPtr) {
+      auto queryDataPtr = std::dynamic_pointer_cast<const BaseQueryDataTableSQLJSON>(dataPtr);
+      if (!queryDataPtr || queryDataPtr->getResultRows()) {
+        return true;
+      }
+    } else {
+      return true;
+    }
+    return false;
+  });
+}
+
 RefCallbackId QueryRendererContext::subscribeToRefEvent(RefEventType eventType,
                                                         const RefObjShPtr& eventObj,
                                                         RefEventCallback cb) {

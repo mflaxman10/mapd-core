@@ -13,6 +13,9 @@
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <future>
+#ifdef HAVE_RENDERING
+#include <QueryRenderer/QueryRenderer.h>
+#endif
 
 using apache::thrift::protocol::TBinaryProtocol;
 using apache::thrift::transport::TSocket;
@@ -26,8 +29,7 @@ unsigned g_recv_timeout{300000};
 unsigned g_send_timeout{300000};
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept
-    : leaf_host_(leaf_host),
-      with_timeout_(with_timeout) {
+    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
   try {
     setupClient();
   } catch (const TTransportException&) {
@@ -473,9 +475,12 @@ void check_replicated_tables_consistency(const std::vector<TPendingQuery>& pendi
 }  // namespace
 
 // TODO(alex): split and clean-up this method
-AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& parent_session_info,
+AggregatedResult LeafAggregator::execute(Executor* executor,
+                                         const Catalog_Namespace::SessionInfo& parent_session_info,
                                          const std::string& query_ra,
-                                         const ExecutionOptions& eo) {
+                                         const ExecutionOptions& eo,
+                                         RenderInfo* render_info) {
+  CHECK(executor);
   const auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
@@ -495,9 +500,8 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
   unsigned node_id{0};
   TMergeType::type merge_type = TMergeType::REDUCE;
   const auto& cat = parent_session_info.get_catalog();
-  auto executor = Executor::getExecutor(cat.get_currentDB().dbId);
   std::lock_guard<std::mutex> lock(executor->execute_mutex_);
-  RelAlgExecutor ra_executor(executor.get(), cat);
+  RelAlgExecutor ra_executor(executor, cat);
   ra_executor.prepareLeafExecution(column_ranges_from_thrift(column_ranges),
                                    string_dictionary_generations_from_thrift(string_dictionary_generations),
                                    {});
@@ -609,7 +613,7 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
       CHECK(execution_finished);
       ra_executor.addLeafResult(node_id, leaves_result);
       auto ed_list = get_execution_descriptors(ra.get());
-      const auto aggregated_result = ra_executor.executeRelAlgSeq(ed_list, co, eo, nullptr, 0);
+      const auto aggregated_result = ra_executor.executeRelAlgSeq(ed_list, co, eo, render_info, 0);
       auto aggregated_result_rows = aggregated_result.getRows();
       if (aggregated_result_rows->definitelyHasNoRows()) {
         aggregated_result_rows = empty_result_set;
@@ -619,7 +623,7 @@ AggregatedResult LeafAggregator::execute(const Catalog_Namespace::SessionInfo& p
     } else {
       CHECK_GE(crt_subquery_idx, 0);
       CHECK(!execution_finished);
-      RelAlgExecutor subquery_executor(executor.get(), cat);
+      RelAlgExecutor subquery_executor(executor, cat);
       subquery_executor.addLeafResult(node_id, leaves_result);
       auto current_subquery = subqueries[crt_subquery_idx];
       auto aggregated_result =
@@ -677,41 +681,93 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelDataResu
 
 }  // namespace
 
-std::string LeafAggregator::render(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                   const std::string& vega_json,
-                                   const int64_t widget_id,
-                                   const int compressionLevel,
-                                   QueryRenderer::QueryRenderManager* render_manager) {
-  std::lock_guard<std::mutex> execution_lock(execution_mutex_);
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
-  std::vector<std::future<TRawPixelDataResult>> leaf_futures;
-  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(
-        std::async(std::launch::async, [&leaf_session_ids, &vega_json, leaf_idx, widget_id, compressionLevel, this] {
-          TRawPixelDataResult render_result;
-          leaves_[leaf_idx]->render_vega_raw_pixels(
-              render_result, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
-          return render_result;
-        }));
-  }
-  for (auto& leaf_future : leaf_futures) {
-    leaf_future.wait();
-  }
-  std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
-  for (auto& leaf_future : leaf_futures) {
-    leaf_pixel_buffers.push_back(unserialize_raw_render_data(leaf_future.get()));
+QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace::SessionInfo& parent_session_info,
+                                                        const int64_t widget_id,
+                                                        const std::string& vega_json,
+                                                        Executor* executor,
+                                                        QueryRenderer::QueryRenderManager* render_manager,
+                                                        RenderInfo* render_info,
+                                                        QueryRenderer::QueryExecCB query_exec_func,
+                                                        const int compress_level,
+                                                        const bool do_hit_test,
+                                                        const bool do_depth_test) {
+  // Note: not doing the typical locking of execution_mutex_ & leaf_sessions_mutex_
+  // upfront here because they could be needed doing when executing aggregation queries.
+  // These locks will be acquired later on when rendering on the leaves is requested.
+  CHECK(executor && render_manager && render_info);
+  bool run_leaf_renders = false;
+  auto render_result = render_manager->runCustomRenderRequest(
+      parent_session_info.get_session_id(),
+      widget_id,
+      vega_json,
+      executor,
+      render_info,
+      query_exec_func,
+      [&compress_level, &run_leaf_renders](const QueryRenderer::QueryRendererUqPtr& active_scene) {
+        auto num_active_layers = active_scene->getNumAggRenderableMarks();
+        auto num_total_layers = active_scene->getNumTotalMarks();
+        if (num_active_layers) {
+          if (num_active_layers < num_total_layers) {
+            run_leaf_renders = true;
+            return QueryRenderer::RenderRequestInfo::RenderOutput(active_scene->renderRawData());
+          } else {
+            auto pngdata = active_scene->renderToPng(compress_level);
+            return QueryRenderer::RenderRequestInfo::RenderOutput(
+                std::string(pngdata.pngDataPtr.get(), pngdata.pngSize));
+          }
+        } else {
+          run_leaf_renders = true;
+          return QueryRenderer::RenderRequestInfo::RenderOutput("");
+        }
+      },
+      do_hit_test,
+      do_depth_test);
+
+  if (run_leaf_renders) {
+    std::lock_guard<std::mutex> execution_lock(execution_mutex_);
+    mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+
+    const auto session_it = getSessionIterator(parent_session_info.get_session_id());
+    auto& leaf_session_ids = session_it->second;
+    std::vector<std::future<TRawPixelDataResult>> leaf_futures;
+    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+      leaf_futures.emplace_back(
+          std::async(std::launch::async, [&leaf_session_ids, &vega_json, leaf_idx, widget_id, compress_level, this] {
+            TRawPixelDataResult render_result;
+            leaves_[leaf_idx]->render_vega_raw_pixels(
+                render_result, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
+            return render_result;
+          }));
+    }
+    for (auto& leaf_future : leaf_futures) {
+      leaf_future.wait();
+    }
+
+    int64_t max_leaf_execute_time(0), max_leaf_render_time(0);
+    std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
+    for (auto& leaf_future : leaf_futures) {
+      const auto& leaf_render_data = leaf_future.get();
+      max_leaf_execute_time = std::max(max_leaf_execute_time, leaf_render_data.execution_time_ms);
+      max_leaf_render_time = std::max(max_leaf_render_time, leaf_render_data.render_time_ms);
+      leaf_pixel_buffers.push_back(unserialize_raw_render_data(leaf_render_data));
+    }
+
+    if (auto agg_render_raw_data = boost::get<QueryRenderer::RawRenderData>(&(render_result.renderData))) {
+      leaf_pixel_buffers.push_back(*agg_render_raw_data);
+    }
+
+    auto clock_begin = timer_start();
+    const auto png_data = render_manager->compositeRenderDataToPng(
+        parent_session_info.get_session_id(), widget_id, vega_json, leaf_pixel_buffers, compress_level);
+    CHECK(png_data.pngDataPtr);
+    CHECK(png_data.pngSize);
+    auto total_render_time = timer_stop(clock_begin) + render_result.total_render_time_ms + max_leaf_render_time;
+    auto total_execute_time = render_result.total_execution_time_ms + max_leaf_execute_time;
+    render_result = QueryRenderer::RenderRequestInfo(
+        std::string(png_data.pngDataPtr.get(), png_data.pngSize), total_execute_time, total_render_time);
   }
 
-  CHECK(render_manager);
-  const auto png_data = render_manager->compositeRenderDataToPng(
-      parent_session_info.get_session_id(), widget_id, vega_json, leaf_pixel_buffers, compressionLevel);
-
-  CHECK(png_data.pngDataPtr);
-  CHECK(png_data.pngSize);
-
-  return std::string(png_data.pngDataPtr.get(), png_data.pngSize);
+  return render_result;
 }
 #endif  // HAVE_RENDERING
 

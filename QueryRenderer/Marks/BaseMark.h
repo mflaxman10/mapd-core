@@ -36,6 +36,8 @@ class BaseMark {
   std::string getAccumulatorScaleName() const;
   ScaleShPtr getAccumulatorScale() const;
 
+  const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
+
   // set/clear accumulator should only be called by render property
   // TODO(croot): make these functions private and make render properties friends?
   void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);

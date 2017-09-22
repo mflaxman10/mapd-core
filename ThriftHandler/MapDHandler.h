@@ -379,14 +379,24 @@ class MapDHandler : public MapDIf {
                       const std::string& render_type,
                       const bool is_projection_query);
 #ifdef HAVE_RENDERING
-  QueryRenderer::RenderQueryExecuteData execute_render_rel_alg(QueryRenderer::RenderQueryExecuteTimer& render_timer,
-                                                               const std::string& query_ra,
-                                                               const std::string& query_str,
-                                                               const Catalog_Namespace::SessionInfo& session_info,
-                                                               Executor* executor,
-                                                               const rapidjson::Value* data_desc,
-                                                               RenderInfo* render_info,
-                                                               bool is_poly_query);
+  QueryRenderer::RenderQueryExecuteData execute_render_query(QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                                                             const std::string& query_ra,
+                                                             const std::string& query_str,
+                                                             const Catalog_Namespace::SessionInfo& session_info,
+                                                             Executor* executor,
+                                                             const rapidjson::Value* data_desc,
+                                                             RenderInfo* render_info,
+                                                             const bool is_poly_query);
+
+  QueryRenderer::RenderQueryExecuteData execute_distributed_render_query(
+      QueryRenderer::RenderQueryExecuteTimer& render_timer,
+      const std::string& query_ra,
+      const std::string& query_str,
+      const Catalog_Namespace::SessionInfo& session_info,
+      Executor* executor,
+      const rapidjson::Value* data_desc,
+      RenderInfo* render_info,
+      const bool is_poly_query);
 #endif
 
   TColumnType create_array_column(const TDatumType::type type, const std::string& name);

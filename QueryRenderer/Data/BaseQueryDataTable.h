@@ -126,6 +126,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
   bool _isPolyQuery;
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
+
+  void _clear();
 };
 
 }  // namespace QueryRenderer

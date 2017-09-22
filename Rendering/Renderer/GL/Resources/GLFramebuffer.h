@@ -55,6 +55,12 @@ class AttachmentContainer {
   void disableAttachments(const std::vector<gl::GLenum>& attachments);
   void enableAttachment(gl::GLenum attachment);
   void disableAttachment(gl::GLenum attachment);
+  void setEnabledAttachments(const std::vector<gl::GLenum>& attachments);
+  void setDisabledAttachments(const std::vector<gl::GLenum>& attachments);
+
+  std::vector<gl::GLenum> getAllAttachments() const;
+  std::vector<gl::GLenum> getEnabledAttachments() const;
+  std::vector<gl::GLenum> getDisabledAttachments() const;
 
   void enableGLAttachments();
 
@@ -79,12 +85,10 @@ class AttachmentContainer {
 
   bool _dirty;
   std::vector<gl::GLenum> _activeAttachments;
-
   AttachmentMap _attachmentMap;
+  int _maxColorAttachments;
 
   friend class ::Rendering::GL::Resources::GLFramebuffer;
-
-  int _maxColorAttachments;
 };
 
 }  // namespace detail
@@ -158,6 +162,12 @@ class GLFramebuffer : public GLResource {
   void disableAttachments(const std::vector<gl::GLenum>& attachmentsToDisable);
   void enableAttachment(gl::GLenum attachment);
   void disableAttachment(gl::GLenum attachment);
+  void setEnabledAttachments(const std::vector<gl::GLenum>& attachments);
+  void setDisabledAttachments(const std::vector<gl::GLenum>& attachments);
+
+  std::vector<gl::GLenum> getAllAttachments() const;
+  std::vector<gl::GLenum> getEnabledAttachments() const;
+  std::vector<gl::GLenum> getDisabledAttachments() const;
 
   GLResourceShPtr getAttachmentResource(gl::GLenum attachment);
 

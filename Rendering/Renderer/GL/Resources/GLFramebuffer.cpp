@@ -136,9 +136,47 @@ void AttachmentContainer::disableAttachment(GLenum attachment) {
   }
 }
 
-void AttachmentContainer::enableGLAttachments() {
-  // TODO(croot): what to do if the active attachments are empty?
+void AttachmentContainer::setEnabledAttachments(const std::vector<gl::GLenum>& attachments) {
+  disableAllAttachments();
+  enableAttachments(attachments);
+}
 
+void AttachmentContainer::setDisabledAttachments(const std::vector<gl::GLenum>& attachments) {
+  enableAllAttachments();
+  disableAttachments(attachments);
+}
+
+std::vector<gl::GLenum> AttachmentContainer::getAllAttachments() const {
+  std::vector<gl::GLenum> rtn;
+  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
+  std::for_each(
+      inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) { rtn.push_back(item.attachmentType); });
+  return rtn;
+}
+
+std::vector<gl::GLenum> AttachmentContainer::getEnabledAttachments() const {
+  std::vector<gl::GLenum> rtn;
+  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
+  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
+    if (item.active) {
+      rtn.push_back(item.attachmentType);
+    }
+  });
+  return rtn;
+}
+
+std::vector<gl::GLenum> AttachmentContainer::getDisabledAttachments() const {
+  std::vector<gl::GLenum> rtn;
+  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
+  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
+    if (!item.active) {
+      rtn.push_back(item.attachmentType);
+    }
+  });
+  return rtn;
+}
+
+void AttachmentContainer::enableGLAttachments() {
   if (_dirty) {
     _activeAttachments.clear();
 
@@ -590,6 +628,26 @@ void GLFramebuffer::enableAttachment(GLenum attachment) {
 
 void GLFramebuffer::disableAttachment(GLenum attachment) {
   _attachmentManager.disableAttachment(attachment);
+}
+
+void GLFramebuffer::setEnabledAttachments(const std::vector<gl::GLenum>& attachments) {
+  _attachmentManager.setEnabledAttachments(attachments);
+}
+
+void GLFramebuffer::setDisabledAttachments(const std::vector<gl::GLenum>& attachments) {
+  _attachmentManager.setDisabledAttachments(attachments);
+}
+
+std::vector<gl::GLenum> GLFramebuffer::getAllAttachments() const {
+  return _attachmentManager.getAllAttachments();
+}
+
+std::vector<gl::GLenum> GLFramebuffer::getEnabledAttachments() const {
+  return _attachmentManager.getEnabledAttachments();
+}
+
+std::vector<gl::GLenum> GLFramebuffer::getDisabledAttachments() const {
+  return _attachmentManager.getDisabledAttachments();
 }
 
 GLResourceShPtr GLFramebuffer::getAttachmentResource(GLenum attachment) {

@@ -35,6 +35,8 @@
 
 class MapDClient;
 class ResultSet;
+class Executor;
+class RenderInfo;
 
 namespace Catalog_Namespace {
 class SessionInfo;
@@ -104,16 +106,23 @@ class LeafAggregator {
  public:
   LeafAggregator(const std::vector<LeafHostInfo>& leaves);
 
-  AggregatedResult execute(const Catalog_Namespace::SessionInfo& parent_session_info,
+  AggregatedResult execute(Executor* executor,
+                           const Catalog_Namespace::SessionInfo& parent_session_info,
                            const std::string& query_ra,
-                           const ExecutionOptions& eo);
+                           const ExecutionOptions& eo,
+                           RenderInfo* render_info = nullptr);
 
 #ifdef HAVE_RENDERING
-  std::string render(const Catalog_Namespace::SessionInfo& parent_session_info,
-                     const std::string& vega_json,
-                     const int64_t widget_id,
-                     const int compressionLevel,
-                     QueryRenderer::QueryRenderManager* render_manager);
+  QueryRenderer::RenderRequestInfo render(const Catalog_Namespace::SessionInfo& parent_session_info,
+                                          const int64_t widget_id,
+                                          const std::string& vega_json,
+                                          Executor* executor,
+                                          QueryRenderer::QueryRenderManager* render_manager,
+                                          RenderInfo* render_info,
+                                          QueryRenderer::QueryExecCB query_exec_func,
+                                          const int compress_level = -1,
+                                          const bool do_hit_test = false,
+                                          const bool do_depth_test = false);
 #endif  // HAVE_RENDERING
 
   TPixelTableRowResult getResultRowForPixel(const Catalog_Namespace::SessionInfo& parent_session_info,

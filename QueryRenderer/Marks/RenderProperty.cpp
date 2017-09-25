@@ -201,6 +201,7 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
 
   if (dataPtrChanged) {
     // setup callbacks for data updates
+    CHECK_EQ(_dataRefSubscriptionId, 0);
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
     CHECK(dataJSONPtr);
     auto cb = std::bind(&BaseRenderProperty::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
@@ -577,16 +578,18 @@ void BaseRenderProperty::_clearAccumulatorFromScale(const ScaleShPtr& scalePtr) 
 }
 
 void BaseRenderProperty::_unsubscribeFromScaleEvent(const ScaleShPtr& scalePtr) {
-  if (scalePtr) {
+  if (scalePtr && _scaleRefSubscriptionId) {
     _ctx->unsubscribeFromRefEvent(RefEventType::ALL, scalePtr, _scaleRefSubscriptionId);
+    _scaleRefSubscriptionId = 0;
   }
 }
 
 void BaseRenderProperty::_unsubscribeFromDataEvent() {
-  if (_dataPtr) {
+  if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
     _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _dataRefSubscriptionId = 0;
   }
 }
 
@@ -794,6 +797,7 @@ static ScaleRefShPtr createColorScaleRef(const ::Rendering::Colors::ColorType co
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const ScaleShPtr& scalePtr) {
   CHECK(scalePtr);
+  const bool isCurrentScale = (scalePtr == _scalePtr);
 
   const bool scaleAccumulation = _checkAccumulator(scalePtr);
   const bool scaleDensityPctAccumulation =
@@ -874,7 +878,9 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const S
   }
 
   BaseRenderProperty::_updateScalePtr(scalePtr);
-  _setupScaleCB(scalePtr);
+  if (!isCurrentScale) {
+    _setupScaleCB(scalePtr);
+  }
 }
 
 template <>

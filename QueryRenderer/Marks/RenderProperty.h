@@ -328,6 +328,7 @@ class RenderProperty : public BaseRenderProperty {
 
   void _setupScaleCB(const ScaleShPtr& scalePtr) {
     // setup callbacks for scale updates
+    CHECK_EQ(_scaleRefSubscriptionId, 0);
     auto cb = std::bind(
         &RenderProperty<T, numComponents>::_scaleRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
     _scaleRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
@@ -335,6 +336,7 @@ class RenderProperty : public BaseRenderProperty {
 
   void _updateScalePtr(const ScaleShPtr& scalePtr) {
     CHECK(scalePtr);
+    const bool isCurrentScale = (scalePtr == _scalePtr);
 
     const bool scaleAccumulation = _checkAccumulator(scalePtr);
     const bool scaleDensityPctAccumulation =
@@ -400,7 +402,9 @@ class RenderProperty : public BaseRenderProperty {
     }
 
     BaseRenderProperty::_updateScalePtr(scalePtr);
-    _setupScaleCB(scalePtr);
+    if (!isCurrentScale) {
+      _setupScaleCB(scalePtr);
+    }
   }
 
   virtual void _initFromJSONObj(const rapidjson::Value& obj) {
@@ -587,7 +591,9 @@ class RenderProperty : public BaseRenderProperty {
         }
       } break;
       case RefEventType::REPLACE:
-        _updateScalePtr(scalePtr);
+        if (scalePtr != _scalePtr) {
+          _updateScalePtr(scalePtr);
+        }
         break;
       case RefEventType::REMOVE:
         THROW_RUNTIME_EX(std::string(*this) + ": Error, scale: " + refObjPtr->getName() +

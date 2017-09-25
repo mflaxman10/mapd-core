@@ -289,7 +289,7 @@ void QueryRendererContext::unsubscribeFromRefEvent(RefEventType eventType,
       }
     }
 
-    if (!nitr->second.size()) {
+    if (!nitr->second[0].size() && !nitr->second[1].size() && !nitr->second[2].size()) {
       mitr->second.erase(eventObjName);
     }
     if (!mitr->second.size()) {

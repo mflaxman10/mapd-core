@@ -47,7 +47,7 @@ RenderAllocatorMap::RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
   CHECK(cuda_mgr_ && render_manager_);
 
 #ifdef HAVE_RENDERING
-  int numDevices = cuda_mgr->getDeviceCount();
+  int numDevices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < numDevices; ++i) {
     cuda_mgr_->setContext(i);
     auto cudaHandle = render_manager_->getCudaHandle(i);

@@ -155,7 +155,7 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                           " are available for rendering.");
   }
 
-  RUNTIME_EX_ASSERT(numGpus == static_cast<int>(_cudaMgr->deviceProperties.size()),
+  RUNTIME_EX_ASSERT(numGpus <= static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
                         std::to_string(_cudaMgr->deviceProperties.size()) +
                         ", num GL devices: " + std::to_string(numGpus));

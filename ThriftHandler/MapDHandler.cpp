@@ -3398,12 +3398,13 @@ void MapDHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                          const int64_t widget_id,
                                          const int16_t node_idx,
                                          const std::string& vega_json) {
-  LOG(INFO) << "RENDER-VEGA-RAW-PIXELS";
+  LOG(INFO) << "RENDER_VEGA_RAW_PIXELS :" << session << ":widget_id:" << widget_id << ":node_idx:" << node_idx
+            << ":vega_json:" << vega_json;
   _return.total_time_ms = measure<>::execution([&]() {
     render_vega_raw_pixels_impl(_return, session, widget_id, node_idx, vega_json);
 
   });
-  LOG(INFO) << "RENDER-VEGA-RAW-PIXELS COMPLETED "
+  LOG(INFO) << "RENDER_VEGA_RAW_PIXELS COMPLETED "
             << "Total: " << _return.total_time_ms << " (ms), Total Execution: " << _return.execution_time_ms
             << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
 }

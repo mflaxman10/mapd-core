@@ -211,8 +211,6 @@ class RelAlgExecutor {
 
   void handleNop(const RelAlgNode*);
 
-  typedef std::vector<std::vector<std::shared_ptr<const Analyzer::Expr>>> JoinQualsPerNestingLevel;
-
   JoinQualsPerNestingLevel translateLeftDeepJoinFilter(
       const RelLeftDeepInnerJoin* join,
       const std::vector<InputDescriptor>& input_descs,

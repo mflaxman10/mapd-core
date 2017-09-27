@@ -118,6 +118,9 @@ class HAHandler : public MapDIf {
   void load_table_binary_columnar(const TSessionId& session,
                                   const std::string& table_name,
                                   const std::vector<TColumn>& cols);
+  void load_table_binary_arrow(const TSessionId& session,
+                               const std::string& table_name,
+                               const std::string& arrow_stream);
   void load_table(const TSessionId& session, const std::string& table_name, const std::vector<TStringRow>& rows);
   void detect_column_types(TDetectResult& _return,
                            const TSessionId& session,

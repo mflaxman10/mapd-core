@@ -553,3 +553,12 @@ void HAHandler::load_table_binary_columnar(const TSessionId& session,
   LOG(ERROR) << ex.error_msg;
   throw ex;
 };
+
+void HAHandler::load_table_binary_arrow(const TSessionId& session,
+                                        const std::string& table_name,
+                                        const std::string& arrow_stream) {
+  TMapDException ex;
+  ex.error_msg = "HA mode: Unsupported currently";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+}

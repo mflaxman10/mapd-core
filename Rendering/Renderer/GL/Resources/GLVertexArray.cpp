@@ -56,6 +56,7 @@ void GLVertexArray::_cleanupResource() {
   if (_vao) {
     MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_vao));
   }
+  _makeEmpty();
 }
 
 void GLVertexArray::_makeEmpty() {

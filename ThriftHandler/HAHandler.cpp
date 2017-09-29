@@ -536,6 +536,10 @@ void HAHandler::rollback_table_epoch(const TSessionId& session,
   throw ex;
 };
 
+int32_t HAHandler::get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
+  return mapd_handler_->get_table_epoch(session, db_id, table_id);
+}
+
 void HAHandler::sql_execute_df(TDataFrame& _return,
                                const TSessionId& session,
                                const std::string& query,

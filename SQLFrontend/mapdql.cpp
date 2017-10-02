@@ -185,7 +185,7 @@ bool thrift_with_retry(ThriftService which_service, ClientContext& context, cons
             context.session, context.table_name, context.file_name, context.copy_params, TRowDescriptor());
         break;
       case kSET_TABLE_EPOCH:
-        context.client.rollback_table_epoch(context.session, context.db_id, context.table_id, context.epoch_value);
+        context.client.set_table_epoch(context.session, context.db_id, context.table_id, context.epoch_value);
         break;
       case kGET_TABLE_EPOCH:
         context.epoch_value = context.client.get_table_epoch(context.session, context.db_id, context.table_id);
@@ -523,14 +523,13 @@ void process_backslash_commands(char* command, ClientContext& context) {
         }
         std::string encoding;
         if (p.col_type.type == TDatumType::STR) {
-          encoding = (p.col_type.encoding == 0 ? " ENCODING NONE"
-                                               : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
-                                                     std::to_string(p.col_type.comp_param) + ")");
+          encoding =
+              (p.col_type.encoding == 0 ? " ENCODING NONE" : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
+                                                                 std::to_string(p.col_type.comp_param) + ")");
 
         } else {
-          encoding = (p.col_type.encoding == 0 ? ""
-                                               : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
-                                                     std::to_string(p.col_type.comp_param) + ")");
+          encoding = (p.col_type.encoding == 0 ? "" : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
+                                                          std::to_string(p.col_type.comp_param) + ")");
         }
         std::cout << comma_or_blank << p.col_name << " " << thrift_to_name(p.col_type)
                   << (p.col_type.nullable ? "" : " NOT NULL") << encoding;

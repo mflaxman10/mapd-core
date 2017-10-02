@@ -526,12 +526,9 @@ void HAHandler::get_internal_table_details(TTableDetails& _return,
   mapd_handler_->get_internal_table_details(_return, session, table_name);
 };
 
-void HAHandler::rollback_table_epoch(const TSessionId& session,
-                                     const int db_id,
-                                     const int table_id,
-                                     const int new_epoch) {
+void HAHandler::set_table_epoch(const TSessionId& session, const int db_id, const int table_id, const int new_epoch) {
   TMapDException ex;
-  ex.error_msg = "HA mode: rollback table epoch not possible here, contact support.";
+  ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
 };

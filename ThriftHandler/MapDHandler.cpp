@@ -1112,8 +1112,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
 
               // TODO(croot): what about non-projection queries?
               // TODO(croot): what about poly tables?
-              const auto query_str = "SELECT " + projection + " FROM " + table_name +
-                                     " WHERE rowid = " + std::to_string(poly_row_id) + ";";
+              const auto query_str = "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " +
+                                     std::to_string(poly_row_id) + ";";
 
               TQueryResult tmpResult;
               if (leaf_aggregator_.leafCount() > 0) {
@@ -1158,8 +1158,8 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
       } else {
         auto td = cat.getMetadataForTable(table_id);
         CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-        CHECK(!isCache || td->tableName == table_name)
-            << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
+        CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
+                                                       << table_name << " != " << td->tableName;
 
         if (!table_name.size()) {
           table_name = td->tableName;
@@ -3619,13 +3619,10 @@ void MapDHandler::throw_profile_exception(const std::string& error_msg) {
 }
 
 // check and reset epoch if a request has been made
-void MapDHandler::rollback_table_epoch(const TSessionId& session,
-                                       const int db_id,
-                                       const int table_id,
-                                       const int new_epoch) {
+void MapDHandler::set_table_epoch(const TSessionId& session, const int db_id, const int table_id, const int new_epoch) {
   const auto session_info = get_session(session);
   if (!session_info.get_currentUser().isSuper) {
-    throw std::runtime_error("Only superuser can rollback_table_epoch");
+    throw std::runtime_error("Only superuser can set_table_epoch");
   }
   // remove artifact in memory about rolledback data
 
@@ -3633,12 +3630,12 @@ void MapDHandler::rollback_table_epoch(const TSessionId& session,
 
   // if running in same DB as the rolledback table
   if (cat.get_currentDB().dbId == db_id) {
-    LOG(INFO) << "Removing in memory artifacts after rollback of table epoch";
+    LOG(INFO) << "Removing in memory artifacts after set of table epoch";
     cat.removeChunks(table_id);
   }
 
-  LOG(INFO) << "Rollback table epoch db:" << db_id << " Table ID  " << table_id << " back to new epoch " << new_epoch;
-  data_mgr_->updateTableEpoch(db_id, table_id, new_epoch);
+  LOG(INFO) << "Set table epoch db:" << db_id << " Table ID  " << table_id << " back to new epoch " << new_epoch;
+  data_mgr_->setTableEpoch(db_id, table_id, new_epoch);
 }
 
 int32_t MapDHandler::get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id) {

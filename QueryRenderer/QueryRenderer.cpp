@@ -75,33 +75,13 @@ static bool idCounterCompare(const std::pair<unsigned int, float>& a, const std:
 }
 
 QueryRenderer::QueryRenderer(const std::string& userId,
-                             int widgetId,
+                             const int widgetId,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
-                             bool doHitTest,
-                             bool doDepthTest) noexcept
+                             const bool doHitTest,
+                             const bool doDepthTest) noexcept
     : _ctx(new QueryRendererContext(userId, widgetId, qrmGpuCache, doHitTest, doDepthTest)),
       _pboGpu(EMPTY_GPUID),
       _idPixelsDirty(false) {}
-
-QueryRenderer::QueryRenderer(const std::string& userId,
-                             int widgetId,
-                             const std::shared_ptr<RootCache>& qrmGpuCache,
-                             const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-                             bool doHitTest,
-                             bool doDepthTest)
-    : QueryRenderer(userId, widgetId, qrmGpuCache, doHitTest, doDepthTest) {
-  _initFromJSON(jsonDocumentPtr);
-}
-
-QueryRenderer::QueryRenderer(const std::string& userId,
-                             int widgetId,
-                             const std::shared_ptr<RootCache>& qrmGpuCache,
-                             const std::string& configJSON,
-                             bool doHitTest,
-                             bool doDepthTest)
-    : QueryRenderer(userId, widgetId, qrmGpuCache, doHitTest, doDepthTest) {
-  _initFromJSON(configJSON);
-}
 
 QueryRenderer::~QueryRenderer() {
   _clearAll();

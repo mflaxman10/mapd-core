@@ -220,6 +220,7 @@ struct HitInfo {
   uint8_t vegaDataId;
   int16_t nodeIdx;  // stores the node index in a distributed server setup
 
+  HitInfo() : tableId(0), rowId(0), vegaDataId(0), nodeIdx(0) {}
   HitInfo(const TableId tableId, const uint64_t rowId, const uint8_t vegaDataId, const int16_t nodeIdx = -1)
       : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId), nodeIdx(nodeIdx) {}
 };

@@ -49,7 +49,6 @@ RenderAllocatorMap::RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
 #ifdef HAVE_RENDERING
   int numDevices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < numDevices; ++i) {
-    cuda_mgr_->setContext(i);
     auto cudaHandle = render_manager_->getCudaHandle(i);
     render_allocator_map_.emplace_back(
         static_cast<int8_t*>(cudaHandle.handle), cudaHandle.numBytes, block_size_x, grid_size_x);
@@ -60,7 +59,6 @@ RenderAllocatorMap::RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
 RenderAllocatorMap::~RenderAllocatorMap() {
 #ifdef HAVE_RENDERING
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-    cuda_mgr_->setContext(i);
     render_manager_->setCudaHandleUsedBytes(i, 0, nullptr);
   }
 #endif
@@ -95,7 +93,6 @@ void RenderAllocatorMap::prepForRendering(const std::shared_ptr<::QueryRenderer:
   // NOTE: the query_data_layout argument is deprecated
   // TODO(croot): remove the query_data_layout when deprecation is complete
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-    cuda_mgr_->setContext(i);
     render_manager_->setCudaHandleUsedBytes(i, render_allocator_map_[i].getAllocatedSize(), query_data_layout);
   }
 

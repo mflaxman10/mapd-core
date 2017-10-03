@@ -29,25 +29,10 @@ namespace QueryRenderer {
 class QueryRenderer {
  public:
   explicit QueryRenderer(const std::string& userId,
-                         int widgetId,
+                         const int widgetId,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
-                         bool doHitTest = false,
-                         bool doDepthTest = false) noexcept;
-
-  explicit QueryRenderer(const std::string& userId,
-                         int widgetId,
-                         const std::shared_ptr<RootCache>& qrmGpuCache,
-                         const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-                         bool doHitTest = false,
-                         bool doDepthTest = false);
-
-  explicit QueryRenderer(const std::string& userId,
-                         int widgetId,
-                         const std::shared_ptr<RootCache>& qrmGpuCache,
-                         const std::string& configJSON,
-                         bool doHitTest = false,
-                         bool doDepthTest = false);
-
+                         const bool doHitTest = false,
+                         const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
 
   size_t getWidth();

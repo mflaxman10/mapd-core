@@ -36,20 +36,16 @@ typedef std::pair<const std::string&, int> UserWidgetPair;
 
 class QueryRenderManager {
  public:
-  explicit QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                              int numGpus = -1,
-                              int startGpu = 0,
-                              size_t queryResultBufferSize = 500000,
-                              size_t renderCacheLimit = 500,
-                              size_t numSamples = 1);
+  class RenderCmdQueue;
+  class RenderCmdExecutor;
 
-  explicit QueryRenderManager(Rendering::WindowManager& windowMgr,
-                              CudaMgr_Namespace::CudaMgr* cudaMgr,
-                              int numGpus = -1,  // < 0 means use all available GPUs
-                              int startGpu = 0,
-                              size_t queryResultBufferSize = 500000,
-                              size_t renderCacheLimit = 500,  // only applicable if a GPU or CUDA_INTEROP render
-                              size_t numSamples = 1);
+  QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                     int numGpus = -1,
+                     int startGpu = 0,
+                     const size_t queryResultBufferSize = 500000,
+                     const size_t renderCacheLimit = 500,
+                     const size_t numSamples = 1);
+
   ~QueryRenderManager();
 
   GpuId getStartGpuId() const;
@@ -134,7 +130,7 @@ class QueryRenderManager {
   void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, Executor* executor = nullptr);
   void render();
   RawRenderData renderAndGetPixelData();
-  PngData renderToPng(int compressionLevel = -1);
+  PngData renderToPng(const int compressionLevel = -1);
 
   /* Updated render API */
   RenderRequestInfo runCustomRenderRequest(const std::string& userId,
@@ -247,14 +243,6 @@ class QueryRenderManager {
   typedef RendererMap::index<UserId>::type RendererMap_by_UserId;
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
-  struct ActiveRendererGuard {
-    RootPerGpuData* currGpuData;
-    QueryRenderManager* qrm;
-
-    ActiveRendererGuard(RootPerGpuData* currGpuData = nullptr, QueryRenderManager* qrm = nullptr);
-    ~ActiveRendererGuard();
-  };
-
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   RendererMap _rendererMap;
 
@@ -274,7 +262,7 @@ class QueryRenderManager {
 
   static const std::chrono::milliseconds maxWidgetIdleTime;
   void _clearActiveUserWidget();
-  void _purgeUnusedWidgets();
+  void _purgeUnusedWidgetsInternal();
   void _updateActiveLastRenderTime();
 
   bool _hasUserInternal(const std::string& userId) const;
@@ -295,7 +283,8 @@ class QueryRenderManager {
 
   const size_t _renderCacheLimit;
 
-  friend struct ActiveRendererGuard;
+  std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
+  std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
 };
 
 }  // namespace QueryRenderer

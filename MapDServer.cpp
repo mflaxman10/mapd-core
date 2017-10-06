@@ -35,6 +35,7 @@
 #include "Shared/scope.h"
 
 #include "Licensing/AWSMarketplace.h"
+#include "Licensing/Licensing.h"
 
 #include <glog/logging.h>
 #include <signal.h>
@@ -233,6 +234,7 @@ int main(int argc, char** argv) {
   std::string device("gpu");
   std::string config_file("mapd.conf");
   std::string cluster_file("cluster.conf");
+  std::string license_path("");
   bool flush_log = true;
   bool jit_debug = false;
   bool allow_multifrag = true;
@@ -279,12 +281,13 @@ int main(int argc, char** argv) {
                      po::value<int>(&mapd_parameters.calcite_port)->default_value(mapd_parameters.calcite_port),
                      "Calcite port number");
 #ifdef MAPD_EDITION_EE
-  desc.add_options()(
-      "ldap-uri", po::value<std::string>(&ldapMetadata.uri)->default_value(std::string("")), "ldap server uri");
+  desc.add_options()("ldap-uri",
+                     po::value<std::string>(&ldapMetadata.uri)->default_value(std::string("")),
+                     "ldap server uri. Enterprise only.");
   desc.add_options()("ldap-dn",
                      po::value<std::string>(&ldapMetadata.distinguishedName)
                          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
-                     "ldap DN Distinguished Name");
+                     "ldap DN Distinguished Name. Enterprise only.");
 #endif  // MAPD_EDITION_EE
   desc.add_options()("flush-log",
                      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
@@ -304,12 +307,16 @@ int main(int argc, char** argv) {
   desc.add_options()("start-gpu", po::value<int>(&start_gpu)->default_value(start_gpu), "First gpu to use");
   desc.add_options()("version,v", "Print Release Version Number");
 #ifdef MAPD_EDITION_EE
-  desc.add_options()("cluster", po::value<std::string>(&cluster_file), "Path to data leaves list JSON file");
-  desc.add_options()("string-servers", po::value<std::string>(&cluster_file), "Path to string servers list JSON file");
+  desc.add_options()(
+      "cluster", po::value<std::string>(&cluster_file), "Path to data leaves list JSON file. Enterprise only.");
+  desc.add_options()("string-servers",
+                     po::value<std::string>(&cluster_file),
+                     "Path to string servers list JSON file. Enterprise only.");
 #endif  // MAPD_EDITION_EE
   desc.add_options()("null-div-by-zero",
                      po::value<bool>(&g_null_div_by_zero)->default_value(g_null_div_by_zero)->implicit_value(true),
                      "Return null on division by zero instead of throwing an exception");
+  desc.add_options()("license", po::value<std::string>(&license_path), "Path to file containing license key");
 
   po::options_description desc_adv("Advanced options");
   desc_adv.add_options()("help-advanced", "Print advanced help messages");
@@ -383,16 +390,18 @@ int main(int argc, char** argv) {
   desc_adv.add_options()(
       "db-convert", po::value<std::string>(&db_convert_dir), "Directory path to mapd DB to convert from");
 #ifdef MAPD_EDITION_EE
-  desc_adv.add_options()(
-      "ha-group-id", po::value<std::string>(&mapd_parameters.ha_group_id), "Id of the HA group this server is in");
+  desc_adv.add_options()("ha-group-id",
+                         po::value<std::string>(&mapd_parameters.ha_group_id),
+                         "Id of the HA group this server is in. Enterprise only.");
   desc_adv.add_options()("ha-unique-server-id",
                          po::value<std::string>(&mapd_parameters.ha_unique_server_id),
-                         "Unique id to identify this server in the HA group");
-  desc_adv.add_options()(
-      "ha-brokers", po::value<std::string>(&mapd_parameters.ha_brokers), "Location of the HA brokers");
+                         "Unique id to identify this server in the HA group. Enterprise only.");
+  desc_adv.add_options()("ha-brokers",
+                         po::value<std::string>(&mapd_parameters.ha_brokers),
+                         "Location of the HA brokers. Enterprise only.");
   desc.add_options()("ha-shared-data",
                      po::value<std::string>(&mapd_parameters.ha_shared_data),
-                     "Directory path to shared MapD directory");
+                     "Directory path to shared MapD directory. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
 
   desc_adv.add_options()("use-result-set",
@@ -419,15 +428,15 @@ int main(int argc, char** argv) {
   desc_adv.add_options()(
       "leaf-conn-timeout",
       po::value<unsigned>(&g_connect_timeout)->default_value(g_connect_timeout)->implicit_value(g_connect_timeout),
-      "Leaf connect timeout, in milliseconds");
+      "Leaf connect timeout, in milliseconds. Enterprise only.");
   desc_adv.add_options()(
       "leaf-recv-timeout",
       po::value<unsigned>(&g_recv_timeout)->default_value(g_recv_timeout)->implicit_value(g_recv_timeout),
-      "Leaf receive timeout, in milliseconds");
+      "Leaf receive timeout, in milliseconds. Enterprise only.");
   desc_adv.add_options()(
       "leaf-send-timeout",
       po::value<unsigned>(&g_send_timeout)->default_value(g_send_timeout)->implicit_value(g_send_timeout),
-      "Leaf send timeout, in milliseconds");
+      "Leaf send timeout, in milliseconds. Enterprise only.");
 #endif  // MAPD_EDITION_EE
 
   po::positional_options_description positionalOptions;
@@ -564,6 +573,32 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  const auto log_path = boost::filesystem::path(base_path) / "mapd_log";
+  (void)boost::filesystem::create_directory(log_path);
+  FLAGS_log_dir = log_path.c_str();
+  if (flush_log)
+    FLAGS_logbuflevel = -1;
+  // Initialize Google's logging library.
+  google::InitGoogleLogging(argv[0]);
+
+  if (license_path.length() == 0) {
+    license_path = base_path + "/mapd.license";
+  }
+
+  Licensing::License license_claims;
+#ifdef HAVE_LICENSING
+  if (boost::filesystem::exists(license_path)) {
+    try {
+      license_claims.updateClaimsFromPath(license_path);
+    } catch (const std::exception& e) {
+      LOG(ERROR) << std::string("License failure: ") + e.what();
+      return 2;
+    }
+  } else {
+    LOG(INFO) << "License file not found, reverting to Community Edition: " << license_path;
+  }
+#endif  // HAVE_LICENSING
+
 #ifdef TIME_LIMITED_BUILD
   // capture build date
   std::string build_date(__DATE__);
@@ -597,16 +632,11 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  const auto log_path = boost::filesystem::path(base_path) / "mapd_log";
-  (void)boost::filesystem::create_directory(log_path);
-  FLAGS_log_dir = log_path.c_str();
-  if (flush_log)
-    FLAGS_logbuflevel = -1;
-  // Initialize Google's logging library.
-  google::InitGoogleLogging(argv[0]);
-
   // add all parameters to be displayed on startup
   LOG(INFO) << "MapD started with data directory at '" << base_path << "'";
+  if (vm.count("license-path")) {
+    LOG(INFO) << "License key path set to " << license_path << "'";
+  }
   if (vm.count("cluster")) {
     LOG(INFO) << "Cluster file specified running as aggregator with config at '" << cluster_file << "'";
   }
@@ -664,6 +694,7 @@ int main(int argc, char** argv) {
                                                   mapd_parameters,
                                                   db_convert_dir,
                                                   enable_legacy_syntax,
+                                                  license_claims,
                                                   enable_access_priv_check));
 
   if (mapd_parameters.ha_group_id.empty()) {

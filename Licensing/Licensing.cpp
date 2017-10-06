@@ -1,0 +1,163 @@
+#include "Licensing/Licensing.h"
+#include <string>
+#include <cstdint>
+#include <boost/algorithm/string.hpp>
+#include <boost/algorithm/string/regex.hpp>
+#include <boost/filesystem.hpp>
+#include "rapidjson/prettywriter.h"
+#include <glog/logging.h>
+#include "rapidjson/document.h"
+#include <fstream>
+#include <iostream>
+#include <chrono>
+#include "Shared/mapd_shared_mutex.h"
+
+#define CLAIMS_HAS_MEMBER(member, exp) \
+  if (document.HasMember(member)) {    \
+    exp;                               \
+  }
+
+namespace Licensing {
+
+static mapd_shared_mutex claims_mutex_;
+
+License::License(const std::string& license_path) {
+  license_path_ = boost::filesystem::path(license_path);
+  updateClaimsFromPath(license_path_.string());
+}
+
+void License::setNewClaims(const std::string& token_in, const std::string& base_data_path) {
+#ifdef HAVE_LICENSING
+  license_path_ = boost::filesystem::path(base_data_path) / "mapd.license";
+  auto token = boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
+  boost::trim_if(token, boost::is_any_of("."));
+
+  updateClaims(token);
+
+  std::ofstream outfile;
+  try {
+    outfile.open(license_path_.string(), std::ios_base::out | std::ios_base::app);
+    outfile << token << std::endl;
+    outfile.close();
+  } catch (std::exception& e) {
+    throw std::runtime_error("Failed to write to license file");
+  }
+
+#endif  // HAVE_LICENSING
+}
+
+void License::updateClaimsFromPath(const std::string& license_path) {
+  std::vector<std::string> licenses;
+#ifdef HAVE_LICENSING
+  std::ifstream infile(license_path);
+  std::string line;
+  try {
+    while (std::getline(infile, line, '\n')) {
+      if (line.size() > 0) {
+        licenses.push_back(line);
+      }
+    }
+  } catch (std::exception& e) {
+  }
+  infile.close();
+
+  if (licenses.size() > 0) {
+    updateClaims(licenses.back());
+  }
+#else
+  updateClaims("");
+#endif  // HAVE_LICENSING
+}
+void License::updateClaims(const std::string& token) {
+  mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
+  rapidjson::Document document;
+
+#ifdef HAVE_LICENSING
+  GoInt token_len = token.size();
+  GoString token_str = {token.c_str(), token_len};
+  auto claims_json = ValidateToken(token_str);
+  if (claims_json.r1 != nullptr) {
+    LOG(ERROR) << std::string(claims_json.r1);
+    throw std::runtime_error(claims_json.r1);
+  }
+  document.Parse(claims_json.r0);
+
+  auto cur_ts = static_cast<long int>(std::time(0));
+  auto nbf = document["nbf"].GetInt64();
+  auto exp = document["exp"].GetInt64();
+  std::string iss = document["iss"].GetString();
+
+  if (cur_ts < nbf && iss != "MapD-QA-Override") {
+    throw std::runtime_error("license not valid yet: current time: " + std::to_string(cur_ts) +
+                             " not before: " + std::to_string(nbf));
+  } else if (cur_ts > exp && iss != "MapD-QA-Override") {
+    throw std::runtime_error("license expired: current time: " + std::to_string(cur_ts) +
+                             " expiration: " + std::to_string(exp));
+  }
+
+  claims_.json = claims_json.r0;
+#else
+  auto claims = R"JSON(
+    {
+      "edition": "enterprise",
+      "is_trial": false,
+      "issuer": "MapD",
+      "num_gpus": -1,
+      "num_nodes": -1,
+      "nbf": 0,
+      "exp": 99999999999,
+      "email": "",
+      "company": "",
+      "name": "",
+      "allow_ldap": true,
+      "allow_distributed": true,
+      "allow_ha": true,
+      "allow_rendering": true,
+      "immerse_edition": "advanced",
+      "nonce": "",
+      "user_id": ""
+    }
+  )JSON";
+  document.Parse(claims);
+  claims_.json = claims;
+#endif  // HAVE_LICENSING
+  CLAIMS_HAS_MEMBER("edition", claims_.edition = document["edition"].GetString());
+  CLAIMS_HAS_MEMBER("nbf", claims_.not_before = document["nbf"].GetInt64());
+  CLAIMS_HAS_MEMBER("exp", claims_.expires_at = document["exp"].GetInt64());
+  CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
+  CLAIMS_HAS_MEMBER("num_nodes", claims_.num_nodes = document["num_nodes"].GetInt());
+  CLAIMS_HAS_MEMBER("allow_ldap", claims_.allow_ldap = document["allow_ldap"].GetBool());
+  CLAIMS_HAS_MEMBER("allow_distributed", claims_.allow_distributed = document["allow_distributed"].GetBool());
+  CLAIMS_HAS_MEMBER("allow_ha", claims_.allow_ha = document["allow_ha"].GetBool());
+  CLAIMS_HAS_MEMBER("allow_rendering", claims_.allow_rendering = document["allow_rendering"].GetBool());
+  CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
+}
+
+Claims License::getClaims() {
+  mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+  return claims_;
+}
+
+std::string License::getSignedClaims(const std::string& nonce) {
+#ifndef HAVE_LICENSING
+  updateClaims("");
+#else
+  if (claims_.json.size() < 1) {
+    return "";
+  }
+#endif  // HAVE_LICENSING
+  mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+  GoInt nonce_len = nonce.size();
+  GoString nonce_str = {nonce.c_str(), nonce_len};
+  GoInt json_len = claims_.json.size();
+  GoString json_str = {claims_.json.c_str(), json_len};
+
+  auto signed_token = SignToken(json_str, nonce_str);
+  if (signed_token.r1 != nullptr) {
+    LOG(ERROR) << std::string(signed_token.r1);
+    throw std::runtime_error(signed_token.r1);
+  }
+  return std::string(signed_token.r0);
+}
+
+}  // Licensing

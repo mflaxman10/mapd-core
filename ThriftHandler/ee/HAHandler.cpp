@@ -571,6 +571,15 @@ int32_t HAHandler::get_table_epoch(const TSessionId& session, const int32_t db_i
   return mapd_handler_->get_table_epoch(session, db_id, table_id);
 }
 
+
+void HAHandler::set_license_key(TLicenseInfo& _return, const TSessionId& session, const std::string& key, const std::string& nonce) {
+  mapd_handler_->set_license_key(_return, session, key, nonce);
+}
+
+void HAHandler::get_license_claims(TLicenseInfo& _return, const TSessionId& session, const std::string& nonce) {
+  mapd_handler_->get_license_claims(_return, session, nonce);
+}
+
 void HAHandler::sql_execute_df(TDataFrame& _return,
                                const TSessionId& session,
                                const std::string& query,

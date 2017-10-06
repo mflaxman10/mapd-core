@@ -1,0 +1,63 @@
+#ifndef LICENSING_H
+#define LICENSING_H
+
+#include <string>
+#include <cstdint>
+#include <vector>
+#include <unordered_map>
+#include <boost/filesystem.hpp>
+#include "libjwt.h"
+
+namespace Licensing {
+
+struct Claims {
+  std::string edition;
+  std::string issuer;
+  bool is_trial;
+  int32_t num_gpus;
+  int32_t num_nodes;
+  int64_t not_before;
+  int64_t expires_at;
+  bool allow_ldap;
+  bool allow_distributed;
+  bool allow_ha;
+  bool allow_rendering;
+  std::string json;
+  std::string nonce;
+  std::string user_id;
+
+  Claims()
+      : edition("ce"),
+        issuer("MapD"),
+        is_trial(false),
+        num_gpus(-1),
+        num_nodes(1),
+        not_before(0),
+        expires_at(1000000000000),
+        allow_ldap(false),
+        allow_distributed(false),
+        allow_ha(false),
+        allow_rendering(true),
+        json(""),
+        nonce(""),
+        user_id("") {}
+};
+
+class License {
+ public:
+  License(){};
+  License(const std::string& license_path);
+  Claims claims_;
+  boost::filesystem::path license_path_;
+  void setNewClaims(const std::string& token, const std::string& base_data_path);
+  void updateClaims(const std::string& token);
+  void updateClaimsFromPath(const std::string& license_path);
+  Claims getClaims();
+  std::string getSignedClaims(const std::string& nonce);
+
+ private:
+};
+
+}  // Licensing
+
+#endif  // LICENSING_H

@@ -122,6 +122,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
                          const MapDParameters& mapd_parameters,
                          const std::string& db_convert_dir,
                          const bool legacy_syntax,
+                         const Licensing::License& license_claims,
                          const bool access_priv_check)
     : leaf_aggregator_(db_leaves),
       string_leaves_(string_leaves),
@@ -134,6 +135,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
       allow_loop_joins_(allow_loop_joins),
       mapd_parameters_(mapd_parameters),
       legacy_syntax_(legacy_syntax),
+      license_claims_(license_claims),
       super_user_rights_(false),
       access_priv_check_(access_priv_check) {
   LOG(INFO) << "MapD Server " << MAPD_RELEASE;
@@ -2674,4 +2676,28 @@ int32_t MapDHandler::get_table_epoch(const TSessionId& session, const int32_t db
     return leaf_aggregator_.get_table_epochLeaf(session_info, db_id, table_id);
   }
   return cat.getTableEpoch(db_id, table_id);
+}
+
+void MapDHandler::set_license_key(TLicenseInfo& _return,
+                                  const TSessionId& session,
+                                  const std::string& key,
+                                  const std::string& nonce) {
+  check_read_only("set_license_key");
+  const auto session_info = get_session(session);
+  LOG(INFO) << "set_license_key: " << key;
+  try {
+    license_claims_.setNewClaims(key, base_data_path_);
+    _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+  } catch (const std::exception& e) {
+    THROW_MAPD_EXCEPTION(std::string("License error: ") + e.what());
+  }
+}
+
+void MapDHandler::get_license_claims(TLicenseInfo& _return, const TSessionId& session, const std::string& nonce) {
+  const auto session_info = get_session(session);
+  try {
+    _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+  } catch (const std::exception& e) {
+    THROW_MAPD_EXCEPTION(std::string("License error: ") + e.what());
+  }
 }

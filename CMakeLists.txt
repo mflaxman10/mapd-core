@@ -230,6 +230,12 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   add_subdirectory(ThirdParty/librdkafka)
 endif()
 
+# Go
+find_program(GO_EXECUTABLE NAMES go)
+if(NOT GO_EXECUTABLE)
+  message(FATAL_ERROR "go not found. Install Go(lang).")
+endif()
+
 add_custom_command(
     DEPENDS ${CMAKE_SOURCE_DIR}/mapd.thrift
     OUTPUT
@@ -338,6 +344,9 @@ if(ENABLE_LICENSING_AWS)
   include_directories(ThirdParty/cpr/cpr/include)
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-aws")
 endif()
+if("${MAPD_EDITION_LOWER}" STREQUAL "ce")
+  add_definitions("-DHAVE_LICENSING")
+endif()
 
 add_subdirectory(Distributed)
 
@@ -366,7 +375,7 @@ endif()
 add_subdirectory(Calcite)
 
 set(MAPD_LIBRARIES Shared Catalog SqliteConnector Parser Analyzer Planner
-  QueryEngine DataMgr Fragmenter Chunk)
+  QueryEngine DataMgr Fragmenter Chunk Licensing)
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   list(APPEND MAPD_LIBRARIES Distributed)
@@ -506,10 +515,6 @@ if(MAPD_IMMERSE_DOWNLOAD)
 endif()
 
 ## Go web server
-find_program(GO_EXECUTABLE NAMES go)
-if(NOT GO_EXECUTABLE)
-  message(FATAL_ERROR "go not found. Install Go(lang).")
-endif()
 file(GLOB_RECURSE GOLANG_SOURCES RELATIVE ${CMAKE_SOURCE_DIR} ThirdParty/go/src/mapd/vendor/**/*.go)
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/bin/mapd_web_server

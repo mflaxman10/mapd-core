@@ -33,6 +33,7 @@ var (
 	certFile    = flag.String("cert", "cert.pem", "certificate")
 	keyFile     = flag.String("cert-key", "key.pem", "key")
 	usersFile   = flag.String("users", "users.csv", "csv with user,pass")
+	flagTrial   = flag.Bool("trial", true, "only generate trial keys")
 
 	// Modes - exactly one of these is required
 	flagSign = flag.String("sign", "", "path to claims object to sign, '-' to read from stdin, or '+' to use only -claim args")
@@ -42,8 +43,8 @@ var (
 
 type MapDClaims struct {
 	Edition          string `json:"edition"`
+	Issuer           string `json:"iss"`
 	IsTrial          bool   `json:"is_trial"`
-	IsAWS            bool   `json:"is_aws"`
 	NumGPUs          int32  `json:"num_gpus"`
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
@@ -56,6 +57,7 @@ type MapDClaims struct {
 	AllowHA          bool   `json:"allow_ha"`
 	AllowRendering   bool   `json:"allow_rendering"`
 	ImmerseEdition   string `json:"immerse_edition"`
+	UserID           string `json:"uid"`
 	jwt.StandardClaims
 }
 
@@ -105,17 +107,19 @@ func main() {
 
 	users = make(map[string]string)
 
-	j, err := os.Open(*usersFile)
-	if err != nil {
-		log.Fatalln("Users file inaccessible", *usersFile, err.Error())
-	}
-	scanner := bufio.NewScanner(j)
-	for scanner.Scan() {
-		ss := strings.SplitN(scanner.Text(), ",", 2)
-		users[ss[0]] = ss[1]
-	}
-	if err := scanner.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "reading standard input:", err)
+	if *flagServe {
+		j, err := os.Open(*usersFile)
+		if err != nil {
+			log.Fatalln("Users file inaccessible", *usersFile, err.Error())
+		}
+		scanner := bufio.NewScanner(j)
+		for scanner.Scan() {
+			ss := strings.SplitN(scanner.Text(), ",", 2)
+			users[ss[0]] = ss[1]
+		}
+		if err := scanner.Err(); err != nil {
+			fmt.Fprintln(os.Stderr, "Error parsing users file:", err)
+		}
 	}
 
 	// Do the thing.  If something goes wrong, print error to stderr
@@ -204,8 +208,8 @@ func signToken(tokIn string) (string, error) {
 
 	claims := MapDClaims{
 		Edition:          "enterprise",
+		Issuer:           "MapD",
 		IsTrial:          true,
-		IsAWS:            false,
 		NumGPUs:          -1,
 		ImmerseEdition:   "advanced",
 		NumNodes:         1,
@@ -213,6 +217,7 @@ func signToken(tokIn string) (string, error) {
 		AllowDistributed: false,
 		AllowHA:          false,
 		AllowRendering:   true,
+		UserID:           "",
 	}
 
 	// parse the JSON of the claims
@@ -231,6 +236,17 @@ func signToken(tokIn string) (string, error) {
 	alg := jwt.GetSigningMethod(flagAlg)
 	if alg == nil {
 		return "", fmt.Errorf("Couldn't find signing method: %v", flagAlg)
+	}
+
+	if *flagTrial {
+		nbf := time.Now().Unix()
+		claims.NotBefore = nbf
+		claims.ExpiresAt = nbf + 31*24*60*60 // valid for 31 days
+		claims.IsTrial = true
+		claims.AllowLDAP = false
+		claims.AllowDistributed = false
+		claims.AllowHA = false
+		claims.NumNodes = 1
 	}
 
 	// create a new token

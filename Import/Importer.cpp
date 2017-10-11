@@ -299,9 +299,9 @@ void parseStringArray(const std::string& s, const CopyParams& copy_params, std::
   }
   if (s.size() - 1 > last) {  // if not empty string - disallow empty strings for now
     if (s.substr(last, s.size() - 1 - last).length() > StringDictionary::MAX_STRLEN)
-      throw std::runtime_error(
-          "Array String too long : " + std::to_string(s.substr(last, s.size() - 1 - last).length()) + " max is " +
-          std::to_string(StringDictionary::MAX_STRLEN));
+      throw std::runtime_error("Array String too long : " +
+                               std::to_string(s.substr(last, s.size() - 1 - last).length()) + " max is " +
+                               std::to_string(StringDictionary::MAX_STRLEN));
 
     string_vec.push_back(s.substr(last, s.size() - 1 - last));
   }
@@ -1847,6 +1847,7 @@ ImportStatus Importer::importDelimited() {
     begin_pos = i + 1;
   }
   ChunkKey chunkKey = {loader->get_catalog().get_currentDB().dbId, loader->get_table_desc()->tableId};
+  
   while (size > 0) {
     // for each process through a buffer take a table lock
     mapd_unique_lock<mapd_shared_mutex> tableLevelWriteLock(*loader->get_catalog().get_dataMgr().getMutexForChunkPrefix(
@@ -1890,6 +1891,11 @@ ImportStatus Importer::importDelimited() {
     if (import_status.rows_rejected > copy_params.max_reject) {
       load_truncated = true;
       LOG(ERROR) << "Maximum rows rejected exceeded. Halting load";
+      break;
+    }
+    if (load_failed) {
+      load_truncated = true;
+      LOG(ERROR) << "A call to the Loader::load failed, Please review the logs for more details";
       break;
     }
     // checkpoint before going again

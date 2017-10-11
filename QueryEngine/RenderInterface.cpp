@@ -479,7 +479,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto rowid_idx = get_rowid_idx(resultTargets);
     CHECK(rowid_idx >= 0);
 
-    std::vector<unsigned int> target_column_indices(render_query_data->targets.size());
+    std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
     auto data_query_result = getRenderDataTemplate(resultTargets,
                                                    render_query_data->targets,
@@ -693,7 +693,7 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   const auto& resultTargets = results.getTargetsMeta();
   const auto rowid_idx = get_rowid_idx(resultTargets);
 
-  std::vector<unsigned int> target_column_indices(render_query_data->targets.size());
+  std::vector<unsigned int> target_column_indices(resultTargets.size());
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
   auto data_query_result = getRenderDataTemplate(resultTargets,
                                                  render_query_data->targets,
@@ -869,8 +869,7 @@ Executor::RenderDataQueryResult Executor::getRenderDataTemplate(
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
 
   for (auto i : target_column_indices) {
-    const auto& te = targets[i];
-    const auto alias = te->get_resname();
+    const auto alias = targets_meta[i].get_resname();
     attr_names.push_back(alias);
 
     if (rowid_info.use_idx && static_cast<int>(i) == rowid_info.idx && !is_projection_query) {

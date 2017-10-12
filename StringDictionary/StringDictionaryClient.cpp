@@ -1,16 +1,16 @@
 #include "StringDictionaryClient.h"
 
-#include <boost/make_shared.hpp>
 #include <glog/logging.h>
-#include <thrift/transport/TSocket.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
+#include <thrift/transport/TSocket.h>
+#include <boost/make_shared.hpp>
 
+using apache::thrift::TException;
 using apache::thrift::protocol::TBinaryProtocol;
+using apache::thrift::transport::TBufferedTransport;
 using apache::thrift::transport::TSocket;
 using apache::thrift::transport::TTransport;
-using apache::thrift::transport::TBufferedTransport;
-using apache::thrift::TException;
 using apache::thrift::transport::TTransportException;
 
 StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
@@ -102,6 +102,22 @@ std::vector<int32_t> StringDictionaryClient::get_like(const std::string& pattern
     setupClient();
   }
   client_->get_like(_return, pattern, icase, is_simple, escape_str, generation, dict_id_);
+  return _return;
+}
+
+std::vector<int32_t> StringDictionaryClient::get_compare(const std::string& pattern,
+                                                         const std::string& comp_operator,
+                                                         const int64_t generation) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
+  std::vector<int32_t> _return;
+  try {
+    client_->get_compare(_return, pattern, comp_operator, generation, dict_id_);
+    return _return;
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  client_->get_compare(_return, pattern, comp_operator, generation, dict_id_);
   return _return;
 }
 

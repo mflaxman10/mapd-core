@@ -17,9 +17,9 @@
 #ifndef STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 #define STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 
-#include "gen-cpp/RemoteStringDictionary.h"
-#include "LruCache.hpp"
 #include "LeafHostInfo.h"
+#include "LruCache.hpp"
+#include "gen-cpp/RemoteStringDictionary.h"
 
 #include <memory>
 #include <mutex>
@@ -43,6 +43,10 @@ class StringDictionaryClient {
                                 const bool is_simple,
                                 const char escape,
                                 const int64_t generation);
+
+  std::vector<int32_t> get_compare(const std::string& pattern,
+                                   const std::string& comp_operator,
+                                   const int64_t generation);
 
   std::vector<int32_t> get_regexp_like(const std::string& pattern, const char escape, const int64_t generation);
 

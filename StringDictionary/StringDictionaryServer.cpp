@@ -1,6 +1,11 @@
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
+#include <glog/logging.h>
+#include <thrift/protocol/TBinaryProtocol.h>
+#include <thrift/server/TThreadedServer.h>
+#include <thrift/transport/TBufferTransports.h>
+#include <thrift/transport/TServerSocket.h>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/program_options.hpp>
@@ -8,11 +13,6 @@
 #include <boost/regex.hpp>
 #include <boost/smart_ptr/make_shared_object.hpp>
 #include <boost/smart_ptr/make_unique.hpp>
-#include <glog/logging.h>
-#include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/server/TThreadedServer.h>
-#include <thrift/transport/TBufferTransports.h>
-#include <thrift/transport/TServerSocket.h>
 
 #include <fstream>
 #include <iostream>
@@ -74,6 +74,15 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                 const int32_t dict_id) override {
     CHECK_EQ(size_t(1), escape.size());
     _return = getStringDictionary(dict_id)->getLike(pattern, icase, is_simple, escape.front(), generation);
+  }
+
+  void get_compare(std::vector<int32_t>& _return,
+                   const std::string& pattern,
+                   const std::string& comp_operator,
+                   const int64_t generation,
+                   const int32_t dict_id) override {
+    CHECK_LE(size_t(2), comp_operator.size());
+    _return = getStringDictionary(dict_id)->getCompare(pattern, comp_operator, generation);
   }
 
   void get_regexp_like(std::vector<int32_t>& _return,

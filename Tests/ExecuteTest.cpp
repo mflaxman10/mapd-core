@@ -57,27 +57,21 @@ std::string build_create_table_statement(const std::string& columns_definition,
                                          const size_t fragment_size) {
   const std::string shard_key_def{shard_info.shard_col.empty() ? "" : ", SHARD KEY (" + shard_info.shard_col + ")"};
 
-  std::stringstream ss;
+  std::vector<std::string> shared_dict_def;
   if (shared_dict_info.size() > 0) {
-    ss << ",";
     for (size_t idx = 0; idx < shared_dict_info.size(); ++idx) {
-      ss << " SHARED DICTIONARY (" << shared_dict_info[idx].col << ") REFERENCES "
-         << shared_dict_info[idx].ref_table + "(" << shared_dict_info[idx].ref_col << ")";
-      if (idx + 1 != shared_dict_info.size()) {
-        ss << ",";
-      }
+      shared_dict_def.push_back(", SHARED DICTIONARY (" + shared_dict_info[idx].col + ") REFERENCES " +
+                                shared_dict_info[idx].ref_table + "(" + shared_dict_info[idx].ref_col + ")");
     }
   }
-  const std::string shared_dict_def = ss.str();
-
   const std::string fragment_size_def{shard_info.shard_col.empty() ? "fragment_size=" + std::to_string(fragment_size)
                                                                    : ""};
 
   const std::string shard_count_def{shard_info.shard_col.empty() ? "" : "shard_count=" +
                                                                             std::to_string(shard_info.shard_count)};
 
-  return "CREATE TABLE " + table_name + "(" + columns_definition + shard_key_def + shared_dict_def + ") WITH (" +
-         fragment_size_def + shard_count_def + ");";
+  return "CREATE TABLE " + table_name + "(" + columns_definition + shard_key_def +
+         boost::algorithm::join(shared_dict_def, "") + ") WITH (" + fragment_size_def + shard_count_def + ");";
 }
 
 std::shared_ptr<ResultSet> run_multiple_agg(const string& query_str,

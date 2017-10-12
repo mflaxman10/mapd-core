@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef STRING_DICTIONARY_VALIDATOR_H
-#define STRING_DICTIONARY_VALIDATOR_H
+#ifndef SHARED_DICTIONARY_VALIDATOR_H
+#define SHARED_DICTIONARY_VALIDATOR_H
 
 #include <vector>
 
@@ -36,4 +36,4 @@ void validate_shared_dictionary_order(const Parser::CreateTableStmt* stmt,
                                       const Parser::SharedDictionaryDef* shared_dict_def,
                                       const std::vector<Parser::SharedDictionaryDef>& shared_dict_defs,
                                       const std::list<ColumnDescriptor>& columns);
-#endif  // STRING_DICTIONARY_VALIDATOR_H
+#endif  // SHARED_DICTIONARY_VALIDATOR_H

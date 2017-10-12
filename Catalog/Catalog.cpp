@@ -30,7 +30,7 @@
 #include <random>
 #include <boost/filesystem.hpp>
 #include <boost/uuid/sha1.hpp>
-#include "../StringDictionary/StringDictionaryValidator.h"
+#include "SharedDictionaryValidator.h"
 #include "../Fragmenter/Fragmenter.h"
 #include "../Fragmenter/InsertOrderFragmenter.h"
 #include "../Parser/ParserNode.h"

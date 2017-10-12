@@ -32,6 +32,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 #include "../Catalog/Catalog.h"
+#include "../Catalog/SharedDictionaryValidator.h"
 #include "ParserNode.h"
 #include "ReservedKeywords.h"
 #include "../Planner/Planner.h"
@@ -40,7 +41,6 @@
 #include "../Import/Importer.h"
 #include "../Shared/measure.h"
 #include "../Shared/mapd_glob.h"
-#include "../StringDictionary/StringDictionaryValidator.h"
 #include "parser.h"
 
 #include "../QueryEngine/ExtensionFunctionsWhitelist.h"

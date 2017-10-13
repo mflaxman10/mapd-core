@@ -32,6 +32,24 @@ void DistributedLoader::checkpoint() {
   }
 }
 
+// only called from bulk loader to rollback entire load
+void DistributedLoader::setTableEpoch(int32_t start_epoch) {
+  LOG(INFO) << "Executing settableEpoch for distributed loader";
+
+  aggregator_->set_table_epochLeaf(parent_session_info_,
+                                   parent_session_info_.get_catalog().get_currentDB().dbId,
+                                   get_table_desc()->tableId,
+                                   start_epoch);
+}
+
+// only called from bulk loader to rollback entire load
+int32_t DistributedLoader::getTableEpoch() {
+  LOG(INFO) << "Executing gettableEpoch for distributed loader";
+
+  return aggregator_->get_table_epochLeaf(
+      parent_session_info_, parent_session_info_.get_catalog().get_currentDB().dbId, get_table_desc()->tableId);
+}
+
 bool DistributedLoader::load(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                              size_t row_count) {
   return loadDistImpl(import_buffers, row_count);

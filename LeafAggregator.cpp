@@ -105,6 +105,21 @@ void PersistentLeafClient::checkpoint(const TSessionId session, const int32_t db
   client_->checkpoint(session, db_id, table_id);
 }
 
+int32_t PersistentLeafClient::get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  setupClientIfNull();
+  return client_->get_table_epoch(session, db_id, table_id);
+}
+
+void PersistentLeafClient::set_table_epoch(const TSessionId session,
+                                           const int32_t db_id,
+                                           const int32_t table_id,
+                                           const int32_t new_epoch) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  setupClientIfNull();
+  client_->set_table_epoch(session, db_id, table_id, new_epoch);
+}
+
 void PersistentLeafClient::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                                   const TSessionId session,
                                                   const int64_t widget_id,
@@ -888,6 +903,62 @@ void LeafAggregator::checkpointLeaf(const Catalog_Namespace::SessionInfo& parent
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.get();
+  }
+}
+
+int32_t LeafAggregator::get_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                                            const int32_t db_id,
+                                            const int32_t table_id) {
+  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
+  auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  std::vector<std::future<int32_t>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(std::async(std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
+      const auto& leaf = leaves_[leaf_idx];
+      return leaf->get_table_epoch(leaf_session_ids[leaf_idx], db_id, table_id);
+    }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+  int32_t epoch = 0;
+  bool first = true;
+  for (auto& leaf_future : leaf_futures) {
+    auto leaf_epoch = leaf_future.get();
+    if (first) {
+      epoch = leaf_epoch;
+      first = false;
+    } else {
+      if (leaf_epoch != epoch) {
+        // oh dear the leaves do not agree on the epoch for this table
+        LOG(ERROR) << "Epochs on leaves do not all agree on table id " << table_id << " db id  " << db_id << " epoch "
+                   << epoch << " leaf_epoch " << leaf_epoch;
+        return -1;
+      }
+    }
+    epoch = leaf_epoch;
+  }
+  return epoch;
+}
+
+void LeafAggregator::set_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                                         const int32_t db_id,
+                                         const int32_t table_id,
+                                         const int32_t new_epoch) {
+  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
+  auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  std::vector<std::future<void>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [db_id, table_id, new_epoch, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          leaf->set_table_epoch(leaf_session_ids[leaf_idx], db_id, table_id, new_epoch);
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
   }
 }
 

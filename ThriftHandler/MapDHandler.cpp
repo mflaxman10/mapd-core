@@ -1429,11 +1429,13 @@ void MapDHandler::get_version(std::string& version) {
   version = MAPD_RELEASE;
 }
 
+// TODO This need to be corrected for distributed they are only hitting aggr
 void MapDHandler::clear_gpu_memory(const TSessionId& session) {
   const auto session_info = get_session(session);
   sys_cat_->get_dataMgr().clearMemory(MemoryLevel::GPU_LEVEL);
 }
 
+// TODO This need to be corrected for distributed they are only hitting aggr
 void MapDHandler::clear_cpu_memory(const TSessionId& session) {
   const auto session_info = get_session(session);
   sys_cat_->get_dataMgr().clearMemory(MemoryLevel::CPU_LEVEL);
@@ -3755,11 +3757,19 @@ void MapDHandler::set_table_epoch(const TSessionId& session, const int db_id, co
     throw std::runtime_error("Only superuser can set_table_epoch");
   }
   auto& cat = session_info.get_catalog();
+
+  if (leaf_aggregator_.leafCount() > 0) {
+    return leaf_aggregator_.set_table_epochLeaf(session_info, db_id, table_id, new_epoch);
+  }
   cat.setTableEpoch(db_id, table_id, new_epoch);
 }
 
 int32_t MapDHandler::get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
   const auto session_info = get_session(session);
   auto& cat = session_info.get_catalog();
+
+  if (leaf_aggregator_.leafCount() > 0) {
+    return leaf_aggregator_.get_table_epochLeaf(session_info, db_id, table_id);
+  }
   return cat.getTableEpoch(db_id, table_id);
 }

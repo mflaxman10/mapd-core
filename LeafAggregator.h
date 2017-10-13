@@ -64,6 +64,8 @@ class PersistentLeafClient {
                                  const TQueryId query_id);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
   void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
+  int32_t get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id);
+  void set_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id, const int32_t new_epoch);
 
   void render_vega_raw_pixels(TRawPixelDataResult& _return,
                               const TSessionId session,
@@ -147,6 +149,15 @@ class LeafAggregator {
   void checkpointLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                       const int32_t db_id,
                       const int32_t table_id);
+
+  int32_t get_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                              const int32_t db_id,
+                              const int32_t table_id);
+
+  void set_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                           const int32_t db_id,
+                           const int32_t table_id,
+                           const int32_t new_epoch);
 
   void connect(const Catalog_Namespace::SessionInfo& parent_session_info,
                const std::string& user,

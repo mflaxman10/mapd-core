@@ -29,7 +29,8 @@ unsigned g_recv_timeout{300000};
 unsigned g_send_timeout{300000};
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept
-    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
+    : leaf_host_(leaf_host),
+      with_timeout_(with_timeout) {
   try {
     setupClient();
   } catch (const TTransportException&) {
@@ -136,7 +137,7 @@ void PersistentLeafClient::sql_execute(TQueryResult& _return,
                                        const std::string& nonce) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
-  client_->sql_execute(_return, session, query_str, column_format, nonce, -1);
+  client_->sql_execute(_return, session, query_str, column_format, nonce, -1, -1);
 }
 
 void PersistentLeafClient::set_execution_mode(const TSessionId session, const TExecuteMode::type mode) {

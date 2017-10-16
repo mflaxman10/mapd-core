@@ -576,7 +576,7 @@ void KafkaMgr::sql_execute(const rapidjson::Document& document) {
   try {
     mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TQueryResult tret;
-    mapd_handler_->sql_execute(tret, session, document[K_QUERY].GetString(), true, "", -1);
+    mapd_handler_->sql_execute(tret, session, document[K_QUERY].GetString(), true, "", -1, -1);
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {

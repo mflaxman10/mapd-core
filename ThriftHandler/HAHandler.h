@@ -70,7 +70,8 @@ class HAHandler : public MapDIf {
                    const std::string& query,
                    const bool column_format,
                    const std::string& nonce,
-                   const int32_t first_n);
+                   const int32_t first_n,
+                   const int32_t at_most_n);
   // TODO(miyu): merge the following two data frame APIs.
   void sql_execute_df(TDataFrame& _return,
                       const TSessionId& session,

@@ -105,12 +105,13 @@ void HAHandler::sql_execute(TQueryResult& _return,
                             const std::string& query,
                             const bool column_format,
                             const std::string& nonce,
-                            const int32_t first_n) {
+                            const int32_t first_n,
+                            const int32_t at_most_n) {
   // check if we are running an update operation that needs to be
   // replicated
   ParserWrapper pw{query};
   if ((!pw.is_ddl && !pw.is_update_dml) || pw.is_copy_to) {
-    return mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n);
+    return mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n, at_most_n);
   }
 
   if (pw.is_copy) {
@@ -136,7 +137,7 @@ void HAHandler::sql_execute(TQueryResult& _return,
   std::string t = serializeJson(d);
 
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n);
+    mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n, at_most_n);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";

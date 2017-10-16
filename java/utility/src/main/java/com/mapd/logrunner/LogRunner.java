@@ -184,7 +184,7 @@ public class LogRunner {
     logger.info(
             " -- before query -- ");
 
-    TQueryResult sql_execute = client.sql_execute(session, "Select uniquecarrier,flightnum  from flights LIMIT 3;", true, null, -1);
+    TQueryResult sql_execute = client.sql_execute(session, "Select uniquecarrier,flightnum  from flights LIMIT 3;", true, null, -1, -1);
     //client.send_sql_execute(session, "Select BRAND  from ACV ;", true);
     //logger.info(" -- before query recv -- ");
     //TQueryResult sql_execute = client.recv_sql_execute();
@@ -274,7 +274,7 @@ public class LogRunner {
           String sl[] = det.split(":query_str:");
           logger.info("run query " + sl[1]);
           try {
-            client.sql_execute(session, sl[1], true, null, -1);
+            client.sql_execute(session, sl[1], true, null, -1, -1);
           } catch (TMapDException ex1) {
             logger.error("Failed to execute " + sl[1] + " exception " + ex1.toString());
           } catch (TException ex) {

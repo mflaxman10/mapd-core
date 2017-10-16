@@ -556,19 +556,32 @@ void MapDHandler::sql_execute(TQueryResult& _return,
                               const std::string& query_str,
                               const bool column_format,
                               const std::string& nonce,
-                              const int32_t first_n) {
+                              const int32_t first_n,
+                              const int32_t at_most_n) {
+  if (first_n >= 0 && at_most_n >= 0) {
+    TMapDException ex;
+    ex.error_msg = std::string("At most one of first_n and at_most_n can be set");
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
   const auto session_info = MapDHandler::get_session(session);
   LOG(INFO) << "sql_execute :" << session << ":query_str:" << query_str;
   if (leaf_aggregator_.leafCount() > 0) {
     _return.total_time_ms = measure<>::execution([&]() {
-      cluster_execute(_return, session_info, query_str, column_format, nonce, first_n);
+      cluster_execute(_return, session_info, query_str, column_format, nonce, first_n, at_most_n);
       _return.nonce = nonce;
     });
     LOG(INFO) << "sql_execute-COMPLETED Distributed Execute Time: " << _return.total_time_ms << " (ms)";
   } else {
     _return.total_time_ms = measure<>::execution([&]() {
-      MapDHandler::sql_execute_impl(
-          _return, session_info, query_str, column_format, nonce, session_info.get_executor_device_type(), first_n);
+      MapDHandler::sql_execute_impl(_return,
+                                    session_info,
+                                    query_str,
+                                    column_format,
+                                    nonce,
+                                    session_info.get_executor_device_type(),
+                                    first_n,
+                                    at_most_n);
     });
     LOG(INFO) << "sql_execute-COMPLETED Total: " << _return.total_time_ms
               << " (ms), Execution: " << _return.execution_time_ms << " (ms)";
@@ -694,7 +707,8 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
                                   const std::string& query_str,
                                   const bool column_format,
                                   const std::string& nonce,
-                                  const int32_t first_n) {
+                                  const int32_t first_n,
+                                  const int32_t at_most_n) {
   try {
     ParserWrapper pw{query_str};
     if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
@@ -718,7 +732,7 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
       const auto result = leaf_aggregator_.execute(executor.get(), session_info, query_ra, eo);
       _return.total_time_ms = timer_stop(clock_begin);
       _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
-      convert_rows(_return, result.targets_meta, *(result.rs), column_format, first_n);
+      convert_rows(_return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
     } else if (pw.is_update_dml) {
       std::unique_ptr<Planner::RootPlan> plan_ptr(
           parse_to_plan_legacy(apply_copy_to_shim(query_str), session_info, "validate"));
@@ -742,12 +756,18 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
       }
     } else {
       if (pw.is_copy) {
-        MapDHandler::sql_execute_impl(
-            _return, session_info, query_str, column_format, nonce, session_info.get_executor_device_type(), first_n);
+        MapDHandler::sql_execute_impl(_return,
+                                      session_info,
+                                      query_str,
+                                      column_format,
+                                      nonce,
+                                      session_info.get_executor_device_type(),
+                                      first_n,
+                                      at_most_n);
         return;
       }
       std::future<TQueryResult> aggregator_future{
-          std::async(std::launch::async, [column_format, first_n, &nonce, &query_str, &session_info, this] {
+          std::async(std::launch::async, [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
             TQueryResult result;
             MapDHandler::sql_execute_impl(result,
                                           session_info,
@@ -755,7 +775,8 @@ void MapDHandler::cluster_execute(TQueryResult& _return,
                                           column_format,
                                           nonce,
                                           session_info.get_executor_device_type(),
-                                          first_n);
+                                          first_n,
+                                          at_most_n);
             return result;
           })};
       auto all_results = leaf_aggregator_.forwardQueryToLeaves(session_info, query_str);
@@ -790,7 +811,7 @@ void MapDHandler::validate_rel_alg(TTableDescriptor& _return,
   try {
     const auto query_ra = parse_to_ra(query_str, session_info);
     TQueryResult result;
-    MapDHandler::execute_rel_alg(result, query_ra, true, session_info, ExecutorDeviceType::CPU, -1, false, true);
+    MapDHandler::execute_rel_alg(result, query_ra, true, session_info, ExecutorDeviceType::CPU, -1, -1, false, true);
     const auto& row_desc = fixup_row_descriptor(result.row_set.row_desc, session_info.get_catalog());
     for (const auto& col_desc : row_desc) {
       const auto it_ok = _return.insert(std::make_pair(col_desc.col_name, col_desc));
@@ -1121,7 +1142,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
                 tmpResult = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
               } else {
                 sql_execute_impl(
-                    tmpResult, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+                    tmpResult, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1, -1);
               }
 
               CHECK(tmpResult.row_set.row_desc.size() == unusedProjIdx.size() &&
@@ -1182,7 +1203,7 @@ void MapDHandler::get_result_row_for_pixel_impl(TPixelTableRowResult& _return,
               << ", number of leaves: " << leaf_aggregator_.leafCount() << ", sql: " << query_str;
           ret = leaf_aggregator_.forwardQueryToLeaf(*session_info_ptr, query_str, node_idx);
         } else {
-          sql_execute_impl(ret, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1);
+          sql_execute_impl(ret, *session_info_ptr, query_str, column_format, nonce, ExecutorDeviceType::CPU, -1, -1);
         }
       }
       _return.row_set = ret.row_set;
@@ -1262,7 +1283,7 @@ void MapDHandler::get_table_details_impl(TTableDetails& _return,
     try {
       const auto query_ra = parse_to_ra(td->viewSQL, session_info);
       TQueryResult result;
-      execute_rel_alg(result, query_ra, true, session_info, ExecutorDeviceType::CPU, -1, false, true);
+      execute_rel_alg(result, query_ra, true, session_info, ExecutorDeviceType::CPU, -1, -1, false, true);
       _return.row_desc = fixup_row_descriptor(result.row_set.row_desc, cat);
     } catch (std::exception& e) {
       TMapDException ex;
@@ -2322,7 +2343,7 @@ void MapDHandler::create_table(const TSessionId& session,
   stmt.append(" (" + boost::algorithm::join(col_stmts, ", ") + ");");
 
   TQueryResult ret;
-  sql_execute(ret, session, stmt, true, "", -1);
+  sql_execute(ret, session, stmt, true, "", -1, -1);
 }
 
 void MapDHandler::import_table(const TSessionId& session,
@@ -2583,6 +2604,7 @@ void MapDHandler::execute_rel_alg(TQueryResult& _return,
                                   const Catalog_Namespace::SessionInfo& session_info,
                                   const ExecutorDeviceType executor_device_type,
                                   const int32_t first_n,
+                                  const int32_t at_most_n,
                                   const bool just_explain,
                                   const bool just_validate) const {
   const auto& cat = session_info.get_catalog();
@@ -2610,7 +2632,7 @@ void MapDHandler::execute_rel_alg(TQueryResult& _return,
   if (just_explain) {
     convert_explain(_return, *result.getRows(), column_format);
   } else {
-    convert_rows(_return, result.getTargetsMeta(), *result.getRows(), column_format, first_n);
+    convert_rows(_return, result.getTargetsMeta(), *result.getRows(), column_format, first_n, at_most_n);
   }
 }
 
@@ -2678,7 +2700,7 @@ void MapDHandler::execute_root_plan(TQueryResult& _return,
   const auto plan = root_plan->get_plan();
   CHECK(plan);
   const auto& targets = plan->get_targetlist();
-  convert_rows(_return, getTargetMetaInfo(targets), *results, column_format, -1);
+  convert_rows(_return, getTargetMetaInfo(targets), *results, column_format, -1, -1);
 }
 
 #ifdef HAVE_RENDERING
@@ -2995,7 +3017,8 @@ void MapDHandler::convert_rows(TQueryResult& _return,
                                const std::vector<TargetMetaInfo>& targets,
                                const R& results,
                                const bool column_format,
-                               const int32_t first_n) const {
+                               const int32_t first_n,
+                               const int32_t at_most_n) const {
   _return.row_set.row_desc = convert_target_metainfo(targets);
   int32_t fetched{0};
   if (column_format) {
@@ -3007,6 +3030,12 @@ void MapDHandler::convert_rows(TQueryResult& _return,
         break;
       }
       ++fetched;
+      if (at_most_n >= 0 && fetched > at_most_n) {
+        TMapDException ex;
+        ex.error_msg = "The result contains more rows than the specified cap of " + std::to_string(at_most_n);
+        LOG(ERROR) << ex.error_msg;
+        throw ex;
+      }
       for (size_t i = 0; i < results.colCount(); ++i) {
         const auto agg_result = crt_row[i];
         value_to_thrift_column(agg_result, targets[i].get_type_info(), tcolumns[i]);
@@ -3023,6 +3052,12 @@ void MapDHandler::convert_rows(TQueryResult& _return,
         break;
       }
       ++fetched;
+      if (at_most_n >= 0 && fetched > at_most_n) {
+        TMapDException ex;
+        ex.error_msg = "The result contains more rows than the specified cap of " + std::to_string(at_most_n);
+        LOG(ERROR) << ex.error_msg;
+        throw ex;
+      }
       TRow trow;
       trow.cols.reserve(results.colCount());
       for (size_t i = 0; i < results.colCount(); ++i) {
@@ -3112,7 +3147,8 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
                                    const bool column_format,
                                    const std::string& nonce,
                                    const ExecutorDeviceType executor_device_type,
-                                   const int32_t first_n) {
+                                   const int32_t first_n,
+                                   const int32_t at_most_n) {
   if (g_cluster && !leaf_aggregator_.leafCount()) {
     // check if there is a distributed query running already
     // this will remove it if it is once lock is available
@@ -3137,8 +3173,15 @@ void MapDHandler::sql_execute_impl(TQueryResult& _return,
         convert_explain(_return, ResultSet(query_ra), true);
         return;
       }
-      execute_rel_alg(
-          _return, query_ra, column_format, session_info, executor_device_type, first_n, pw.is_select_explain, false);
+      execute_rel_alg(_return,
+                      query_ra,
+                      column_format,
+                      session_info,
+                      executor_device_type,
+                      first_n,
+                      at_most_n,
+                      pw.is_select_explain,
+                      false);
       return;
     }
     LOG(INFO) << "passing query to legacy processor";

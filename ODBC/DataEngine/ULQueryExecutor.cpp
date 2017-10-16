@@ -165,7 +165,7 @@ ULQueryExecutor::ULQueryExecutor(
 
 	try
 	{
-		client->sql_execute(result, sessionId, query, false, nonce, maxRows);
+		client->sql_execute(result, sessionId, query, false, nonce, maxRows, -1);
 	}
 	catch (TMapDException& e)
 	{

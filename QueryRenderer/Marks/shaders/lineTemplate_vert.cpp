@@ -286,6 +286,15 @@ struct Viewport
 };
 uniform Viewport viewport;
 
+// Projection functions use the viewport data, so they need to be declared after the viewport uniform
+outTx projectx(in outTx x) {
+  return x;
+}
+
+outTy projecty(in outTy y) {
+  return y;
+}
+
 vec2 NDCtoScreen(in float x, in float y) {
     return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x, (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
 }
@@ -301,8 +310,8 @@ out int gLineJoin;
 out float gMiterLimit;
 
 void main() {
-    gl_Position = vec4(NDCtoScreen(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-                  float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
+    gl_Position = vec4(NDCtoScreen(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+                  float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
                   max(-1.0, min(2.0 * float(gl_DrawIDARB / float(totalNumItems)) - 1.0, 1.0)), 1.0);
 
 #if useSSBO == 1 && usePerVertId == 0 && useUid == 0

@@ -95,6 +95,24 @@ double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
     return double(val) / double(scale);
 }
 
+// viewport data
+struct Viewport
+{
+    int x;
+    int y;
+    int width;
+    int height;
+};
+uniform Viewport viewport;
+
+outTx projectx(in outTx x) {
+  return x;
+}
+
+outTy projecty(in outTy y) {
+  return y;
+}
+
 outTx getx(in inTx x) {
 #if inTxEnum == outTxEnum
   return x;
@@ -259,8 +277,8 @@ flat out float fFillOpacity;
 #endif
 
 void main() {
-  gl_Position = vec4(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-    float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
+  gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+    float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
     max(-1.0, min(2.0 * float(gl_DrawIDARB) / float(totalNumPolys) - 1.0, 1.0)), 1.0);
 
   #if usePerVertColor == 1 || useUfillColor == 1

@@ -66,6 +66,7 @@ class BaseRenderProperty {
   std::string getName() const { return _name; }
 
   std::string getGLSLFunc() const { return "get" + _name; }
+  std::string getGLSLProjectFunc() const { return "project" + _name; }
 
   std::string getInGLSLName() const { return "inT" + _name; }
   std::string getInGLSLType() const;

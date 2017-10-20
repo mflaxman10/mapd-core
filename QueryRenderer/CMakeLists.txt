@@ -71,6 +71,7 @@ endif()
 
 list(APPEND QUERY_RENDERER_SOURCES Scales/Scale.cpp Scales/ScaleDomainRangeData.cpp Scales/ScaleRef.cpp Scales/Types.cpp Scales/Utils.cpp Scales/shaders/accumulatorScalePct_1stPass_vert.cpp)
 
+list(APPEND QUERY_RENDERER_SOURCES Projections/Projection.cpp Projections/ProjectionShader.cpp Projections/Utils.cpp)
 list(APPEND QUERY_RENDERER_SOURCES Utils/AnyDataType.cpp Utils/RapidJSONUtils.cpp Utils/StringUtils.cpp Utils/TimeUtils.cpp Utils/NumericUtils.cpp Utils/ShaderUtils.cpp)
 
 find_package(BLOSC)

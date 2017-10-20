@@ -1,6 +1,7 @@
 #include "BaseMark.h"
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include "../Scales/Utils.h"
+#include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
 #include <regex>
 
@@ -171,7 +172,9 @@ BaseMark::BaseMark(GeomType geomType,
   _initFromJSONObj(obj, objPath, mustUseDataRef);
 }
 
-BaseMark::~BaseMark() {}
+BaseMark::~BaseMark() {
+  _unsubscribeFromProjectionEvent();
+}
 
 const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
   std::unordered_set<QueryDataTableShPtr> rtn;
@@ -231,6 +234,25 @@ void BaseMark::setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShP
 
 void BaseMark::clearAccumulatorScale() {
   _activeAccumulator.reset();
+}
+
+bool BaseMark::hasProjection() const {
+  return (!_activeProjection.expired());
+}
+
+ProjectionShPtr BaseMark::getProjection() const {
+  return _activeProjection.lock();
+}
+
+void BaseMark::setProjection(const std::string& projectionName, ProjectionShPtr projectionPtr) {
+  CHECK(projectionPtr);
+  RUNTIME_EX_ASSERT(_activeProjection.expired() || _activeProjection.lock()->getName() == projectionPtr->getName(),
+                    std::string(*this) + ": A projection named: \"" + _activeProjection.lock()->getName() +
+                        "\" is already set active on the mark. Only one projection per mark is currently supported.");
+  _activeProjection = projectionPtr;
+  _subscribeToProjectionEvent(projectionPtr);
+
+  setShaderDirty();
 }
 
 bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
@@ -303,6 +325,45 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
                           obj,
                           "A data reference (i.e. \"" + fromProp + "\") is not defined for mark. It is required."));
   }
+
+  const std::string transformProp = "transform";
+  if ((mitr = obj.FindMember(transformProp.c_str())) != obj.MemberEnd()) {
+    const rapidjson::Value& transformObj = mitr->value;
+
+    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, transformObj)) {
+      RUNTIME_EX_ASSERT(transformObj.IsObject(),
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(), transformObj, "mark transform reference must be an object."));
+
+      // TODO(adb): should enumerate supported transformations somewhere -- enum or array or somesuch?
+      // TODO(adb): this is fine for now. However, once we support more than one type of transform, we will need to
+      // ensure that we clear each type of transform independently (if, for example, the user switches from a projection
+      // transform to a different type of transform)
+      if ((mitr = transformObj.FindMember("projection")) != transformObj.MemberEnd()) {
+        RUNTIME_EX_ASSERT(mitr->value.IsString(),
+                          std::string(*this) + ": The \"projection\" member of a mark transform must be a string.");
+        const auto projectionName = mitr->value.GetString();
+        const auto projectionPtr = _ctx->getProjection(projectionName);
+        RUNTIME_EX_ASSERT(
+            projectionPtr,
+            RapidJSONUtils::getJsonParseErrorStr(
+                _ctx->getUserWidgetIds(),
+                transformObj,
+                "unable to find projection \"" + std::string(projectionName) + "\" in projections list for mark."));
+        if (hasProjection()) {
+          _clearProjection();
+        }
+        setProjection(projectionName, projectionPtr);
+      } else {
+        THROW_RUNTIME_EX(std::string(*this) + ": Unable to find any supported transforms in transform object.");
+      }
+    }
+
+    _transformPtrJsonPath = objPath.Append(transformProp.c_str(), transformProp.length());
+  } else {
+    _clearTransforms();
+  }
+
   return rtn;
 }
 
@@ -560,6 +621,15 @@ void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
   boost::replace_first(shaderSrc, "<useKey>", std::to_string(useKey));
 
   ShaderUtils::setRenderPropertyTypeInShaderSrc(key, shaderSrc);
+}
+
+void BaseMark::_bindUniformProperties(GLShader* activeShader) {
+  if (hasProjection()) {
+    // bind projection properties separately from viewport, since we need renderer context to bind viewport uniform
+    const auto projectionPtr = getProjection();
+    RUNTIME_EX_ASSERT(projectionPtr, "Mark references a projection but no projection object was found.");
+    projectionPtr->bindUniformsToRenderer(activeShader);
+  }
 }
 
 void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
@@ -874,6 +944,63 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
       }
     }
   }
+}
+
+void BaseMark::_unsubscribeFromProjectionEvent() {
+  auto projectionPtr = _activeProjection.lock();
+  if (projectionPtr && _projectionRefSubscriptionId) {
+    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, projectionPtr, _projectionRefSubscriptionId);
+    _projectionRefSubscriptionId = 0;
+  }
+}
+
+void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
+  CHECK_EQ(_projectionRefSubscriptionId, 0);
+  auto cb = std::bind(&BaseMark::_projectionRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+  _projectionRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
+}
+
+void BaseMark::_projectionRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  auto projectionPtr = std::dynamic_pointer_cast<Projection>(refObjPtr);
+  CHECK(projectionPtr);
+  switch (refEventType) {
+    case RefEventType::UPDATE: {
+      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator projection changes. However, if we add
+      // attributes to the projection that require rebuilding the shader, we will need to trigger that action here.
+    } break;
+    case RefEventType::REPLACE: {
+      auto curProjectionPtr = _activeProjection.lock();
+      if (curProjectionPtr != projectionPtr) {
+        _updateProjectionPtr(projectionPtr);
+      }
+    } break;
+    case RefEventType::REMOVE:
+      THROW_RUNTIME_EX(std::string(*this) + ": error, projection: " + refObjPtr->getName() +
+                       " has been removed but is still being referenced by this render property.")
+      break;
+    default:
+      THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " + std::to_string(static_cast<int>(refEventType)) +
+                       " isn't currently supported for projection reference updates.");
+  }
+}
+
+void BaseMark::_updateProjectionPtr(ProjectionShPtr projectionPtr) {
+  _unsubscribeFromProjectionEvent();
+
+  _activeProjection = projectionPtr;
+  _subscribeToProjectionEvent(projectionPtr);
+  setShaderDirty();
+}
+
+void BaseMark::_clearProjection() {
+  _unsubscribeFromProjectionEvent();
+
+  _activeProjection.reset();
+  setShaderDirty();
+}
+
+void BaseMark::_clearTransforms() {
+  _clearProjection();
 }
 
 }  // namespace QueryRenderer

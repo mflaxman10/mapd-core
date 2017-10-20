@@ -5,6 +5,7 @@
 #include "QueryRenderer.h"
 #include "Marks/Types.h"
 #include "Data/Types.h"
+#include "Projections/Types.h"
 #include "Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
 #include "Data/Transforms/Enums.h"
@@ -66,6 +67,9 @@ class QueryRendererContext {
   QueryDataTableShPtr getDataTable(const std::string& tableName) const;
   int getDataIndex(const std::string& tableName) const;
 
+  bool hasProjection(const std::string& projectionConfigName) const;
+  ProjectionShPtr getProjection(const std::string& projectionConfigName) const;
+
   bool hasScale(const std::string& scaleConfigName) const;
   ScaleShPtr getScale(const std::string& scaleConfigName) const;
 
@@ -126,6 +130,18 @@ class QueryRendererContext {
   friend class QueryRenderer;
 
  private:
+  struct ProjectionName {};
+  typedef boost::multi_index_container<
+      ProjectionShPtr,
+      boost::multi_index::indexed_by<
+          boost::multi_index::random_access<>,
+          // hashed on name
+          boost::multi_index::hashed_unique<
+              boost::multi_index::tag<ProjectionName>,
+              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
+      ProjectionConfigMap;
+  typedef ProjectionConfigMap::index<ProjectionName>::type ProjectionConfigMap_by_name;
+
   struct ScaleName {};
   typedef boost::multi_index_container<
       ScaleShPtr,
@@ -177,6 +193,7 @@ class QueryRendererContext {
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::weak_ptr<RootCache> _qrmGpuCache;
   DataTableMap _dataTableMap;
+  ProjectionConfigMap _projectionConfigMap;
   ScaleConfigMap _scaleConfigMap;
   GeomConfigVector _geomConfigs;
 

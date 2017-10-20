@@ -15,6 +15,8 @@
 
 namespace QueryRenderer {
 
+using ::Rendering::GL::Resources::GLShader;
+
 class BaseMark {
  public:
   BaseMark(GeomType geomType,
@@ -35,6 +37,10 @@ class BaseMark {
   const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
   const std::unordered_set<ScaleShPtr> getScaleRefs() const;
+
+  bool hasProjection() const;
+  ProjectionShPtr getProjection() const;
+  void setProjection(const std::string& projectionName, ProjectionShPtr projectionPtr);
 
   bool hasAccumulator() const;
   std::string getAccumulatorScaleName() const;
@@ -153,6 +159,7 @@ class BaseMark {
 
   rapidjson::Pointer _dataPtrJsonPath;
   rapidjson::Pointer _propertiesJsonPath;
+  rapidjson::Pointer _transformPtrJsonPath;
   rapidjson::Pointer _jsonPath;
 
   bool _isEmpty;
@@ -173,6 +180,8 @@ class BaseMark {
   void _updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force = false);
   void _updateShader(std::string& vertSrc, std::string& fragSrc);
   void _setKeyInShaderSrc(std::string& shaderSrc);
+
+  void _bindUniformProperties(GLShader* activeShader);
 
  private:
   void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
@@ -200,7 +209,17 @@ class BaseMark {
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) = 0;
 
+  void _unsubscribeFromProjectionEvent();
+  void _subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr);
+  void _projectionRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+  void _updateProjectionPtr(ProjectionShPtr projectionPtr);
+
+  void _clearProjection();
+  void _clearTransforms();
+
   ScaleWkPtr _activeAccumulator;
+  ProjectionWkPtr _activeProjection;
+  RefCallbackId _projectionRefSubscriptionId = 0;
 
   friend class QueryRendererContext;
 };

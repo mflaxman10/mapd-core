@@ -5,6 +5,7 @@
 #include "Rendering/Types.h"
 #include "Interop/Types.h"
 #include "Marks/Types.h"
+#include "Projections/Types.h"
 #include "Scales/Types.h"
 #include "Data/Types.h"
 #include "RootCache.h"

@@ -37,7 +37,7 @@ struct RenderQueryExecuteTimer {
   inline int64_t getFullRenderTime() const { return vega_parse_time_ms + render_time_ms; }
 };
 
-enum class RefType { DATA = 0, SCALE };
+enum class RefType { DATA = 0, PROJECTION, SCALE };
 class JSONRefObject {
  public:
   virtual ~JSONRefObject() {}

@@ -4,6 +4,7 @@
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Projections/Projection.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Shared/scope.h>
@@ -123,6 +124,32 @@ static SymbolMark::CoordDimensionTypes getPosAndDimensionTypes(const rapidjson::
 
   return {x, y, width, height};
 }
+
+struct SymbolMarkProjectionPolicy {
+  static void UpdateShader(std::string& markShaderSrc,
+                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
+                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
+    auto declFuncRange =
+        ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(SymbolMarkProjectionPolicy::DeclFuncNameStr));
+    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
+
+    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
+
+    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
+    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+
+    Projection::UpdateShaderFunction(markShaderSrc, "projectx2", "outTx2", xProjectionShaderSrcPtr);
+    Projection::UpdateShaderFunction(markShaderSrc, "projecty2", "outTy2", yProjectionShaderSrcPtr);
+
+    Projection::UpdateShaderFunction(markShaderSrc, "projectxc", "outTxc", xProjectionShaderSrcPtr);
+    Projection::UpdateShaderFunction(markShaderSrc, "projectyc", "outTyc", yProjectionShaderSrcPtr);
+  }
+
+  static constexpr char DeclFuncNameStr[] = "projectx";
+};
+constexpr char SymbolMarkProjectionPolicy::DeclFuncNameStr[];
 
 std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> SymbolMark::geomFillData = {};
 std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
@@ -672,6 +699,14 @@ void SymbolMark::_updateShader() {
     return;
   }
 
+  auto UpdateShaderWithProjection = [&](std::string& vertSrc) {
+    if (hasProjection()) {
+      const auto projectionPtr = getProjection();
+      RUNTIME_EX_ASSERT(projectionPtr, "Symbol mark references projection but no projection object was found.");
+      projectionPtr->updateShader(vertSrc, SymbolMarkProjectionPolicy());
+    }
+  };
+
   bool doCircleFill = false, doCircleStroke = false, doPolyFill = false, doPolyStroke = false;
   std::vector<std::string> fillShaders, strokeShaders;
   const bool staticShape = isEnumExplicitlyDefined(shape);
@@ -712,6 +747,11 @@ void SymbolMark::_updateShader() {
     std::vector<BaseRenderProperty*> fillProps = {
         &shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &fillColor, &fillOpacity};
     _buildShaderSrc(fillShaders, fillProps);
+
+    UpdateShaderWithProjection(fillShaders[0]);
+    if (doCircleFill && doPolyFill) {
+      UpdateShaderWithProjection(fillShaders[2]);
+    }
 
     BaseMark::_updateShader(fillShaders[0], fillShaders[1]);
     if (doCircleFill && doPolyFill) {
@@ -771,6 +811,11 @@ void SymbolMark::_updateShader() {
                                                     &lineJoin,
                                                     &miterLimit};  // TODO(croot) : add z
     _buildShaderSrc(strokeShaders, strokeProps);
+
+    UpdateShaderWithProjection(strokeShaders[0]);
+    if (doCircleFill && doPolyFill) {
+      UpdateShaderWithProjection(strokeShaders[3]);
+    }
 
     BaseMark::_updateShader(strokeShaders[0], strokeShaders[1]);
     if (doCircleStroke && doPolyStroke) {
@@ -1049,6 +1094,8 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
     }
   }
 
+  BaseMark::_bindUniformProperties(activeShader);
+
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
@@ -1163,6 +1210,11 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
 
       auto idx = shape.getUniformValue();
       itr->second.shaderPtr->setUniformAttribute("currShapeType", idx);
+
+      if (hasProjection()) {
+        ShaderUtils::bindViewportToShader(renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+      }
+
       renderer->drawInstancedIndexBuffers(
           GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, 0, numInstances);
     } else {
@@ -1183,6 +1235,11 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       auto vaoPtr = itr->second.extraFillVaos[0];
       renderer->bindShader(shaderPtr);
       renderer->bindVertexArray(vaoPtr);
+
+      if (hasProjection()) {
+        ShaderUtils::bindViewportToShader(renderer, shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+      }
+
       _bindUniformProperties(shaderPtr.get(), _fillProps, true);
       auto numInstances = vaoPtr->numInstances();
       shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
@@ -1196,6 +1253,11 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       vaoPtr = itr->second.extraFillVaos[1];
       renderer->bindShader(shaderPtr);
       renderer->bindVertexArray(vaoPtr);
+
+      if (hasProjection()) {
+        ShaderUtils::bindViewportToShader(renderer, shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+      }
+
       _bindUniformProperties(shaderPtr.get(), _fillProps, true);
       numInstances = vaoPtr->numInstances();
       shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
@@ -1224,14 +1286,14 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       auto idx = shape.getUniformValue();
       itr->second.strokeShaderPtr->setUniformAttribute("currShapeType", idx);
       if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
+        if (hasProjection()) {
+          ShaderUtils::bindViewportToShader(
+              renderer, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+        }
         renderer->drawInstancedIndexBuffers(
             GL_TRIANGLES, geomFillData[idx].firstIndex, geomFillData[idx].count, 0, numInstances);
       } else {
-        auto viewport = renderer->getViewport();
-        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
-        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
-        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
-        itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+        ShaderUtils::bindViewportToShader(renderer, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
         renderer->drawInstancedVertexBuffers(
             GL_LINE_STRIP_ADJACENCY, geomStrokeData[idx].firstIndex, geomStrokeData[idx].count, 0, numInstances);
       }
@@ -1251,6 +1313,11 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       auto vaoPtr = itr->second.extraStrokeVaos[0];
       renderer->bindShader(shaderPtr);
       renderer->bindVertexArray(vaoPtr);
+
+      if (hasProjection()) {
+        ShaderUtils::bindViewportToShader(renderer, shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+      }
+
       _bindUniformProperties(shaderPtr.get(), _strokeProps, false);
       auto numInstances = vaoPtr->numInstances();
       shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
@@ -1268,11 +1335,7 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       numInstances = vaoPtr->numInstances();
       shaderPtr->setUniformAttribute("totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
 
-      auto viewport = renderer->getViewport();
-      shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
-      shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
-      shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
-      shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+      ShaderUtils::bindViewportToShader(renderer, shaderPtr, ShaderUtils::ViewportBindMode::All);
 
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {

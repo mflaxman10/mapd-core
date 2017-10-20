@@ -5,6 +5,7 @@
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Projections/Projection.h"
 #include "../Utils/ProfUtils.h"
 #include "../Data/QueryPolyDataTable.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
@@ -21,6 +22,25 @@ using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLIndexBufferShPtr;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
+
+struct PolyMarkProjectionPolicy {
+  static void UpdateShader(std::string& markShaderSrc,
+                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
+                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
+    auto declFuncRange = ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(DeclFuncNameStr));
+    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
+
+    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
+
+    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
+    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+  }
+
+  static constexpr char DeclFuncNameStr[] = "projectx";
+};
+constexpr char PolyMarkProjectionPolicy::DeclFuncNameStr[];
 
 PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::POLYS, ctx, obj, objPath, QueryDataTableBaseType::POLY, true),
@@ -284,6 +304,13 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     props.push_back(&id);
     useUniformId = false;
   }
+
+  if (hasProjection()) {
+    const auto projectionPtr = getProjection();
+    RUNTIME_EX_ASSERT(projectionPtr, "Poly mark references projection but no projection object was found.");
+    projectionPtr->updateShader(shaderSrcs[0], PolyMarkProjectionPolicy());
+  }
+
   for (auto& shaderSrc : shaderSrcs) {
     ShaderUtils::setRenderPropertyTypeInShaderSrc(id, shaderSrc);
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(id, shaderSrc, useUniformId);
@@ -601,6 +628,8 @@ void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
     }
   }
 
+  BaseMark::_bindUniformProperties(activeShader);
+
   ::Rendering::Colors::ColorType colorType;
   // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
   // subroutine still exists in the shader.
@@ -709,6 +738,10 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     // now bind the shader
     renderer->bindShader(itr->second.shaderPtr);
 
+    if (hasProjection()) {
+      ShaderUtils::bindViewportToShader(renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+    }
+
     // NOTE: the ibo will be bound with the vao object
     renderer->bindVertexArray(itr->second.vaoPtr);
     _bindUniformProperties(itr->second.shaderPtr.get(), _usedProps, true);
@@ -750,11 +783,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    auto viewport = renderer->getViewport();
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+    ShaderUtils::bindViewportToShader(renderer, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
     renderer->bindVertexArray(itr->second.strokeVaoPtr);

@@ -4,6 +4,8 @@
 #include "../Marks/Types.h"
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/regex.hpp>
+#include <Rendering/Renderer/GL/GLRenderer.h>
+#include <Rendering/Renderer/GL/Resources/Types.h>
 
 namespace QueryRenderer {
 
@@ -19,6 +21,11 @@ struct ShaderUtils {
                                                    std::string& shaderSrc,
                                                    bool isUniform);
   static std::string addShaderExtensionAndPreprocessorInfo(const std::string& shaderSrc);
+
+  enum class ViewportBindMode { All, HeightWidth, Position };
+  static void bindViewportToShader(const Rendering::GL::GLRenderer* renderer,
+                                   const Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+                                   const ViewportBindMode bindPosition);
 };
 
 }  // namespace QueryRenderer

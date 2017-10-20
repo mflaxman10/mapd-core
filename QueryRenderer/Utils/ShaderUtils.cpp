@@ -1,10 +1,12 @@
 #include "ShaderUtils.h"
 #include "../Marks/RenderProperty.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
 
 #include <sstream>
 
 namespace QueryRenderer {
+
+using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::Resources::GLShaderShPtr;
 
 ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeStr,
                                                               const std::string& funcName,
@@ -110,6 +112,21 @@ std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(const std::string
              ::Rendering::GL::BaseTypeGL::getExtensionStr() + "\n" +
                  ::Rendering::GL::BaseTypeGL::getTypeDefinesMacroForShader());
   return rtn;
+}
+
+void ShaderUtils::bindViewportToShader(const GLRenderer* renderer,
+                                       const GLShaderShPtr& shaderPtr,
+                                       const ViewportBindMode bindPosition) {
+  const auto viewport = renderer->getViewport();
+
+  if (bindPosition == ViewportBindMode::Position || bindPosition == ViewportBindMode::All) {
+    shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
+    shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
+  }
+  if (bindPosition == ViewportBindMode::HeightWidth || bindPosition == ViewportBindMode::All) {
+    shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
+    shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+  }
 }
 
 }  // namespace QueryRenderer

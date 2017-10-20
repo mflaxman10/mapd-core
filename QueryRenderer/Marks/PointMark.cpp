@@ -1,9 +1,11 @@
 #include "PointMark.h"
 #include "../Data/QueryDataTable.h"
 #include "../Scales/ScaleRef.h"
+#include "../Projections/Projection.h"
 #include "shaders/pointTemplate_vert.h"
 #include "shaders/pointTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Projections/Projection.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 
@@ -19,6 +21,26 @@ using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLShader;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
+
+struct PointMarkProjectionPolicy {
+  static void UpdateShader(std::string& markShaderSrc,
+                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
+                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
+    auto declFuncRange =
+        ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(PointMarkProjectionPolicy::DeclFuncNameStr));
+    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
+
+    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
+    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
+
+    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
+    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+  }
+
+  static constexpr char DeclFuncNameStr[] = "projectx";
+};
+constexpr char PointMarkProjectionPolicy::DeclFuncNameStr[];
 
 PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::POINTS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
@@ -268,6 +290,12 @@ void PointMark::_updateShader() {
     }
   }
 
+  if (hasProjection()) {
+    const auto projectionPtr = getProjection();
+    RUNTIME_EX_ASSERT(projectionPtr, "Point mark references a projection but no projection object was found.");
+    projectionPtr->updateShader(vertSrc, PointMarkProjectionPolicy());
+  }
+
   BaseMark::_updateShader(vertSrc, fragSrc);
 
   // TODO(croot): How would we share shaders across different
@@ -406,6 +434,8 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
     }
   }
 
+  BaseMark::_bindUniformProperties(activeShader);
+
   auto fillColorType = fillColor.getColorType();
   // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
   // subroutine still exists in the shader.
@@ -470,6 +500,10 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // now bind the shader
   renderer->bindShader(itr->second.shaderPtr);
   renderer->bindVertexArray(itr->second.vaoPtr);
+
+  if (hasProjection()) {
+    ShaderUtils::bindViewportToShader(renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+  }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
 

@@ -4,6 +4,8 @@
 #include "Data/Utils.h"
 #include "Marks/BaseMark.h"
 #include "Marks/Utils.h"
+#include "Projections/Projection.h"
+#include "Projections/Utils.h"
 #include "Scales/Scale.h"
 #include "Scales/Utils.h"
 #include "Utils/ProfUtils.h"
@@ -321,6 +323,67 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
       }
     }
 
+    std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)> projectionEvents;
+    propName = "projections";
+    {
+      mitr = obj->FindMember(propName.c_str());
+      if (mitr != obj->MemberEnd()) {
+        rapidjson::Pointer projPath = rootPath.Append(propName.c_str(), propName.length());
+
+        RUNTIME_EX_ASSERT(
+            mitr->value.IsArray(),
+            RapidJSONUtils::getJsonParseErrorStr(
+                _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array."));
+
+        ProjectionShPtr projPtr;
+        std::unordered_set<std::string> visitedNames;
+        std::unordered_set<std::string> unvisitedNames;
+        unvisitedNames.reserve(_ctx->_projectionConfigMap.size());
+        for (const auto& kv : _ctx->_projectionConfigMap) {
+          unvisitedNames.insert(kv->getNameRef());
+        }
+
+        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
+          rapidjson::Pointer projObjPath = projPath.Append(vitr - mitr->value.Begin());
+
+          std::string projectionName = getProjectionNameFromJSONObj(*vitr);
+
+          RUNTIME_EX_ASSERT(visitedNames.find(projectionName) == visitedNames.end(),
+                            RapidJSONUtils::getJsonParseErrorStr(
+                                _ctx->getUserWidgetIds(),
+                                *vitr,
+                                "a projection with the name \"" + projectionName + "\" already exists."));
+
+          projPtr = _ctx->getProjection(projectionName);
+
+          if (!projPtr) {
+            projPtr = createProjection(*vitr, projObjPath, _ctx, projectionName);
+            _ctx->_projectionConfigMap.push_back(projPtr);
+          } else {
+            // update from JSON obj
+            // TODO(adb): if we template the projection based on data type, we may need to match the scale ptr type
+            // checking below
+            if (projPtr->updateFromJSONObj(*vitr, projObjPath)) {
+              projectionEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(projPtr);
+            }
+          }
+
+          unvisitedNames.erase(projectionName);
+          visitedNames.insert(std::move(projectionName));
+        }
+        // remove any unused projections that may be lingering around
+        auto& projNameLookup = _ctx->_projectionConfigMap.get<QueryRendererContext::ProjectionName>();
+        for (const auto& unvisitedName : unvisitedNames) {
+          projPtr = _ctx->getProjection(unvisitedName);
+          projNameLookup.erase(unvisitedName);
+          projectionEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(projPtr);
+        }
+
+      } else {
+        _ctx->_projectionConfigMap.clear();
+      }
+    }
+
     std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)> scaleEvents;
     propName = "scales";
     {
@@ -456,6 +519,12 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
     for (size_t i = 0; i < dataEvents.size(); ++i) {
       for (auto& dataPtr : dataEvents[i]) {
         _ctx->fireRefEvent(static_cast<RefEventType>(i), dataPtr);
+      }
+    }
+
+    for (size_t i = 0; i < projectionEvents.size(); ++i) {
+      for (auto& projectionPtr : projectionEvents[i]) {
+        _ctx->fireRefEvent(static_cast<RefEventType>(i), projectionPtr);
       }
     }
 

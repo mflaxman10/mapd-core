@@ -1,6 +1,7 @@
 #include "QueryRenderer.h"
 #include "Data/BaseQueryDataTable.h"
 #include "Marks/BaseMark.h"
+#include "Projections/Projection.h"
 #include "Scales/Scale.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
@@ -56,6 +57,7 @@ void QueryRendererContext::_clear(bool preserveDimensions) {
     _height = 0;
   }
   _dataTableMap.clear();
+  _projectionConfigMap.clear();
   _scaleConfigMap.clear();
   _geomConfigs.clear();
   _eventCallbacksMap.clear();
@@ -138,6 +140,23 @@ int QueryRendererContext::getDataIndex(const std::string& tableName) const {
     return seqitr - _dataTableMap.begin();
   }
   return -1;
+}
+
+bool QueryRendererContext::hasProjection(const std::string& projectionConfigName) const {
+  auto& nameLookup = _projectionConfigMap.get<ProjectionName>();
+  return (nameLookup.find(projectionConfigName) != nameLookup.end());
+}
+
+ProjectionShPtr QueryRendererContext::getProjection(const std::string& projectionConfigName) const {
+  ProjectionShPtr rtn(nullptr);
+
+  auto& nameLookup = _projectionConfigMap.get<ProjectionName>();
+  auto itr = nameLookup.find(projectionConfigName);
+  if (itr != nameLookup.end()) {
+    rtn = *itr;
+  }
+
+  return rtn;
 }
 
 bool QueryRendererContext::hasScale(const std::string& scaleConfigName) const {
@@ -266,6 +285,12 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
       RUNTIME_EX_ASSERT(hasScale(eventObjName),
                         "QueryRendererContext " + to_string(_userWidget) + ": Cannot subscribe to event for scale \"" +
                             eventObj->getNameRef() + "\". The scale does not exist.");
+      break;
+    case RefType::PROJECTION:
+      RUNTIME_EX_ASSERT(hasProjection(eventObjName),
+                        "QueryRendererContext " + to_string(_userWidget) +
+                            ": Cannot subscribe to event for projection \"" + eventObj->getNameRef() +
+                            "\". The projection does not exist.");
       break;
     default:
       THROW_RUNTIME_EX("QueryRendererContext " + to_string(_userWidget) +

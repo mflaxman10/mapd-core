@@ -447,6 +447,17 @@ subroutine(UnpackColorSubroutine) vec4 unpackLABColor(in uint incolorLAB) {
     return color;
 }
 
+// NOTE(adb): Moving viewport struct so we can have access to x and y for projections during the stroke pass
+// viewport data
+struct Viewport
+{
+  int x;
+  int y;
+  int width;
+  int height;
+};
+uniform Viewport viewport;
+
 #if isFillPass == 1
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && outTfillColorEnum == FLOAT_VEC4
@@ -499,21 +510,35 @@ outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
 #endif
 }   
     
-// viewport data
-struct Viewport
-{
-  int x;
-  int y;
-  int width;
-  int height;
-};
-uniform Viewport viewport;
-
 vec2 NDCtoScreen(in float x, in float y) {
   return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x, (y + 1) * (float(viewport.height) / 2.0) +
 viewport.y);
 }
 #endif // isFillPass
+
+outTx projectx(in outTx x) {
+    return x;
+}
+
+outTx2 projectx2(in outTx2 x) {
+    return x;
+}
+
+outTxc projectxc(in outTxc x) {
+    return x;
+}
+
+outTy projecty(in outTy y) {
+  return y;
+}
+
+outTy2 projecty2(in outTy2 y) {
+    return y;
+}
+
+outTyc projectyc(in outTyc y) {
+    return y;
+}
 
 #define isCircle <isCircle>
 
@@ -575,28 +600,28 @@ void processVertex() {
     processEmptyVertex();
   } else {
 #if computeX == 0
-    float finalxPos = float(getx(x));
+    float finalxPos = float(projectx(getx(x)));
 #elif computeX == 1
-    float finalxPos = float(getx2(x2));
+    float finalxPos = float(projectx2(getx2(x2)));
 #else
-    float finalxPos = float(getxc(xc));
+    float finalxPos = float(projectxc(getxc(xc)));
 #endif // computeX
 #if computeY == 0
-    float finalyPos = float(gety(y));
+    float finalyPos = float(projecty(gety(y)));
 #elif computeY == 1
-    float finalyPos = float(gety2(y2));
+    float finalyPos = float(projecty2(gety2(y2)));
 #else
-    float finalyPos = float(getyc(yc));
+    float finalyPos = float(projectyc(getyc(yc)));
 #endif // computeY
 #if computeWidth == 0
     float widthToUse = float(getwidth(width));
 #else
-    float widthToUse = float(getx2(x2)) - finalxPos;
+    float widthToUse = float(projectx2(getx2(x2))) - finalxPos;
 #endif // computeWidth
 #if computeHeight == 0
     float heightToUse = float(getheight(height));
 #else
-    float heightToUse = float(gety2(y2)) - finalyPos;
+    float heightToUse = float(projecty2(gety2(y2))) - finalyPos;
 #endif // computeHeight
 #if isFillPass == 0
     float finalStrokeWidth = float(getstrokeWidth(strokeWidth));

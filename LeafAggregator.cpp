@@ -29,8 +29,7 @@ unsigned g_recv_timeout{300000};
 unsigned g_send_timeout{300000};
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept
-    : leaf_host_(leaf_host),
-      with_timeout_(with_timeout) {
+    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
   try {
     setupClient();
   } catch (const TTransportException&) {
@@ -208,6 +207,14 @@ std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(const TSessio
   for (size_t idx = 0; idx < result.size(); ++idx) {
     result[idx].host_name = get_leaf_host_name();
   }
+  return result;
+}
+
+TClusterHardwareInfo PersistentLeafClient::get_hardware_info(const TSessionId session) {
+  setupClientIfNull();
+  TClusterHardwareInfo result;
+  client_->get_hardware_info(result, session);
+  result.hardware_info[0].host_name = get_leaf_host_name();
   return result;
 }
 
@@ -1101,6 +1108,29 @@ std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(TSessionId sessio
   }
 
   return results;
+}
+
+TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
+  const auto session_it = getSessionIterator(session);
+  const auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+
+  TClusterHardwareInfo result;
+  std::vector<std::future<TClusterHardwareInfo>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(std::async(std::launch::async, [leaf_idx, leaf_session_ids, this] {
+      const auto& leaf = leaves_[leaf_idx];
+      return leaf->get_hardware_info(leaf_session_ids[leaf_idx]);
+    }));
+  }
+
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures[leaf_idx].wait();
+    auto nodeInfo = leaf_futures[leaf_idx].get();
+    result.hardware_info.insert(result.hardware_info.end(), nodeInfo.hardware_info.begin(), nodeInfo.hardware_info.end());
+  }
+
+  return result;
 }
 
 void LeafAggregator::broadcastResultSet(const ResultSet* result_set,

@@ -92,6 +92,8 @@ class PersistentLeafClient {
   std::vector<TNodeMemoryInfo> get_Leaf_memory(const TSessionId session,
                                                const Data_Namespace::MemoryLevel memory_level);
 
+  TClusterHardwareInfo get_hardware_info(const TSessionId);
+
  private:
   void setupClientIfNull();
   void setupClient();
@@ -175,6 +177,8 @@ class LeafAggregator {
   std::vector<TServerStatus> getLeafStatus(TSessionId session);
 
   std::vector<TNodeMemoryInfo> getLeafMemoryInfo(TSessionId session, Data_Namespace::MemoryLevel memory_level);
+
+  TClusterHardwareInfo getHardwareInfo(TSessionId session);
 
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,

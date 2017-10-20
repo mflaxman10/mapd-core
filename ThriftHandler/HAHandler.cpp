@@ -220,6 +220,10 @@ void HAHandler::get_memory(std::vector<TNodeMemoryInfo>& _return,
   mapd_handler_->get_memory(_return, session, memory_level);
 };
 
+void HAHandler::get_hardware_info(TClusterHardwareInfo& _return, const TSessionId& session) {
+  mapd_handler_->get_hardware_info(_return, session);
+}
+
 void HAHandler::load_table_binary(const TSessionId& session,
                                   const std::string& table_name,
                                   const std::vector<TRow>& rows) {

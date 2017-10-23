@@ -50,7 +50,7 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
   }
   // TODO(croot): add z to props when doDepthTest() is true
 
-  _initPropertiesFromJSONObj(obj, objPath, true);
+  _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -67,7 +67,10 @@ std::set<BaseRenderProperty*> PolyMark::_getUsedProps() {
   return rtn;
 }
 
-void PolyMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Pointer& objPath, const bool dataChanged) {
+void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
+                                          const rapidjson::Pointer& objPath,
+                                          const bool dataChanged,
+                                          const bool init) {
   // TODO(croot): move "properties" to a const somewhere
   std::string propertiesProp = "properties";
 
@@ -82,7 +85,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Poi
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     RUNTIME_EX_ASSERT(
         propObj.IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
@@ -146,7 +149,9 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Poi
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
-    _updateProps(_getUsedProps());
+    if (init) {
+      _updateProps(_getUsedProps());
+    }
   }
 }
 

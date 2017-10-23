@@ -92,7 +92,8 @@ class SymbolMark : public BaseMark {
   std::set<BaseRenderProperty*> _getUsedProps() final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
-                                  const bool dataChanged);
+                                  const bool dataChanged,
+                                  const bool init) final;
 
   bool _doFill();
   bool _doStroke();

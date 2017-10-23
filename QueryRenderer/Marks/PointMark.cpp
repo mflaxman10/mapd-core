@@ -32,7 +32,7 @@ PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const 
       // have an id.
       id(this, "id", ctx, false),
       fillColor(this, "fillColor", ctx) {
-  _initPropertiesFromJSONObj(obj, objPath, true);
+  _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -50,7 +50,8 @@ std::set<BaseRenderProperty*> PointMark::_getUsedProps() {
 
 void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                                            const rapidjson::Pointer& objPath,
-                                           const bool dataChanged) {
+                                           const bool dataChanged,
+                                           const bool init) {
   // TODO(croot): move "properties" to a const somewhere
   std::string propertiesProp = "properties";
 
@@ -64,7 +65,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     RUNTIME_EX_ASSERT(
         propObj.IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
@@ -124,7 +125,9 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
-    _updateProps(_getUsedProps());
+    if (init) {
+      _updateProps(_getUsedProps());
+    }
   }
 }
 

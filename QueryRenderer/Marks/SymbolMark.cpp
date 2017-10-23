@@ -168,7 +168,7 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
     _strokeProps.insert(&id);
   }
 
-  _initPropertiesFromJSONObj(obj, objPath, true);
+  _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -199,7 +199,8 @@ std::set<BaseRenderProperty*> SymbolMark::_getUsedProps() {
 
 void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                                             const rapidjson::Pointer& objPath,
-                                            const bool dataChanged) {
+                                            const bool dataChanged,
+                                            const bool init) {
   // TODO(croot): move "properties" to a static const somewhere
   std::string propertiesProp = "properties";
 
@@ -213,7 +214,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
 
     RUNTIME_EX_ASSERT(
@@ -409,7 +410,9 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
-    _updateProps(_getUsedProps());
+    if (init) {
+      _updateProps(_getUsedProps());
+    }
   }
 }
 

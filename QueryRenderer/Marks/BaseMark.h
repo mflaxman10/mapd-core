@@ -178,7 +178,8 @@ class BaseMark {
 
   virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                           const rapidjson::Pointer& objPath,
-                                          const bool dataChanged) = 0;
+                                          const bool dataChanged,
+                                          const bool init) = 0;
   virtual void _updateShader() = 0;
 
   virtual void _buildFillVAO(const GpuId& gpuId,

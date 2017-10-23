@@ -36,7 +36,8 @@ class PointMark : public BaseMark {
   std::set<BaseRenderProperty*> _getUsedProps() final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
-                                  const bool dataChanged);
+                                  const bool dataChanged,
+                                  const bool init) final;
   void _updateShader() final;
 
   void _buildFillVAO(const GpuId& gpuId,

@@ -50,7 +50,8 @@ class PolyMark : public BaseMark {
   std::set<BaseRenderProperty*> _getUsedProps() final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
-                                  const bool dataChanged);
+                                  const bool dataChanged,
+                                  const bool init) final;
 
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
                        std::vector<BaseRenderProperty*>& props,

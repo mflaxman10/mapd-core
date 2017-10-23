@@ -45,7 +45,7 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
     _usedStrokeProps.insert(&id);
   }
 
-  _initPropertiesFromJSONObj(obj, objPath, true);
+  _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -62,7 +62,10 @@ std::set<BaseRenderProperty*> LineMark::_getUsedProps() {
   return rtn;
 }
 
-void LineMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Pointer& objPath, const bool dataChanged) {
+void LineMark::_initPropertiesFromJSONObj(const Value& obj,
+                                          const rapidjson::Pointer& objPath,
+                                          const bool dataChanged,
+                                          const bool init) {
   // TODO(croot): move "properties" to a const somewhere
   std::string propertiesProp = "properties";
 
@@ -77,7 +80,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Poi
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     RUNTIME_EX_ASSERT(propObj.IsObject(),
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
@@ -134,7 +137,9 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj, const rapidjson::Poi
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
-    _updateProps(_getUsedProps());
+    if (init) {
+      _updateProps(_getUsedProps());
+    }
   }
 }
 

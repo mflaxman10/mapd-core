@@ -408,7 +408,7 @@ bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::P
   bool rtn = false;
   if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
     const auto dataChanged = BaseMark::_initFromJSONObj(obj, objPath, false);
-    _initPropertiesFromJSONObj(obj, objPath, dataChanged);
+    _initPropertiesFromJSONObj(obj, objPath, dataChanged, false);
     _initGpuResources(_ctx.get(), false);
     rtn = true;
   } else if (_jsonPath != objPath) {

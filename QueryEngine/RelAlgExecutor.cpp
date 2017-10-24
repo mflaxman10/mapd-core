@@ -91,7 +91,9 @@ void scanForTablesAndAggsInRelAlgSeqForRender(std::vector<RaExecutionDesc>& exec
       const auto aggregate = dynamic_cast<const RelAggregate*>(walker);
       const auto filter = dynamic_cast<const RelFilter*>(walker);
       const auto sort = dynamic_cast<const RelSort*>(walker);
-      if (compound || join || project || aggregate || filter || sort) {
+      const auto multijoin = dynamic_cast<const RelMultiJoin*>(walker);
+      const auto leftdeepinnerjoin = dynamic_cast<const RelLeftDeepInnerJoin*>(walker);
+      if (compound || join || project || aggregate || filter || sort || multijoin || leftdeepinnerjoin) {
         for (int i = walker->inputCount(); i > 0; --i) {
           work_set.push_back(walker->getInput(i - 1));
         }

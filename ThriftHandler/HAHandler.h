@@ -1,4 +1,4 @@
-/*
+/*A
  * Copyright 2017 MapD Technologies, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -184,6 +184,24 @@ class HAHandler : public MapDIf {
                          const bool column_format,
                          const int32_t pixelRadius,
                          const std::string& nonce);
+  // DB Object Privileges
+  void get_role(std::vector<std::string>& _return, const TSessionId& session, const std::string& roleName);
+  void get_all_roles(std::vector<std::string>& _return, const TSessionId& session);
+  void get_db_object_privileges_for_role(std::vector<TAccessPrivileges>& _return,
+                                         const TSessionId& session,
+                                         const std::string& roleName,
+                                         const int16_t objectType,
+                                         const std::string& objectName);
+  void get_db_objects_for_role(std::vector<TDBObject>& _return, const TSessionId& session, const std::string& roleName);
+  void get_all_roles_for_user(std::vector<std::string>& _return,
+                              const TSessionId& session,
+                              const std::string& userName);
+  void get_db_object_privileges_for_user(std::vector<TAccessPrivileges>& _return,
+                                         const TSessionId& session,
+                                         const std::string& userName,
+                                         const int16_t objectType,
+                                         const std::string& objectName);
+  void get_db_objects_for_user(std::vector<TDBObject>& _return, const TSessionId& session, const std::string& userName);
   // end of sync block for MapDHandler and mapd.thrift
 
   void process_message(const rapidjson::Document& document);

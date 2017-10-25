@@ -436,12 +436,12 @@ void HAHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
       _return, session, widget_id, pixel, table_col_names, column_format, pixelRadius, nonce);
 };
 
-void HAHandler::get_role(std::vector<std::string>& _return, const TSessionId& session, const std::string& roleName) {
-  return mapd_handler_->get_role(_return, session, roleName);
+void HAHandler::get_role(std::vector<std::string>& roles, const TSessionId& session, const std::string& roleName) {
+  return mapd_handler_->get_role(roles, session, roleName);
 }
 
-void HAHandler::get_all_roles(std::vector<std::string>& _return, const TSessionId& session) {
-  return mapd_handler_->get_all_roles(_return, session);
+void HAHandler::get_all_roles(std::vector<std::string>& roles, const TSessionId& session) {
+  return mapd_handler_->get_all_roles(roles, session);
 }
 
 void HAHandler::get_db_object_privileges_for_role(std::vector<TAccessPrivileges>& TDBObjectPrivsForRole,

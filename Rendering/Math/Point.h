@@ -21,7 +21,7 @@ class Point {
   explicit Point(const Point<T, N>& ini) : _data(ini._data) {}
 
   Point(Point&& ini) noexcept : _data(std::move(ini._data)) {}
-  ~Point();
+  ~Point() {}
 
   Point<T, N>& set(const Point<T, N>& setter) {
     _data = setter._data;

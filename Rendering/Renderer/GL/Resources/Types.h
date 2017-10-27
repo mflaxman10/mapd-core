@@ -70,6 +70,10 @@ class GLIndirectDrawIndexBuffer;
 typedef std::weak_ptr<GLIndirectDrawIndexBuffer> GLIndirectDrawIndexBufferWkPtr;
 typedef std::shared_ptr<GLIndirectDrawIndexBuffer> GLIndirectDrawIndexBufferShPtr;
 
+class GLShaderStorageBuffer;
+typedef std::weak_ptr<GLShaderStorageBuffer> GLShaderStorageBufferWkPtr;
+typedef std::shared_ptr<GLShaderStorageBuffer> GLShaderStorageBufferShPtr;
+
 class GLBaseBufferLayout;
 typedef std::weak_ptr<GLBaseBufferLayout> GLBufferLayoutWkPtr;
 typedef std::shared_ptr<GLBaseBufferLayout> GLBufferLayoutShPtr;

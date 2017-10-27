@@ -29,6 +29,7 @@ using Resources::GLRenderbufferShPtr;
 using Resources::GLPixelBuffer2dShPtr;
 using Resources::GLUniformBufferShPtr;
 using Resources::GLIndexBufferShPtr;
+using Resources::GLShaderStorageBufferShPtr;
 
 // TODO(croot): make these std::weak_ptr?
 thread_local GLRenderer* _currentRenderer;
@@ -320,6 +321,36 @@ void GLRenderer::setBlendEquationSeparate(const GLenum modeRGB, const GLenum mod
   }
 }
 
+void GLRenderer::setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass)
+{
+    MAPD_CHECK_GL_ERROR(glStencilOp(sfail, dpfail, dppass));
+}
+
+void GLRenderer::setStencilOpSeparate(const gl::GLenum face, const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass)
+{
+    MAPD_CHECK_GL_ERROR(glStencilOpSeparate(face, sfail, dpfail, dppass));
+}
+
+void GLRenderer::setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask)
+{
+    MAPD_CHECK_GL_ERROR(glStencilFunc(func, ref, mask));
+}
+
+void GLRenderer::setStencilFuncSeparate(const gl::GLenum face, const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask)
+{
+    MAPD_CHECK_GL_ERROR(glStencilFuncSeparate(face, func, ref, mask));
+}
+
+void GLRenderer::setStencilMask(const gl::GLuint mask)
+{
+    MAPD_CHECK_GL_ERROR(glStencilMask(mask));
+}
+
+void GLRenderer::setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask)
+{
+    MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
+}
+
 void GLRenderer::setLineWidth(const float lineWidth) {
   MAPD_CHECK_GL_ERROR(glLineWidth(lineWidth));
 }
@@ -382,6 +413,10 @@ void GLRenderer::bindIndexBuffer(const Resources::GLIndexBufferShPtr& uboRsrc) {
 
 void GLRenderer::bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferShPtr& indirectRsrc) {
   _bindState.bindIndirectDrawBuffer(indirectRsrc);
+}
+
+void GLRenderer::bindShaderStorageBuffer(const Resources::GLShaderStorageBufferShPtr& ssboRsrc) {
+  _bindState.bindShaderStorageBuffer(ssboRsrc);
 }
 
 Resources::GLTexture2dShPtr GLRenderer::getBoundTexture2d() const {
@@ -494,6 +529,14 @@ Resources::GLIndirectDrawIndexBufferShPtr GLRenderer::getBoundIndirectDrawIndexB
 
 bool GLRenderer::hasBoundIndirectDrawIndexBuffer() const {
   return _bindState.hasBoundIndirectDrawIndexBuffer();
+}
+
+GLShaderStorageBufferShPtr GLRenderer::getBoundShaderStorageBuffer() const {
+  return _bindState.getBoundShaderStorageBuffer();
+}
+
+bool GLRenderer::hasBoundShaderStorageBuffer() const {
+  return _bindState.hasBoundShaderStorageBuffer();
 }
 
 void GLRenderer::drawVertexBuffers(const GLenum primitiveMode,
@@ -770,6 +813,21 @@ void GLRenderer::_cleanupResources() {
   } else {
     makeInactive();
   }
+}
+
+void GLRenderer::finish()
+{
+  MAPD_CHECK_GL_ERROR(glFinish());
+}
+
+void GLRenderer::enableDebugging(GLDEBUGPROC callback, void* userParam, bool synchronous)
+{
+  MAPD_CHECK_GL_ERROR(glDebugMessageCallback(callback, userParam));
+  MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT));
+  if (synchronous)
+    MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
+  else
+    MAPD_CHECK_GL_ERROR(glDisable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
 }
 
 /**

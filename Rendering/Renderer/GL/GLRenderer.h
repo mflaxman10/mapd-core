@@ -107,6 +107,13 @@ class GLRenderer : public Renderer {
   void setBlendEquation(const gl::GLenum mode, const int drawBufferId = -1);
   void setBlendEquationSeparate(const gl::GLenum modeRGB, const gl::GLenum modeAlpha, const int drawBufferId = -1);
 
+  void setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass);
+  void setStencilOpSeparate(const gl::GLenum face, const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass);
+  void setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
+  void setStencilFuncSeparate(const gl::GLenum face, const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
+  void setStencilMask(const gl::GLuint mask);
+  void setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask);
+
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
 
@@ -125,6 +132,7 @@ class GLRenderer : public Renderer {
   void bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc);
   void bindIndexBuffer(const Resources::GLIndexBufferShPtr& uboRsrc);
   void bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferShPtr& indirectRsrc);
+  void bindShaderStorageBuffer(const Resources::GLShaderStorageBufferShPtr& ssboRsrc);
 
   Resources::GLTexture2dShPtr getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
@@ -167,6 +175,9 @@ class GLRenderer : public Renderer {
 
   Resources::GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
+
+  Resources::GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
+  bool hasBoundShaderStorageBuffer() const;
 
   void drawVertexBuffers(const gl::GLenum primitiveMode,
                          const size_t startIndex = 0,
@@ -219,6 +230,12 @@ class GLRenderer : public Renderer {
   static GLRenderer* getCurrentThreadRenderer();
   static Window* getCurrentThreadWindow();
   // static void setInactiveRendererCurrentOnThread();
+
+  // force completion on current thread, for timing purposes
+  void finish();
+
+  // debugging
+  void enableDebugging(gl::GLDEBUGPROC callback, void* userParam, bool synchronous);
 
  protected:
   // GLRenderer(const WindowShPtr& parentWindowPtr);

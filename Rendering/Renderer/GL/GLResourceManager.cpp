@@ -36,6 +36,8 @@ using Resources::GLPixelBuffer2d;
 using Resources::GLPixelBuffer2dShPtr;
 using Resources::GLUniformBuffer;
 using Resources::GLUniformBufferShPtr;
+using Resources::GLShaderStorageBuffer;
+using Resources::GLShaderStorageBufferShPtr;
 using Resources::GLVertexArray;
 using Resources::GLVertexArrayShPtr;
 using Resources::VboAttrToShaderAttrMap;
@@ -362,6 +364,29 @@ GLUniformBufferShPtr GLResourceManager::createUniformBuffer(size_t numBytes,
 
   // TODO(croot): make thread safe?
   GLUniformBufferShPtr rtn(new GLUniformBuffer(_prntRenderer, numBytes, accessType, accessFreq));
+  _addGLResource(rtn);
+
+  return rtn;
+}
+
+GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(Resources::BufferAccessType accessType,
+                                                                        Resources::BufferAccessFreq accessFreq) {
+  CHECK(!_prntRenderer.expired());
+
+  // TODO(croot): make thread safe?
+  GLShaderStorageBufferShPtr rtn(new GLShaderStorageBuffer(_prntRenderer, accessType, accessFreq));
+  _addGLResource(rtn);
+
+  return rtn;
+}
+
+GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(size_t numBytes,
+                                                                        Resources::BufferAccessType accessType,
+                                                                        Resources::BufferAccessFreq accessFreq) {
+  CHECK(!_prntRenderer.expired());
+
+  // TODO(croot): make thread safe?
+  GLShaderStorageBufferShPtr rtn(new GLShaderStorageBuffer(_prntRenderer, numBytes, accessType, accessFreq));
   _addGLResource(rtn);
 
   return rtn;

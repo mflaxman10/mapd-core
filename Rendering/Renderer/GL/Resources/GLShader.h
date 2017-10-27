@@ -101,6 +101,22 @@ struct UniformBlockAttrInfo {
   void addActiveAttr(const std::string& attrName, const gl::GLenum type, const gl::GLint size, const gl::GLuint idx);
 };
 
+struct ShaderStorageBlockAttrInfo {
+  std::string blockName;
+  gl::GLint blockIndex;
+  gl::GLint bufferSize;
+  gl::GLint bufferBindingIndex;
+
+  ShaderStorageBlockAttrInfo(const std::string& blockName,
+                             const gl::GLint blockIndex,
+                             const gl::GLint bufferSize,
+                             const gl::GLint bufferBindingIndex);
+
+  void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
+  void bindBuffer(const gl::GLuint bufferId);
+  void bindBuffer(const gl::GLuint bufferId, const size_t offsetBytes, const size_t sizeBytes);
+};
+
 struct UniformSubroutineAttrInfo : UniformAttrInfo {
   UniformSubroutineAttrInfo(const std::string& subroutineName,
                             const gl::GLint sz,
@@ -215,6 +231,12 @@ class GLShader : public GLResource {
                                 const int idx = -1,
                                 const GLShaderBlockLayoutShPtr& layoutPtr = nullptr);
 
+  bool hasShaderStorageBlockAttribute(const std::string& attrName);
+  void bindShaderStorageBufferToBlock(const std::string& blockName,
+                                      const GLShaderStorageBufferShPtr& ssbo,
+                                      const int idx = -1,
+                                      const GLShaderBlockLayoutShPtr& layoutPtr = nullptr);
+
   bool hasVertexAttribute(const std::string& attrName) const;
   gl::GLuint getVertexAttributeLocation(const std::string& attrName) const;
 
@@ -225,6 +247,7 @@ class GLShader : public GLResource {
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformAttrInfo>> UniformAttrMap;
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformBlockAttrInfo>> UniformBlockAttrMap;
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformSubroutineAttrInfo>> UniformSubroutineAttrMap;
+  typedef std::unordered_map<std::string, std::unique_ptr<detail::ShaderStorageBlockAttrInfo>> ShaderStorageBlockAttrMap;
 
   gl::GLuint _vertShaderId;
   gl::GLuint _geomShaderId;
@@ -233,6 +256,7 @@ class GLShader : public GLResource {
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
   UniformSubroutineAttrMap _uniformSubroutineAttrs;
+  ShaderStorageBlockAttrMap _shaderStorageBlockAttrs;
   AttrMap _vertexAttrs;
 
   void _initResource(const std::string& vertSrc, const std::string& fragSrc, const std::string& geomSrc = "");
@@ -241,9 +265,12 @@ class GLShader : public GLResource {
   detail::UniformAttrInfo* _validateAttr(const std::string& attrName);
   detail::UniformSamplerAttr* _validateSamplerAttr(const std::string& attrName);
   detail::UniformImageLoadStoreAttr* _validateImageLoadStoreAttr(const std::string& attrName);
-  detail::UniformBlockAttrInfo* _validateBlockAttr(const std::string& blockName,
-                                                   const GLUniformBufferShPtr& ubo,
-                                                   const size_t idx);
+  detail::UniformBlockAttrInfo* _validateUniformBlockAttr(const std::string& blockName,
+                                                          const GLUniformBufferShPtr& ubo,
+                                                          const size_t idx);
+  detail::ShaderStorageBlockAttrInfo* _validateShaderStorageBlockAttr(const std::string& blockName,
+                                                                      const GLShaderStorageBufferShPtr& ssbo,
+                                                                      const size_t idx);
   detail::UniformSubroutineAttrInfo* _validateSubroutineAttr(const std::string& attrName);
   std::unordered_map<gl::GLenum, std::vector<gl::GLuint>> _activeSubroutines;
 

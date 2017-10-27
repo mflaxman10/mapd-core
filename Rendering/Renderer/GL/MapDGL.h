@@ -2,6 +2,7 @@
 #define RENDERING_GL_MAPDGL_H_
 
 #include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
 #include <stdexcept>
 
 namespace Rendering {
@@ -29,6 +30,8 @@ void checkGLMemError(const char* file, int line);
 #endif
 
 #define MAPD_CHECK_GL_MEMORY_ERROR() (checkGLMemError(__FILE__, __LINE__))
+
+void defaultDebugCallback(gl::GLenum source, gl::GLenum type, gl::GLuint id, gl::GLenum severity, gl::GLsizei length, const gl::GLchar* message, const void* userParam);
 
 }  // namespace GL
 

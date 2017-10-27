@@ -33,6 +33,8 @@ std::string to_string(const GLResourceType value) {
       return "PIXEL_BUFFER_2D";
     case GLResourceType::VERTEXARRAY:
       return "VERTEXARRAY";
+    case GLResourceType::SHADER_STORAGE_BUFFER:
+      return "SHADER_STORAGE_BUFFER";
     default:
       return std::to_string(static_cast<int>(value));
   }

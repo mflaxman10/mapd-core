@@ -20,7 +20,8 @@ enum class GLResourceType {
   PIXEL_BUFFER_2D,
   INDIRECT_DRAW_VERTEX_BUFFER,
   INDIRECT_DRAW_INDEX_BUFFER,
-  VERTEXARRAY
+  VERTEXARRAY,
+  SHADER_STORAGE_BUFFER
 };
 
 enum class GLBufferType {
@@ -29,7 +30,8 @@ enum class GLBufferType {
   UNIFORM_BUFFER,
   INDEX_BUFFER,
   INDIRECT_DRAW_VERTEX_BUFFER,
-  INDIRECT_DRAW_INDEX_BUFFER
+  INDIRECT_DRAW_INDEX_BUFFER,
+  SHADER_STORAGE_BUFFER
 };
 
 // see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout

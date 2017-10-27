@@ -12,6 +12,7 @@
 #include "../Resources/GLUniformBuffer.h"
 #include "../Resources/GLIndexBuffer.h"
 #include "../Resources/GLIndirectDrawBuffer.h"
+#include "../Resources/GLShaderStorageBuffer.h"
 
 using namespace gl;
 
@@ -368,6 +369,24 @@ void GLBindState::bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferSh
   CHECK_IN_SYNC_GL_STATE(GL_DRAW_INDIRECT_BUFFER_BINDING, indirect);
 }
 
+void GLBindState::bindShaderStorageBuffer(const Resources::GLShaderStorageBufferShPtr& ssboRsrc) {
+  GLuint ssbo = (ssboRsrc ? ssboRsrc->getId() : 0);
+
+  bool bind = (boundSsbo.owner_before(ssboRsrc) || ssboRsrc.owner_before(boundSsbo));
+
+  if (bind) {
+    if (ssboRsrc) {
+      ssboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+    }
+
+    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo));
+
+    boundSsbo = ssboRsrc;
+  }
+
+  CHECK_IN_SYNC_GL_STATE(GL_SHADER_STORAGE_BUFFER_BINDING, ssbo);
+}
+
 Resources::GLTexture2dShPtr GLBindState::getBoundTexture2d() const {
   return boundTex2d.lock();
 }
@@ -504,6 +523,14 @@ bool GLBindState::hasBoundIndirectDrawIndexBuffer() const {
   Resources::GLIndirectDrawBufferShPtr boundBuffer = boundIndirectBuffer.lock();
   return (boundBuffer ? (boundBuffer->getResourceType() == Resources::GLResourceType::INDIRECT_DRAW_INDEX_BUFFER)
                       : false);
+}
+
+Resources::GLShaderStorageBufferShPtr GLBindState::getBoundShaderStorageBuffer() const {
+  return boundSsbo.lock();
+}
+
+bool GLBindState::hasBoundShaderStorageBuffer() const {
+  return !boundSsbo.expired();
 }
 
 }  // namespace State

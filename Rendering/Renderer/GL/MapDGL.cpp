@@ -75,6 +75,74 @@ void checkGLMemError(const char* file, int line) {
   }
 }
 
+const char* debugEnumToString(GLenum e)
+{
+  switch (e) {
+    case GL_DEBUG_SOURCE_API:               return "API";
+    case GL_DEBUG_SOURCE_WINDOW_SYSTEM:     return "WINDOW SYSTEM";
+    case GL_DEBUG_SOURCE_SHADER_COMPILER:   return "SHADER COMPILER";
+    case GL_DEBUG_SOURCE_THIRD_PARTY:       return "THIRD PARTY";
+    case GL_DEBUG_SOURCE_APPLICATION:       return "APPLICATION";
+    case GL_DEBUG_SOURCE_OTHER:             return "OTHER";
+    case GL_DEBUG_TYPE_ERROR:               return "ERROR";
+    case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR: return "DEPRECATED BEHAVIOR";
+    case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR:  return "UNDEFINED BEHAVIOR";
+    case GL_DEBUG_TYPE_PORTABILITY:         return "PORTABILITY";
+    case GL_DEBUG_TYPE_PERFORMANCE:         return "PERFORMANCE";
+    case GL_DEBUG_TYPE_MARKER:              return "MARKER";
+    case GL_DEBUG_TYPE_PUSH_GROUP:          return "PUSH GROUP";
+    case GL_DEBUG_TYPE_POP_GROUP:           return "POP GROUP";
+    case GL_DEBUG_TYPE_OTHER:               return "OTHER";
+    case GL_DEBUG_SEVERITY_HIGH:            return "HIGH";
+    case GL_DEBUG_SEVERITY_MEDIUM:          return "MEDIUM";
+    case GL_DEBUG_SEVERITY_LOW:             return "LOW";
+    case GL_DEBUG_SEVERITY_NOTIFICATION:    return "NOTIFICATION";
+    default:
+      break;
+  }
+  return "(unknown)";
+}
+
+void defaultDebugCallback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
+{
+  // message string may not be terminated
+  std::string smessage;
+  if (length < 0) {
+      smessage = message;
+  } else {
+      for (GLsizei i = 0; i < length; i++)
+          smessage.push_back(message[i]);
+  }
+
+  // build report
+  std::string report = "GL : ";
+  report += debugEnumToString(source);
+  report += ", ";
+  report += debugEnumToString(type);
+  report += ", ID ";
+  report += std::to_string(id);
+  report += ", ";
+  report += debugEnumToString(severity);
+  report += " : ";
+  report += smessage;
+
+  // log it
+  switch (severity) {
+    case GL_DEBUG_SEVERITY_HIGH:
+        LOG(ERROR) << report;
+        break;
+    case GL_DEBUG_SEVERITY_MEDIUM:
+        LOG(WARNING) << report;
+        break;
+    case GL_DEBUG_SEVERITY_LOW:
+    case GL_DEBUG_SEVERITY_NOTIFICATION:
+        LOG(INFO) << report;
+        break;
+    default:
+        break;
+  }
+}
+
 }  // namespace GL
 
 }  // namespace Rendering

@@ -24,6 +24,7 @@ class GLBindState {
   Resources::GLUniformBufferWkPtr boundUbo;
   Resources::GLIndexBufferWkPtr boundIbo;
   Resources::GLIndirectDrawBufferWkPtr boundIndirectBuffer;
+  Resources::GLShaderStorageBufferWkPtr boundSsbo;
 
   ~GLBindState();
 
@@ -41,6 +42,7 @@ class GLBindState {
   void bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc);
   void bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc);
   void bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferShPtr& indirectRsrc);
+  void bindShaderStorageBuffer(const Resources::GLShaderStorageBufferShPtr& ssboRsrc);
 
   Resources::GLTexture2dShPtr getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
@@ -83,6 +85,9 @@ class GLBindState {
 
   Resources::GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
+
+  Resources::GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
+  bool hasBoundShaderStorageBuffer() const;
 
  private:
   GLBindState(GLRenderer* prntRenderer);

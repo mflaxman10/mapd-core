@@ -1,4 +1,4 @@
-#include "GLUniformBuffer.h"
+#include "GLBlockBuffer.h"
 
 using namespace gl;
 
@@ -20,21 +20,27 @@ static size_t calcNumBytesPerItem(size_t bytesInBlock, size_t alignmentBytes, si
   return numItems * alignmentBytes;
 }
 
-GLUniformBuffer::GLUniformBuffer(const RendererWkPtr& rendererPtr,
-                                 BufferAccessType accessType,
-                                 BufferAccessFreq accessFreq)
+GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
+                             GLResourceType rsrcType,
+                             GLBufferType type,
+                             gl::GLenum target,
+                             BufferAccessType accessType,
+                             BufferAccessFreq accessFreq)
     : GLLayoutBuffer<GLShaderBlockLayout>(rendererPtr,
-                                          GLResourceType::UNIFORM_BUFFER,
-                                          GLBufferType::UNIFORM_BUFFER,
-                                          GL_UNIFORM_BUFFER,
+                                          rsrcType,
+                                          type,
+                                          target,
                                           accessType,
                                           accessFreq) {}
 
-GLUniformBuffer::GLUniformBuffer(const RendererWkPtr& rendererPtr,
-                                 size_t numBytes,
-                                 BufferAccessType accessType,
-                                 BufferAccessFreq accessFreq)
-    : GLUniformBuffer(rendererPtr, accessType, accessFreq) {
+GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
+                             GLResourceType rsrcType,
+                             GLBufferType type,
+                             gl::GLenum target,
+                             size_t numBytes,
+                             BufferAccessType accessType,
+                             BufferAccessFreq accessFreq)
+    : GLBlockBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {
   size_t alignBytes = getNumAlignmentBytes();
   size_t mod = numBytes % alignBytes;
   if (mod > 0) {
@@ -50,15 +56,15 @@ GLUniformBuffer::GLUniformBuffer(const RendererWkPtr& rendererPtr,
   GLBaseBuffer::bufferData(nullptr, numBytes);
 }
 
-GLUniformBuffer::~GLUniformBuffer() {
+GLBlockBuffer::~GLBlockBuffer() {
   cleanupResource();
 }
 
-void GLUniformBuffer::_makeEmpty() {
+void GLBlockBuffer::_makeEmpty() {
   GLLayoutBuffer<GLShaderBlockLayout>::_makeEmpty();
 }
 
-void GLUniformBuffer::_validateBufferLayout(size_t numBytes,
+void GLBlockBuffer::_validateBufferLayout(size_t numBytes,
                                             size_t offsetBytes,
                                             const GLBufferLayoutShPtr& layoutPtr,
                                             bool replaceExistingLayout,
@@ -66,23 +72,23 @@ void GLUniformBuffer::_validateBufferLayout(size_t numBytes,
   GLLayoutManagerBuffer::_validateBufferLayout(numBytes, offsetBytes, layoutPtr, replaceExistingLayout, errPrefix);
 
   auto sblayoutPtr = std::dynamic_pointer_cast<GLShaderBlockLayout>(layoutPtr);
-  RUNTIME_EX_ASSERT(sblayoutPtr, "GLUniformBuffers only support GLShaderBlockLayout. Validation failed.");
+  RUNTIME_EX_ASSERT(sblayoutPtr, "GLBlockBuffers only support GLShaderBlockLayout. Validation failed.");
 }
 
-size_t GLUniformBuffer::getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr) const {
+size_t GLBlockBuffer::getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr) const {
   auto layout = _getBufferLayoutToUse(layoutPtr, "Cannot get number of bytes in uniform buffer block. ");
   return (layout ? layout->getNumBytesInBlock() : 0);
 }
 
-size_t GLUniformBuffer::getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutPtr) const {
+size_t GLBlockBuffer::getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutPtr) const {
   return getNumBytes() / numItems(layoutPtr);
 }
 
-size_t GLUniformBuffer::getNumAlignmentBytes() const {
+size_t GLBlockBuffer::getNumAlignmentBytes() const {
   return GLShaderBlockLayout::getNumAlignmentBytes();
 }
 
-void GLUniformBuffer::bufferData(void* data, const size_t numBytes, const GLShaderBlockLayoutShPtr& layoutPtr) {
+void GLBlockBuffer::bufferData(void* data, const size_t numBytes, const GLShaderBlockLayoutShPtr& layoutPtr) {
   auto fullNumBytesToUse = numBytes;
   std::unique_ptr<unsigned char[]> newData = nullptr;
 

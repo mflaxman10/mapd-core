@@ -703,6 +703,34 @@ void UniformBlockAttrInfo::addActiveAttr(const std::string& attrName,
   }
 }
 
+ShaderStorageBlockAttrInfo::ShaderStorageBlockAttrInfo(const std::string& blockName,
+                                                       const GLint blockIndex,
+                                                       const GLint bufferSize,
+                                                       const GLint bufferBindingIndex)
+    : blockName(blockName),
+      blockIndex(blockIndex),
+      bufferSize(bufferSize),
+      bufferBindingIndex(bufferBindingIndex) {}
+
+void ShaderStorageBlockAttrInfo::setBufferBinding(const GLuint programId, const GLint bindingIndex) {
+  // TODO(croot): check that this binding index isn't in use elsewhere?
+  // What happens in that case?
+  MAPD_CHECK_GL_ERROR(glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
+  bufferBindingIndex = bindingIndex;
+}
+
+void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId) {
+  // TODO(croot): check that the buffer is valid...
+  // TODO(croot): what about buffer size?
+  MAPD_CHECK_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId));
+}
+
+void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId, const size_t offsetBytes, const size_t sizeBytes) {
+  // TODO(croot): check that the buffer is valid...
+  // TODO(croot): what about buffer size?
+  MAPD_CHECK_GL_ERROR(glBindBufferRange(GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
+}
+
 static GLenum getSubroutineType(const GLenum stage) {
   switch (stage) {
     case GL_VERTEX_SHADER:
@@ -794,6 +822,7 @@ using detail::UniformSamplerAttr;
 using detail::UniformImageLoadStoreAttr;
 using detail::UniformBlockAttrInfo;
 using detail::UniformSubroutineAttrInfo;
+using detail::ShaderStorageBlockAttrInfo;
 
 static GLint compileShader(const GLuint& shaderId, const std::string& shaderSrc, std::string& errStr) {
   GLint compiled;
@@ -1172,7 +1201,7 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   auto myRsrc = getSharedResourceFromTypePtr(this);
   CHECK(myRsrc && myRsrc.get() == this);
 
-  // setup the uniform attributes
+  // setup the uniform blocks
   _uniformBlockAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
@@ -1218,6 +1247,7 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     }
   }
 
+  // set up the uniform block attrs
   _uniformAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORMS, &numAttrs));
   for (GLuint i = 0; i < static_cast<GLuint>(numAttrs); ++i) {
@@ -1259,7 +1289,7 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     }
   }
 
-  // verify that the shader block was build properly
+  // verify that the uniform block was build properly
   for (const auto& uniformBlockItr : _uniformBlockAttrs) {
     uniformBlockItr.second->blockLayoutPtr->endAddingAttrs();
     CHECK(static_cast<size_t>(uniformBlockItr.second->bufferSize) ==
@@ -1267,6 +1297,31 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
         << uniformBlockItr.second->blockName << ": " << uniformBlockItr.second->bufferSize
         << " != " << uniformBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
   }
+
+  // setup the shader storage blocks
+  // minimal equivalent of the one above for uniform blocks
+  // doesn't support a layout
+  // @TODO simon.eves
+  _shaderStorageBlockAttrs.clear();
+  MAPD_CHECK_GL_ERROR(glGetProgramInterfaceiv(_programId, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &numAttrs));
+  for (GLint i = 0; i < numAttrs; ++i) {
+    // get name
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceName(_programId, GL_SHADER_STORAGE_BLOCK, i, 512, nullptr, attrName));
+    std::string attrBlockName(attrName);
+
+    // get buffer size and binding index
+    const GLenum properties[2] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE };
+    GLint values[2];
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_SHADER_STORAGE_BLOCK, i, 2, properties, 2, nullptr, values));
+    GLint bindingIndex = values[0];
+    GLint bufSz = values[1];
+
+    // store
+    _shaderStorageBlockAttrs.insert(make_pair(attrBlockName, std::make_unique<ShaderStorageBlockAttrInfo>(attrBlockName, i, bufSz, bindingIndex)));
+  }
+
+  // no shader storage block attr or verification thereof yet (if ever?)
+  // @TODO simon.eves
 
   // now setup the vertex attributes
   _vertexAttrs.clear();
@@ -1397,9 +1452,9 @@ UniformImageLoadStoreAttr* GLShader::_validateImageLoadStoreAttr(const std::stri
   return imgAttr;
 }
 
-UniformBlockAttrInfo* GLShader::_validateBlockAttr(const std::string& blockName,
-                                                   const GLUniformBufferShPtr& ubo,
-                                                   const size_t idx) {
+UniformBlockAttrInfo* GLShader::_validateUniformBlockAttr(const std::string& blockName,
+                                                          const GLUniformBufferShPtr& ubo,
+                                                          const size_t idx) {
   validateUsability(__FILE__, __LINE__);
 
   auto itr = _uniformBlockAttrs.find(blockName);
@@ -1419,6 +1474,34 @@ UniformBlockAttrInfo* GLShader::_validateBlockAttr(const std::string& blockName,
   RUNTIME_EX_ASSERT(
       idx < ubo->numItems(),
       "Index " + std::to_string(idx) + " out of bounds. Ubo has only " + std::to_string(ubo->numItems()) + " blocks.");
+
+  return itr->second.get();
+}
+
+ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(const std::string& blockName,
+                                                                      const GLShaderStorageBufferShPtr& ssbo,
+                                                                      const size_t idx) {
+  validateUsability(__FILE__, __LINE__);
+
+  auto itr = _shaderStorageBlockAttrs.find(blockName);
+
+  // TODO(croot): check if bound
+  RUNTIME_EX_ASSERT(itr != _shaderStorageBlockAttrs.end(),
+                    "Shader storage block \"" + blockName + "\" is not defined in the shader.");
+
+  RUNTIME_EX_ASSERT(ssbo != nullptr, "Shader storage buffer object is null. Cannot bind it to the block " + blockName + ".");
+
+  GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
+  // this should've already passed via the validateUsability() method above.
+  CHECK(renderer);
+  RUNTIME_EX_ASSERT(renderer->getBoundShaderStorageBuffer() == ssbo,
+                    "The shader storage buffer object is not currently bound to the active renderer. Bind the SSBO first.");
+
+  // SSBOs don't need a layout for now
+  // @TODO simon.eves
+  //  RUNTIME_EX_ASSERT(
+  //      idx < ssbo->numItems(),
+  //      "Index " + std::to_string(idx) + " out of bounds. SSBO has only " + std::to_string(ssbo->numItems()) + " blocks.");
 
   return itr->second.get();
 }
@@ -1792,13 +1875,32 @@ void GLShader::bindUniformBufferToBlock(const std::string& blockName,
                                         const GLUniformBufferShPtr& ubo,
                                         const int idx,
                                         const GLShaderBlockLayoutShPtr& layoutPtr) {
-  UniformBlockAttrInfo* blockAttr = _validateBlockAttr(blockName, ubo, idx);
+  UniformBlockAttrInfo* blockAttr = _validateUniformBlockAttr(blockName, ubo, idx);
   if (idx < 0) {
     blockAttr->bindBuffer(ubo->getId());
   } else {
     size_t numBytes = ubo->getNumBytesPerItem(layoutPtr);
     size_t offset = (layoutPtr ? ubo->getBufferLayoutData(layoutPtr).second : 0);
     blockAttr->bindBuffer(ubo->getId(), offset + idx * numBytes, numBytes);
+  }
+}
+
+bool GLShader::hasShaderStorageBlockAttribute(const std::string& attrName) {
+  RUNTIME_EX_ASSERT(false, "GLShader::hasShaderStorageBlockAttribute() not yet implemented!");
+  return false;
+}
+
+void GLShader::bindShaderStorageBufferToBlock(const std::string& blockName,
+                                              const GLShaderStorageBufferShPtr& ssbo,
+                                              const int idx,
+                                              const GLShaderBlockLayoutShPtr& layoutPtr) {
+  ShaderStorageBlockAttrInfo* blockAttr = _validateShaderStorageBlockAttr(blockName, ssbo, idx);
+  if (idx < 0) {
+    blockAttr->bindBuffer(ssbo->getId());
+  } else {
+    size_t numBytes = ssbo->getNumBytesPerItem(layoutPtr);
+    size_t offset = (layoutPtr ? ssbo->getBufferLayoutData(layoutPtr).second : 0);
+    blockAttr->bindBuffer(ssbo->getId(), offset + idx * numBytes, numBytes);
   }
 }
 

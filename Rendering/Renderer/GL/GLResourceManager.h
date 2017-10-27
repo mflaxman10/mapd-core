@@ -15,6 +15,7 @@
 #include "Resources/GLUniformBuffer.h"
 #include "Resources/GLIndexBuffer.h"
 #include "Resources/GLIndirectDrawBuffer.h"
+#include "Resources/GLShaderStorageBuffer.h"
 #include <string>
 #include <vector>
 
@@ -161,6 +162,15 @@ class GLResourceManager {
       Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);
 
   Resources::GLUniformBufferShPtr createUniformBuffer(
+      size_t numBytes,
+      Resources::BufferAccessType accessType = Resources::BufferAccessType::WRITE,
+      Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);
+
+  Resources::GLShaderStorageBufferShPtr createShaderStorageBuffer(
+      Resources::BufferAccessType accessType = Resources::BufferAccessType::WRITE,
+      Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);
+
+  Resources::GLShaderStorageBufferShPtr createShaderStorageBuffer(
       size_t numBytes,
       Resources::BufferAccessType accessType = Resources::BufferAccessType::WRITE,
       Resources::BufferAccessFreq accessFreq = Resources::BufferAccessFreq::DYNAMIC);

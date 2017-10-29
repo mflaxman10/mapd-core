@@ -29,6 +29,7 @@
 #include <iostream>
 #include <iomanip>
 #include <fstream>
+#include <limits>
 #include <cmath>
 #include <glog/logging.h>
 #include <termios.h>
@@ -658,14 +659,13 @@ void process_backslash_commands(char* command, ClientContext& context) {
         }
         std::string encoding;
         if (p.col_type.type == TDatumType::STR) {
-          encoding = (p.col_type.encoding == 0 ? " ENCODING NONE"
-                                               : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
-                                                     std::to_string(p.col_type.comp_param) + ")");
+          encoding =
+              (p.col_type.encoding == 0 ? " ENCODING NONE" : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
+                                                                 std::to_string(p.col_type.comp_param) + ")");
 
         } else {
-          encoding = (p.col_type.encoding == 0 ? ""
-                                               : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
-                                                     std::to_string(p.col_type.comp_param) + ")");
+          encoding = (p.col_type.encoding == 0 ? "" : " ENCODING " + thrift_to_encoding_name(p.col_type) + "(" +
+                                                          std::to_string(p.col_type.comp_param) + ")");
         }
         std::cout << comma_or_blank << p.col_name << " " << thrift_to_name(p.col_type)
                   << (p.col_type.nullable ? "" : " NOT NULL") << encoding;
@@ -838,10 +838,21 @@ std::string scalar_datum_to_string(const TDatum& datum, const TTypeInfo& type_in
     case TDatumType::INT:
     case TDatumType::BIGINT:
       return std::to_string(datum.val.int_val);
-    case TDatumType::DECIMAL:
-    case TDatumType::FLOAT:
-    case TDatumType::DOUBLE:
-      return std::to_string(datum.val.real_val);
+    case TDatumType::DECIMAL: {
+      std::ostringstream dout;
+      dout << std::setprecision(type_info.precision) << datum.val.real_val;
+      return dout.str();
+    }
+    case TDatumType::DOUBLE: {
+      std::ostringstream dout;
+      dout << std::setprecision(std::numeric_limits<double>::digits10 + 1) << datum.val.real_val;
+      return dout.str();
+    }
+    case TDatumType::FLOAT: {
+      std::ostringstream out;
+      out << std::setprecision(std::numeric_limits<float>::digits10 + 1) << datum.val.real_val;
+      return out.str();
+    }
     case TDatumType::STR:
       return datum.val.str_val;
     case TDatumType::TIME: {

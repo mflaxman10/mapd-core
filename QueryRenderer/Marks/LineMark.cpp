@@ -137,7 +137,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
-    if (init) {
+    if (init || dataChanged) {
       _updateProps(_getUsedProps());
     }
   }

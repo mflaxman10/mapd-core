@@ -252,7 +252,7 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
 
   if (status != GL_FRAMEBUFFER_COMPLETE) {
     std::stringstream ss;
-    ss << "Framebuffer error: 0x" << std::hex << status << ".";
+    ss << "Framebuffer error: 0x" << std::hex << static_cast<int>(status) << ".";
 
     switch (status) {
       case GL_FRAMEBUFFER_UNDEFINED:

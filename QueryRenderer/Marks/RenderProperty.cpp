@@ -878,6 +878,9 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const S
     _scaleConfigPtr = nullptr;
   }
 
+  if (!isCurrentScale) {
+    _unsubscribeFromScaleEvent(_scalePtr);
+  }
   BaseRenderProperty::_updateScalePtr(scalePtr);
   if (!isCurrentScale) {
     _setupScaleCB(scalePtr);

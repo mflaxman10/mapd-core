@@ -458,10 +458,10 @@ void HAHandler::get_db_objects_for_role(std::vector<TDBObject>& TDBObjectsForRol
   return mapd_handler_->get_db_objects_for_role(TDBObjectsForRole, session, roleName);
 }
 
-void HAHandler::get_all_roles_for_user(std::vector<std::string>& _rolesForUser,
+void HAHandler::get_all_roles_for_user(std::vector<std::string>& roles,
                                        const TSessionId& session,
                                        const std::string& userName) {
-  return mapd_handler_->get_all_roles_for_user(_rolesForUser, session, userName);
+  return mapd_handler_->get_all_roles_for_user(roles, session, userName);
 }
 
 void HAHandler::get_db_object_privileges_for_user(std::vector<TAccessPrivileges>& TDBObjectPrivsForUser,

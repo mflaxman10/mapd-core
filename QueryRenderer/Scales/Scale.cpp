@@ -295,7 +295,7 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
 
 void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
                                    const GpuId& gpuId,
-                                   ::Rendering::GL::Resources::GLTexture2dArray* compTxArrayPtr) {
+                                   const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& compTxArrayPtr) {
   CHECK(hasAccumulator());
 
   auto itr = _perGpuData.find(gpuId);

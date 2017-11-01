@@ -225,8 +225,8 @@ void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& t
 
 void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
                                        GLTexture2dShPtr& extentTx,
-                                       ::Rendering::GL::Resources::GLTexture2d* tx,
-                                       ::Rendering::GL::Resources::GLTexture2dArray* txArray,
+                                       const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+                                       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
                                        bool calcStdDev) {
   CHECK(clearExtentsPboPtr && extentsShaderPtr);
 
@@ -236,15 +236,7 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
 
   extentTx->copyPixelsFromPixelBuffer(clearExtentsPboPtr);
 
-  // TODO(croot): for some reason, I need to unbind the texture2d here
-  // otherwise the renderer->getBoundTexture2dPixels() call below
-  // gets weird values and crashes. Need to investigate why, but
-  // for now, unbinding/rebinding seems to work. One thing to check
-  // is if the bound texture2d is set underneath us somehow
-  renderer->bindTexture2d(nullptr);
-
   renderer->bindShader(extentsShaderPtr);
-
   extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
   if (tx) {
@@ -306,9 +298,9 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
 }
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::_getInactiveExtentsTxInternal(
-    ::Rendering::GL::Resources::GLTexture2d* tx,
-    ::Rendering::GL::Resources::GLTexture2dArray* txArray,
-    bool calcStdDev) {
+    const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+    const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
   GLRendererShPtr renderer = _rendererPtr.lock();
   CHECK(renderer);
@@ -360,17 +352,17 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::getInactiveExtentsTx(
     ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-    bool calcStdDev) {
+    const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   CHECK(_accumTxMap.find(tx) != _accumTxMap.end());
 
-  return _getInactiveExtentsTxInternal(tx.get(), nullptr, calcStdDev);
+  return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
 }
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::getInactiveExtentsTx(
-    ::Rendering::GL::Resources::GLTexture2dArray* txArray,
-    bool calcStdDev) {
+    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+    const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   return _getInactiveExtentsTxInternal(nullptr, txArray, calcStdDev);

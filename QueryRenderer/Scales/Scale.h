@@ -161,7 +161,7 @@ class BaseScale : public JSONRefObject {
   void accumulationPostRender(const GpuId& gpuId);
   void renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
                           const GpuId& gpuId,
-                          ::Rendering::GL::Resources::GLTexture2dArray* compTxArrayPtr = nullptr);
+                          const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& compTxArrayPtr = nullptr);
 
   const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& getAccumulatorTextureArrayRef(const GpuId& gpuId);
 

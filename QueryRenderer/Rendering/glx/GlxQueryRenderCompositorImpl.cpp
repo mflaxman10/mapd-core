@@ -567,7 +567,7 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     _renderer->setBlendFunc(static_cast<gl::GLenum>(GL_ONE), static_cast<gl::GLenum>(GL_ONE_MINUS_SRC_ALPHA));
 
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray.get());
+      accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray);
     }
 
     if (!doHitTest) {

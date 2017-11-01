@@ -189,7 +189,6 @@ class GLShader : public GLResource {
     info->setAttr((void*)(&attrValue[0]), N);
   }
 
-  void setSamplerAttribute(const std::string& attrName, const GLResource* rsrc);
   void setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc);
   void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures);
   void setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dArrayShPtr>& textures);

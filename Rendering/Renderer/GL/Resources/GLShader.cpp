@@ -296,12 +296,36 @@ void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
   RUNTIME_EX_ASSERT(static_cast<unsigned int>(startTexImgUnit) >= static_cast<unsigned int>(GL_TEXTURE0),
                     "Uniform sampler2d has not been properly initialized with a texture image unit.");
 
+  // NOTE: callers of this function will need to update the state to match the
+  // texture bind that is done here.
   const GLuint* textureIds = static_cast<const GLuint*>(data);
+
   for (int i = 0; i < attrSize; ++i) {
     // TODO(croot): should I always set the binding point?
     // i.e. glUniform1i(location, startTexImgUnit + i);
     // or will doing that once always keep it set for the shader?
-    MAPD_CHECK_GL_ERROR(glActiveTexture(static_cast<GLenum>(static_cast<int>(startTexImgUnit) + i)));
+    auto texunit = static_cast<GLenum>(static_cast<int>(startTexImgUnit) + i);
+    MAPD_CHECK_GL_ERROR(glActiveTexture(texunit));
+
+    // TODO(croot): it appears that there's an underlying state with the active texture
+    // unit. For example, if the active texture unit is GL_TEXTURE0 and then a texture
+    // is bound to GL_TEXTURE_2D and GL_TEXTURE_2D_ARRAY, and then switch to
+    // the active texture unit GL_TEXTURE1, then there will be no textures bound
+    // to GL_TEXTURE_2D or GL_TEXTURE_2D_ARRAY. Then, when switching back to
+    // active texture GL_TEXTURE0, the previous texture binding state when
+    // GL_TEXTURE0 was previously active is restored.
+    // This counters how the internal state is managed. So, for now we are going
+    // to clear out the texture binding state when this function is called,
+    // but it would be better to hold an API to GLBindState to handle
+    // the active texture unit in addition to the texture binding state.
+
+    // unset all the texture bindings for the active texture
+    // TODO(croot): Is there ever a case where we want to keep these bindings->active
+    // texture unit alive? If so, we need to build a more appropriate API to handle
+    // texture image units-to-texture bindings
+    MAPD_CHECK_GL_ERROR(glBindTextureUnit(static_cast<int>(texunit) - static_cast<int>(GL_TEXTURE0), 0));
+
+    // now bind the texture to the active texture unit
     MAPD_CHECK_GL_ERROR(glBindTexture(target, textureIds[i]));
   }
 }
@@ -1163,9 +1187,9 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     MAPD_CHECK_GL_ERROR(
         glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS, &activeBlockUniforms));
 
-    GLint activeBlockUniformIndices[activeBlockUniforms];
-    MAPD_CHECK_GL_ERROR(
-        glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES, activeBlockUniformIndices));
+    std::vector<GLint> activeBlockUniformIndices(activeBlockUniforms);
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(
+        _programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES, &activeBlockUniformIndices[0]));
 
     GLint bindingIndex;
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_BINDING, &bindingIndex));
@@ -1454,30 +1478,59 @@ GLShaderBlockLayoutShPtr GLShader::getBlockLayout(const std::string& blockName) 
   return itr->second->blockLayoutPtr;
 }
 
-void GLShader::setSamplerAttribute(const std::string& attrName, const GLResource* rsrc) {
+namespace {
+
+void bindTextureSamplerRsrc(const std::string& attrName, UniformSamplerAttr* samplerAttr, const GLResourceShPtr& rsrc) {
+  RUNTIME_EX_ASSERT(samplerAttr->size == 1,
+                    "The sampler attribute \"" + attrName + "\" is an array of size " +
+                        std::to_string(samplerAttr->size) +
+                        " and must be set using a vector, not a single texture resource");
+
+  RUNTIME_EX_ASSERT(samplerAttr->target == rsrc->getTarget(),
+                    "Attr mismatch. Sampler expects a " + std::to_string(static_cast<int>(samplerAttr->target)) +
+                        " but the texture is a " + std::to_string(static_cast<int>(rsrc->getTarget())));
+  GLuint id = rsrc->getId();
+  samplerAttr->setAttr((void*)(&id), 1);
+}
+
+}  // namespace
+
+void GLShader::setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc) {
+  auto renderer = getGLRenderer();
+  UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   switch (rsrc->getResourceType()) {
-    case GLResourceType::TEXTURE_2D:
+    case GLResourceType::TEXTURE_2D: {
+      bindTextureSamplerRsrc(attrName, samplerAttr, rsrc);
+      auto tex2drsrc = std::dynamic_pointer_cast<GLTexture2d>(rsrc);
+      CHECK(tex2drsrc);
+      // need to update the bind state according to the
+      // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+      // done in the above bindTextureSamplerRsrc() call
+      // TODO(croot): this changes the state under the nose
+      // of the user, which is not ideal. It's better to
+      // handle active texture unit state in GLBindState
+      // and allow the user to control
+      renderer->unbindAllTextureResources();
+      renderer->bindTexture2d(tex2drsrc);
+    } break;
     case GLResourceType::TEXTURE_2D_ARRAY: {
-      UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
+      bindTextureSamplerRsrc(attrName, samplerAttr, rsrc);
+      auto tex2darrayrsrc = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
+      CHECK(tex2darrayrsrc);
 
-      RUNTIME_EX_ASSERT(samplerAttr->size == 1,
-                        "The sampler attribute \"" + attrName + "\" is an array of size " +
-                            std::to_string(samplerAttr->size) +
-                            " and must be set using a vector, not a single texture resource");
-
-      RUNTIME_EX_ASSERT(samplerAttr->target == rsrc->getTarget(),
-                        "Attr mismatch. Sampler expects a " + std::to_string(static_cast<int>(samplerAttr->target)) +
-                            " but the texture is a " + std::to_string(static_cast<int>(rsrc->getTarget())));
-      GLuint id = rsrc->getId();
-      samplerAttr->setAttr((void*)(&id), 1);
+      // need to update the bind state according to the
+      // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+      // done in the above bindTextureSamplerRsrc() call
+      // TODO(croot): this changes the state under the nose
+      // of the user, which is not ideal. It's better to
+      // handle active texture unit state in GLBindState
+      // and allow the user to control
+      renderer->unbindAllTextureResources();
+      renderer->bindTexture2dArray(tex2darrayrsrc);
     } break;
     default:
       THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " + to_string(rsrc->getResourceType()));
   }
-}
-
-void GLShader::setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc) {
-  setSamplerAttribute(attrName, rsrc.get());
 }
 
 void GLShader::setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures) {
@@ -1498,6 +1551,17 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName, const std::
     rsrcIds[i] = textures[i]->getId();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
+
+  // need to update the bind state according to the
+  // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+  // done in the above setAttr() call
+  // TODO(croot): this changes the state under the nose
+  // of the user, which is not ideal. It's better to
+  // handle active texture unit state in GLBindState
+  // and allow the user to control
+  auto renderer = getGLRenderer();
+  renderer->unbindAllTextureResources();
+  renderer->bindTexture2d(textures.back());
 }
 
 void GLShader::setSamplerArrayAttribute(const std::string& attrName,
@@ -1519,6 +1583,17 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
     rsrcIds[i] = textures[i]->getId();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
+
+  // need to update the bind state according to the
+  // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+  // done in the above bindTextureSamplerRsrc() call
+  // TODO(croot): this changes the state under the nose
+  // of the user, which is not ideal. It's better to
+  // handle active texture unit state in GLBindState
+  // and allow the user to control
+  auto renderer = getGLRenderer();
+  renderer->unbindAllTextureResources();
+  renderer->bindTexture2dArray(textures.back());
 }
 
 void GLShader::setSamplerTextureImageUnit(const std::string& attrName, const GLenum startTexImageUnit) {

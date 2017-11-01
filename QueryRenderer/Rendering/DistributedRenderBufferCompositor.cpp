@@ -282,7 +282,7 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
               rndrFbo->activateEnabledAttachmentsForDrawing();
               renderer->clearAll();
-              scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray.get());
+              scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray);
 
               // run an antialiasing pass only for accumulation layers
               // all other layers should have been anti-aliased at the

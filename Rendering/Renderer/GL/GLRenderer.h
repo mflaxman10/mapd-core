@@ -111,6 +111,7 @@ class GLRenderer : public Renderer {
   void setMinSampleShading(const float minSampleShading);
 
   void bindResource(const Resources::GLResourceShPtr& rsrc);
+  void unbindAllTextureResources();
   void bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc);
   void bindTexture2dArray(const Resources::GLTexture2dArrayShPtr& texArrayRsrc);
   void bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc);

@@ -1016,8 +1016,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     _rendererPtr->enable(GL_BLEND);
 
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->renderAccumulation(
-          _rendererPtr.get(), _rendererPtr->getGpuId(), _accumulationTextureArray.get());
+      accumulatorScalePtr->renderAccumulation(_rendererPtr.get(), _rendererPtr->getGpuId(), _accumulationTextureArray);
     }
 
     if (!doHitTest) {

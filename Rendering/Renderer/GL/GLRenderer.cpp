@@ -332,6 +332,10 @@ void GLRenderer::bindResource(const GLResourceShPtr& rsrc) {
   _bindState.bindResource(rsrc);
 }
 
+void GLRenderer::unbindAllTextureResources() {
+  _bindState.unbindAllTextureResources();
+}
+
 void GLRenderer::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
   _bindState.bindTexture2d(texRsrc);
 }
@@ -566,8 +570,19 @@ void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
 }
 
 void GLRenderer::drawIndexBuffers(const GLenum primitiveMode, const size_t startIndex, int numItemsToDraw) {
-  GLIndexBufferShPtr ibo = getBoundIndexBuffer();
-  CHECK(ibo != nullptr);
+  GLIndexBufferShPtr ibo;
+  auto vao = getBoundVertexArray();
+  if (vao) {
+    ibo = vao->getLastBoundIbo();
+  }
+  if (!ibo) {
+    ibo = getBoundIndexBuffer();
+  }
+  RUNTIME_EX_ASSERT(ibo && ibo->isUsable(),
+                    "An active and usable index buffer or vertex array object with an index buffer needs to be bound "
+                    "to the renderer to draw index buffers");
+
+  // TODO(croot): check for a bound vbo as well?
 
   if (numItemsToDraw < 0) {
     numItemsToDraw = ibo->numItems();
@@ -581,7 +596,15 @@ void GLRenderer::drawIndexBuffers(const GLenum primitiveMode, const size_t start
 
 void GLRenderer::drawIndirectIndexBuffers(const GLenum primitiveMode, const size_t startIndex, int numItemsToDraw) {
   Resources::GLIndirectDrawIndexBufferShPtr indirectBuffer = getBoundIndirectDrawIndexBuffer();
-  GLIndexBufferShPtr ibo = getBoundIndexBuffer();
+  GLIndexBufferShPtr ibo;
+  auto vao = getBoundVertexArray();
+  if (vao) {
+    ibo = vao->getLastBoundIbo();
+  }
+  if (!ibo) {
+    ibo = getBoundIndexBuffer();
+  }
+
   CHECK(indirectBuffer != nullptr && indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_INDEX_BUFFER &&
         ibo != nullptr);
 
@@ -601,7 +624,14 @@ void GLRenderer::drawInstancedIndexBuffers(const GLenum primitiveMode,
                                            int numItemsToDrawInstanced,
                                            const size_t startInstancesIndex,
                                            int numInstances) {
-  GLIndexBufferShPtr ibo = getBoundIndexBuffer();
+  GLIndexBufferShPtr ibo;
+  auto vao = getBoundVertexArray();
+  if (vao) {
+    ibo = vao->getLastBoundIbo();
+  }
+  if (!ibo) {
+    ibo = getBoundIndexBuffer();
+  }
   CHECK(ibo != nullptr);
 
   if (numItemsToDrawInstanced < 0) {
@@ -609,11 +639,10 @@ void GLRenderer::drawInstancedIndexBuffers(const GLenum primitiveMode,
   }
 
   if (numInstances < 0) {
-    auto vaoPtr = getBoundVertexArray();
-    RUNTIME_EX_ASSERT(vaoPtr,
+    RUNTIME_EX_ASSERT(vao,
                       "Automatically determining the number of instances to draw is only supported when a vertex array "
                       "object is bound");
-    numInstances = vaoPtr->numInstances();
+    numInstances = vao->numInstances();
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1

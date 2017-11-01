@@ -30,10 +30,10 @@ class QueryAccumTxPool {
   void setAccumTxInactive(const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& txs);
 
   ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveExtentsTx(::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-                                                                    bool calcStdDev = false);
+                                                                    const bool calcStdDev = false);
   ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveExtentsTx(
-      ::Rendering::GL::Resources::GLTexture2dArray* txArray,
-      bool calcStdDev = false);
+      const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+      const bool calcStdDev = false);
   void setExtentsTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
 
   void resize(size_t width, size_t height);
@@ -48,13 +48,13 @@ class QueryAccumTxPool {
   void _cleanupUnusedTxs();
   void _runExtentsPass(::Rendering::GL::GLRendererShPtr& renderer,
                        ::Rendering::GL::Resources::GLTexture2dShPtr& extentTx,
-                       ::Rendering::GL::Resources::GLTexture2d* tx,
-                       ::Rendering::GL::Resources::GLTexture2dArray* txArray,
+                       const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+                       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
                        bool calcStdDev);
   ::Rendering::GL::Resources::GLTexture2dShPtr _getInactiveExtentsTxInternal(
-      ::Rendering::GL::Resources::GLTexture2d* tx,
-      ::Rendering::GL::Resources::GLTexture2dArray* txArray,
-      bool calcStdDev);
+      const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+      const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+      const bool calcStdDev);
 
   struct TxContainer {
     ::Rendering::GL::Resources::GLTexture2dShPtr tx;

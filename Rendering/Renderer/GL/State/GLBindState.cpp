@@ -19,6 +19,20 @@ namespace Rendering {
 namespace GL {
 namespace State {
 
+#ifndef NDEBUG
+#define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)                                                                   \
+  ([&]() {                                                                                                        \
+    GLint currid;                                                                                                 \
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(enumval, &currid));                                                         \
+    RUNTIME_EX_ASSERT(currid == static_cast<GLint>(rsrcid),                                                       \
+                      "Invalid internal GL state for enum: " + std::to_string(static_cast<int>(enumval)) +        \
+                          ". The current rsrc id is " + std::to_string(currid) + " but was expecting it to be " + \
+                          std::to_string(rsrcid) + ".");                                                          \
+  }())
+#else
+#define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)
+#endif
+
 using Resources::BufferAccessType;
 using Resources::BufferAccessFreq;
 
@@ -40,6 +54,22 @@ void GLBindState::bindResource(const Resources::GLResourceShPtr& rsrc) {
                        " to renderer.");
       break;
   }
+}
+
+void GLBindState::unbindAllTextureResources() {
+  // TODO(croot): modify the bind state to handle active texture unit state, which
+  // would control bound texture state instead of doing this hacky thing.
+  // Right now the active texture unit is hidden away from the user, so when
+  // they bind textures for any purpose, they are unaware that they may be
+  // affecting the underlying state for a texture unit they don't know is
+  // active. It'd be better to add an API to handle active texture unit
+  // state, which would could then be used to handle sampler objects too.
+  MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D, 0));
+  MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0));
+  MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_ARRAY, 0));
+  MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 0));
+  boundTex2d.reset();
+  boundTex2dArray.reset();
 }
 
 void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
@@ -76,6 +106,9 @@ void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
 
     boundTex2d = texRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D, texId);
+  CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_MULTISAMPLE, multiSampleTexId);
 }
 
 void GLBindState::bindTexture2dArray(const Resources::GLTexture2dArrayShPtr& texArrayRsrc) {
@@ -112,6 +145,9 @@ void GLBindState::bindTexture2dArray(const Resources::GLTexture2dArrayShPtr& tex
 
     boundTex2dArray = texArrayRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_ARRAY, texId);
+  CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_MULTISAMPLE_ARRAY, multiSampleTexId);
 }
 
 void GLBindState::bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc) {
@@ -128,6 +164,8 @@ void GLBindState::bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc
 
     boundVbo = vboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_ARRAY_BUFFER_BINDING, vboId);
 }
 
 void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc, Resources::FboBind bindType) {
@@ -164,6 +202,9 @@ void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc, R
       boundDrawFbo = fbRsrc;
     }
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_READ_FRAMEBUFFER_BINDING, (boundReadFbo.expired() ? 0 : boundReadFbo.lock()->getId()));
+  CHECK_IN_SYNC_GL_STATE(GL_DRAW_FRAMEBUFFER_BINDING, (boundDrawFbo.expired() ? 0 : boundDrawFbo.lock()->getId()));
 }
 
 void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
@@ -180,6 +221,8 @@ void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
 
     boundShader = shaderRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_CURRENT_PROGRAM, programId);
 }
 
 void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) {
@@ -204,12 +247,7 @@ void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) 
     boundVao = vaoRsrc;
   }
 
-  if (vaoRsrc) {
-    // need to make sure we update our state to the last bound vbo/ibo from the
-    // vertex array
-    boundVbo = vaoRsrc->getLastBoundVbo();
-    boundIbo = vaoRsrc->getLastBoundIbo();
-  }
+  CHECK_IN_SYNC_GL_STATE(GL_VERTEX_ARRAY_BINDING, vao);
 }
 
 void GLBindState::bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc) {
@@ -226,6 +264,8 @@ void GLBindState::bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc
 
     boundRbo = rboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_RENDERBUFFER_BINDING, rbo);
 }
 
 void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
@@ -247,6 +287,8 @@ void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pbo
 
     boundReadPbo = pboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_PIXEL_UNPACK_BUFFER_BINDING, pbo);
 }
 
 void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
@@ -268,6 +310,8 @@ void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pb
 
     boundWritePbo = pboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_PIXEL_PACK_BUFFER_BINDING, pbo);
 }
 
 void GLBindState::bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc) {
@@ -284,6 +328,8 @@ void GLBindState::bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRs
 
     boundUbo = uboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_UNIFORM_BUFFER_BINDING, ubo);
 }
 
 void GLBindState::bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc) {
@@ -300,6 +346,8 @@ void GLBindState::bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc) 
 
     boundIbo = iboRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_ELEMENT_ARRAY_BUFFER_BINDING, ibo);
 }
 
 void GLBindState::bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferShPtr& indirectRsrc) {
@@ -316,6 +364,8 @@ void GLBindState::bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferSh
 
     boundIndirectBuffer = indirectRsrc;
   }
+
+  CHECK_IN_SYNC_GL_STATE(GL_DRAW_INDIRECT_BUFFER_BINDING, indirect);
 }
 
 Resources::GLTexture2dShPtr GLBindState::getBoundTexture2d() const {

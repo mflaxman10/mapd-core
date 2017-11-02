@@ -55,6 +55,7 @@ class QueryRenderManager::RenderCmdQueue {
   }
 
   void runCommand(RenderFunc f, CleanupFunc cleanf = nullptr) {
+    CHECK(!_stopped);
     ssize_t cmd_id(-1);
     {
       std::lock_guard<std::mutex> lock(_start_cmd_mtx);
@@ -71,12 +72,14 @@ class QueryRenderManager::RenderCmdQueue {
   }
 
   void stop() {
-    _alive = false;
-    _start_cmd_condv.notify_all();
-    _end_cmd_condv.notify_all();
+    if (_alive) {
+      _alive = false;
+      _end_cmd_condv.notify_all();
+      _start_cmd_condv.notify_all();
 
-    std::unique_lock<std::mutex> lock(_stopping_mtx);
-    _stopping_condv.wait(lock, [this] { return _stopped; });
+      std::unique_lock<std::mutex> lock(_stopping_mtx);
+      _stopping_condv.wait(lock, [this] { return _stopped; });
+    }
   }
 
  private:
@@ -143,7 +146,7 @@ class QueryRenderManager::RenderCmdExecutor {
     _thread_id = t1.get_id();
     t1.detach();
   }
-  ~RenderCmdExecutor() {}
+  ~RenderCmdExecutor() { _cmd_queue->stop(); }
 
   const std::thread::id getId() const { return _thread_id; }
   bool isAlive() const { return _alive; }
@@ -256,7 +259,6 @@ QueryRenderManager::~QueryRenderManager() {
 #ifdef HAVE_BLOSC
   blosc_destroy();
 #endif
-  _rndrCmdQueue->stop();
 }
 
 void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,

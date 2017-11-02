@@ -107,30 +107,37 @@ class QueryRenderManager {
                             const std::string& queryStr,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr,
+                            const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                            FirstVertPerRow& firstVertPerRow);
   void updatePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr,
+                            const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                            FirstVertPerRow& firstVertPerRow);
   void deletePolyTableCache(const std::string& polyTableName, const std::string& queryStr = "");
   void deleteAllPolyTableCaches();
 
   void bufferPolyData(const std::string& polyTableName,
                       const std::string& queryStr,
                       const std::vector<double>& verts,
-                      const std::vector<uint32_t>& indices,
                       const PolyTableByteData& polyByteData,
                       const size_t gpuIdx);
 
   void bufferPolyDrawData(const std::string& polyTableName,
                           const std::string& queryStr,
                           const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
-                          const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& polyDrawData,
+                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
+                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& boundsDrawData,
                           const std::unique_ptr<char[]>& perRowData,
                           const QueryDataLayoutShPtr& ssboLayoutPtr,
                           const PolyTableByteData& polyByteData,
                           const size_t gpuIdx);
+
+  const FirstVertPerRow& getFirstVertPerRow(const std::string& polyTableName,
+                                            const size_t gpuIdx) const;
 
   void setPolyQueryReadyForRender(const std::string& polyTableName,
                                   const std::string& queryStr,

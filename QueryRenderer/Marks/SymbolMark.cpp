@@ -615,8 +615,8 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       for (auto& shaderSrc : shaderSrcs) {
         boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
         boost::replace_all(shaderSrc,
-                           ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">",
-                           ssboInstanceName + "[gl_DrawIDARB]." + colName);
+                           ssboInstanceName + "[iSSBOIndex].<" + propName + ">",
+                           ssboInstanceName + "[iSSBOIndex]." + colName);
       }
     }
   }

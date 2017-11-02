@@ -13,7 +13,7 @@ namespace QueryRenderer {
 class QueryRenderCompositor;
 
 enum class FboColorBuffer { COLOR_BUFFER = 0, ID1A_BUFFER, ID1B_BUFFER, ID2_BUFFER, MAX_TEXTURE_BUFFERS = ID2_BUFFER };
-enum class FboRenderBuffer { DEPTH_BUFFER = 0, MAX_RENDER_BUFFERS = DEPTH_BUFFER };
+enum class FboRenderBuffer { DEPTH_BUFFER = 0, DEPTH_AND_STENCIL_BUFFER, MAX_RENDER_BUFFERS = DEPTH_AND_STENCIL_BUFFER };
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -29,6 +29,7 @@ class QueryFramebuffer {
                    int height,
                    bool doHitTest = false,
                    bool doDepthTest = false,
+                   bool doStencil = false,
                    size_t numSamples = 1,
                    const bool useInt64Id = true);
 
@@ -81,7 +82,7 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
   ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(FboColorBuffer texType) const;
   ::Rendering::GL::Resources::GLRenderbufferShPtr getGLRenderbuffer(
-      FboRenderBuffer rboType = FboRenderBuffer::DEPTH_BUFFER) const;
+      FboRenderBuffer rboType) const;
 
   gl::GLuint getId(FboColorBuffer buffer);
   gl::GLuint getId(FboRenderBuffer buffer);
@@ -101,8 +102,8 @@ class QueryFramebuffer {
       size_t numSamples);
 
  private:
-  bool _defaultDoHitTest, _defaultDoDepthTest;
-  bool _doHitTest, _doDepthTest;
+  bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
+  bool _doHitTest, _doDepthTest, _doStencil;
 
   ::Rendering::GL::Resources::GLTexture2dShPtr _rgbaTex;
   ::Rendering::GL::Resources::GLTexture2dShPtr _idTex1A;

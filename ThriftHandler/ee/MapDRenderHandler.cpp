@@ -16,10 +16,25 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id, const Cata
     return false;
   }
 
-  return (cat.getMetadataForColumn(table_id, "mapd_geo_coords") &&
-          cat.getMetadataForColumn(table_id, "mapd_geo_indices") &&
-          cat.getMetadataForColumn(table_id, "mapd_geo_linedrawinfo") &&
-          cat.getMetadataForColumn(table_id, "mapd_geo_polydrawinfo"));
+  // get all column descriptors (public columns only)
+  auto columnDescriptorList = cat.getAllColumnMetadataForTable(table_id, false, false, false);
+
+  // count poly columns
+  // the count may be useful later
+  int numPolyColumns = 0;
+  for (auto it = columnDescriptorList.begin(); it != columnDescriptorList.end(); ++it) {
+    SQLTypes ct = (*it)->columnType.get_type();
+    switch (ct) {
+    case kPOLYGON:
+    case kMULTIPOLYGON:
+      numPolyColumns++;
+    default:
+      break;
+    }
+  }
+
+  // did we find any?
+  return (numPolyColumns > 0);
 }
 
 void init_render_allocator(RenderInfo& render_info,

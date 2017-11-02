@@ -62,9 +62,10 @@ QueryFramebuffer::QueryFramebuffer(GLRenderer* renderer,
                                    int height,
                                    bool doHitTest,
                                    bool doDepthTest,
+                                   bool doStencil,
                                    size_t numSamples,
                                    const bool useInt64Id)
-    : _defaultDoHitTest(doHitTest), _defaultDoDepthTest(doDepthTest), _doHitTest(doHitTest), _doDepthTest(doDepthTest) {
+    : _defaultDoHitTest(doHitTest), _defaultDoDepthTest(doDepthTest), _defaultDoStencil(doStencil), _doHitTest(doHitTest), _doDepthTest(doDepthTest), _doStencil(doStencil) {
   _init(renderer, width, height, numSamples, useInt64Id);
 }
 
@@ -80,10 +81,14 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
     // When we get to a point that we need to composite using depth
     // too, then we can remove the overrideDepth argument.
 
+    // @TODO(simon.eves) make stencil work in compositor mode
+
     : _defaultDoHitTest(compositor->doHitTest()),
       _defaultDoDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
+      _defaultDoStencil(false),
       _doHitTest(compositor->doHitTest()),
-      _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()) {
+      _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
+      _doStencil(false) {
   _init(compositor, renderer, useInt64Id);
 }
 
@@ -113,7 +118,12 @@ void QueryFramebuffer::_init(::Rendering::GL::GLRenderer* renderer,
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
-  if (_defaultDoDepthTest) {
+  if (_defaultDoDepthTest && _defaultDoStencil) {
+      _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, width, height, numSamples);
+      attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
+      attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
+  }
+  else if (_defaultDoDepthTest) {
     _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_BUFFER, width, height, numSamples);
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
   }
@@ -151,7 +161,9 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
     // too, replace the following createFboRenderbuffer(...) call with:
     //
     // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
-    //
+
+    // @TODO(simon.eves) stencil support
+
     _rbo = createFboRenderbuffer(rsrcMgr,
                                  FboRenderBuffer::DEPTH_BUFFER,
                                  compositor->getWidth(),
@@ -223,6 +235,7 @@ GLTexture2dShPtr QueryFramebuffer::getGLTexture2d(FboColorBuffer texType) const 
 GLRenderbufferShPtr QueryFramebuffer::getGLRenderbuffer(FboRenderBuffer rboType) const {
   switch (rboType) {
     case FboRenderBuffer::DEPTH_BUFFER:
+    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
       return _rbo;
     default:
       CHECK(false);
@@ -250,6 +263,7 @@ GLuint QueryFramebuffer::getId(FboColorBuffer buffer) {
 GLuint QueryFramebuffer::getId(FboRenderBuffer buffer) {
   switch (buffer) {
     case FboRenderBuffer::DEPTH_BUFFER:
+    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
       return (_rbo ? _rbo->getId() : 0);
     default:
       return 0;
@@ -632,6 +646,8 @@ GLRenderbufferShPtr QueryFramebuffer::createFboRenderbuffer(GLResourceManagerShP
   switch (rboType) {
     case FboRenderBuffer::DEPTH_BUFFER:
       return rsrcMgr->createRenderbuffer(width, height, GL_DEPTH_COMPONENT32F, numSamples);
+    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
+      return rsrcMgr->createRenderbuffer(width, height, GL_DEPTH32F_STENCIL8, numSamples);
     default:
       CHECK(false);
   }

@@ -2,13 +2,13 @@
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
 
+#include "Shared/PolyData2d.h"
+
 #include <Rendering/Colors/ColorRGBA.h>
 #include <Rendering/Math/AABox.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Rendering/Renderer/GL/Resources/GLShaderBlockLayout.h>
-
-#include <poly2tri/poly2tri.h>
 
 #include <boost/regex.hpp>
 #include <boost/filesystem.hpp>
@@ -20,6 +20,7 @@ namespace QueryRenderer {
 
 using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::Resources::GLBufferType;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
@@ -115,14 +116,6 @@ GLVertexBufferWkPtr BaseQueryPolyDataTable::getGLVertexBuffer(const GpuId& gpuId
   return (itr->second.vbo ? itr->second.vbo->getGLVertexBufferPtr() : nullptr);
 }
 
-GLIndexBufferWkPtr BaseQueryPolyDataTable::getGLIndexBuffer(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
-
-  return (itr->second.ibo ? itr->second.ibo->getGLIndexBufferPtr() : nullptr);
-}
-
 GLShaderStorageBufferWkPtr BaseQueryPolyDataTable::getGLShaderStorageBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
@@ -131,20 +124,28 @@ GLShaderStorageBufferWkPtr BaseQueryPolyDataTable::getGLShaderStorageBuffer(cons
   return (itr->second.ssbo ? itr->second.ssbo->getGLShaderStorageBufferPtr() : nullptr);
 }
 
-GLIndirectDrawVertexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const {
+GLIndirectDrawVertexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
 
-  return (itr->second.indvbo ? itr->second.indvbo->getGLIndirectVboPtr() : nullptr);
+  return (itr->second.ivbo_lines ? itr->second.ivbo_lines->getGLIndirectVboPtr() : nullptr);
 }
 
-GLIndirectDrawIndexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const {
+GLIndirectDrawVertexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
 
-  return (itr->second.indibo ? itr->second.indibo->getGLIndirectIboPtr() : nullptr);
+  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->getGLIndirectVboPtr() : nullptr);
+}
+
+GLIndirectDrawVertexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+
+  return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->getGLIndirectVboPtr() : nullptr);
 }
 
 std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
@@ -164,9 +165,9 @@ PolyTableByteData BaseQueryPolyDataTable::getPolyBufferByteData(const GpuId& gpu
 
   return {
       (itr->second.vbo ? static_cast<int>(itr->second.vbo->getNumBytes()) : 0),
-      (itr->second.ibo ? static_cast<int>(itr->second.ibo->getNumBytes()) : 0),
-      (itr->second.indvbo ? static_cast<int>(itr->second.indvbo->getNumBytes()) : 0),
-      (itr->second.indibo ? static_cast<int>(itr->second.indibo->getNumBytes()) : 0),
+      (itr->second.ivbo_lines ? static_cast<int>(itr->second.ivbo_lines->getNumBytes()) : 0),
+      (itr->second.ivbo_polys ? static_cast<int>(itr->second.ivbo_polys->getNumBytes()) : 0),
+      (itr->second.ivbo_bounds ? static_cast<int>(itr->second.ivbo_bounds->getNumBytes()) : 0),
       (itr->second.ssbo ? static_cast<int>(itr->second.ssbo->getNumBytes()) : 0),
   };
 }
@@ -179,9 +180,9 @@ PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId& gpuId) 
   PolyTableDataInfo bufferData;
 
   bufferData.numVerts = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
-  bufferData.numTris = (itr->second.ibo ? itr->second.ibo->numItems() / 3 : 0);
-  bufferData.numLineLoops = (itr->second.indvbo ? itr->second.indvbo->numItems() : 0);
-  bufferData.numPolys = (itr->second.indibo ? itr->second.indibo->numItems() : 0);
+  bufferData.numLineLoops = (itr->second.ivbo_lines ? itr->second.ivbo_lines->numItems() : 0);
+  bufferData.numPolys = (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0);
+  bufferData.numBounds = (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->numItems() : 0);
   bufferData.numDataBytes = (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
 
   return bufferData;
@@ -446,7 +447,7 @@ int SqlQueryPolyDataTableCache::numRows(const GpuId& gpuId) {
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  return (itr->second.indibo ? itr->second.indibo->numItems() : 0);
+  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0); // @TODO does this need to be numPolys or numBounds?
 }
 
 BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::getQueryBuffers(const GpuId& gpuId) {
@@ -490,10 +491,6 @@ PolyVboIboCudaHandles SqlQueryPolyDataTableCache::getVboIboCudaHandlesPreQuery(c
     rtn.verts = itr->second.vbo->getCudaHandlePreQuery();
   }
 
-  if (itr->second.ibo) {
-    rtn.polyIndices = itr->second.ibo->getCudaHandlePreQuery();
-  }
-
   return rtn;
 }
 
@@ -508,12 +505,16 @@ PolyIndirectSsboCudaHandles SqlQueryPolyDataTableCache::getIndirectSsboCudaHandl
     rtn.perRowData = itr->second.ssbo->getCudaHandlePreQuery();
   }
 
-  if (itr->second.indvbo) {
-    rtn.lineDrawStruct = itr->second.indvbo->getCudaHandlePreQuery();
+  if (itr->second.ivbo_lines) {
+    rtn.lineDrawStruct = itr->second.ivbo_lines->getCudaHandlePreQuery();
   }
 
-  if (itr->second.indibo) {
-    rtn.polyDrawStruct = itr->second.indibo->getCudaHandlePreQuery();
+  if (itr->second.ivbo_polys) {
+    rtn.polyDrawStruct = itr->second.ivbo_polys->getCudaHandlePreQuery();
+  }
+
+  if (itr->second.ivbo_bounds) {
+    rtn.boundsDrawStruct = itr->second.ivbo_bounds->getCudaHandlePreQuery();
   }
 
   return rtn;
@@ -525,7 +526,7 @@ PolyVboIboBufferPtrs SqlQueryPolyDataTableCache::getVboIboBufferPtrsPreQuery(con
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  return {itr->second.vbo, itr->second.ibo};
+  return {itr->second.vbo};
 }
 
 PolyIndirectSsboBufferPtrs SqlQueryPolyDataTableCache::getIndirectSsboBufferPtrsPreQuery(const GpuId& gpuId) {
@@ -533,7 +534,7 @@ PolyIndirectSsboBufferPtrs SqlQueryPolyDataTableCache::getIndirectSsboBufferPtrs
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  return {itr->second.ssbo, itr->second.indvbo, itr->second.indibo};
+  return {itr->second.ssbo, itr->second.ivbo_lines, itr->second.ivbo_polys, itr->second.ivbo_bounds};
 }
 void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
                                                  const QueryDataLayoutShPtr& vertLayoutPtr,
@@ -561,20 +562,20 @@ void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
 
     if (ssboLayoutPtr) {
       itr->second.ssbo->setBufferLayout(
-          ssboLayoutPtr->convertToShaderBlockBufferLayout(qrmGpuCache->supportedExtensions), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(qrmGpuCache->supportedExtensions), usedBytes, 0);
     }
   }
 
-  if (itr->second.ibo) {
-    itr->second.ibo->updatePostQuery(itr->second.ibo->getNumBytes());
+  if (itr->second.ivbo_lines) {
+    itr->second.ivbo_lines->updatePostQuery(itr->second.ivbo_lines->getNumBytes());
   }
 
-  if (itr->second.indvbo) {
-    itr->second.indvbo->updatePostQuery(itr->second.indvbo->getNumBytes());
+  if (itr->second.ivbo_polys) {
+    itr->second.ivbo_polys->updatePostQuery(itr->second.ivbo_polys->getNumBytes());
   }
 
-  if (itr->second.indibo) {
-    itr->second.indibo->updatePostQuery(itr->second.indibo->getNumBytes());
+  if (itr->second.ivbo_bounds) {
+    itr->second.ivbo_bounds->updatePostQuery(itr->second.ivbo_bounds->getNumBytes());
   }
 }
 
@@ -938,117 +939,6 @@ bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCa
   return data_updated;
 }
 
-template <typename T>
-struct PolyData2d {
-  // T xmin, xmax, ymin, ymax;
-  ::Rendering::Math::AABox<T, 2> bounds;
-
-  std::vector<T> x_coords;
-  std::vector<T> y_coords;
-  std::vector<unsigned int> triangulation_indices;
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawInfo;
-  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> polyDrawInfo;
-
-  PolyData2d(unsigned int startVert = 0, unsigned int startIdx = 0)
-      : _ended(true), _startVert(startVert), _startIdx(startIdx), _startTriIdx(0) {}
-  ~PolyData2d() {}
-
-  size_t numVerts() const { return x_coords.size(); }
-  size_t numPolys() const { return polyDrawInfo.size(); }
-  size_t numLineLoops() const { return lineDrawInfo.size(); }
-  size_t numTris() const {
-    CHECK(triangulation_indices.size() % 3 == 0);
-    return triangulation_indices.size() / 3;
-  }
-  size_t numIndices() const { return triangulation_indices.size(); }
-
-  unsigned int startVert() const { return _startVert; }
-  unsigned int startIdx() const { return _startIdx; }
-
-  void beginPoly() {
-    assert(_ended);
-    _ended = false;
-    _startTriIdx = numVerts() - lineDrawInfo.back().count;
-
-    if (!polyDrawInfo.size()) {
-      polyDrawInfo.emplace_back(0, _startIdx, _startVert);
-    }
-  }
-
-  void endPoly() {
-    assert(!_ended);
-    _ended = true;
-  }
-
-  void beginLine() {
-    assert(_ended);
-    _ended = false;
-
-    lineDrawInfo.emplace_back(0, _startVert + numVerts());
-  }
-
-  void addLinePoint(const std::shared_ptr<p2t::Point>& vertPtr) {
-    _addPoint(static_cast<T>(vertPtr->x), static_cast<T>(vertPtr->y));
-    lineDrawInfo.back().count++;
-  }
-
-  bool endLine() {
-    bool rtn = false;
-    auto& lineDrawItem = lineDrawInfo.back();
-    size_t idx0 = lineDrawItem.firstIndex - _startVert;
-    size_t idx1 = idx0 + (lineDrawItem.count - 1);
-    if (x_coords[idx0] == x_coords[idx1] && y_coords[idx0] == y_coords[idx1]) {
-      x_coords.pop_back();
-      y_coords.pop_back();
-      lineDrawItem.count--;
-      rtn = true;
-    }
-
-    // repeat the first 3 vertices to fully create the "loop"
-    // since it will be drawn using the GL_LINE_STRIP_ADJACENCY
-    // primitive type
-    int num = lineDrawItem.count;
-    for (int i = 0; i < 3; ++i) {
-      int idx = (idx0 + (i % num));
-      x_coords.push_back(x_coords[idx]);
-      y_coords.push_back(y_coords[idx]);
-    }
-    lineDrawItem.count += 3;
-
-    // add an empty coord as a separator
-    // coords.push_back(-10000000.0);
-    // coords.push_back(-10000000.0);
-
-    _ended = true;
-    return rtn;
-  }
-
-  void addTriangle(unsigned int idx0, unsigned int idx1, unsigned int idx2) {
-    // triangulation_indices.push_back(idx0);
-    // triangulation_indices.push_back(idx1);
-    // triangulation_indices.push_back(idx2);
-
-    triangulation_indices.push_back(_startTriIdx + idx0);
-    triangulation_indices.push_back(_startTriIdx + idx1);
-    triangulation_indices.push_back(_startTriIdx + idx2);
-
-    polyDrawInfo.back().count += 3;
-  }
-
- private:
-  bool _ended;
-  unsigned int _startVert;
-  unsigned int _startIdx;
-  unsigned int _startTriIdx;
-
-  void _addPoint(T x, T y) {
-    bounds.encapsulate({x, y});
-
-    x_coords.push_back(x);
-    y_coords.push_back(y);
-  }
-};
-
 static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson::Value& obj,
                                                                 const std::string& coordName) {
   rapidjson::Value::ConstMemberIterator mitr = obj.FindMember(coordName.c_str());
@@ -1092,16 +982,11 @@ static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson:
 template <typename T>
 static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
                                     const rapidjson::Value& yarray,
-                                    PolyData2d<T>& polyData) {
-  std::vector<std::shared_ptr<p2t::Point>> vertexShPtrs;
-  std::vector<p2t::Point*> vertexPtrs;
-  std::vector<int> tris;
-  std::unordered_map<p2t::Point*, int> pointIndices;
-
-  T x, y;
+                                    T& polyData) {
+  typename T::datatype x, y;
   double x_d, y_d;
 
-  polyData.beginLine();
+  polyData.beginRing();
 
   // NOTE: xarray & yarray have already been validated (both are arrays and are of the same size)
   for (rapidjson::SizeType i = 0; i < xarray.Size(); i++) {
@@ -1117,8 +1002,8 @@ static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
                                              "Found a non-number at index " + std::to_string(i) +
                                                  " in the \"y\" coord of the polygon. All coords must be numbers."));
 
-    x = RapidJSONUtils::getNumValFromJSONObj<T>(xarray[i]);
-    y = RapidJSONUtils::getNumValFromJSONObj<T>(yarray[i]);
+    x = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(xarray[i]);
+    y = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(yarray[i]);
 
     // TODO(croot): provide some transform functions?
     // x_d = lon2x_d(x);
@@ -1127,54 +1012,17 @@ static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
     x_d = static_cast<double>(x);
     y_d = static_cast<double>(y);
 
-    if (!vertexPtrs.size() || vertexPtrs.back()->x != x_d || vertexPtrs.back()->y != y_d) {
-      vertexShPtrs.emplace_back(new p2t::Point(x_d, y_d));
-      polyData.addLinePoint(vertexShPtrs.back());
-      vertexPtrs.push_back(vertexShPtrs.back().get());
-
-      pointIndices.insert({vertexShPtrs.back().get(), vertexPtrs.size() - 1});
-    }
+    polyData.addPoint(x_d, y_d);
   }
 
-  if (polyData.endLine()) {
-    p2t::Point* lastVert = vertexPtrs.back();
-    vertexPtrs.pop_back();
-    pointIndices.erase(lastVert);
-    vertexShPtrs.pop_back();
-  }
-
-  p2t::CDT triangulator(vertexPtrs);
-
-  triangulator.Triangulate();
-
-  int idx0, idx1, idx2;
-
-  std::unordered_map<p2t::Point*, int>::iterator itr;
-
-  polyData.beginPoly();
-  for (p2t::Triangle* tri : triangulator.GetTriangles()) {
-    itr = pointIndices.find(tri->GetPoint(0));
-    CHECK(itr != pointIndices.end()) << "Could not properly triangulate polygon. Could be self-intersecting.";
-    idx0 = itr->second;
-
-    itr = pointIndices.find(tri->GetPoint(1));
-    CHECK(itr != pointIndices.end()) << "Could not properly triangulate polygon. Could be self-intersecting.";
-    idx1 = itr->second;
-
-    itr = pointIndices.find(tri->GetPoint(2));
-    CHECK(itr != pointIndices.end()) << "Could not properly triangulate polygon. Could be self-intersecting.";
-    idx2 = itr->second;
-
-    polyData.addTriangle(idx0, idx1, idx2);
-  }
-  polyData.endPoly();
+  polyData.endRing();
 }
 
 template <>
-void TDataColumn<PolyData2d<double>>::push_back(const std::string& val) {}
+void TDataColumn<PolyData2dDS>::push_back(const std::string& val) {}
 
 template <>
-void TDataColumn<PolyData2d<double>>::_initFromRowMajorJSONObj(const rapidjson::Value& dataArrayObj) {
+void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const rapidjson::Value& dataArrayObj) {
   RUNTIME_EX_ASSERT(dataArrayObj.IsArray(),
                     RapidJSONUtils::getJsonParseErrorStr(dataArrayObj, "Row-major data object is not an array."));
 
@@ -1199,13 +1047,9 @@ void TDataColumn<PolyData2d<double>>::_initFromRowMajorJSONObj(const rapidjson::
             "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
                 " in data array has mismatched sizes in the \"x\" & \"y\" coords. They must be the same length."));
 
-    if (_columnDataPtr->size()) {
-      _columnDataPtr->emplace_back(_columnDataPtr->back().startVert() + _columnDataPtr->back().numVerts(),
-                                   _columnDataPtr->back().startIdx() + _columnDataPtr->back().numIndices());
-    } else {
-      _columnDataPtr->emplace_back();
-    }
+    _columnDataPtr->emplace_back();
     if (mitrx->value[0].IsArray()) {
+      _columnDataPtr->back().beginPoly();
       for (rapidjson::SizeType i = 0; i < mitrx->value.Size(); i++) {
         RUNTIME_EX_ASSERT(
             mitrx->value[i].IsArray() && mitry->value[i].IsArray() && mitrx->value[i].Size() == mitry->value[i].Size(),
@@ -1214,150 +1058,188 @@ void TDataColumn<PolyData2d<double>>::_initFromRowMajorJSONObj(const rapidjson::
                                                      " in data array has mismatched types/sizes in the \"x\" & \"y\" "
                                                      "coords. They must be the same type & same length."));
 
-        buildPolygonFromJSONObj<double>(mitrx->value[i], mitry->value[i], _columnDataPtr->back());
+        buildPolygonFromJSONObj<PolyData2dDS>(mitrx->value[i], mitry->value[i], _columnDataPtr->back());
       }
+      _columnDataPtr->back().endPoly();
     } else {
-      buildPolygonFromJSONObj<double>(mitrx->value, mitry->value, _columnDataPtr->back());
+      _columnDataPtr->back().beginPoly();
+      buildPolygonFromJSONObj<PolyData2dDS>(mitrx->value, mitry->value, _columnDataPtr->back());
+      _columnDataPtr->back().endPoly();
     }
   }
 }
 
 template <>
-QueryDataType TDataColumn<PolyData2d<double>>::getColumnType() {
+QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
   return QueryDataType::POLYGON_DOUBLE;
 }
 
-template <typename T>
-static int getNumVertsInPolyColumn(TDataColumn<PolyData2d<T>>* polyDataCol) {
-  int numVerts = 0;
+template <typename T, bool INTERLEAVED>
+static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
+                            TDataColumn<T>* polyDataCol) {
+  // data size
+  int dataSz = sizeof(typename T::datatype);
 
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
+  // separator value
+  const auto SEPARATOR_VAL = std::numeric_limits<typename T::datatype>::lowest();
 
-  for (auto& polyData : (*polyDataVec)) {
-    numVerts += polyData.numVerts();
+  // the PolyData
+  std::vector<T>* polyDataVec = polyDataCol->getColumnData().get();
+  CHECK(polyDataVec);
+
+  // first pass
+  // count verts and determine expansion for repeats and separators
+  int numTotalVerts = 0;
+  for (const auto& pd : *polyDataVec) {
+    // how many raw verts
+    int numRawVerts = pd.numVerts();
+    CHECK_GT(numRawVerts, 0);
+    // how many rings
+    int numRings = pd.ring_sizes.size();
+    CHECK_GT(numRings, 0);
+    // now we know how many repeats and separators will be inserted
+    int numRepeatVerts = numRings * 3;
+    int numSeparatorVerts = numRings - 1;
+    // how many bounds verts
+    int numBoundsVerts = 4;
+    // total
+    numTotalVerts += (numRawVerts + numRepeatVerts + numSeparatorVerts + numBoundsVerts);
   }
 
-  return numVerts;
-}
+  // how many total bytes
+  int numTotalBytes = numTotalVerts * dataSz * 2;
 
-template <typename T>
-static int getNumPolysInPolyColumn(TDataColumn<PolyData2d<T>>* polyDataCol) {
-  int numPolys = 0;
-
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
-
-  for (auto& polyData : (*polyDataVec)) {
-    numPolys += polyData.numPolys();
-  }
-
-  return numPolys;
-}
-
-template <typename T>
-static int getNumTrisInPolyColumn(TDataColumn<PolyData2d<T>>* polyDataCol) {
-  int numTris = 0;
-
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
-
-  for (auto& polyData : (*polyDataVec)) {
-    numTris += polyData.numTris();
-  }
-
-  return numTris;
-}
-
-template <typename T>
-static int getNumLineLoopsInPolyColumn(TDataColumn<PolyData2d<T>>* polyDataCol) {
-  int numLineLoops = 0;
-
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
-
-  for (auto& polyData : (*polyDataVec)) {
-    numLineLoops += polyData.numLineLoops();
-  }
-
-  return numLineLoops;
-}
-
-template <typename T>
-static int setSequentialPolygonalData(std::unique_ptr<char[]>& byteDataPtr,
-                                      TDataColumn<PolyData2d<T>>* polyDataCol,
-                                      int numTotalVerts) {
-  int dataSz = sizeof(T);
-
-  // get x & y data
-  int numBytes = numTotalVerts * dataSz * 2;
-  int numBytesPerItem = dataSz * 2;
-
-  // now cpy the column data into one big buffer, sequentially, and
-  // buffer it all to the gpu via the VBO.
-  // char byteData[numBytes];
-  byteDataPtr.reset(new char[numBytes]);
+  // now we can make the output buffer
+  byteDataPtr.reset(new char[numTotalBytes]);
   char* byteData = byteDataPtr.get();
+  CHECK(byteData);
+  memset(byteData, 0x0, numTotalBytes);
 
-  // float byteData[numBytes/sizeof(float)];
-  // memset(byteData, 0x0, numBytes);
-  // memset(&byteData[0], 0x0, numBytes);
-  memset(byteData, 0x0, numBytes);
-
-  int startIdx = 0;
-  int bufSz;
-
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
-
-  // get x coords first
-  for (auto& polyData : (*polyDataVec)) {
-    bufSz = polyData.x_coords.size() * dataSz;
-    memcpy(&byteData[startIdx], &polyData.x_coords[0], bufSz);
-    startIdx += bufSz;
-  }
-
-  // now get y coords
-  for (auto& polyData : (*polyDataVec)) {
-    bufSz = polyData.y_coords.size() * dataSz;
-    memcpy(&byteData[startIdx], &polyData.y_coords[0], bufSz);
-    startIdx += bufSz;
-  }
-
-  return numBytesPerItem;
-}
-
-template <typename T>
-static int setInterleavedPolygonalData(std::unique_ptr<char[]>& byteDataPtr,
-                                       TDataColumn<PolyData2d<T>>* polyDataCol,
-                                       int numTotalVerts) {
-  int dataSz = sizeof(T);
-
-  // get x & y data
-  int numBytes = numTotalVerts * dataSz * 2;
-  int numBytesPerItem = dataSz * 2;
-
-  // now cpy the column data into one big buffer, sequentially, and
-  // buffer it all to the gpu via the VBO.
-  // char byteData[numBytes];
-  byteDataPtr.reset(new char[numBytes]);
-  char* byteData = byteDataPtr.get();
-
-  // float byteData[numBytes/sizeof(float)];
-  // memset(byteData, 0x0, numBytes);
-  // memset(&byteData[0], 0x0, numBytes);
-  memset(byteData, 0x0, numBytes);
-
-  int startIdx = 0;
-
-  std::vector<PolyData2d<T>>* polyDataVec = polyDataCol->getColumnData().get();
-
-  // get x/y coords in interleaved fashion
-  for (auto& polyData : (*polyDataVec)) {
-    for (size_t i = 0; i < polyData.numVerts(); ++i) {
-      memcpy(&byteData[startIdx], &polyData.x_coords[i], dataSz);
-      startIdx += dataSz;
-      memcpy(&byteData[startIdx], &polyData.y_coords[i], dataSz);
-      startIdx += dataSz;
+  // second pass
+  // copy in the verts, with repeats and separators
+  if (INTERLEAVED) {
+    // interleaved version
+    int startBytes = 0;
+    for (const auto& pd : *polyDataVec) {
+      size_t numRings = pd.ring_sizes.size();
+      CHECK_GE(numRings, 0);
+      size_t lastRing = numRings - 1;
+      int startVert = 0;
+      for (size_t ring = 0; ring < numRings; ring++) {
+        int rs = pd.ring_sizes[ring];
+        CHECK_GE(rs, 3);
+        // copy raw verts
+        for (int i = 0; i < rs; ++i) {
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &pd.x_coords[startVert + i], dataSz);
+          startBytes += dataSz;
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &pd.y_coords[startVert + i], dataSz);
+          startBytes += dataSz;
+        }
+        // repeat first three verts
+        for (int i = 0; i < 3; ++i) {
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &pd.x_coords[startVert + i], dataSz);
+          startBytes += dataSz;
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &pd.y_coords[startVert + i], dataSz);
+          startBytes += dataSz;
+        }
+        // separator between rings only
+        if (ring < lastRing) {
+          // separator
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &SEPARATOR_VAL, dataSz);
+          startBytes += dataSz;
+          CHECK_LT(startBytes, numTotalBytes);
+          memcpy(byteData + startBytes, &SEPARATOR_VAL, dataSz);
+          startBytes += dataSz;
+        }
+        // next ring
+        startVert += rs;
+      }
+      // bounds
+      typename T::datatype bounds[8] = { pd.bounds.getMinPoint()[0], // LL
+                                         pd.bounds.getMinPoint()[1],
+                                         pd.bounds.getMinPoint()[0], // UL
+                                         pd.bounds.getMaxPoint()[1],
+                                         pd.bounds.getMaxPoint()[0], // UR
+                                         pd.bounds.getMaxPoint()[1],
+                                         pd.bounds.getMaxPoint()[0], // LR
+                                         pd.bounds.getMinPoint()[1] };
+      CHECK_LT(startBytes, numTotalBytes);
+      memcpy(byteData + startBytes, &bounds, dataSz * 8);
+      startBytes += dataSz * 8;
     }
+    CHECK_EQ(startBytes, numTotalBytes);
+  } else {
+    // sequential version
+    int startBytesX = 0;
+    int startBytesY = numTotalVerts * dataSz;
+    const size_t numBytes3 = 3 * dataSz;
+    for (const auto& pd : *polyDataVec) {
+      // x and y must be the same size
+      CHECK(pd.x_coords.size() == pd.y_coords.size());
+      size_t numRings = pd.ring_sizes.size();
+      size_t lastRing = numRings - 1;
+      int startVert = 0;
+      for (size_t ring = 0; ring < numRings; ring++) {
+        int rs = pd.ring_sizes[ring];
+        CHECK_GE(rs, 3);
+        // copy x and y raw verts
+        const size_t numBytesRaw = rs * dataSz;
+        CHECK_LT(startBytesX, numTotalBytes);
+        CHECK_LT(startBytesY, numTotalBytes);
+        memcpy(byteData + startBytesX, &pd.x_coords[startVert], numBytesRaw);
+        memcpy(byteData + startBytesY, &pd.y_coords[startVert], numBytesRaw);
+        // step
+        startBytesX += numBytesRaw;
+        startBytesY += numBytesRaw;
+        // repeat and and y first three verts
+        CHECK_LT(startBytesX, numTotalBytes);
+        CHECK_LT(startBytesY, numTotalBytes);
+        memcpy(byteData + startBytesX, &pd.x_coords[startVert], numBytes3);
+        memcpy(byteData + startBytesY, &pd.y_coords[startVert], numBytes3);
+        // step
+        startBytesX += numBytes3;
+        startBytesY += numBytes3;
+        // separator between rings only
+        if (ring < lastRing) {
+          // separator
+          CHECK_LT(startBytesX, numTotalBytes);
+          CHECK_LT(startBytesY, numTotalBytes);
+          memcpy(byteData + startBytesX, &SEPARATOR_VAL, dataSz);
+          memcpy(byteData + startBytesY, &SEPARATOR_VAL, dataSz);
+          // step
+          startBytesX += dataSz;
+          startBytesY += dataSz;
+        }
+        // next ring
+        startVert += rs;
+      }
+      // bounds
+      typename T::datatype boundsX[4] = { pd.bounds.getMinPoint()[0],   // LLX
+                                          pd.bounds.getMinPoint()[0],   // ULX
+                                          pd.bounds.getMaxPoint()[0],   // URX
+                                          pd.bounds.getMaxPoint()[0] }; // LRX
+      typename T::datatype boundsY[4] = { pd.bounds.getMinPoint()[1],   // LLY
+                                          pd.bounds.getMaxPoint()[1],   // ULY
+                                          pd.bounds.getMaxPoint()[1],   // URY
+                                          pd.bounds.getMinPoint()[1] }; // LRY
+      CHECK_LT(startBytesX, numTotalBytes);
+      CHECK_LT(startBytesY, numTotalBytes);
+      memcpy(byteData + startBytesX, &boundsX, dataSz * 4);
+      memcpy(byteData + startBytesY, &boundsY, dataSz * 4);
+      startBytesX += dataSz * 4;
+      startBytesY += dataSz * 4;
+    }
+    CHECK_EQ(startBytesX, numTotalVerts * dataSz);
+    CHECK_EQ(startBytesY, numTotalBytes);
   }
 
-  return numBytesPerItem;
+  // done
+  return numTotalBytes;
 }
 
 static const rapidjson::Value& getCoordStartItem(const rapidjson::Value::ConstMemberIterator& mitr) {
@@ -1373,7 +1255,7 @@ static const rapidjson::Value& getCoordStartItem(const rapidjson::Value::ConstMe
   return (*array)[0];
 }
 
-std::tuple<DataColumnUqPtr, int, int, int, int> createPolyDataColumnFromRowMajorObj(
+DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
     const std::string& columnName,
     const rapidjson::Value::ConstMemberIterator& x_coord,
     const rapidjson::Value::ConstMemberIterator& y_coord,
@@ -1399,16 +1281,10 @@ std::tuple<DataColumnUqPtr, int, int, int, int> createPolyDataColumnFromRowMajor
         RapidJSONUtils::getJsonParseErrorStr(dataArray, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
     polyDataColumnPtr.reset(
-        new TDataColumn<PolyData2d<double>>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
-    auto polyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumnPtr.get());
+        new TDataColumn<PolyData2dDS>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
+    auto polyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumnPtr.get());
     CHECK(polyDataColumn != nullptr);
-
-    int numVerts = getNumVertsInPolyColumn(polyDataColumn);
-    int numPolys = getNumPolysInPolyColumn(polyDataColumn);
-    int numTris = getNumTrisInPolyColumn(polyDataColumn);
-    int numLineLoops = getNumLineLoopsInPolyColumn(polyDataColumn);
-
-    return std::make_tuple(std::move(polyDataColumnPtr), numVerts, numPolys, numTris, numLineLoops);
+    return polyDataColumnPtr;
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         xitem, "Cannot create poly data. The JSON data type for the coordinates is not supported."));
@@ -1424,14 +1300,10 @@ PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
                              QueryDataTableType type,
                              bool buildIdColumn,
                              DataTable::VboType vboType)
-    : BaseQueryPolyDataTable(ctx->getRootGpuCache(), type),
+    : BaseQueryPolyDataTable(ctx->getRootGpuCache(), type, {}),
       BaseQueryDataTableJSON(ctx, name, obj, objPath),
       _vboType(vboType),
-      _numRows(0),
-      _numVerts(0),
-      _numPolys(0),
-      _numTris(0),
-      _numLineLoops(0) {
+      _numRows(0) {
   _buildPolyDataFromJSONObj(obj, objPath, buildIdColumn);
   _initGpuResources(ctx->getRootGpuCache());
 }
@@ -1627,12 +1499,7 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
                     RapidJSONUtils::getJsonParseErrorStr(
                         _ctx->getUserWidgetIds(), item, "Z coordinates for polygons are currently unsupported."));
 
-  auto dataTuple = createPolyDataColumnFromRowMajorObj(defaultPolyDataColumnName, mitrx, mitry, obj);
-  _columns.push_back(std::move(std::get<0>(dataTuple)));
-  _numVerts = std::get<1>(dataTuple);
-  _numPolys = std::get<2>(dataTuple);
-  _numTris = std::get<3>(dataTuple);
-  _numLineLoops = std::get<4>(dataTuple);
+  _columns.push_back(createPolyDataColumnFromRowMajorObj(defaultPolyDataColumnName, mitrx, mitry, obj));
 
   // init all non-coord columns
   for (mitr = item.MemberBegin(); mitr != item.MemberEnd(); ++mitr) {
@@ -1740,20 +1607,20 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) {
 
     auto vboData = _createVBOData();
     gpuData.vbo.reset(new QueryVertexBuffer(renderer));
-    gpuData.vbo->bufferData(std::get<1>(vboData).get(), _numVerts * std::get<2>(vboData), std::get<0>(vboData));
+    gpuData.vbo->bufferData(std::get<1>(vboData).get(), std::get<2>(vboData), std::get<0>(vboData));
 
     auto ssboData = _createSSBOData();
     gpuData.ssbo.reset(new QueryShaderStorageBuffer(renderer));
-    gpuData.ssbo->bufferData(std::get<1>(ssboData).get(), _numRows * std::get<2>(ssboData), std::get<0>(ssboData));
-
-    auto iboData = _createIBOData();
-    gpuData.ibo.reset(new QueryIndexBuffer(renderer, iboData));
+    gpuData.ssbo->bufferData(std::get<1>(ssboData).get(), std::get<2>(ssboData), std::get<0>(ssboData));
 
     auto lineData = _createLineDrawData();
-    gpuData.indvbo.reset(new QueryIndirectVbo(renderer, lineData));
+    gpuData.ivbo_lines.reset(new QueryIndirectVbo(renderer, lineData));
 
-    auto vertexData = _createPolyDrawData();
-    gpuData.indibo.reset(new QueryIndirectIbo(renderer, vertexData));
+    auto polyData = _createPolyDrawData();
+    gpuData.ivbo_polys.reset(new QueryIndirectVbo(renderer, polyData));
+
+    auto boundsData = _createBoundsDrawData();
+    gpuData.ivbo_bounds.reset(new QueryIndirectVbo(renderer, boundsData));
   }
 }
 
@@ -1777,7 +1644,7 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
       // support them ever, like fill/stroke color defined per vertex,
       // or varying stroke widths
 
-      int numBytesPerItem = 0;
+      int numBytes = 0;
 
       std::unique_ptr<char[]> byteDataPtr;
 
@@ -1786,8 +1653,8 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
           vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
           vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
 
-          auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
-          numBytesPerItem = setSequentialPolygonalData<double>(byteDataPtr, tPolyDataColumn, _numVerts);
+          auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+          numBytes = populatePolyData<PolyData2dDS, false>(byteDataPtr, tPolyDataColumn);
 
         } break;
         default:
@@ -1796,7 +1663,7 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
           break;
       }
 
-      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytesPerItem);
+      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
 
     } break;
 
@@ -1810,7 +1677,7 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
       // support them ever, like fill/stroke color defined per vertex,
       // or varying stroke widths
 
-      int numBytesPerItem = 0;
+      int numBytes = 0;
 
       std::unique_ptr<char[]> byteDataPtr;
 
@@ -1819,8 +1686,8 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
           vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
           vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
 
-          auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
-          numBytesPerItem = setInterleavedPolygonalData<double>(byteDataPtr, tPolyDataColumn, _numVerts);
+          auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+          numBytes = populatePolyData<PolyData2dDS, true>(byteDataPtr, tPolyDataColumn);
 
         } break;
         default:
@@ -1829,7 +1696,7 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
           break;
       }
 
-      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytesPerItem);
+      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
 
     } break;
     case DataTable::VboType::INDIVIDUAL:
@@ -1847,8 +1714,8 @@ std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTa
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr(
-      new GLShaderBlockLayout(qrmGpuCache->supportedExtensions, ShaderBlockLayoutType::STD430));
+  GLShaderBlockLayoutShPtr blockLayoutPtr(new GLShaderBlockLayout(
+      qrmGpuCache->supportedExtensions, GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430));
 
   ColumnMap::iterator itr;
 
@@ -1915,56 +1782,35 @@ std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTa
     startIdx += bytesInBlock;
   }
 
-  return std::make_tuple(blockLayoutPtr, std::move(byteDataPtr), bytesInBlock);
-}
-
-std::vector<unsigned int> PolyDataTable::_createIBOData() {
-  std::vector<unsigned int> combined_idxs;
-  auto polyDataColumn = _getPolyDataColumn();
-  switch (polyDataColumn->getColumnType()) {
-    case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
-
-      CHECK(_numTris);
-      combined_idxs.resize(_numTris * 3);
-
-      std::vector<PolyData2d<double>>* polyDataVec = tPolyDataColumn->getColumnData().get();
-
-      // get all the triangle indices combined
-      size_t idx = 0;
-      for (auto& polyData : (*polyDataVec)) {
-        for (size_t i = 0; i < polyData.triangulation_indices.size(); ++i, ++idx) {
-          combined_idxs[idx] = polyData.triangulation_indices[i];
-        }
-      }
-
-    } break;
-    default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for polygonal data is not supported. Cannot build vertex buffer.");
-      break;
-  }
-
-  return combined_idxs;
+  return std::make_tuple(blockLayoutPtr, std::move(byteDataPtr), numBytes);
 }
 
 std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() {
-  std::vector<IndirectDrawVertexData> vertData;
+  std::vector<IndirectDrawVertexData> data;
   auto polyDataColumn = _getPolyDataColumn();
 
   switch (polyDataColumn->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
 
-      vertData.resize(_numLineLoops);
-      std::vector<PolyData2d<double>>* polyDataVec = tPolyDataColumn->getColumnData().get();
+      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
 
-      // get all the triangle indices combined
-      size_t idx = 0;
-      for (auto& polyData : (*polyDataVec)) {
-        for (size_t i = 0; i < polyData.lineDrawInfo.size(); ++i, ++idx) {
-          vertData[idx] = polyData.lineDrawInfo[i];
+      unsigned int firstIndex = 0U;
+      for (const auto& pd : *polyDataVec) {
+        // all lines for row together
+        unsigned int count = 0U;
+        for (auto rs : pd.ring_sizes) {
+          // ring plus three repeated points plus separator
+          count += rs + 4;
         }
+        // no separator after last ring of row
+        count--;
+        // store
+        data.emplace_back(count, firstIndex);
+        // next row
+        firstIndex += count;
+        // skip bounds
+        firstIndex += 4;
       }
 
     } break;
@@ -1974,25 +1820,36 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() {
       break;
   }
 
-  return vertData;
+  return data;
 }
 
-std::vector<IndirectDrawIndexData> PolyDataTable::_createPolyDrawData() {
-  std::vector<IndirectDrawIndexData> indexData;
+std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() {
+  std::vector<IndirectDrawVertexData> data;
   auto polyDataColumn = _getPolyDataColumn();
 
   switch (polyDataColumn->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
 
-      indexData.resize(_numPolys);
-      std::vector<PolyData2d<double>>* polyDataVec = tPolyDataColumn->getColumnData().get();
+      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
 
-      size_t idx = 0;
-      for (auto& polyData : (*polyDataVec)) {
-        for (size_t i = 0; i < polyData.polyDrawInfo.size(); ++i, ++idx) {
-          indexData[idx] = polyData.polyDrawInfo[i];
+      unsigned int firstIndex = 0U;
+      for (const auto& pd : *polyDataVec) {
+        // all polys for row individually
+        size_t numRings = pd.ring_sizes.size();
+        size_t lastRing = numRings - 1;
+        for (size_t ring = 0; ring < numRings; ring++) {
+          // ring only
+          unsigned int count = pd.ring_sizes[ring];
+          data.emplace_back(count, firstIndex);
+          // skip repeated points
+          firstIndex += count + 3;
+          // skip separator?
+          if (ring < lastRing)
+            firstIndex++;
         }
+        // skip bounds
+        firstIndex += 4;
       }
 
     } break;
@@ -2002,7 +1859,45 @@ std::vector<IndirectDrawIndexData> PolyDataTable::_createPolyDrawData() {
       break;
   }
 
-  return indexData;
+  return data;
+}
+
+std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() {
+  std::vector<IndirectDrawVertexData> data;
+  auto polyDataColumn = _getPolyDataColumn();
+
+  switch (polyDataColumn->getColumnType()) {
+    case QueryDataType::POLYGON_DOUBLE: {
+
+      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
+
+      unsigned int firstIndex = 0U;
+      for (const auto& pd : *polyDataVec) {
+        // all lines for row together
+        unsigned int count = 0U;
+        for (auto rs : pd.ring_sizes) {
+          // ring plus three repeated points plus separator
+          count += rs + 4;
+        }
+        // no separator after last ring of row
+        count--;
+        // next four are the bounds
+        data.emplace_back(4, firstIndex + count);
+        // next row
+        firstIndex += count;
+        // skip bounds
+        firstIndex += 4;
+      }
+
+    } break;
+    default:
+      THROW_RUNTIME_EX(std::string(*this) +
+                       ": Column type for polygonal data is not supported. Cannot build vertex buffer.");
+      break;
+  }
+
+  return data;
 }
 
 bool PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {

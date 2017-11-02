@@ -297,8 +297,8 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       for (auto& shaderSrc : shaderSrcs) {
         boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
         boost::replace_all(shaderSrc,
-                           ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">",
-                           ssboInstanceName + "[gl_DrawIDARB]." + colName);
+                           ssboInstanceName + "[iSSBOIndex].<" + propName + ">",
+                           ssboInstanceName + "[iSSBOIndex]." + colName);
       }
     }
   }
@@ -646,6 +646,7 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
 
       renderer->bindShaderStorageBuffer(ssbo);
+      itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
     auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId).lock();

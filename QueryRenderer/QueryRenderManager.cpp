@@ -285,7 +285,7 @@ void setLineQueryReadyForRender(const LineBufferPtrs& lineBufferShPtrs,
 
     if (ssboLayoutPtr) {
       lineBufferShPtrs.perRowData->setBufferLayout(
-          ssboLayoutPtr->convertToShaderBlockBufferLayout(supportedExtensions), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(supportedExtensions), usedBytes, 0);
     }
   }
 
@@ -514,7 +514,7 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
     // the EGL compositor uses these resources to blit/sample multi-sampled textures
     // because the EGL compositor does not support multi-sampled textures
     gpuDataPtr->aaFramebufferPtr.reset(
-        new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, 1));
+        new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, false, 1));
 
     gpuDataPtr->smaaPassPtr.reset(new QueryRenderSMAAPass(renderer,
                                                           defaultWidth,
@@ -529,7 +529,7 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
           new QueryFramebuffer(_gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
     } else {
       gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));
+          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, true, numSamples));
     }
 
     gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
@@ -943,6 +943,16 @@ int QueryRenderManager::getPolyTableCacheGpuIdx(const std::string& polyTableName
   return gpuId - inOrder[0]->gpuId;
 }
 
+const FirstVertPerRow& QueryRenderManager::getFirstVertPerRow(const std::string& polyTableName, const size_t gpuIdx) const {
+  std::lock_guard<std::mutex> render_lock(_polyMtx);
+  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
+  RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
+                    "QueryRenderManager::getFirstVertPerRow(): Invalid gpu index " + std::to_string(gpuIdx) +
+                        ". There are only " + std::to_string(inOrder.size()) + " gpus available.");
+
+  return _gpuCache->polyCacheMap->getFirstVertPerRow(inOrder[gpuIdx]->gpuId, polyTableName);
+}
+
 PolyTableByteData QueryRenderManager::getPolyTableCacheByteInfo(const std::string& polyTableName,
                                                                 const std::string& queryStr,
                                                                 const size_t gpuIdx) const {
@@ -977,7 +987,9 @@ void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx,
                                               const PolyTableByteData& initTableData,
-                                              const QueryDataLayoutShPtr& vertLayoutPtr) {
+                                              const QueryDataLayoutShPtr& vertLayoutPtr,
+                                              const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                                              FirstVertPerRow& firstVertPerRow) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -992,7 +1004,7 @@ void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
 
     try {
       _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr);
+          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1004,7 +1016,9 @@ void QueryRenderManager::updatePolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx,
                                               const PolyTableByteData& initTableData,
-                                              const QueryDataLayoutShPtr& vertLayoutPtr) {
+                                              const QueryDataLayoutShPtr& vertLayoutPtr,
+                                              const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                                              FirstVertPerRow& firstVertPerRow) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -1019,7 +1033,7 @@ void QueryRenderManager::updatePolyTableCache(const std::string& polyTableName,
 
     try {
       _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr);
+          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1047,7 +1061,6 @@ void QueryRenderManager::deleteAllPolyTableCaches() {
 void QueryRenderManager::bufferPolyData(const std::string& polyTableName,
                                         const std::string& queryStr,
                                         const std::vector<double>& verts,
-                                        const std::vector<uint32_t>& indices,
                                         const PolyTableByteData& polyByteData,
                                         const size_t gpuIdx) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
@@ -1073,10 +1086,6 @@ void QueryRenderManager::bufferPolyData(const std::string& polyTableName,
 
     cuMemcpyHtoD(
         reinterpret_cast<CUdeviceptr>(polyVboIboCudaHandles.verts.handle), &verts[0], polyByteData.numVertBytes);
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyVboIboCudaHandles.polyIndices.handle),
-                 &indices[0],
-                 polyByteData.numIndexBytes);
-
   });
 #else   // !HAVE_CUDA
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
@@ -1093,9 +1102,6 @@ void QueryRenderManager::bufferPolyData(const std::string& polyTableName,
 
     auto vbo = polyVboIboBufferPtrs.verts->getGLVertexBufferPtr();
     vbo->bufferData(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])), polyByteData.numVertBytes);
-
-    auto ibo = polyVboIboBufferPtrs.polyIndices->getGLIndexBufferPtr();
-    ibo->bufferData(reinterpret_cast<const void*>(&indices[0]), polyByteData.numIndexBytes);
   });
 #endif  // HAVE_CUDA
 }
@@ -1104,7 +1110,8 @@ void QueryRenderManager::bufferPolyDrawData(
     const std::string& polyTableName,
     const std::string& queryStr,
     const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
-    const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& polyDrawData,
+    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
+    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& boundsDrawData,
     const std::unique_ptr<char[]>& perRowData,
     const QueryDataLayoutShPtr& ssboLayoutPtr,
     const PolyTableByteData& polyByteData,
@@ -1138,6 +1145,9 @@ void QueryRenderManager::bufferPolyDrawData(
     cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyIndirectSsboCudaHandles.polyDrawStruct.handle),
                  &polyDrawData[0],
                  polyByteData.numPolyBytes);
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyIndirectSsboCudaHandles.boundsDrawStruct.handle),
+                 &boundsDrawData[0],
+                 polyByteData.numBoundsBytes);
     cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyIndirectSsboCudaHandles.perRowData.handle),
                  perRowData.get(),
                  polyByteData.numDataBytes);
@@ -1151,13 +1161,18 @@ void QueryRenderManager::bufferPolyDrawData(
       throw e;
     }
     if (!lineDrawData.empty()) {
-      auto indvbo = polyIndirectSsboBufferPtrs.lineDrawStruct->getGLIndirectVboPtr();
-      indvbo->bufferData(reinterpret_cast<const void*>(&lineDrawData[0]), polyByteData.numLineLoopBytes);
+      auto ivbo_lines = polyIndirectSsboBufferPtrs.lineDrawStruct->getGLIndirectVboPtr();
+      ivbo_lines->bufferData(reinterpret_cast<const void*>(&lineDrawData[0]), polyByteData.numLineLoopBytes);
     }
 
     if (!polyDrawData.empty()) {
-      auto indibo = polyIndirectSsboBufferPtrs.polyDrawStruct->getGLIndirectIboPtr();
-      indibo->bufferData(reinterpret_cast<const void*>(&polyDrawData[0]), polyByteData.numPolyBytes);
+      auto ivbo_polys = polyIndirectSsboBufferPtrs.polyDrawStruct->getGLIndirectVboPtr();
+      ivbo_polys->bufferData(reinterpret_cast<const void*>(&polyDrawData[0]), polyByteData.numPolyBytes);
+    }
+
+    if (!boundsDrawData.empty()) {
+      auto ivbo_bounds = polyIndirectSsboBufferPtrs.boundsDrawStruct->getGLIndirectVboPtr();
+      ivbo_bounds->bufferData(reinterpret_cast<const void*>(&boundsDrawData[0]), polyByteData.numBoundsBytes);
     }
 
     if (polyByteData.numDataBytes > 0) {

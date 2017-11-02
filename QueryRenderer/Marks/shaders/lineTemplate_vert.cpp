@@ -114,7 +114,8 @@ uniform EXP_TYPE strokeOpacity_ExpScale;
 uniform EXP_TYPE miterLimit_ExpScale;
 
 #if useSSBO == 1
-    <lineData>
+<lineData>
+uniform int uSSBOIndexBase;
 #endif
 
 // TODO(croot): create general conversion utilities somewhere
@@ -310,48 +311,54 @@ out int gLineJoin;
 out float gMiterLimit;
 
 void main() {
+#if useSSBO == 1
+    int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
     gl_Position = vec4(NDCtoScreen(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
                   float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
-                  max(-1.0, min(2.0 * float(gl_DrawIDARB / float(totalNumItems)) - 1.0, 1.0)), 1.0);
+                  max(-1.0, min(2.0 * float(iSSBOIndex / float(totalNumItems)) - 1.0, 1.0)), 1.0);
+#else
+    gl_Position = vec4(NDCtoScreen(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+                  float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 0.5, 1.0);
+#endif
 
 #if useSSBO == 1 && usePerVertId == 0 && useUid == 0
-    gId = lineData[gl_DrawIDARB].<id> + 1;
+    gId = lineData[iSSBOIndex].<id> + 1;
 #else
     gId = id + 1;
 #endif
 
 #if useSSBO == 1 && usePerVertColor == 0 && useUstrokeColor == 0
-    gColor = transformColorToRGB(getstrokeColor(lineData[gl_DrawIDARB].<strokeColor>));
+    gColor = transformColorToRGB(getstrokeColor(lineData[iSSBOIndex].<strokeColor>));
 #else
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
 #endif
     
 #if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
-    gOpacity = float(getopacity(lineData[gl_DrawIDARB].<opacity>));
+    gOpacity = float(getopacity(lineData[iSSBOIndex].<opacity>));
 #else
     gOpacity = float(getopacity(opacity));
 #endif
 
 #if useSSBO == 1 && usePerVertWidth == 0 && useUstrokeWidth == 0
-    gStrokeWidth = float(getstrokeWidth(lineData[gl_DrawIDARB].<strokeWidth>));
+    gStrokeWidth = float(getstrokeWidth(lineData[iSSBOIndex].<strokeWidth>));
 #else
     gStrokeWidth = float(getstrokeWidth(strokeWidth));
 #endif
     
 #if useSSBO == 1 && usePerVertStrokeOpacity == 0 && useUstrokeOpacity == 0
-    gStrokeOpacity = float(getstrokeOpacity(lineData[gl_DrawIDARB].<strokeOpacity>));
+    gStrokeOpacity = float(getstrokeOpacity(lineData[iSSBOIndex].<strokeOpacity>));
 #else
     gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));
 #endif
 
 #if useSSBO == 1 && useUlineJoin == 0
-    gLineJoin = lineData[gl_DrawIDARB].<lineJoin>;
+    gLineJoin = lineData[iSSBOIndex].<lineJoin>;
 #else
     gLineJoin = lineJoin;
 #endif
     if (gLineJoin == 2) {
 #if useSSBO == 1 && useUmiterLimit == 0
-    gMiterLimit = float(getmiterLimit(lineData[gl_DrawIDARB].<miterLimit>));
+    gMiterLimit = float(getmiterLimit(lineData[iSSBOIndex].<miterLimit>));
 #else
     gMiterLimit = float(getmiterLimit(miterLimit));
 #endif

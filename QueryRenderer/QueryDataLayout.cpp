@@ -152,13 +152,13 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const std::set<std::s
   return _convertedLayout;
 }
 
-GLShaderBlockLayoutShPtr QueryDataLayout::convertToShaderBlockBufferLayout(
-    const std::set<std::string>& supportedExtensions) {
+GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const std::set<std::string>& supportedExtensions) {
   if (!_convertedLayout) {
     int dummyCnt = 0;
     bool supportsInt64 = supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") != supportedExtensions.end();
-    _convertedLayout.reset(
-        new GLShaderBlockLayout(supportedExtensions, Rendering::GL::Resources::ShaderBlockLayoutType::STD430));
+    _convertedLayout.reset(new GLShaderBlockLayout(supportedExtensions,
+                                                   Rendering::GL::Resources::GLBufferType::SHADER_STORAGE_BUFFER,
+                                                   Rendering::GL::Resources::ShaderBlockLayoutType::STD430));
     GLShaderBlockLayout* layout = dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
     layout->beginAddingAttrs();
     for (size_t i = 0; i < attrNames.size(); ++i) {

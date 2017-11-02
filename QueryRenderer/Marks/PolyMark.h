@@ -86,12 +86,20 @@ class PolyMark : public BaseMark {
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 
-  static void _buildVAOData(const GpuId& gpuId,
+  static void _buildAttrMap(const GpuId& gpuId,
                             const PropMap& vboProps,
-                            const QueryDataTableShPtr& dataPtr,
                             ::Rendering::GL::Resources::GLShader* activeShader,
-                            ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-                            ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo);
+                            ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap);
+
+  enum StencilThenCoverStage
+  {
+      kStencilThenCoverStage_Start,
+      kStencilThenCoverStage_Stencil,
+      kStencilThenCoverStage_Cover,
+      kStencilThenCoverStage_Finish
+  };
+
+  void _configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer, StencilThenCoverStage eStencilThenCoverStage);
 };
 
 }  // namespace QueryRenderer

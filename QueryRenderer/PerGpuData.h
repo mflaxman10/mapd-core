@@ -19,13 +19,13 @@ namespace QueryRenderer {
 
 struct PolyVboIboBufferPtrs {
   QueryVertexBufferShPtr verts;
-  QueryIndexBufferShPtr polyIndices;
 };
 
 struct PolyIndirectSsboBufferPtrs {
   QueryShaderStorageBufferShPtr perRowData;
   QueryIndirectVboShPtr lineDrawStruct;
-  QueryIndirectIboShPtr polyDrawStruct;
+  QueryIndirectVboShPtr polyDrawStruct;
+  QueryIndirectVboShPtr boundsDrawStruct;
 };
 
 struct LineBufferPtrs {

@@ -26,8 +26,10 @@ class SqlPolyQueryCacheMap {
                    const std::string& polyTableName,
                    const std::string& queryStr,
                    const PolyTableByteData& initTableData,
-                   const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
-                   const QueryDataLayoutShPtr& ssboLayoutPtr = nullptr);
+                   const QueryDataLayoutShPtr& vertLayoutPtr,
+                   const QueryDataLayoutShPtr& ssboLayoutPtr,
+                   const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                   FirstVertPerRow& firstVertPerRow);
 
   void deleteCache(const std::string& polyTableName, const std::string& queryStr = "");
   void clear() {
@@ -55,6 +57,7 @@ class SqlPolyQueryCacheMap {
                                                                GpuId gpuId,
                                                                const std::string& polyTableName,
                                                                const std::string& queryStr);
+  const FirstVertPerRow& getFirstVertPerRow(const GpuId gpuId, const std::string& polyTableName);
 
   void updateCachePostQuery(GpuId gpuId,
                             const std::string& polyTableName,
@@ -142,9 +145,15 @@ class SqlPolyQueryCacheMap {
     std::string polyTableName;
     size_t totalUsedBytes;
     bool isOverflow;
+    FirstVertPerRow firstVertPerRow;
 
-    explicit PolyVertCache(PerGpuData* perGpuDataPtr, const std::string& polyTableName, const bool isOverflow)
-        : perGpuDataPtr(perGpuDataPtr), polyTableName(polyTableName), totalUsedBytes(0), isOverflow(isOverflow) {}
+    explicit PolyVertCache(PerGpuData* perGpuDataPtr, const std::string& polyTableName, const bool isOverflow, FirstVertPerRow& firstVertPerRowIn)
+        : perGpuDataPtr(perGpuDataPtr), polyTableName(polyTableName), totalUsedBytes(0), isOverflow(isOverflow) {
+      // copy first vert per row info (which must be passed in)
+      // use std::move for an in-place "copy" to avoid double memory
+      // the source array will be emptied
+      firstVertPerRow = std::move(firstVertPerRowIn);
+    }
 
     std::chrono::milliseconds getLastUpdateTime() const {
       if (sqlCacheMap.size()) {
@@ -174,9 +183,7 @@ class SqlPolyQueryCacheMap {
     PolyCacheMap polyCacheMap;
     PolyCacheMap overflowPolyMap;
     std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboPool;
-    std::shared_ptr<QueryBufferPool<QueryResultIndexBuffer>> iboPool;
     std::shared_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboPool;
-    std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboPool;
     size_t totalCachedUsedBytes;
     size_t totalUsedBytes;
@@ -185,9 +192,7 @@ class SqlPolyQueryCacheMap {
         : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
       auto renderer = getGLRendererShPtr();
       vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
-      iboPool.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));
       ssboPool.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
-      indiboPool.reset(new QueryBufferPool<QueryResultIndirectIbo>(renderer));
       indvboPool.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
     }
 

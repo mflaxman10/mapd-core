@@ -12,7 +12,8 @@ namespace Resources {
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
   GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
-                      ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD140);
+                      GLBufferType bufferType,
+                      ShaderBlockLayoutType layoutType);
   ~GLShaderBlockLayout();
 
   bool operator==(const GLShaderBlockLayout& layout) const;
@@ -90,6 +91,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
  private:
   GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+                      GLBufferType bufferType,
                       ShaderBlockLayoutType layoutType,
                       const GLShaderShPtr& shaderPtr,
                       size_t blockByteSize);
@@ -116,15 +118,22 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
     CHECK(_layoutType == ShaderBlockLayoutType::PACKED || _layoutType == ShaderBlockLayoutType::SHARED);
 
-    gl::GLint offset = -1;
-
     // TODO(croot): does the appropriate context need to be active?
     GLShaderShPtr shader = _shaderPtr.lock();
+    CHECK(shader);
 
-    CHECK(shader && _itemByteSize > 0);
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
-    CHECK(offset >= 0) << "Attribute " << attrName
-                       << " is not a part of a shader storage block. Cannot retrieve its offset";
+    CHECK(_itemByteSize > 0);
+
+    // get offset for this attribute
+    gl::GLint offset = -1;
+    if (_bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
+      const gl::GLenum property[1] = {gl::GL_OFFSET};
+      MAPD_CHECK_GL_ERROR(
+          glGetProgramResourceiv(shader->getId(), gl::GL_BUFFER_VARIABLE, attrIdx, 1, property, 1, nullptr, &offset));
+    } else if (_bufferType == GLBufferType::UNIFORM_BUFFER) {
+      MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
+    }
+    CHECK(offset >= 0) << "Attribute " << attrName << " not found. Cannot retrieve its offset.";
 
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
@@ -141,8 +150,9 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   static void _initNumAlignmentBytes();
   static void _initMaxBlockSize();
 
-  GLShaderWkPtr _shaderPtr;
+  GLBufferType _bufferType;
   ShaderBlockLayoutType _layoutType;
+  GLShaderWkPtr _shaderPtr;
   bool _addingAttrs;
 
   friend class ::Rendering::GL::Resources::GLShader;

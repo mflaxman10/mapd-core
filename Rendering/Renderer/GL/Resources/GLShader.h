@@ -82,7 +82,7 @@ struct UniformImageLoadStoreAttr : UniformAttrInfo {
 
 // common base class for both UBOs and SSBOs
 struct ShaderBlockAttrInfo {
-  gl::GLenum bufferTarget;
+  GLBufferType bufferType;
   std::string blockName;
   gl::GLint blockIndex;
   gl::GLint bufferSize;
@@ -90,7 +90,7 @@ struct ShaderBlockAttrInfo {
   std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>> activeAttrs;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
-  ShaderBlockAttrInfo(const gl::GLenum bufferTarget,
+  ShaderBlockAttrInfo(const GLBufferType bufferType,
                       const std::set<std::string>& supportedExtensions,
                       const GLShaderShPtr& shaderPtr,
                       const std::string& blockName,
@@ -115,7 +115,7 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
                        const gl::GLint bufferSize,
                        const gl::GLint bufferBindingIndex,
                        const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED)
-      : ShaderBlockAttrInfo(gl::GL_UNIFORM_BUFFER,
+      : ShaderBlockAttrInfo(GLBufferType::UNIFORM_BUFFER,
                             supportedExtensions,
                             shaderPtr,
                             blockName,
@@ -123,6 +123,7 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
+
 };
 
 // subclass for SSBOs
@@ -134,7 +135,7 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
                              const gl::GLint bufferSize,
                              const gl::GLint bufferBindingIndex,
                              const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD430)
-      : ShaderBlockAttrInfo(gl::GL_SHADER_STORAGE_BUFFER,
+      : ShaderBlockAttrInfo(GLBufferType::SHADER_STORAGE_BUFFER,
                             supportedExtensions,
                             shaderPtr,
                             blockName,
@@ -142,6 +143,7 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
+
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {

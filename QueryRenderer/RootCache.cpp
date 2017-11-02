@@ -39,14 +39,19 @@ size_t SqlPolyQueryCacheMap::_inactivatePolyDataTableCaches(SqlPolyQueryCacheMap
     inactivateBuffer(gpuData->ssboPool, cacheBuffers->ssbo, deleteRsrc);
   }
 
-  if (cacheBuffers->indvbo) {
-    numBytes += cacheBuffers->indvbo->getNumUsedBytes();
-    inactivateBuffer(gpuData->indvboPool, cacheBuffers->indvbo, deleteRsrc);
+  if (cacheBuffers->ivbo_lines) {
+    numBytes += cacheBuffers->ivbo_lines->getNumUsedBytes();
+    inactivateBuffer(gpuData->indvboPool, cacheBuffers->ivbo_lines, deleteRsrc);
   }
 
-  if (cacheBuffers->indibo) {
-    numBytes += cacheBuffers->indibo->getNumUsedBytes();
-    inactivateBuffer(gpuData->indiboPool, cacheBuffers->indibo, deleteRsrc);
+  if (cacheBuffers->ivbo_polys) {
+    numBytes += cacheBuffers->ivbo_polys->getNumUsedBytes();
+    inactivateBuffer(gpuData->indvboPool, cacheBuffers->ivbo_polys, deleteRsrc);
+  }
+
+  if (cacheBuffers->ivbo_bounds) {
+    numBytes += cacheBuffers->ivbo_bounds->getNumUsedBytes();
+    inactivateBuffer(gpuData->indvboPool, cacheBuffers->ivbo_bounds, deleteRsrc);
   }
 
   return numBytes;
@@ -77,11 +82,6 @@ size_t SqlPolyQueryCacheMap::_inactivatePolyVertCache(SqlPolyQueryCacheMap::PerG
   if (polyVertCache->vbo && polyVertCache->vbo.use_count() == 2) {
     numBytes += polyVertCache->vbo->getNumUsedBytes();
     inactivateBuffer(gpuData->vboPool, polyVertCache->vbo, deleteRsrc);
-  }
-
-  if (polyVertCache->ibo && polyVertCache->ibo.use_count() == 2) {
-    numBytes += polyVertCache->ibo->getNumUsedBytes();
-    inactivateBuffer(gpuData->iboPool, polyVertCache->ibo, deleteRsrc);
   }
 
   return numBytes;
@@ -240,7 +240,9 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const std::string& queryStr,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
-                                       const QueryDataLayoutShPtr& ssboLayoutPtr) {
+                                       const QueryDataLayoutShPtr& ssboLayoutPtr,
+                                       const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
+                                       FirstVertPerRow& firstVertPerRow) {
   CHECK(qrmGpuCache.get() == prntGpuCache);
 
   auto gpuitr = _polyCaches.find(gpuId);
@@ -250,9 +252,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   auto itr = _polyTableMap.find(polyTableName);
   auto uniqueNumBytes =
       static_cast<size_t>(std::max(initTableData.numDataBytes, 0L) + std::max(initTableData.numLineLoopBytes, 0L) +
-                          std::max(initTableData.numPolyBytes, 0L));
-  auto totalNumBytes = static_cast<size_t>(uniqueNumBytes + std::max(initTableData.numVertBytes, 0L) +
-                                           std::max(initTableData.numIndexBytes, 0L));
+                          std::max(initTableData.numPolyBytes, 0L) + std::max(initTableData.numBoundsBytes, 0L));
+  auto totalNumBytes = static_cast<size_t>(uniqueNumBytes + std::max(initTableData.numVertBytes, 0L));
 
   PolyVertCache* polyCache = nullptr;
   SqlQueryPolyDataTableCache* sqlPolyCache = nullptr;
@@ -278,13 +279,13 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
       polyCacheMapToUse = &(gpuData.overflowPolyMap);
     }
 
-    auto polyemplaceitr = polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers));
+    auto polyemplaceitr = polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers, firstVertPerRow));
     CHECK(polyemplaceitr.second);
     auto insertrtn = _polyTableMap.insert(*(polyemplaceitr.first));
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
     auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(
-        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr)));
+        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -315,7 +316,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         useCacheBuffers = false;
 
         if (overflowitr == overflowPolyLookup.end()) {
-          auto polyemplaceitr = gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true));
+          auto polyemplaceitr = gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true, firstVertPerRow));
           CHECK(polyemplaceitr.second);
           (*polyemplaceitr.first)->vbo = polyCache->vbo;
           (*polyemplaceitr.first)->ibo = polyCache->ibo;
@@ -334,7 +335,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
       }
 
       auto sqlemplaceitr = sqlmap->emplace(
-          SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr)));
+          SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 
@@ -350,20 +351,15 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   CHECK(polyCache && sqlPolyCache);
   auto cachedBuffers = &(sqlPolyCache->setUsedGpu(gpuData.getRootPerGpuData()));
 
-  CHECK(cachedBuffers && (!cachedBuffers->vbo || cachedBuffers->vbo == polyCache->vbo) &&
-        (!cachedBuffers->ibo || cachedBuffers->ibo == polyCache->ibo));
+  CHECK(cachedBuffers && (!cachedBuffers->vbo || cachedBuffers->vbo == polyCache->vbo));
 
   auto currUniqueNumBytes = sqlitr->totalUsedBytes;
 
   auto vboSize = (polyCache->vbo ? polyCache->vbo->getNumUsedBytes() : 0);
-  auto iboSize = (polyCache->ibo ? polyCache->ibo->getNumUsedBytes() : 0);
-  auto currNumBytes = vboSize + iboSize + currUniqueNumBytes;
+  auto currNumBytes = vboSize + currUniqueNumBytes;
 
   if (initTableData.numVertBytes < 0) {
     totalNumBytes += vboSize;
-  }
-  if (initTableData.numIndexBytes < 0) {
-    totalNumBytes += iboSize;
   }
   if (initTableData.numDataBytes < 0) {
     auto bytes = (cachedBuffers->ssbo ? cachedBuffers->ssbo->getNumUsedBytes() : 0);
@@ -371,12 +367,17 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     uniqueNumBytes += bytes;
   }
   if (initTableData.numLineLoopBytes < 0) {
-    auto bytes = (cachedBuffers->indvbo ? cachedBuffers->indvbo->getNumUsedBytes() : 0);
+    auto bytes = (cachedBuffers->ivbo_lines ? cachedBuffers->ivbo_lines->getNumUsedBytes() : 0);
     totalNumBytes += bytes;
     uniqueNumBytes += bytes;
   }
   if (initTableData.numPolyBytes < 0) {
-    auto bytes = (cachedBuffers->indibo ? cachedBuffers->indibo->getNumUsedBytes() : 0);
+    auto bytes = (cachedBuffers->ivbo_polys ? cachedBuffers->ivbo_polys->getNumUsedBytes() : 0);
+    totalNumBytes += bytes;
+    uniqueNumBytes += bytes;
+  }
+  if (initTableData.numBoundsBytes < 0) {
+    auto bytes = (cachedBuffers->ivbo_bounds ? cachedBuffers->ivbo_bounds->getNumUsedBytes() : 0);
     totalNumBytes += bytes;
     uniqueNumBytes += bytes;
   }
@@ -431,25 +432,6 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   }
   cachedBuffers->vbo = polyCache->vbo;
 
-  if (initTableData.numIndexBytes > 0) {
-    if (!polyCache->ibo) {
-      polyCache->ibo = gpuData.iboPool->getInactiveRsrc(initTableData.numIndexBytes).lock();
-    } else {
-      polyCache->ibo->resize(initTableData.numIndexBytes);
-    }
-  } else if (initTableData.numIndexBytes == 0) {
-    if (polyCache->ibo) {
-      polyCache->ibo->resize(0);
-    }
-  }
-  if (cachedBuffers->ibo && cachedBuffers->ibo != polyCache->ibo) {
-    // See the comment above regarding this edge-case.
-    LOG(WARNING) << "A new ibo buffer: " << std::hex << polyCache->ibo.get()
-                 << " is replacing the ibo: " << cachedBuffers->ibo.get() << " for the poly table \"" << polyTableName
-                 << "\". This may not properly rebuild any VAOs referencing the ibo that is being replaced.";
-  }
-  cachedBuffers->ibo = polyCache->ibo;
-
   if (initTableData.numDataBytes > 0) {
     if (!cachedBuffers->ssbo) {
       cachedBuffers->ssbo = gpuData.ssboPool->getInactiveRsrc(initTableData.numDataBytes).lock();
@@ -464,32 +446,41 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
 
   if (ssboLayoutPtr && cachedBuffers->ssbo) {
     cachedBuffers->ssbo->setBufferLayout(
-        ssboLayoutPtr->convertToShaderBlockBufferLayout(prntGpuCache->supportedExtensions),
-        initTableData.numDataBytes,
-        0);
+        ssboLayoutPtr->convertToSSBOLayout(prntGpuCache->supportedExtensions), initTableData.numDataBytes, 0);
     sqlPolyCache->setSsboLayout(ssboLayoutPtr);
   }
 
   if (initTableData.numLineLoopBytes > 0) {
-    if (!cachedBuffers->indvbo) {
-      cachedBuffers->indvbo = gpuData.indvboPool->getInactiveRsrc(initTableData.numLineLoopBytes).lock();
+    if (!cachedBuffers->ivbo_lines) {
+      cachedBuffers->ivbo_lines = gpuData.indvboPool->getInactiveRsrc(initTableData.numLineLoopBytes).lock();
     } else {
-      cachedBuffers->indvbo->resize(initTableData.numLineLoopBytes);
+      cachedBuffers->ivbo_lines->resize(initTableData.numLineLoopBytes);
     }
-  } else if (initTableData.numLineLoopBytes == 0 && cachedBuffers->indvbo) {
-    inactivateBuffer(gpuData.indvboPool, cachedBuffers->indvbo, true);
-    cachedBuffers->indvbo.reset();
+  } else if (initTableData.numLineLoopBytes == 0 && cachedBuffers->ivbo_lines) {
+    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_lines, true);
+    cachedBuffers->ivbo_lines.reset();
   }
 
   if (initTableData.numPolyBytes > 0) {
-    if (!cachedBuffers->indibo) {
-      cachedBuffers->indibo = gpuData.indiboPool->getInactiveRsrc(initTableData.numPolyBytes).lock();
+    if (!cachedBuffers->ivbo_polys) {
+      cachedBuffers->ivbo_polys = gpuData.indvboPool->getInactiveRsrc(initTableData.numPolyBytes).lock();
     } else {
-      cachedBuffers->indibo->resize(initTableData.numPolyBytes);
+      cachedBuffers->ivbo_polys->resize(initTableData.numPolyBytes);
     }
-  } else if (initTableData.numPolyBytes == 0 && cachedBuffers->indibo) {
-    inactivateBuffer(gpuData.indiboPool, cachedBuffers->indibo, true);
-    cachedBuffers->indibo.reset();
+  } else if (initTableData.numPolyBytes == 0 && cachedBuffers->ivbo_polys) {
+    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_polys, true);
+    cachedBuffers->ivbo_polys.reset();
+  }
+
+  if (initTableData.numBoundsBytes > 0) {
+    if (!cachedBuffers->ivbo_bounds) {
+      cachedBuffers->ivbo_bounds = gpuData.indvboPool->getInactiveRsrc(initTableData.numBoundsBytes).lock();
+    } else {
+      cachedBuffers->ivbo_bounds->resize(initTableData.numBoundsBytes);
+    }
+  } else if (initTableData.numBoundsBytes == 0 && cachedBuffers->ivbo_bounds) {
+    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_bounds, true);
+    cachedBuffers->ivbo_bounds.reset();
   }
 
   // NOTE: managing the counts here can be dangerous if the underlying
@@ -596,6 +587,35 @@ PolyTableByteData SqlPolyQueryCacheMap::getPolyBufferByteData(GpuId gpuId,
   RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
 
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferByteData(gpuId);
+}
+
+const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(const GpuId gpuId, const std::string &polyTableName) {
+  // find gpu data
+  auto gpuitr = _polyCaches.find(gpuId);
+  CHECK(gpuitr != _polyCaches.end());
+  auto& gpuData = gpuitr->second;
+
+  // find table data
+  auto itr = _polyTableMap.find(polyTableName);
+  CHECK(itr != _polyTableMap.end());
+  CHECK((*itr)->perGpuDataPtr == &gpuData);
+
+  // find poly vert cache
+  PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
+  auto cacheitr = cachePolyLookup.find(*itr);
+  decltype(cacheitr)* itrtouse = &cacheitr;
+  if (cacheitr == cachePolyLookup.end()) {
+    PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
+    auto overflowitr = overflowPolyLookup.find(*itr);
+    CHECK(overflowitr != overflowPolyLookup.end() && (*itr)->isOverflow);
+    itrtouse = &overflowitr;
+  }
+  CHECK(itrtouse);
+  PolyVertCache* polyCache = (*itrtouse)->get();
+  CHECK(polyCache);
+
+  // return data
+  return polyCache->firstVertPerRow;
 }
 
 PolyTableDataInfo SqlPolyQueryCacheMap::getPolyBufferData(GpuId gpuId,

@@ -87,6 +87,7 @@ uniform EXP_TYPE fillOpacity_ExpScale;
 #define useSSBO <useSSBO>
 #if useSSBO == 1
 <polyData>
+uniform int uSSBOIndexBase;
 #endif
 
 // TODO(croot): create general conversion utilities somewhere
@@ -277,14 +278,20 @@ flat out float fFillOpacity;
 #endif
 
 void main() {
+#if useSSBO == 1
+  int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
   gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
     float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
-    max(-1.0, min(2.0 * float(gl_DrawIDARB) / float(totalNumPolys) - 1.0, 1.0)), 1.0);
+    max(-1.0, min(2.0 * float(iSSBOIndex) / float(totalNumPolys) - 1.0, 1.0)), 1.0);
+#else
+  gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+    float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
+#endif
 
   #if usePerVertColor == 1 || useUfillColor == 1
   fColor = transformColorToRGB(getfillColor(fillColor));
   #elif useSSBO == 1
-  fColor = transformColorToRGB(getfillColor(polyData[gl_DrawIDARB].<fillColor>));
+  fColor = transformColorToRGB(getfillColor(polyData[iSSBOIndex].<fillColor>));
   #endif
 
   #if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
@@ -306,7 +313,7 @@ void main() {
   #if useUid == 1
   fPrimitiveId = id + 1;
   #elif useSSBO == 1
-  fPrimitiveId = polyData[gl_DrawIDARB].<id> + 1;
+  fPrimitiveId = polyData[iSSBOIndex].<id> + 1;
   #endif
 }
 )glsl";

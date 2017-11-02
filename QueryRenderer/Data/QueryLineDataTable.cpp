@@ -6,6 +6,7 @@ namespace QueryRenderer {
 
 using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::Resources::GLBufferType;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
@@ -1429,8 +1430,8 @@ std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTa
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr(
-      new GLShaderBlockLayout(qrmGpuCache->supportedExtensions, ShaderBlockLayoutType::STD430));
+  GLShaderBlockLayoutShPtr blockLayoutPtr(new GLShaderBlockLayout(
+      qrmGpuCache->supportedExtensions, GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430));
 
   ColumnMap::iterator itr;
 

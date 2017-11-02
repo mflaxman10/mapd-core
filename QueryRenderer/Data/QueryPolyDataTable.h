@@ -11,15 +11,20 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   static std::string xcoordName;
   static std::string ycoordName;
 
-  BaseQueryPolyDataTable(const RootCacheShPtr& qrmGpuCache, QueryDataTableType type)
-      : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
+  BaseQueryPolyDataTable(const RootCacheShPtr& qrmGpuCache,
+                         QueryDataTableType type,
+                         const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup)
+      : BaseQueryDataTable(type, QueryDataTableBaseType::POLY),
+        _rowsAndPolysPerRenderGroup(rowsAndPolysPerRenderGroup) {}
   virtual ~BaseQueryPolyDataTable() {}
 
   ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndexBufferWkPtr getGLIndexBuffer(const GpuId& gpuId) const;
   ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const;
+
+  const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup() const { return _rowsAndPolysPerRenderGroup; }
 
   bool isEmpty() const { return _perGpuData.empty(); }
   bool usesGpu(const GpuId& gpuId) const { return (_perGpuData.find(gpuId) != _perGpuData.end()); }
@@ -33,44 +38,45 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
  protected:
   struct PerGpuData : BasePerGpuData {
     QueryVertexBufferShPtr vbo;
-    QueryIndexBufferShPtr ibo;
     QueryShaderStorageBufferShPtr ssbo;
-    QueryIndirectVboShPtr indvbo;
-    QueryIndirectIboShPtr indibo;
+    QueryIndirectVboShPtr ivbo_lines;
+    QueryIndirectVboShPtr ivbo_polys;
+    QueryIndirectVboShPtr ivbo_bounds;
 
-    PerGpuData() : BasePerGpuData(), vbo(nullptr), ibo(nullptr), ssbo(nullptr), indvbo(nullptr), indibo(nullptr) {}
-
+    PerGpuData() : BasePerGpuData(), vbo(nullptr), ssbo(nullptr), ivbo_lines(nullptr), ivbo_polys(nullptr), ivbo_bounds(nullptr) {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryIndexBufferShPtr& ibo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
-                        const QueryIndirectVboShPtr& indvbo = nullptr,
-                        const QueryIndirectIboShPtr& indibo = nullptr)
-        : BasePerGpuData(rootData), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo) {}
-
+                        const QueryIndirectVboShPtr& ivbo_lines = nullptr,
+                        const QueryIndirectVboShPtr& ivbo_polys = nullptr,
+                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
+        : BasePerGpuData(rootData),
+          vbo(vbo),
+          ssbo(ssbo),
+          ivbo_lines(ivbo_lines),
+          ivbo_polys(ivbo_polys),
+          ivbo_bounds(ivbo_bounds) {}
     explicit PerGpuData(const BasePerGpuData& data,
                         const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryIndexBufferShPtr& ibo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
-                        const QueryIndirectVboShPtr& indvbo = nullptr,
-                        const QueryIndirectIboShPtr& indibo = nullptr)
-        : BasePerGpuData(data), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo) {}
-
+                        const QueryIndirectVboShPtr& ivbo_lines = nullptr,
+                        const QueryIndirectVboShPtr& ivbo_polys = nullptr,
+                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
+        : BasePerGpuData(data), vbo(vbo), ssbo(ssbo), ivbo_lines(ivbo_lines), ivbo_polys(ivbo_polys), ivbo_bounds(ivbo_bounds) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
           vbo(data.vbo),
-          ibo(data.ibo),
           ssbo(data.ssbo),
-          indvbo(data.indvbo),
-          indibo(data.indibo) {}
-
+          ivbo_lines(data.ivbo_lines),
+          ivbo_polys(data.ivbo_polys),
+          ivbo_bounds(data.ivbo_bounds) {}
     PerGpuData(PerGpuData&& data)
         : BasePerGpuData(std::move(data)),
           vbo(std::move(data.vbo)),
-          ibo(std::move(data.ibo)),
           ssbo(std::move(data.ssbo)),
-          indvbo(std::move(data.indvbo)),
-          indibo(std::move(data.indibo)) {}
+          ivbo_lines(std::move(data.ivbo_lines)),
+          ivbo_polys(std::move(data.ivbo_polys)),
+          ivbo_bounds(std::move(data.ivbo_bounds)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
@@ -88,14 +94,17 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
  private:
   friend class QueryRendererContext;
   friend class SqlPolyQueryCacheMap;
+
+  RowsAndPolysPerRenderGroup _rowsAndPolysPerRenderGroup;
 };
 
 class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
  public:
   SqlQueryPolyDataTableCache(const RootCacheShPtr& qrmGpuCache,
                              const std::string& polyTableName,
-                             const std::string& sqlQueryStr)
-      : BaseQueryPolyDataTable(qrmGpuCache, QueryDataTableType::SQLQUERY),
+                             const std::string& sqlQueryStr,
+                             const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup)
+      : BaseQueryPolyDataTable(qrmGpuCache, QueryDataTableType::SQLQUERY, rowsAndPolysPerRenderGroup),
         _qrmGpuCache(qrmGpuCache),
         _polyTableName(polyTableName),
         _sqlQueryStr(sqlQueryStr) {}
@@ -266,10 +275,6 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
  private:
   DataTable::VboType _vboType;
   int _numRows;
-  int _numVerts;
-  int _numPolys;
-  int _numTris;
-  int _numLineLoops;
 
   typedef boost::multi_index_container<
       DataColumnShPtr,
@@ -299,9 +304,9 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   void _initBuffers(BaseQueryPolyDataTable::PerGpuData& perGpuData);
   std::tuple<::Rendering::GL::Resources::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> _createVBOData();
   std::tuple<::Rendering::GL::Resources::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> _createSSBOData();
-  std::vector<unsigned int> _createIBOData();
   std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineDrawData();
-  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createPolyDrawData();
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createPolyDrawData();
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createBoundsDrawData();
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };

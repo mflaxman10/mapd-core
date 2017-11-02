@@ -16,23 +16,36 @@ int GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
 GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+                                         GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType)
     : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED),
+      _bufferType(bufferType),
       _layoutType(layoutType),
       _addingAttrs(false) {
+  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER)
+    CHECK(layoutType == ShaderBlockLayoutType::STD430);
+  else
+    CHECK(layoutType != ShaderBlockLayoutType::STD430);
   _itemByteSize = 0;
 }
 
 GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+                                         GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType,
                                          const GLShaderShPtr& shaderPtr,
                                          size_t blockByteSize)
     : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED),
-      _shaderPtr(shaderPtr),
+      _bufferType(bufferType),
       _layoutType(layoutType),
+      _shaderPtr(shaderPtr),
       _addingAttrs(false) {
   _initNumAlignmentBytes();
   _initMaxBlockSize();
+
+  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER)
+    CHECK(layoutType == ShaderBlockLayoutType::STD430);
+  else
+    CHECK(layoutType != ShaderBlockLayoutType::STD430);
 
   RUNTIME_EX_ASSERT(shaderPtr != nullptr && blockByteSize > 0,
                     "Cannot create a GLShaderBlockLayout without a shader or without a block size.");
@@ -78,12 +91,7 @@ void GLShaderBlockLayout::beginAddingAttrs() {
 }
 
 void GLShaderBlockLayout::endAddingAttrs() {
-  // simon.eves
-  // only do this padding for UBOs, not SSBOs, since SSBOs are tightly-packed arrays
-  // @TODO the Layout class really needs to be aware of what type of buffer it's being used for, regardless of packing
-  // type
-  // rather than continuing the possibly-rash assumption that std430 means SSBO and std140 means UBO
-  if (_layoutType == ShaderBlockLayoutType::STD140) {
+  if (_bufferType == GLBufferType::UNIFORM_BUFFER && _layoutType == ShaderBlockLayoutType::STD140) {
     static const size_t byteAlignment = 4 * sizeof(float);
     size_t offset;
     if ((offset = _itemByteSize % byteAlignment) != 0) {

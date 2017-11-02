@@ -15,6 +15,7 @@
 #include <thrift/transport/TServerSocket.h>
 
 #include <fstream>
+#include <iostream>
 #include <string>
 #include <unordered_map>
 
@@ -158,7 +159,15 @@ int main(int argc, char** argv) {
     settings_file.close();
   }
 
+  if (!vm.count("path")) {
+    std::cerr << "Base path for dictionary storage required, option --path" << std::endl;
+    exit(1);
+  }
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
+  if (!boost::filesystem::exists(base_path)) {
+    std::cerr << "Base path for dictionary storage does not exist: " << base_path << std::endl;
+    exit(1);
+  }
   auto handler = boost::make_shared<RemoteStringDictionary>(base_path);
 
   auto processor = boost::make_shared<RemoteStringDictionaryProcessor>(handler);

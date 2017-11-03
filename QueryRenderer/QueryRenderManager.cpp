@@ -72,7 +72,7 @@ class QueryRenderManager::RenderCmdQueue {
   }
 
   void stop() {
-    if (_alive) {
+    if (_alive || !_stopped) {
       _alive = false;
       _end_cmd_condv.notify_all();
       _start_cmd_condv.notify_all();
@@ -290,8 +290,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   RUNTIME_EX_ASSERT(numGpus <= static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                        std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
-                        std::to_string(numGpus));
+                        std::to_string(_cudaMgr->deviceProperties.size()) +
+                        ", num GL devices: " + std::to_string(numGpus));
 
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
 
@@ -315,129 +315,133 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   std::unordered_map<std::string, bool> extensionsToUse = {{"GL_NV_vertex_attrib_integer_64bit", false}};
 
-  _rndrCmdQueue->runCommand([&] {
+  ScopeGuard unset_renderer = [] {
+    ::Rendering::GL::GLRenderer* renderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+    if (renderer) {
+      renderer->makeInactive();
+    }
+  };
 
-    // first build out the rendering contexts on each GPU and build up the supported extensions
-    for (size_t i = startDevice; i < endDevice; ++i) {
-      windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
-      windowSettings.setIntSetting(IntSetting::GPU_ID, i);
+  // first build out the rendering contexts on each GPU and build up the supported extensions
+  for (size_t i = startDevice; i < endDevice; ++i) {
+    windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
+    windowSettings.setIntSetting(IntSetting::GPU_ID, i);
 
-      auto itr = _gpuCache->perGpuData->emplace(new RootPerGpuData(i));
+    auto itr = _gpuCache->perGpuData->emplace(new RootPerGpuData(i));
 
-      gpuDataPtr = *itr.first;
-      gpuDataPtr->windowPtr = windowMgr.createWindow(windowSettings);
-      gpuDataPtr->rendererPtr = windowMgr.createRendererForWindow(rendererSettings, gpuDataPtr->windowPtr);
+    gpuDataPtr = *itr.first;
+    gpuDataPtr->windowPtr = windowMgr.createWindow(windowSettings);
+    gpuDataPtr->rendererPtr = windowMgr.createRendererForWindow(rendererSettings, gpuDataPtr->windowPtr);
 
-      renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
-      CHECK(renderer != nullptr);
+    renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
+    CHECK(renderer != nullptr);
 
-      gpuDataPtr->makeActiveOnCurrentThread();
+    gpuDataPtr->makeActiveOnCurrentThread();
 
 #if defined(HAVE_CUDA) && defined(MAPDGL)
-      cuGLGetDevices(&cudaDeviceCount, &cudaDevices[0], 32, CU_GL_DEVICE_LIST_ALL);
-      CHECK(cudaDeviceCount == 1) << "Expected 1 compatible cuda device for gl context " << i << " but got "
-                                  << cudaDeviceCount;
-      RUNTIME_EX_ASSERT(cudaDevices[0] == _cudaMgr->deviceProperties[i - startDevice].device,
-                        "There's a synchronization issue between CUDA/OpenGL devices");
+    cuGLGetDevices(&cudaDeviceCount, &cudaDevices[0], 32, CU_GL_DEVICE_LIST_ALL);
+    CHECK(cudaDeviceCount == 1) << "Expected 1 compatible cuda device for gl context " << i << " but got "
+                                << cudaDeviceCount;
+    RUNTIME_EX_ASSERT(cudaDevices[0] == _cudaMgr->deviceProperties[i - startDevice].device,
+                      "There's a synchronization issue between CUDA/OpenGL devices");
 #endif
 
-      // now check extensions
-      if (i == startDevice) {
-        for (auto& item : extensionsToUse) {
-          if (renderer->supportsExtension(item.first)) {
-            _gpuCache->supportedExtensions.insert(item.first);
-            item.second = true;
-          } else {
-            item.second = false;
-          }
-        }
-      } else {
-        for (auto& item : extensionsToUse) {
-          if (item.second && !renderer->supportsExtension(item.first)) {
-            _gpuCache->supportedExtensions.erase(item.first);
-            item.second = false;
-          }
+    // now check extensions
+    if (i == startDevice) {
+      for (auto& item : extensionsToUse) {
+        if (renderer->supportsExtension(item.first)) {
+          _gpuCache->supportedExtensions.insert(item.first);
+          item.second = true;
+        } else {
+          item.second = false;
         }
       }
-
-      // make sure to clear the renderer from the current thread
-      gpuDataPtr->makeInactive();
+    } else {
+      for (auto& item : extensionsToUse) {
+        if (item.second && !renderer->supportsExtension(item.first)) {
+          _gpuCache->supportedExtensions.erase(item.first);
+          item.second = false;
+        }
+      }
     }
 
-    bool supportsInt64 = _gpuCache->supportsInt64();
+    // make sure to clear the renderer from the current thread
+    gpuDataPtr->makeInactive();
+  }
 
-    // now build the global gpu resources. This is done after all contexts have been built
-    // so we know what extensions are supported on all.
-    for (size_t i = startDevice; i < endDevice; ++i) {
-      if (_cudaMgr) {
-        // need to set a cuda context before creating gl/cuda interop buffers
-        _cudaMgr->setContext(i - startDevice);
-      }
+  bool supportsInt64 = _gpuCache->supportsInt64();
 
-      auto itr = _gpuCache->perGpuData->find(i);
-      CHECK(itr != _gpuCache->perGpuData->end());
-      gpuDataPtr = *itr;
-
-      renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
-      CHECK(renderer != nullptr);
-
-      gpuDataPtr->makeActiveOnCurrentThread();
-
-      if (i == startDevice && numGpus > 1) {
-        _gpuCache->compositorPtr.reset(new QueryRenderCompositor(this,
-                                                                 gpuDataPtr->rendererPtr,
-                                                                 defaultWidth,
-                                                                 defaultHeight,
-                                                                 numSamples,
-                                                                 true,
-                                                                 // TODO(croot): do depth testing
-                                                                 false,
-                                                                 supportsInt64));
-      }
-
-      gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), queryResultBufferSize));
-
-      // create a framebuffer for anti-aliasing.
-      // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers into
-      // Otherwise it's used to store the output of an anti-aliasing post-processing pass
-
-      // NOTE: the anti-aliasing framebuffer and smaa pass need to be built before the
-      // compositor. This is because the aaFramebuffer and the smaa pass is used
-      // by the EGL compositor when multi-sampling is enabled. This is because
-      // the EGL compositor uses these resources to blit/sample multi-sampled textures
-      // because the EGL compositor does not support multi-sampled textures
-      gpuDataPtr->aaFramebufferPtr.reset(
-          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, 1));
-
-      gpuDataPtr->smaaPassPtr.reset(new QueryRenderSMAAPass(renderer,
-                                                            defaultWidth,
-                                                            defaultHeight,
-                                                            numSamples,
-                                                            QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
-                                                            QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
-
-      if (_gpuCache->compositorPtr) {
-        const bool overrideCompositorDepth = true;
-        gpuDataPtr->msFramebufferPtr.reset(
-            new QueryFramebuffer(_gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
-      } else {
-        gpuDataPtr->msFramebufferPtr.reset(
-            new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));
-      }
-
-      gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
-      gpuDataPtr->pboPoolIntPtr.reset(new QueryIdMapPboPool<int>(renderer));
-
-      gpuDataPtr->vboBufferPoolPtr.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
-      gpuDataPtr->iboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));
-      gpuDataPtr->uboBufferPoolPtr.reset(new QueryBufferPool<QueryResultUniformBuffer>(renderer));
-      gpuDataPtr->indiboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectIbo>(renderer));
-      gpuDataPtr->indvboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
-
-      // make sure to clear the renderer from the current thread
-      gpuDataPtr->makeInactive();
+  // now build the global gpu resources. This is done after all contexts have been built
+  // so we know what extensions are supported on all.
+  for (size_t i = startDevice; i < endDevice; ++i) {
+    if (_cudaMgr) {
+      // need to set a cuda context before creating gl/cuda interop buffers
+      _cudaMgr->setContext(i - startDevice);
     }
-  });
+
+    auto itr = _gpuCache->perGpuData->find(i);
+    CHECK(itr != _gpuCache->perGpuData->end());
+    gpuDataPtr = *itr;
+
+    renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
+    CHECK(renderer != nullptr);
+
+    gpuDataPtr->makeActiveOnCurrentThread();
+
+    if (i == startDevice && numGpus > 1) {
+      _gpuCache->compositorPtr.reset(new QueryRenderCompositor(this,
+                                                               gpuDataPtr->rendererPtr,
+                                                               defaultWidth,
+                                                               defaultHeight,
+                                                               numSamples,
+                                                               true,
+                                                               // TODO(croot): do depth testing
+                                                               false,
+                                                               supportsInt64));
+    }
+
+    gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), queryResultBufferSize));
+
+    // create a framebuffer for anti-aliasing.
+    // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers into
+    // Otherwise it's used to store the output of an anti-aliasing post-processing pass
+
+    // NOTE: the anti-aliasing framebuffer and smaa pass need to be built before the
+    // compositor. This is because the aaFramebuffer and the smaa pass is used
+    // by the EGL compositor when multi-sampling is enabled. This is because
+    // the EGL compositor uses these resources to blit/sample multi-sampled textures
+    // because the EGL compositor does not support multi-sampled textures
+    gpuDataPtr->aaFramebufferPtr.reset(
+        new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, false, 1));
+
+    gpuDataPtr->smaaPassPtr.reset(new QueryRenderSMAAPass(renderer,
+                                                          defaultWidth,
+                                                          defaultHeight,
+                                                          numSamples,
+                                                          QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
+                                                          QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
+
+    if (_gpuCache->compositorPtr) {
+      const bool overrideCompositorDepth = true;
+      gpuDataPtr->msFramebufferPtr.reset(
+          new QueryFramebuffer(_gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
+    } else {
+      gpuDataPtr->msFramebufferPtr.reset(
+          new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, numSamples));
+    }
+
+    gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
+    gpuDataPtr->pboPoolIntPtr.reset(new QueryIdMapPboPool<int>(renderer));
+
+    gpuDataPtr->vboBufferPoolPtr.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
+    gpuDataPtr->iboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));
+    gpuDataPtr->uboBufferPoolPtr.reset(new QueryBufferPool<QueryResultUniformBuffer>(renderer));
+    gpuDataPtr->indiboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectIbo>(renderer));
+    gpuDataPtr->indvboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
+
+    // make sure to clear the renderer from the current thread
+    gpuDataPtr->makeInactive();
+  }
 
   // now initialize the query caches now that everything's been initialized
   // TODO(croot): expose as an argument

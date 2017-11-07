@@ -274,7 +274,10 @@ class MapDHandler : public MapDIf {
                          const int32_t pixelRadius,
                          const std::string& nonce);
   // DB Object Privileges
-  void get_role(std::vector<std::string>& _return, const TSessionId& session, const std::string& roleName);
+  void get_role(std::vector<std::string>& _return,
+                const TSessionId& session,
+                const std::string& roleName,
+                bool userPrivateRole);
   void get_all_roles(std::vector<std::string>& _return, const TSessionId& session, bool userPrivateRole);
   void get_db_object_privileges_for_role(std::vector<TAccessPrivileges>& _return,
                                          const TSessionId& session,

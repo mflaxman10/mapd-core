@@ -64,43 +64,49 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
 
 void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                          RenderProperty<uint64_t>& id,
-                                         rapidjson::Pointer _idJsonPath,
+                                         rapidjson::Pointer& idJsonPath,
                                          const bool dataChanged,
                                          const rapidjson::Value& propObj) {
   if (mark._ctx->doHitTest()) {
-    auto prevPath = _idJsonPath;
-    initPropFromJSONObj(
-        mark._ctx,
-        mark._dataPtr,
-        dataChanged,
-        propObj,
-        &id,
-        _idJsonPath,
-        mark._propertiesJsonPath,
-        [&mark, &id](const std::string&, const rapidjson::Value& jsonval) {
-          RUNTIME_EX_ASSERT(
-              jsonval.IsObject(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  mark._ctx->getUserWidgetIds(),
-                  jsonval,
-                  "\"" + id.getName() + "\" is a special mark property that must be defined by a data reference."));
-        },
-        nullptr,
-        nullptr,
-        nullptr,
-        [&mark, &id, &prevPath, &dataChanged](const rapidjson::Value&) {
-          if (prevPath.GetTokenCount() || dataChanged || mark._dataPtr != id.getDataTablePtr()) {
-            if (mark._dataPtr != nullptr) {
-              id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
-            } else {
-              id.initializeValue(0);  // reaching here "should" guarantee that there's only
-                                      // 1 row of data
-            }
-          }
-        });
+    auto propName = id.getName();
+    auto mitr = propObj.FindMember(propName.c_str());
+
+    if (mitr != propObj.MemberEnd()) {
+      auto prevPath = idJsonPath;
+      idJsonPath = mark._propertiesJsonPath.Append(propName.c_str(), propName.length());
+      if (!mark._ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
+        RUNTIME_EX_ASSERT(
+            mitr->value.IsObject(),
+            RapidJSONUtils::getJsonParseErrorStr(
+                mark._ctx->getUserWidgetIds(),
+                mitr->value,
+                "\"" + propName + "\" is a special mark property that must be defined by a data reference."));
+        id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
+      } else if (dataChanged) {
+        id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
+      }
+      RUNTIME_EX_ASSERT(
+          id.getDataTablePtr(),
+          RapidJSONUtils::getJsonParseErrorStr(
+              mark._ctx->getUserWidgetIds(),
+              mitr->value,
+              "\"" + propName + "\" is a special mark property that must be defined by a data reference."));
+    } else {
+      if (idJsonPath.GetTokenCount() || dataChanged || mark._dataPtr != id.getDataTablePtr()) {
+        if (mark._dataPtr != nullptr) {
+          id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
+        } else {
+          id.initializeValue(0);  // reaching here "should" guarantee that there's only
+                                  // 1 row of data
+        }
+      }
+
+      // empty the json path
+      idJsonPath = rapidjson::Pointer();
+    }
   } else {
     // clear out id path
-    _idJsonPath = rapidjson::Pointer();
+    idJsonPath = rapidjson::Pointer();
     if (id.getDataTablePtr()) {
       id.initializeValue(0);
     }

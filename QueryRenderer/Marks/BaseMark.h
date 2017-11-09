@@ -69,7 +69,7 @@ class BaseMark {
 
   static void initIdPropertyFromJSONObj(BaseMark& mark,
                                         RenderProperty<uint64_t>& id,
-                                        rapidjson::Pointer _idJsonPath,
+                                        rapidjson::Pointer& idJsonPath,
                                         const bool dataChanged,
                                         const rapidjson::Value& propObj);
 

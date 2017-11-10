@@ -8,7 +8,7 @@ DistributedLoader::DistributedLoader(const Catalog_Namespace::SessionInfo& paren
     : Loader(parent_session_info.get_catalog(), t),
       parent_session_info_(parent_session_info),
       aggregator_(aggregator),
-      load_call_count_(0) {}
+      load_call_count_(rand() % 100) {}  // Introduce a random start leaf so single loads don't all go to same leaf
 
 bool DistributedLoader::loadNoCheckpoint(
     const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,

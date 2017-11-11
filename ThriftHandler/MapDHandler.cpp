@@ -86,7 +86,6 @@
 #include <signal.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <cpuid.h>
 #include <regex>
 
 #ifdef HAVE_RENDERING

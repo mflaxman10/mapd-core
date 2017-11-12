@@ -1596,7 +1596,7 @@ TEST(Select, Time) {
               v<int64_t>(run_simple_agg("SELECT COUNT(*) FROM test WHERE o < CAST('1434844800' AS DATE);", dt)));
 
     // test different input formats
-    // added new format for verizon
+    // added new format for customer
     ASSERT_EQ(1434896116L,
               v<int64_t>(run_simple_agg("select CAST('2015-06-21 14:15:16' AS timestamp) FROM test limit 1;", dt)));
     ASSERT_EQ(

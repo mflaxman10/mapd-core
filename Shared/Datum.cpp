@@ -178,7 +178,7 @@ Datum StringToDatum(const std::string& s, SQLTypeInfo& ti) {
       if (!p)
         p = strptime(tp, "%R", &tm_struct);
       if (!p) {
-        // check for weird verizon format
+        // check for weird customer format
         // remove decimal seconds from string if there is a period followed by a number
         char* startptr = nullptr;
         char* endptr;
@@ -202,7 +202,7 @@ Datum StringToDatum(const std::string& s, SQLTypeInfo& ti) {
             memmove(startptr, endptr, strlen(endptr) + 1);
           }
         }
-        p = strptime(tp, "%I . %M . %S %p", &tm_struct);  // verizons weird '.' separated date
+        p = strptime(tp, "%I . %M . %S %p", &tm_struct);  // customers weird '.' separated date
       }
       if (!p)
         throw std::runtime_error("Invalid timestamp time string " + s);

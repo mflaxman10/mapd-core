@@ -214,7 +214,7 @@ public class SQLImporter {
       stmt = conn.createStatement();
 
       int bufferSize = Integer.valueOf(cmd.getOptionValue("bufferSize", "10000"));
-      // set the jdbc fetch buffer size to reduce the amount of records being moved to java from postgress  
+      // set the jdbc fetch buffer size to reduce the amount of records being moved to java from postgress
       stmt.setFetchSize(bufferSize);
       long timer;
 

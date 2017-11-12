@@ -91,9 +91,9 @@ public class LogRunner {
 
     int numberThreads = 3;
 //    Runnable[] worker = new Runnable[numberThreads];
-//    
+//
 //    for (int i = 0; i < numberThreads; i++){
-//    
+//
     MapD.Client client = getClient(args[0], Integer.valueOf(args[1]));
     String session = getSession(client);
 //      worker[i] = new myThread(client, session);

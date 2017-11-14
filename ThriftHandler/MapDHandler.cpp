@@ -307,16 +307,18 @@ void MapDHandler::connectImpl(TSessionId& session,
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
-  // insert privilege is being treated as access allowed for now
-  Privileges privs;
-  privs.insert_ = true;
-  privs.select_ = false;
-  // use old style check for DB object level privs code only to check user access to the database
-  if (!sys_cat_->checkPrivileges(user_meta, db_meta, privs)) {
-    TMapDException ex;
-    ex.error_msg = std::string("User ") + user + " is not authorized to access database " + dbname;
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
+  if (!sys_cat_->isAccessPrivCheckEnabled()) {
+    // insert privilege is being treated as access allowed for now
+    Privileges privs;
+    privs.insert_ = true;
+    privs.select_ = false;
+    // use old style check for DB object level privs code only to check user access to the database
+    if (!sys_cat_->checkPrivileges(user_meta, db_meta, privs)) {
+      TMapDException ex;
+      ex.error_msg = std::string("User ") + user + " is not authorized to access database " + dbname;
+      LOG(ERROR) << ex.error_msg;
+      throw ex;
+    }
   }
   session = INVALID_SESSION_ID;
   while (true) {

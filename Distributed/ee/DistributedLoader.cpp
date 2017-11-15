@@ -159,7 +159,8 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
   try {
     aggregator_->insertDataToLeaf(parent_session_info_, leaf_idx, thrift_insert_data);
   } catch (const std::exception& e) {
-    LOG(ERROR) << "DistributedLoader Insert Exception: " << e.what();
+    LOG(ERROR) << "DistributedLoader for parent session " << parent_session_info_.get_session_id()
+               << " Insert Exception: " << e.what();
     return false;
   }
   return true;

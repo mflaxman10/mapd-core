@@ -5,6 +5,7 @@
 #include "QueryEngine/ResultSet.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"
+#include "SampleCode/gen-cpp/MapD.h"
 #include <boost/make_shared.hpp>
 #include <boost/make_unique.hpp>
 #include <boost/range/adaptor/reversed.hpp>
@@ -29,7 +30,8 @@ unsigned g_recv_timeout{300000};
 unsigned g_send_timeout{300000};
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept
-    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
+    : leaf_host_(leaf_host),
+      with_timeout_(with_timeout) {
   try {
     setupClient();
   } catch (const TTransportException&) {
@@ -94,7 +96,19 @@ void PersistentLeafClient::broadcast_serialized_rows(const std::string& serializ
 
 void PersistentLeafClient::insert_data(const TSessionId session, const TInsertData& thrift_insert_data) {
   std::lock_guard<std::mutex> lock(client_mutex_);
+  std::string ret;
   setupClientIfNull();
+  // Taking an extra step here to see if we can communicate to the leaf as we don't want to retry as not sure if data
+  // arrived or not
+  // The get_version here is confirming we can actually communicate to the server and re-establishing connection if we
+  // cannot.  We may want to consider this 'ping' on some of the other commands
+  try {
+    client_->get_version(ret);
+  } catch (const TTransportException& e) {
+    LOG(ERROR) << "Exception communicating with leaf retrying, error was " << e.what();
+    setupClient();
+    client_->get_version(ret);
+  }
   client_->insert_data(session, thrift_insert_data);
 }
 
@@ -1129,7 +1143,8 @@ TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures[leaf_idx].wait();
     auto nodeInfo = leaf_futures[leaf_idx].get();
-    result.hardware_info.insert(result.hardware_info.end(), nodeInfo.hardware_info.begin(), nodeInfo.hardware_info.end());
+    result.hardware_info.insert(
+        result.hardware_info.end(), nodeInfo.hardware_info.begin(), nodeInfo.hardware_info.end());
   }
 
   return result;

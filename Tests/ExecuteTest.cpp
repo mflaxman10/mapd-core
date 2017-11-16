@@ -376,12 +376,12 @@ bool validate_statement_syntax(const std::string& stmt) {
 }
 
 TEST(Create, PageSize) {
-  std::string size[3] = {"2097152", "4194304", "10485760"};
+  std::vector<std::string> page_sizes = {"2097152", "4194304", "10485760"};
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
-    for (int array_idx = 0; array_idx < 4; array_idx++) {
+    for (const auto& page_size : page_sizes) {
       run_ddl_statement("DROP TABLE IF EXISTS test1;");
-      EXPECT_NO_THROW(run_ddl_statement("CREATE TABLE test1 (t1 TEXT) WITH (page_size=" + size[array_idx] + ");"));
+      EXPECT_NO_THROW(run_ddl_statement("CREATE TABLE test1 (t1 TEXT) WITH (page_size=" + page_size + ");"));
       EXPECT_NO_THROW(run_multiple_agg("INSERT INTO test1 VALUES('hello, MapD');", dt));
       EXPECT_NO_THROW(run_multiple_agg("SELECT * FROM test1;", dt));
     }

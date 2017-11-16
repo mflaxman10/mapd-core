@@ -376,7 +376,7 @@ bool validate_statement_syntax(const std::string& stmt) {
 }
 
 TEST(Create, PageSize) {
-  std::string size[4] = {"2097152", "4194304", "10485760"};
+  std::string size[3] = {"2097152", "4194304", "10485760"};
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     for (int array_idx = 0; array_idx < 4; array_idx++) {

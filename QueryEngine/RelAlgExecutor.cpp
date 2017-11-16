@@ -1396,8 +1396,8 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
     if (!render_info->render_allocator_map_ptr) {
       // for backwards compatibility, can be removed when MapDHandler::render(...)
       // in MapDServer.cpp is removed
-      render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(
-          cat_.get_dataMgr().cudaMgr_, executor_->render_manager_, executor_->blockSize(), executor_->gridSize()));
+      render_info->render_allocator_map_ptr.reset(
+          new RenderAllocatorMap(executor_->render_manager_, executor_->blockSize(), executor_->gridSize()));
     }
   }
 

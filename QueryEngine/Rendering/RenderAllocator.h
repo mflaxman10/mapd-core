@@ -17,9 +17,15 @@
 #ifndef QUERYENGINE_RENDERALLOCATOR_H
 #define QUERYENGINE_RENDERALLOCATOR_H
 
-#include "../../CudaMgr/CudaMgr.h"
+#ifdef HAVE_CUDA
+#include <cuda.h>
+#else
+#include "../Shared/nocuda.h"
+#endif  // HAVE_CUDA
+
 #include <stdexcept>
 #include <memory>
+#include <vector>
 
 namespace QueryRenderer {
 class QueryRenderManager;
@@ -57,8 +63,7 @@ class RenderAllocator {
 
 class RenderAllocatorMap {
  public:
-  RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                     ::QueryRenderer::QueryRenderManager* render_manager,
+  RenderAllocatorMap(::QueryRenderer::QueryRenderManager* render_manager,
                      const unsigned block_size_x,
                      const unsigned grid_size_x);
   ~RenderAllocatorMap();
@@ -70,7 +75,6 @@ class RenderAllocatorMap {
   void prepForRendering(const std::shared_ptr<::QueryRenderer::QueryDataLayout>& query_data_layout);
 
  private:
-  ::CudaMgr_Namespace::CudaMgr* cuda_mgr_;
   ::QueryRenderer::QueryRenderManager* render_manager_;
   std::vector<RenderAllocator> render_allocator_map_;
 };

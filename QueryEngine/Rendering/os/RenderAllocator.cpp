@@ -55,8 +55,7 @@ int8_t* RenderAllocator::getBasePtr() const {
   return nullptr;
 }
 
-RenderAllocatorMap::RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                       ::QueryRenderer::QueryRenderManager* render_manager,
+RenderAllocatorMap::RenderAllocatorMap(::QueryRenderer::QueryRenderManager* render_manager,
                                        const unsigned block_size_x,
                                        const unsigned grid_size_x) {
   CHECK(false);

@@ -48,7 +48,7 @@ void init_render_allocator(RenderInfo& render_info,
     }
 
     render_info.render_allocator_map_ptr.reset(
-        new RenderAllocatorMap(catalog.get_dataMgr().cudaMgr_, render_manager, t_cuda_block_size, t_cuda_grid_size));
+        new RenderAllocatorMap(render_manager, t_cuda_block_size, t_cuda_grid_size));
   }
 }
 
@@ -842,8 +842,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     } else {
       auto td = cat.getMetadataForTable(table_id);
       CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-      CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
-                                                     << table_name << " != " << td->tableName;
+      CHECK(!isCache || td->tableName == table_name)
+          << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
 
       if (!table_name.size()) {
         table_name = td->tableName;

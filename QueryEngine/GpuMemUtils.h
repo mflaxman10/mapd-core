@@ -19,13 +19,7 @@
 
 #include "CompilationOptions.h"
 #include "ThrustAllocator.h"
-
 #include "Rendering/RenderAllocator.h"
-#ifdef HAVE_CUDA
-#include <cuda.h>
-#else
-#include "../Shared/nocuda.h"
-#endif  // HAVE_CUDA
 
 #include <cstddef>
 #include <cstdint>

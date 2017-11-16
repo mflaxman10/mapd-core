@@ -583,8 +583,7 @@ std::shared_ptr<ResultSet> Executor::execute(const Planner::RootPlan* root_plan,
         if (!render_info->render_allocator_map_ptr) {
           // make backwards compatible, can be removed when MapDHandler::render(...)
           // in MapDServer.cpp is removed
-          render_info->render_allocator_map_ptr.reset(
-              new RenderAllocatorMap(catalog_->get_dataMgr().cudaMgr_, render_manager_, blockSize(), gridSize()));
+          render_info->render_allocator_map_ptr.reset(new RenderAllocatorMap(render_manager_, blockSize(), gridSize()));
         }
       }
       auto rows = executeSelectPlan(root_plan->get_plan(),

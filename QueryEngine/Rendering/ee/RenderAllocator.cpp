@@ -73,12 +73,11 @@ int8_t* RenderAllocator::getBasePtr() const {
   return preallocated_ptr_;
 }
 
-RenderAllocatorMap::RenderAllocatorMap(::CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                       ::QueryRenderer::QueryRenderManager* render_manager,
+RenderAllocatorMap::RenderAllocatorMap(::QueryRenderer::QueryRenderManager* render_manager,
                                        const unsigned block_size_x,
                                        const unsigned grid_size_x)
-    : cuda_mgr_(cuda_mgr), render_manager_(render_manager) {
-  CHECK(cuda_mgr_ && render_manager_);
+    : render_manager_(render_manager) {
+  CHECK(render_manager_);
 
 #ifdef HAVE_RENDERING
   int numDevices = static_cast<int>(render_manager_->getNumGpus());

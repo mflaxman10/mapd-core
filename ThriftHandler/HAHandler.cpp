@@ -274,14 +274,6 @@ void HAHandler::load_table(const TSessionId& session,
   }
 };
 
-void HAHandler::render(TRenderResult& _return,
-                       const TSessionId& session,
-                       const std::string& query,
-                       const std::string& render_type,
-                       const std::string& nonce) {
-  mapd_handler_->render(_return, session, query, render_type, nonce);
-};
-
 void HAHandler::render_vega(TRenderResult& _return,
                             const TSessionId& session,
                             const int64_t widget_id,
@@ -402,30 +394,6 @@ void HAHandler::create_link(std::string& _return,
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
-};
-
-void HAHandler::get_rows_for_pixels(TPixelResult& _return,
-                                    const TSessionId& session,
-                                    const int64_t widget_id,
-                                    const std::vector<TPixel>& pixels,
-                                    const std::string& table_name,
-                                    const std::vector<std::string>& col_names,
-                                    const bool column_format,
-                                    const std::string& nonce) {
-  mapd_handler_->get_rows_for_pixels(_return, session, widget_id, pixels, table_name, col_names, column_format, nonce);
-};
-
-void HAHandler::get_row_for_pixel(TPixelRowResult& _return,
-                                  const TSessionId& session,
-                                  const int64_t widget_id,
-                                  const TPixel& pixel,
-                                  const std::string& table_name,
-                                  const std::vector<std::string>& col_names,
-                                  const bool column_format,
-                                  const int32_t pixelRadius,
-                                  const std::string& nonce) {
-  mapd_handler_->get_row_for_pixel(
-      _return, session, widget_id, pixel, table_name, col_names, column_format, pixelRadius, nonce);
 };
 
 void HAHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
@@ -562,8 +530,9 @@ void HAHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                        const TSessionId& session,
                                        const int64_t widget_id,
                                        const int16_t node_idx,
-                                       const std::string& vega_json) {
-  mapd_handler_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json);
+                                       const std::string& vega_json,
+                                       const std::string& nonce) {
+  mapd_handler_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json, nonce);
 };
 
 void HAHandler::clear_cpu_memory(const TSessionId& session) {

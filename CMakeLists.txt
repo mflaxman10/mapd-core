@@ -248,19 +248,23 @@ add_library(mapd_thrift
     ${CMAKE_BINARY_DIR}/gen-cpp/mapd_types.cpp)
 target_link_libraries(mapd_thrift ${Thrift_LIBRARIES})
 
-option(ENABLE_RENDERING "Build backend renderer" OFF)
-if(ENABLE_RENDERING)
-  add_definitions("-DHAVE_RENDERING")
-  add_subdirectory(Rendering)
-  add_subdirectory(QueryRenderer)
+if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
+  option(ENABLE_RENDERING "Build backend renderer" OFF)
+  if(ENABLE_RENDERING)
+    add_definitions("-DHAVE_RENDERING")
+    add_subdirectory(Rendering)
+    add_subdirectory(QueryRenderer)
 
-  include_directories(${RENDERING_INCLUDE_DIRS})
-  set(MAPD_RENDERING_LIBRARIES QueryRenderer Rendering)
+    include_directories(${RENDERING_INCLUDE_DIRS})
+    set(MAPD_RENDERING_LIBRARIES QueryRenderer Rendering)
 
-  set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
-  if(${RENDERER_CONTEXT_TYPE} STREQUAL "GLX")
-    set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-glx")
+    set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
+    if(${RENDERER_CONTEXT_TYPE} STREQUAL "GLX")
+      set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-glx")
+    endif()
   endif()
+else()
+  set(ENABLE_RENDERING OFF CACHE BOOL "Build backend renderer" FORCE)
 endif()
 
 set(TIME_LIMITED_NUMBER_OF_DAYS "30" CACHE STRING "Number of days this build is valid for if build is time limited")
@@ -325,6 +329,9 @@ if(ENABLE_LICENSING_AWS)
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-aws")
 endif()
 
+add_subdirectory(Distributed)
+include_directories(${DISTRIBUTED_INCLUDE_DIRS})
+
 add_subdirectory(StringDictionary)
 add_subdirectory(Catalog)
 add_subdirectory(Parser)
@@ -350,7 +357,7 @@ endif()
 add_subdirectory(Calcite)
 
 set(MAPD_LIBRARIES Shared Catalog SqliteConnector Parser Analyzer Planner
-  QueryEngine DataMgr Fragmenter Chunk)
+  Distributed QueryEngine DataMgr Fragmenter Chunk)
 
 if(ENABLE_FOLLY)
   list(APPEND MAPD_LIBRARIES ${Folly_LIBRARIES})
@@ -378,7 +385,7 @@ endif()
 set(initdb_source_files initdb.cpp)
 add_executable(initdb ${initdb_source_files})
 
-set(mapd_server_source_files DistributedLoader.cpp LeafAggregator.cpp LeafHostInfo.cpp MapDServer.cpp ${CMAKE_BINARY_DIR}/MapDRelease.h)
+set(mapd_server_source_files MapDServer.cpp ${CMAKE_BINARY_DIR}/MapDRelease.h)
 
 add_executable(mapd_server ${mapd_server_source_files})
 set_target_properties(mapd_server PROPERTIES COMPILE_DEFINITIONS "${TIME_LIMITED_DEFINITIONS}")

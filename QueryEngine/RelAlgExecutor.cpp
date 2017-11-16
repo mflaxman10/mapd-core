@@ -1452,7 +1452,6 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
   }
 
   result.setQueueTime(queue_time_ms);
-#ifdef HAVE_RENDERING
   if (render_info) {
     CHECK_GE(target_exprs_owned_.size(), targets_meta.size());
     render_info->targets.clear();
@@ -1465,7 +1464,6 @@ ExecutionResult RelAlgExecutor::executeWorkUnit(const RelAlgExecutor::WorkUnit& 
       return renderWorkUnit(work_unit, targets_meta, render_info, error_code, queue_time_ms);
     }
   }
-#endif  // HAVE_RENDERING
   if (!error_code) {
     return result;
   }
@@ -1590,35 +1588,6 @@ bool RelAlgExecutor::isRowidLookup(const WorkUnit& work_unit) {
   }
   return false;
 }
-
-#ifdef HAVE_RENDERING
-ExecutionResult RelAlgExecutor::renderWorkUnit(const RelAlgExecutor::WorkUnit& work_unit,
-                                               const std::vector<TargetMetaInfo>& targets_meta,
-                                               RenderInfo* render_info,
-                                               const int32_t error_code,
-                                               const int64_t queue_time_ms) {
-  if (error_code == Executor::ERR_OUT_OF_RENDER_MEM) {
-    throw std::runtime_error("Not enough OpenGL memory to render the query results");
-  }
-  if (error_code == Executor::ERR_OUT_OF_TIME) {
-    throw std::runtime_error("Query execution has exceeded the time limit");
-  }
-  if (error_code == Executor::ERR_INTERRUPTED) {
-    throw std::runtime_error("Query execution has been interrupted");
-  }
-  if (error_code == Executor::ERR_OUT_OF_GPU_MEM) {
-    throw std::runtime_error("Not enough GPU memory to execute the query");
-  }
-  if (error_code && !work_unit.exe_unit.scan_limit) {
-    CHECK_LT(error_code, 0);
-    throw std::runtime_error("Ran out of slots in the output buffer");
-  }
-  auto clock_begin = timer_start();
-  auto image_bytes = executor_->renderRows(render_info);
-  int64_t render_time_ms = timer_stop(clock_begin);
-  return {std::make_shared<ResultSet>(image_bytes, queue_time_ms, render_time_ms, executor_->row_set_mem_owner_), {}};
-}
-#endif  // HAVE_RENDERING
 
 ExecutionResult RelAlgExecutor::handleRetry(const int32_t error_code_in,
                                             const RelAlgExecutor::WorkUnit& work_unit,

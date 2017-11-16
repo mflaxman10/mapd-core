@@ -19,7 +19,7 @@
 
 #include "gen-cpp/RemoteStringDictionary.h"
 #include "LruCache.hpp"
-#include "../LeafHostInfo.h"
+#include "Distributed/LeafHostInfo.h"
 
 #include <memory>
 #include <mutex>

@@ -123,10 +123,11 @@ void PersistentLeafClient::render_vega_raw_pixels(TRawPixelDataResult& _return,
                                                   const TSessionId session,
                                                   const int64_t widget_id,
                                                   const int16_t node_idx,
-                                                  const std::string& vega_json) {
+                                                  const std::string& vega_json,
+                                                  const std::string& nonce) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
-  client_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json);
+  client_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json, nonce);
 }
 
 void PersistentLeafClient::get_result_row_for_pixel(
@@ -713,6 +714,7 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelDataResu
 QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace::SessionInfo& parent_session_info,
                                                         const int64_t widget_id,
                                                         const std::string& vega_json,
+                                                        const std::string& nonce,
                                                         Executor* executor,
                                                         QueryRenderer::QueryRenderManager* render_manager,
                                                         RenderInfo* render_info,
@@ -760,11 +762,11 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
     auto& leaf_session_ids = session_it->second;
     std::vector<std::future<TRawPixelDataResult>> leaf_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(
-          std::async(std::launch::async, [&leaf_session_ids, &vega_json, leaf_idx, widget_id, compress_level, this] {
+      leaf_futures.emplace_back(std::async(
+          std::launch::async, [&leaf_session_ids, &vega_json, &nonce, leaf_idx, widget_id, compress_level, this] {
             TRawPixelDataResult render_result;
             leaves_[leaf_idx]->render_vega_raw_pixels(
-                render_result, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
+                render_result, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json, nonce);
             return render_result;
           }));
     }

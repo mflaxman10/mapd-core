@@ -1,0 +1,262 @@
+#include "MapDDistributedHandler.h"
+#include "MapDServer.h"
+#include "QueryEngine/PendingExecutionClosure.h"
+
+namespace {
+
+#ifdef MAPD_EDITION_EE
+TQueryResult aggregate_execution_times(const std::vector<TQueryResult>& all_results) {
+  for (const auto& result : all_results) {
+    CHECK(result.row_set.rows.empty() && result.row_set.columns.empty());
+  }
+  const auto max_execution_time_it =
+      std::max_element(all_results.begin(), all_results.end(), [](const TQueryResult& lhs, const TQueryResult& rhs) {
+        return lhs.execution_time_ms < rhs.execution_time_ms;
+      });
+  const auto max_total_time_it =
+      std::max_element(all_results.begin(), all_results.end(), [](const TQueryResult& lhs, const TQueryResult& rhs) {
+        return lhs.total_time_ms < rhs.total_time_ms;
+      });
+  TQueryResult agggregated_result;
+  agggregated_result.execution_time_ms = max_execution_time_it->execution_time_ms;
+  agggregated_result.total_time_ms = max_total_time_it->total_time_ms;
+  return agggregated_result;
+}
+
+std::vector<TColumnRange> column_ranges_to_thrift(const AggregatedColRange& column_ranges) {
+  std::vector<TColumnRange> thrift_column_ranges;
+  const auto& column_ranges_map = column_ranges.asMap();
+  for (const auto& kv : column_ranges_map) {
+    TColumnRange thrift_column_range;
+    thrift_column_range.col_id = kv.first.col_id;
+    thrift_column_range.table_id = kv.first.table_id;
+    const auto& expr_range = kv.second;
+    switch (expr_range.getType()) {
+      case ExpressionRangeType::Integer:
+        thrift_column_range.type = TExpressionRangeType::INTEGER;
+        thrift_column_range.int_min = expr_range.getIntMin();
+        thrift_column_range.int_max = expr_range.getIntMax();
+        thrift_column_range.bucket = expr_range.getBucket();
+        thrift_column_range.has_nulls = expr_range.hasNulls();
+        break;
+      case ExpressionRangeType::Float:
+      case ExpressionRangeType::Double:
+        thrift_column_range.type = expr_range.getType() == ExpressionRangeType::Float ? TExpressionRangeType::FLOAT
+                                                                                      : TExpressionRangeType::DOUBLE;
+        thrift_column_range.fp_min = expr_range.getFpMin();
+        thrift_column_range.fp_max = expr_range.getFpMax();
+        thrift_column_range.has_nulls = expr_range.hasNulls();
+        break;
+      case ExpressionRangeType::Invalid:
+        thrift_column_range.type = TExpressionRangeType::INVALID;
+        break;
+      default:
+        CHECK(false);
+    }
+    thrift_column_ranges.push_back(thrift_column_range);
+  }
+  return thrift_column_ranges;
+}
+
+std::vector<TDictionaryGeneration> string_dictionary_generations_to_thrift(
+    const StringDictionaryGenerations& dictionary_generations) {
+  std::vector<TDictionaryGeneration> thrift_dictionary_generations;
+  for (const auto& kv : dictionary_generations.asMap()) {
+    TDictionaryGeneration thrift_dictionary_generation;
+    thrift_dictionary_generation.dict_id = kv.first;
+    thrift_dictionary_generation.entry_count = kv.second;
+    thrift_dictionary_generations.push_back(thrift_dictionary_generation);
+  }
+  return thrift_dictionary_generations;
+}
+
+std::vector<TTableGeneration> table_generations_to_thrift(const TableGenerations& table_generations) {
+  std::vector<TTableGeneration> thrift_table_generations;
+  for (const auto& kv : table_generations.asMap()) {
+    TTableGeneration table_generation;
+    table_generation.table_id = kv.first;
+    table_generation.start_rowid = kv.second.start_rowid;
+    table_generation.tuple_count = kv.second.tuple_count;
+    thrift_table_generations.push_back(table_generation);
+  }
+  return thrift_table_generations;
+}
+#else
+void throw_distributed_disabled() {
+  throw std::runtime_error("Distributed mode is only available in the Enterprise Edition.");
+}
+#endif  // MAPD_EDITION_EE
+
+}  // namespace
+
+void MapDAggHandler::cluster_execute(TQueryResult& _return,
+                                     const Catalog_Namespace::SessionInfo& session_info,
+                                     const std::string& query_str,
+                                     const bool column_format,
+                                     const std::string& nonce,
+                                     const int32_t first_n,
+                                     const int32_t at_most_n) {
+#ifdef MAPD_EDITION_EE
+  ParserWrapper pw{query_str};
+  auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+  if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
+    const auto query_ra = mapd_handler_->parse_to_ra(query_str, session_info);
+    if (pw.is_select_calcite_explain) {
+      // return the ra as the result
+      mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
+      return;
+    }
+    ExecutionOptions eo = {false,
+                           mapd_handler_->allow_multifrag_,
+                           pw.is_select_explain,
+                           mapd_handler_->allow_loop_joins_,
+                           g_enable_watchdog,
+                           mapd_handler_->jit_debug_,
+                           false,
+                           g_enable_dynamic_watchdog,
+                           g_dynamic_watchdog_time_limit};
+    const auto clock_begin = timer_start();
+    auto executor = Executor::getExecutor(session_info.get_catalog().get_currentDB().dbId);
+    const auto result = leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
+    _return.total_time_ms = timer_stop(clock_begin);
+    _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
+    mapd_handler_->convert_rows(_return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
+  } else if (pw.is_update_dml) {
+    std::unique_ptr<Planner::RootPlan> plan_ptr(
+        mapd_handler_->parse_to_plan_legacy(MapDHandler::apply_copy_to_shim(query_str), session_info, "validate"));
+    const auto stmt_type = plan_ptr->get_stmt_type();
+    CHECK_EQ(kINSERT, stmt_type);
+    const auto td = session_info.get_catalog().getMetadataForTable(plan_ptr->get_result_table_id());
+    CHECK(td);
+    if (td && td->nShards) {
+      throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
+    }
+    if (td->partitions == "REPLICATED") {
+      // This is just a placeholder, we need real replication.
+      auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
+      _return = aggregate_execution_times(all_results);
+    } else {
+      std::random_device rd;
+      std::mt19937_64 gen(rd());
+      std::uniform_int_distribution<size_t> dis;
+      const auto leaf_idx = dis(gen) % leaf_aggregator.leafCount();
+      _return = leaf_aggregator.forwardQueryToLeaf(session_info, query_str, leaf_idx);
+    }
+  } else {
+    if (pw.is_copy) {
+      mapd_handler_->sql_execute_impl(_return,
+                                      session_info,
+                                      query_str,
+                                      column_format,
+                                      nonce,
+                                      session_info.get_executor_device_type(),
+                                      first_n,
+                                      at_most_n);
+      return;
+    }
+    std::future<TQueryResult> aggregator_future{
+        std::async(std::launch::async, [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
+          TQueryResult result;
+          mapd_handler_->sql_execute_impl(result,
+                                          session_info,
+                                          query_str,
+                                          column_format,
+                                          nonce,
+                                          session_info.get_executor_device_type(),
+                                          first_n,
+                                          at_most_n);
+          return result;
+        })};
+    auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
+    all_results.push_back(aggregator_future.get());
+    _return = aggregate_execution_times(all_results);
+  }
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}
+
+void MapDLeafHandler::start_query(TPendingQuery& _return,
+                                  const TSessionId& session,
+                                  const std::string& query_ra,
+                                  const bool just_explain) {
+#ifdef MAPD_EDITION_EE
+  const auto session_info = mapd_handler_->get_session(session);
+  const auto& cat = session_info.get_catalog();
+  CompilationOptions co = {
+      session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
+  ExecutionOptions eo = {false,
+                         mapd_handler_->allow_multifrag_,
+                         just_explain,
+                         mapd_handler_->allow_loop_joins_,
+                         g_enable_watchdog,
+                         mapd_handler_->jit_debug_,
+                         false,
+                         g_enable_dynamic_watchdog,
+                         g_dynamic_watchdog_time_limit};
+  RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
+  auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
+                                        mapd_handler_->jit_debug_ ? "/tmp" : "",
+                                        mapd_handler_->jit_debug_ ? "mapdquery" : "",
+                                        mapd_handler_->mapd_parameters_,
+                                        nullptr);
+  auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
+  const auto ra = deserialize_ra_dag(query_ra, cat, ra_executor.get());
+  auto closure = PendingExecutionClosure::create(ra, ra_executor, cat, ra_eo);
+  _return.id = closure->getId();
+  _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
+  _return.dictionary_generations = string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
+  _return.table_generations = table_generations_to_thrift(closure->getTableGenerations());
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}
+
+void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
+#ifdef MAPD_EDITION_EE
+  const auto first_step_result = PendingExecutionClosure::executeNextStep(
+      pending_query.id,
+      column_ranges_from_thrift(pending_query.column_ranges),
+      string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
+      table_generations_from_thrift(pending_query.table_generations));
+  const auto& result_set = first_step_result.result.getRows();
+  _return.serialized_rows = result_set->serialize();
+  if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
+    throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) + " bytes");
+  }
+  _return.execution_finished = first_step_result.is_outermost_query;
+  _return.merge_type = first_step_result.merge_type == MergeType::Reduce ? TMergeType::REDUCE : TMergeType::UNION;
+  _return.sharded = true;  // TODO(alex)
+  _return.row_desc = mapd_handler_->convert_target_metainfo(first_step_result.result.getTargetsMeta());
+  _return.node_id = first_step_result.node_id;
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}
+
+void MapDLeafHandler::broadcast_serialized_rows(const std::string& serialized_rows,
+                                                const TRowDescriptor& row_desc,
+                                                const TQueryId query_id) {
+#ifdef MAPD_EDITION_EE
+  auto unserialized_result_set =
+      ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
+  std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
+  const auto target_meta = target_meta_infos_from_thrift(row_desc);
+  const auto subquery_result = std::make_shared<const ExecutionResult>(result_set, target_meta);
+  PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}
+
+void MapDLeafHandler::flush_queue() {
+#ifdef MAPD_EDITION_EE
+  if (g_cluster && !mapd_handler_->leaf_aggregator_.leafCount()) {
+    // check if there is a distributed query running already
+    // this will remove it if it is once lock is available
+    PendingExecutionClosure::flush();
+  }
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}

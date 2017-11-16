@@ -180,7 +180,7 @@ class QueryBuffer {
   std::unordered_map<CUcontext, CUgraphicsResource> _cudaResourceMap;
   std::unordered_set<CUgraphicsResource> _mappedCudaResources;
 
-  void checkCudaErrors(CUresult result, const char* filename, int lineno);
+  void checkCudaErrorsInternal(CUresult result, const char* filename, int lineno);
 
   CUgraphicsResource _getCudaGraphicsResource();
 

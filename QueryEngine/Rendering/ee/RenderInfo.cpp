@@ -1,0 +1,77 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "../RenderInfo.h"
+
+RenderInfo::RenderInfo(const std::string& session_id,
+                       const int render_widget_id,
+                       const std::string& render_vega,
+                       const bool force_non_in_situ_data)
+    : session_id(session_id),
+      render_widget_id(render_widget_id),
+      render_vega(render_vega),
+      in_situ_data(force_non_in_situ_data ? InSituState::IS_NOT_IN_SITU : InSituState::UNSET) {}
+
+bool RenderInfo::hasInSituData() const {
+  return in_situ_data == InSituState::IS_IN_SITU;
+}
+
+bool RenderInfo::isInSituDataFlagUnset() const {
+  return in_situ_data == InSituState::UNSET;
+}
+
+bool RenderInfo::isPotentialInSituRender() const {
+  return in_situ_data != InSituState::IS_NOT_IN_SITU;
+}
+
+bool RenderInfo::hasVega() const {
+  return render_vega.length() > 0 && render_vega != "NONE";
+}
+
+std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryVboLayout() const {
+  return query_vbo_layout;
+}
+
+void RenderInfo::setQueryVboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& vbo_layout) {
+  CHECK(!query_vbo_layout);
+  query_vbo_layout = vbo_layout;
+}
+
+std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryUboLayout() const {
+  return query_ubo_layout;
+}
+
+void RenderInfo::setQueryUboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& ubo_layout) {
+  CHECK(!query_ubo_layout);
+  query_ubo_layout = ubo_layout;
+}
+
+bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
+  if (in_situ_data == InSituState::UNSET || !is_in_situ_data) {
+    in_situ_data = (is_in_situ_data ? InSituState::IS_IN_SITU : InSituState::IS_NOT_IN_SITU);
+    return true;
+  }
+  return false;
+}
+
+void RenderInfo::reset() {
+  in_situ_data = InSituState::UNSET;
+  query_vbo_layout = nullptr;
+  query_ubo_layout = nullptr;
+  targets.clear();
+  table_names.clear();
+  row_set_mem_owner = nullptr;
+}

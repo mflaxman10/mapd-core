@@ -601,7 +601,6 @@ std::shared_ptr<ResultSet> Executor::execute(const Planner::RootPlan* root_plan,
                                     root_plan->get_plan_dest() == Planner::RootPlan::kEXPLAIN,
                                     allow_loop_joins,
                                     render_info);
-#ifdef HAVE_RENDERING
       if (error_code == ERR_OUT_OF_RENDER_MEM) {
         CHECK_EQ(Planner::RootPlan::kRENDER, root_plan->get_plan_dest());
         throw std::runtime_error("Not enough OpenGL memory to render the query results");
@@ -621,7 +620,7 @@ std::shared_ptr<ResultSet> Executor::execute(const Planner::RootPlan* root_plan,
         int64_t render_time_ms = timer_stop(clock_begin);
         return std::make_shared<ResultSet>(rrows, queue_time_ms, render_time_ms, row_set_mem_owner_);
       }
-#endif  // HAVE_RENDERING
+
       if (error_code == ERR_OVERFLOW_OR_UNDERFLOW) {
         throw std::runtime_error("Overflow or underflow");
       }

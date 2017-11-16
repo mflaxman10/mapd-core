@@ -18,7 +18,7 @@ QueryBuffer::QueryBuffer(BufType type)
       _usedBytes(0),
       _cudaResourceMap() {
 #else
-      _usedBytes(0){
+      _usedBytes(0) {
 #endif  // HAVE_CUDA
 }
 
@@ -48,12 +48,12 @@ QueryBuffer::~QueryBuffer() {
       // by a program exit, therefore cuda could
       // be in shutdown mode before we get here.
 
-      checkCudaErrors(result, __FILE__, __LINE__);
+      checkCudaErrorsInternal(result, __FILE__, __LINE__);
       for (const auto& item : _cudaResourceMap) {
-        checkCudaErrors(cuCtxSetCurrent(item.first), __FILE__, __LINE__);
-        checkCudaErrors(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__);
+        checkCudaErrorsInternal(cuCtxSetCurrent(item.first), __FILE__, __LINE__);
+        checkCudaErrorsInternal(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__);
       }
-      checkCudaErrors(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__);
+      checkCudaErrorsInternal(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__);
     }
   }
 #endif  // HAVE_CUDA
@@ -89,17 +89,17 @@ CudaHandle QueryBuffer::getCudaHandlePreQuery(bool useAllAllocatedBytes) {
   size_t numBufBytes = _bufRsrc->getNumBytes();
 
   CUdeviceptr devPtr;
-  checkCudaErrors(cuGraphicsResourceGetMappedPointer(&devPtr, &num_bytes, cudaRsrc), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuGraphicsResourceGetMappedPointer(&devPtr, &num_bytes, cudaRsrc), __FILE__, __LINE__);
 
   if (useAllAllocatedBytes) {
-    LOG_IF(ERROR, num_bytes != numBufBytes)
-        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
-        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
+    LOG_IF(ERROR, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
+                                            << numBufBytes << " bytes. Was only able to map " << num_bytes
+                                            << " bytes for cuda.";
 
   } else {
-    LOG_IF(WARNING, num_bytes != numBufBytes)
-        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
-        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
+    LOG_IF(WARNING, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
+                                              << numBufBytes << " bytes. Was only able to map " << num_bytes
+                                              << " bytes for cuda.";
   }
 
   _isActive = true;
@@ -180,7 +180,7 @@ void QueryBuffer::rebuild(size_t numBytes) {
 }
 
 #ifdef HAVE_CUDA
-void QueryBuffer::checkCudaErrors(CUresult result, const char* filename, int lineno) {
+void QueryBuffer::checkCudaErrorsInternal(CUresult result, const char* filename, int lineno) {
   if (result == CUDA_ERROR_INVALID_GRAPHICS_CONTEXT) {
     ::Rendering::GL::GLRenderer* renderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
     if (!renderer) {
@@ -206,8 +206,8 @@ void QueryBuffer::_initCudaGraphicsResource() {
 
   CHECK(_type == BufType::QUERY_RESULT_BUFFER && !_isActive);
 
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
 
   auto gpuId = _getGpuId();
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
@@ -232,7 +232,7 @@ void QueryBuffer::_initCudaGraphicsResource() {
           std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
     }
 
-    checkCudaErrors(result, __FILE__, __LINE__);
+    checkCudaErrorsInternal(result, __FILE__, __LINE__);
     _cudaResourceMap.insert(std::make_pair(currCudaCtx, rsrc));
   }
 }
@@ -243,8 +243,8 @@ void QueryBuffer::_removeCudaGraphicsResource() {
 
   CHECK(_type == BufType::QUERY_RESULT_BUFFER && !_isActive);
 
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
 
   auto gpuId = _getGpuId();
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
@@ -259,7 +259,7 @@ void QueryBuffer::_removeCudaGraphicsResource() {
 
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr != _cudaResourceMap.end()) {
-    checkCudaErrors(cuGraphicsUnregisterResource(itr->second), __FILE__, __LINE__);
+    checkCudaErrorsInternal(cuGraphicsUnregisterResource(itr->second), __FILE__, __LINE__);
 
     _cudaResourceMap.erase(itr);
   }
@@ -271,8 +271,8 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
   CHECK(_type == BufType::QUERY_RESULT_BUFFER);
 
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__);
+  checkCudaErrorsInternal(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__);
 
   auto gpuId = _getGpuId();
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
@@ -292,7 +292,7 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
 void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   if (_mappedCudaResources.find(rsrc) == _mappedCudaResources.end()) {
-    checkCudaErrors(cuGraphicsMapResources(1, &rsrc, 0), __FILE__, __LINE__);
+    checkCudaErrorsInternal(cuGraphicsMapResources(1, &rsrc, 0), __FILE__, __LINE__);
     _mappedCudaResources.insert(rsrc);
   }  // already mapped otherwise
 }
@@ -300,7 +300,7 @@ void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
 void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   const auto itr = _mappedCudaResources.find(rsrc);
   if (itr != _mappedCudaResources.end()) {
-    checkCudaErrors(cuGraphicsUnmapResources(1, &rsrc, 0), __FILE__, __LINE__);
+    checkCudaErrorsInternal(cuGraphicsUnmapResources(1, &rsrc, 0), __FILE__, __LINE__);
     _mappedCudaResources.erase(itr);
   }
   // TODO(croot): throw an error if nothing to unmap?

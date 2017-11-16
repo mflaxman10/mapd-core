@@ -17,7 +17,8 @@
 #ifndef LEAFAGGREGATOR_H
 #define LEAFAGGREGATOR_H
 
-#include "LeafHostInfo.h"
+#include "../LeafHostInfo.h"
+#include "../AggregatedResult.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/QueryRenderManager.h"
@@ -40,11 +41,6 @@ class RenderInfo;
 namespace Catalog_Namespace {
 class SessionInfo;
 }  // Catalog_Namespace
-
-struct AggregatedResult {
-  std::shared_ptr<ResultSet> rs;
-  const std::vector<TargetMetaInfo> targets_meta;
-};
 
 class PersistentLeafClient {
  public:
@@ -71,7 +67,8 @@ class PersistentLeafClient {
                               const TSessionId session,
                               const int64_t widget_id,
                               const int16_t node_idx,
-                              const std::string& vega_json);
+                              const std::string& vega_json,
+                              const std::string& nonce);
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const TSessionId session,
                                 const int64_t widget_id,
@@ -120,6 +117,7 @@ class LeafAggregator {
   QueryRenderer::RenderRequestInfo render(const Catalog_Namespace::SessionInfo& parent_session_info,
                                           const int64_t widget_id,
                                           const std::string& vega_json,
+                                          const std::string& nonce,
                                           Executor* executor,
                                           QueryRenderer::QueryRenderManager* render_manager,
                                           RenderInfo* render_info,

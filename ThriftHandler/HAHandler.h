@@ -157,34 +157,13 @@ class HAHandler : public MapDIf {
                               const TSessionId& session,
                               const int64_t widget_id,
                               const int16_t node_idx,
-                              const std::string& vega_json);
+                              const std::string& vega_json,
+                              const std::string& nonce);
   void insert_data(const TSessionId& session, const TInsertData& insert_data);
   void checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id);
   // deprecated
   void get_table_descriptor(TTableDescriptor& _return, const TSessionId& session, const std::string& table_name);
   void get_row_descriptor(TRowDescriptor& _return, const TSessionId& session, const std::string& table_name);
-  void render(TRenderResult& _return,
-              const TSessionId& session,
-              const std::string& query,
-              const std::string& render_type,
-              const std::string& nonce);
-  void get_rows_for_pixels(TPixelResult& _return,
-                           const TSessionId& session,
-                           const int64_t widget_id,
-                           const std::vector<TPixel>& pixels,
-                           const std::string& table_name,
-                           const std::vector<std::string>& col_names,
-                           const bool column_format,
-                           const std::string& nonce);
-  void get_row_for_pixel(TPixelRowResult& _return,
-                         const TSessionId& session,
-                         const int64_t widget_id,
-                         const TPixel& pixel,
-                         const std::string& table_name,
-                         const std::vector<std::string>& col_names,
-                         const bool column_format,
-                         const int32_t pixelRadius,
-                         const std::string& nonce);
   // DB Object Privileges
   void get_role(std::vector<std::string>& _return,
                 const TSessionId& session,

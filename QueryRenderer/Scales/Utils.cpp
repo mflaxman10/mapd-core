@@ -323,7 +323,8 @@ static ScaleShPtr createRangeSymbolShapeEnumPtr(const rapidjson::Value& obj,
                                                 const std::string& scaleName,
                                                 ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::SYMBOL_SHAPE_ENUM);
-  RUNTIME_EX_ASSERT(scaleType == ScaleType::ORDINAL, "Symbol shapes can only be used as the range for ordinal scales.");
+  RUNTIME_EX_ASSERT(scaleType == ScaleType::ORDINAL || scaleType == ScaleType::THRESHOLD,
+                    "Symbol shapes can only be used as the range for ordinal or threshold scales.");
   return createScalePtr<DomainType, unsigned int>(obj, objPath, ctx, domainType, rangeType, scaleName, scaleType);
 }
 

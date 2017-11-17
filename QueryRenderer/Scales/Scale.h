@@ -1446,7 +1446,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
     // Threshold scales require N + 1 range elements where domain is of size N
     RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
-                      "Range vector lengt must be exactly 1 greater than domain vector length for threshold scale.");
+                      "Range length must be exactly 1 greater than domain length for threshold scale.");
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate

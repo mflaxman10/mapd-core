@@ -1,7 +1,6 @@
 #ifndef QUERYRENDERER_QUERYDATALAYOUT_H_
 #define QUERYRENDERER_QUERYDATALAYOUT_H_
 
-#include "Types.h"
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <map>

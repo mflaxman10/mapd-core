@@ -83,3 +83,7 @@ add_custom_target(storage_perf_tests
     COMMAND initdb -f ${TEST_BASE_PATH}
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(StoragePerfTest)\""
     DEPENDS StoragePerfTest)
+
+if(ENABLE_RENDERING)
+  add_subdirectory(RenderTests)
+endif()

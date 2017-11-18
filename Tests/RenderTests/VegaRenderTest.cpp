@@ -1,0 +1,364 @@
+#include <QueryRenderer/QueryRenderManager.h>
+#include <QueryEngine/Rendering/RenderInfo.h>
+#include <QueryRenderer/Utils/Utils.h>
+#include <QueryRenderer/Utils/RapidJSONUtils.h>
+
+#ifdef HAVE_CUDA
+#include "VegaRenderTestCudaSetup.h"
+#endif  // HAVE_CUDA
+
+#include <Shared/scope.h>
+
+#include <rapidjson/document.h>
+#include <rapidjson/error/en.h>
+
+#include <boost/program_options.hpp>
+#include <boost/algorithm/string/join.hpp>
+#include <vector>
+#include <fstream>
+
+using namespace QueryRenderer;
+
+#ifdef HAVE_CUDA
+inline void throw_cuda_json_parse_error(const std::string& errstr) {
+  throw std::runtime_error("JSON parse error in cuda details: " + errstr);
+}
+
+struct CudaRuntimeDetails {
+  int startGpu;
+  int numGpus;
+  std::set<size_t> gpus;
+
+  CudaRuntimeDetails(QueryRenderManager* renderMgr, const rapidjson::Value& obj)
+      : startGpu(0), numGpus(-1), renderMgr_(renderMgr) {
+    rapidjson::Value::ConstMemberIterator mitr;
+
+    if ((mitr = obj.FindMember("startGpu")) != obj.MemberEnd()) {
+      if (!mitr->value.IsInt()) {
+        throw_cuda_json_parse_error("\"startGpu\" property must be an integer.");
+      }
+      startGpu = mitr->value.GetInt();
+    }
+
+    if ((mitr = obj.FindMember("numGpus")) != obj.MemberEnd()) {
+      if (!mitr->value.IsInt()) {
+        throw_cuda_json_parse_error("\"numGpus\" property must be an integer.");
+      }
+      numGpus = mitr->value.GetInt();
+    }
+
+    if ((mitr = obj.FindMember("gpus")) != obj.MemberEnd()) {
+      if (!mitr->value.IsArray()) {
+        throw_cuda_json_parse_error("\"gpus\" property must be an array.");
+      }
+
+      for (rapidjson::Value::ConstValueIterator itr = mitr->value.Begin(); itr != mitr->value.End(); ++itr) {
+        if (!itr->IsInt()) {
+          throw_cuda_json_parse_error("All elements of the \"gpus\" property must be integers.");
+        }
+        gpus.insert(itr->GetInt());
+      }
+    }
+  }
+  virtual ~CudaRuntimeDetails() {}
+  virtual size_t getUsedBytes() const = 0;
+
+  virtual void initExecute() {}
+  virtual void preExecuteGpu(const int, const size_t) {}
+  virtual void executeGpu(const int, const size_t) {}
+  virtual void cleanupExecuteGpu(const int, const bool, const size_t) {}
+
+  virtual QueryDataLayoutShPtr getVboLayout() const { return nullptr; }
+  virtual QueryDataLayoutShPtr getUboLayout() const { return nullptr; }
+
+ protected:
+  ::QueryRenderManager* renderMgr_;
+};
+
+struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
+  int numPts;
+  int seed;
+  std::array<double, 2> xExtents;
+  std::array<double, 2> yExtents;
+  std::array<double, 2> valExtents;
+  std::array<int64_t, 2> partyExtents;
+
+  SimplePointRowRuntimeDetails(QueryRenderManager* renderMgr, const rapidjson::Value& obj)
+      : CudaRuntimeDetails(renderMgr, obj), numPts(100), seed(1234), seedDiff(500), runtimeSeedToUse(0) {
+    rapidjson::Value::ConstMemberIterator mitr;
+    if ((mitr = obj.FindMember("x")) == obj.MemberEnd() || !mitr->value.IsArray() || mitr->value.Size() != 2) {
+      throw std::runtime_error("SimplePointType must have an \"x\" property and it must be a numeric array of size 2");
+    }
+    rapidjson::Value::ConstValueIterator itr;
+    int idx = 0;
+    for (itr = mitr->value.Begin(); itr != mitr->value.End(); ++itr, ++idx) {
+      if (!itr->IsNumber()) {
+        throw std::runtime_error("All SimplePointType \"x\" values must be doubles. " +
+                                 RapidJSONUtils::getObjAsString(*itr) + " is not a double.");
+      }
+      xExtents[idx] = itr->GetDouble();
+    }
+
+    if ((mitr = obj.FindMember("y")) == obj.MemberEnd() || !mitr->value.IsArray() || mitr->value.Size() != 2) {
+      throw std::runtime_error("SimplePointType must have an \"y\" property and it must be a numeric array of size 2");
+    }
+    for (itr = mitr->value.Begin(), idx = 0; itr != mitr->value.End(); ++itr, ++idx) {
+      if (!itr->IsNumber()) {
+        throw std::runtime_error("All SimplePointType \"y\" values must be doubles. " +
+                                 RapidJSONUtils::getObjAsString(*itr) + " is not a double.");
+      }
+      yExtents[idx] = itr->GetDouble();
+    }
+
+    if ((mitr = obj.FindMember("val")) == obj.MemberEnd() || !mitr->value.IsArray() || mitr->value.Size() != 2) {
+      throw std::runtime_error(
+          "SimplePointType must have an \"val\" property and it must be a numeric array of size 2");
+    }
+    for (itr = mitr->value.Begin(), idx = 0; itr != mitr->value.End(); ++itr, ++idx) {
+      if (!itr->IsNumber()) {
+        throw std::runtime_error("All SimplePointType \"val\" values must be doubles. " +
+                                 RapidJSONUtils::getObjAsString(*itr) + " is not a double.");
+      }
+      valExtents[idx] = itr->GetDouble();
+    }
+
+    if ((mitr = obj.FindMember("party")) == obj.MemberEnd() || !mitr->value.IsArray() || mitr->value.Size() != 2) {
+      throw std::runtime_error(
+          "SimplePointType must have an \"party\" property and it must be a numeric array of size 2");
+    }
+    for (itr = mitr->value.Begin(), idx = 0; itr != mitr->value.End(); ++itr, ++idx) {
+      if (!itr->IsInt64()) {
+        throw std::runtime_error("All SimplePointType \"party\" values must be 64-bit ints. " +
+                                 RapidJSONUtils::getObjAsString(*itr) + " is not an int64.");
+      }
+      partyExtents[idx] = itr->GetInt64();
+    }
+
+    if ((mitr = obj.FindMember("num")) != obj.MemberEnd()) {
+      if (!mitr->value.IsInt()) {
+        throw_cuda_json_parse_error("\"num\" property must be an integer.");
+      }
+      numPts = mitr->value.GetInt();
+    }
+
+    if ((mitr = obj.FindMember("randseed")) != obj.MemberEnd()) {
+      if (!mitr->value.IsInt()) {
+        throw_cuda_json_parse_error("\"randseed\" property must be an integer.");
+      }
+      seed = mitr->value.GetInt();
+    }
+
+    runtimeSeedToUse = seed + startGpu * seedDiff;
+    queryDataLayoutPtr = SimplePointRow::getQueryDataLayout();
+  }
+
+  size_t getUsedBytes() const final { return numPts * sizeof(SimplePointRow); }
+
+  void preExecuteGpu(const int gpuIdx, const size_t usedBytes) final {
+    cudaHandle = renderMgr_->getCudaHandle(gpuIdx);
+    if (usedBytes > cudaHandle.numBytes) {
+      throw std::runtime_error("Attempting to generate " + std::to_string(usedBytes) +
+                               " bytes of data but the buffer has only been allocated for " +
+                               std::to_string(cudaHandle.numBytes) + " bytes.");
+    }
+  }
+
+  void executeGpu(const int gpuIdx, const size_t usedBytes) final {
+    curandState* d_states;
+    cudaMalloc((void**)&d_states, sizeof(curandState) * numPts);
+    ScopeGuard release = [&d_states]() { cudaFree(d_states); };
+
+    SimplePointRow::setup_kernel(d_states, numPts, 1, runtimeSeedToUse);
+
+    cudaMemset(cudaHandle.handle, 0, usedBytes);
+
+    SimplePointRow::get_random_data(
+        d_states, (SimplePointRow*)cudaHandle.handle, numPts, xExtents, yExtents, valExtents, partyExtents, numPts, 1);
+
+    runtimeSeedToUse += seedDiff;
+  }
+
+  void cleanupExecuteGpu(const int gpuIdx, const bool gpuUsed, const size_t usedBytes) final {
+    renderMgr_->setCudaHandleUsedBytes(gpuIdx, (gpuUsed ? usedBytes : 0), (gpuUsed ? queryDataLayoutPtr : nullptr));
+  }
+
+  QueryDataLayoutShPtr getVboLayout() const final { return queryDataLayoutPtr; }
+
+ private:
+  QueryDataLayoutShPtr queryDataLayoutPtr;
+  CudaHandle cudaHandle;
+  const int seedDiff;
+  int runtimeSeedToUse;
+};
+
+typedef std::function<std::shared_ptr<CudaRuntimeDetails>(QueryRenderManager*, const rapidjson::Value&)>
+    CreateRuntimeDetailsFunc;
+
+std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCuda(CudaMgr_Namespace::CudaMgr& cudaMgr,
+                                                              std::unique_ptr<QueryRenderManager>& renderManager,
+                                                              const std::string& cudaDetails) {
+  rapidjson::Document json;
+  json.Parse(cudaDetails.c_str());
+  if (json.HasParseError()) {
+    throw_cuda_json_parse_error("offset: " + std::to_string(json.GetErrorOffset()) +
+                                ", error msg: " + rapidjson::GetParseError_En(json.GetParseError()));
+  }
+
+  if (!json.IsObject()) {
+    throw_cuda_json_parse_error("Cuda details must be a json object.");
+  }
+
+  rapidjson::Value::ConstMemberIterator mitr;
+  if ((mitr = json.FindMember("type")) == json.MemberEnd() || !mitr->value.IsString()) {
+    throw_cuda_json_parse_error("Cuda details object must contain a \"type\" and it must be a string.");
+  }
+
+  auto typestr = makeLowerCase(std::string(mitr->value.GetString()));
+  auto typelowerstr = makeLowerCase(typestr);
+
+  CreateRuntimeDetailsFunc createRuntimeDetailsFunc;
+  std::function<void(const std::shared_ptr<CudaRuntimeDetails>& details, const int, const bool, const size_t)>
+      postExecuteGpuFunc;
+  if (makeLowerCase(typestr) == "simplepointrow") {
+    createRuntimeDetailsFunc = [](QueryRenderManager* renderMgr, const rapidjson::Value& obj) {
+      return std::make_shared<SimplePointRowRuntimeDetails>(renderMgr, obj);
+    };
+  } else {
+    throw_cuda_json_parse_error("\"" + typestr + "\" is not a valid type.");
+  }
+
+  auto cuda_run_details = createRuntimeDetailsFunc(renderManager.get(), json);
+  const auto& startGpu = cuda_run_details->startGpu;
+  auto& numGpus = cuda_run_details->numGpus;
+  const auto& gpus = cuda_run_details->gpus;
+  size_t bytesToUse = cuda_run_details->getUsedBytes();
+  std::set<size_t> gpusToUse = gpus;
+  auto maxNumGpus = cudaMgr.getDeviceCount();
+  if (gpusToUse.size() == 0) {
+    if (numGpus < 0) {
+      numGpus = maxNumGpus - startGpu;
+    }
+
+    auto endGpu = startGpu + numGpus;
+    CHECK(endGpu <= maxNumGpus);
+    for (int i = startGpu; i < endGpu; i++) {
+      gpusToUse.insert(size_t(i));
+    }
+  }
+
+  cuda_run_details->initExecute();
+  for (int i = 0; i < maxNumGpus; ++i) {
+    bool gpuUsed = gpusToUse.find(size_t(i)) != gpusToUse.end();
+    ScopeGuard loopFinalize = [&cuda_run_details, i, gpuUsed, bytesToUse]() {
+      cuda_run_details->cleanupExecuteGpu(i, gpuUsed, bytesToUse);
+    };
+
+    if (gpuUsed) {
+      cuda_run_details->preExecuteGpu(i, bytesToUse);
+      cuda_run_details->executeGpu(i, bytesToUse);
+    }
+  }
+
+  return std::make_pair(cuda_run_details->getVboLayout(), cuda_run_details->getUboLayout());
+}
+#endif
+
+int main(int argc, char* argv[]) {
+  std::string outputprefix = "output_render";
+  namespace po = boost::program_options;
+  po::options_description desc("Options");
+  desc.add_options()("help,h", "Print help messages");
+  desc.add_options()("output-prefix,o",
+                     po::value<std::string>(&outputprefix)->default_value(outputprefix),
+                     "Output prefix of the resulting pngs.");
+  desc.add_options()("inputs,i", po::value<std::vector<std::string>>(), "Input vega files to render");
+
+  po::positional_options_description p;
+  p.add("inputs", -1);
+
+  po::variables_map vm;
+  po::store(po::command_line_parser(argc, argv).options(desc).positional(p).run(), vm);
+  po::notify(vm);
+
+  if (vm.count("help")) {
+    std::cout << desc << std::endl;
+    return 0;
+  }
+
+  if (!vm.count("inputs")) {
+    std::cout << "At least 1 vega input file is required." << std::endl << std::endl;
+    std::cout << desc << std::endl;
+    return 1;
+  }
+
+  auto inputVegas = vm["inputs"].as<std::vector<std::string>>();
+
+  // setup google logging
+  google::InitGoogleLogging(argv[0]);
+
+  // setup a custom log dir?
+  // FLAGS_log_dir = "./LOGS";
+
+  CudaMgr_Namespace::CudaMgr cudaMgr(-1, 0);
+  std::unique_ptr<QueryRenderManager> renderManager(new QueryRenderManager(&cudaMgr, -1, 0, 500000, 1500, 4));
+
+  std::string configJSON;
+  const std::string userId = "1";
+  const int widgetId = 1;
+
+  for (size_t i = 0; i < inputVegas.size(); ++i) {
+    const auto& vega = inputVegas[i];
+    try {
+      std::ifstream inFile(vega);
+      inFile.seekg(0, std::ios::end);
+      configJSON.reserve(inFile.tellg());
+      inFile.seekg(0, std::ios::beg);
+      configJSON.assign((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
+      inFile.close();
+
+      RenderInfo render_info(userId, widgetId);
+      auto renderInfo = renderManager->runRenderRequest(
+          userId,
+          widgetId,
+          configJSON,
+          nullptr,
+          &render_info,
+          [&cudaMgr, &renderManager](auto& render_timer,
+                                     auto* executor,
+                                     const auto& query_str,
+                                     const auto* dataObj,
+                                     const auto render_query_type = RenderQuerySpecialtyType::NONE) {
+            QueryDataLayoutShPtr vbolayout;
+            QueryDataLayoutShPtr ubolayout;
+#ifdef HAVE_CUDA
+            switch (render_query_type) {
+              case RenderQuerySpecialtyType::POLYS:
+              case RenderQuerySpecialtyType::LINES:
+                throw std::runtime_error(
+                    "Line or poly types are currently not supported for simulating query execution.");
+              case RenderQuerySpecialtyType::NONE:
+                std::tie(vbolayout, ubolayout) = runCuda(cudaMgr, renderManager, query_str);
+                break;
+            }
+#else
+            throw std::runtime_error("Cannot simulate query execution without cuda enabled.");
+#endif
+            auto tmpresults = std::make_shared<ResultSet>("", 0, 0, nullptr);
+            std::vector<TargetMetaInfo> tmpmetainfo;
+            std::vector<TableIdNamePair> tableinfo = {{0, "empty_table"}};
+            return RenderQueryExecuteData(tmpresults, tmpmetainfo, tableinfo, 0, true, vbolayout, ubolayout, nullptr);
+          },
+          5,
+          true);
+
+      auto image = boost::get<std::string>(renderInfo.renderData);
+      std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png", std::ios::binary);
+      pngFile.write(image.c_str(), image.size());
+      pngFile.close();
+    } catch (std::exception& err) {
+      std::cout << "Error trying to render vega from file: " << vega << ". " << err.what();
+    }
+  }
+
+  return 0;
+}

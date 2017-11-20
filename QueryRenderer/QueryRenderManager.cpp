@@ -236,9 +236,9 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                        const size_t renderCacheLimit,
                                        const size_t numSamples)
     : _cudaMgr(cudaMgr),
+      _gpuCache(new RootCache(numSamples)),
       _rendererMap(),
       _activeItr(_rendererMap.end()),
-      _gpuCache(new RootCache(numSamples)),
       _renderCacheLimit(renderCacheLimit),
       _rndrCmdQueue(new RenderCmdQueue()),
       _rndrCmdExecutor(new RenderCmdExecutor(_rndrCmdQueue)) {
@@ -665,6 +665,7 @@ CudaHandle QueryRenderManager::getCudaHandle(size_t gpuIdx) {
   return rtn;
 #else
   CHECK(false) << "Cuda is not activated. Cannot get cuda handle.";
+  return CudaHandle();
 #endif  // HAVE_CUDA
 }
 
@@ -892,6 +893,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableCudaHandles(const std::string& p
 
 #else
   CHECK(false) << "Cuda is not activated. Cannot get cuda handle.";
+  return PolyCudaHandles();
 #endif  // HAVE_CUDA
 }
 
@@ -998,6 +1000,7 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
 
 #else
   CHECK(false) << "Cuda is not activated. Cannot get cuda handle.";
+  return LineCudaHandles();
 #endif  // HAVE_CUDA
 }
 

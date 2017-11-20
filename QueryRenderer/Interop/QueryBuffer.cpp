@@ -18,7 +18,7 @@ QueryBuffer::QueryBuffer(BufType type)
       _usedBytes(0),
       _cudaResourceMap() {
 #else
-      _usedBytes(0) {
+      _usedBytes(0){
 #endif  // HAVE_CUDA
 }
 
@@ -39,21 +39,27 @@ QueryBuffer::~QueryBuffer() {
     CUcontext currCudaCtx;
     CUresult result = cuCtxGetCurrent(&currCudaCtx);
 
-    // NOTE: We're not checking for CUDA_ERROR_NOT_INITIALIZED
-    // since CUDA should have been initialized if there's something in
-    // _cudaResourceMap.
-    if (result != CUDA_ERROR_DEINITIALIZED) {
-      // verify that cuda's not being shut down.
-      // This destructor may have been triggered
-      // by a program exit, therefore cuda could
-      // be in shutdown mode before we get here.
+    if (_bufRsrc->isUsable()) {
+      // NOTE: We're not checking for CUDA_ERROR_NOT_INITIALIZED
+      // since CUDA should have been initialized if there's something in
+      // _cudaResourceMap.
+      if (result != CUDA_ERROR_DEINITIALIZED) {
+        // verify that cuda's not being shut down.
+        // This destructor may have been triggered
+        // by a program exit, therefore cuda could
+        // be in shutdown mode before we get here.
 
-      checkCudaErrorsInternal(result, __FILE__, __LINE__);
-      for (const auto& item : _cudaResourceMap) {
-        checkCudaErrorsInternal(cuCtxSetCurrent(item.first), __FILE__, __LINE__);
-        checkCudaErrorsInternal(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__);
+        checkCudaErrorsInternal(result, __FILE__, __LINE__);
+        for (const auto& item : _cudaResourceMap) {
+          checkCudaErrorsInternal(cuCtxSetCurrent(item.first), __FILE__, __LINE__);
+          checkCudaErrorsInternal(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__);
+        }
+        checkCudaErrorsInternal(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__);
       }
-      checkCudaErrorsInternal(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__);
+    } else {
+      LOG(WARNING) << "QueryBuffer of type: " << _type << " has a gl resource of type: " << _bufRsrc->getResourceType()
+                   << " that is partially destroyed (unusable). There are " << _cudaResourceMap.size()
+                   << " cuda resources possibly left dangling.";
     }
   }
 #endif  // HAVE_CUDA
@@ -92,14 +98,14 @@ CudaHandle QueryBuffer::getCudaHandlePreQuery(bool useAllAllocatedBytes) {
   checkCudaErrorsInternal(cuGraphicsResourceGetMappedPointer(&devPtr, &num_bytes, cudaRsrc), __FILE__, __LINE__);
 
   if (useAllAllocatedBytes) {
-    LOG_IF(ERROR, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
-                                            << numBufBytes << " bytes. Was only able to map " << num_bytes
-                                            << " bytes for cuda.";
+    LOG_IF(ERROR, num_bytes != numBufBytes)
+        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
+        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
 
   } else {
-    LOG_IF(WARNING, num_bytes != numBufBytes) << "QueryBuffer " << gpuId << ": couldn't successfully map all "
-                                              << numBufBytes << " bytes. Was only able to map " << num_bytes
-                                              << " bytes for cuda.";
+    LOG_IF(WARNING, num_bytes != numBufBytes)
+        << "QueryBuffer " << gpuId << ": couldn't successfully map all " << numBufBytes
+        << " bytes. Was only able to map " << num_bytes << " bytes for cuda.";
   }
 
   _isActive = true;
@@ -586,4 +592,19 @@ QueryResultIndirectIbo::QueryResultIndirectIbo(Rendering::GL::GLRenderer* render
 
 QueryResultIndirectIbo::~QueryResultIndirectIbo() {}
 
+std::string to_string(const QueryBuffer::BufType value) {
+  switch (value) {
+    case QueryBuffer::BufType::QUERY_BUFFER:
+      return "QUERY_BUFFER";
+    case QueryBuffer::BufType::QUERY_RESULT_BUFFER:
+      return "QUERY_RESULT_BUFFER";
+  }
+  return "";
+}
+
 }  // namespace QueryRenderer
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::QueryBuffer::BufType value) {
+  os << ::QueryRenderer::to_string(value);
+  return os;
+}

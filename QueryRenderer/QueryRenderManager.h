@@ -244,11 +244,13 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  RendererMap _rendererMap;
-
-  mutable RendererMap::iterator _activeItr;
-
   std::shared_ptr<RootCache> _gpuCache;
+  RendererMap _rendererMap;
+  mutable RendererMap::iterator _activeItr;
+  mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
+  const size_t _renderCacheLimit;
+  std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
+  std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
 
   void _initialize(Rendering::WindowManager& windowMgr,
                    int numGpus,
@@ -278,13 +280,6 @@ class QueryRenderManager {
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
   PngData _renderToPngInternal(int compressionLevel = -1);
-
-  mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
-
-  const size_t _renderCacheLimit;
-
-  std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
-  std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
 };
 
 }  // namespace QueryRenderer

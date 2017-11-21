@@ -1,0 +1,100 @@
+/*
+ * Copyright 2017 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef PERSISTENTLEAFCLIENT_H
+#define PERSISTENTLEAFCLIENT_H
+
+#include "LeafHostInfo.h"
+#include "../AggregatedResult.h"
+#include "QueryEngine/TargetMetaInfo.h"
+#ifdef HAVE_RENDERING
+#include "QueryRenderer/QueryRenderManager.h"
+#endif  // HAVE_RENDERING
+#include "Shared/mapd_shared_mutex.h"
+#include "gen-cpp/MapD.h"
+#include "DataMgr/MemoryLevel.h"
+
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
+class MapDClient;
+class ResultSet;
+class Executor;
+class RenderInfo;
+
+class PersistentLeafClient {
+ public:
+  PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
+
+  std::string get_leaf_host_name();
+  TSessionId connect(const std::string& user, const std::string& passwd, const std::string& dbname);
+  void disconnect(const TSessionId session);
+  void interrupt(const TSessionId session);
+  void start_query(TPendingQuery& _return,
+                   const TSessionId session,
+                   const std::string& query_ra,
+                   const bool just_explain);
+  void execute_first_step(TStepResult& _return, const TPendingQuery& pending_query);
+  void broadcast_serialized_rows(const std::string& serialized_rows,
+                                 const TRowDescriptor& row_desc,
+                                 const TQueryId query_id);
+  void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
+  void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
+  int32_t get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id);
+  void set_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id, const int32_t new_epoch);
+
+  void render_vega_raw_pixels(TRawPixelDataResult& _return,
+                              const TSessionId session,
+                              const int64_t widget_id,
+                              const int16_t node_idx,
+                              const std::string& vega_json,
+                              const std::string& nonce);
+  void get_result_row_for_pixel(TPixelTableRowResult& _return,
+                                const TSessionId session,
+                                const int64_t widget_id,
+                                const TPixel& pixel,
+                                const std::map<std::string, std::vector<std::string>>& table_col_names,
+                                const bool column_format,
+                                const int32_t pixel_radius,
+                                const std::string& nonce);
+  void sql_execute(TQueryResult& _return,
+                   const TSessionId session,
+                   const std::string& query_str,
+                   const bool column_format,
+                   const std::string& nonce);
+  void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
+
+  std::vector<TServerStatus> get_leaf_status(const TSessionId session);
+
+  std::vector<TNodeMemoryInfo> get_Leaf_memory(const TSessionId session,
+                                               const Data_Namespace::MemoryLevel memory_level);
+
+  TClusterHardwareInfo get_hardware_info(const TSessionId);
+
+ private:
+  void setupClientIfNull();
+  void setupClient();
+
+  const LeafHostInfo leaf_host_;
+  const bool with_timeout_;
+  std::unique_ptr<MapDClient> client_;
+  std::mutex client_mutex_;
+};
+
+#endif  // PERSISTENTLEAFCLIENT_H

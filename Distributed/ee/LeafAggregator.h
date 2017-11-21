@@ -19,12 +19,12 @@
 
 #include "LeafHostInfo.h"
 #include "../AggregatedResult.h"
+#include "PersistentLeafClient.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/QueryRenderManager.h"
 #endif  // HAVE_RENDERING
 #include "Shared/mapd_shared_mutex.h"
-#include "gen-cpp/MapD.h"
 #include "DataMgr/MemoryLevel.h"
 
 #include <cstdint>
@@ -41,65 +41,6 @@ class RenderInfo;
 namespace Catalog_Namespace {
 class SessionInfo;
 }  // Catalog_Namespace
-
-class PersistentLeafClient {
- public:
-  PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
-
-  std::string get_leaf_host_name();
-  TSessionId connect(const std::string& user, const std::string& passwd, const std::string& dbname);
-  void disconnect(const TSessionId session);
-  void interrupt(const TSessionId session);
-  void start_query(TPendingQuery& _return,
-                   const TSessionId session,
-                   const std::string& query_ra,
-                   const bool just_explain);
-  void execute_first_step(TStepResult& _return, const TPendingQuery& pending_query);
-  void broadcast_serialized_rows(const std::string& serialized_rows,
-                                 const TRowDescriptor& row_desc,
-                                 const TQueryId query_id);
-  void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
-  void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
-  int32_t get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id);
-  void set_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id, const int32_t new_epoch);
-
-  void render_vega_raw_pixels(TRawPixelDataResult& _return,
-                              const TSessionId session,
-                              const int64_t widget_id,
-                              const int16_t node_idx,
-                              const std::string& vega_json,
-                              const std::string& nonce);
-  void get_result_row_for_pixel(TPixelTableRowResult& _return,
-                                const TSessionId session,
-                                const int64_t widget_id,
-                                const TPixel& pixel,
-                                const std::map<std::string, std::vector<std::string>>& table_col_names,
-                                const bool column_format,
-                                const int32_t pixel_radius,
-                                const std::string& nonce);
-  void sql_execute(TQueryResult& _return,
-                   const TSessionId session,
-                   const std::string& query_str,
-                   const bool column_format,
-                   const std::string& nonce);
-  void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
-
-  std::vector<TServerStatus> get_leaf_status(const TSessionId session);
-
-  std::vector<TNodeMemoryInfo> get_Leaf_memory(const TSessionId session,
-                                               const Data_Namespace::MemoryLevel memory_level);
-
-  TClusterHardwareInfo get_hardware_info(const TSessionId);
-
- private:
-  void setupClientIfNull();
-  void setupClient();
-
-  const LeafHostInfo leaf_host_;
-  const bool with_timeout_;
-  std::unique_ptr<MapDClient> client_;
-  std::mutex client_mutex_;
-};
 
 struct ExecutionOptions;
 

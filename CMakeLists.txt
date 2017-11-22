@@ -248,6 +248,12 @@ add_library(mapd_thrift
     ${CMAKE_BINARY_DIR}/gen-cpp/mapd_types.cpp)
 target_link_libraries(mapd_thrift ${Thrift_LIBRARIES})
 
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+  include_directories(Distributed/ee)
+else()
+  include_directories(Distributed/os)
+endif()
+
 if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
   option(ENABLE_RENDERING "Build backend renderer" OFF)
   if(ENABLE_RENDERING)
@@ -330,7 +336,6 @@ if(ENABLE_LICENSING_AWS)
 endif()
 
 add_subdirectory(Distributed)
-include_directories(${DISTRIBUTED_INCLUDE_DIRS})
 
 add_subdirectory(StringDictionary)
 add_subdirectory(Catalog)
@@ -357,7 +362,11 @@ endif()
 add_subdirectory(Calcite)
 
 set(MAPD_LIBRARIES Shared Catalog SqliteConnector Parser Analyzer Planner
-  Distributed QueryEngine DataMgr Fragmenter Chunk)
+  QueryEngine DataMgr Fragmenter Chunk)
+
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+  list(APPEND MAPD_LIBRARIES Distributed)
+endif()
 
 if(ENABLE_FOLLY)
   list(APPEND MAPD_LIBRARIES ${Folly_LIBRARIES})
@@ -554,7 +563,7 @@ add_custom_target(clean-all
   COMMAND ${CMAKE_BUILD_TOOL} clean
   )
 
-  ## mvn process for java code
+## mvn process for java code
 find_program(MVN_EXECUTABLE NAMES mvn)
 if(NOT MVN_EXECUTABLE)
   message(FATAL_ERROR "mvn not found. Install Apache Maven.")

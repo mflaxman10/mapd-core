@@ -11,7 +11,7 @@ add_custom_command(
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
-add_library(StringDictionary StringDictionary.cpp StringDictionaryClient.cpp StringDictionaryProxy.cpp ${CMAKE_SOURCE_DIR}/Distributed/LeafHostInfo.cpp ${string_dictionary_service_thrift_files})
+add_library(StringDictionary StringDictionary.cpp StringDictionaryClient.cpp StringDictionaryProxy.cpp ${CMAKE_SOURCE_DIR}/Distributed/ee/LeafHostInfo.cpp ${string_dictionary_service_thrift_files})
 if(ENABLE_FOLLY)
   target_link_libraries(StringDictionary Utils ${Glog_LIBRARIES} ${Thrift_LIBRARIES} ${Folly_LIBRARIES})
 else()

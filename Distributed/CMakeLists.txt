@@ -1,15 +1,3 @@
-set(DISTRIBUTED_SOURCES LeafHostInfo.cpp)
-set(DISTRIBUTED_INCLUDE_DIRS "")
-
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ee")
-  list(APPEND DISTRIBUTED_SOURCES ee/DistributedLoader.cpp ee/LeafAggregator.cpp)
-  list(APPEND DISTRIBUTED_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/ee")
-  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/ee")
-else()
-  list(APPEND DISTRIBUTED_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/os")
-  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/os")
+  add_library(Distributed ee/LeafHostInfo.cpp ee/DistributedLoader.cpp ee/LeafAggregator.cpp)
 endif()
-
-add_library(Distributed ${DISTRIBUTED_SOURCES})
-
-set(DISTRIBUTED_INCLUDE_DIRS ${DISTRIBUTED_INCLUDE_DIRS} PARENT_SCOPE)

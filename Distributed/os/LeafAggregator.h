@@ -17,8 +17,8 @@
 #ifndef LEAFAGGREGATOR_H
 #define LEAFAGGREGATOR_H
 
-#include "../LeafHostInfo.h"
 #include "../AggregatedResult.h"
+#include "LeafHostInfo.h"
 #include "gen-cpp/MapD.h"
 #include "DataMgr/MemoryLevel.h"
 #include "QueryEngine/CompilationOptions.h"

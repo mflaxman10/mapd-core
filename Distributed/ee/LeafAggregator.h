@@ -17,7 +17,7 @@
 #ifndef LEAFAGGREGATOR_H
 #define LEAFAGGREGATOR_H
 
-#include "../LeafHostInfo.h"
+#include "LeafHostInfo.h"
 #include "../AggregatedResult.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #ifdef HAVE_RENDERING

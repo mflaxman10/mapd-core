@@ -20,6 +20,6 @@ endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   add_executable(StringDictionaryServer StringDictionaryServer.cpp)
-  target_link_libraries(StringDictionaryServer StringDictionary)
+  target_link_libraries(StringDictionaryServer StringDictionary  ${CMAKE_DL_LIBS})
   install(TARGETS StringDictionaryServer DESTINATION bin)
 endif()

@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include "rdkafkacpp.h"
-#include "MapDHandler.h"
+#include "../MapDHandler.h"
 
 static const int32_t MSG_EXECUTE_SQL{1};
 static const int32_t MSG_CREATE_FRONTEND_VIEW{2};

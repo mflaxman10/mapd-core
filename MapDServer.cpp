@@ -17,7 +17,7 @@
 #include "MapDServer.h"
 #include "ThriftHandler/MapDHandler.h"
 #ifdef MAPD_EDITION_EE
-#include "ThriftHandler/HAHandler.h"
+#include "ThriftHandler/ee/HAHandler.h"
 #endif  //  MAPD_EDITION_EE
 
 #include <thrift/concurrency/ThreadManager.h>

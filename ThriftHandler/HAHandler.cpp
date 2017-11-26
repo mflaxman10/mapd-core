@@ -159,6 +159,13 @@ void HAHandler::sql_validate(TTableDescriptor& _return, const TSessionId& sessio
   mapd_handler_->sql_validate(_return, session, query);
 };
 
+void HAHandler::get_completion_hints(std::vector<TCompletionHint>& hints,
+                                     const TSessionId& session,
+                                     const std::string& sql,
+                                     const int cursor) {
+  mapd_handler_->get_completion_hints(hints, session, sql, cursor);
+}
+
 void HAHandler::get_table_descriptor(TTableDescriptor& _return,
                                      const TSessionId& session,
                                      const std::string& table_name) {

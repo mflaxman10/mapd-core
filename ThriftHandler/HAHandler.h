@@ -87,6 +87,10 @@ class HAHandler : public MapDIf {
                        const int32_t first_n);
   void interrupt(const TSessionId& session);
   void sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query);
+  void get_completion_hints(std::vector<TCompletionHint>& hints,
+                            const TSessionId& session,
+                            const std::string& sql,
+                            const int cursor);
   void set_execution_mode(const TSessionId& session, const TExecuteMode::type mode);
   void render_vega(TRenderResult& _return,
                    const TSessionId& session,

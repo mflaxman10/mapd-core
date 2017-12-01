@@ -6,11 +6,11 @@
  * Created on Jan 1, 2017, 12:40 PM
  */
 
-#include "KafkaMgr.h"
 #include "HAHandler.h"
+#include "KafkaMgr.h"
 #include "rapidjson/document.h"
-#include "rapidjson/writer.h"
 #include "rapidjson/stringbuffer.h"
+#include "rapidjson/writer.h"
 
 HAHandler::HAHandler(MapDParameters& mapd_parameters, boost::shared_ptr<MapDHandler>& mapd_handler)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
@@ -579,6 +579,8 @@ void HAHandler::sql_execute_df(TDataFrame& _return,
                                const int32_t first_n) {
   mapd_handler_->sql_execute_df(_return, session, query, device_type, device_id, first_n);
 };
+
+void HAHandler::deallocate_df(const TDataFrame& df, const TDeviceType::type device_type, const int32_t device_id) {}
 
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,

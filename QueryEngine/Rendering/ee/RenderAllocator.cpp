@@ -16,6 +16,7 @@
 
 #include "../RenderAllocator.h"
 #include "../../GpuInitGroups.h"
+#include "../../../Shared/checked_alloc.h"
 
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/QueryRenderManager.h>
@@ -27,24 +28,32 @@
 RenderAllocator::RenderAllocator(int8_t* preallocated_ptr,
                                  const size_t preallocated_size,
                                  const unsigned block_size_x,
-                                 const unsigned grid_size_x)
+                                 const unsigned grid_size_x,
+                                 const RAExecutionPolicy execution_policy)
     : preallocated_ptr_(preallocated_ptr),
       preallocated_size_(preallocated_size),
       crt_chunk_offset_bytes_(0),
-      crt_allocated_bytes_(0) {
+      crt_allocated_bytes_(0),
+      alloc_mtx_ptr_(new std::mutex()),
+      execution_policy_(execution_policy) {
+  if (execution_policy == RAExecutionPolicy::Device) {
 #ifdef HAVE_CUDA
-  init_render_buffer_on_device(
-      reinterpret_cast<int64_t*>(preallocated_ptr_), preallocated_size_ / 8, block_size_x, grid_size_x);
-#else
-  CHECK(false);
-#endif
+    init_render_buffer_on_device(
+        reinterpret_cast<int64_t*>(preallocated_ptr_), preallocated_size_ / 8, block_size_x, grid_size_x);
+#else   // !HAVE_CUDA
+    CHECK(false);
+#endif  // HAVE_CUDA
+  }
 }
 
-CUdeviceptr RenderAllocator::alloc(const size_t bytes) {
+int8_t* RenderAllocator::alloc(const size_t bytes) {
+  CHECK(alloc_mtx_ptr_);
+  std::lock_guard<std::mutex> alloc_lock(*alloc_mtx_ptr_);
+
   auto ptr = preallocated_ptr_ + crt_allocated_bytes_;
   crt_allocated_bytes_ += bytes;
   if (crt_allocated_bytes_ <= preallocated_size_) {
-    return reinterpret_cast<CUdeviceptr>(ptr);
+    return ptr;
   }
 
   // reset the current allocated bytes for a proper
@@ -73,6 +82,10 @@ int8_t* RenderAllocator::getBasePtr() const {
   return preallocated_ptr_;
 }
 
+RAExecutionPolicy RenderAllocator::getExecutionPolicy() const {
+  return execution_policy_;
+}
+
 RenderAllocatorMap::RenderAllocatorMap(::QueryRenderer::QueryRenderManager* render_manager,
                                        const unsigned block_size_x,
                                        const unsigned grid_size_x)
@@ -80,21 +93,34 @@ RenderAllocatorMap::RenderAllocatorMap(::QueryRenderer::QueryRenderManager* rend
   CHECK(render_manager_);
 
 #ifdef HAVE_RENDERING
+#ifdef HAVE_CUDA
   int numDevices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < numDevices; ++i) {
     auto cudaHandle = render_manager_->getCudaHandle(i);
-    render_allocator_map_.emplace_back(
-        static_cast<int8_t*>(cudaHandle.handle), cudaHandle.numBytes, block_size_x, grid_size_x);
+    render_allocator_map_.emplace_back(reinterpret_cast<int8_t*>(cudaHandle.handle),
+                                       cudaHandle.numBytes,
+                                       block_size_x,
+                                       grid_size_x,
+                                       RAExecutionPolicy::Device);
   }
-#endif
+#else   // !HAVE_CUDA
+  size_t render_mem_sz = render_manager_->getRenderMemorySizeInBytes();
+  host_render_buffer_.reset(static_cast<int8_t*>(checked_malloc(render_mem_sz)));
+  render_allocator_map_.emplace_back(host_render_buffer_.get(), render_mem_sz, 0, 0, RAExecutionPolicy::Host);
+
+  render_manager_->resetQueryResultVertexBuffer(0);
+#endif  // HAVE_CUDA
+#endif  // HAVE_RENDERING
 }
 
 RenderAllocatorMap::~RenderAllocatorMap() {
 #ifdef HAVE_RENDERING
+#ifdef HAVE_CUDA
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
     render_manager_->setCudaHandleUsedBytes(i, 0, nullptr);
   }
-#endif
+#endif  // HAVE_CUDA
+#endif  // HAVE_RENDERING
 }
 
 RenderAllocator* RenderAllocatorMap::getRenderAllocator(size_t device_id) {
@@ -109,26 +135,43 @@ RenderAllocator* RenderAllocatorMap::operator[](size_t device_id) {
   return &render_allocator_map_[device_id];
 }
 
+void RenderAllocatorMap::bufferData(int8_t* data, const size_t num_data_bytes, const size_t device_id) {
+#ifdef HAVE_RENDERING
+  auto render_allocator = getRenderAllocator(device_id);
+#ifdef HAVE_CUDA
+  render_manager_->getCudaMgr()->setContext(device_id);
+  cuMemcpyHtoD(
+      reinterpret_cast<CUdeviceptr>(render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset()),
+      data,
+      num_data_bytes);
+#else   // !HAVE_CUDA
+  render_manager_->bufferVboData(data, num_data_bytes, render_allocator->getCurrentChunkOffset(), device_id);
+#endif  // HAVE_CUDA
+#endif  // HAVE_RENDERING
+}
+
 void RenderAllocatorMap::setDataLayout(const std::shared_ptr<::QueryRenderer::QueryDataLayout>& query_data_layout) {
 #ifdef HAVE_RENDERING
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-    render_manager_->setCudaBufferDataLayout(i,
-                                             render_allocator_map_[i].getCurrentChunkOffset(),
-                                             render_allocator_map_[i].getCurrentChunkSize(),
-                                             query_data_layout);
+    render_manager_->setRenderBufferDataLayout(i,
+                                               render_allocator_map_[i].getCurrentChunkOffset(),
+                                               render_allocator_map_[i].getCurrentChunkSize(),
+                                               query_data_layout);
     render_allocator_map_[i].markChunkComplete();
   }
-#endif
+#endif  // HAVE_RENDERING
 }
 
 void RenderAllocatorMap::prepForRendering(const std::shared_ptr<::QueryRenderer::QueryDataLayout>& query_data_layout) {
 #ifdef HAVE_RENDERING
+#ifdef HAVE_CUDA
   // NOTE: the query_data_layout argument is deprecated
   // TODO(croot): remove the query_data_layout when deprecation is complete
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
     render_manager_->setCudaHandleUsedBytes(i, render_allocator_map_[i].getAllocatedSize(), query_data_layout);
   }
-
+#endif  // HAVE_CUDA
+  // Note: Without cuda, we don't need to unmap buffers back to opengl
   render_allocator_map_.clear();
-#endif
+#endif  // HAVE_RENDERINGG
 }

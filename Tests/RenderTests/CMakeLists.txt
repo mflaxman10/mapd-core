@@ -1,7 +1,7 @@
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_CURRENT_BINARY_DIR})
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
-add_executable(VegaRenderTest VegaRenderTest.cpp)
+add_executable(VegaRenderTest VegaRenderTest.cpp VegaRenderTestCpuSetup.cpp)
 
 if(ENABLE_CUDA)
   if(CMAKE_BUILD_TYPE MATCHES DEBUG)

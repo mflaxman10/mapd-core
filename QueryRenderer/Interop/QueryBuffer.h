@@ -55,14 +55,19 @@ struct PolyTableLayoutInfo {
   QueryDataLayoutShPtr ssboLayout;
 };
 
-struct PolyCudaHandles {
+struct PolyVboIboCudaHandles {
   CudaHandle verts;
   CudaHandle polyIndices;
+
+  PolyVboIboCudaHandles() {}
+};
+
+struct PolyIndirectSsboCudaHandles {
   CudaHandle lineDrawStruct;
   CudaHandle polyDrawStruct;
   CudaHandle perRowData;
 
-  PolyCudaHandles() {}
+  PolyIndirectSsboCudaHandles() {}
 };
 
 struct LineTableByteData {
@@ -80,16 +85,6 @@ struct LineTableDataInfo {
   size_t numDataBytes;
 
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
-};
-
-struct LineCudaHandles {
-  CudaHandle verts;
-  CudaHandle indices;
-  CudaHandle perRowData;
-  CudaHandle indirectVertexStruct;
-  CudaHandle indirectIndexStruct;
-
-  LineCudaHandles() {}
 };
 
 class QueryBuffer {

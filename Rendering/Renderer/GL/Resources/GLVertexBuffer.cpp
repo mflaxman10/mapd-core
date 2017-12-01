@@ -55,6 +55,16 @@ void GLVertexBuffer::bufferData(void* data, const size_t numBytes, const GLBuffe
   GLLayoutBuffer<GLBaseBufferLayout>::bufferData(data, numBytes, layoutPtr);
 }
 
+void GLVertexBuffer::bufferSubData(void* data,
+                                   const size_t numBytes,
+                                   const size_t offsetBytes,
+                                   const GLBufferLayoutShPtr& layoutPtr) {
+  // invalidate any previously used vaos attached to this buffer
+  _markVertexArraysDirty(nullptr);
+
+  GLLayoutBuffer<GLBaseBufferLayout>::bufferSubData(data, numBytes, offsetBytes, layoutPtr);
+}
+
 void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
                                            const GLBufferLayoutShPtr& layoutPtr,
                                            const std::string& attr,

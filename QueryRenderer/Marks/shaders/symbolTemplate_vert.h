@@ -76,7 +76,7 @@ const std::string SymbolTemplate_Vert::source =
 #define useUkey <useUkey>
 #define inTkey <inTkeyType>
 
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
 #define EXP_TYPE uint64_t
   #else
 #define EXP_TYPE uint

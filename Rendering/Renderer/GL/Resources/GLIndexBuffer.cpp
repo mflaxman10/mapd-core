@@ -101,10 +101,7 @@ void GLIndexBuffer::bufferData(const void* data, size_t numBytes, GLenum altTarg
                         std::to_string(numBytes) + " bytes. The size of the buffer must be a multiple of " +
                         std::to_string(typesz));
 
-  RUNTIME_EX_ASSERT(_vaoSize() == 0,
-                    "There are existing vertex array objects that are currently making use of the index buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "
-                    "first.");
+  _markVertexArraysDirty();
 
   GLBaseBuffer::bufferData(data, numBytes, altTarget);
 
@@ -115,10 +112,9 @@ void GLIndexBuffer::bufferData(const std::vector<unsigned char>& indices) {
   RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_BYTE,
                     "Cannot set data of type " + to_string(IndexType::UNSIGNED_BYTE) +
                         " for an index buffer of type: " + to_string(_indexType) + ".");
-  RUNTIME_EX_ASSERT(_vaoSize() == 0,
-                    "There are existing vertex array objects that are currently making use of the index buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "
-                    "first.");
+
+  _markVertexArraysDirty();
+
   GLBaseBuffer::bufferData(&indices[0], indices.size() * sizeof(unsigned char));
   _numItems = indices.size();
 }
@@ -127,10 +123,9 @@ void GLIndexBuffer::bufferData(const std::vector<unsigned short>& indices) {
   RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_SHORT,
                     "Cannot set data of type " + to_string(IndexType::UNSIGNED_SHORT) +
                         " for an index buffer of type: " + to_string(_indexType) + ".");
-  RUNTIME_EX_ASSERT(_vaoSize() == 0,
-                    "There are existing vertex array objects that are currently making use of the index buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "
-                    "first.");
+
+  _markVertexArraysDirty();
+
   GLBaseBuffer::bufferData(&indices[0], indices.size() * sizeof(unsigned short));
   _numItems = indices.size();
 }
@@ -139,10 +134,9 @@ void GLIndexBuffer::bufferData(const std::vector<unsigned int>& indices) {
   RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_INT,
                     "Cannot set data of type " + to_string(IndexType::UNSIGNED_INT) +
                         " for an index buffer of type: " + to_string(_indexType) + ".");
-  RUNTIME_EX_ASSERT(_vaoSize() == 0,
-                    "There are existing vertex array objects that are currently making use of the index buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "
-                    "first.");
+
+  _markVertexArraysDirty();
+
   GLBaseBuffer::bufferData(&indices[0], indices.size() * sizeof(unsigned int));
   _numItems = indices.size();
 }

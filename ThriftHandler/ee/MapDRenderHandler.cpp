@@ -27,8 +27,8 @@ void init_render_allocator(RenderInfo& render_info,
                            const Catalog_Namespace::SessionInfo& session_info,
                            const MapDParameters& mapd_parameters) {
   if (!render_info.render_allocator_map_ptr) {
+#ifdef HAVE_CUDA
     const auto& catalog = session_info.get_catalog();
-
     // NOTE: the following code calculating block_size_x &
     // grid_size_x was copied from Executor::blockSize() &
     // Executor::gridSize() respectively.
@@ -50,6 +50,9 @@ void init_render_allocator(RenderInfo& render_info,
 
     render_info.render_allocator_map_ptr.reset(
         new RenderAllocatorMap(render_manager, t_cuda_block_size, t_cuda_grid_size));
+#else   // !HAVE_CUDA
+    render_info.render_allocator_map_ptr.reset(new RenderAllocatorMap(render_manager, 0, 0));
+#endif  // HAVE_CUDA
   }
 }
 
@@ -187,7 +190,16 @@ std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFro
   CompilationOptions co = {ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
   ExecutionOptions eo = {false,
                          mapd_handler->allow_multifrag_,
-                         false,
+                         false,  // TODO(croot): can we just do an explain-only here (set this to true?)
+                                 // that may be possible, but one caveat, as of 02/15/2018 is line 1205
+                                 // in RelAlgExecutor.cpp (inside RelAlgExecutor::executeSort), which
+                                 // when explain is turned on, the sort returns the result without
+                                 // the target meta info. I don't know why this is, but the render relys
+                                 // on that meta info. So, in order to not disturb the other places where
+                                 // not returning target meta info is required in the explain sort, we
+                                 // can change that line to only do that if there is no render_info, otherwise
+                                 // just return the source_result in that code. Then we can probably set this
+                                 // to true and do an explain only.
                          true,
                          g_enable_watchdog,
                          mapd_handler->jit_debug_,
@@ -304,6 +316,9 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
         std::make_shared<ResultSet>(
             std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
         {}};
+
+    // be sure to force render info to not be in-situ here
+    render_info->setForceNonInSituData();
     auto execution_time = measure<>::execution([&]() {
       std::tie(result, query_data_layout) = getDataLayoutFromQuery(mapd_handler, executor, cat, render_info, query_ra);
 
@@ -414,7 +429,10 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                                                   500,
                                                                   4));
   } else {
-    throw std::runtime_error("Backend rendering in CPU-only mode is currently unsupported.");
+    // NOTE(adb): Currently forcing numgpus to be 1 if cuda is disabled. We won't know if EGL supports device
+    // enumeration until after this point, and if device enumeration is not supported this value needs to be 1.
+    render_manager_.reset(
+        new ::QueryRenderer::QueryRenderManager(nullptr, 1, 0, render_mem_bytes, render_poly_cache_bytes, 500, 4));
   }
 #else
   throw_render_disabled();
@@ -477,6 +495,9 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                 std::make_shared<ResultSet>(
                     std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
                 {}};
+
+            // be sure to force non-in-situ data in this case
+            render_info->setForceNonInSituData();
             auto execution_time = measure<>::execution([&]() {
               std::tie(result, query_data_layout) =
                   getDataLayoutFromQuery(mapd_handler_, executor, cat, render_info.get(), query_ra);
@@ -557,6 +578,10 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // reset any layouts from prior executions
           render_info->reset();
 
+#ifndef HAVE_CUDA
+          render_info->disableCudaBuffers();
+#endif  // !HAVE_CUDA
+
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
             render_info->setForceNonInSituData();  // do not perform the render post query
@@ -580,6 +605,13 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           CHECK(rtnData.referenced_tables.size() > 0);
 
           if (render_info->hasInSituData() && render_info->render_allocator_map_ptr && rtnData.vbo_data_layout) {
+            if (!render_info->useCudaBuffers()) {
+              size_t gpu_idx = 0;  // TODO(adb): Will need to modify to support multiple GPUs with CUDA disabled
+              auto render_allocator = render_info->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
+              auto ptr = render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset();
+              // Bus the RenderAllocator pointers to OpenGL
+              render_info->render_allocator_map_ptr->bufferData(ptr, render_allocator->getCurrentChunkSize(), gpu_idx);
+            }
             render_info->render_allocator_map_ptr->setDataLayout(rtnData.vbo_data_layout);
           }
 
@@ -608,6 +640,10 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
   if (mapd_handler_->leaf_aggregator_.leafCount() > 0) {
     throw std::runtime_error("start_render_query() can only be called on leaf nodes.");
   }
+
+#ifndef HAVE_CUDA
+  throw std::runtime_error("Backend rendering in Distributed CPU-only mode is currently unsupported.");
+#endif
 
   // TODO(croot): do we need to lock the render_mutex_ here?
   const auto session_info = mapd_handler_->get_session(session);
@@ -708,7 +744,6 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
   auto executor =
       Executor::getExecutor(cat.get_currentDB().dbId, "", "", mapd_handler_->mapd_parameters_, render_manager_.get());
   CHECK(executor && render_manager_);
-  CHECK(ExecutorDeviceType::GPU == session_info.get_executor_device_type());
 
   _return.pixel = pixel;
 

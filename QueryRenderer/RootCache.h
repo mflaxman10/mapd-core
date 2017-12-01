@@ -39,10 +39,23 @@ class SqlPolyQueryCacheMap {
                                           const std::string& queryStr);
   PolyTableDataInfo getPolyBufferData(const GpuId gpuId, const std::string& polyTableName, const std::string& queryStr);
   PolyTableLayoutInfo getPolyBufferLayoutData(const std::string& polyTableName, const std::string& queryStr);
-  PolyCudaHandles getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                         GpuId gpuId,
-                                         const std::string& polyTableName,
-                                         const std::string& queryStr);
+  PolyVboIboCudaHandles getVboIboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                     GpuId gpuId,
+                                                     const std::string& polyTableName,
+                                                     const std::string& queryStr);
+  PolyIndirectSsboCudaHandles getIndirectSsboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                                 GpuId gpuId,
+                                                                 const std::string& polyTableName,
+                                                                 const std::string& queryStr);
+  PolyVboIboBufferPtrs getVboIboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                   GpuId gpuId,
+                                                   const std::string& polyTableName,
+                                                   const std::string& queryStr);
+  PolyIndirectSsboBufferPtrs getIndirectSsboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                               GpuId gpuId,
+                                                               const std::string& polyTableName,
+                                                               const std::string& queryStr);
+
   void updateCachePostQuery(GpuId gpuId,
                             const std::string& polyTableName,
                             const std::string& queryStr,

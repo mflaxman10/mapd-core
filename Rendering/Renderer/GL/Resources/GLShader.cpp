@@ -340,10 +340,10 @@ GLenum UniformSamplerAttr::setTexImgUnit(const GLenum texImgUnit, const int numE
 
   RUNTIME_EX_ASSERT(texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
                     "Invalid start texture image unit set for uniform sampler attr. Start texture image unit: " +
-                        std::to_string(static_cast<int>(texImgUnit)) + " + number of samplers: " +
-                        std::to_string(size) + " is not in the texture image unit range: [" +
-                        std::to_string(static_cast<int>(GL_TEXTURE0)) + ", " +
-                        std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
+                        std::to_string(static_cast<int>(texImgUnit)) +
+                        " + number of samplers: " + std::to_string(size) +
+                        " is not in the texture image unit range: [" + std::to_string(static_cast<int>(GL_TEXTURE0)) +
+                        ", " + std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
 
   GLint lastUsedUnit = static_cast<int>(texImgUnit);
   std::vector<GLint> usedImgUnits(sizeToUse);
@@ -1370,9 +1370,10 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   // verify that the SSBO was built properly
   for (const auto& shaderStorageBlockItr : _shaderStorageBlockAttrs) {
     shaderStorageBlockItr.second->blockLayoutPtr->endAddingAttrs();
-    // TODO(adb): it is possible that the buffer size returned does not match the number of bytes in the block -- but it should at least be larger than the number of bytes in the block. Further investgiation is probably required here.
-    CHECK(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize) >=
-          shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
+    // NOTE(adb): it is possible that the buffer size returned by GL does not match the computed number of bytes in the
+    // block -- but the buffer should at least be larger than the number of bytes in the block.
+    CHECK_GE(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize),
+             shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
         << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
         << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
   }

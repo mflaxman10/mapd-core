@@ -2,6 +2,7 @@
 #define RENDERING_GL_EGL_TYPES_H_
 
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <memory>
 
 namespace Rendering {

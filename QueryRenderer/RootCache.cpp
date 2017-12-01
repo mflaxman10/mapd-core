@@ -596,10 +596,10 @@ PolyTableLayoutInfo SqlPolyQueryCacheMap::getPolyBufferLayoutData(const std::str
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferLayoutData();
 }
 
-PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                                             GpuId gpuId,
-                                                             const std::string& polyTableName,
-                                                             const std::string& queryStr) {
+PolyVboIboCudaHandles SqlPolyQueryCacheMap::getVboIboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                                         GpuId gpuId,
+                                                                         const std::string& polyTableName,
+                                                                         const std::string& queryStr) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
 
@@ -611,10 +611,67 @@ PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(const RootCacheShPt
 
 // TODO(croot): update the last update time?
 #ifdef HAVE_CUDA
-  return sqlitr->sqlPolyDataTablePtr->getCudaHandlesPreQuery(gpuId);
+  return sqlitr->sqlPolyDataTablePtr->getVboIboCudaHandlesPreQuery(gpuId);
 #else
-  return PolyCudaHandles();
+  return PolyVboIboCudaHandles();
 #endif
+}
+
+PolyIndirectSsboCudaHandles SqlPolyQueryCacheMap::getIndirectSsboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                                                     GpuId gpuId,
+                                                                                     const std::string& polyTableName,
+                                                                                     const std::string& queryStr) {
+  auto itr = _polyCaches.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
+
+  bool found;
+  PolyCacheMap::iterator polyitr;
+  SqlCache_by_sql::iterator sqlitr;
+  std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
+  RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
+
+// TODO(croot): update the last update time?
+#ifdef HAVE_CUDA
+  return sqlitr->sqlPolyDataTablePtr->getIndirectSsboCudaHandlesPreQuery(gpuId);
+#else
+  return PolyIndirectSsboCudaHandles();
+#endif
+}
+
+PolyVboIboBufferPtrs SqlPolyQueryCacheMap::getVboIboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                                       GpuId gpuId,
+                                                                       const std::string& polyTableName,
+                                                                       const std::string& queryStr) {
+  auto itr = _polyCaches.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
+
+  bool found;
+  PolyCacheMap::iterator polyitr;
+  SqlCache_by_sql::iterator sqlitr;
+  std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
+  RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
+
+  // TODO(croot): update the last update time?
+
+  return sqlitr->sqlPolyDataTablePtr->getVboIboBufferPtrsPreQuery(gpuId);
+}
+
+PolyIndirectSsboBufferPtrs SqlPolyQueryCacheMap::getIndirectSsboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                                                   GpuId gpuId,
+                                                                                   const std::string& polyTableName,
+                                                                                   const std::string& queryStr) {
+  auto itr = _polyCaches.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
+
+  bool found;
+  PolyCacheMap::iterator polyitr;
+  SqlCache_by_sql::iterator sqlitr;
+  std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
+  RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
+
+  // TODO(croot): update the last update time?
+
+  return sqlitr->sqlPolyDataTablePtr->getIndirectSsboBufferPtrsPreQuery(gpuId);
 }
 
 void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,

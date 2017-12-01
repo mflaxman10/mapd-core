@@ -16,6 +16,9 @@ using ::Rendering::GL::Resources::GLLayoutManagerBuffer;
 
 XformOp::CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr, const RootCache* rootCache)
     : _cudaMgr(cudaMgr), _rootCache(rootCache) {
+#ifndef HAVE_CUDA
+  RUNTIME_EX_ASSERT(false, "Vega Transforms currently not supported without CUDA.");
+#endif  // !HAVE_CUDA
   CHECK(cudaMgr);
   CHECK(rootCache);
 #ifdef HAVE_CUDA
@@ -65,7 +68,6 @@ XformOp::BufferInfoMap XformOp::CudaMappedBuffers::getCudaBuffersForInputs(const
     auto bufferMap = inputDataPtr->getAttributeDataBuffers(input.attrName);
     if (bufferMap.size()) {
       for (auto& item : bufferMap) {
-        auto gpuId = item.first;
         auto buffer = item.second.lock();
         CHECK(buffer);
 
@@ -86,6 +88,7 @@ XformOp::BufferInfoMap XformOp::CudaMappedBuffers::getCudaBuffersForInputs(const
         }
 
 #ifdef HAVE_CUDA
+        auto gpuId = item.first;
         auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
         const auto startGpuId = _rootCache->getStartGpuId();
         auto gpuIdx = gpuId - startGpuId;

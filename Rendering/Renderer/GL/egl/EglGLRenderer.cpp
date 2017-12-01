@@ -33,6 +33,31 @@ void makeWindowAndContextCurrent(const Rendering::Window* window,
   MAPD_CHECK_EGL_ERROR(eglMakeCurrent(dpyPtr->getEGLDisplay(), surface, surface, eglCtx));
 }
 
+void setupCoreProfileAttributes(std::vector<int>& attributes, bool useCoreProfile, bool useEglExt_KHR) {
+  if (useEglExt_KHR) {
+    attributes.push_back(EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR);
+    if (useCoreProfile) {
+      LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": True.";
+      attributes.push_back(EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR);
+    } else {
+      LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": False.";
+      attributes.push_back(EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT_KHR);
+    }
+    attributes.push_back(EGL_CONTEXT_MAJOR_VERSION_KHR);
+    attributes.push_back(static_cast<uint32_t>(4));
+
+  } else {
+    attributes.push_back(EGL_CONTEXT_OPENGL_PROFILE_MASK);
+    if (useCoreProfile) {
+      LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": True.";
+      attributes.push_back(EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT);
+    } else {
+      LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": False.";
+      attributes.push_back(EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT);
+    }
+  }
+}
+
 EglGLRenderer::EglGLRenderer(const RendererSettings& settings) : GLRenderer(settings), _dpyPtr(nullptr), _eglCtx(0) {}
 
 EglGLRenderer::~EglGLRenderer() {
@@ -72,6 +97,30 @@ void EglGLRenderer::initializeGL() {
 
   EGLDisplay dpy = _dpyPtr->getEGLDisplay();
 
+  // TODO(croot): do we need to do anything for RGBA16F/RGBA32F settings?
+  std::vector<int> attributes;
+
+  // EGL 1.4 and EGL 1.5 handle OpenGL profiles differently. EGL 1.4 requires the EGL_KHR_create_context extension to
+  // properly pick the OpenGL core profile. EGL 1.5 does not require an extension, but sets different attributes when
+  // getting the OpenGL context.
+  bool useCoreProfile = isSettingActive(_settings, IntSetting::USE_CORE_PROFILE, true);
+
+  const char* eglVersionStr = eglQueryString(dpy, EGL_VERSION);
+  RUNTIME_EX_ASSERT(eglVersionStr, "Failed to get EGL version.");
+  uint32_t eglMajorVersion, eglMinorVersion;
+  sscanf(eglVersionStr, "%d.%d", &eglMajorVersion, &eglMinorVersion);
+  RUNTIME_EX_ASSERT(eglMajorVersion == 1,
+                    "EGL version 1.x required. Current major version: " + std::to_string(eglMajorVersion));
+  RUNTIME_EX_ASSERT(eglMinorVersion > 3,
+                    "EGL version earlier than 1.4 are not supported. Current EGL version: " +
+                        std::to_string(eglMajorVersion) + "." + std::to_string(eglMinorVersion));
+  if (eglMinorVersion == 4) {
+    // Earlier EGL version supports different attributes
+    setupCoreProfileAttributes(attributes, useCoreProfile, true);
+  } else {
+    setupCoreProfileAttributes(attributes, useCoreProfile, false);
+  }
+
   // make sure we're using the opengl API
   // NOTE: This is set on a per-thread basis.
   // TODO(croot): If we support multiple client-side APIs in
@@ -91,19 +140,6 @@ void EglGLRenderer::initializeGL() {
   //                     "Error: GlxGLWindow: Cannot create shared GLX context. Parent window is not a GLX window.");
   //   shCtx = prntGlxWindow->getGLXContext();
   // }
-
-  // TODO(croot): do we need to do anything for RGBA16F/RGBA32F settings?
-  std::vector<int> attributes;
-
-  attributes.push_back(EGL_CONTEXT_OPENGL_PROFILE_MASK);
-  bool useCoreProfile = isSettingActive(_settings, IntSetting::USE_CORE_PROFILE, true);
-  if (useCoreProfile) {
-    LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": True.";
-    attributes.push_back(EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT);
-  } else {
-    LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": False.";
-    attributes.push_back(EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT);
-  }
 
   int32_t majorVersion = 0, minorVersion = 0;
 
@@ -133,7 +169,10 @@ void EglGLRenderer::initializeGL() {
     case IntConstant::OFF: {
       // get the latest support GL version. We'll have to create a temporary
       // context to do so and pull the GL version from that.
-      EGLContext tmpCtx = MAPD_CHECK_EGL_ERROR(eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, NULL));
+      std::vector<int> attributes_tmp(attributes);
+      attributes_tmp.push_back(EGL_NONE);
+
+      EGLContext tmpCtx = MAPD_CHECK_EGL_ERROR(eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, &attributes_tmp[0]));
 
       GLRenderer* currRenderer = GLRenderer::getCurrentThreadRenderer();
 

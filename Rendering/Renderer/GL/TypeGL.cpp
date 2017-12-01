@@ -181,6 +181,12 @@ std::string BaseTypeGL::getTypeDefinesMacroForShader() {
 std::string BaseTypeGL::getExtensionStr() {
   if (glbinding::ContextInfo::supported({GLextension::GL_NV_gpu_shader5})) {
     return "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
+  } else if (glbinding::ContextInfo::supported({GLextension::GL_ARB_gpu_shader5}) &&
+             glbinding::ContextInfo::supported({GLextension::GL_ARB_gpu_shader_int64})) {
+    // NOTE(adb): It looks like the ARB_gpu_shader5 extension does not enable all the 64-bit integer features of
+    // NV_gpu_shader5. We must also load GL_ARB_gpu_shader_int64
+    return "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : enable\n#define "
+           "EXT_GL_ARB_gpu_shader5 1\n";
   } else if (glbinding::ContextInfo::supported({GLextension::GL_AMD_gpu_shader_int64})) {
     return "#extension GL_AMD_gpu_shader_int64 : enable\n#define EXT_GL_AMD_gpu_shader_int64 1\n";
   }

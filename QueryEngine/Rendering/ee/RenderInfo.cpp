@@ -24,7 +24,8 @@ RenderInfo::RenderInfo(const std::string& session_id,
       render_widget_id(render_widget_id),
       render_vega(render_vega),
       in_situ_data(InSituState::UNSET),
-      force_non_in_situ_data(force_non_in_situ_data) {}
+      force_non_in_situ_data(force_non_in_situ_data),
+      buffer_mode_(RendererBufferMode::CUDA) {}
 
 void RenderInfo::setForceNonInSituData() {
   force_non_in_situ_data = true;
@@ -44,6 +45,14 @@ bool RenderInfo::isInSituDataFlagUnset() const {
 
 bool RenderInfo::isPotentialInSituRender() const {
   return in_situ_data != InSituState::IS_NOT_IN_SITU && !force_non_in_situ_data;
+}
+
+bool RenderInfo::useCudaBuffers() const {
+  return buffer_mode_ == RendererBufferMode::CUDA;
+}
+
+void RenderInfo::disableCudaBuffers() {
+  buffer_mode_ = RendererBufferMode::GL;
 }
 
 bool RenderInfo::hasVega() const {
@@ -79,6 +88,7 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
 void RenderInfo::reset() {
   force_non_in_situ_data = false;
   in_situ_data = InSituState::UNSET;
+  buffer_mode_ = RendererBufferMode::CUDA;
   query_vbo_layout = nullptr;
   query_ssbo_layout = nullptr;
   targets.clear();

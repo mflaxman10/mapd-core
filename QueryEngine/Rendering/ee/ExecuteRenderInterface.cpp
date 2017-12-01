@@ -517,7 +517,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                  const rapidjson::Value& data_desc,
                                                  RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
   CHECK(render_query_data);
   // capture the lock acquistion time
   auto clock_begin = timer_start();
@@ -531,7 +530,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
   // which gpu to use
   const int gpu_idx = 0;
-  session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
 
   const auto& rows = results.getRows();
   const auto entry_count = rows->entryCount();
@@ -807,63 +805,26 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       {{}},
       vertex_layout));
 
-  // get cuda handles for each of the 5 buffers for line rendering
-  auto lineDataCudaHandles = render_manager_->getLineTableCudaHandles(vega_data_table_name, lineByteData, gpu_idx);
-
-  // use simple cuda driver calls to push data to buffers
-  size_t cuVertexByteOffset = 0;
-  for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
-                 &(*lineDrawBufferData.primary_vertices_ptr)[0],
-                 lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
-    cuVertexByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType;
-  }
-  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
-    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
-                   &(*lineDrawBufferData.secondary_vertices_ptr)[0],
-                   lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
-      cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType;
-    }
-  }
-
-  if ((lineByteData.numIndexBytes > 0) && lineDataCudaHandles.indices.handle) {
-    size_t cuIndexByteOffset = 0;
-    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indices.handle),
-                   &(*lineDrawBufferData.indices_ptr)[0] + cuIndexByteOffset,
-                   lineDrawBufferData.indices_ptr->size() * sizeof(unsigned int));
-      cuIndexByteOffset += lineDrawBufferData.indices_ptr->size() * sizeof(unsigned int);
-    }
-  }
-
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.perRowData.handle),
-               data_query_result.data.get(),
-               lineByteData.numRowDataBytes);
-
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indirectVertexStruct.handle),
-               &indvboData[0],
-               lineByteData.numIndirectVertexBytes);
-
-  if (use_index_buffer) {
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indirectIndexStruct.handle),
-                 &indiboData[0],
-                 lineByteData.numIndirectIndexBytes);
-  }
-
-  render_manager_->setLineQueryReadyForRender(
-      vega_data_table_name, gpu_idx, data_query_result.render_data_layout, vertLayout);
+  render_manager_->bufferLineData(vega_data_table_name,
+                                  lineDrawBufferDataVec,
+                                  vertex_layout,
+                                  data_query_result.data,
+                                  data_query_result.num_data_bytes,
+                                  lineByteData,
+                                  indvboData,
+                                  indiboData,
+                                  data_query_result.render_data_layout,
+                                  vertLayout,
+                                  use_index_buffer,
+                                  DefaultNumBytesPerColumnType,
+                                  gpu_idx);
 
   render_query_data->setQueryVboLayout(vertLayout);
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
   return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
-#else
-  LOG(ERROR) << "Cannot run renderLineData() without cuda enabled";
-  return std::make_shared<ResultSet>("", 0, 0, nullptr);
-#endif  // HAVE_CUDA
-#else
+#else   // !HAVE_RENDERING
   CHECK(false);
   return nullptr;
 #endif  // HAVE_RENDERING
@@ -878,7 +839,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                                     const std::string* render_config_json,
                                                     const std::string& poly_table_name) {
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
   CHECK(render_query_data);
 
   // capture the lock acquistion time
@@ -907,7 +867,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
   bool update = !render_manager_->hasPolyTableGpuCache(polyTableName, queryStr);
   if (update || changed) {
     const int gpuId = render_manager_->getPolyTableCacheGpuIdx(polyTableName);
-    session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpuId);
 
     std::string shape_col_group = "mapd";
     if (data_desc.HasMember("shapeColGroup")) {
@@ -1064,8 +1023,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
          static_cast<int>(polyDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData)),
          static_cast<int>(data_query_result.num_data_bytes)});
 
-    ::QueryRenderer::PolyCudaHandles polyData;
-
     if (!render_manager_->hasPolyTableGpuCache(polyTableName, gpuId)) {
       // TODO(croot): if the vertices in the poly table have changed, then we
       // need to force an update and reset the vbo, ibo here.
@@ -1099,12 +1056,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       render_query_data->setQueryVboLayout(vertLayout);
 
-      // get cuda handles for each of the 5 buffers for poly rendering
-      polyData = render_manager_->getPolyTableCudaHandles(polyTableName, queryStr, gpuId);
-
-      // using simple cuda driver calls to push data to buffers
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.verts.handle), &verts[0], polyByteData.numVertBytes);
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.polyIndices.handle), &indices[0], polyByteData.numIndexBytes);
+      render_manager_->bufferPolyData(polyTableName, queryStr, verts, indices, polyByteData, gpuId);
     } else {
       clock_begin = timer_start();
       if (changed) {
@@ -1121,24 +1073,16 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       if (update || changed) {
         render_manager_->updatePolyTableCache(polyTableName, queryStr, gpuId, polyByteData, nullptr);
       }
-
-      // get cuda handles for each of the 5 buffers for poly rendering
-      polyData = render_manager_->getPolyTableCudaHandles(polyTableName, queryStr, gpuId);
     }
 
-    if (!lineDrawData.empty()) {
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.lineDrawStruct.handle),
-                   &lineDrawData[0],
-                   polyByteData.numLineLoopBytes);
-    }
-    cuMemcpyHtoD(
-        reinterpret_cast<CUdeviceptr>(polyData.polyDrawStruct.handle), &polyDrawData[0], polyByteData.numPolyBytes);
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.perRowData.handle),
-                 data_query_result.data.get(),
-                 polyByteData.numDataBytes);
-
-    // set the buffers as renderable
-    render_manager_->setPolyQueryReadyForRender(polyTableName, queryStr, gpuId, data_query_result.render_data_layout);
+    render_manager_->bufferPolyDrawData(polyTableName,
+                                        queryStr,
+                                        lineDrawData,
+                                        polyDrawData,
+                                        data_query_result.data,
+                                        data_query_result.render_data_layout,
+                                        polyByteData,
+                                        gpuId);
 
     render_query_data->setInSituDataIfUnset(false);
     render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
@@ -1174,11 +1118,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
   return std::make_shared<ResultSet>(
       std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
-#else
-  LOG(ERROR) << "Cannot run testRenderSimplePolys() without cuda enabled";
-  return std::make_shared<ResultSet>("", 0, 0, nullptr);
-#endif  // HAVE_CUDA
-#else
+#else   // !HAVE_RENDERING
   CHECK(false);
   return nullptr;
 #endif  // HAVE_RENDERING
@@ -1192,7 +1132,6 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                                                          RenderInfo* render_query_data,
                                                          const std::string* render_config_json) {
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
   CHECK(render_query_data && render_query_data->render_allocator_map_ptr && !render_query_data->hasInSituData());
 
   // capture the lock acquistion time
@@ -1204,9 +1143,9 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 
-  const int gpu_idx = 0;  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
-                          // which gpu to use
-  session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
+  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which gpu to use
+  const int gpu_idx = 0;
+  auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
 
   const auto& rows = results.getRows();
   const auto entry_count = rows->entryCount();
@@ -1279,12 +1218,10 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
     }
   }
 
-  auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
   render_allocator->alloc(data_query_result.num_data_bytes);
-  cuMemcpyHtoD(
-      reinterpret_cast<CUdeviceptr>(render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset()),
-      data_query_result.data.get(),
-      data_query_result.num_data_bytes);
+
+  render_query_data->render_allocator_map_ptr->bufferData(
+      reinterpret_cast<int8_t*>(data_query_result.data.get()), data_query_result.num_data_bytes, gpu_idx);
   render_query_data->render_allocator_map_ptr->setDataLayout(data_query_result.render_data_layout);
 
   render_query_data->setInSituDataIfUnset(false);
@@ -1314,13 +1251,9 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   return std::make_shared<ResultSet>(
       std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
-  LOG(ERROR) << "Cannot run renderNonInSituData() without cuda enabled";
-  return std::make_shared<ResultSet>("", 0, 0, nullptr);
-#endif  // HAVE_CUDA
-#else
   CHECK(false);
   return nullptr;
-#endif
+#endif  // HAVE_RENDERING
 }
 
 std::vector<int32_t> Executor::getStringIds(const std::string& col_name,

@@ -99,7 +99,8 @@ void QueryRenderer::_clearGpuResources() {
 }
 
 void QueryRenderer::_clearAll(bool preserveDimensions) {
-  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that are cleared in `_clear()`. Therefore, we clear GPU resources first before destroying the QRC related information.
+  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that are cleared in `_clear()`.
+  // Therefore, we clear GPU resources first before destroying the QRC related information.
   _clearGpuResources();
   _clear(preserveDimensions);
 }
@@ -154,8 +155,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) + ", error: " +
-                                           rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
+                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
@@ -729,37 +730,16 @@ void QueryRenderer::_releaseLineBuffers() {
       auto dtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
       if (dtPtr) {
         dtPtr->_cleanupGpuResources();
+      }
+    }
 
-        const auto lineTableName = dtPtr->getName();
-        auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
+    auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
 
-        if (qrmPerGpuData) {
-          for (auto dataPtr : *qrmPerGpuData) {
-            dataPtr->makeActiveOnCurrentThread();
+    if (qrmPerGpuData) {
+      for (auto dataPtr : *qrmPerGpuData) {
+        dataPtr->makeActiveOnCurrentThread();
 
-            auto itr = dataPtr->_tmpBufferPoolPtrMap.find(lineTableName);
-
-            if (itr != dataPtr->_tmpBufferPoolPtrMap.end()) {
-              auto tmpWkPtrs = itr->second;
-              if (!tmpWkPtrs.vboWkPtr.expired()) {
-                dataPtr->vboBufferPoolPtr->deleteRsrc(tmpWkPtrs.vboWkPtr);
-              }
-              if (!tmpWkPtrs.iboWkPtr.expired()) {
-                dataPtr->iboBufferPoolPtr->deleteRsrc(tmpWkPtrs.iboWkPtr);
-              }
-              if (!tmpWkPtrs.ssboWkPtr.expired()) {
-                dataPtr->ssboBufferPoolPtr->deleteRsrc(tmpWkPtrs.ssboWkPtr);
-              }
-              if (!tmpWkPtrs.indvboWkPtr.expired()) {
-                dataPtr->indvboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indvboWkPtr);
-              }
-              if (!tmpWkPtrs.indiboWkPtr.expired()) {
-                dataPtr->indiboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indiboWkPtr);
-              }
-              dataPtr->_tmpBufferPoolPtrMap.erase(itr);
-            }
-          }
-        }
+        dataPtr->_tmpBufferPoolPtrMap.clear();
       }
     }
   }
@@ -1087,8 +1067,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
-                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
-                                                                << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight)
+                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
                   auto txArea = txWidth * txHeight;
                   std::vector<uint32_t> accumTextureData(txArea * textures.size());
                   uint32_t* rawDataPtr = &accumTextureData[0];
@@ -1182,8 +1162,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   auto txWidth = textureArray->getWidth();
                   auto txHeight = textureArray->getHeight();
                   auto txDepth = textureArray->getDepth();
-                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
-                                                                << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight)
+                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
                   textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
 

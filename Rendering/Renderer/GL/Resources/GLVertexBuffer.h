@@ -18,6 +18,10 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
   size_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
   void bufferData(void* data, const size_t numBytes, const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
+  void bufferSubData(void* data,
+                     const size_t numBytes,
+                     const size_t offsetBytes,
+                     const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
   void debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx);
 

@@ -506,23 +506,33 @@ void SqlQueryPolyDataTableCache::clear() {
 }
 
 #ifdef HAVE_CUDA
-PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& gpuId) {
+PolyVboIboCudaHandles SqlQueryPolyDataTableCache::getVboIboCudaHandlesPreQuery(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  PolyCudaHandles rtn;
+  PolyVboIboCudaHandles rtn;
 
   if (itr->second.vbo) {
     rtn.verts = itr->second.vbo->getCudaHandlePreQuery();
   }
 
-  if (itr->second.ssbo) {
-    rtn.perRowData = itr->second.ssbo->getCudaHandlePreQuery();
-  }
-
   if (itr->second.ibo) {
     rtn.polyIndices = itr->second.ibo->getCudaHandlePreQuery();
+  }
+
+  return rtn;
+}
+
+PolyIndirectSsboCudaHandles SqlQueryPolyDataTableCache::getIndirectSsboCudaHandlesPreQuery(const GpuId& gpuId) {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+
+  PolyIndirectSsboCudaHandles rtn;
+
+  if (itr->second.ssbo) {
+    rtn.perRowData = itr->second.ssbo->getCudaHandlePreQuery();
   }
 
   if (itr->second.indvbo) {
@@ -537,6 +547,21 @@ PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& 
 }
 #endif  // HAVE_CUDA
 
+PolyVboIboBufferPtrs SqlQueryPolyDataTableCache::getVboIboBufferPtrsPreQuery(const GpuId& gpuId) {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+
+  return {itr->second.vbo, itr->second.ibo};
+}
+
+PolyIndirectSsboBufferPtrs SqlQueryPolyDataTableCache::getIndirectSsboBufferPtrsPreQuery(const GpuId& gpuId) {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+
+  return {itr->second.ssbo, itr->second.indvbo, itr->second.indibo};
+}
 void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
                                                  const QueryDataLayoutShPtr& vertLayoutPtr,
                                                  const QueryDataLayoutShPtr& ssboLayoutPtr) {

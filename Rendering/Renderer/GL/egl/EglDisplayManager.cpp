@@ -20,15 +20,31 @@ namespace GL {
 namespace EGL {
 
 struct EglDeviceInfo {
-  EglDeviceInfo(size_t maxDevices) : eglDevices(maxDevices) {
+  EglDeviceInfo(size_t maxDevices) : eglDevices(maxDevices), supportsDeviceEnumeration(true) {
     static const PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
         (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
-
+#ifdef HAVE_CUDA
     RUNTIME_EX_ASSERT(eglQueryDevicesEXT, "EGL_EXT_device_enumeration extension is not supported.");
-
+#endif  // HAVE_CUDA
     size_t numDevices = 0;
+
+#ifdef HAVE_CUDA
     MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(maxDevices, &eglDevices[0], reinterpret_cast<int*>(&numDevices)));
+#else   // !HAVE_CUDA
+    if (eglQueryDevicesEXT) {
+      MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(maxDevices, &eglDevices[0], reinterpret_cast<int*>(&numDevices)));
+    } else {
+      LOG(INFO) << "EGL_EXT_device_enumeration extension is not supported. Using default display for EGL context.";
+    }
+#endif  // HAVE_CUDA
     eglDevices.resize(numDevices);
+#ifndef HAVE_CUDA
+    if (numDevices == 0) {
+      // On non-cuda builds, we can still support devices that don't support eqlQueryDevicesEXT
+      supportsDeviceEnumeration = false;
+      return;
+    }
+#endif  // !HAVE_CUDA
 
     static const PFNEGLQUERYDEVICEATTRIBEXTPROC eglQueryDeviceAttribEXT =
         (PFNEGLQUERYDEVICEATTRIBEXTPROC)eglGetProcAddress("eglQueryDeviceAttribEXT");
@@ -67,9 +83,10 @@ struct EglDeviceInfo {
     });
   }
 
-  size_t numDevices() const { return eglDevices.size(); }
+  size_t numDevices() const { return supportsDeviceEnumeration ? eglDevices.size() : 1; }
 
   std::vector<EGLDeviceEXT> eglDevices;
+  bool supportsDeviceEnumeration;
 };
 
 static const EglDeviceInfo& getEglDeviceInfo() {
@@ -87,6 +104,11 @@ static EGLDisplay getEGLDisplayFromDevice(size_t device) {
       (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
 
   const EglDeviceInfo info = getEglDeviceInfo();
+#ifndef HAVE_CUDA
+  if (!info.supportsDeviceEnumeration) {
+    return MAPD_CHECK_EGL_ERROR(eglGetDisplay(EGL_DEFAULT_DISPLAY));
+  }
+#endif  // !HAVE_CUDA
 
   RUNTIME_EX_ASSERT(device < info.numDevices(),
                     "Cannot get gpu device " + std::to_string(device) + ". There are only " +
@@ -112,6 +134,7 @@ static EglDisplayShPtr openEGLDisplay(size_t deviceNum, int& eglMajorVersion, in
 
   // now initialize the display
   EGLBoolean hasErrors = MAPD_CHECK_EGL_ERROR(eglInitialize(dpy, &eglMajorVersion, &eglMinorVersion));
+  LOG(INFO) << "Initialization call returned successfully.";
   RUNTIME_EX_ASSERT(hasErrors == EGL_TRUE,
                     "EGL error trying to initialize display for device " + std::to_string(deviceNum));
 

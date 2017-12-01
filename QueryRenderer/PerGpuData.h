@@ -17,6 +17,25 @@
 
 namespace QueryRenderer {
 
+struct PolyVboIboBufferPtrs {
+  QueryVertexBufferShPtr verts;
+  QueryIndexBufferShPtr polyIndices;
+};
+
+struct PolyIndirectSsboBufferPtrs {
+  QueryShaderStorageBufferShPtr perRowData;
+  QueryIndirectVboShPtr lineDrawStruct;
+  QueryIndirectIboShPtr polyDrawStruct;
+};
+
+struct LineBufferPtrs {
+  QueryResultVertexBufferShPtr verts;
+  QueryResultIndexBufferShPtr indices;
+  QueryResultShaderStorageBufferShPtr perRowData;
+  QueryResultIndirectVboShPtr indirectVertexStruct;
+  QueryResultIndirectIboShPtr indirectIndexStruct;
+};
+
 struct TmpBufferPoolWkPtrs {
   std::weak_ptr<QueryResultVertexBuffer> vboWkPtr;
   std::weak_ptr<QueryResultIndexBuffer> iboWkPtr;

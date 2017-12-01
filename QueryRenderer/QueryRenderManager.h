@@ -76,12 +76,19 @@ class QueryRenderManager {
   std::vector<GpuId> getAllGpuIds() const;
   RootPerGpuDataMap* getPerGpuData() { return _gpuCache->perGpuData.get(); }
 
+  size_t getRenderMemorySizeInBytes() const { return _renderMemBytes; }
+
   CudaHandle getCudaHandle(size_t gpuIdx);
-  void setCudaBufferDataLayout(size_t gpuIdx,
-                               size_t offsetBytes,
-                               size_t numUsedBytes,
-                               const QueryDataLayoutShPtr& vertLayoutPtr);
   void setCudaHandleUsedBytes(size_t gpuIdx, size_t numUsedBytes, const QueryDataLayoutShPtr& vertLayoutPtr);
+
+  // Cuda-disabled Rendering
+  void resetQueryResultVertexBuffer(const size_t gpuIdx);
+  void bufferVboData(int8_t* data, const size_t numDataBytes, const size_t vboBufferOffset, const size_t gpuIdx);
+
+  void setRenderBufferDataLayout(const size_t gpuIdx,
+                                 const size_t offsetBytes,
+                                 const size_t numUsedBytes,
+                                 const QueryDataLayoutShPtr& vertLayoutPtr);
 
   int getUniformBufferAlignmentBytes(const size_t gpuIdx) const;
   int getShaderStorageBufferAlignmentBytes(const size_t gpuIdx) const;
@@ -109,9 +116,21 @@ class QueryRenderManager {
   void deletePolyTableCache(const std::string& polyTableName, const std::string& queryStr = "");
   void deleteAllPolyTableCaches();
 
-  PolyCudaHandles getPolyTableCudaHandles(const std::string& polyTableName,
-                                          const std::string& queryStr,
-                                          const size_t gpuIdx);
+  void bufferPolyData(const std::string& polyTableName,
+                      const std::string& queryStr,
+                      const std::vector<double>& verts,
+                      const std::vector<uint32_t>& indices,
+                      const PolyTableByteData& polyByteData,
+                      const size_t gpuIdx);
+
+  void bufferPolyDrawData(const std::string& polyTableName,
+                          const std::string& queryStr,
+                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
+                          const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& polyDrawData,
+                          const std::unique_ptr<char[]>& perRowData,
+                          const QueryDataLayoutShPtr& ssboLayoutPtr,
+                          const PolyTableByteData& polyByteData,
+                          const size_t gpuIdx);
 
   void setPolyQueryReadyForRender(const std::string& polyTableName,
                                   const std::string& queryStr,
@@ -119,14 +138,20 @@ class QueryRenderManager {
                                   const QueryDataLayoutShPtr& ssboLayoutPtr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
 
-  LineCudaHandles getLineTableCudaHandles(const std::string& lineTableName,
-                                          const LineTableByteData& tableByteData,
-                                          const size_t gpuIdx);
-
-  void setLineQueryReadyForRender(const std::string& lineTableName,
-                                  size_t gpuIdx,
-                                  const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                  const QueryDataLayoutShPtr& vertLayoutPtr);
+  void bufferLineData(
+      const std::string& vega_data_table_name,
+      const std::vector<::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData>& lineDrawBufferDataVec,
+      const ::QueryRenderer::QueryDataLayout::LayoutType& vertex_layout,
+      const std::unique_ptr<char[]>& renderQueryResultData,
+      const size_t numRenderDataBytes,
+      const ::QueryRenderer::LineTableByteData& lineByteData,
+      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
+      const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
+      const QueryDataLayoutShPtr& ssboLayoutPtr,
+      const QueryDataLayoutShPtr& vertLayoutPtr,
+      const bool use_index_buffer,
+      const size_t bytesPerRow,
+      const size_t gpuIdx);
 
   /* Deprecated render API */
   void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, Executor* executor = nullptr);
@@ -248,6 +273,7 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  size_t _renderMemBytes;  // For non-CUDA rendering
   std::shared_ptr<RootCache> _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
@@ -263,6 +289,8 @@ class QueryRenderManager {
                    const size_t renderPolyCacheBytes,
                    const size_t numSamples);
   void _resetQueryResultBuffers() noexcept;
+
+  void _setCudaContext(const size_t gpuIdx) const;
 
   void _setActiveUserWidget(const std::string& userId, int widgetId) const;
   QueryRenderer* _getRendererForUserWidget(const std::string& userId, int widgetId) const;

@@ -175,8 +175,12 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   QueryDataLayoutShPtr _cachedSsboQueryDataLayoutPtr;
 
 #ifdef HAVE_CUDA
-  PolyCudaHandles getCudaHandlesPreQuery(const GpuId& gpuId);
+  PolyVboIboCudaHandles getVboIboCudaHandlesPreQuery(const GpuId& gpuId);
+  PolyIndirectSsboCudaHandles getIndirectSsboCudaHandlesPreQuery(const GpuId& gpuId);
 #endif
+
+  PolyVboIboBufferPtrs getVboIboBufferPtrsPreQuery(const GpuId& gpuId);
+  PolyIndirectSsboBufferPtrs getIndirectSsboBufferPtrsPreQuery(const GpuId& gpuId);
 
   void updatePostQuery(const GpuId& gpuId,
                        const QueryDataLayoutShPtr& vertLayoutPtr,

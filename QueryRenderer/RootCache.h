@@ -353,7 +353,7 @@ struct RootCache {
   size_t numSamples;
   NonProjectionRenderQueryCacheMap renderQueryCacheMap;
 
-  RootCache(const size_t numSamples, const size_t maxCacheSize = 1000000)
+  RootCache(const size_t numSamples, const size_t maxCacheSize = 250000000)
       : perGpuData(new RootPerGpuDataMap()), numSamples(numSamples), renderQueryCacheMap(maxCacheSize) {}
   ~RootCache();
 

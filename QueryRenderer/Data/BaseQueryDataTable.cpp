@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
-         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath);
+  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name + ", json path: " +
+         RapidJSONUtils::getPointerPath(_jsonPath);
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
@@ -153,30 +153,23 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
           CHECK(rootCache);
           auto& queryCacheMap = rootCache->renderQueryCacheMap;
 
-          if (render_execute_info.execute_time_ms > NonProjectionRenderQueryCacheMap::maxQueryTime) {
-            // cache query results if it took more than a max time
-            // and there's enough memory to store the cache
-
-            if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
-              _queryCachePtr = nullptr;
-              if (queryCacheMap.canFitResults(_resultRows)) {
-                _queryCachePtr = queryCacheMap.addQueryResultToCache(
-                    sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
-              } else {
-                _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
-              }
-            } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
-              _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
-                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info));
+          // cache query results if it took more than a max time
+          // and there's enough memory to store the cache
+          if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
+            _queryCachePtr = nullptr;
+            if (queryCacheMap.canFitResults(_resultRows)) {
+              _queryCachePtr = queryCacheMap.addQueryResultToCache(
+                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
             } else {
-              // cannot store the results in the cache, so we need to force
-              // the query to run on hit-testing. That means removing the cached results
-              _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
+              _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
             }
-          } else if (queryCacheMap.hasQueryCache(sqlQueryToUse)) {
-            _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
+          } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
+            _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
+                sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info));
           } else {
-            _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
+            // cannot store the results in the cache, so we need to force
+            // the query to run on hit-testing. That means removing the cached results
+            _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
           }
         } else {
           _queryCachePtr = nullptr;

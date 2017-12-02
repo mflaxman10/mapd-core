@@ -682,7 +682,7 @@ void QueryRenderer::_releaseLineBuffers() {
       auto dtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
       if (dtPtr) {
         dtPtr->_cleanupGpuResources();
-
+        
         const auto lineTableName = dtPtr->getName();
         auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
 
@@ -709,6 +709,7 @@ void QueryRenderer::_releaseLineBuffers() {
               if (!tmpWkPtrs.indiboWkPtr.expired()) {
                 dataPtr->indiboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indiboWkPtr);
               }
+              dataPtr->_tmpBufferPoolPtrMap.erase(itr);
             }
           }
         }

@@ -949,7 +949,12 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
 
     // Create the temporary wk pointers and get allocations
-    TmpBufferPoolWkPtrs tmpBufferPoolWkPtrs;
+    auto itr = perGpuData->_tmpBufferPoolPtrMap.find(data_table_name);
+    RUNTIME_EX_ASSERT(
+        itr == perGpuData->_tmpBufferPoolPtrMap.end(),
+        "Line buffers for data table \"" + data_table_name + "\" already allocated. Possible failed line render.");
+    perGpuData->_tmpBufferPoolPtrMap.insert(std::make_pair(data_table_name, TmpBufferPoolWkPtrs()));
+    auto& tmpBufferPoolWkPtrs = perGpuData->_tmpBufferPoolPtrMap[data_table_name];
 
     if (tableByteData.numVertexBytes > 0) {
       tmpBufferPoolWkPtrs.vboWkPtr = perGpuData->vboBufferPoolPtr->getInactiveRsrc(tableByteData.numVertexBytes);
@@ -986,13 +991,6 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
       auto tmpPerIndexShPtr = tmpBufferPoolWkPtrs.indiboWkPtr.lock();
       CHECK(tmpPerIndexShPtr);
       rtn.indirectIndexStruct = tmpPerIndexShPtr->getCudaHandlePreQuery();
-    }
-
-    auto itr = perGpuData->_tmpBufferPoolPtrMap.find(data_table_name);
-    if (itr == perGpuData->_tmpBufferPoolPtrMap.end()) {
-      perGpuData->_tmpBufferPoolPtrMap.insert(std::make_pair(data_table_name, tmpBufferPoolWkPtrs));
-    } else {
-      perGpuData->_tmpBufferPoolPtrMap[data_table_name] = tmpBufferPoolWkPtrs;
     }
   });
 

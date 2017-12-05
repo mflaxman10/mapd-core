@@ -45,7 +45,7 @@ struct QueryDataLayout {
   ~QueryDataLayout() {}
 
   Rendering::GL::Resources::GLBufferLayoutShPtr convertToBufferLayout(const std::set<std::string>& supportedExtensions);
-  Rendering::GL::Resources::GLShaderBlockLayoutShPtr convertToUniformBufferLayout(
+  Rendering::GL::Resources::GLShaderBlockLayoutShPtr convertToShaderBlockBufferLayout(
       const std::set<std::string>& supportedExtensions);
 
   bool hasBeenConverted() const { return _convertedLayout != nullptr; }

@@ -483,7 +483,7 @@ class ScaleRef : public BaseScaleRef {
     QueryDataLayoutShPtr queryDataLayoutPtr = sqlDataTable->getVboQueryDataLayout();
     // TODO(croot): check whether the colName exists in the layout
     if (!queryDataLayoutPtr || !queryDataLayoutPtr->hasAttribute(colName)) {
-      queryDataLayoutPtr = sqlDataTable->getUboQueryDataLayout();
+      queryDataLayoutPtr = sqlDataTable->getSsboQueryDataLayout();
       if (!queryDataLayoutPtr) {
         // We can run into a scenario where there still exists a referenced data ptr, but that
         // data ptr has nothing in it. We handle that case by just returning here, but this

@@ -254,34 +254,34 @@ QueryVertexBufferShPtr BaseRenderProperty::getVboPtr() const {
   return nullptr;
 }
 
-bool BaseRenderProperty::hasUboPtr() const {
+bool BaseRenderProperty::hasSsboPtr() const {
   for (auto& itr : _perGpuData) {
-    if (!itr.second.ubo.expired()) {
+    if (!itr.second.ssbo.expired()) {
       return true;
     }
   }
   return false;
 }
 
-bool BaseRenderProperty::hasUboPtr(const GpuId& gpuId) const {
+bool BaseRenderProperty::hasSsboPtr(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
 
-  return (itr != _perGpuData.end() && !itr->second.ubo.expired());
+  return (itr != _perGpuData.end() && !itr->second.ssbo.expired());
 }
 
-QueryUniformBufferShPtr BaseRenderProperty::getUboPtr(const GpuId& gpuId) const {
+QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   if (itr != _perGpuData.end()) {
-    return itr->second.ubo.lock();
+    return itr->second.ssbo.lock();
   }
 
   return nullptr;
 }
 
-QueryUniformBufferShPtr BaseRenderProperty::getUboPtr() const {
+QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr() const {
   auto itr = _perGpuData.begin();
   if (itr != _perGpuData.end()) {
-    return itr->second.ubo.lock();
+    return itr->second.ssbo.lock();
   }
 
   return nullptr;
@@ -379,9 +379,9 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
               gpuData.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(bufferPtr);
               CHECK(!gpuData.vbo.expired());
               break;
-            case ::Rendering::GL::Resources::GLResourceType::UNIFORM_BUFFER:
-              gpuData.ubo = std::dynamic_pointer_cast<QueryUniformBuffer>(bufferPtr);
-              CHECK(!gpuData.ubo.expired());
+            case ::Rendering::GL::Resources::GLResourceType::SHADER_STORAGE_BUFFER:
+              gpuData.ssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(bufferPtr);
+              CHECK(!gpuData.ssbo.expired());
               break;
             default:
               CHECK(false) << "Unsupported resource type " << bufferPtr->getGLResourceType()
@@ -484,15 +484,15 @@ bool BaseRenderProperty::_initBuffers(const std::map<GpuId, QueryBufferWkPtr>& b
         myItr->second.vbo = qvbo;
       }
     } break;
-    case ::Rendering::GL::Resources::GLResourceType::UNIFORM_BUFFER: {
-      QueryUniformBufferShPtr qubo;
+    case ::Rendering::GL::Resources::GLResourceType::SHADER_STORAGE_BUFFER: {
+      QueryShaderStorageBufferShPtr qssbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
         CHECK(myItr != _perGpuData.end() && !itr.second.expired());
         auto rsrc = itr.second.lock();
         CHECK(rsrcType == rsrc->getGLResourceType());
-        qubo = std::dynamic_pointer_cast<QueryUniformBuffer>(rsrc);
-        myItr->second.ubo = qubo;
+        qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(rsrc);
+        myItr->second.ssbo = qssbo;
       }
     } break;
 

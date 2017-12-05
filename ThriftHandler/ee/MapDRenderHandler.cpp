@@ -161,7 +161,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
   rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
   rndrExecuteData.execute_time_ms = execute_time_ms;
   rndrExecuteData.vbo_data_layout = render_info->getQueryVboLayout();
-  rndrExecuteData.ubo_data_layout = render_info->getQueryUboLayout();
+  rndrExecuteData.ssbo_data_layout = render_info->getQuerySsboLayout();
   rndrExecuteData.row_set_mem_owner = render_info->row_set_mem_owner;
 
   return rndrExecuteData;
@@ -245,7 +245,7 @@ QueryRenderer::RenderQueryExecuteData execute_distributed_render_query(
   rndrExecuteData.result_rows = results;
   rndrExecuteData.target_meta_info = std::move(exe_result.getTargetsMeta());
   rndrExecuteData.vbo_data_layout = render_info->getQueryVboLayout();
-  rndrExecuteData.ubo_data_layout = render_info->getQueryUboLayout();
+  rndrExecuteData.ssbo_data_layout = render_info->getQuerySsboLayout();
   rndrExecuteData.row_set_mem_owner = render_info->row_set_mem_owner;
   rndrExecuteData.execute_time_ms = execute_time_ms;
 

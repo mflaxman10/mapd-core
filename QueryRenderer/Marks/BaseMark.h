@@ -158,7 +158,7 @@ class BaseMark {
   bool _propsDirty;
 
   PropMap _vboProps;
-  PropMap _uboProps;
+  PropMap _ssboProps;
   PropMap _uniformProps;
   PropMap _decimalProps;
 

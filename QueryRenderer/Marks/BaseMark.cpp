@@ -165,7 +165,7 @@ BaseMark::BaseMark(GeomType geomType,
       _shaderDirty(true),
       _propsDirty(true),
       _vboProps(),
-      _uboProps(),
+      _ssboProps(),
       _uniformProps(),
       _decimalProps() {
   _initFromJSONObj(obj, objPath, mustUseDataRef);
@@ -262,18 +262,18 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
 
 void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool force) {
   // Now update which props are vbo-defined, and which will be uniforms
-  size_t sum = _vboProps.size() + _uboProps.size() + _uniformProps.size();
+  size_t sum = _vboProps.size() + _ssboProps.size() + _uniformProps.size();
   CHECK(sum == 0 || usedProps.size() == sum || usedProps.size() == sum - 1);  // include the possible use of key
 
   bool keyAdded = false;
 
-  QueryDataLayoutShPtr vbolayout, ubolayout;
+  QueryDataLayoutShPtr vbolayout, ssbolayout;
   QueryDataLayoutShPtr* layoutToUse;
   if (_dataPtr) {
     auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
     if (dataPtr) {
       vbolayout = dataPtr->getVboQueryDataLayout();
-      ubolayout = dataPtr->getUboQueryDataLayout();
+      ssbolayout = dataPtr->getSsboQueryDataLayout();
     }
   }
 
@@ -281,7 +281,7 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
 
   if (force) {
     _vboProps.clear();
-    _uboProps.clear();
+    _ssboProps.clear();
     _uniformProps.clear();
     _decimalProps.clear();
 
@@ -307,18 +307,18 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
           }
         }
         layoutToUse = &vbolayout;
-      } else if (prop->hasUboPtr()) {
+      } else if (prop->hasSsboPtr()) {
         CHECK(!_isEmpty);
-        _uboProps.insert(prop);
-        layoutToUse = &ubolayout;
+        _ssboProps.insert(prop);
+        layoutToUse = &ssbolayout;
       } else {
         if (prop->isUndefined()) {
           // Polys can have vbos even when they're technically "empty" since that data can be cached.
           // TODO(croot): are there other mark types that need this
           // specification? Should we handle this logic in derived classes?
-          CHECK(_isEmpty || (_uboProps.size() == 0 && (_vboProps.size() == 0 || _type == GeomType::POLYS)))
+          CHECK(_isEmpty || (_ssboProps.size() == 0 && (_vboProps.size() == 0 || _type == GeomType::POLYS)))
               << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
-              << "\", vbo prop size: " << _vboProps.size() << ", ubo prop size: " << _uboProps.size();
+              << "\", vbo prop size: " << _vboProps.size() << ", ssbo prop size: " << _ssboProps.size();
           _isEmpty = true;
         }
 
@@ -333,7 +333,7 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
 
     setShaderDirty();
   } else {
-    int vboCnt = 0, uboCnt = 0;
+    int vboCnt = 0, ssboCnt = 0;
     for (const auto& prop : usedProps) {
       layoutToUse = nullptr;
       if (prop->hasVboPtr()) {
@@ -346,7 +346,7 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
 
         if (_vboProps.insert(prop).second) {
           setShaderDirty();
-          if (!_uboProps.erase(prop)) {
+          if (!_ssboProps.erase(prop)) {
             _uniformProps.erase(prop);
           }
         }
@@ -363,31 +363,31 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
           }
         }
         layoutToUse = &vbolayout;
-      } else if (prop->hasUboPtr()) {
+      } else if (prop->hasSsboPtr()) {
         CHECK(!_isEmpty) << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
-        ++uboCnt;
-        if (_uboProps.insert(prop).second) {
+        ++ssboCnt;
+        if (_ssboProps.insert(prop).second) {
           setShaderDirty();
           if (!_vboProps.erase(prop)) {
             _uniformProps.erase(prop);
           }
         }
-        layoutToUse = &ubolayout;
+        layoutToUse = &ssbolayout;
       } else {
         if (prop->isUndefined()) {
           // Polys can have vbos even when they're technically "empty" since that data can be cached.
           // TODO(croot): are there other mark types that need this
           // specification? Should we handle this logic in derived classes?
-          CHECK(_isEmpty || (!uboCnt && (!vboCnt || _type == GeomType::POLYS)))
+          CHECK(_isEmpty || (!ssboCnt && (!vboCnt || _type == GeomType::POLYS)))
               << std::string(*this) << "(isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
-              << "\", vbo prop size: " << vboCnt << ", ubo prop size: " << uboCnt;
+              << "\", vbo prop size: " << vboCnt << ", ssbo prop size: " << ssboCnt;
           _isEmpty = true;
         }
 
         if (_uniformProps.insert(prop).second) {
           setShaderDirty();
           if (!_vboProps.erase(prop)) {
-            _uboProps.erase(prop);
+            _ssboProps.erase(prop);
           }
         }
       }

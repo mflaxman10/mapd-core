@@ -25,7 +25,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     return _itemByteSize;
   }
 
-  size_t getNumBytesPerItem() const final { return getNumAlignmentBytes(); }
+  size_t getNumBytesPerItem() const final { return _itemByteSize; } // instead of SSBO alignment
 
   void beginAddingAttrs();
   void endAddingAttrs();
@@ -64,7 +64,13 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
         }
         break;
       case ShaderBlockLayoutType::STD430:
-        THROW_RUNTIME_EX("Layout type std430 has yet to be implemented.")
+        // allow std430 for now
+        // @TODO simon.eves verify packing! see above!
+        if (numComponents == 3) {
+          offset = dataSz * 4;
+        } else {
+          offset = dataSz * numComponents;
+        }
         break;
       default:
         break;
@@ -79,7 +85,8 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                                    const std::string& instanceName = "",
                                    StorageQualifier storageQualifier = StorageQualifier::IN);
 
-  static size_t getNumAlignmentBytes();
+  static size_t getUniformBufferAlignmentBytes();
+  static size_t getShaderStorageBufferAlignmentBytes();
 
  private:
   GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
@@ -93,6 +100,8 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   // keeping them static is fine.
   static int uniformBufferOffsetAlignment;
   static int maxUniformBlockSize;
+  static int shaderStorageBufferOffsetAlignment;
+  static int maxShaderStorageBlockSize;
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {
@@ -131,14 +140,14 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                     const size_t numInstancesPerAttr = 0) const final;
 
   static void _initNumAlignmentBytes();
-  static void _initMaxUniformBlockSize();
+  static void _initMaxBlockSize();
 
   GLShaderWkPtr _shaderPtr;
   ShaderBlockLayoutType _layoutType;
   bool _addingAttrs;
 
   friend class ::Rendering::GL::Resources::GLShader;
-  friend struct ::Rendering::GL::Resources::detail::UniformBlockAttrInfo;
+  friend struct ::Rendering::GL::Resources::detail::ShaderBlockAttrInfo;
 };
 
 }  // namespace Resources

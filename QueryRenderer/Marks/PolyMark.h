@@ -55,8 +55,8 @@ class PolyMark : public BaseMark {
 
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
                        std::vector<BaseRenderProperty*>& props,
-                       const std::string& uniformBlockName,
-                       const std::string& uniformBlockInstanceName);
+                       const std::string& ssboName,
+                       const std::string& ssboInstanceName);
 
   void _updateShader() final;
 

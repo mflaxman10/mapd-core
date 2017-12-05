@@ -261,7 +261,7 @@ struct RenderQueryExecuteData {
   int64_t execute_time_ms;
   bool in_situ_data;  // true if query results are written directly to gl buffers.
   std::shared_ptr<QueryDataLayout> vbo_data_layout;
-  std::shared_ptr<QueryDataLayout> ubo_data_layout;
+  std::shared_ptr<QueryDataLayout> ssbo_data_layout;
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
   RenderQueryExecuteData() : execute_time_ms(0), in_situ_data(false) {}
@@ -272,7 +272,7 @@ struct RenderQueryExecuteData {
                          int64_t execute_time_ms,
                          bool in_situ_data,
                          std::shared_ptr<QueryDataLayout> vbo_data_layout,
-                         std::shared_ptr<QueryDataLayout> ubo_data_layout,
+                         std::shared_ptr<QueryDataLayout> ssbo_data_layout,
                          std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
       : result_rows(result_rows),
         target_meta_info(target_meta_info),
@@ -280,7 +280,7 @@ struct RenderQueryExecuteData {
         execute_time_ms(execute_time_ms),
         in_situ_data(in_situ_data),
         vbo_data_layout(vbo_data_layout),
-        ubo_data_layout(ubo_data_layout),
+        ssbo_data_layout(ssbo_data_layout),
         row_set_mem_owner(row_set_mem_owner) {}
 };
 

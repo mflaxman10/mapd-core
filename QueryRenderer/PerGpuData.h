@@ -20,7 +20,7 @@ namespace QueryRenderer {
 struct TmpBufferPoolWkPtrs {
   std::weak_ptr<QueryResultVertexBuffer> vboWkPtr;
   std::weak_ptr<QueryResultIndexBuffer> iboWkPtr;
-  std::weak_ptr<QueryResultUniformBuffer> uboWkPtr;
+  std::weak_ptr<QueryResultShaderStorageBuffer> ssboWkPtr;
   std::weak_ptr<QueryResultIndirectVbo> indvboWkPtr;
   std::weak_ptr<QueryResultIndirectIbo> indiboWkPtr;
   LineRowDataShPtr lineRowDataPtr;
@@ -45,7 +45,7 @@ struct RootPerGpuData {
 
   std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboBufferPoolPtr;
   std::shared_ptr<QueryBufferPool<QueryResultIndexBuffer>> iboBufferPoolPtr;
-  std::shared_ptr<QueryBufferPool<QueryResultUniformBuffer>> uboBufferPoolPtr;
+  std::shared_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboBufferPoolPtr;
   std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboBufferPoolPtr;
   std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboBufferPoolPtr;
 

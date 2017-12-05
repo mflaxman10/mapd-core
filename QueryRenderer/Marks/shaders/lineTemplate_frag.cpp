@@ -3,13 +3,14 @@
 namespace QueryRenderer {
 const std::string LineTemplate_Frag::source = R"glsl(
 #version 450 core
+#extension GL_ARB_shader_draw_parameters : require
 
 layout(location = 0) out vec4 finalColor;
 layout(location = 1) out uint finalIdA;
 layout(location = 2) out uint finalIdB;
 layout(location = 3) out int finalTableId;
 
-#define useUniformBuffer <useUniformBuffer>
+#define useSSBO <useSSBO>
 
 uniform int uTableId;
 uniform int uDataId;

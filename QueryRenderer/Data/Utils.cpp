@@ -148,7 +148,7 @@ QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& inData
   if (dataPtr) {
     rtnLayout = dataPtr->getVboQueryDataLayout();
     if (!rtnLayout || !rtnLayout->hasAttribute(attrName)) {
-      rtnLayout = dataPtr->getUboQueryDataLayout();
+      rtnLayout = dataPtr->getSsboQueryDataLayout();
       if (rtnLayout && !rtnLayout->hasAttribute(attrName)) {
         rtnLayout = nullptr;
       }

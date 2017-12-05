@@ -85,7 +85,13 @@ size_t GLBlockBuffer::getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutP
 }
 
 size_t GLBlockBuffer::getNumAlignmentBytes() const {
-  return GLShaderBlockLayout::getNumAlignmentBytes();
+  GLBufferType type = getType();
+  if (type == GLBufferType::SHADER_STORAGE_BUFFER)
+    return GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
+  else if (type == GLBufferType::UNIFORM_BUFFER)
+    return GLShaderBlockLayout::getUniformBufferAlignmentBytes();
+  CHECK(false) << "Unsupported GLBufferType!";
+  return size_t(0);
 }
 
 void GLBlockBuffer::bufferData(void* data, const size_t numBytes, const GLShaderBlockLayoutShPtr& layoutPtr) {
@@ -99,11 +105,11 @@ void GLBlockBuffer::bufferData(void* data, const size_t numBytes, const GLShader
                           " bytes of data for uniform buffer. It does not align with the " +
                           std::to_string(numBytesPerItem) + " bytes required by the shader block layout.");
 
-    if (data && numBytesPerItem % layoutPtr->getNumAlignmentBytes() != 0) {
+    if (data && numBytesPerItem % layoutPtr->getNumBytesPerItem() != 0) {
       auto numItems = numBytes / layoutPtr->getNumBytesInBlock();
 
       auto numBytesToUse =
-          calcNumBytesPerItem(layoutPtr->getNumBytesInBlock(), layoutPtr->getNumAlignmentBytes(), numItems);
+          calcNumBytesPerItem(layoutPtr->getNumBytesInBlock(), layoutPtr->getNumBytesPerItem(), numItems);
 
       fullNumBytesToUse = numBytesToUse * numItems;
       newData.reset(new unsigned char[fullNumBytesToUse]);

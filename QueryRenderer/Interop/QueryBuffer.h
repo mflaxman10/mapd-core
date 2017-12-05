@@ -10,6 +10,7 @@
 #include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLUniformBuffer.h>
+#include <Rendering/Renderer/GL/Resources/GLShaderStorageBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndirectDrawBuffer.h>
 
 #ifdef HAVE_CUDA
@@ -63,7 +64,7 @@ struct PolyTableDataInfo {
 
 struct PolyTableLayoutInfo {
   QueryDataLayoutShPtr vboLayout;
-  QueryDataLayoutShPtr uboLayout;
+  QueryDataLayoutShPtr ssboLayout;
 };
 
 struct PolyCudaHandles {
@@ -387,19 +388,19 @@ class QueryResultIndexBuffer : public QueryIndexBuffer {
   ~QueryResultIndexBuffer();
 };
 
-class QueryUniformBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLUniformBuffer,
-                                                    ::Rendering::GL::Resources::GLShaderBlockLayout> {
+class QueryShaderStorageBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                                                          ::Rendering::GL::Resources::GLShaderBlockLayout> {
  public:
-  explicit QueryUniformBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryShaderStorageBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  explicit QueryUniformBuffer(
+  explicit QueryShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       Rendering::GL::Resources::BufferAccessType accessType =
           Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
       Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  explicit QueryUniformBuffer(
+  explicit QueryShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
       ::Rendering::GL::Resources::BufferAccessType accessType =
@@ -407,10 +408,10 @@ class QueryUniformBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::
       ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryUniformBuffer();
+  ~QueryShaderStorageBuffer();
 
-  ::Rendering::GL::Resources::GLUniformBufferShPtr getGLUniformBufferPtr() const {
-    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLUniformBuffer>(_bufRsrc);
+  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
+    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLShaderStorageBuffer>(_bufRsrc);
   }
 
  private:
@@ -420,15 +421,15 @@ class QueryUniformBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::
                    size_t numBytes = 0);
 };
 
-class QueryResultUniformBuffer : public QueryUniformBuffer {
+class QueryResultShaderStorageBuffer : public QueryShaderStorageBuffer {
  public:
-  explicit QueryResultUniformBuffer(
+  explicit QueryResultShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
       Rendering::GL::Resources::BufferAccessType accessType = Rendering::GL::Resources::BufferAccessType::COPY,
       Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultUniformBuffer();
+  ~QueryResultShaderStorageBuffer();
 };
 
 class QueryIndirectVbo : public QueryBuffer {

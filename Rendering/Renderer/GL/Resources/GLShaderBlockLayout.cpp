@@ -9,6 +9,9 @@ namespace Resources {
 int GLShaderBlockLayout::uniformBufferOffsetAlignment = -1;
 int GLShaderBlockLayout::maxUniformBlockSize = -1;
 
+int GLShaderBlockLayout::shaderStorageBufferOffsetAlignment = -1;
+int GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
+
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
@@ -29,7 +32,7 @@ GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedE
       _layoutType(layoutType),
       _addingAttrs(false) {
   _initNumAlignmentBytes();
-  _initMaxUniformBlockSize();
+  _initMaxBlockSize();
 
   RUNTIME_EX_ASSERT(shaderPtr != nullptr && blockByteSize > 0,
                     "Cannot create a GLShaderBlockLayout without a shader or without a block size.");
@@ -110,37 +113,57 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
 
   std::string rtn;
 
-  // TODO(croot) what about other layout/binding/location rules?
-  switch (_layoutType) {
-    case ShaderBlockLayoutType::PACKED:
-      rtn += "layout(packed) ";
-      break;
-    case ShaderBlockLayoutType::SHARED:
-      rtn += "layout(shared) ";
-      break;
-    case ShaderBlockLayoutType::STD140:
-      rtn += "layout(std140) ";
-      break;
-    case ShaderBlockLayoutType::STD430:
-      rtn += "layout(std430) ";
-      break;
+  if (storageQualifier == StorageQualifier::UNIFORM)
+  {
+      // TODO(croot) what about other layout/binding/location rules?
+      switch (_layoutType) {
+        case ShaderBlockLayoutType::PACKED:
+          rtn += "layout(packed) ";
+          break;
+        case ShaderBlockLayoutType::SHARED:
+          rtn += "layout(shared) ";
+          break;
+        case ShaderBlockLayoutType::STD140:
+          rtn += "layout(std140) ";
+          break;
+        case ShaderBlockLayoutType::STD430:
+          rtn += "layout(std430) ";
+          break;
+      }
+
+      rtn += "uniform " + blockName + " {\n";
+      for (auto& attrInfoPtr : _attrMap) {
+        rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+      }
+      rtn += "}";
+
+      if (instanceName.length()) {
+        rtn += " " + instanceName + ";\n";
+      } else {
+        rtn += ";\n";
+      }
   }
+  else if (storageQualifier == StorageQualifier::BUFFER)
+  {
+    // only std430 supported for these
+    CHECK(_layoutType == ShaderBlockLayoutType::STD430) << "SSBOs only support std430 layout";
 
-  std::string qualifier = to_string(storageQualifier);
-  std::transform(qualifier.begin(), qualifier.end(), qualifier.begin(), ::tolower);
-  rtn += qualifier + " ";
+    // also must have valid instance name
+    CHECK_GT(instanceName.length(), 0) << "SSBOs must have a valid instance name";
 
-  rtn += blockName + " {\n";
+    rtn = "struct " + blockName + "Type {\n";
+    for (auto& attrInfoPtr : _attrMap) {
+      rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+    }
+    rtn += "};\n";
 
-  for (auto& attrInfoPtr : _attrMap) {
-    rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+    rtn += "layout(std430) buffer " + blockName + " {\n";
+    rtn += "  " + blockName + "Type " + instanceName + "[];\n";
+    rtn += "};";
   }
-
-  rtn += "}";
-  if (instanceName.length()) {
-    rtn += " " + instanceName + ";\n";
-  } else {
-    rtn += ";\n";
+  else
+  {
+      CHECK(false) << "Unknown Storage Qualifier (" << to_string(storageQualifier) << ")";
   }
 
   return rtn;
@@ -160,23 +183,35 @@ void GLShaderBlockLayout::bindToShader(GLShader* activeShader,
 void GLShaderBlockLayout::_initNumAlignmentBytes() {
   if (uniformBufferOffsetAlignment < 0) {
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniformBufferOffsetAlignment));
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &shaderStorageBufferOffsetAlignment));
     CHECK(uniformBufferOffsetAlignment > 0);
+    CHECK(shaderStorageBufferOffsetAlignment > 0);
   }
 }
 
-void GLShaderBlockLayout::_initMaxUniformBlockSize() {
+void GLShaderBlockLayout::_initMaxBlockSize() {
   if (maxUniformBlockSize < 0) {
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &maxUniformBlockSize));
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxShaderStorageBlockSize));
   }
 }
 
-size_t GLShaderBlockLayout::getNumAlignmentBytes() {
+size_t GLShaderBlockLayout::getUniformBufferAlignmentBytes() {
   // TODO(croot): if this is called outside of this class, should I throw
   // a runtime error if the alignment bytes is un-initialized instead? This
   // would force that a GLShaderBlockLayout be defined first, which means
   // a context would be defined.
   _initNumAlignmentBytes();
   return uniformBufferOffsetAlignment;
+}
+
+size_t GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes() {
+  // TODO(croot): if this is called outside of this class, should I throw
+  // a runtime error if the alignment bytes is un-initialized instead? This
+  // would force that a GLShaderBlockLayout be defined first, which means
+  // a context would be defined.
+  _initNumAlignmentBytes();
+  return shaderStorageBufferOffsetAlignment;
 }
 
 }  // namespace Resources

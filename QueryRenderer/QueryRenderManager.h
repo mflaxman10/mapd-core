@@ -79,6 +79,7 @@ class QueryRenderManager {
   void setCudaHandleUsedBytes(size_t gpuIdx, size_t numUsedBytes, const QueryDataLayoutShPtr& vertLayoutPtr);
 
   int getUniformBufferAlignmentBytes(const size_t gpuIdx) const;
+  int getShaderStorageBufferAlignmentBytes(const size_t gpuIdx) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const size_t gpuIdx) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr, const size_t gpuIdx) const;
@@ -112,7 +113,7 @@ class QueryRenderManager {
   void setPolyQueryReadyForRender(const std::string& polyTableName,
                                   const std::string& queryStr,
                                   size_t gpuIdx,
-                                  const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                  const QueryDataLayoutShPtr& ssboLayoutPtr,
                                   const PolyRowDataShPtr& rowDataPtr = nullptr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
 
@@ -122,7 +123,7 @@ class QueryRenderManager {
 
   void setLineQueryReadyForRender(const std::string& lineTableName,
                                   size_t gpuIdx,
-                                  const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                  const QueryDataLayoutShPtr& ssboLayoutPtr,
                                   const LineRowDataShPtr& rowDataPtr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr);
 

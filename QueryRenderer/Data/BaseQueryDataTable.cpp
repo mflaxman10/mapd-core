@@ -51,8 +51,8 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(const QueryRendererContextS
   return nullptr;
 }
 
-::Rendering::GL::Resources::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getUboGLBufferLayout() const {
-  auto qlayout = getVboQueryDataLayout();
+::Rendering::GL::Resources::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout() const {
+  auto qlayout = getSsboQueryDataLayout();
   if (qlayout) {
     return qlayout->getBufferLayout();
   }
@@ -139,7 +139,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
         }
 
         _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
-        _uboQueryDataLayoutPtr = render_execute_info.ubo_data_layout;
+        _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
         _resultRows = render_execute_info.result_rows;
         _rowSetMemOwner = render_execute_info.row_set_mem_owner;
 

@@ -78,7 +78,9 @@ struct UniformImageLoadStoreAttr : UniformAttrInfo {
   gl::GLint startImgUnit;
 };
 
-struct UniformBlockAttrInfo {
+// common base class for both UBOs and SSBOs
+struct ShaderBlockAttrInfo {
+  gl::GLenum bufferTarget;
   std::string blockName;
   gl::GLint blockIndex;
   gl::GLint bufferSize;
@@ -86,13 +88,14 @@ struct UniformBlockAttrInfo {
   std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>> activeAttrs;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
-  UniformBlockAttrInfo(const std::set<std::string>& supportedExtensions,
-                       const GLShaderShPtr& shaderPtr,
-                       const std::string& blockName,
-                       const gl::GLint blockIndex,
-                       const gl::GLint bufferSize,
-                       const gl::GLint bufferBindingIndex,
-                       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED);
+  ShaderBlockAttrInfo(const gl::GLenum bufferTarget,
+                      const std::set<std::string>& supportedExtensions,
+                      const GLShaderShPtr& shaderPtr,
+                      const std::string& blockName,
+                      const gl::GLint blockIndex,
+                      const gl::GLint bufferSize,
+                      const gl::GLint bufferBindingIndex,
+                      const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED);
 
   void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
   void bindBuffer(const gl::GLuint bufferId);
@@ -101,20 +104,44 @@ struct UniformBlockAttrInfo {
   void addActiveAttr(const std::string& attrName, const gl::GLenum type, const gl::GLint size, const gl::GLuint idx);
 };
 
-struct ShaderStorageBlockAttrInfo {
-  std::string blockName;
-  gl::GLint blockIndex;
-  gl::GLint bufferSize;
-  gl::GLint bufferBindingIndex;
+// subclass for UBOs
+struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
+  UniformBlockAttrInfo(const std::set<std::string>& supportedExtensions,
+                       const GLShaderShPtr& shaderPtr,
+                       const std::string& blockName,
+                       const gl::GLint blockIndex,
+                       const gl::GLint bufferSize,
+                       const gl::GLint bufferBindingIndex,
+                       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED)
+      : ShaderBlockAttrInfo(gl::GL_UNIFORM_BUFFER,
+                            supportedExtensions,
+                            shaderPtr,
+                            blockName,
+                            blockIndex,
+                            bufferSize,
+                            bufferBindingIndex,
+                            layoutType) {}
 
-  ShaderStorageBlockAttrInfo(const std::string& blockName,
+};
+
+// subclass for SSBOs
+struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
+  ShaderStorageBlockAttrInfo(const std::set<std::string>& supportedExtensions,
+                             const GLShaderShPtr& shaderPtr,
+                             const std::string& blockName,
                              const gl::GLint blockIndex,
                              const gl::GLint bufferSize,
-                             const gl::GLint bufferBindingIndex);
+                             const gl::GLint bufferBindingIndex,
+                             const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD430)
+      : ShaderBlockAttrInfo(gl::GL_SHADER_STORAGE_BUFFER,
+                            supportedExtensions,
+                            shaderPtr,
+                            blockName,
+                            blockIndex,
+                            bufferSize,
+                            bufferBindingIndex,
+                            layoutType) {}
 
-  void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
-  void bindBuffer(const gl::GLuint bufferId);
-  void bindBuffer(const gl::GLuint bufferId, const size_t offsetBytes, const size_t sizeBytes);
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {
@@ -267,10 +294,10 @@ class GLShader : public GLResource {
   detail::UniformImageLoadStoreAttr* _validateImageLoadStoreAttr(const std::string& attrName);
   detail::UniformBlockAttrInfo* _validateUniformBlockAttr(const std::string& blockName,
                                                           const GLUniformBufferShPtr& ubo,
-                                                          const size_t idx);
+                                                          const int idx);
   detail::ShaderStorageBlockAttrInfo* _validateShaderStorageBlockAttr(const std::string& blockName,
                                                                       const GLShaderStorageBufferShPtr& ssbo,
-                                                                      const size_t idx);
+                                                                      const int idx);
   detail::UniformSubroutineAttrInfo* _validateSubroutineAttr(const std::string& attrName);
   std::unordered_map<gl::GLenum, std::vector<gl::GLuint>> _activeSubroutines;
 

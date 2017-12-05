@@ -5,6 +5,7 @@ const std::string LineTemplate_Geom::source = R"glsl(
 // GEOMETRY SHADER
 
 #version 450 core
+#extension GL_ARB_shader_draw_parameters : require
 
 layout(lines_adjacency) in;
 layout(triangle_strip, max_vertices = 10) out;
@@ -38,8 +39,8 @@ in int gLineJoin[];
 in float gMiterLimit[];
 // end input data
 
-#define useUniformBuffer <useUniformBuffer>
-#if useUniformBuffer == 1
+#define useSSBO <useSSBO>
+#if useSSBO == 1
 <lineData>
 #endif
 

@@ -102,9 +102,9 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
   virtual ~BaseQueryDataTableSQLJSON() {}
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const { return _vboQueryDataLayoutPtr; }
-  virtual QueryDataLayoutShPtr getUboQueryDataLayout() const { return _uboQueryDataLayoutPtr; }
+  virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const { return _ssboQueryDataLayoutPtr; }
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getVboGLBufferLayout() const;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getUboGLBufferLayout() const;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getSsboGLBufferLayout() const;
   const ResultSet* getResultRows() const { return _resultRows.get(); }
   const std::shared_ptr<RowSetMemoryOwner> getRowSetMemoryOwner() const { return _rowSetMemOwner; }
 
@@ -120,7 +120,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
                                   const bool force = false);
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
-  QueryDataLayoutShPtr _uboQueryDataLayoutPtr;
+  QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;
 
  private:
   RenderQuerySpecialtyType _renderQueryType;

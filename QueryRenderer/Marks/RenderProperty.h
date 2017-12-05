@@ -78,8 +78,8 @@ class BaseRenderProperty {
   bool hasVboPtr() const;
   bool hasVboPtr(const GpuId& gpuId) const;
 
-  bool hasUboPtr() const;
-  bool hasUboPtr(const GpuId& gpuId) const;
+  bool hasSsboPtr() const;
+  bool hasSsboPtr(const GpuId& gpuId) const;
 
   bool isDecimal() const { return _decimalExpScale != 0; }
   bool isUndefined() const { return !_inType && !_outType; }
@@ -89,8 +89,8 @@ class BaseRenderProperty {
   QueryVertexBufferShPtr getVboPtr(const GpuId& gpuId) const;
   QueryVertexBufferShPtr getVboPtr() const;
 
-  QueryUniformBufferShPtr getUboPtr(const GpuId& gpuId) const;
-  QueryUniformBufferShPtr getUboPtr() const;
+  QueryShaderStorageBufferShPtr getSsboPtr(const GpuId& gpuId) const;
+  QueryShaderStorageBufferShPtr getSsboPtr() const;
 
   bool usesScaleConfig() const { return (_scaleConfigPtr != nullptr || _scalePtr != nullptr); }
 
@@ -130,21 +130,21 @@ class BaseRenderProperty {
 
   struct PerGpuData : BasePerGpuData {
     QueryVertexBufferWkPtr vbo;
-    QueryUniformBufferWkPtr ubo;
+    QueryShaderStorageBufferWkPtr ssbo;
 
     PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryUniformBufferShPtr& ubo = nullptr)
-        : BasePerGpuData(rootData), vbo(vbo), ubo(ubo) {}
+                        const QueryShaderStorageBufferShPtr& ssbo = nullptr)
+        : BasePerGpuData(rootData), vbo(vbo), ssbo(ssbo) {}
 
     explicit PerGpuData(const BasePerGpuData& perGpuData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryUniformBufferShPtr& ubo = nullptr)
-        : BasePerGpuData(perGpuData), vbo(vbo), ubo(ubo) {}
-    PerGpuData(const PerGpuData& data) : BasePerGpuData(data), vbo(data.vbo), ubo(data.ubo) {}
+                        const QueryShaderStorageBufferShPtr& ssbo = nullptr)
+        : BasePerGpuData(perGpuData), vbo(vbo), ssbo(ssbo) {}
+    PerGpuData(const PerGpuData& data) : BasePerGpuData(data), vbo(data.vbo), ssbo(data.ssbo) {}
     PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)), ubo(std::move(data.ubo)) {}
+        : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)), ssbo(std::move(data.ssbo)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
@@ -456,7 +456,7 @@ class RenderProperty : public BaseRenderProperty {
 
       for (auto& itr : _perGpuData) {
         itr.second.vbo.reset();
-        itr.second.ubo.reset();
+        itr.second.ssbo.reset();
       }
 
       if (_vboInitType == VboInitType::FROM_DATAREF) {
@@ -517,7 +517,7 @@ class RenderProperty : public BaseRenderProperty {
 
     QueryBufferShPtr bufToUse =
         (!itr->second.vbo.expired() ? std::dynamic_pointer_cast<QueryBuffer>(itr->second.vbo.lock())
-                                    : std::dynamic_pointer_cast<QueryBuffer>(itr->second.ubo.lock()));
+                                    : std::dynamic_pointer_cast<QueryBuffer>(itr->second.ssbo.lock()));
     RUNTIME_EX_ASSERT(bufToUse != nullptr,
                       std::string(*this) +
                           ": Vertex/uniform buffer is uninitialized. Cannot initialize type for mark property \"" +

@@ -5,7 +5,9 @@ const std::string LineTemplate_Vert::source = R"glsl(
 // VERTEX SHADER
 
 #version 450 core
-#define useUniformBuffer <useUniformBuffer>
+#extension GL_ARB_shader_draw_parameters : require
+
+#define useSSBO <useSSBO>
 
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
@@ -23,7 +25,7 @@ const std::string LineTemplate_Vert::source = R"glsl(
 #define useUid <useUid>
 #if useUid == 1
 uniform inTid id;
-#elif usePerVertId == 1 || useUniformBuffer == 0
+#elif usePerVertId == 1 || useSSBO == 0
 in inTid id;
 #endif
 
@@ -48,7 +50,7 @@ uniform EXP_TYPE y_ExpScale;
 #define outTstrokeColorEnum <outTstrokeColorEnum>
 #if useUstrokeColor == 1
 uniform inTstrokeColor strokeColor;
-#elif usePerVertColor == 1 || useUniformBuffer == 0
+#elif usePerVertColor == 1 || useSSBO == 0
 in inTstrokeColor strokeColor;
 #endif
 uniform EXP_TYPE strokeColor_ExpScale;
@@ -61,7 +63,7 @@ uniform EXP_TYPE strokeColor_ExpScale;
 #define outTstrokeWidthEnum <outTstrokeWidthEnum>
 #if useUstrokeWidth == 1
     uniform inTstrokeWidth strokeWidth;
-#elif usePerVertWidth == 1 || useUniformBuffer == 0
+#elif usePerVertWidth == 1 || useSSBO == 0
     in inTstrokeWidth strokeWidth;
 #endif
 uniform EXP_TYPE strokeWidth_ExpScale;
@@ -69,7 +71,7 @@ uniform EXP_TYPE strokeWidth_ExpScale;
 #define useUlineJoin <useUlineJoin>
 #if useUlineJoin == 1
     uniform int lineJoin;
-#elif useUniformBuffer == 0
+#elif useSSBO == 0
     in int lineJoin;
 #endif
 
@@ -78,12 +80,12 @@ uniform EXP_TYPE strokeWidth_ExpScale;
 #define useUmiterLimit <useUmiterLimit>
 #if useUmiterLimit == 1
     uniform inTmiterLimit miterLimit;
-#elif useUniformBuffer == 0
+#elif useSSBO == 0
     in inTmiterLimit miterLimit;
 #endif
 uniform EXP_TYPE miterLimit_ExpScale;
 
-#if useUniformBuffer == 1
+#if useSSBO == 1
     <lineData>
 #endif
 
@@ -245,32 +247,32 @@ out float gMiterLimit;
 void main() {
     gl_Position = vec4(NDCtoScreen(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 0.5, 1.0);
 
-#if useUniformBuffer == 1 && usePerVertId == 0 && useUid == 0
-    gId = lineData.<id> + 1;
+#if useSSBO == 1 && usePerVertId == 0 && useUid == 0
+    gId = lineData[gl_DrawIDARB].<id> + 1;
 #else
     gId = id + 1;
 #endif
 
-#if useUniformBuffer == 1 && usePerVertColor == 0 && useUstrokeColor == 0
-    gColor = transformColorToRGB(getstrokeColor(lineData.<strokeColor>));
+#if useSSBO == 1 && usePerVertColor == 0 && useUstrokeColor == 0
+    gColor = transformColorToRGB(getstrokeColor(lineData[gl_DrawIDARB].<strokeColor>));
 #else
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
 #endif
 
-#if useUniformBuffer == 1 && usePerVertWidth == 0 && useUstrokeWidth == 0
-    gStrokeWidth = getstrokeWidth(lineData.<strokeWidth>);
+#if useSSBO == 1 && usePerVertWidth == 0 && useUstrokeWidth == 0
+    gStrokeWidth = getstrokeWidth(lineData[gl_DrawIDARB].<strokeWidth>);
 #else
     gStrokeWidth = getstrokeWidth(strokeWidth);
 #endif
 
-#if useUniformBuffer == 1 && useUlineJoin == 0
-    gLineJoin = lineData.<lineJoin>;
+#if useSSBO == 1 && useUlineJoin == 0
+    gLineJoin = lineData[gl_DrawIDARB].<lineJoin>;
 #else
     gLineJoin = lineJoin;
 #endif
     if (gLineJoin == 2) {
-#if useUniformBuffer == 1 && useUmiterLimit == 0
-    gMiterLimit = getmiterLimit(lineData.<miterLimit>);
+#if useSSBO == 1 && useUmiterLimit == 0
+    gMiterLimit = getmiterLimit(lineData[gl_DrawIDARB].<miterLimit>);
 #else
     gMiterLimit = getmiterLimit(miterLimit);
 #endif

@@ -441,56 +441,56 @@ QueryResultIndexBuffer::QueryResultIndexBuffer(Rendering::GL::GLRenderer* render
 
 QueryResultIndexBuffer::~QueryResultIndexBuffer() {}
 
-QueryUniformBuffer::QueryUniformBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLUniformBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBuffer::BufType type)
+    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
           type) {}
 
-QueryUniformBuffer::QueryUniformBuffer(Rendering::GL::GLRenderer* renderer,
-                                       Rendering::GL::Resources::BufferAccessType accessType,
-                                       Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                       QueryBuffer::BufType type)
-    : QueryUniformBuffer(type) {
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
+                                                   Rendering::GL::Resources::BufferAccessType accessType,
+                                                   Rendering::GL::Resources::BufferAccessFreq accessFreq,
+                                                   QueryBuffer::BufType type)
+    : QueryShaderStorageBuffer(type) {
   _initBuffer(renderer, accessType, accessFreq);
 }
 
-QueryUniformBuffer::QueryUniformBuffer(Rendering::GL::GLRenderer* renderer,
-                                       size_t numBytes,
-                                       ::Rendering::GL::Resources::BufferAccessType accessType,
-                                       ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                       QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLUniformBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
+                                                   size_t numBytes,
+                                                   ::Rendering::GL::Resources::BufferAccessType accessType,
+                                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+                                                   QueryBuffer::BufType type)
+    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
           type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
 }
 
-QueryUniformBuffer::~QueryUniformBuffer() {}
+QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {}
 
-void QueryUniformBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer,
-                                     ::Rendering::GL::Resources::BufferAccessType accessType,
-                                     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                     size_t numBytes) {
+void QueryShaderStorageBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer,
+                                           ::Rendering::GL::Resources::BufferAccessType accessType,
+                                           ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+                                           size_t numBytes) {
   if (!_bufRsrc) {
     Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr->createUniformBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc = rsrcMgr->createShaderStorageBuffer(numBytes, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr->createUniformBuffer(accessType, accessFreq);
+      _bufRsrc = rsrcMgr->createShaderStorageBuffer(accessType, accessFreq);
     }
   }
 }
 
-QueryResultUniformBuffer::QueryResultUniformBuffer(Rendering::GL::GLRenderer* renderer,
-                                                   size_t numBytes,
-                                                   Rendering::GL::Resources::BufferAccessType accessType,
-                                                   Rendering::GL::Resources::BufferAccessFreq accessFreq)
-    : QueryUniformBuffer(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
+QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
+                                                               size_t numBytes,
+                                                               Rendering::GL::Resources::BufferAccessType accessType,
+                                                               Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    : QueryShaderStorageBuffer(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
 #ifdef HAVE_CUDA
   _initCudaGraphicsResource();
 #endif
 }
 
-QueryResultUniformBuffer::~QueryResultUniformBuffer() {}
+QueryResultShaderStorageBuffer::~QueryResultShaderStorageBuffer() {}
 
 QueryIndirectVbo::QueryIndirectVbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
 

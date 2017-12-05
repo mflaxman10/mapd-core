@@ -700,8 +700,8 @@ void QueryRenderer::_releaseLineBuffers() {
               if (!tmpWkPtrs.iboWkPtr.expired()) {
                 dataPtr->iboBufferPoolPtr->deleteRsrc(tmpWkPtrs.iboWkPtr);
               }
-              if (!tmpWkPtrs.uboWkPtr.expired()) {
-                dataPtr->uboBufferPoolPtr->deleteRsrc(tmpWkPtrs.uboWkPtr);
+              if (!tmpWkPtrs.ssboWkPtr.expired()) {
+                dataPtr->ssboBufferPoolPtr->deleteRsrc(tmpWkPtrs.ssboWkPtr);
               }
               if (!tmpWkPtrs.indvboWkPtr.expired()) {
                 dataPtr->indvboBufferPoolPtr->deleteRsrc(tmpWkPtrs.indvboWkPtr);

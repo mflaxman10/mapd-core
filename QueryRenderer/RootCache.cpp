@@ -26,9 +26,9 @@ size_t SqlPolyQueryCacheMap::_inactivatePolyDataTableCaches(SqlPolyQueryCacheMap
                                                             BaseQueryPolyDataTable::PerGpuData* cacheBuffers,
                                                             const bool deleteRsrc) {
   size_t numBytes(0);
-  if (cacheBuffers->ubo) {
-    numBytes += cacheBuffers->ubo->getNumUsedBytes();
-    inactivateBuffer(gpuData->uboPool, cacheBuffers->ubo, deleteRsrc);
+  if (cacheBuffers->ssbo) {
+    numBytes += cacheBuffers->ssbo->getNumUsedBytes();
+    inactivateBuffer(gpuData->ssboPool, cacheBuffers->ssbo, deleteRsrc);
   }
 
   if (cacheBuffers->indvbo) {
@@ -228,7 +228,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
                                        const PolyRowDataShPtr& rowDataPtr,
-                                       const QueryDataLayoutShPtr& uniformLayoutPtr) {
+                                       const QueryDataLayoutShPtr& ssboLayoutPtr) {
   CHECK(qrmGpuCache.get() == prntGpuCache);
 
   auto gpuitr = _polyCaches.find(gpuId);
@@ -345,7 +345,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     totalNumBytes += iboSize;
   }
   if (initTableData.numDataBytes < 0) {
-    auto bytes = (cachedBuffers->ubo ? cachedBuffers->ubo->getNumUsedBytes() : 0);
+    auto bytes = (cachedBuffers->ssbo ? cachedBuffers->ssbo->getNumUsedBytes() : 0);
     totalNumBytes += bytes;
     uniqueNumBytes += bytes;
   }
@@ -409,23 +409,23 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   cachedBuffers->ibo = polyCache->ibo;
 
   if (initTableData.numDataBytes > 0) {
-    if (!cachedBuffers->ubo) {
-      cachedBuffers->ubo = gpuData.uboPool->getInactiveRsrc(initTableData.numDataBytes).lock();
+    if (!cachedBuffers->ssbo) {
+      cachedBuffers->ssbo = gpuData.ssboPool->getInactiveRsrc(initTableData.numDataBytes).lock();
     } else {
-      cachedBuffers->ubo->resize(initTableData.numDataBytes);
+      cachedBuffers->ssbo->resize(initTableData.numDataBytes);
     }
-  } else if (initTableData.numDataBytes == 0 && cachedBuffers->ubo) {
-    inactivateBuffer(gpuData.uboPool, cachedBuffers->ubo, true);
-    cachedBuffers->ubo.reset();
-    sqlPolyCache->unsetUboLayout();
+  } else if (initTableData.numDataBytes == 0 && cachedBuffers->ssbo) {
+    inactivateBuffer(gpuData.ssboPool, cachedBuffers->ssbo, true);
+    cachedBuffers->ssbo.reset();
+    sqlPolyCache->unsetSsboLayout();
   }
 
-  if (uniformLayoutPtr && cachedBuffers->ubo) {
-    cachedBuffers->ubo->setBufferLayout(
-        uniformLayoutPtr->convertToUniformBufferLayout(prntGpuCache->supportedExtensions),
+  if (ssboLayoutPtr && cachedBuffers->ssbo) {
+    cachedBuffers->ssbo->setBufferLayout(
+        ssboLayoutPtr->convertToShaderBlockBufferLayout(prntGpuCache->supportedExtensions),
         initTableData.numDataBytes,
         0);
-    sqlPolyCache->setUboLayout(uniformLayoutPtr);
+    sqlPolyCache->setSsboLayout(ssboLayoutPtr);
   }
 
   if (initTableData.numLineLoopBytes > 0) {
@@ -607,7 +607,7 @@ PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(const RootCacheShPt
 void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,
                                                 const std::string& polyTableName,
                                                 const std::string& queryStr,
-                                                const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                                const QueryDataLayoutShPtr& ssboLayoutPtr,
                                                 const QueryDataLayoutShPtr& vertLayoutPtr,
                                                 const PolyRowDataShPtr& rowDataPtr) {
   auto itr = _polyCaches.find(gpuId);
@@ -623,12 +623,12 @@ void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,
     (*polyitr)->rowDataPtr = rowDataPtr;
   }
 
-  sqlitr->sqlPolyDataTablePtr->updatePostQuery(gpuId, vertLayoutPtr, uniformLayoutPtr, rowDataPtr);
+  sqlitr->sqlPolyDataTablePtr->updatePostQuery(gpuId, vertLayoutPtr, ssboLayoutPtr, rowDataPtr);
   if (vertLayoutPtr) {
     sqlitr->sqlPolyDataTablePtr->setVboLayout(vertLayoutPtr);
   }
-  if (uniformLayoutPtr) {
-    sqlitr->sqlPolyDataTablePtr->setUboLayout(uniformLayoutPtr);
+  if (ssboLayoutPtr) {
+    sqlitr->sqlPolyDataTablePtr->setSsboLayout(ssboLayoutPtr);
   }
 
   auto& sqlLookup = (*polyitr)->sqlCacheMap.get<CacheSqlTag>();

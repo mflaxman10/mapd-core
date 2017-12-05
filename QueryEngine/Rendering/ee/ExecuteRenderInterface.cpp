@@ -103,11 +103,6 @@ size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets,
   return sz;
 }
 
-struct LineDrawData {
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> data;
-  std::vector<size_t> offsets;
-};
-
 struct RenderRowIdIndexInfo {
   int idx;
   bool use_idx;
@@ -264,20 +259,10 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
     attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
   }
 
-  switch (renderQueryType) {
-    case ::QueryRenderer::RenderQuerySpecialtyType::POLYS:
-    case ::QueryRenderer::RenderQuerySpecialtyType::LINES: {
-      // when rendering line / polygonal data, the rendering/rowid data is put in a special "uniform" buffer. This
-      // buffer
-      // has specific byte alignment rules. As long as we're dealing with
-      // basic types here (and not arrays or structs), then the only rule we need
-      // to worry about is the padding/byte alignment. The number of bytes per row must
-      // be a multiple of the alignBytes below.
-      align_bytes = render_manager->getUniformBufferAlignmentBytes(gpuId);
-    } break;
-    default:
-      break;
-  }
+  // here, we used to override align_bytes with the UBO alignment
+  // if we were rendering polys or lines, but now that we're using
+  // SSBOs for that, we no longer need to, as the data is tightly
+  // and consecutively packed
 
   CHECK_LE(row_size, align_bytes);
 
@@ -824,7 +809,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       vega_data_table_name, gpu_idx, data_query_result.render_data_layout, rowData, vertLayout);
 
   render_query_data->setQueryVboLayout(vertLayout);
-  render_query_data->setQueryUboLayout(data_query_result.render_data_layout);
+  render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
   return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
@@ -893,15 +878,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     QueryRenderer::PolyRowDataShPtr rowData(new QueryRenderer::PolyRowData(row_count));
 
-    LineDrawData lineDrawData;
-    lineDrawData.offsets.reserve(row_count);
-
     const auto lineloop_chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_linedrawinfo");
     CHECK(lineloop_chunk_with_meta.chunk);
     auto lineloop_chunk_iter = lineloop_chunk_with_meta.chunk->begin_iterator(lineloop_chunk_with_meta.meta);
     const auto lineloop_count = lineloop_chunk_with_meta.meta.numElements;
 
     CHECK(row_count <= lineloop_count);
+
+    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData;
+    lineDrawData.reserve(row_count);
 
     std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> polyDrawData;
     polyDrawData.reserve(row_count);
@@ -947,16 +932,20 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       CHECK(!is_end);
       CHECK(ad.pointer);
       auto num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well
-      CHECK_EQ(size_t(0), num_elems % 4);
       auto ui32_buff = reinterpret_cast<const uint32_t*>(ad.pointer);
       (*rowData)[rowidx].rowIdx = *rowid_ptr;
-      (*rowData)[rowidx].numLineLoops = 0;
-      for (size_t i = 0; i < num_elems; i += 4) {
-        (*rowData)[rowidx].numLineLoops++;
-        lineDrawData.data.push_back(
-            ::Rendering::GL::Resources::IndirectDrawVertexData(ui32_buff[i], ui32_buff[i + 2], 1));
+      (*rowData)[rowidx].numLineLoops = 1;
+      if (num_elems != 4) {
+        // old geo data with multiple line loop drawinfos
+        lineDrawData.push_back(
+            ::Rendering::GL::Resources::IndirectDrawVertexData(0, 0, 0));
+        std::string msg = std::string("Found obsolete geo data at row ") + std::to_string(rowidx) + " in table '" + poly_table_name + "'. Outlines of multi-polygon rows not drawn. Please re-import.";
+        LOG(ERROR) << msg;
+        throw std::runtime_error(msg);
+      } else {
+        lineDrawData.push_back(
+            ::Rendering::GL::Resources::IndirectDrawVertexData(ui32_buff[0], ui32_buff[2], 1));
       }
-      lineDrawData.offsets.push_back(lineDrawData.data.size());
 
       ChunkIter_get_nth(&polydata_chunk_iter, *rowid_ptr, &ad, &is_end);
       CHECK(!is_end);
@@ -987,7 +976,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     ::QueryRenderer::PolyTableByteData polyByteData(
         {-1,
          -1,
-         static_cast<int>(lineDrawData.data.size() * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<int>(lineDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
          static_cast<int>(polyDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData)),
          static_cast<int>(data_query_result.num_data_bytes)});
 
@@ -1050,9 +1039,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       polyData = render_manager_->getPolyTableCudaHandles(polyTableName, queryStr, gpuId);
     }
 
-    if (!lineDrawData.data.empty()) {
+    if (!lineDrawData.empty()) {
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.lineDrawStruct.handle),
-                   &lineDrawData.data[0],
+                   &lineDrawData[0],
                    polyByteData.numLineLoopBytes);
     }
     cuMemcpyHtoD(
@@ -1065,14 +1054,14 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     render_manager_->setPolyQueryReadyForRender(polyTableName, queryStr, gpuId, data_query_result.render_data_layout);
 
     render_query_data->setInSituDataIfUnset(false);
-    render_query_data->setQueryUboLayout(data_query_result.render_data_layout);
+    render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
   } else {
     auto cachedLayoutInfo = render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
-    CHECK(cachedLayoutInfo.uboLayout);
-    // TODO(croot): could there be a case where the uboLayout is unset when we get here?
-    // I can't think of a case. Perhaps, if the ubo layout is undefined, we build it by calling
+    CHECK(cachedLayoutInfo.ssboLayout);
+    // TODO(croot): could there be a case where the ssboLayout is unset when we get here?
+    // I can't think of a case. Perhaps, if the ssbo layout is undefined, we build it by calling
     // getRenderDataTemplate()
-    render_query_data->setQueryUboLayout(cachedLayoutInfo.uboLayout);
+    render_query_data->setQuerySsboLayout(cachedLayoutInfo.ssboLayout);
   }
 
   if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {

@@ -29,7 +29,7 @@ class SqlPolyQueryCacheMap {
                    const PolyTableByteData& initTableData,
                    const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
                    const PolyRowDataShPtr& rowDataPtr = nullptr,
-                   const QueryDataLayoutShPtr& uniformLayoutPtr = nullptr);
+                   const QueryDataLayoutShPtr& ssboLayoutPtr = nullptr);
 
   void deleteCache(const std::string& polyTableName, const std::string& queryStr = "");
   void clear() {
@@ -48,7 +48,7 @@ class SqlPolyQueryCacheMap {
   void updateCachePostQuery(GpuId gpuId,
                             const std::string& polyTableName,
                             const std::string& queryStr,
-                            const QueryDataLayoutShPtr& uniformLayoutPtr,
+                            const QueryDataLayoutShPtr& ssboLayoutPtr,
                             const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
                             const PolyRowDataShPtr& rowDataPtr = nullptr);
 
@@ -166,7 +166,7 @@ class SqlPolyQueryCacheMap {
     PolyCacheMap overflowPolyMap;
     std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndexBuffer>> iboPool;
-    std::shared_ptr<QueryBufferPool<QueryResultUniformBuffer>> uboPool;
+    std::shared_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboPool;
     size_t totalUsedBytes;
@@ -175,7 +175,7 @@ class SqlPolyQueryCacheMap {
       auto renderer = getGLRendererShPtr();
       vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
       iboPool.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));
-      uboPool.reset(new QueryBufferPool<QueryResultUniformBuffer>(renderer));
+      ssboPool.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
       indiboPool.reset(new QueryBufferPool<QueryResultIndirectIbo>(renderer));
       indvboPool.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
     }

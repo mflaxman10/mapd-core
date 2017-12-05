@@ -23,9 +23,9 @@ using rapidjson::Value;
 
 static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
   if (gpuId >= 0) {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) && !enumProp.hasUboPtr(gpuId);
+    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) && !enumProp.hasSsboPtr(gpuId);
   } else {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr() && !enumProp.hasUboPtr();
+    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr() && !enumProp.hasSsboPtr();
   }
 }
 
@@ -427,21 +427,21 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 }
 
 bool SymbolMark::_doFill() {
-  return (fillColor.hasVboPtr() || fillColor.hasUboPtr() || fillColor.usesScaleConfig() ||
+  return (fillColor.hasVboPtr() || fillColor.hasSsboPtr() || fillColor.usesScaleConfig() ||
           fillColor.getUniformValue().opacity() > 0);
 }
 
 bool SymbolMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.usesScaleConfig() ||
+  return ((strokeWidth.hasVboPtr() || strokeWidth.hasSsboPtr() || strokeWidth.usesScaleConfig() ||
            strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.usesScaleConfig() ||
+          (strokeColor.hasVboPtr() || strokeColor.hasSsboPtr() || strokeColor.usesScaleConfig() ||
            strokeColor.getUniformValue().opacity() > 0));
 }
 
 void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
                                  std::vector<BaseRenderProperty*>& props,
-                                 const std::string& uniformBlockName,
-                                 const std::string& uniformBlockInstanceName) {
+                                 const std::string& ssboName,
+                                 const std::string& ssboInstanceName) {
   // update all the types first
   for (auto& prop : props) {
     for (auto& shaderSrc : shaderSrcs) {
@@ -461,9 +461,9 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
   }
 
-  bool useUniformBuffer = (_uboProps.size() > 0);
+  bool useSSBO = (_ssboProps.size() > 0);
   for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<useUniformBuffer>", std::to_string(useUniformBuffer));
+    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
   }
 
   for (auto& prop : _vboProps) {
@@ -472,7 +472,7 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     }
   }
 
-  for (auto& prop : _uboProps) {
+  for (auto& prop : _ssboProps) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
     }
@@ -489,7 +489,7 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 
   if (_ctx->doHitTest()) {
     props.push_back(&id);
-    useUniformId = !(id.hasVboPtr() || id.hasUboPtr());
+    useUniformId = !(id.hasVboPtr() || id.hasSsboPtr());
   }
   for (auto& shaderSrc : shaderSrcs) {
     ShaderUtils::setRenderPropertyTypeInShaderSrc(id, shaderSrc);
@@ -497,32 +497,32 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
   }
 
-  QueryUniformBufferShPtr ubo;
-  if (useUniformBuffer) {
+  QueryShaderStorageBufferShPtr ssbo;
+  if (useSSBO) {
     // double check the uniform buffer's shader block layout
     // matches that in the shader
     CHECK(_dataPtr && _dataPtr->getBaseType() == QueryDataTableBaseType::POLY);
-    ubo = (_perGpuData.size() ? (*_uboProps.begin())->getUboPtr(_perGpuData.begin()->first) : nullptr);
-    CHECK(ubo);
+    ssbo = (_perGpuData.size() ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first) : nullptr);
+    CHECK(ssbo);
 
-    auto glUbo = ubo->getGLUniformBufferPtr();
-    CHECK(glUbo->getNumBufferLayouts() == 1);
-    auto shaderBlockLayout = glUbo->getBufferLayoutAtIndex(0);
+    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
+    CHECK(glSsbo->getNumBufferLayouts() == 1);
+    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        uniformBlockName, uniformBlockInstanceName, ::Rendering::GL::Resources::StorageQualifier::UNIFORM);
+        ssboName, ssboInstanceName, ::Rendering::GL::Resources::StorageQualifier::BUFFER);
 
     std::string propName;
     std::string colName;
-    for (auto& prop : _uboProps) {
+    for (auto& prop : _ssboProps) {
       propName = prop->getName();
       colName = prop->getDataColumnName();
       CHECK(colName.length() > 0) << "prop " << propName << " isn't initialized with buffer data";
 
       for (auto& shaderSrc : shaderSrcs) {
-        boost::replace_first(shaderSrc, "<" + uniformBlockInstanceName + ">", shaderBlockCode);
+        boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
         boost::replace_all(
-            shaderSrc, uniformBlockInstanceName + ".<" + propName + ">", uniformBlockInstanceName + "." + colName);
+            shaderSrc, ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">", ssboInstanceName + "[gl_DrawIDARB]." + colName);
       }
     }
   }

@@ -50,13 +50,13 @@ void RenderInfo::setQueryVboLayout(const std::shared_ptr<QueryRenderer::QueryDat
   query_vbo_layout = vbo_layout;
 }
 
-std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryUboLayout() const {
-  return query_ubo_layout;
+std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQuerySsboLayout() const {
+  return query_ssbo_layout;
 }
 
-void RenderInfo::setQueryUboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& ubo_layout) {
-  CHECK(!query_ubo_layout);
-  query_ubo_layout = ubo_layout;
+void RenderInfo::setQuerySsboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& ssbo_layout) {
+  CHECK(!query_ssbo_layout);
+  query_ssbo_layout = ssbo_layout;
 }
 
 bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
@@ -70,7 +70,7 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
 void RenderInfo::reset() {
   in_situ_data = InSituState::UNSET;
   query_vbo_layout = nullptr;
-  query_ubo_layout = nullptr;
+  query_ssbo_layout = nullptr;
   targets.clear();
   table_names.clear();
   row_set_mem_owner = nullptr;

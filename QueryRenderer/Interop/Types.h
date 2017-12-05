@@ -25,13 +25,13 @@ class QueryResultIndexBuffer;
 typedef std::shared_ptr<QueryResultIndexBuffer> QueryResultIndexBufferShPtr;
 typedef std::weak_ptr<QueryResultIndexBuffer> QueryResultIndexBufferWkPtr;
 
-class QueryUniformBuffer;
-typedef std::shared_ptr<QueryUniformBuffer> QueryUniformBufferShPtr;
-typedef std::weak_ptr<QueryUniformBuffer> QueryUniformBufferWkPtr;
+class QueryShaderStorageBuffer;
+typedef std::shared_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferShPtr;
+typedef std::weak_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferWkPtr;
 
-class QueryResultUniformBuffer;
-typedef std::shared_ptr<QueryResultUniformBuffer> QueryResultUniformBufferShPtr;
-typedef std::weak_ptr<QueryResultUniformBuffer> QueryResultUniformBufferWkPtr;
+class QueryResultShaderStorageBuffer;
+typedef std::shared_ptr<QueryResultShaderStorageBuffer> QueryResultShaderStorageBufferShPtr;
+typedef std::weak_ptr<QueryResultShaderStorageBuffer> QueryResultShaderStorageBufferWkPtr;
 
 class QueryIndirectVbo;
 typedef std::shared_ptr<QueryIndirectVbo> QueryIndirectVboShPtr;

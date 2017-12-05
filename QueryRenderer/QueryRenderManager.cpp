@@ -435,7 +435,7 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     gpuDataPtr->vboBufferPoolPtr.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
     gpuDataPtr->iboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));
-    gpuDataPtr->uboBufferPoolPtr.reset(new QueryBufferPool<QueryResultUniformBuffer>(renderer));
+    gpuDataPtr->ssboBufferPoolPtr.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
     gpuDataPtr->indiboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectIbo>(renderer));
     gpuDataPtr->indvboBufferPoolPtr.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
 
@@ -729,7 +729,24 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) cons
   int numBytes(-1);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&inOrder, &gpuIdx, &numBytes] {
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
-    numBytes = ::Rendering::GL::Resources::GLShaderBlockLayout::getNumAlignmentBytes();
+    numBytes = ::Rendering::GL::Resources::GLShaderBlockLayout::getUniformBufferAlignmentBytes();
+  });
+  return numBytes;
+}
+
+int QueryRenderManager::getShaderStorageBufferAlignmentBytes(const size_t gpuIdx) const {
+  std::lock_guard<std::mutex> render_lock(_polyMtx);
+
+  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
+  RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
+                    "QueryRenderManager::getShaderStorageBufferAlignmentBytes(): Invalid gpu index " +
+                        std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
+                        " gpus available.");
+
+  int numBytes(-1);
+  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&inOrder, &gpuIdx, &numBytes] {
+    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    numBytes = ::Rendering::GL::Resources::GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
   });
   return numBytes;
 }
@@ -900,7 +917,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableCudaHandles(const std::string& p
 void QueryRenderManager::setPolyQueryReadyForRender(const std::string& polyTableName,
                                                     const std::string& queryStr,
                                                     size_t gpuIdx,
-                                                    const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                                    const QueryDataLayoutShPtr& ssboLayoutPtr,
                                                     const PolyRowDataShPtr& rowDataPtr,
                                                     const QueryDataLayoutShPtr& vertLayoutPtr) {
 #ifdef HAVE_CUDA
@@ -917,7 +934,7 @@ void QueryRenderManager::setPolyQueryReadyForRender(const std::string& polyTable
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
     try {
       _gpuCache->polyCacheMap->updateCachePostQuery(
-          inOrder[gpuIdx]->gpuId, polyTableName, queryStr, uniformLayoutPtr, vertLayoutPtr, rowDataPtr);
+          inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr, vertLayoutPtr, rowDataPtr);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -971,8 +988,8 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
     }
 
     if (tableByteData.numRowDataBytes > 0) {
-      tmpBufferPoolWkPtrs.uboWkPtr = perGpuData->uboBufferPoolPtr->getInactiveRsrc(tableByteData.numRowDataBytes);
-      auto tmpPerRowShPtr = tmpBufferPoolWkPtrs.uboWkPtr.lock();
+      tmpBufferPoolWkPtrs.ssboWkPtr = perGpuData->ssboBufferPoolPtr->getInactiveRsrc(tableByteData.numRowDataBytes);
+      auto tmpPerRowShPtr = tmpBufferPoolWkPtrs.ssboWkPtr.lock();
       CHECK(tmpPerRowShPtr);
       rtn.perRowData = tmpPerRowShPtr->getCudaHandlePreQuery();
     }
@@ -1004,7 +1021,7 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
 
 void QueryRenderManager::setLineQueryReadyForRender(const std::string& data_table_name,
                                                     size_t gpuIdx,
-                                                    const QueryDataLayoutShPtr& uniformLayoutPtr,
+                                                    const QueryDataLayoutShPtr& ssboLayoutPtr,
                                                     const LineRowDataShPtr& rowDataPtr,
                                                     const QueryDataLayoutShPtr& vertLayoutPtr) {
 #ifdef HAVE_CUDA
@@ -1037,14 +1054,14 @@ void QueryRenderManager::setLineQueryReadyForRender(const std::string& data_tabl
         }
       }
 
-      auto uboBufferTmpShPtr = tmpWkPtrs.uboWkPtr.lock();
-      if (uboBufferTmpShPtr) {
-        auto usedBytes = uboBufferTmpShPtr->getNumBytes();
-        uboBufferTmpShPtr->updatePostQuery(usedBytes);
+      auto ssboBufferTmpShPtr = tmpWkPtrs.ssboWkPtr.lock();
+      if (ssboBufferTmpShPtr) {
+        auto usedBytes = ssboBufferTmpShPtr->getNumBytes();
+        ssboBufferTmpShPtr->updatePostQuery(usedBytes);
 
-        if (uniformLayoutPtr) {
-          uboBufferTmpShPtr->setBufferLayout(
-              uniformLayoutPtr->convertToUniformBufferLayout(_gpuCache->supportedExtensions), usedBytes, 0);
+        if (ssboLayoutPtr) {
+          ssboBufferTmpShPtr->setBufferLayout(
+              ssboLayoutPtr->convertToShaderBlockBufferLayout(_gpuCache->supportedExtensions), usedBytes, 0);
         }
       }
 

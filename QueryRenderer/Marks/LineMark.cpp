@@ -146,8 +146,8 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
 void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
                                std::vector<BaseRenderProperty*>& props,
-                               const std::string& uniformBlockName,
-                               const std::string& uniformBlockInstanceName) {
+                               const std::string& ssboName,
+                               const std::string& ssboInstanceName) {
   // update all the types first
   for (auto& prop : props) {
     for (auto& shaderSrc : shaderSrcs) {
@@ -167,9 +167,9 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
   }
 
-  bool useUniformBuffer = (_uboProps.size() > 0);
+  bool useSSBO = (_ssboProps.size() > 0);
   for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<useUniformBuffer>", std::to_string(useUniformBuffer));
+    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
   }
 
   for (auto& prop : _vboProps) {
@@ -178,7 +178,7 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     }
   }
 
-  for (auto& prop : _uboProps) {
+  for (auto& prop : _ssboProps) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
     }
@@ -203,32 +203,32 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
   }
 
-  QueryUniformBufferShPtr ubo;
-  if (useUniformBuffer) {
+  QueryShaderStorageBufferShPtr ssbo;
+  if (useSSBO) {
     // double check the uniform buffer's shader block layout
     // matches that in the shader
     CHECK(_dataPtr && _dataPtr->getBaseType() == QueryDataTableBaseType::LINE);
-    ubo = (_perGpuData.size() ? (*_uboProps.begin())->getUboPtr(_perGpuData.begin()->first) : nullptr);
-    CHECK(ubo);
+    ssbo = (_perGpuData.size() ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first) : nullptr);
+    CHECK(ssbo);
 
-    auto glUbo = ubo->getGLUniformBufferPtr();
-    CHECK(glUbo->getNumBufferLayouts() == 1);
-    auto shaderBlockLayout = glUbo->getBufferLayoutAtIndex(0);
+    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
+    CHECK(glSsbo->getNumBufferLayouts() == 1);
+    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        uniformBlockName, uniformBlockInstanceName, ::Rendering::GL::Resources::StorageQualifier::UNIFORM);
+        ssboName, ssboInstanceName, ::Rendering::GL::Resources::StorageQualifier::BUFFER);
 
     std::string propName;
     std::string colName;
-    for (auto& prop : _uboProps) {
+    for (auto& prop : _ssboProps) {
       propName = prop->getName();
       colName = prop->getDataColumnName();
       CHECK(colName.length() > 0) << "prop " << propName << " isn't initialized with buffer data";
 
       for (auto& shaderSrc : shaderSrcs) {
-        boost::replace_first(shaderSrc, "<" + uniformBlockInstanceName + ">", shaderBlockCode);
+        boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
         boost::replace_all(
-            shaderSrc, uniformBlockInstanceName + ".<" + propName + ">", uniformBlockInstanceName + "." + colName);
+            shaderSrc, ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">", ssboInstanceName + "[gl_DrawIDARB]." + colName);
       }
     }
   }
@@ -308,8 +308,8 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 bool LineMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.getUniformValue().opacity() > 0));
+  return ((strokeWidth.hasVboPtr() || strokeWidth.hasSsboPtr() || strokeWidth.getUniformValue() > 0) &&
+          (strokeColor.hasVboPtr() || strokeColor.hasSsboPtr() || strokeColor.getUniformValue().opacity() > 0));
 }
 
 void LineMark::_updateShader() {
@@ -459,10 +459,10 @@ void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
     }
   }
 
-  for (auto prop : _uboProps) {
+  for (auto prop : _ssboProps) {
     if (props.find(prop) != props.end()) {
       const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-      if (scalePtr != nullptr && activeShader->hasUniformBlockAttribute(prop->getDataColumnName())) {
+      if (scalePtr != nullptr && activeShader->hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
         scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
       }
     }
@@ -565,12 +565,12 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   QueryLineDataTableShPtr lineTable = std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  ::Rendering::GL::Resources::GLUniformBufferShPtr ubo;
+  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
   LineRowDataShPtr rowDataPtr;
 
   // draw lines
   if (itr->second.strokeShaderPtr) {
-    ubo = nullptr;
+    ssbo = nullptr;
     rowDataPtr = nullptr;
 
     CHECK(itr->second.strokeVaoPtr);
@@ -590,43 +590,32 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     renderer->bindVertexArray(itr->second.strokeVaoPtr);
     _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedStrokeProps, false);
 
-    if (_uboProps.size()) {
-      // the same ubo should be used for all ubo props, so only need to grab
+    if (_ssboProps.size()) {
+      // the same ssbo should be used for all ssbo props, so only need to grab
       // from first one
-      ubo = (*_uboProps.begin())->getUboPtr(gpuId)->getGLUniformBufferPtr();
+      ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
 
-      renderer->bindUniformBuffer(ubo);
+      renderer->bindShaderStorageBuffer(ssbo);
 
       rowDataPtr = lineTable->getRowDataPtr(gpuId);
     }
 
     auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId).lock();
 
-    CHECK(indvbo && (!ubo || (rowDataPtr && ubo->numItems() == rowDataPtr->size())));
+    CHECK(indvbo && (!ssbo || (rowDataPtr && ssbo->numItems() == rowDataPtr->size())));
     renderer->bindIndirectDrawBuffer(indvbo);
 
     auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId).lock();
 
     if (indibo) {
       renderer->bindIndirectDrawBuffer(indibo);
-
-      if (ubo) {
-        for (size_t i = 0; i < rowDataPtr->size(); ++i) {
-          itr->second.strokeShaderPtr->bindUniformBufferToBlock("LineData", ubo, i);
-          renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY, i, 1);
-        }
-      } else {
-        renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
-      }
+      if (ssbo)
+        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+      renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
-      if (ubo) {
-        for (size_t i = 0; i < rowDataPtr->size(); ++i) {
-          itr->second.strokeShaderPtr->bindUniformBufferToBlock("LineData", ubo, i);
-          renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY, i, 1);
-        }
-      } else {
-        renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
-      }
+      if (ssbo)
+          itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+      renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
 
     // reset state

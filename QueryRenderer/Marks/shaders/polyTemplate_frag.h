@@ -9,47 +9,49 @@ struct PolyTemplate_Frag {
 };
 
 const std::string PolyTemplate_Frag::source =
-    "#version 410 core\n"
-    "\n"
-    "layout(location = 0) out vec4 color;\n"
-    "layout(location = 1) out uint idA;\n"
-    "layout(location = 2) out uint idB;\n"
-    "layout(location = 3) out int tableId;\n"
-    "\n"
-    "#define inTid <inTidType>\n"
-    "#define inTidEnum <inTidEnum>\n"
-    "\n"
-    "uniform int uTableId;\n"
-    "uniform int uDataId;\n"
-    "uniform int uNodeIdx;\n"
-    "flat in inTid fPrimitiveId;\n"
-    "\n"
-    "#define usePerVertColor <usePerVertColor>\n"
-    "#if usePerVertColor == 1\n"
-    "in vec4 fColor;\n"
-    "#else\n"
-    "flat in vec4 fColor;\n"
-    "#endif\n"
-    "\n"
-    "void main() {\n"
-    "    // TODO(croot): do some kind of temporary anti-aliasing?\n"
-    "    color = fColor;\n"
-    "    // make sure the color is premultipled\n"
-    "    color.rgb *= color.a;\n"
-    "#if inTidEnum == UNSIGNED_INT64_NV\n"
-    "    uvec2 vals = unpackUint2x32(fPrimitiveId);\n"
-    "    idA = vals[0];\n"
-    "    idB = vals[1];\n"
-    "#elif inTidEnum == INT64_NV\n"
-    "    ivec2 vals = unpackInt2x32(fPrimitiveId);\n"
-    "    idA = uint(vals[0]);\n"
-    "    idB = uint(vals[1]);\n"
-    "#else\n"
-    "    idA = fPrimitiveId;\n"
-    "    idB = 0;\n"
-    "#endif\n"
-    "    tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));\n"
-    "}\n";
+    R"glsl(
+#version 450 core
+
+layout(location = 0) out vec4 color;
+layout(location = 1) out uint idA;
+layout(location = 2) out uint idB;
+layout(location = 3) out int tableId;
+
+#define inTid <inTidType>
+#define inTidEnum <inTidEnum>
+
+uniform int uTableId;
+uniform int uDataId;
+uniform int uNodeIdx;
+flat in inTid fPrimitiveId;
+
+#define usePerVertColor <usePerVertColor>
+#if usePerVertColor == 1
+in vec4 fColor;
+#else
+flat in vec4 fColor;
+#endif
+
+void main() {
+    // TODO(croot): do some kind of temporary anti-aliasing?
+    color = fColor;
+    // make sure the color is premultipled
+    color.rgb *= color.a;
+#if inTidEnum == UNSIGNED_INT64_NV
+    uvec2 vals = unpackUint2x32(fPrimitiveId);
+    idA = vals[0];
+    idB = vals[1];
+#elif inTidEnum == INT64_NV
+    ivec2 vals = unpackInt2x32(fPrimitiveId);
+    idA = uint(vals[0]);
+    idB = uint(vals[1]);
+#else
+    idA = fPrimitiveId;
+    idB = 0;
+#endif
+    tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+}
+)glsl";
 
 }  // namespace QueryRenderer
 

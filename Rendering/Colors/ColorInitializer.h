@@ -77,7 +77,7 @@ struct ColorInitializer {
       if (log) {
         THROW_RUNTIME_EX(errStr);
       } else {
-        throw ::Rendering::RenderError(__FILE__, __LINE__, errStr);
+        THROW_RUNTIME_EX_NO_LOG(errStr);
       }
     }
   }

@@ -629,30 +629,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
           // may be fast enough to run per-hit-test.
           // Rerun query here.
           std::string query_str = render_manager_->getQueryForQueryCache(cache_table_id);
-          ParserWrapper pw{query_str};
-          if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
-            std::string query_ra = mapd_handler_->parse_to_ra(query_str, session_info);
-            CompilationOptions co = {
-                session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
-            ExecutionOptions eo = {false,
-                                   mapd_handler_->allow_multifrag_,
-                                   false,
-                                   mapd_handler_->allow_loop_joins_,
-                                   g_enable_watchdog,
-                                   mapd_handler_->jit_debug_,
-                                   false,
-                                   g_enable_dynamic_watchdog,
-                                   g_dynamic_watchdog_time_limit};
-            RelAlgExecutor ra_executor(executor.get(), cat);
-            result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
-
-            resultRowPtr = result.getRows().get();
-            resultRowShapePtr = &(result.getTargetsMeta());
-
-            // TODO(croot): if the query takes too long here, should we add the results to
-            // the cache? If so, an API in QueryRenderManager to add query results
-            // to its cache would need to be authored.
-          }
+          throw std::runtime_error("Cannot retrieve results for query \"" + query_str +
+                                   "\". The results have not been cached for hit-testing.");
         }
 
         std::regex projectAsRegex("\\s*(\\w+)\\s+as\\s+(\\w+)\\s*",

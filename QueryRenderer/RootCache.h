@@ -264,6 +264,8 @@ class NonProjectionRenderQueryCacheMap {
   explicit NonProjectionRenderQueryCacheMap(const size_t maxTotalCachedBytes)
       : _totalCachedBytes(0), _maxTotalCachedBytes(maxTotalCachedBytes) {}
 
+  size_t getAvailableBytes() const { return _maxTotalCachedBytes - _totalCachedBytes; }
+
   NPRQueryCacheShPtr addQueryResultToCache(const std::string& sqlStr,
                                            const std::shared_ptr<ResultSet>& results,
                                            const std::vector<TargetMetaInfo>&& resultRowShape,

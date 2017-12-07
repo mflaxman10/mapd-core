@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name + ", json path: " +
-         RapidJSONUtils::getPointerPath(_jsonPath);
+  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
+         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath);
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
@@ -161,6 +161,10 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
               _queryCachePtr = queryCacheMap.addQueryResultToCache(
                   sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
             } else {
+              LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
+                           << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
+                           << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
+                           << " bytes available.";
               _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
             }
           } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
@@ -169,6 +173,10 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
           } else {
             // cannot store the results in the cache, so we need to force
             // the query to run on hit-testing. That means removing the cached results
+            LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
+                         << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
+                         << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
+                         << " bytes available.";
             _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
           }
         } else {

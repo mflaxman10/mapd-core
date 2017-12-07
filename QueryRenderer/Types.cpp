@@ -26,6 +26,21 @@ std::string to_string(const RefType refType) {
   return "";
 }
 
+std::string to_string(const RefEventType refEventType) {
+  switch (refEventType) {
+    case RefEventType::UPDATE:
+      return "UPDATE";
+    case RefEventType::REMOVE:
+      return "REMOVE";
+    case RefEventType::REPLACE:
+      return "REPLACE";
+    case RefEventType::ALL:
+      return "ALL";
+  }
+
+  return "";
+}
+
 RawPassData::RawPassData(const int width,
                          const int height,
                          const int numChannels,
@@ -339,5 +354,10 @@ std::ostream& operator<<(std::ostream& os, const QueryRenderer::UserWidgetIdPair
 
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType) {
   os << QueryRenderer::to_string(refType);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refEventType) {
+  os << QueryRenderer::to_string(refEventType);
   return os;
 }

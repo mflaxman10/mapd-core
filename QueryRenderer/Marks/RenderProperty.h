@@ -27,10 +27,11 @@ class BaseRenderProperty {
   BaseRenderProperty(BaseMark* prntMark,
                      const std::string& name,
                      const QueryRendererContextShPtr& ctx,
-                     bool useScale = true,
-                     bool flexibleType = true,
-                     bool allowsAccumulatorScale = false,
-                     bool allowsNonColorStrings = false)
+                     const bool useScale = true,
+                     const bool flexibleType = true,
+                     const bool allowsAccumulatorScale = false,
+                     const bool allowsNonColorStrings = false,
+                     const bool resetOnEmptyDataUpdate = false)
       : _prntMark(prntMark),
         _name(name),
         _useScale(useScale),
@@ -49,7 +50,8 @@ class BaseRenderProperty {
         _scaleConfigPtr(nullptr),
         _flexibleType(flexibleType),
         _scaleRefSubscriptionId(0),
-        _dataRefSubscriptionId(0) {}
+        _dataRefSubscriptionId(0),
+        _resetOnEmptyDataUpdate(resetOnEmptyDataUpdate) {}
 
   virtual ~BaseRenderProperty();
 
@@ -117,9 +119,9 @@ class BaseRenderProperty {
 
   BaseMark* _prntMark;
   std::string _name;
-  bool _useScale;
-  bool _allowsAccumulatorScale;
-  bool _allowsNonColorStrings;
+  const bool _useScale;
+  const bool _allowsAccumulatorScale;
+  const bool _allowsNonColorStrings;
   uint64_t _decimalExpScale;
 
   std::string _vboAttrName;
@@ -165,7 +167,7 @@ class BaseRenderProperty {
   ScaleRefShPtr _scaleConfigPtr;
   ScaleShPtr _scalePtr;
 
-  bool _flexibleType;
+  const bool _flexibleType;
 
   rapidjson::Pointer _fieldJsonPath;
   rapidjson::Pointer _valueJsonPath;
@@ -191,7 +193,7 @@ class BaseRenderProperty {
   virtual bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
   virtual bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
 
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+  virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
   void _clearFieldPath();
   void _clearDataPtr();
   void _clearScalePtr();
@@ -207,6 +209,8 @@ class BaseRenderProperty {
   std::string _printInfo() const;
 
  private:
+  const bool _resetOnEmptyDataUpdate;
+
   std::set<GpuId> _initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap);
   std::set<GpuId> _initUnusedGpus(const std::set<GpuId>& usedGpus);
   bool _initBuffers(const std::map<GpuId, QueryBufferWkPtr>& bufferMap);
@@ -224,11 +228,19 @@ class RenderProperty : public BaseRenderProperty {
   RenderProperty(BaseMark* prntMark,
                  const std::string& name,
                  const QueryRendererContextShPtr& ctx,
-                 bool useScale = true,
-                 bool flexibleType = true,
-                 bool allowsAccumulatorScale = false,
-                 bool allowsNonColorStrings = false)
-      : BaseRenderProperty(prntMark, name, ctx, useScale, flexibleType, allowsAccumulatorScale, allowsNonColorStrings),
+                 const bool useScale = true,
+                 const bool flexibleType = true,
+                 const bool allowsAccumulatorScale = false,
+                 const bool allowsNonColorStrings = false,
+                 const bool resetOnEmptyDataUpdate = false)
+      : BaseRenderProperty(prntMark,
+                           name,
+                           ctx,
+                           useScale,
+                           flexibleType,
+                           allowsAccumulatorScale,
+                           allowsNonColorStrings,
+                           resetOnEmptyDataUpdate),
         _mult(),
         _offset() {
     _resetValue();
@@ -615,13 +627,14 @@ RenderProperty<::Rendering::Colors::ColorUnion, 1>::RenderProperty(
     BaseMark* prntMark,
     const std::string& name,
     const QueryRendererContextShPtr& ctx,
-    bool useScale,
+    const bool useScale,
     // TODO(croot): perhaps remove flexibleType? it ultimately is saying
     // whether or not we can use a scale, right, which we have defined
     // with useScale?
-    bool flexibleType,
-    bool allowsAccumulatorScale,
-    bool allowsNonColorStrings);
+    const bool flexibleType,
+    const bool allowsAccumulatorScale,
+    const bool allowsNonColorStrings,
+    const bool resetOnEmptyDataUpdate);
 
 template <>
 ::Rendering::Colors::ColorUnion RenderProperty<::Rendering::Colors::ColorUnion, 1>::getUniformValue() const;
@@ -652,9 +665,16 @@ class ColorRenderProperty : public RenderProperty<::Rendering::Colors::ColorUnio
   ColorRenderProperty(BaseMark* prntMark,
                       const std::string& name,
                       const QueryRendererContextShPtr& ctx,
-                      bool useScale = true,
-                      bool allowsAccumulatorScale = true)
-      : RenderProperty<::Rendering::Colors::ColorUnion>(prntMark, name, ctx, useScale, false, allowsAccumulatorScale) {}
+                      const bool useScale = true,
+                      const bool allowsAccumulatorScale = true,
+                      const bool resetOnEmptyDataUpdate = false)
+      : RenderProperty<::Rendering::Colors::ColorUnion>(prntMark,
+                                                        name,
+                                                        ctx,
+                                                        useScale,
+                                                        false,
+                                                        allowsAccumulatorScale,
+                                                        resetOnEmptyDataUpdate) {}
 
   ~ColorRenderProperty() {}
 
@@ -675,10 +695,11 @@ class EnumRenderProperty : public RenderProperty<int> {
                      const std::string& name,
                      const QueryDataType enumDataType,
                      const QueryRendererContextShPtr& ctx,
-                     bool useScale = true,
-                     bool flexibleType = true,
+                     const bool useScale = true,
+                     const bool flexibleType = true,
+                     const bool resetOnEmptyDataUpdate = false,
                      std::function<int(const std::string&)> stringConvertFunc = nullptr)
-      : RenderProperty<int>(prntMark, name, ctx, useScale, flexibleType, false, true),
+      : RenderProperty<int>(prntMark, name, ctx, useScale, flexibleType, false, true, resetOnEmptyDataUpdate),
         _enumDataType(enumDataType),
         _stringConvertFunc(stringConvertFunc) {}
 

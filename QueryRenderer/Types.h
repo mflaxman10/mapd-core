@@ -295,10 +295,12 @@ typedef std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)
 
 std::string to_string(const UserWidgetIdPair& value);
 std::string to_string(const RefType refType);
+std::string to_string(const RefEventType refEventType);
 
 }  // namespace QueryRenderer
 
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::UserWidgetIdPair& value);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType);
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refType);
 
 #endif  // QUERYRENDERER_TYPES_H_

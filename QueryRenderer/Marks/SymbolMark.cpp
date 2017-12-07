@@ -134,6 +134,7 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
             ctx,
             true,
             true,
+            false,
             convertStringToSymbolShapeEnum),  // lineJoin, do not support scales at first
       x(this, "x", ctx),
       x2(this, "x2", ctx),
@@ -157,6 +158,7 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
                ctx,
                false,
                true,
+               false,
                convertStringToLineJoinEnum),  // lineJoin, do not support scales at first
       miterLimit(this, "miterLimit", ctx, false),
       _posDimTypes({CoordinateType::PRIMARY, CoordinateType::PRIMARY, DimensionType::VALUE, DimensionType::VALUE}),

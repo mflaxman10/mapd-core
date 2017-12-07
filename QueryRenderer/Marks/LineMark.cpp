@@ -31,6 +31,7 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
                ctx,
                false,
                true,
+               false,
                convertStringToLineJoinEnum),  // lineJoin, do not support scales at first
       miterLimit(this, "miterLimit", ctx, false),
 

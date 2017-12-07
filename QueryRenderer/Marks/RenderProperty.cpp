@@ -512,8 +512,20 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType, const RefOb
     // pass thru to the REPLACE code
     case RefEventType::REPLACE:
       CHECK(_vboAttrName.size());
-      if (_internalInitFromData(_vboAttrName, dataPtr, _scaleConfigPtr != nullptr || _scalePtr != nullptr, false)) {
-        _setShaderDirty();
+      if (!dataPtr->hasAttribute(_vboAttrName)) {
+        if (_resetOnEmptyDataUpdate) {
+          clearReferences();
+        } else {
+          auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(dataPtr.get());
+          THROW_RUNTIME_EX(std::string(*this) + " The data table " +
+                           (jsonDataPtr ? std::string(*jsonDataPtr) : refObjPtr->getName()) +
+                           " does not contain the attribute \"" + _vboAttrName +
+                           "\". Cannot update render property from a " + to_string(refEventType) + " data event.");
+        }
+      } else {
+        if (_internalInitFromData(_vboAttrName, dataPtr, _scaleConfigPtr != nullptr || _scalePtr != nullptr, false)) {
+          _setShaderDirty();
+        }
       }
       break;
     case RefEventType::REMOVE:
@@ -603,11 +615,19 @@ template <>
 RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
                                               const std::string& name,
                                               const QueryRendererContextShPtr& ctx,
-                                              bool useScale,
-                                              bool flexibleType,
-                                              bool allowsAccumulatorScale,
-                                              bool allowsNonColorStrings)
-    : BaseRenderProperty(prntMark, name, ctx, useScale, flexibleType, allowsAccumulatorScale, allowsNonColorStrings),
+                                              const bool useScale,
+                                              const bool flexibleType,
+                                              const bool allowsAccumulatorScale,
+                                              const bool allowsNonColorStrings,
+                                              const bool resetOnEmptyDataUpdate)
+    : BaseRenderProperty(prntMark,
+                         name,
+                         ctx,
+                         useScale,
+                         flexibleType,
+                         allowsAccumulatorScale,
+                         allowsNonColorStrings,
+                         resetOnEmptyDataUpdate),
       _mult(),
       _offset() {
   _resetValue();

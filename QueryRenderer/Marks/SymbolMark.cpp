@@ -383,11 +383,16 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
       setShaderDirty();
     }
 
+    const bool preDoFill = _doFill();
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
+    if (_doFill() != preDoFill) {
+      setShaderDirty();
+    }
 
+    const bool preDoStroke = _doStroke();
     initPropFunc(
         propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
@@ -407,6 +412,9 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
           // set default miterLimit to 10.0
           miterLimit.initializeValue(10.0);
         });
+    if (_doStroke() != preDoStroke) {
+      setShaderDirty();
+    }
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 

@@ -122,11 +122,16 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
 
     // TODO(croot): support "z"
 
+    const bool preDoFill = _doFill();
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
+    if (_doFill() != preDoFill) {
+      setShaderDirty();
+    }
 
+    const bool preDoStroke = _doStroke();
     initPropFunc(
         propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeWidth.initializeValue(0);
@@ -146,6 +151,9 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
+    if (_doStroke() != preDoStroke) {
+      setShaderDirty();
+    }
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
@@ -319,12 +327,15 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 bool PolyMark::_doFill() {
-  return (fillColor.hasVboPtr() || fillColor.hasUboPtr() || fillColor.getUniformValue().opacity() > 0);
+  return (fillColor.hasVboPtr() || fillColor.hasUboPtr() || fillColor.usesScaleConfig() ||
+          fillColor.getUniformValue().opacity() > 0);
 }
 
 bool PolyMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.getUniformValue().opacity() > 0));
+  return ((strokeWidth.hasVboPtr() || strokeWidth.hasUboPtr() || strokeWidth.usesScaleConfig() ||
+           strokeWidth.getUniformValue() > 0) &&
+          (strokeColor.hasVboPtr() || strokeColor.hasUboPtr() || strokeColor.usesScaleConfig() ||
+           strokeColor.getUniformValue().opacity() > 0));
 }
 
 void PolyMark::_updateShader() {

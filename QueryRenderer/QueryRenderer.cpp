@@ -6,6 +6,7 @@
 #include "Marks/Utils.h"
 #include "Scales/Scale.h"
 #include "Scales/Utils.h"
+#include "Utils/Utils.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryRenderUnpremultiplyPass.h"
@@ -1221,9 +1222,15 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
                         "value between 0 (no zlib compression) to 9 (most zlib compression), or -1 (use default).");
 
   auto usedGpus = _ctx->getUsedGpus();
-  _render(usedGpus, false);
+  {
+    START_RENDERER_TIMER(render_timer);
+    _render(usedGpus, false);
+    STOP_RENDERER_TIMER(render_timer, nullptr, INFO, "render");
+  }
 
   try {
+    START_RENDERER_TIMER(png_timer);
+
     int width = getWidth();
     int height = getHeight();
     std::shared_ptr<unsigned char> pixelsPtr = nullptr;
@@ -1286,7 +1293,11 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
       }
     }
 
-    return PngData(width, height, pixelsPtr, compressionLevel);
+    auto r = PngData(width, height, pixelsPtr, compressionLevel);
+
+    STOP_RENDERER_TIMER(png_timer, nullptr, INFO, "makepng");
+
+    return r;
   } catch (const ::Rendering::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;

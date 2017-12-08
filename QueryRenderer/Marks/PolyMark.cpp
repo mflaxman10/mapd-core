@@ -5,6 +5,7 @@
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Utils/Utils.h"
 #include "../Data/QueryPolyDataTable.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
@@ -609,6 +610,8 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     return false;
   }
 
+  START_RENDERER_TIMER(draw_timer);
+
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
@@ -654,7 +657,9 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       renderer->bindShaderStorageBuffer(ssbo);
       itr->second.shaderPtr->bindShaderStorageBufferToBlock("PolyData", ssbo);
     }
+    START_RENDERER_TIMER(polys_timer);
     renderer->drawIndirectIndexBuffers(GL_TRIANGLES);
+    STOP_RENDERER_TIMER(polys_timer, renderer, INFO, "draw(polys)");
   }
 
   // now draw outlines
@@ -697,14 +702,18 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     renderer->bindIndirectDrawBuffer(indvbo);
 
+    START_RENDERER_TIMER(lines_timer);
     if (ssbo) {
       itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
     }
     renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+    STOP_RENDERER_TIMER(lines_timer, renderer, INFO, "draw(lines)");
 
     // reset state
     renderer->setLineWidth(1.0);
   }
+
+  STOP_RENDERER_TIMER(draw_timer, renderer, INFO, "draw");
 
   return true;
 }

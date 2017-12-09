@@ -602,13 +602,14 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   }
 }
 
-void SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
                                                           bool isInitializing,
                                                           const rapidjson::Value* dataObj) {
+  auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
     auto origLayout = _vboQueryDataLayoutPtr;
-    _executeQuery(dataObj);
+    query_execd = _executeQuery(dataObj);
 
     // TODO(adb): do we care if this layout changes? Maybe we want to check the ubo layout instead...
     auto currLayout = _vboQueryDataLayoutPtr;
@@ -625,10 +626,11 @@ void SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& 
     BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, currLayout, use_index_buffer, _name);
   }
   _justInitialized = isInitializing;
+  return query_execd;
 }
 
-void SqlQueryLineDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
-  _runQueryAndInitResources(qrmGpuCache, false);
+bool SqlQueryLineDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+  return _runQueryAndInitResources(qrmGpuCache, false);
 }
 
 template <typename T>
@@ -1472,8 +1474,9 @@ LineRowDataShPtr LineDataTable::_createRowData() {
   return rowDataPtr;
 }
 
-void LineDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool LineDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
   BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, nullptr, /*use_index_buffer=*/true);
+  return false;  // data was not updated here, so returning false
 }
 
 };  // namespace QueryRenderer

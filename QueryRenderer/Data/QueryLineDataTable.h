@@ -173,10 +173,10 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQuer
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  void _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+  bool _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
                                  bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
-  void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };
 
 class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJSON {
@@ -238,7 +238,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createLineIndexData();
   LineRowDataShPtr _createRowData();
 
-  void _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };
 
 };  // namespace QueryRenderer

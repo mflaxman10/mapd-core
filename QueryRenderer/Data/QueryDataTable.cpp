@@ -263,13 +263,14 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   }
 }
 
-void SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+bool SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
                                                       const bool isInitializing,
                                                       const rapidjson::Value* dataObj) {
+  bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
     auto origLayout = _vboQueryDataLayoutPtr;
-    if (!_executeQuery(dataObj)) {
+    if ((query_execd = !_executeQuery(dataObj))) {
       _currBufOffsetBytes.clear();
     }
 
@@ -314,12 +315,14 @@ void SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmP
   }
 
   _justInitialized = isInitializing;
+  return query_execd;
 }
 
-void SqlQueryDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+bool SqlQueryDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+  bool data_updated = false;
   if (!_justInitialized) {
     if (!_isInternalCacheUpToDate()) {
-      _runQueryAndInitResources(qrmPerGpuDataPtr, false);
+      data_updated = _runQueryAndInitResources(qrmPerGpuDataPtr, false);
     } else {
       _layoutChanged = false;
       _layoutOffsetChanged = false;
@@ -327,6 +330,7 @@ void SqlQueryDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmPerGpuDat
   } else {
     _justInitialized = false;
   }
+  return data_updated;
 }
 
 const std::string DataTable::defaultIdColumnName = "rowid";
@@ -735,8 +739,9 @@ std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> DataT
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-void DataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+bool DataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
   BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr);
+  return false;  // the data has not been updated at this point, so returning false
 }
 
 QueryBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {

@@ -93,10 +93,10 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  void _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+  bool _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
                                  const bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
-  void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };
 
 struct TypelessColumnData {
@@ -297,7 +297,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   std::pair<::Rendering::GL::Resources::GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData();
 
-  void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };
 
 typedef std::unique_ptr<DataTable> DataTableUqPtr;

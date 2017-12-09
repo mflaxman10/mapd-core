@@ -477,9 +477,10 @@ void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
   }
 }
 
-void SqlQueryPolyDataTableCache::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool SqlQueryPolyDataTableCache::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
   // this does nothing as this class is used as a cache and is updated by the
   // manager of the cache where appropriate.
+  return false;
 }
 
 SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
@@ -717,7 +718,8 @@ const std::string* SqlQueryPolyDataTableJSON::_getSqlStrToUse() const {
   return (_sqlQueryStrOverride.length() ? &_sqlQueryStrOverride : &_sqlQueryStr);
 }
 
-void SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, const rapidjson::Value* dataObj) {
+bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, const rapidjson::Value* dataObj) {
+  bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
     bool resetCache = false;
@@ -734,7 +736,7 @@ void SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
                                           : "nullptr");
     }
 
-    _executeQuery(dataObj, _sqlQueryStrOverride);
+    query_execd = _executeQuery(dataObj, _sqlQueryStrOverride);
 
     if (resetCache) {
       // now initialize resources
@@ -743,18 +745,21 @@ void SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
   }
 
   _justInitialized = isInitializing;
+  return query_execd;
 }
 
-void SqlQueryPolyDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
   // TODO(croot): only need to execute the query when
   // the query has changed -- which is currently handled in the _updateFromJSONObj method
   // but what if the tables themselves have changed? Should re-run query in that case
   // here.
+  bool data_updated = false;
   if (!_isInternalCacheUpToDate()) {
-    _runQueryAndInitResources(false);
+    data_updated = _runQueryAndInitResources(false);
   } else {
     _justInitialized = false;
   }
+  return data_updated;
 }
 
 template <typename T>
@@ -1837,7 +1842,7 @@ PolyRowDataShPtr PolyDataTable::_createRowData() {
   return rowDataPtr;
 }
 
-void PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryDataTableVBO::_initGpuResources()
 
@@ -1856,6 +1861,8 @@ void PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
   for (auto gpuId : unusedGpus) {
     _perGpuData.erase(gpuId);
   }
+
+  return false;  // the actual data was not updated here, so returning false
 }
 
 }  // namespace QueryRenderer

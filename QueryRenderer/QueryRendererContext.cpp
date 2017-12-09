@@ -76,7 +76,12 @@ void QueryRendererContext::_updateConfigGpuResources() {
   for (auto dataPtr : _dataTableMap) {
     auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(dataPtr);
     CHECK(dtPtr);
-    dtPtr->_initGpuResources(qrmGpuCache);
+    if (dtPtr->_initGpuResources(qrmGpuCache)) {
+      auto jsonPtr = std::dynamic_pointer_cast<JSONRefObject>(dtPtr);
+      if (jsonPtr) {
+        _fireRefEvent(RefEventType::UPDATE, jsonPtr);
+      }
+    }
   }
 
   for (auto& scalePtr : _scaleConfigMap) {

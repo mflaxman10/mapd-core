@@ -37,7 +37,7 @@ class BaseQueryDataTable {
   std::string _printInfo() const { return "table type: " + to_string(_baseType) + ", data type: " + to_string(_type); }
 
  private:
-  virtual void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) = 0;
+  virtual bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) = 0;
 
   friend class QueryRendererContext;
 };

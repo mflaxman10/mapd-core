@@ -152,7 +152,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   std::string _polyTableName;
   std::string _sqlQueryStr;
 
-  void _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
   BaseQueryPolyDataTable::PerGpuDataMap& getAllQueryBuffers() { return _perGpuData; }
@@ -219,8 +219,8 @@ class SqlQueryPolyDataTableJSON : public BaseQueryDataTable, public BaseQueryDat
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  void _runQueryAndInitResources(bool isInitializing, const rapidjson::Value* dataObj = nullptr);
-  void _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _runQueryAndInitResources(bool isInitializing, const rapidjson::Value* dataObj = nullptr);
+  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)
@@ -288,7 +288,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createPolyDrawData();
   PolyRowDataShPtr _createRowData();
 
-  void _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };
 
 }  // namespace QueryRenderer

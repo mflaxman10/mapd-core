@@ -425,8 +425,8 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
-         "\", parent mark type: " + to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName + "\", parent mark type: " +
+         to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
@@ -510,9 +510,14 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType, const RefOb
     case RefEventType::UPDATE:
       CHECK(dataPtr == _dataPtr);
     // pass thru to the REPLACE code
-    case RefEventType::REPLACE:
+    case RefEventType::REPLACE: {
       CHECK(_vboAttrName.size());
-      if (!dataPtr->hasAttribute(_vboAttrName)) {
+      const auto* sqlDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataPtr.get());
+      // TODO(croot): do an improved check here for when we're doing a distributed render?
+      // The getResultRows() check here verifies that the query was actually performed
+      // on this node, but the chris/vega_xforms branch has some slightly improved ways
+      // of determining distributed queries that might be better here.
+      if ((!sqlDataPtr || sqlDataPtr->getResultRows()) && !dataPtr->hasAttribute(_vboAttrName)) {
         if (_resetOnEmptyDataUpdate) {
           clearReferences();
         } else {
@@ -527,7 +532,7 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType, const RefOb
           _setShaderDirty();
         }
       }
-      break;
+    } break;
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(std::string(*this) + ": Error, data table " + refObjPtr->getName() +
                        " has been removed but is still being referenced by this render property.")

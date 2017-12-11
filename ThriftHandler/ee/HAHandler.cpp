@@ -580,7 +580,10 @@ void HAHandler::sql_execute_df(TDataFrame& _return,
   mapd_handler_->sql_execute_df(_return, session, query, device_type, device_id, first_n);
 };
 
-void HAHandler::deallocate_df(const TDataFrame& df, const TDeviceType::type device_type, const int32_t device_id) {}
+void HAHandler::deallocate_df(const TSessionId& session,
+                              const TDataFrame& df,
+                              const TDeviceType::type device_type,
+                              const int32_t device_id) {}
 
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,

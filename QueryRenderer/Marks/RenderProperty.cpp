@@ -425,8 +425,8 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName + "\", parent mark type: " +
-         to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
+         "\", parent mark type: " + to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
@@ -517,7 +517,8 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType, const RefOb
       // The getResultRows() check here verifies that the query was actually performed
       // on this node, but the chris/vega_xforms branch has some slightly improved ways
       // of determining distributed queries that might be better here.
-      if ((!sqlDataPtr || sqlDataPtr->getResultRows()) && !dataPtr->hasAttribute(_vboAttrName)) {
+      if ((!sqlDataPtr || sqlDataPtr->getResultRows()) && dataPtr->getUsedGpuIds().size() &&
+          !dataPtr->hasAttribute(_vboAttrName)) {
         if (_resetOnEmptyDataUpdate) {
           clearReferences();
         } else {

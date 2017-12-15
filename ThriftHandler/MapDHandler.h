@@ -109,6 +109,7 @@ class MapDHandler : public MapDIf {
               const bool enable_rendering,
               const size_t cpu_buffer_mem_bytes,
               const size_t render_mem_bytes,
+              const size_t render_poly_cache_bytes,
               const int num_gpus,
               const int start_gpu,
               const size_t reserved_gpu_mem,

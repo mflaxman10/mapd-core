@@ -293,6 +293,7 @@ void throw_render_disabled() {
 
 MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const size_t render_mem_bytes,
+                                     const size_t render_poly_cache_bytes,
                                      const int num_gpus,
                                      const int start_gpu)
     : mapd_handler_(mapd_handler) {
@@ -306,6 +307,7 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                                                   (leaf_aggregator.leafCount() > 0 ? 1 : num_gpus),
                                                                   start_gpu,
                                                                   render_mem_bytes,
+                                                                  render_poly_cache_bytes,
                                                                   500,
                                                                   4));
   } else {

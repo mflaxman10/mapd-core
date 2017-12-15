@@ -42,7 +42,8 @@ class QueryRenderManager {
   QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                      int numGpus = -1,
                      int startGpu = 0,
-                     const size_t queryResultBufferSize = 500000,
+                     const size_t renderMemBytes = 500000,
+                     const size_t renderPolyCacheBytes = 300000,
                      const size_t renderCacheLimit = 500,
                      const size_t numSamples = 1);
 
@@ -256,8 +257,9 @@ class QueryRenderManager {
   void _initialize(Rendering::WindowManager& windowMgr,
                    int numGpus,
                    int startGpu,
-                   size_t queryResultBufferSize,
-                   size_t numSamples);
+                   const size_t renderMemBytes,
+                   const size_t renderPolyCacheBytes,
+                   const size_t numSamples);
   void _resetQueryResultBuffers() noexcept;
 
   void _setActiveUserWidget(const std::string& userId, int widgetId) const;

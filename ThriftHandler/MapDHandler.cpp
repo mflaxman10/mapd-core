@@ -114,6 +114,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
                          const bool enable_rendering,
                          const size_t cpu_buffer_mem_bytes,
                          const size_t render_mem_bytes,
+                         const size_t render_poly_cache_bytes,
                          const int num_gpus,
                          const int start_gpu,
                          const size_t reserved_gpu_mem,
@@ -199,7 +200,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
 
   if (enable_rendering) {
     try {
-      render_handler_.reset(new MapDRenderHandler(this, render_mem_bytes, num_gpus, start_gpu));
+      render_handler_.reset(new MapDRenderHandler(this, render_mem_bytes, render_poly_cache_bytes, num_gpus, start_gpu));
     } catch (const std::exception& e) {
       LOG(ERROR) << "Backend rendering disabled: " << e.what();
     }

@@ -252,8 +252,13 @@ int main(int argc, char** argv) {
   bool enable_dynamic_watchdog = false;
   unsigned dynamic_watchdog_time_limit = 10000;
 
+#ifdef DEBUGGER_ATTACHMENT_DELAY
+  sleep(10);
+#endif
+
   size_t cpu_buffer_mem_bytes = 0;  // 0 will cause DataMgr to auto set this based on available memory
   size_t render_mem_bytes = 500000000;
+  size_t render_poly_cache_bytes = 300000000;
   int num_gpus = -1;  // Can be used to override number of gpus detected on system - -1 means do not override
   int start_gpu = 0;
   size_t num_reader_threads = 0;   // number of threads used when loading data
@@ -302,6 +307,9 @@ int main(int argc, char** argv) {
   desc.add_options()("render-mem-bytes",
                      po::value<size_t>(&render_mem_bytes)->default_value(render_mem_bytes),
                      "Size of memory reserved for rendering [bytes]");
+  desc.add_options()("render-poly-cache-bytes",
+                     po::value<size_t>(&render_poly_cache_bytes)->default_value(render_poly_cache_bytes),
+                     "Size of memory reserved for geo rendering [bytes]");
 #endif  // HAVE_RENDERING
   desc.add_options()("num-gpus", po::value<int>(&num_gpus)->default_value(num_gpus), "Number of gpus to use");
   desc.add_options()("start-gpu", po::value<int>(&start_gpu)->default_value(start_gpu), "First gpu to use");
@@ -686,6 +694,7 @@ int main(int argc, char** argv) {
                                                   enable_rendering,
                                                   cpu_buffer_mem_bytes,
                                                   render_mem_bytes,
+                                                  render_poly_cache_bytes,
                                                   num_gpus,
                                                   start_gpu,
                                                   reserved_gpu_mem,

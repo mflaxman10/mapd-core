@@ -300,7 +300,7 @@ int main(int argc, char* argv[]) {
   // FLAGS_log_dir = "./LOGS";
 
   CudaMgr_Namespace::CudaMgr cudaMgr(-1, 0);
-  std::unique_ptr<QueryRenderManager> renderManager(new QueryRenderManager(&cudaMgr, -1, 0, 500000, 1500, 4));
+  std::unique_ptr<QueryRenderManager> renderManager(new QueryRenderManager(&cudaMgr, -1, 0, 500000, 300000, 1500, 4));
 
   std::string configJSON;
   const std::string userId = "1";

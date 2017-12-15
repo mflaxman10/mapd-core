@@ -232,7 +232,8 @@ void QueryRenderManager::ChangeLastRenderTime::operator()(SessionData& sd) {
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                        int numGpus,
                                        int startGpu,
-                                       const size_t queryResultBufferSize,
+                                       const size_t renderMemBytes,
+                                       const size_t renderPolyCacheBytes,
                                        const size_t renderCacheLimit,
                                        const size_t numSamples)
     : _cudaMgr(cudaMgr),
@@ -252,7 +253,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   // into the main MapDServer or MapDHandler code
   blosc_init();
 #endif
-  _initialize(windowMgr, numGpus, startGpu, queryResultBufferSize, numSamples);
+  _initialize(windowMgr, numGpus, startGpu, renderMemBytes, renderPolyCacheBytes, numSamples);
 }
 
 QueryRenderManager::~QueryRenderManager() {
@@ -264,8 +265,9 @@ QueryRenderManager::~QueryRenderManager() {
 void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                                      int numGpus,
                                      int startGpu,
-                                     size_t queryResultBufferSize,
-                                     size_t numSamples) {
+                                     const size_t renderMemBytes,
+                                     const size_t renderPolyCacheBytes,
+                                     const size_t numSamples) {
 #ifdef HAVE_CUDA
   CHECK(_cudaMgr);
   unsigned int cudaDeviceCount;
@@ -400,7 +402,7 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                                                                supportsInt64));
     }
 
-    gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), queryResultBufferSize));
+    gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), renderMemBytes));
 
     // create a framebuffer for anti-aliasing.
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers into
@@ -444,12 +446,14 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
   }
 
   // now initialize the query caches now that everything's been initialized
-  // TODO(croot): expose as an argument
-  const size_t maxPolyCacheSize = 300000000;
-  _gpuCache->polyCacheMap.reset(new SqlPolyQueryCacheMap(_gpuCache.get(), maxPolyCacheSize));
+  _gpuCache->polyCacheMap.reset(new SqlPolyQueryCacheMap(_gpuCache.get(), renderPolyCacheBytes));
 
-  LOG(INFO) << "QueryRenderManager initialized for rendering. start GPU: " << startDevice << ", num GPUs: " << numGpus
-            << ", Render cache limit: " << _renderCacheLimit;
+  LOG(INFO) << "QueryRenderManager initialized for rendering...";
+  LOG(INFO) << "  Start GPU          " << startDevice;
+  LOG(INFO) << "  Num GPUs           " << numGpus;
+  LOG(INFO) << "  Render Cache Limit " << _renderCacheLimit;
+  LOG(INFO) << "  Render Mem (bytes) " << renderMemBytes;
+  LOG(INFO) << "  Poly Cache (bytes) " << renderPolyCacheBytes;
 }
 
 void QueryRenderManager::_resetQueryResultBuffers() noexcept {

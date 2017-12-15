@@ -31,7 +31,11 @@ class MapDRenderHandler {
   ~MapDRenderHandler() {}
 
  private:
-  MapDRenderHandler(MapDHandler* mapd_handler, const size_t render_mem_bytes, const int num_gpus, const int start_gpu) {
+  MapDRenderHandler(MapDHandler* mapd_handler,
+                    const size_t render_mem_bytes,
+                    const size_t render_poly_cache_bytes,
+                    const int num_gpus,
+                    const int start_gpu) {
     throw std::runtime_error("Rendering is only supported in the Enterprise and Community Editions");
   }
 

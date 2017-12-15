@@ -62,7 +62,13 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
                         const QueryIndirectVboShPtr& indvbo = nullptr,
                         const QueryIndirectIboShPtr& indibo = nullptr,
                         const PolyRowDataShPtr& rowDataPtr = nullptr)
-        : BasePerGpuData(data), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo), rowDataPtr(rowDataPtr) {}
+        : BasePerGpuData(data),
+          vbo(vbo),
+          ibo(ibo),
+          ssbo(ssbo),
+          indvbo(indvbo),
+          indibo(indibo),
+          rowDataPtr(rowDataPtr) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
           vbo(data.vbo),
@@ -120,10 +126,9 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
                                                     const QueryDataLayoutShPtr& vertLayout = nullptr,
                                                     const QueryDataLayoutShPtr& ssboLayout = nullptr);
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffersFromLayout(
-      const std::string& attrName,
-      const QueryDataLayoutShPtr& vertLayout = nullptr,
-      const QueryDataLayoutShPtr& ssboLayout = nullptr);
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffersFromLayout(const std::string& attrName,
+                                                                      const QueryDataLayoutShPtr& vertLayout = nullptr,
+                                                                      const QueryDataLayoutShPtr& ssboLayout = nullptr);
   QueryDataType getAttributeType(const std::string& attrName) final;
   QueryDataType getAttributeTypeFromLayout(const std::string& attrName,
                                            const QueryDataLayoutShPtr& vertLayout = nullptr,

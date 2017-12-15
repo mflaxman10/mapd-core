@@ -31,7 +31,13 @@ void checkGLMemError(const char* file, int line);
 
 #define MAPD_CHECK_GL_MEMORY_ERROR() (checkGLMemError(__FILE__, __LINE__))
 
-void defaultDebugCallback(gl::GLenum source, gl::GLenum type, gl::GLuint id, gl::GLenum severity, gl::GLsizei length, const gl::GLchar* message, const void* userParam);
+void defaultDebugCallback(gl::GLenum source,
+                          gl::GLenum type,
+                          gl::GLuint id,
+                          gl::GLenum severity,
+                          gl::GLsizei length,
+                          const gl::GLchar* message,
+                          const void* userParam);
 
 }  // namespace GL
 

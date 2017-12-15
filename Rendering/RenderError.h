@@ -35,16 +35,15 @@ class OutOfGpuMemoryError : public RenderError {
 
 }  // namespace Rendering
 
-#define RUNTIME_EX_ASSERT(condition, errstr)                    \
-  (condition) ? (void)0 : ([&]() {                              \
-    LOG(ERROR) << errstr;                                       \
+#define RUNTIME_EX_ASSERT(condition, errstr)                                              \
+  (condition) ? (void)0 : ([&]() {                                                        \
+    LOG(ERROR) << errstr;                                                                 \
     throw ::Rendering::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr); \
   }())
 
-#define RUNTIME_EX_ASSERT_NO_LOG(condition, errstr)                    \
-  (condition) ? (void)0 : ([&]() {                              \
-    throw ::Rendering::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr); \
-  }())
+#define RUNTIME_EX_ASSERT_NO_LOG(condition, errstr) \
+  (condition) ? (void)0                             \
+              : ([&]() { throw ::Rendering::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr); }())
 
 #define THROW_RUNTIME_EX(errstr) \
   LOG(ERROR) << errstr;          \

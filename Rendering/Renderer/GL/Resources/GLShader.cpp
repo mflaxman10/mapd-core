@@ -1328,16 +1328,12 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     MAPD_CHECK_GL_ERROR(glGetProgramResourceName(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
     std::string attrNameStr(attrName);
 
-    // get (DEBUG: all the possible) properties
-    const GLenum properties3[11] = { GL_TYPE, GL_ARRAY_SIZE, GL_OFFSET, GL_BLOCK_INDEX,
-                                     GL_ARRAY_STRIDE, GL_MATRIX_STRIDE, GL_IS_ROW_MAJOR,
-                                     GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER,
-                                     GL_TOP_LEVEL_ARRAY_SIZE, GL_TOP_LEVEL_ARRAY_STRIDE };
-    GLint values[11];
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 11, properties3, 11, nullptr, values));
+    // get type and size
+    const GLenum properties3[2] = { GL_TYPE, GL_ARRAY_SIZE };
+    GLint values[2];
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 2, properties3, 2, nullptr, values));
     GLenum attrType = (GLenum)values[0];
     GLint attrSz = values[2];
-    //GLint attrOffset = values[3];
 
     // split the name
     // we don't care about the first part which is the top level array name
@@ -1359,10 +1355,10 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   // verify that the SSBO was built properly
   for (const auto& shaderStorageBlockItr : _shaderStorageBlockAttrs) {
     shaderStorageBlockItr.second->blockLayoutPtr->endAddingAttrs();
-//    CHECK(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize) ==
-//          shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
-//        << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
-//        << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
+    CHECK(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize) ==
+          shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
+          << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
+          << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
   }
 
   // now setup the vertex attributes

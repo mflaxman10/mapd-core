@@ -5,7 +5,7 @@
 
 namespace QueryRenderer {
 struct LineTemplate_Vert {
-    static const std::string source;
+  static const std::string source;
 };
 }  // namespace QueryRenderer
 

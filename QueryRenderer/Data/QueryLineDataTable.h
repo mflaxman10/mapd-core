@@ -63,7 +63,13 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
                         const QueryIndirectVboShPtr& indvbo = nullptr,
                         const QueryIndirectIboShPtr& indibo = nullptr,
                         const LineRowDataShPtr& rowDataPtr = nullptr)
-        : BasePerGpuData(data), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo), rowDataPtr(rowDataPtr) {}
+        : BasePerGpuData(data),
+          vbo(vbo),
+          ibo(ibo),
+          ssbo(ssbo),
+          indvbo(indvbo),
+          indibo(indibo),
+          rowDataPtr(rowDataPtr) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
           vbo(data.vbo),

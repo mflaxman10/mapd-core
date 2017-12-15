@@ -601,14 +601,14 @@ struct PolyData2d {
   ~PolyData2d() {}
 
   size_t numVerts() const {
-      size_t s = coords.size();
-      CHECK(s % 2 == 0);
-      return s / 2;
+    size_t s = coords.size();
+    CHECK(s % 2 == 0);
+    return s / 2;
   }
   size_t numTris() const {
-      size_t s = triangulation_indices.size();
-      CHECK(s % 3 == 0);
-      return s / 3;
+    size_t s = triangulation_indices.size();
+    CHECK(s % 3 == 0);
+    return s / 3;
   }
   size_t numLineLoops() const { return lineDrawInfo.size(); }
   size_t numIndices() const { return triangulation_indices.size(); }

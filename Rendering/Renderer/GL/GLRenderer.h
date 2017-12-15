@@ -108,7 +108,10 @@ class GLRenderer : public Renderer {
   void setBlendEquationSeparate(const gl::GLenum modeRGB, const gl::GLenum modeAlpha, const int drawBufferId = -1);
 
   void setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass);
-  void setStencilOpSeparate(const gl::GLenum face, const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass);
+  void setStencilOpSeparate(const gl::GLenum face,
+                            const gl::GLenum sfail,
+                            const gl::GLenum dpfail,
+                            const gl::GLenum dppass);
   void setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
   void setStencilFuncSeparate(const gl::GLenum face, const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
   void setStencilMask(const gl::GLuint mask);

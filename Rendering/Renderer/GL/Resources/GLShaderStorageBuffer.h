@@ -17,24 +17,24 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
   explicit GLShaderStorageBuffer(const RendererWkPtr& rendererPtr,
                                  BufferAccessType accessType = BufferAccessType::WRITE,
                                  BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-	  : GLBlockBuffer(rendererPtr,
-	                  GLResourceType::SHADER_STORAGE_BUFFER,
-	                  GLBufferType::SHADER_STORAGE_BUFFER,
+      : GLBlockBuffer(rendererPtr,
+                      GLResourceType::SHADER_STORAGE_BUFFER,
+                      GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
-	                  accessType,
-	                  accessFreq) {};
+                      accessType,
+                      accessFreq){};
 
   explicit GLShaderStorageBuffer(const RendererWkPtr& rendererPtr,
                                  size_t numBytes,
                                  BufferAccessType accessType = BufferAccessType::WRITE,
                                  BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-	  : GLBlockBuffer(rendererPtr,
-	                  GLResourceType::SHADER_STORAGE_BUFFER,
-	                  GLBufferType::SHADER_STORAGE_BUFFER,
+      : GLBlockBuffer(rendererPtr,
+                      GLResourceType::SHADER_STORAGE_BUFFER,
+                      GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
-	                  numBytes,
-	                  accessType,
-	                  accessFreq) {};
+                      numBytes,
+                      accessType,
+                      accessFreq){};
 
   friend class ::Rendering::GL::GLResourceManager;
 };

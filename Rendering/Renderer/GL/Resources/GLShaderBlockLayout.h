@@ -25,7 +25,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     return _itemByteSize;
   }
 
-  size_t getNumBytesPerItem() const final { return _itemByteSize; } // instead of SSBO alignment
+  size_t getNumBytesPerItem() const final { return _itemByteSize; }  // instead of SSBO alignment
 
   void beginAddingAttrs();
   void endAddingAttrs();

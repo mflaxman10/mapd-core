@@ -121,7 +121,6 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
-
 };
 
 // subclass for SSBOs
@@ -141,7 +140,6 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
-
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {
@@ -274,7 +272,8 @@ class GLShader : public GLResource {
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformAttrInfo>> UniformAttrMap;
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformBlockAttrInfo>> UniformBlockAttrMap;
   typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformSubroutineAttrInfo>> UniformSubroutineAttrMap;
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::ShaderStorageBlockAttrInfo>> ShaderStorageBlockAttrMap;
+  typedef std::unordered_map<std::string, std::unique_ptr<detail::ShaderStorageBlockAttrInfo>>
+      ShaderStorageBlockAttrMap;
 
   gl::GLuint _vertShaderId;
   gl::GLuint _geomShaderId;

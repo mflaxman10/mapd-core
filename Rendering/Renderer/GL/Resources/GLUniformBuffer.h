@@ -11,30 +11,30 @@ namespace Resources {
 
 class GLUniformBuffer : public GLBlockBuffer {
  public:
-    ~GLUniformBuffer() {}
+  ~GLUniformBuffer() {}
 
  private:
   explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
                            BufferAccessType accessType = BufferAccessType::WRITE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-    : GLBlockBuffer(rendererPtr,
-                    GLResourceType::UNIFORM_BUFFER,
-                    GLBufferType::UNIFORM_BUFFER,
-                    gl::GL_UNIFORM_BUFFER,
-                    accessType,
-                    accessFreq) {};
+      : GLBlockBuffer(rendererPtr,
+                      GLResourceType::UNIFORM_BUFFER,
+                      GLBufferType::UNIFORM_BUFFER,
+                      gl::GL_UNIFORM_BUFFER,
+                      accessType,
+                      accessFreq){};
 
   explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
                            size_t numBytes,
                            BufferAccessType accessType = BufferAccessType::WRITE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-    : GLBlockBuffer(rendererPtr,
+      : GLBlockBuffer(rendererPtr,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
                       numBytes,
                       accessType,
-                      accessFreq) {};
+                      accessFreq){};
 
   friend class ::Rendering::GL::GLResourceManager;
 };

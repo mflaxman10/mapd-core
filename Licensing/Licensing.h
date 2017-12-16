@@ -6,7 +6,6 @@
 #include <vector>
 #include <unordered_map>
 #include <boost/filesystem.hpp>
-#include "libjwt.h"
 
 namespace Licensing {
 

@@ -1333,7 +1333,7 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     GLint values[2];
     MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 2, properties3, 2, nullptr, values));
     GLenum attrType = (GLenum)values[0];
-    GLint attrSz = values[2];
+    GLint attrSz = values[1];
 
     // split the name
     // we don't care about the first part which is the top level array name

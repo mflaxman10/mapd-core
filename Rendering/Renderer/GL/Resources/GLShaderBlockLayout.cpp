@@ -78,7 +78,12 @@ void GLShaderBlockLayout::beginAddingAttrs() {
 }
 
 void GLShaderBlockLayout::endAddingAttrs() {
-  if (_layoutType == ShaderBlockLayoutType::STD140 || _layoutType == ShaderBlockLayoutType::STD430) {
+  // simon.eves
+  // only do this padding for UBOs, not SSBOs, since SSBOs are tightly-packed arrays
+  // @TODO the Layout class really needs to be aware of what type of buffer it's being used for, regardless of packing
+  // type
+  // rather than continuing the possibly-rash assumption that std430 means SSBO and std140 means UBO
+  if (_layoutType == ShaderBlockLayoutType::STD140) {
     static const size_t byteAlignment = 4 * sizeof(float);
     size_t offset;
     if ((offset = _itemByteSize % byteAlignment) != 0) {
@@ -113,38 +118,35 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
 
   std::string rtn;
 
-  if (storageQualifier == StorageQualifier::UNIFORM)
-  {
-      // TODO(croot) what about other layout/binding/location rules?
-      switch (_layoutType) {
-        case ShaderBlockLayoutType::PACKED:
-          rtn += "layout(packed) ";
-          break;
-        case ShaderBlockLayoutType::SHARED:
-          rtn += "layout(shared) ";
-          break;
-        case ShaderBlockLayoutType::STD140:
-          rtn += "layout(std140) ";
-          break;
-        case ShaderBlockLayoutType::STD430:
-          rtn += "layout(std430) ";
-          break;
-      }
+  if (storageQualifier == StorageQualifier::UNIFORM) {
+    // TODO(croot) what about other layout/binding/location rules?
+    switch (_layoutType) {
+      case ShaderBlockLayoutType::PACKED:
+        rtn += "layout(packed) ";
+        break;
+      case ShaderBlockLayoutType::SHARED:
+        rtn += "layout(shared) ";
+        break;
+      case ShaderBlockLayoutType::STD140:
+        rtn += "layout(std140) ";
+        break;
+      case ShaderBlockLayoutType::STD430:
+        rtn += "layout(std430) ";
+        break;
+    }
 
-      rtn += "uniform " + blockName + " {\n";
-      for (auto& attrInfoPtr : _attrMap) {
-        rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
-      }
-      rtn += "}";
+    rtn += "uniform " + blockName + " {\n";
+    for (auto& attrInfoPtr : _attrMap) {
+      rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+    }
+    rtn += "}";
 
-      if (instanceName.length()) {
-        rtn += " " + instanceName + ";\n";
-      } else {
-        rtn += ";\n";
-      }
-  }
-  else if (storageQualifier == StorageQualifier::BUFFER)
-  {
+    if (instanceName.length()) {
+      rtn += " " + instanceName + ";\n";
+    } else {
+      rtn += ";\n";
+    }
+  } else if (storageQualifier == StorageQualifier::BUFFER) {
     // only std430 supported for these
     CHECK(_layoutType == ShaderBlockLayoutType::STD430) << "SSBOs only support std430 layout";
 
@@ -160,10 +162,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     rtn += "layout(std430) buffer " + blockName + " {\n";
     rtn += "  " + blockName + "Type " + instanceName + "[];\n";
     rtn += "};";
-  }
-  else
-  {
-      CHECK(false) << "Unknown Storage Qualifier (" << to_string(storageQualifier) << ")";
+  } else {
+    CHECK(false) << "Unknown Storage Qualifier (" << to_string(storageQualifier) << ")";
   }
 
   return rtn;

@@ -253,6 +253,9 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
 
     if (gpuData.totalUsedBytes + totalNumBytes > _maxCacheBytes) {
       useCacheBuffers = false;
+      LOG(INFO) << "Cannot cache " << totalNumBytes << " bytes (" << (totalNumBytes - uniqueNumBytes)
+                << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId << ". There is currently "
+                << gpuData.totalUsedBytes << " of " << _maxCacheBytes << " total bytes used in the poly cache.";
     }
 
     PolyCacheMap* polyCacheMapToUse;
@@ -310,6 +313,11 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         sqlmap = &polyCache->sqlCacheMap;
         sqlLookup = &(sqlmap->get<CacheSqlTag>());
         CHECK(sqlLookup->find(queryStr) == sqlLookup->end());
+
+        LOG(INFO) << "Cannot cache an additional " << uniqueNumBytes << " bytes for query " << queryStr << " on gpu "
+                  << gpuId << ". There is currently " << gpuData.totalUsedBytes << " of " << _maxCacheBytes
+                  << " total bytes used in the poly cache. (NOTE: the entire cache for the query requires "
+                  << totalNumBytes << " bytes)";
       }
 
       auto sqlemplaceitr = sqlmap->emplace(

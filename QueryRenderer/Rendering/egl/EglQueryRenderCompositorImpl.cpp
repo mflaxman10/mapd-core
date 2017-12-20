@@ -598,7 +598,7 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
   size_t maxSize = 0;
   for (auto& itr : _consumedRsrcs) {
     for (int i = static_cast<int>(itr.second.accumTextures.size()) - 1; i >= static_cast<int>(maxSize); --i) {
-      if (!itr.second.accumTextures[i].isEmpty() && i > static_cast<int>(maxSize)) {
+      if (!itr.second.accumTextures[i].isEmpty() && i >= static_cast<int>(maxSize)) {
         maxSize = i + 1;
         break;
       }
@@ -750,7 +750,8 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
   std::unique_ptr<CudaStateGuard> localCudaStateGuard;
 
   if (accumulatorScalePtr) {
-    CHECK(_accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
+    CHECK(_accumulationCpTextureArray && _accumulationTextureArray);
+    CHECK_EQ(_accumulationCpTextureArray->getDepth(), _accumulationTextureArray->getDepth());
     _rendererPtr->makeActiveOnCurrentThread();
     _rndrCudaStateGuard->mapCudaRsrc(_accumulationCpRsrc);
 

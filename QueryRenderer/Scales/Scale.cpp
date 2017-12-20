@@ -62,16 +62,25 @@ const std::vector<std::string> BaseScale::scaleVertexShaderSource = {
 };
 
 const size_t BaseScale::maxAccumTextures = 30;
-size_t BaseScale::convertNumAccumValsToNumAccumTextures(size_t numAccumVals, AccumulatorType accumType) {
-  if (accumType == AccumulatorType::DENSITY) {
-    return 1;
-  } else if (accumType == AccumulatorType::PCT) {
-    return 2;
+size_t BaseScale::convertNumAccumValsToNumAccumTextures(const size_t numAccumVals, const AccumulatorType accumType) {
+  switch (accumType) {
+    case AccumulatorType::DENSITY:
+      return 1;
+    case AccumulatorType::PCT:
+      return 2;
+    case AccumulatorType::BLEND:
+    case AccumulatorType::MIN:
+    case AccumulatorType::MAX:
+      return (numAccumVals + 1) / 2;
+    case AccumulatorType::UNDEFINED:
+      return 0;
+    case AccumulatorType::ALL:
+      CHECK(false);
   }
-  return (numAccumVals + 1) / 2;
+  return 0;
 }
 
-size_t BaseScale::convertNumAccumTexturesToNumAccumVals(size_t numAccumTxts, AccumulatorType accumType) {
+size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxts, const AccumulatorType accumType) {
   RUNTIME_EX_ASSERT(accumType != AccumulatorType::DENSITY && accumType != AccumulatorType::PCT,
                     "Cannot determine the number of accumulator values from a density/pct accumulator type.");
   return numAccumTxts * 2;
@@ -687,15 +696,15 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const
     _ctx->removeAccumulatorScale(_name);
   }
 
-  return rtn;
+  return rtn || _pctAccumChanged;
 }
 
-void BaseScale::_setNumAccumulatorVals(int numAccumulatorVals) {
+void BaseScale::_setNumAccumulatorVals(const int numAccumulatorVals, const AccumulatorType prevAccumType) {
   RUNTIME_EX_ASSERT(numAccumulatorVals > 0, std::string(*this) + ", need to have at least 1 accumulator.");
   if (numAccumulatorVals != _numAccumulatorVals) {
     _numAccumulatorValsChanged = true;
-    auto prevNumTxts = getNumAccumulatorTextures();
 
+    auto prevNumTxts = convertNumAccumValsToNumAccumTextures(_numAccumulatorVals, prevAccumType);
     RUNTIME_EX_ASSERT(convertNumAccumValsToNumAccumTextures(numAccumulatorVals, _accumType) <= maxAccumTextures,
                       std::string(*this) +
                           " There are too many accumulator values to do a render-based accumation as it requires too "
@@ -703,9 +712,8 @@ void BaseScale::_setNumAccumulatorVals(int numAccumulatorVals) {
                           std::to_string(numAccumulatorVals) + " values requested for accumulation requiring " +
                           std::to_string(convertNumAccumValsToNumAccumTextures(numAccumulatorVals, _accumType)) +
                           " but there's a limit of " + std::to_string(maxAccumTextures) + " textures");
-
     _numAccumulatorVals = numAccumulatorVals;
-    auto newNumTxts = getNumAccumulatorTextures();
+    auto newNumTxts = convertNumAccumValsToNumAccumTextures(_numAccumulatorVals, _accumType);
 
     _numAccumulatorTxtsChanged = (prevNumTxts != newNumTxts);
   } else {

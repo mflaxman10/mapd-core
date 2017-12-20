@@ -32,8 +32,8 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj);
 class BaseScale : public JSONRefObject {
  public:
   static const size_t maxAccumTextures;
-  static size_t convertNumAccumValsToNumAccumTextures(size_t numAccumVals, AccumulatorType accumType);
-  static size_t convertNumAccumTexturesToNumAccumVals(size_t numAccumTxts, AccumulatorType accumType);
+  static size_t convertNumAccumValsToNumAccumTextures(const size_t numAccumVals, const AccumulatorType accumType);
+  static size_t convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxts, const AccumulatorType accumType);
   static ::Rendering::GL::TypeGLShPtr getPctAccumulatorTypeGL(BaseScale* scalePtr,
                                                               const std::unique_ptr<AnyDataType>& pctCatValPtr);
   static void updatePctAccumulatorShaderSrc(std::string& shaderCode,
@@ -189,7 +189,7 @@ class BaseScale : public JSONRefObject {
   std::string _printInfo() const;
 
   bool _updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
-  void _setNumAccumulatorVals(int numAccumulatorVals);
+  void _setNumAccumulatorVals(const int numAccumulatorVals, const AccumulatorType prevAccumType);
   void _bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
                                std::unordered_map<std::string, std::string>& subroutineMap,
                                const std::string& extraSuffix,
@@ -878,6 +878,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                         return;
                                       }) {
     bool drUpdated, cacheUpdated;
+    const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath, domainValConvert);
 
     if (drUpdated || cacheUpdated) {
@@ -924,7 +925,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
+      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
 
     this->_updateState(objPath, cacheUpdated);
@@ -1234,6 +1235,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
     bool drUpdated, cacheUpdated;
+    const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
 
     if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, obj)) {
@@ -1265,7 +1267,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     // add an additional accumulator for "defaults"
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(this->_rangePtr.size() + 1 + (this->_useNullVal ? 1 : 0));
+      this->_setNumAccumulatorVals(this->_rangePtr.size() + 1 + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
 
     return drUpdated;
@@ -1367,12 +1369,13 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
     bool drUpdated, cacheUpdated;
+    const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
     this->_updateState(objPath, cacheUpdated);
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
+      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
 
     return drUpdated;
@@ -1441,6 +1444,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
     bool drUpdated, cacheUpdated;
+    const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
     this->_updateState(objPath, cacheUpdated);
 
@@ -1450,7 +1454,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0));
+      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
     return drUpdated;
   }

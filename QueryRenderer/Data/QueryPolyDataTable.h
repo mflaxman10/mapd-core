@@ -116,6 +116,9 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 
   virtual ~SqlQueryPolyDataTableCache() {}
 
+  bool hasData() const final;
+  bool hasVboDataFromLayout(const QueryDataLayoutShPtr& vertLayout) const;
+  bool hasSsboDataFromLayout(const QueryDataLayoutShPtr& ssboLayout) const;
   bool hasAttribute(const std::string& attrName) final;
   bool hasAttributeFromLayout(const std::string& attrName,
                               const QueryDataLayoutShPtr& vertLayout = nullptr,
@@ -193,6 +196,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryDataTable, public BaseQueryDat
                             const rapidjson::Pointer& objPath);
   ~SqlQueryPolyDataTableJSON();
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
@@ -244,6 +248,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   int numRows(const GpuId& gpuId) { return _numRows; }
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;

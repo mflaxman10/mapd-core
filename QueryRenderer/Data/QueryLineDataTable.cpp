@@ -351,6 +351,18 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(const QueryRendererContextS
 
 SqlQueryLineDataTableJSON::~SqlQueryLineDataTableJSON() {}
 
+bool SqlQueryLineDataTableJSON::hasData() const {
+  // Only need to check the vbo here because if that's not present, no
+  // geometry will be rendered
+  auto vbolayout = getVboQueryDataLayout();
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices(vbolayout)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attrName) {
   return hasAttributeFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
 }
@@ -963,6 +975,17 @@ LineDataTable::LineDataTable(const QueryRendererContextShPtr& ctx,
 }
 
 LineDataTable::~LineDataTable() {}
+
+bool LineDataTable::hasData() const {
+  // NOTE: only checking the vbo here because that's needed to
+  // draw anything. No need to check the ssbo here.
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices()) {
+      return true;
+    }
+  }
+  return false;
+}
 
 bool LineDataTable::hasAttribute(const std::string& attrName) {
   if (attrName == xcoordName || attrName == ycoordName) {

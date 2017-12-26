@@ -99,16 +99,6 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(const RootCacheShPtr& q
   }
 }
 
-// void BaseQueryDataTableVBO::_initVBOs(const std::map<GpuId, QueryVertexBufferShPtr>& vboMap) {
-//   CHECK(vboMap.size() == _perGpuData.size());
-
-//   for (const auto& itr : vboMap) {
-//     auto myItr = _perGpuData.find(itr.first);
-//     CHECK(myItr != _perGpuData.end());
-//     myItr->second.vbo = itr.second;
-//   }
-// }
-
 SqlQueryDataTableJSON::SqlQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
                                              const std::string& name,
                                              const rapidjson::Value& obj,
@@ -119,6 +109,16 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(const QueryRendererContextShPtr& ct
       _layoutOffsetChanged(false),
       _layoutChanged(false) {
   _updateFromJSONObj(obj, objPath);
+}
+
+bool SqlQueryDataTableJSON::hasData() const {
+  auto vbolayout = getVboQueryDataLayout();
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices(vbolayout)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool SqlQueryDataTableJSON::hasAttribute(const std::string& attrName) {
@@ -566,6 +566,15 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
 
     _columns.push_back(DataColumnUqPtr(idColumn));
   }
+}
+
+bool DataTable::hasData() const {
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 QueryDataType DataTable::getAttributeType(const std::string& attrName) {

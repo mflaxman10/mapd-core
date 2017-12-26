@@ -222,6 +222,28 @@ std::string BaseQueryPolyDataTable::_printInfo(bool useClassSuffix) const {
   return rtn;
 }
 
+bool SqlQueryPolyDataTableCache::hasData() const {
+  return hasVboDataFromLayout(nullptr) && hasSsboDataFromLayout(nullptr);
+}
+
+bool SqlQueryPolyDataTableCache::hasVboDataFromLayout(const QueryDataLayoutShPtr& vboLayout) const {
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices(vboLayout)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool SqlQueryPolyDataTableCache::hasSsboDataFromLayout(const QueryDataLayoutShPtr& ssboLayout) const {
+  for (auto& item : _perGpuData) {
+    if (item.second.ssbo && item.second.ssbo->getNumUsedBytes(ssboLayout)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool SqlQueryPolyDataTableCache::hasAttribute(const std::string& attrName) {
   return hasAttributeFromLayout(attrName);
 }
@@ -502,6 +524,19 @@ SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
   }
 }
 
+bool SqlQueryPolyDataTableJSON::hasData() const {
+  if (!_sqlCache) {
+    return false;
+  }
+
+  // NOTE: we only really need to check for the ssbo data here, since the vbo/ibo
+  // can be cached across different queries.
+  // If we move to a cache-less system, then we need to move to an or here as
+  // the vbo/ibo should then be built on the fly.
+  return _sqlCache->hasSsboDataFromLayout(getSsboQueryDataLayout()) &&
+         _sqlCache->hasVboDataFromLayout(getVboQueryDataLayout());
+}
+
 bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) {
   if (!_sqlCache) {
     return false;
@@ -514,7 +549,8 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(const GpuId& 
   RUNTIME_EX_ASSERT(_sqlCache,
                     "Cannot get attribute data buffer for attr \"" + attrName + "\". The poly cache is undefined.");
 
-  return _sqlCache->getAttributeDataBufferFromLayout(gpuId, attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
+  return _sqlCache->getAttributeDataBufferFromLayout(
+      gpuId, attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
 }
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
@@ -1264,6 +1300,17 @@ PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
 
 PolyDataTable::~PolyDataTable() {}
 
+bool PolyDataTable::hasData() const {
+  // only need to check for vbo data here. If that doesn't exist, there would be no
+  // geom to render
+  for (auto& item : _perGpuData) {
+    if (item.second.vbo && item.second.vbo->numVertices()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool PolyDataTable::hasAttribute(const std::string& attrName) {
   if (attrName == xcoordName || attrName == ycoordName) {
     return true;
@@ -1351,20 +1398,6 @@ DataColumnShPtr PolyDataTable::getColumn(const std::string& columnName) {
   return *itr;
 }
 
-// template <typename C1, typename C2>
-// std::pair<C1, C2> getExtrema(const std::string& column);
-
-// bool hasColumn(const std::string& columnName) {
-//   ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
-//   return (nameLookup.find(columnName) != nameLookup.end());
-// }
-
-// QueryDataType getColumnType(const std::string& columnName);
-// DataColumnShPtr getColumn(const std::string& columnName);
-
-// QueryVertexBufferShPtr getColumnDataVBO(const GpuId& gpuId, const std::string& columnName);
-// std::map<GpuId, QueryVertexBufferShPtr> getColumnDataVBOs(const std::string& columnName) final;
-
 PolyDataTable::operator std::string() const {
   return "PolyDataTable(" + BaseQueryPolyDataTable::_printInfo() + ") " + BaseQueryDataTableJSON::_printInfo();
 }
@@ -1397,14 +1430,7 @@ void PolyDataTable::_readDataFromFile(const std::string& filename) {
   std::string ext = p.extension().string();
   boost::to_lower(ext);
 
-  // if (ext == ".shp") {
-  //   readVerticesFromShapeFile(filename);
-  // } else {
-  //   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-  //                                                         std::string(*this) + ": File " + filename +
-  //                                                             " with extension \"" + ext +
-  //                                                             "\" is not a supported poly data file."));
-  // }
+  // TODO(croot): import from shapefile/geojson here
 
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
                                                         std::string(*this) + ": File " + filename +

@@ -19,6 +19,7 @@ class BaseQueryDataTable {
   BaseQueryDataTable(QueryDataTableType type, QueryDataTableBaseType baseType) : _type(type), _baseType(baseType) {}
   virtual ~BaseQueryDataTable() {}
 
+  virtual bool hasData() const = 0;
   virtual int numRows(const GpuId& gpuId) = 0;
   virtual bool hasAttribute(const std::string& attrName) = 0;
   virtual QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) = 0;

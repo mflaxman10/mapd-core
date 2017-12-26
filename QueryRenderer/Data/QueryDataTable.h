@@ -68,6 +68,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
                         const rapidjson::Pointer& objPath);
   ~SqlQueryDataTableJSON() {}
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
@@ -252,6 +253,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   template <typename C1, typename C2>
   std::pair<C1, C2> getExtrema(const std::string& column);
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final {
     ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
     return (nameLookup.find(attrName) != nameLookup.end());

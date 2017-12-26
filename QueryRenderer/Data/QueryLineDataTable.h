@@ -145,6 +145,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQuer
                             const rapidjson::Pointer& objPath);
   ~SqlQueryLineDataTableJSON();
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
   bool hasAttributeFromLayout(const std::string& attrName,
                               const QueryDataLayoutShPtr& vertLayout = nullptr,
@@ -200,6 +201,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
 
   int numRows(const GpuId& gpuId) { return _numRows; }
 
+  bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;

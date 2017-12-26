@@ -7,10 +7,11 @@
 
 namespace QueryRenderer {
 
+namespace {
 template <typename T1, typename T2>
-static void inactivateBuffer(std::shared_ptr<QueryBufferPool<T1>>& bufferPool,
-                             std::shared_ptr<T2>& buffer,
-                             const bool deleteRsrc) {
+void inactivateBuffer(std::shared_ptr<QueryBufferPool<T1>>& bufferPool,
+                      std::shared_ptr<T2>& buffer,
+                      const bool deleteRsrc) {
   std::weak_ptr<T1> wkptr = std::dynamic_pointer_cast<T1>(buffer);
   buffer = nullptr;
   if (deleteRsrc) {
@@ -19,6 +20,13 @@ static void inactivateBuffer(std::shared_ptr<QueryBufferPool<T1>>& bufferPool,
     bufferPool->setRsrcInactive(wkptr);
   }
 }
+
+inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
+  return (results && !results->definitelyHasNoRows()
+              ? results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType())
+              : 0);
+}
+}  // namespace
 
 const std::chrono::milliseconds SqlPolyQueryCacheMap::maxRsrcIdleTime = std::chrono::milliseconds(300000);
 
@@ -864,7 +872,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
 
   _purgeUnusedCaches();
 
-  auto numBytes = results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType());
+  auto numBytes = numBytesFromResults(results);
 
   // TODO(croot): if an error is thrown, what happens to results (which should be called with a
   // std::move())
@@ -929,7 +937,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
   RUNTIME_EX_ASSERT(itr != cacheMapBySql.end(),
                     "A render query result cache for sql \"" + sqlStr + "\" does not exist.");
 
-  auto numBytes = results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType());
+  auto numBytes = numBytesFromResults(results);
   auto currBytes = (*itr)->cachedBytes;
 
   // TODO(croot): if an error is thrown, what happens to results (which should be called with a
@@ -957,7 +965,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
                     "A render query result cache for table id: " + std::to_string(tableId) + " does not exist.");
 
-  auto numBytes = results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType());
+  auto numBytes = numBytesFromResults(results);
   auto currBytes = (*itr)->cachedBytes;
 
   // TODO(croot): if an error is thrown, what happens to results (which should be called with a
@@ -1034,7 +1042,7 @@ std::pair<TableId, std::string> NonProjectionRenderQueryCacheMap::getQueryCacheP
 
 bool NonProjectionRenderQueryCacheMap::canFitResults(const std::shared_ptr<ResultSet>& newResults) {
   _purgeUnusedCaches();
-  auto numBytes = newResults->getQueryMemDesc().getBufferSizeBytes(newResults->getDeviceType());
+  auto numBytes = numBytesFromResults(newResults);
   return _totalCachedBytes + numBytes <= _maxTotalCachedBytes;
 }
 
@@ -1047,7 +1055,7 @@ bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const std::string& s
   RUNTIME_EX_ASSERT(itr != cacheMapBySql.end(),
                     "A render query result cache for sql \"" + sqlStr + "\" does not exist.");
 
-  auto numBytes = updatedResults->getQueryMemDesc().getBufferSizeBytes(updatedResults->getDeviceType());
+  auto numBytes = numBytesFromResults(updatedResults);
   return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
 }
 
@@ -1059,7 +1067,7 @@ bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(const TableId tableI
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
                     "A render query result cache for table id: " + std::to_string(tableId) + " does not exist.");
 
-  auto numBytes = updatedResults->getQueryMemDesc().getBufferSizeBytes(updatedResults->getDeviceType());
+  auto numBytes = numBytesFromResults(updatedResults);
   return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
 }
 

@@ -26,12 +26,7 @@ GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
                              gl::GLenum target,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLShaderBlockLayout>(rendererPtr,
-                                          rsrcType,
-                                          type,
-                                          target,
-                                          accessType,
-                                          accessFreq) {}
+    : GLLayoutBuffer<GLShaderBlockLayout>(rendererPtr, rsrcType, type, target, accessType, accessFreq) {}
 
 GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
                              GLResourceType rsrcType,
@@ -41,17 +36,20 @@ GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
     : GLBlockBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {
-  size_t alignBytes = getNumAlignmentBytes();
-  size_t mod = numBytes % alignBytes;
-  if (mod > 0) {
-    // TODO(croot): should I just throw a runtime error instead?
-    size_t diff = numBytes + alignBytes - mod;
-    LOG(WARNING) << "Trying to allocate a uniform buffer with " + std::to_string(numBytes) +
-                        " bytes, but it does not alignment requirement of " + std::to_string(alignBytes) + " bytes (" +
-                        std::to_string(numBytes) + "/" + std::to_string(alignBytes) +
-                        " != 0). Increasing the allocation to " + std::to_string(diff) +
-                        " bytes to meet that requirement";
-    numBytes = diff;
+  if (type == GLBufferType::UNIFORM_BUFFER) {
+    // only do this for UBOs
+    size_t alignBytes = getNumAlignmentBytes();
+    size_t mod = numBytes % alignBytes;
+    if (mod > 0) {
+      // TODO(croot): should I just throw a runtime error instead?
+      size_t diff = numBytes + alignBytes - mod;
+      LOG(WARNING) << "Trying to allocate a uniform buffer with " + std::to_string(numBytes) +
+                          " bytes, but it does not alignment requirement of " + std::to_string(alignBytes) +
+                          " bytes (" + std::to_string(numBytes) + "/" + std::to_string(alignBytes) +
+                          " != 0). Increasing the allocation to " + std::to_string(diff) +
+                          " bytes to meet that requirement";
+      numBytes = diff;
+    }
   }
   GLBaseBuffer::bufferData(nullptr, numBytes);
 }
@@ -65,10 +63,10 @@ void GLBlockBuffer::_makeEmpty() {
 }
 
 void GLBlockBuffer::_validateBufferLayout(size_t numBytes,
-                                            size_t offsetBytes,
-                                            const GLBufferLayoutShPtr& layoutPtr,
-                                            bool replaceExistingLayout,
-                                            const std::string& errPrefix) {
+                                          size_t offsetBytes,
+                                          const GLBufferLayoutShPtr& layoutPtr,
+                                          bool replaceExistingLayout,
+                                          const std::string& errPrefix) {
   GLLayoutManagerBuffer::_validateBufferLayout(numBytes, offsetBytes, layoutPtr, replaceExistingLayout, errPrefix);
 
   auto sblayoutPtr = std::dynamic_pointer_cast<GLShaderBlockLayout>(layoutPtr);

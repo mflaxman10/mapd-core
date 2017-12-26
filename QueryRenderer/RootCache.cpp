@@ -235,7 +235,6 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const std::string& queryStr,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
-                                       const PolyRowDataShPtr& rowDataPtr,
                                        const QueryDataLayoutShPtr& ssboLayoutPtr) {
   CHECK(qrmGpuCache.get() == prntGpuCache);
 
@@ -475,8 +474,6 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     gpuData.totalUsedBytes += totalByteDiff;
     polyCache->totalUsedBytes += totalByteDiff;
   }
-  polyCache->rowDataPtr = rowDataPtr;
-  cachedBuffers->rowDataPtr = rowDataPtr;
 
   gpuData.makeInactive();
 }
@@ -624,8 +621,7 @@ void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,
                                                 const std::string& polyTableName,
                                                 const std::string& queryStr,
                                                 const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                                const QueryDataLayoutShPtr& vertLayoutPtr,
-                                                const PolyRowDataShPtr& rowDataPtr) {
+                                                const QueryDataLayoutShPtr& vertLayoutPtr) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
 
@@ -635,11 +631,7 @@ void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,
   std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
   RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
 
-  if (rowDataPtr) {
-    (*polyitr)->rowDataPtr = rowDataPtr;
-  }
-
-  sqlitr->sqlPolyDataTablePtr->updatePostQuery(gpuId, vertLayoutPtr, ssboLayoutPtr, rowDataPtr);
+  sqlitr->sqlPolyDataTablePtr->updatePostQuery(gpuId, vertLayoutPtr, ssboLayoutPtr);
   if (vertLayoutPtr) {
     sqlitr->sqlPolyDataTablePtr->setVboLayout(vertLayoutPtr);
   }

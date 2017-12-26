@@ -70,13 +70,6 @@ GLIndirectDrawIndexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawIndexBuf
 
   return (itr->second.indibo ? itr->second.indibo->getGLIndirectIboPtr() : nullptr);
 }
-const LineRowDataShPtr BaseQueryLineDataTable::getRowDataPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
-
-  return itr->second.rowDataPtr;
-}
 
 std::set<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
   std::set<GpuId> rtn;
@@ -205,11 +198,6 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& 
               rtn.first->second.indibo = queryResultIndirectIboShPtr;
             }
           }
-
-          if (tmpDataPtrs.lineRowDataPtr) {
-            rtn.first->second.rowDataPtr = tmpDataPtrs.lineRowDataPtr;
-          }
-
         } else {
           unusedGpus.push_back(item->gpuId);
         }
@@ -1227,8 +1215,6 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) {
 
     auto lineIndexData = _createLineIndexData();
     gpuData.indibo.reset(new QueryIndirectIbo(renderer, lineIndexData));
-
-    gpuData.rowDataPtr = _createRowData();
   }
 }
 
@@ -1467,36 +1453,6 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() {
   }
 
   return indexData;
-}
-
-LineRowDataShPtr LineDataTable::_createRowData() {
-  LineRowDataShPtr rowDataPtr;
-  auto lineDataColumn = _getLineDataColumn();
-
-  switch (lineDataColumn->getColumnType()) {
-    case QueryDataType::LINE_DOUBLE: {
-      auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
-
-      rowDataPtr.reset(new LineRowData(_numRows));
-      std::vector<ArrayData2d<double>>* lineDataVec = tLineDataColumn->getColumnData().get();
-
-      size_t idx = 0;
-      for (auto& lineData : (*lineDataVec)) {
-        auto& rowData = (*rowDataPtr)[idx];
-        rowData.numVerts = lineData.numVerts();
-        rowData.numLineSegments = lineData.numLineSegments();
-        rowData.startVertIdx = lineData.startVert();
-        idx++;
-      }
-
-    } break;
-    default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for line data is not supported. Cannot build vertex buffer.");
-      break;
-  }
-
-  return rowDataPtr;
 }
 
 bool LineDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {

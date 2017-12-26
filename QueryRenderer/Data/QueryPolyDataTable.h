@@ -20,7 +20,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(const GpuId& gpuId) const;
   ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const;
   ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const;
-  const PolyRowDataShPtr getRowDataPtr(const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }
   bool usesGpu(const GpuId& gpuId) const { return (_perGpuData.find(gpuId) != _perGpuData.end()); }
@@ -38,53 +37,40 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryShaderStorageBufferShPtr ssbo;
     QueryIndirectVboShPtr indvbo;
     QueryIndirectIboShPtr indibo;
-    PolyRowDataShPtr rowDataPtr;
 
     PerGpuData() : BasePerGpuData(), vbo(nullptr), ibo(nullptr), ssbo(nullptr), indvbo(nullptr), indibo(nullptr) {}
+
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryIndexBufferShPtr& ibo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& indvbo = nullptr,
-                        const QueryIndirectIboShPtr& indibo = nullptr,
-                        const PolyRowDataShPtr& rowDataPtr = nullptr)
-        : BasePerGpuData(rootData),
-          vbo(vbo),
-          ibo(ibo),
-          ssbo(ssbo),
-          indvbo(indvbo),
-          indibo(indibo),
-          rowDataPtr(rowDataPtr) {}
+                        const QueryIndirectIboShPtr& indibo = nullptr)
+        : BasePerGpuData(rootData), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo) {}
+
     explicit PerGpuData(const BasePerGpuData& data,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryIndexBufferShPtr& ibo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& indvbo = nullptr,
-                        const QueryIndirectIboShPtr& indibo = nullptr,
-                        const PolyRowDataShPtr& rowDataPtr = nullptr)
-        : BasePerGpuData(data),
-          vbo(vbo),
-          ibo(ibo),
-          ssbo(ssbo),
-          indvbo(indvbo),
-          indibo(indibo),
-          rowDataPtr(rowDataPtr) {}
+                        const QueryIndirectIboShPtr& indibo = nullptr)
+        : BasePerGpuData(data), vbo(vbo), ibo(ibo), ssbo(ssbo), indvbo(indvbo), indibo(indibo) {}
+
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
           vbo(data.vbo),
           ibo(data.ibo),
           ssbo(data.ssbo),
           indvbo(data.indvbo),
-          indibo(data.indibo),
-          rowDataPtr(data.rowDataPtr) {}
+          indibo(data.indibo) {}
+
     PerGpuData(PerGpuData&& data)
         : BasePerGpuData(std::move(data)),
           vbo(std::move(data.vbo)),
           ibo(std::move(data.ibo)),
           ssbo(std::move(data.ssbo)),
           indvbo(std::move(data.indvbo)),
-          indibo(std::move(data.indibo)),
-          rowDataPtr(std::move(data.rowDataPtr)) {}
+          indibo(std::move(data.indibo)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
@@ -182,8 +168,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 
   void updatePostQuery(const GpuId& gpuId,
                        const QueryDataLayoutShPtr& vertLayoutPtr,
-                       const QueryDataLayoutShPtr& ssboLayoutPtr,
-                       const PolyRowDataShPtr& rowDataPtr);
+                       const QueryDataLayoutShPtr& ssboLayoutPtr);
 
   friend class SqlPolyQueryCacheMap;
 };
@@ -296,7 +281,6 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   std::vector<unsigned int> _createIBOData();
   std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineDrawData();
   std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createPolyDrawData();
-  PolyRowDataShPtr _createRowData();
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };

@@ -147,14 +147,6 @@ GLIndirectDrawIndexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawIndexBuf
   return (itr->second.indibo ? itr->second.indibo->getGLIndirectIboPtr() : nullptr);
 }
 
-const PolyRowDataShPtr BaseQueryPolyDataTable::getRowDataPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
-
-  return itr->second.rowDataPtr;
-}
-
 std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
   std::set<GpuId> rtn;
 
@@ -449,8 +441,7 @@ PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& 
 
 void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
                                                  const QueryDataLayoutShPtr& vertLayoutPtr,
-                                                 const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                                 const PolyRowDataShPtr& rowDataPtr) {
+                                                 const QueryDataLayoutShPtr& ssboLayoutPtr) {
   auto qrmGpuCache = _qrmGpuCache.lock();
   CHECK(qrmGpuCache);
   auto itr = _perGpuData.find(gpuId);
@@ -488,16 +479,6 @@ void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
 
   if (itr->second.indibo) {
     itr->second.indibo->updatePostQuery(itr->second.indibo->getNumBytes());
-  }
-
-  if (rowDataPtr) {
-    itr->second.rowDataPtr = rowDataPtr;
-  } else if (!itr->second.rowDataPtr && itr->second.indvbo && itr->second.indibo) {
-    // Let's fill out per-row data on our own. This requires a device-to-host transer
-    // to get at this data from the buffers, so this is not ideal. It is better to
-    // have a rowDataPtr object supplied.
-    // TODO(croot): implement
-    CHECK(false) << "Need to implement auto-fill of the poly row data.";
   }
 }
 
@@ -1584,8 +1565,6 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) {
 
     auto vertexData = _createPolyDrawData();
     gpuData.indibo.reset(new QueryIndirectIbo(renderer, vertexData));
-
-    gpuData.rowDataPtr = _createRowData();
   }
 }
 
@@ -1835,39 +1814,6 @@ std::vector<IndirectDrawIndexData> PolyDataTable::_createPolyDrawData() {
   }
 
   return indexData;
-}
-
-PolyRowDataShPtr PolyDataTable::_createRowData() {
-  PolyRowDataShPtr rowDataPtr;
-  auto polyDataColumn = _getPolyDataColumn();
-
-  switch (polyDataColumn->getColumnType()) {
-    case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2d<double>>*>(polyDataColumn.get());
-
-      rowDataPtr.reset(new PolyRowData(_numPolys));
-      std::vector<PolyData2d<double>>* polyDataVec = tPolyDataColumn->getColumnData().get();
-
-      size_t idx = 0;
-      for (auto& polyData : (*polyDataVec)) {
-        auto& rowData = (*rowDataPtr)[idx];
-        rowData.numPolys = polyData.numPolys();
-        rowData.numLineLoops = polyData.numLineLoops();
-        rowData.numVerts = polyData.numVerts();
-        rowData.numIndices = polyData.numIndices();
-        rowData.startVertIdx = polyData.startVert();
-        rowData.startIndIdx = polyData.startIdx();
-        idx++;
-      }
-
-    } break;
-    default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for polygonal data is not supported. Cannot build vertex buffer.");
-      break;
-  }
-
-  return rowDataPtr;
 }
 
 bool PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {

@@ -248,8 +248,9 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 
       for (auto& shaderSrc : shaderSrcs) {
         boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
-        boost::replace_all(
-            shaderSrc, ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">", ssboInstanceName + "[gl_DrawIDARB]." + colName);
+        boost::replace_all(shaderSrc,
+                           ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">",
+                           ssboInstanceName + "[gl_DrawIDARB]." + colName);
       }
     }
   }
@@ -628,8 +629,6 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   CHECK(polyTable);
 
   ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
-  PolyRowDataShPtr rowDataPtr;
-
   // PropMap_by_Name& uboPropLookup = _uboProps.get<BaseMark::PropertyName>();
 
   if (itr->second.shaderPtr) {
@@ -667,7 +666,6 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   if (itr->second.strokeShaderPtr) {
     // reset the ubo to null and re-grab if there are stroke-related props in it
     ssbo = nullptr;
-    rowDataPtr = nullptr;
 
     CHECK(itr->second.strokeVaoPtr);
 
@@ -692,13 +690,11 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
 
       renderer->bindShaderStorageBuffer(ssbo);
-
-      rowDataPtr = polyTable->getRowDataPtr(gpuId);
     }
 
     auto indvbo = polyTable->getGLIndirectDrawVertexBuffer(gpuId).lock();
 
-    CHECK(indvbo && (!ssbo || (rowDataPtr && ssbo->numItems() == rowDataPtr->size())));
+    CHECK(indvbo);
 
     renderer->bindIndirectDrawBuffer(indvbo);
 

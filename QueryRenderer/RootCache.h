@@ -28,7 +28,6 @@ class SqlPolyQueryCacheMap {
                    const std::string& queryStr,
                    const PolyTableByteData& initTableData,
                    const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
-                   const PolyRowDataShPtr& rowDataPtr = nullptr,
                    const QueryDataLayoutShPtr& ssboLayoutPtr = nullptr);
 
   void deleteCache(const std::string& polyTableName, const std::string& queryStr = "");
@@ -49,8 +48,7 @@ class SqlPolyQueryCacheMap {
                             const std::string& polyTableName,
                             const std::string& queryStr,
                             const QueryDataLayoutShPtr& ssboLayoutPtr,
-                            const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
-                            const PolyRowDataShPtr& rowDataPtr = nullptr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
 
   SqlQueryPolyDataTableCacheShPtr getPolyTableCache(const std::string& polyTableName, const std::string& queryStr);
   void notifyCacheRelease(const SqlQueryPolyDataTableCacheShPtr& releasedCachePtr,
@@ -127,7 +125,6 @@ class SqlPolyQueryCacheMap {
   struct PolyVertCache {
     QueryVertexBufferShPtr vbo;
     QueryIndexBufferShPtr ibo;
-    PolyRowDataShPtr rowDataPtr;
     PolySqlCacheMap sqlCacheMap;
     PerGpuData* perGpuDataPtr;
     std::string polyTableName;

@@ -96,14 +96,12 @@ class QueryRenderManager {
                             const std::string& queryStr,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr,
-                            const PolyRowDataShPtr& rowDataPtr = nullptr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr);
   void updatePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr = nullptr,
-                            const PolyRowDataShPtr& rowDataPtr = nullptr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
   void deletePolyTableCache(const std::string& polyTableName, const std::string& queryStr = "");
   void deleteAllPolyTableCaches();
 
@@ -115,7 +113,6 @@ class QueryRenderManager {
                                   const std::string& queryStr,
                                   size_t gpuIdx,
                                   const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                  const PolyRowDataShPtr& rowDataPtr = nullptr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
 
   LineCudaHandles getLineTableCudaHandles(const std::string& lineTableName,
@@ -125,7 +122,6 @@ class QueryRenderManager {
   void setLineQueryReadyForRender(const std::string& lineTableName,
                                   size_t gpuIdx,
                                   const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                  const LineRowDataShPtr& rowDataPtr,
                                   const QueryDataLayoutShPtr& vertLayoutPtr);
 
   /* Deprecated render API */

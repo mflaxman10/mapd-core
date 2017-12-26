@@ -227,8 +227,9 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 
       for (auto& shaderSrc : shaderSrcs) {
         boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
-        boost::replace_all(
-            shaderSrc, ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">", ssboInstanceName + "[gl_DrawIDARB]." + colName);
+        boost::replace_all(shaderSrc,
+                           ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">",
+                           ssboInstanceName + "[gl_DrawIDARB]." + colName);
       }
     }
   }
@@ -566,12 +567,10 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   CHECK(lineTable);
 
   ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
-  LineRowDataShPtr rowDataPtr;
 
   // draw lines
   if (itr->second.strokeShaderPtr) {
     ssbo = nullptr;
-    rowDataPtr = nullptr;
 
     CHECK(itr->second.strokeVaoPtr);
 
@@ -596,13 +595,11 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
 
       renderer->bindShaderStorageBuffer(ssbo);
-
-      rowDataPtr = lineTable->getRowDataPtr(gpuId);
     }
 
     auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId).lock();
 
-    CHECK(indvbo && (!ssbo || (rowDataPtr && ssbo->numItems() == rowDataPtr->size())));
+    CHECK(indvbo);
     renderer->bindIndirectDrawBuffer(indvbo);
 
     auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId).lock();
@@ -614,7 +611,7 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
       if (ssbo)
-          itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
       renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
 

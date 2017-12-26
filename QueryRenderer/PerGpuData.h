@@ -23,7 +23,6 @@ struct TmpBufferPoolWkPtrs {
   std::weak_ptr<QueryResultShaderStorageBuffer> ssboWkPtr;
   std::weak_ptr<QueryResultIndirectVbo> indvboWkPtr;
   std::weak_ptr<QueryResultIndirectIbo> indiboWkPtr;
-  LineRowDataShPtr lineRowDataPtr;
 };
 typedef std::unordered_map<std::string, TmpBufferPoolWkPtrs> TmpBufferPoolPtrMap;
 

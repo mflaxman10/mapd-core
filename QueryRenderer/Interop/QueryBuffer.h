@@ -38,26 +38,12 @@ struct PolyTableByteData {
   int numDataBytes;
 };
 
-struct PolyRowDataItem {
-  size_t rowIdx;
-  size_t numVerts;
-  size_t numIndices;
-  size_t startVertIdx;
-  size_t startIndIdx;
-  size_t numLineLoops;
-  size_t numPolys;
-};
-
-typedef std::vector<PolyRowDataItem> PolyRowData;
-typedef std::shared_ptr<PolyRowData> PolyRowDataShPtr;
-
 struct PolyTableDataInfo {
   size_t numVerts;
   size_t numTris;
   size_t numLineLoops;
   size_t numPolys;
   size_t numDataBytes;
-  PolyRowDataShPtr rowDataPtr;
 
   PolyTableDataInfo() : numVerts(0), numTris(0), numLineLoops(0), numPolys(0), numDataBytes(0) {}
 };
@@ -85,22 +71,11 @@ struct LineTableByteData {
   int numIndirectIndexBytes;
 };
 
-struct LineRowDataItem {
-  size_t rowIdx;
-  size_t numVerts;
-  size_t startVertIdx;
-  size_t numLineSegments;
-};
-
-typedef std::vector<LineRowDataItem> LineRowData;
-typedef std::shared_ptr<LineRowData> LineRowDataShPtr;
-
 struct LineTableDataInfo {
   size_t numVerts;
   size_t numIndices;
   size_t numLineSegments;
   size_t numDataBytes;
-  LineRowDataShPtr rowDataPtr;
 
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
 };

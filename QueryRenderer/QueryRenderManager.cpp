@@ -824,8 +824,7 @@ void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx,
                                               const PolyTableByteData& initTableData,
-                                              const QueryDataLayoutShPtr& vertLayoutPtr,
-                                              const PolyRowDataShPtr& rowDataPtr) {
+                                              const QueryDataLayoutShPtr& vertLayoutPtr) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -837,7 +836,7 @@ void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     try {
       _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, rowDataPtr);
+          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -849,8 +848,7 @@ void QueryRenderManager::updatePolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx,
                                               const PolyTableByteData& initTableData,
-                                              const QueryDataLayoutShPtr& vertLayoutPtr,
-                                              const PolyRowDataShPtr& rowDataPtr) {
+                                              const QueryDataLayoutShPtr& vertLayoutPtr) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -862,7 +860,7 @@ void QueryRenderManager::updatePolyTableCache(const std::string& polyTableName,
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     try {
       _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, rowDataPtr);
+          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -922,7 +920,6 @@ void QueryRenderManager::setPolyQueryReadyForRender(const std::string& polyTable
                                                     const std::string& queryStr,
                                                     size_t gpuIdx,
                                                     const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                                    const PolyRowDataShPtr& rowDataPtr,
                                                     const QueryDataLayoutShPtr& vertLayoutPtr) {
 #ifdef HAVE_CUDA
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
@@ -938,7 +935,7 @@ void QueryRenderManager::setPolyQueryReadyForRender(const std::string& polyTable
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
     try {
       _gpuCache->polyCacheMap->updateCachePostQuery(
-          inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr, vertLayoutPtr, rowDataPtr);
+          inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr, vertLayoutPtr);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1026,7 +1023,6 @@ LineCudaHandles QueryRenderManager::getLineTableCudaHandles(const std::string& d
 void QueryRenderManager::setLineQueryReadyForRender(const std::string& data_table_name,
                                                     size_t gpuIdx,
                                                     const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                                    const LineRowDataShPtr& rowDataPtr,
                                                     const QueryDataLayoutShPtr& vertLayoutPtr) {
 #ifdef HAVE_CUDA
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
@@ -1082,16 +1078,6 @@ void QueryRenderManager::setLineQueryReadyForRender(const std::string& data_tabl
       auto indiboBufferTmpShPtr = tmpWkPtrs.indiboWkPtr.lock();
       if (indiboBufferTmpShPtr) {
         indiboBufferTmpShPtr->updatePostQuery(indiboBufferTmpShPtr->getNumBytes());
-      }
-
-      if (rowDataPtr) {
-        perGpuData->_tmpBufferPoolPtrMap[data_table_name].lineRowDataPtr = rowDataPtr;
-      } else if (!tmpWkPtrs.lineRowDataPtr && indvboBufferTmpShPtr && indiboBufferTmpShPtr) {
-        // Let's fill out per-row data on our own. This requires a device-to-host transer
-        // to get at this data from the buffers, so this is not ideal. It is better to
-        // have a rowDataPtr object supplied.
-        // TODO(croot/adb): implement
-        CHECK(false) << "Need to implement auto-fill of the line row data.";
       }
     } else {
       RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),

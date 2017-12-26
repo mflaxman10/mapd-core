@@ -23,11 +23,14 @@
 #include <QueryRenderer/QueryDataLayout.h>
 
 #include <Shared/scope.h>
+#include <Shared/thread_count.h>
+#include <Shared/measure.h>
 #include <numeric>
 
 namespace {
 
 static const int DefaultNumBytesPerColumnType = 8;
+static const size_t parallel_rowcnt_cutoff = 10000;
 
 ::QueryRenderer::QueryDataLayout::AttrType sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti) {
   if (ti.is_fp()) {
@@ -117,68 +120,98 @@ struct RenderDataQueryResult {
   const size_t align_bytes;
 };
 
-std::vector<double> getShapeVertices(const Catalog_Namespace::SessionInfo& session,
-                                     const TableDescriptor* td,
-                                     const std::string& shape_col_group,
-                                     QueryRenderer::PolyRowDataShPtr& rowDataPtr) {
+template <typename T>
+std::vector<T> getPolyArrayData(const Catalog_Namespace::SessionInfo& session,
+                                const TableDescriptor* td,
+                                const std::string& col_name) {
   const auto& cat = session.get_catalog();
-  const auto chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_coords");
+  const auto chunk_with_meta = get_poly_shapes_chunk(cat, td, col_name);
   CHECK(chunk_with_meta.chunk);
   auto chunk_iter = chunk_with_meta.chunk->begin_iterator(chunk_with_meta.meta);
   const auto row_count = chunk_with_meta.meta.numElements;
+  const auto num_threads = std::min(static_cast<uint64_t>(cpu_threads()), row_count);
 
-  std::vector<double> geo_coords;
-  size_t idx = 0;
-  for (size_t row_pos = 0; row_pos < row_count; ++row_pos) {
-    ArrayDatum ad;
-    bool is_end;
-    ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
-    CHECK(!is_end);
-    CHECK(ad.pointer);
-    const auto num_elems = ad.length / sizeof(double);  // TODO(alex): support float as well
-    if (idx < rowDataPtr->size() && row_pos == (*rowDataPtr)[idx].rowIdx) {
-      (*rowDataPtr)[idx].numVerts = num_elems / 2;  // Verts are packed, [x0,y0,x1,y1,...]
-      (*rowDataPtr)[idx].startVertIdx = geo_coords.size() / 2;
-      idx++;
+  std::vector<T> geo_data;
+  if (num_threads == 1 || row_count < parallel_rowcnt_cutoff) {
+    for (size_t row_pos = 0; row_pos < row_count; ++row_pos) {
+      ArrayDatum ad;
+      bool is_end;
+      ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+      CHECK(!is_end);
+      CHECK(ad.pointer);
+      const auto num_elems = ad.length / sizeof(T);
+      const auto data_buf = reinterpret_cast<const T*>(ad.pointer);
+      for (size_t i = 0; i < num_elems; ++i) {
+        geo_data.push_back(data_buf[i]);
+      }
     }
-    const auto double_buff = reinterpret_cast<const double*>(ad.pointer);
-    for (size_t i = 0; i < num_elems; ++i) {
-      geo_coords.push_back(double_buff[i]);
+  } else {
+    const auto rows_thread = row_count / num_threads;
+    const auto remainder_rows = row_count % num_threads;
+    std::vector<std::future<size_t>> prefix_sum_threads;
+    for (size_t i = 0; i < num_threads; ++i) {
+      const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
+      const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
+      prefix_sum_threads.emplace_back(std::async(std::launch::async,
+                                                 [&chunk_iter](const size_t start_row, const size_t end_row) {
+                                                   size_t total_num_elems(0);
+                                                   for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
+                                                     ArrayDatum ad;
+                                                     bool is_end;
+                                                     ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+                                                     CHECK(!is_end);
+                                                     CHECK(ad.pointer);
+                                                     total_num_elems += ad.length / sizeof(T);
+                                                   }
+                                                   return total_num_elems;
+                                                 },
+                                                 start_row,
+                                                 end_row));
+    }
+    std::vector<size_t> start_indices;
+    for (auto& prefix_sum_thread : prefix_sum_threads) {
+      prefix_sum_thread.wait();
+    }
+    for (auto& prefix_sum_thread : prefix_sum_threads) {
+      start_indices.push_back(prefix_sum_thread.get());
+    }
+    size_t sum(0);
+    for (size_t i = 0; i < start_indices.size(); ++i) {
+      const auto tmp = start_indices[i];
+      start_indices[i] = sum;
+      sum += tmp;
+    }
+
+    geo_data.resize(sum);
+    auto geo_data_ptr = &geo_data[0];
+    std::vector<std::thread> buffer_fill_threads;
+    for (size_t i = 0; i < num_threads; ++i) {
+      const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
+      const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
+      const auto start_idx = start_indices[i];
+      buffer_fill_threads.emplace_back(
+          [&chunk_iter, &geo_data_ptr](const size_t start_row, const size_t end_row, const size_t start_idx) {
+            auto curr_idx = start_idx;
+            for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
+              ArrayDatum ad;
+              bool is_end;
+              ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+              CHECK(!is_end);
+              CHECK(ad.pointer);
+              std::memcpy(&(geo_data_ptr[curr_idx]), ad.pointer, ad.length);
+              curr_idx += ad.length / sizeof(T);  // TODO(alex): support float as well
+            }
+          },
+          start_row,
+          end_row,
+          start_idx);
+    }
+    for (auto& buffer_fill_thread : buffer_fill_threads) {
+      buffer_fill_thread.join();
     }
   }
-  return geo_coords;
-}
 
-std::vector<unsigned> getShapeIndices(const Catalog_Namespace::SessionInfo& session,
-                                      const TableDescriptor* td,
-                                      const std::string& shape_col_group,
-                                      QueryRenderer::PolyRowDataShPtr& rowDataPtr) {
-  const auto& cat = session.get_catalog();
-  const auto chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_indices");
-  CHECK(chunk_with_meta.chunk);
-  auto chunk_iter = chunk_with_meta.chunk->begin_iterator(chunk_with_meta.meta);
-  const auto row_count = chunk_with_meta.meta.numElements;
-
-  std::vector<unsigned> geo_indices;
-  size_t idx = 0;
-  for (size_t row_pos = 0; row_pos < row_count; ++row_pos) {
-    ArrayDatum ad;
-    bool is_end;
-    ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
-    CHECK(!is_end);
-    CHECK(ad.pointer);
-    const auto num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well
-    if (idx < rowDataPtr->size() && row_pos == (*rowDataPtr)[idx].rowIdx) {
-      (*rowDataPtr)[idx].numIndices = num_elems;
-      (*rowDataPtr)[idx].startIndIdx = geo_indices.size();
-      idx++;
-    }
-    const auto ui32_buff = reinterpret_cast<const uint32_t*>(ad.pointer);
-    for (size_t i = 0; i < num_elems; ++i) {
-      geo_indices.push_back(ui32_buff[i]);
-    }
-  }
-  return geo_indices;
+  return geo_data;
 }
 
 // TODO(alex): We can cache this template based on the row shape.
@@ -410,7 +443,6 @@ static void LineVertexBufferSetupSequential(
     std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
     std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
     RenderDataQueryResult& data_query_result,
-    QueryRenderer::LineRowDataShPtr& rowData,
     const bool is_projection_query,
     const bool use_index_buffer) {
   size_t rowidx = 0;
@@ -439,7 +471,6 @@ static void LineVertexBufferSetupSequential(
                                  resultTargets,
                                  rowidx,
                                  /*num_duplicate_entries=*/1);
-    (*rowData)[rowidx].numVerts = (primaryVertexData.data.size() + secondaryVertexData.data.size()) / 2 - vertex_ctr;
 
     setRenderDataEntry(data_query_result,
                        crt_row,
@@ -449,20 +480,15 @@ static void LineVertexBufferSetupSequential(
                        data_query_result.align_bytes,
                        is_projection_query);
 
-    (*rowData)[rowidx].rowIdx = *rowid_ptr;
-
-    (*rowData)[rowidx].startVertIdx = vertex_ctr;
-
-    vertex_ctr += (*rowData)[rowidx].numVerts;
-
-    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData((*rowData)[rowidx].numVerts,
-                                                                            (*rowData)[rowidx].startVertIdx));
+    const auto numVerts = (primaryVertexData.data.size() + secondaryVertexData.data.size()) / 2 - vertex_ctr;
+    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, vertex_ctr));
 
     if (use_index_buffer) {
       // TODO(adb): support indices and indirect draw index buffer
       indiboData.push_back(::Rendering::GL::Resources::IndirectDrawIndexData());
     }
 
+    vertex_ctr += numVerts;
     rowidx++;
   }
 }
@@ -476,7 +502,6 @@ static void LineVertexBufferSetupInterleaved(
     std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
     std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
     RenderDataQueryResult& data_query_result,
-    QueryRenderer::LineRowDataShPtr& rowData,
     const bool is_projection_query,
     const bool use_index_buffer) {
   size_t rowidx = 0;
@@ -498,7 +523,6 @@ static void LineVertexBufferSetupInterleaved(
                                  resultTargets,
                                  rowidx,
                                  /*num_duplicate_entries=*/2);
-    (*rowData)[rowidx].numVerts = primaryVertexData.data.size() / 2 - vertex_ctr;
 
     setRenderDataEntry(data_query_result,
                        crt_row,
@@ -508,20 +532,15 @@ static void LineVertexBufferSetupInterleaved(
                        data_query_result.align_bytes,
                        is_projection_query);
 
-    (*rowData)[rowidx].rowIdx = *rowid_ptr;
-
-    (*rowData)[rowidx].startVertIdx = vertex_ctr;
-
-    vertex_ctr += (*rowData)[rowidx].numVerts;
-
-    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData((*rowData)[rowidx].numVerts,
-                                                                            (*rowData)[rowidx].startVertIdx));
+    const auto numVerts = primaryVertexData.data.size() / 2 - vertex_ctr;
+    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, vertex_ctr));
 
     if (use_index_buffer) {
       // TODO(adb): support indices and indirect draw index buffer
       indiboData.push_back(::Rendering::GL::Resources::IndirectDrawIndexData());
     }
 
+    vertex_ctr += numVerts;
     rowidx++;
   }
 }
@@ -662,8 +681,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   const auto& rows = results.getRows();
   const auto row_count = rows->rowCount();
 
-  QueryRenderer::LineRowDataShPtr rowData(new QueryRenderer::LineRowData(row_count));
-
   // TODO(adb): Determine whether or not to use indices based on the vega specification
   bool use_index_buffer = false;
 
@@ -737,7 +754,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                     indvboData,
                                     indiboData,
                                     data_query_result,
-                                    rowData,
                                     is_projection_query,
                                     use_index_buffer);
   } else {
@@ -749,7 +765,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                      indvboData,
                                      indiboData,
                                      data_query_result,
-                                     rowData,
                                      is_projection_query,
                                      use_index_buffer);
   }
@@ -806,7 +821,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   }
 
   render_manager_->setLineQueryReadyForRender(
-      vega_data_table_name, gpu_idx, data_query_result.render_data_layout, rowData, vertLayout);
+      vega_data_table_name, gpu_idx, data_query_result.render_data_layout, vertLayout);
 
   render_query_data->setQueryVboLayout(vertLayout);
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
@@ -874,9 +889,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto td = cat.getMetadataForTable(polyTableName);
     CHECK(td);  // TODO(alex): throw exception instead
 
-    const auto row_count = rows->rowCount();
-
-    QueryRenderer::PolyRowDataShPtr rowData(new QueryRenderer::PolyRowData(row_count));
+    clock_begin = timer_start();
+    const auto entry_count = rows->entryCount();
+    const auto row_count = rows->rowCount(entry_count > parallel_rowcnt_cutoff);
 
     const auto lineloop_chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_linedrawinfo");
     CHECK(lineloop_chunk_with_meta.chunk);
@@ -885,11 +900,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     CHECK(row_count <= lineloop_count);
 
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData;
-    lineDrawData.reserve(row_count);
-
-    std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> polyDrawData;
-    polyDrawData.reserve(row_count);
+    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData(row_count);
+    std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> polyDrawData(row_count);
 
     const auto polydraw_chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_polydrawinfo");
     CHECK(polydraw_chunk_with_meta.chunk);
@@ -904,6 +916,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+
     auto data_query_result = getRenderDataTemplate(catalog_,
                                                    render_manager_,
                                                    resultTargets,
@@ -915,12 +928,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                                    ::QueryRenderer::RenderQuerySpecialtyType::POLYS,
                                                    is_projection_query);
 
-    size_t rowidx = 0;
-    while (true) {
-      const auto crt_row = rows->getNextRow(false, false);
-      if (crt_row.empty()) {
-        break;
-      }
+    const auto do_work = [&poly_table_name,
+                          rowid_idx,
+                          &lineloop_chunk_iter,
+                          &lineDrawData,
+                          &polydata_chunk_iter,
+                          &polyDrawData,
+                          &data_query_result,
+                          &resultTargets,
+                          is_projection_query](const std::vector<TargetValue>& crt_row, const size_t row_idx) {
       const auto tv = crt_row[rowid_idx];
       const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
       const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
@@ -933,18 +949,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       CHECK(ad.pointer);
       auto num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well
       auto ui32_buff = reinterpret_cast<const uint32_t*>(ad.pointer);
-      (*rowData)[rowidx].rowIdx = *rowid_ptr;
-      (*rowData)[rowidx].numLineLoops = 1;
       if (num_elems != 4) {
         // old geo data with multiple line loop drawinfos
-        lineDrawData.push_back(
-            ::Rendering::GL::Resources::IndirectDrawVertexData(0, 0, 0));
-        std::string msg = std::string("Found obsolete geo data at row ") + std::to_string(rowidx) + " in table '" + poly_table_name + "'. Outlines of multi-polygon rows not drawn. Please re-import.";
+        lineDrawData[row_idx].set(0, 0, 0);
+        std::string msg = std::string("Found obsolete geo data at row ") + std::to_string(row_idx) + " in table '" +
+                          poly_table_name + "'. Outlines of multi-polygon rows not drawn. Please re-import.";
         LOG(ERROR) << msg;
         throw std::runtime_error(msg);
       } else {
-        lineDrawData.push_back(
-            ::Rendering::GL::Resources::IndirectDrawVertexData(ui32_buff[0], ui32_buff[2], 1));
+        lineDrawData[row_idx].set(ui32_buff[0], ui32_buff[2], 1);
       }
 
       ChunkIter_get_nth(&polydata_chunk_iter, *rowid_ptr, &ad, &is_end);
@@ -953,17 +966,54 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well
       CHECK_EQ(size_t(5), num_elems);
       ui32_buff = reinterpret_cast<const uint32_t*>(ad.pointer);
-      (*rowData)[rowidx].numPolys = 1;
-      polyDrawData.push_back(
-          ::Rendering::GL::Resources::IndirectDrawIndexData(ui32_buff[0], ui32_buff[2], ui32_buff[3], 1));
+      polyDrawData[row_idx].set(ui32_buff[0], ui32_buff[2], ui32_buff[3], 1);
 
       setRenderDataEntry(data_query_result,
                          crt_row,
                          resultTargets,
-                         rowidx++,
+                         row_idx,
                          RenderRowIdIndexInfo({rowid_idx, true}),
                          data_query_result.align_bytes,
                          is_projection_query);
+
+    };
+
+    if (!rows->isTruncated() && entry_count > parallel_rowcnt_cutoff) {
+      const size_t worker_count = cpu_threads();
+      std::vector<std::future<void>> buffer_threads;
+      std::atomic<size_t> row_idx{0};
+      for (size_t i = 0, start_entry = 0, stride = (entry_count + worker_count - 1) / worker_count;
+           i < worker_count && start_entry < entry_count;
+           ++i, start_entry += stride) {
+        const auto end_entry = std::min(start_entry + stride, entry_count);
+        buffer_threads.push_back(std::async(std::launch::async,
+                                            [&rows, &do_work, &row_idx](const size_t start, const size_t end) {
+                                              for (size_t i = start; i < end; ++i) {
+                                                const auto crt_row = rows->getRowAtNoTranslations(i);
+                                                if (!crt_row.empty()) {
+                                                  do_work(crt_row, row_idx.fetch_add(1));
+                                                }
+                                              }
+                                            },
+                                            start_entry,
+                                            end_entry));
+      }
+      for (auto& child : buffer_threads) {
+        child.wait();
+      }
+      for (auto& child : buffer_threads) {
+        child.get();
+      }
+    } else {
+      size_t row_idx = 0;
+      while (true) {
+        const auto crt_row = rows->getNextRow(false, false);
+        if (crt_row.empty()) {
+          break;
+        }
+        do_work(crt_row, row_idx);
+        row_idx++;
+      }
     }
 
     // build a struct specifying the number of bytes needed for each buffer used
@@ -994,10 +1044,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       // NOTE: the first 3 verts of each polygon are repeated at the end of
       // its vertex list in order to get all the adjacent data
       // need for the custom line-drawing shader to draw a closed line.
-      const auto verts = getShapeVertices(session, td, shape_col_group, rowData);
+      const auto verts =
+          getPolyArrayData<double>(session, td, shape_col_group + "_geo_coords");  // TODO(croot): support float type
 
       // setup the tri tesselation by index (must be unsigned int)
-      const auto indices = getShapeIndices(session, td, shape_col_group, rowData);
+      const auto indices = getPolyArrayData<uint32_t>(
+          session, td, shape_col_group + "_geo_indices");  // TODO(croot): support other integer types
 
       polyByteData.numVertBytes = verts.size() * sizeof(double);
       polyByteData.numIndexBytes = indices.size() * sizeof(unsigned int);
@@ -1009,7 +1061,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
           {{}}));
 
       // now create the cache
-      render_manager_->createPolyTableCache(polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowData);
+      render_manager_->createPolyTableCache(polyTableName, queryStr, gpuId, polyByteData, vertLayout);
 
       render_query_data->setQueryVboLayout(vertLayout);
 
@@ -1020,6 +1072,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.verts.handle), &verts[0], polyByteData.numVertBytes);
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(polyData.polyIndices.handle), &indices[0], polyByteData.numIndexBytes);
     } else {
+      clock_begin = timer_start();
       if (changed) {
         auto cachedByteData = render_manager_->getPolyTableCacheByteInfo(polyTableName, queryStr, gpuId);
         if (cachedByteData.numLineLoopBytes != polyByteData.numLineLoopBytes ||
@@ -1032,7 +1085,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       }
 
       if (update || changed) {
-        render_manager_->updatePolyTableCache(polyTableName, queryStr, gpuId, polyByteData, nullptr, rowData);
+        render_manager_->updatePolyTableCache(polyTableName, queryStr, gpuId, polyByteData, nullptr);
       }
 
       // get cuda handles for each of the 5 buffers for poly rendering
@@ -1122,7 +1175,8 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
 
   const auto& rows = results.getRows();
-  const auto row_count = rows->rowCount();
+  const auto entry_count = rows->entryCount();
+  const auto row_count = rows->rowCount(entry_count > parallel_rowcnt_cutoff);
 
   const auto& resultTargets = results.getTargetsMeta();
   const auto rowid_idx = get_rowid_idx(resultTargets);
@@ -1140,20 +1194,53 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                                                  ::QueryRenderer::RenderQuerySpecialtyType::NONE,
                                                  false);
 
-  size_t rowidx = 0;
-  while (true) {
-    const auto crt_row = rows->getNextRow(false, false);
-    if (crt_row.empty()) {
-      break;
-    }
-
+  const auto do_work = [&data_query_result, &resultTargets, rowid_idx](const std::vector<TargetValue>& crt_row,
+                                                                       const size_t row_idx) {
     setRenderDataEntry(data_query_result,
                        crt_row,
                        resultTargets,
-                       rowidx++,
+                       row_idx,
                        RenderRowIdIndexInfo({rowid_idx, true}),
                        data_query_result.align_bytes,
                        false);
+  };
+
+  if (!rows->isTruncated() && entry_count > parallel_rowcnt_cutoff) {
+    const size_t worker_count = cpu_threads();
+    std::vector<std::future<void>> buffer_threads;
+    std::atomic<size_t> row_idx{0};
+    for (size_t i = 0, start_entry = 0, stride = (entry_count + worker_count - 1) / worker_count;
+         i < worker_count && start_entry < entry_count;
+         ++i, start_entry += stride) {
+      const auto end_entry = std::min(start_entry + stride, entry_count);
+      buffer_threads.push_back(std::async(std::launch::async,
+                                          [&rows, &do_work, &row_idx](const size_t start, const size_t end) {
+                                            for (size_t i = start; i < end; ++i) {
+                                              const auto crt_row = rows->getRowAtNoTranslations(i);
+                                              if (!crt_row.empty()) {
+                                                do_work(crt_row, row_idx.fetch_add(1));
+                                              }
+                                            }
+                                          },
+                                          start_entry,
+                                          end_entry));
+    }
+    for (auto& child : buffer_threads) {
+      child.wait();
+    }
+    for (auto& child : buffer_threads) {
+      child.get();
+    }
+  } else {
+    size_t row_idx = 0;
+    while (true) {
+      const auto crt_row = rows->getNextRow(false, false);
+      if (crt_row.empty()) {
+        break;
+      }
+      do_work(crt_row, row_idx);
+      row_idx++;
+    }
   }
 
   auto render_allocator = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);

@@ -115,7 +115,6 @@ struct RenderDataQueryResult {
   std::shared_ptr<::QueryRenderer::QueryDataLayout> render_data_layout;
   std::vector<unsigned int> target_column_indices;
   std::unique_ptr<char[]> data;
-  size_t num_elements;
   const size_t num_data_bytes;
   const size_t align_bytes;
 };
@@ -319,7 +318,6 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
           target_column_indices,
           std::unique_ptr<char[]>(raw_data),
-          0,
           num_data_bytes,
           align_bytes};
 }
@@ -394,7 +392,6 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
 
   auto dataptr = render_data.data.get() + offset;
   for (auto col_idx : render_data.target_column_indices) {
-    render_data.num_elements++;
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
     const auto i64_ptr = boost::get<int64_t>(scalar_tv);
@@ -427,7 +424,6 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   if (rowid_info.use_idx && rowid_info.idx < 0) {
     std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
     dataptr += sizeof(decltype(rowidx));
-    render_data.num_elements++;
   }
 
   CHECK(offset - startoffset <= align_bytes);

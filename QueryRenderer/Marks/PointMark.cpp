@@ -401,7 +401,9 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   }
 
   auto fillColorType = fillColor.getColorType();
-  auto unpackColor = fillColor.isColorPacked();
+  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
+  // subroutine still exists in the shader.
+  auto unpackColor = fillColor.isColorPacked() || activeShader->hasSubroutine("unpackColor");
   switch (fillColorType) {
     case ::Rendering::Colors::ColorType::RGBA:
       subroutines["transformColorToRGB"] = "transformRGBtoRGB";

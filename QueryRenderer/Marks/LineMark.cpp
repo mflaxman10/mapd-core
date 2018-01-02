@@ -501,9 +501,10 @@ void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
   }
 
   ::Rendering::Colors::ColorType colorType;
-  bool unpackColor;
   colorType = strokeColor.getColorType();
-  unpackColor = strokeColor.isColorPacked();
+  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
+  // subroutine still exists in the shader.
+  auto unpackColor = strokeColor.isColorPacked() || activeShader->hasSubroutine("unpackColor");
 
   switch (colorType) {
     case ::Rendering::Colors::ColorType::RGBA:

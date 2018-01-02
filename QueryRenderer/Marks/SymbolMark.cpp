@@ -987,13 +987,15 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
   ::Rendering::Colors::ColorType colorType;
+  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
+  // subroutine still exists in the shader.
   bool unpackColor;
   if (isFillPass) {
     colorType = fillColor.getColorType();
-    unpackColor = fillColor.isColorPacked();
+    unpackColor = fillColor.isColorPacked() || activeShader->hasSubroutine("unpackColor");
   } else {
     colorType = strokeColor.getColorType();
-    unpackColor = strokeColor.isColorPacked();
+    unpackColor = strokeColor.isColorPacked() || activeShader->hasSubroutine("unpackColor");
   }
 
   switch (colorType) {

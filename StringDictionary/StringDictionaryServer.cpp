@@ -32,37 +32,45 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
       if (boost::regex_match(dict_path_leaf.string(), what, dict_folder_expr)) {
         CHECK(boost::filesystem::is_directory(dict_path));
         // If they were on disk already it means they were not temp when created
-        createDictionaryFromPath(std::stoi(what[2].str()), dict_path, false);
+
+        // Test this before anything
+        const DictRef ref(std::stoi(what[1].str()), std::stoi(what[2].str()));
+        createDictionaryFromPath(ref, dict_path, false);
       }
     }
   }
 
-  void create(const int32_t dict_id, const int32_t db_id, const bool is_temp) noexcept override {
-    auto dict_path = base_path_ / ("DB_" + std::to_string(db_id) + "_DICT_" + std::to_string(dict_id));
+  void create(const TDictRef& dict_ref, const bool is_temp) noexcept override {
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    auto dict_path = base_path_ / ("DB_" + std::to_string(ref.dbId) + "_DICT_" + std::to_string(ref.dictId));
     if (!is_temp) {
       boost::filesystem::create_directory(dict_path);
     }
-    createDictionaryFromPath(dict_id, dict_path, is_temp);
+    createDictionaryFromPath(ref, dict_path, is_temp);
   }
 
-  void drop(const int32_t dict_id, const int32_t db_id) noexcept override {
+  void drop(const TDictRef& dict_ref) noexcept override {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
-    auto dict_path = base_path_ / ("DB_" + std::to_string(db_id) + "_DICT_" + std::to_string(dict_id));
-    const auto deleted = string_dictionaries_.erase(dict_id);
+    auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" + std::to_string(dict_ref.dictId));
+    DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    const auto deleted = string_dictionaries_.erase(ref);
     CHECK_EQ(size_t(1), deleted);
     boost::filesystem::remove_all(dict_path);
   }
 
-  int32_t get(const std::string& str, const int32_t dict_id) noexcept override {
-    return getStringDictionary(dict_id)->getIdOfString(str);
+  int32_t get(const std::string& str, const TDictRef& dict_ref) noexcept override {
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    return getStringDictionary(ref)->getIdOfString(str);
   }
 
-  void get_string(std::string& _return, const int32_t string_id, const int32_t dict_id) noexcept override {
-    _return = getStringDictionary(dict_id)->getString(string_id);
+  void get_string(std::string& _return, const int32_t string_id, const TDictRef& dict_ref) noexcept override {
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    _return = getStringDictionary(ref)->getString(string_id);
   }
 
-  int64_t storage_entry_count(const int32_t dict_id) noexcept override {
-    return getStringDictionary(dict_id)->storageEntryCount();
+  int64_t storage_entry_count(const TDictRef& dict_ref) noexcept override {
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    return getStringDictionary(ref)->storageEntryCount();
   }
 
   void get_like(std::vector<int32_t>& _return,
@@ -71,46 +79,53 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                 const bool is_simple,
                 const std::string& escape,
                 const int64_t generation,
-                const int32_t dict_id) override {
+                const TDictRef& dict_ref) override {
     CHECK_EQ(size_t(1), escape.size());
-    _return = getStringDictionary(dict_id)->getLike(pattern, icase, is_simple, escape.front(), generation);
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    _return = getStringDictionary(ref)->getLike(pattern, icase, is_simple, escape.front(), generation);
   }
 
   void get_compare(std::vector<int32_t>& _return,
                    const std::string& pattern,
                    const std::string& comp_operator,
                    const int64_t generation,
-                   const int32_t dict_id) override {
+                   const TDictRef& dict_ref) override {
     CHECK_LE(comp_operator.size(), size_t(2));
-    _return = getStringDictionary(dict_id)->getCompare(pattern, comp_operator, generation);
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    _return = getStringDictionary(ref)->getCompare(pattern, comp_operator, generation);
   }
 
   void get_regexp_like(std::vector<int32_t>& _return,
                        const std::string& pattern,
                        const std::string& escape,
                        const int64_t generation,
-                       const int32_t dict_id) override {
+                       const TDictRef& dict_ref) override {
     CHECK_EQ(size_t(1), escape.size());
-    _return = getStringDictionary(dict_id)->getRegexpLike(pattern, escape.front(), generation);
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    _return = getStringDictionary(ref)->getRegexpLike(pattern, escape.front(), generation);
   }
 
   void get_or_add_bulk(std::vector<int32_t>& _return,
                        const std::vector<std::string>& strings,
-                       const int32_t dict_id) override {
+                       const TDictRef& dict_ref) override {
     if (strings.empty()) {
       return;
     }
     _return.resize(strings.size());
-    getStringDictionary(dict_id)->getOrAddBulk(strings, &_return[0]);
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    getStringDictionary(ref)->getOrAddBulk(strings, &_return[0]);
   }
 
   void translate_string_ids(std::vector<int32_t>& dest_ids,
-                            const int32_t dest_dict_id,
+                            const TDictRef& dest_dict_ref,
                             const std::vector<int32_t>& source_ids,
-                            const int32_t source_dict_id,
+                            const TDictRef& source_dict_ref,
                             const int32_t dest_generation) override {
-    auto dest_dict = getStringDictionary(dest_dict_id);
-    auto source_dict = getStringDictionary(source_dict_id);
+    const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
+    const DictRef s_ref(source_dict_ref.dbId, dest_dict_ref.dictId);
+
+    auto dest_dict = getStringDictionary(d_ref);
+    auto source_dict = getStringDictionary(s_ref);
     dest_ids.reserve(source_ids.size());
     for (const int32_t source_id : source_ids) {
       CHECK_GE(source_id, 0);
@@ -119,28 +134,36 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     }
   }
 
-  bool checkpoint(const int32_t dict_id) override { return getStringDictionary(dict_id)->checkpoint(); }
+  bool checkpoint(const TDictRef& dict_ref) override {
+    DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    return getStringDictionary(ref)->checkpoint();
+  }
 
  private:
-  StringDictionary* getStringDictionary(const int32_t dict_id) const {
+  StringDictionary* getStringDictionary(const DictRef& dict_ref) const {
     mapd_shared_lock<mapd_shared_mutex> read_lock(string_dictionaries_mutex_);
-    const auto it = string_dictionaries_.find(dict_id);
+    const auto it = string_dictionaries_.find(dict_ref);
     CHECK(it != string_dictionaries_.end());
     return it->second.get();
   }
 
-  void createDictionaryFromPath(const int32_t dict_id, const boost::filesystem::path& dict_path, const bool is_temp) {
+  void createDictionaryFromPath(const DictRef dict_ref, const boost::filesystem::path& dict_path, const bool is_temp) {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
-    if (string_dictionaries_.count(dict_id)) {
+    if (string_dictionaries_.count(dict_ref)) {
+      LOG(INFO) << "An attempt to re-load dictionary with database id:" << dict_ref.dbId
+                << "and dictionary ID:" << dict_ref.dictId << "is neglected since it was already there.";
       return;
     }
+
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     const auto it_ok =
-        string_dictionaries_.emplace(dict_id, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
+        string_dictionaries_.emplace(ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
     CHECK(it_ok.second);
   }
 
   boost::filesystem::path base_path_;
-  std::unordered_map<int32_t, std::unique_ptr<StringDictionary>> string_dictionaries_;
+
+  std::unordered_map<DictRef, std::unique_ptr<StringDictionary>, DictRef> string_dictionaries_;
   mutable mapd_shared_mutex string_dictionaries_mutex_;
 };
 

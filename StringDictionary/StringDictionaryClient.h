@@ -17,20 +17,23 @@
 #ifndef STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 #define STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 
+#include "DictRef.h"
 #include "LeafHostInfo.h"
 #include "LruCache.hpp"
+#include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
+#include "gen-cpp/string_dictionary_types.h"
 
 #include <memory>
 #include <mutex>
 
 class StringDictionaryClient {
  public:
-  StringDictionaryClient(const LeafHostInfo& server_host, const int dict_id, const bool with_timeout);
+  StringDictionaryClient(const LeafHostInfo& server_host, const DictRef dict_ref, const bool with_timeout);
 
-  void create(const int32_t dict_id, const int32_t db_id, const bool is_temp);
+  void create(const DictRef dict_ref, const bool is_temp);
 
-  void drop(const int32_t dict_id, const int32_t db_id);
+  void drop(const DictRef dict_ref);
 
   int32_t get(const std::string& str);
 
@@ -53,9 +56,9 @@ class StringDictionaryClient {
   void get_or_add_bulk(std::vector<int32_t>& string_ids, const std::vector<std::string>& strings);
 
   void translate_string_ids(std::vector<int32_t>& dest_ids,
-                            const int32_t dest_dict_id,
+                            const DictRef dest_dict_ref,
                             const std::vector<int32_t>& source_ids,
-                            const int32_t source_dict_id,
+                            const DictRef source_dict_ref,
                             const int32_t dest_generation);
 
   bool checkpoint();
@@ -65,7 +68,7 @@ class StringDictionaryClient {
 
   const LeafHostInfo server_host_;
   LruCache<int32_t, std::string> id_to_string_cache_;
-  const int dict_id_;
+  const DictRef dict_ref_;
   const bool with_timeout_;
   std::unique_ptr<RemoteStringDictionaryClient> client_;
   std::mutex client_mutex_;

@@ -1,13 +1,18 @@
+struct TDictRef {
+  1: i32 dbId,
+  2: i32 dictId
+}
+
 service RemoteStringDictionary {
-  void create(1: i32 dict_id, 2: i32 db_id, 3: bool is_temp)
-  void drop(1: i32 dict_id, 2: i32 db_id)
-  i32 get(1: string str, 2: i32 dict_id)
-  string get_string(1: i32 string_id, 2: i32 dict_id)
-  i64 storage_entry_count(1: i32 dict_id)
-  list<i32> get_like(1: string pattern, 2: bool icase, 3: bool is_simple, 4: string escape, 5: i64 generation, 6: i32 dict_id)
-  list<i32> get_compare(1: string pattern, 4: string comp_operator, 5: i64 generation, 6: i32 dict_id)  
-  list<i32> get_regexp_like(1: string pattern, 2: string escape, 3: i64 generation, 4: i32 dict_id)
-  list<i32> get_or_add_bulk(1: list<string> strings, 2: i32 dict_id)
-  list<i32> translate_string_ids(1: i32 dest_dict_id, 2: list<i32> source_ids, 3: i32 source_dict_id, 4: i32 dest_generation)
-  bool checkpoint(1: i32 dict_id)
+  void create(1: TDictRef dict_ref, 2: bool is_temp)
+  void drop(1: TDictRef dict_ref)
+  i32 get(1: string str, 2: TDictRef dict_ref)
+  string get_string(1: i32 string_id, 2: TDictRef dict_ref)
+  i64 storage_entry_count(1: TDictRef dict_ref)
+  list<i32> get_like(1: string pattern, 2: bool icase, 3: bool is_simple, 4: string escape, 5: i64 generation, 6: TDictRef dict_ref)
+  list<i32> get_compare(1: string pattern, 4: string comp_operator, 5: i64 generation, 6: TDictRef dict_ref)  
+  list<i32> get_regexp_like(1: string pattern, 2: string escape, 3: i64 generation, 4: TDictRef dict_ref)
+  list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref)
+  list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation)
+  bool checkpoint(1: TDictRef dict_id)
 }

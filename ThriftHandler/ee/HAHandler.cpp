@@ -201,6 +201,14 @@ void HAHandler::get_tables(std::vector<std::string>& _return, const TSessionId& 
   mapd_handler_->get_tables(_return, session);
 };
 
+void HAHandler::get_physical_tables(std::vector<std::string>& _return, const TSessionId& session) {
+  mapd_handler_->get_physical_tables(_return, session);
+};
+
+void HAHandler::get_views(std::vector<std::string>& _return, const TSessionId& session) {
+  mapd_handler_->get_views(_return, session);
+};
+
 void HAHandler::get_users(std::vector<std::string>& _return, const TSessionId& session) {
   mapd_handler_->get_users(_return, session);
 };
@@ -571,8 +579,10 @@ int32_t HAHandler::get_table_epoch(const TSessionId& session, const int32_t db_i
   return mapd_handler_->get_table_epoch(session, db_id, table_id);
 }
 
-
-void HAHandler::set_license_key(TLicenseInfo& _return, const TSessionId& session, const std::string& key, const std::string& nonce) {
+void HAHandler::set_license_key(TLicenseInfo& _return,
+                                const TSessionId& session,
+                                const std::string& key,
+                                const std::string& nonce) {
   mapd_handler_->set_license_key(_return, session, key, nonce);
 }
 

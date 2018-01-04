@@ -51,6 +51,8 @@ class HAHandler : public MapDIf {
   void get_hardware_info(TClusterHardwareInfo& _return, const TSessionId& session);
 
   void get_tables(std::vector<std::string>& _return, const TSessionId& session);
+  void get_physical_tables(std::vector<std::string>& _return, const TSessionId& session);
+  void get_views(std::vector<std::string>& _return, const TSessionId& session);
   void get_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name);
   void get_internal_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name);
   void get_users(std::vector<std::string>& _return, const TSessionId& session);
@@ -195,7 +197,10 @@ class HAHandler : public MapDIf {
                                          const std::string& objectName);
   void get_db_objects_for_user(std::vector<TDBObject>& _return, const TSessionId& session, const std::string& userName);
   // licensing
-  void set_license_key(TLicenseInfo& _return, const TSessionId& session, const std::string& key, const std::string& nonce);
+  void set_license_key(TLicenseInfo& _return,
+                       const TSessionId& session,
+                       const std::string& key,
+                       const std::string& nonce);
   void get_license_claims(TLicenseInfo& _return, const TSessionId& session, const std::string& nonce);
   // end of sync block for MapDHandler and mapd.thrift
 

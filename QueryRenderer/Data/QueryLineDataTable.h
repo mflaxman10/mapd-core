@@ -96,10 +96,15 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 };
 
 struct SqlQueryLineJSONParser {
-  struct LineVertexData {
+  struct LineDrawBufferData {
+    std::shared_ptr<std::vector<double>> primary_vertices_ptr;
+    std::shared_ptr<std::vector<double>> secondary_vertices_ptr;
+    std::shared_ptr<std::vector<unsigned int>> indices_ptr;
+  };
+
+  struct LineVertexDataTemplate {
     const std::vector<unsigned int> target_column_indices;
     const size_t align_bytes;
-    std::vector<double> data;
   };
 
   struct LineVertexColumnInfo {

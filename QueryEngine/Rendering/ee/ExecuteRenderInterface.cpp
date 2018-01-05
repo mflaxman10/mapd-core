@@ -323,39 +323,43 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
 }
 
 void setLineVertexBufferDataEntry(
-    ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& vertex_data,
-    const std::unordered_map<unsigned int, ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo>&
-        vertex_col_info,
+    const std::shared_ptr<std::vector<double>>& vertexDataShPtr,
+    const ::QueryRenderer::SqlQueryLineJSONParser::LineVertexDataTemplate& vertexDataTemplate,
     const std::vector<TargetValue>& row,
     const std::vector<TargetMetaInfo>& targets,
-    const size_t rowidx,
     const size_t num_duplicate_entries) {
   CHECK_EQ(row.size(), targets.size());
 
-  auto DataFromTargetValue = [&](const ScalarTargetValue* scalar_tv) {
-    const auto i64_ptr = boost::get<int64_t>(scalar_tv);
-    if (i64_ptr) {
+  auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv, const TargetMetaInfo& target) {
+    const auto type_info = target.get_type_info();
+    // TODO(adb): are array columns always floating point?
+    if (type_info.is_fp() || type_info.is_array()) {
+      if (type_info.get_type() == kFLOAT) {
+        const auto float_ptr = boost::get<float>(scalar_tv);
+        return static_cast<double>(*float_ptr);
+      } else {
+        const auto double_ptr = boost::get<double>(scalar_tv);
+        CHECK(double_ptr);
+        return *double_ptr;
+      }
+    } else {
+      const auto i64_ptr = boost::get<int64_t>(scalar_tv);
+      CHECK(i64_ptr);
       return static_cast<double>(*i64_ptr);
     }
-    const auto float_ptr = boost::get<float>(scalar_tv);
-    if (float_ptr) {
-      return static_cast<double>(*float_ptr);
-    }
-    const auto double_ptr = boost::get<double>(scalar_tv);
-    CHECK(double_ptr);
-    return *double_ptr;
   };
 
   int ctr = num_duplicate_entries - 1;
-  size_t offset = vertex_data.data.size();
-  for (auto col_idx : vertex_data.target_column_indices) {
+  size_t offset = vertexDataShPtr->size();
+  for (auto col_idx : vertexDataTemplate.target_column_indices) {
     const auto tv = row[col_idx];
     const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
     if (scalar_tv) {
-      vertex_data.data.push_back(DataFromTargetValue(scalar_tv));
+      // vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv));
+      vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv, targets[col_idx]));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
-          vertex_data.data.push_back(vertex_data.data[offset + i]);
+          vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
         }
       }
       ctr--;
@@ -364,10 +368,11 @@ void setLineVertexBufferDataEntry(
     const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
     CHECK(scalar_tv_vector);
     for (const ScalarTargetValue scalar_tv : *scalar_tv_vector) {
-      vertex_data.data.push_back(DataFromTargetValue(&scalar_tv));
+      // vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
+      vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv, targets[col_idx]));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
-          vertex_data.data.push_back(vertex_data.data[offset + i]);
+          vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
         }
       }
       ctr--;
@@ -375,7 +380,7 @@ void setLineVertexBufferDataEntry(
   }
   // Duplicate the last num_duplicate_vertices vertices (in reverse order)
   for (size_t i = 0; i < num_duplicate_entries; i++) {
-    vertex_data.data.push_back(*(vertex_data.data.end() - num_duplicate_entries));
+    vertexDataShPtr->push_back(*(vertexDataShPtr->end() - num_duplicate_entries));
   }
 }
 
@@ -428,122 +433,6 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   }
 
   CHECK(offset - startoffset <= align_bytes);
-}
-
-void LineVertexBufferSetupSequential(
-    const std::shared_ptr<ResultSet>& rows,
-    ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& primaryVertexData,
-    ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& secondaryVertexData,
-    const ::QueryRenderer::SqlQueryLineJSONParser::LineVertexQueryTargetInfo& lineVertexQueryTargets,
-    const std::vector<TargetMetaInfo>& resultTargets,
-    const int rowid_idx,
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
-    std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
-    RenderDataQueryResult& data_query_result,
-    const bool is_projection_query,
-    const bool use_index_buffer) {
-  const auto entry_count = rows->entryCount();
-  size_t rowidx = 0;
-  size_t vertex_ctr = 0;
-  for (size_t i = 0; i < entry_count; ++i) {
-    const auto crt_row = rows->getRowAtNoTranslations(i);
-    if (crt_row.empty()) {
-      continue;
-    }
-
-    const auto tv = crt_row[rowid_idx];
-    const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
-    const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
-    CHECK(rowid_ptr);
-
-    setLineVertexBufferDataEntry(primaryVertexData,
-                                 lineVertexQueryTargets.vertex_target_map,
-                                 crt_row,
-                                 resultTargets,
-                                 rowidx,
-                                 /*num_duplicate_entries=*/1);
-
-    setLineVertexBufferDataEntry(secondaryVertexData,
-                                 lineVertexQueryTargets.vertex_target_map,
-                                 crt_row,
-                                 resultTargets,
-                                 rowidx,
-                                 /*num_duplicate_entries=*/1);
-
-    setRenderDataEntry(data_query_result,
-                       crt_row,
-                       resultTargets,
-                       rowidx,
-                       i,
-                       RenderRowIdIndexInfo({rowid_idx, true}),
-                       data_query_result.align_bytes,
-                       is_projection_query);
-
-    const auto numVerts = (primaryVertexData.data.size() + secondaryVertexData.data.size()) / 2 - vertex_ctr;
-    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, vertex_ctr));
-
-    if (use_index_buffer) {
-      // TODO(adb): support indices and indirect draw index buffer
-      indiboData.push_back(::Rendering::GL::Resources::IndirectDrawIndexData());
-    }
-
-    vertex_ctr += numVerts;
-    rowidx++;
-  }
-}
-
-void LineVertexBufferSetupInterleaved(
-    const std::shared_ptr<ResultSet>& rows,
-    ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& primaryVertexData,
-    const ::QueryRenderer::SqlQueryLineJSONParser::LineVertexQueryTargetInfo& lineVertexQueryTargets,
-    const std::vector<TargetMetaInfo>& resultTargets,
-    const int rowid_idx,
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
-    std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
-    RenderDataQueryResult& data_query_result,
-    const bool is_projection_query,
-    const bool use_index_buffer) {
-  const auto entry_count = rows->entryCount();
-  size_t rowidx = 0;
-  size_t vertex_ctr = 0;
-  for (size_t i = 0; i < entry_count; ++i) {
-    const auto crt_row = rows->getRowAtNoTranslations(i);
-    if (crt_row.empty()) {
-      continue;
-    }
-
-    const auto tv = crt_row[rowid_idx];
-    const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
-    const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
-    CHECK(rowid_ptr);
-
-    setLineVertexBufferDataEntry(primaryVertexData,
-                                 lineVertexQueryTargets.vertex_target_map,
-                                 crt_row,
-                                 resultTargets,
-                                 rowidx,
-                                 /*num_duplicate_entries=*/2);
-
-    setRenderDataEntry(data_query_result,
-                       crt_row,
-                       resultTargets,
-                       rowidx,
-                       i,
-                       RenderRowIdIndexInfo({rowid_idx, true}),
-                       data_query_result.align_bytes,
-                       is_projection_query);
-
-    const auto numVerts = primaryVertexData.data.size() / 2 - vertex_ctr;
-    indvboData.push_back(::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, vertex_ctr));
-
-    if (use_index_buffer) {
-      // TODO(adb): support indices and indirect draw index buffer
-      indiboData.push_back(::Rendering::GL::Resources::IndirectDrawIndexData());
-    }
-
-    vertex_ctr += numVerts;
-    rowidx++;
-  }
 }
 
 }  // namespace
@@ -659,7 +548,6 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
 #ifdef HAVE_RENDERING
 #ifdef HAVE_CUDA
   CHECK(render_query_data);
-
   // capture the lock acquistion time
   auto clock_begin = timer_start();
 
@@ -669,24 +557,25 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 
-  CHECK(data_desc.HasMember("name"));
-  auto mitr = data_desc.FindMember("name");
-  CHECK(mitr->value.IsString());
-  std::string vega_data_table_name = mitr->value.GetString();
-
   // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
   // which gpu to use
   const int gpu_idx = 0;
   session.get_catalog().get_dataMgr().cudaMgr_->setContext(gpu_idx);
 
   const auto& rows = results.getRows();
-  const auto row_count = rows->rowCount();
-
-  // TODO(adb): Determine whether or not to use indices based on the vega specification
-  bool use_index_buffer = false;
+  const auto entry_count = rows->entryCount();
+  const auto row_count = rows->rowCount(entry_count > parallel_rowcnt_cutoff);
 
   const auto& resultTargets = results.getTargetsMeta();
   const auto rowid_idx = get_rowid_idx(resultTargets);
+
+  CHECK(data_desc.HasMember("name"));
+  auto mitr = data_desc.FindMember("name");
+  CHECK(mitr->value.IsString());
+  std::string vega_data_table_name = mitr->value.GetString();
+
+  // TODO(adb): Determine whether or not to use indices based on the vega specification
+  bool use_index_buffer = false;
 
   std::unordered_map<std::string, unsigned int> query_column_indices;
   unsigned int query_column_index_ctr = 0;
@@ -714,15 +603,12 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
     }
   }
 
-  // Build the vertex data template assuming two points per vertex
-  ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData primaryVertexData(
-      {lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType});
-  primaryVertexData.data.reserve(row_count * lineVertexQueryTargets.primary_vertex_query_indices.size());
-  ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData secondaryVertexData(
-      {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType});
-  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
-    secondaryVertexData.data.reserve(row_count * lineVertexQueryTargets.secondary_vertex_query_indices.size());
-  }
+  std::vector<::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData> lineDrawBufferDataVec;
+
+  std::pair<::QueryRenderer::SqlQueryLineJSONParser::LineVertexDataTemplate,
+            ::QueryRenderer::SqlQueryLineJSONParser::LineVertexDataTemplate>
+      vertexDataTemplate{{lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType},
+                         {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType}};
 
   auto data_query_result = getRenderDataTemplate(catalog_,
                                                  render_manager_,
@@ -735,44 +621,197 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                  ::QueryRenderer::RenderQuerySpecialtyType::LINES,
                                                  is_projection_query);
 
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> indvboData;
-  indvboData.reserve(row_count);
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> indvboData(row_count);
   std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> indiboData;
   if (use_index_buffer) {
-    indiboData.reserve(row_count);
+    indiboData.resize(row_count);
   }
 
-  // TODO(adb): perhaps we can move this into the vertex data struct
-  std::vector<unsigned int> indices;
+  const auto do_work = [rowid_idx,
+                        &resultTargets,
+                        &data_query_result,
+                        &indvboData,
+                        &indiboData,
+                        &vertexDataTemplate,
+                        vertex_layout,
+                        use_index_buffer,
+                        is_projection_query](
+      const std::vector<TargetValue>& crt_row,
+      const size_t row_idx,
+      const size_t resultrow_entry_idx,
+      size_t& vertex_ctr,
+      ::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData& lineDrawBufferData) {
 
-  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
-    LineVertexBufferSetupSequential(rows,
-                                    primaryVertexData,
-                                    secondaryVertexData,
-                                    lineVertexQueryTargets,
-                                    resultTargets,
-                                    rowid_idx,
-                                    indvboData,
-                                    indiboData,
-                                    data_query_result,
-                                    is_projection_query,
-                                    use_index_buffer);
+    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+      setLineVertexBufferDataEntry(lineDrawBufferData.primary_vertices_ptr,
+                                   vertexDataTemplate.first,
+                                   crt_row,
+                                   resultTargets,
+                                   /*num_duplicate_entries=*/1);
+
+      setLineVertexBufferDataEntry(lineDrawBufferData.secondary_vertices_ptr,
+                                   vertexDataTemplate.second,
+                                   crt_row,
+                                   resultTargets,
+                                   /*num_duplicate_entries=*/1);
+    } else {
+      setLineVertexBufferDataEntry(lineDrawBufferData.primary_vertices_ptr,
+                                   vertexDataTemplate.first,
+                                   crt_row,
+                                   resultTargets,
+                                   /*num_duplicate_entries=*/2);
+    }
+
+    setRenderDataEntry(data_query_result,
+                       crt_row,
+                       resultTargets,
+                       row_idx,
+                       resultrow_entry_idx,
+                       RenderRowIdIndexInfo({rowid_idx, true}),
+                       data_query_result.align_bytes,
+                       is_projection_query);
+
+    const auto numVerts =
+        (lineDrawBufferData.primary_vertices_ptr->size() + lineDrawBufferData.secondary_vertices_ptr->size()) / 2 -
+        vertex_ctr;
+    indvboData[row_idx] = ::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, -1);
+
+    if (use_index_buffer) {
+      // TODO(adb): support indices and indirect draw index buffer
+      indiboData[row_idx] = ::Rendering::GL::Resources::IndirectDrawIndexData();
+    }
+
+    vertex_ctr += numVerts;
+  };
+
+  if (!rows->isTruncated() && entry_count > parallel_rowcnt_cutoff) {
+    const size_t worker_count = cpu_threads();
+    std::vector<size_t> worker_vertex_counts(worker_count, 0);
+    std::vector<std::vector<size_t>> worker_rowid_assignment(worker_count);
+    size_t approx_count_per_worker = row_count / worker_count;
+    {
+      // Since the workload can exhibit high skew, each thread returns a measure of whether or not work was done along
+      // with the parsed draw buffer data. This approach avoids extra cuMemCpy calls later.
+      std::vector<std::future<std::pair<bool, ::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData>>>
+          buffer_threads;
+      std::atomic<size_t> row_idx{0};
+      for (size_t i = 0, start_entry = 0, stride = (entry_count + worker_count - 1) / worker_count;
+           i < worker_count && start_entry < entry_count;
+           ++i, start_entry += stride) {
+        const auto end_entry = std::min(start_entry + stride, entry_count);
+        buffer_threads.push_back(
+            std::async(std::launch::async,
+                       [&rows,
+                        &do_work,
+                        &lineVertexQueryTargets,
+                        &worker_vertex_counts,
+                        &worker_rowid_assignment,
+                        &row_idx,
+                        &approx_count_per_worker](const size_t start, const size_t end, const size_t worker_idx) {
+
+                         worker_rowid_assignment[worker_idx].reserve(approx_count_per_worker);
+
+                         ::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData lineDrawBufferData;
+                         lineDrawBufferData.primary_vertices_ptr = std::make_shared<std::vector<double>>();
+                         lineDrawBufferData.primary_vertices_ptr->reserve(
+                             approx_count_per_worker * lineVertexQueryTargets.primary_vertex_query_indices.size());
+
+                         lineDrawBufferData.secondary_vertices_ptr = std::make_shared<std::vector<double>>();
+                         lineDrawBufferData.secondary_vertices_ptr->reserve(
+                             approx_count_per_worker * lineVertexQueryTargets.secondary_vertex_query_indices.size());
+                         for (size_t i = start; i < end; ++i) {
+                           const auto crt_row = rows->getRowAtNoTranslations(i);
+                           if (!crt_row.empty()) {
+                             size_t cur_row_idx = row_idx.fetch_add(1);
+                             worker_rowid_assignment[worker_idx].push_back(cur_row_idx);
+                             do_work(crt_row, cur_row_idx, i, worker_vertex_counts[worker_idx], lineDrawBufferData);
+                           }
+                         }
+
+                         if ((lineDrawBufferData.primary_vertices_ptr->size() == 0) &&
+                             (lineDrawBufferData.secondary_vertices_ptr->size() == 0)) {
+                           return std::make_pair(false, ::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData{});
+                         }
+                         return std::make_pair(true, lineDrawBufferData);
+                       },
+                       start_entry,
+                       end_entry,
+                       i));
+      }
+      lineDrawBufferDataVec.reserve(worker_count);
+
+      for (auto& child : buffer_threads) {
+        child.wait();
+      }
+      for (auto& child : buffer_threads) {
+        const auto& ret = child.get();
+        if (ret.first) {
+          lineDrawBufferDataVec.push_back(ret.second);
+        }
+      }
+    }
+
+    // Now properly set the indvbo / indibo vertex counts in a second pass
+    {
+      std::vector<std::future<void>> buffer_threads;
+      for (size_t i = 0; i < worker_count; i++) {
+        buffer_threads.push_back(std::async(
+            std::launch::async,
+            [&indvboData, &indiboData, &worker_rowid_assignment, &worker_vertex_counts](const size_t worker_idx) {
+
+              // vertex_ctr_offset is the number of vertices processed by all other workers that came before this one
+              size_t vertex_ctr_offset = 0;
+              for (size_t i = 0; i < worker_idx; i++) {
+                vertex_ctr_offset += worker_vertex_counts[i];
+              }
+
+              for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
+                indvboData[row_idx].firstIndex = vertex_ctr_offset;
+                vertex_ctr_offset += indvboData[row_idx].count;
+              }
+
+            },
+            i));
+      }
+
+      for (auto& child : buffer_threads) {
+        child.wait();
+      }
+      for (auto& child : buffer_threads) {
+        child.get();
+      }
+    }
   } else {
-    LineVertexBufferSetupInterleaved(rows,
-                                     primaryVertexData,
-                                     lineVertexQueryTargets,
-                                     resultTargets,
-                                     rowid_idx,
-                                     indvboData,
-                                     indiboData,
-                                     data_query_result,
-                                     is_projection_query,
-                                     use_index_buffer);
+    lineDrawBufferDataVec.emplace_back();
+    auto& lineDrawBufferData = lineDrawBufferDataVec[0];
+    lineDrawBufferData.primary_vertices_ptr = std::make_shared<std::vector<double>>();
+    lineDrawBufferData.primary_vertices_ptr->reserve(row_count *
+                                                     lineVertexQueryTargets.primary_vertex_query_indices.size());
+
+    lineDrawBufferData.secondary_vertices_ptr = std::make_shared<std::vector<double>>();
+    lineDrawBufferData.secondary_vertices_ptr->reserve(row_count *
+                                                       lineVertexQueryTargets.secondary_vertex_query_indices.size());
+    size_t row_idx = 0;
+    size_t vertex_ctr = 0;
+    for (size_t i = 0; i < entry_count; ++i) {
+      const auto crt_row = rows->getRowAtNoTranslations(i);
+      if (crt_row.empty()) {
+        continue;
+      }
+      do_work(crt_row, row_idx, i, vertex_ctr, lineDrawBufferData);
+      indvboData[row_idx].firstIndex = vertex_ctr - indvboData[row_idx].count;
+
+      row_idx++;
+    }
   }
 
   // If the buffer layout is interleaved, secondaryVertexData.data will be size 0
-  size_t num_vertex_bytes =
-      (secondaryVertexData.data.size() + primaryVertexData.data.size()) * DefaultNumBytesPerColumnType;
+  size_t num_vertex_bytes = 0;
+  for (const auto& workerVertexIndexData : lineDrawBufferDataVec) {
+    num_vertex_bytes +=
+        (workerVertexIndexData.primary_vertices_ptr->size() + workerVertexIndexData.secondary_vertices_ptr->size()) *
+        DefaultNumBytesPerColumnType;
+  }
 
   ::QueryRenderer::LineTableByteData lineByteData(
       {static_cast<int>(num_vertex_bytes),
@@ -792,19 +831,28 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   auto lineDataCudaHandles = render_manager_->getLineTableCudaHandles(vega_data_table_name, lineByteData, gpu_idx);
 
   // use simple cuda driver calls to push data to buffers
-  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle),
-               &primaryVertexData.data[0],
-               primaryVertexData.data.size() * DefaultNumBytesPerColumnType);
-  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) +
-                     (primaryVertexData.data.size() * DefaultNumBytesPerColumnType),
-                 &secondaryVertexData.data[0],
-                 secondaryVertexData.data.size() * DefaultNumBytesPerColumnType);
+  size_t cuVertexByteOffset = 0;
+  for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
+    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
+                 &(*lineDrawBufferData.primary_vertices_ptr)[0],
+                 lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
+    cuVertexByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType;
+    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
+                   &(*lineDrawBufferData.secondary_vertices_ptr)[0],
+                   lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
+      cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size();
+    }
   }
 
   if ((lineByteData.numIndexBytes > 0) && lineDataCudaHandles.indices.handle) {
-    cuMemcpyHtoD(
-        reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indices.handle), &indices[0], lineByteData.numIndexBytes);
+    size_t cuIndexByteOffset = 0;
+    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.indices.handle),
+                   &(*lineDrawBufferData.indices_ptr)[0] + cuIndexByteOffset,
+                   lineDrawBufferData.indices_ptr->size() * sizeof(unsigned int));
+      cuIndexByteOffset += lineDrawBufferData.indices_ptr->size() * sizeof(unsigned int);
+    }
   }
 
   cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.perRowData.handle),

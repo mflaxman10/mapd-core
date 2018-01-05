@@ -575,6 +575,13 @@ void HAHandler::set_table_epoch(const TSessionId& session, const int db_id, cons
   throw ex;
 };
 
+void HAHandler::set_table_epoch_by_name(const TSessionId& session, const std::string& table_name, const int new_epoch) {
+  TMapDException ex;
+  ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+};
+
 int32_t HAHandler::get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
   return mapd_handler_->get_table_epoch(session, db_id, table_id);
 }

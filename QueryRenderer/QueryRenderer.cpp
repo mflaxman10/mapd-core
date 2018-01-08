@@ -333,10 +333,10 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
               auto& nameLookup = _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
               auto itr = nameLookup.find(scaleName);
               CHECK(itr != nameLookup.end());
-              // _ctx->_scaleConfigMap.erase(scaleName);
+              auto prevScalePtr = *itr;
               scalePtr = createScale(*vitr, scaleObjPath, _ctx, scaleName);
-              // _ctx->_scaleConfigMap.insert(std::make_pair(scaleName, scalePtr));
               nameLookup.replace(itr, scalePtr);
+              prevScalePtr->_markForDeletion();
 
               scaleEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(scalePtr);
             } else {
@@ -683,7 +683,7 @@ void QueryRenderer::_releaseLineBuffers() {
       auto dtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
       if (dtPtr) {
         dtPtr->_cleanupGpuResources();
-        
+
         const auto lineTableName = dtPtr->getName();
         auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
 

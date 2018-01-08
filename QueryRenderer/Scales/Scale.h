@@ -123,8 +123,9 @@ class BaseScale : public JSONRefObject {
   bool hasRangeDataChanged() const { return _rangeSizeChanged || _rangeValsChanged; }
   bool hasAccumulatorTypeChanged() const { return _accumTypeChanged; }
   bool hasNumAccumulatorTexturesChanged() const { return _numAccumulatorTxtsChanged; }
-
   bool hasPctAccumChanged() const { return _pctAccumChanged; }
+
+  bool isMarkedForDeletion() const { return _markedForDeletion; }
 
   virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> getDomainTypeUniforms(
       const std::string& extraSuffix,
@@ -281,6 +282,7 @@ class BaseScale : public JSONRefObject {
   // resources were build in the same update loop to prevent possible
   // duplication of effort.
   bool _justBuilt;
+  bool _markedForDeletion;
 
   void _initGpuResources(QueryRendererContext* ctx, bool initializing);
   ::Rendering::GL::Resources::GLShaderShPtr _buildAccumulatorShader(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
@@ -294,7 +296,9 @@ class BaseScale : public JSONRefObject {
   std::string _getDomainOverrideTableName() const;
 
   void _clearResources();
+  virtual void _markForDeletion() { _markedForDeletion = true; }
 
+  friend class QueryRenderer;
   friend class QueryRendererContext;
   friend class BaseScaleRef;
   friend class DistributedRenderBufferCompositor;

@@ -214,7 +214,8 @@ BaseScale::BaseScale(const rapidjson::Value& obj,
       _findMaxDensity(false),
       _findStdDev(false),
       _pctAccumChanged(false),
-      _justBuilt(false) {}
+      _justBuilt(false),
+      _markedForDeletion(false) {}
 
 BaseScale::~BaseScale() {
   _clearResources();

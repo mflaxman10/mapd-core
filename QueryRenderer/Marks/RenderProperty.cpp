@@ -425,8 +425,8 @@ void BaseRenderProperty::_setPropsDirty() {
 }
 
 std::string BaseRenderProperty::_printInfo() const {
-  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName + "\", parent mark type: " +
-         to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
+         "\", parent mark type: " + to_string(_prntMark->getType()) + ") " + to_string(_ctx->getUserWidgetIds());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
@@ -528,7 +528,10 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType, const RefOb
                            "\". Cannot update render property from a " + to_string(refEventType) + " data event.");
         }
       } else {
-        if (_internalInitFromData(_vboAttrName, dataPtr, _scaleConfigPtr != nullptr || _scalePtr != nullptr, false)) {
+        if (_internalInitFromData(_vboAttrName,
+                                  dataPtr,
+                                  _scaleConfigPtr != nullptr || _scalePtr != nullptr,
+                                  (_scalePtr ? _scalePtr->isMarkedForDeletion() : false))) {
           _setShaderDirty();
         }
       }

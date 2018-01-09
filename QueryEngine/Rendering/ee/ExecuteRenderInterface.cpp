@@ -383,6 +383,7 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
                         const std::vector<TargetValue>& row,
                         const std::vector<TargetMetaInfo>& targets,
                         const size_t rowidx,
+                        const size_t resultrow_entry_idx,
                         const RenderRowIdIndexInfo& rowid_info,
                         const size_t align_bytes,
                         const bool is_projection_query) {
@@ -400,8 +401,8 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
     // and use here
     if (i64_ptr) {
       if (rowid_info.use_idx && static_cast<int>(col_idx) == rowid_info.idx && !is_projection_query) {
-        std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
-        dataptr += sizeof(decltype(rowidx));
+        std::memcpy(dataptr, &resultrow_entry_idx, sizeof(decltype(resultrow_entry_idx)));
+        dataptr += sizeof(decltype(resultrow_entry_idx));
       } else {
         std::memcpy(dataptr, i64_ptr, sizeof(int64_t));
         dataptr += sizeof(int64_t);
@@ -422,14 +423,14 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   }
 
   if (rowid_info.use_idx && rowid_info.idx < 0) {
-    std::memcpy(dataptr, &rowidx, sizeof(decltype(rowidx)));
-    dataptr += sizeof(decltype(rowidx));
+    std::memcpy(dataptr, &resultrow_entry_idx, sizeof(decltype(resultrow_entry_idx)));
+    dataptr += sizeof(decltype(resultrow_entry_idx));
   }
 
   CHECK(offset - startoffset <= align_bytes);
 }
 
-static void LineVertexBufferSetupSequential(
+void LineVertexBufferSetupSequential(
     const std::shared_ptr<ResultSet>& rows,
     ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& primaryVertexData,
     ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& secondaryVertexData,
@@ -441,12 +442,13 @@ static void LineVertexBufferSetupSequential(
     RenderDataQueryResult& data_query_result,
     const bool is_projection_query,
     const bool use_index_buffer) {
+  const auto entry_count = rows->entryCount();
   size_t rowidx = 0;
   size_t vertex_ctr = 0;
-  while (true) {
-    const auto crt_row = rows->getNextRow(false, false);
+  for (size_t i = 0; i < entry_count; ++i) {
+    const auto crt_row = rows->getRowAtNoTranslations(i);
     if (crt_row.empty()) {
-      break;
+      continue;
     }
 
     const auto tv = crt_row[rowid_idx];
@@ -472,6 +474,7 @@ static void LineVertexBufferSetupSequential(
                        crt_row,
                        resultTargets,
                        rowidx,
+                       i,
                        RenderRowIdIndexInfo({rowid_idx, true}),
                        data_query_result.align_bytes,
                        is_projection_query);
@@ -489,7 +492,7 @@ static void LineVertexBufferSetupSequential(
   }
 }
 
-static void LineVertexBufferSetupInterleaved(
+void LineVertexBufferSetupInterleaved(
     const std::shared_ptr<ResultSet>& rows,
     ::QueryRenderer::SqlQueryLineJSONParser::LineVertexData& primaryVertexData,
     const ::QueryRenderer::SqlQueryLineJSONParser::LineVertexQueryTargetInfo& lineVertexQueryTargets,
@@ -500,12 +503,13 @@ static void LineVertexBufferSetupInterleaved(
     RenderDataQueryResult& data_query_result,
     const bool is_projection_query,
     const bool use_index_buffer) {
+  const auto entry_count = rows->entryCount();
   size_t rowidx = 0;
   size_t vertex_ctr = 0;
-  while (true) {
-    const auto crt_row = rows->getNextRow(false, false);
+  for (size_t i = 0; i < entry_count; ++i) {
+    const auto crt_row = rows->getRowAtNoTranslations(i);
     if (crt_row.empty()) {
-      break;
+      continue;
     }
 
     const auto tv = crt_row[rowid_idx];
@@ -524,6 +528,7 @@ static void LineVertexBufferSetupInterleaved(
                        crt_row,
                        resultTargets,
                        rowidx,
+                       i,
                        RenderRowIdIndexInfo({rowid_idx, true}),
                        data_query_result.align_bytes,
                        is_projection_query);
@@ -932,7 +937,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                           &polyDrawData,
                           &data_query_result,
                           &resultTargets,
-                          is_projection_query](const std::vector<TargetValue>& crt_row, const size_t row_idx) {
+                          is_projection_query](
+        const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t resultrow_entry_idx) {
       const auto tv = crt_row[rowid_idx];
       const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
       const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
@@ -968,6 +974,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                          crt_row,
                          resultTargets,
                          row_idx,
+                         resultrow_entry_idx,
                          RenderRowIdIndexInfo({rowid_idx, true}),
                          data_query_result.align_bytes,
                          is_projection_query);
@@ -987,7 +994,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                               for (size_t i = start; i < end; ++i) {
                                                 const auto crt_row = rows->getRowAtNoTranslations(i);
                                                 if (!crt_row.empty()) {
-                                                  do_work(crt_row, row_idx.fetch_add(1));
+                                                  do_work(crt_row, row_idx.fetch_add(1), i);
                                                 }
                                               }
                                             },
@@ -1002,12 +1009,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       }
     } else {
       size_t row_idx = 0;
-      while (true) {
-        const auto crt_row = rows->getNextRow(false, false);
+      for (size_t i = 0; i < entry_count; ++i) {
+        const auto crt_row = rows->getRowAtNoTranslations(i);
         if (crt_row.empty()) {
-          break;
+          continue;
         }
-        do_work(crt_row, row_idx);
+        do_work(crt_row, row_idx, i);
         row_idx++;
       }
     }
@@ -1190,12 +1197,13 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                                                  ::QueryRenderer::RenderQuerySpecialtyType::NONE,
                                                  false);
 
-  const auto do_work = [&data_query_result, &resultTargets, rowid_idx](const std::vector<TargetValue>& crt_row,
-                                                                       const size_t row_idx) {
+  const auto do_work = [&data_query_result, &resultTargets, rowid_idx](
+      const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t resultrow_entry_idx) {
     setRenderDataEntry(data_query_result,
                        crt_row,
                        resultTargets,
                        row_idx,
+                       resultrow_entry_idx,
                        RenderRowIdIndexInfo({rowid_idx, true}),
                        data_query_result.align_bytes,
                        false);
@@ -1214,7 +1222,7 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                                             for (size_t i = start; i < end; ++i) {
                                               const auto crt_row = rows->getRowAtNoTranslations(i);
                                               if (!crt_row.empty()) {
-                                                do_work(crt_row, row_idx.fetch_add(1));
+                                                do_work(crt_row, row_idx.fetch_add(1), i);
                                               }
                                             }
                                           },
@@ -1229,12 +1237,12 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
     }
   } else {
     size_t row_idx = 0;
-    while (true) {
-      const auto crt_row = rows->getNextRow(false, false);
+    for (size_t i = 0; i < entry_count; ++i) {
+      const auto crt_row = rows->getRowAtNoTranslations(i);
       if (crt_row.empty()) {
-        break;
+        continue;
       }
-      do_work(crt_row, row_idx);
+      do_work(crt_row, row_idx, i);
       row_idx++;
     }
   }

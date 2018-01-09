@@ -706,16 +706,16 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               if (ret.row_set.columns.empty()) {
                 ret.row_set.columns.resize(itr->second.size());
               }
-              const auto col_val = resultRowPtr->getRowAt(row_id, i, true);
+              const auto crt_row = resultRowPtr->getRowAt(row_id);
               TColumn tcol;
-              mapd_handler_->value_to_thrift_column(col_val, (*resultRowShapePtr)[i].get_type_info(), tcol);
+              mapd_handler_->value_to_thrift_column(crt_row[i], (*resultRowShapePtr)[i].get_type_info(), tcol);
               ret.row_set.columns[idx] = tcol;
             } else {
               if (trow.cols.empty()) {
                 trow.cols.resize(itr->second.size());
               }
-              const auto col_val = resultRowPtr->getRowAt(row_id, i, true);
-              trow.cols[idx] = mapd_handler_->value_to_thrift(col_val, (*resultRowShapePtr)[i].get_type_info());
+              const auto crt_row = resultRowPtr->getRowAt(row_id);
+              trow.cols[idx] = mapd_handler_->value_to_thrift(crt_row[i], (*resultRowShapePtr)[i].get_type_info());
             }
           } else if (isPolyCache) {
             unusedProjIdx.push_back(std::make_pair(itr->second[idx], idx));
@@ -751,8 +751,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               CHECK(backref_rowid_idx >= 0) << "A rowid is currently required for poly-table rendering";
 
               // get the true row id of the primary table
-              const auto col_val = resultRowPtr->getRowAt(row_id, backref_rowid_idx, true);
-              const auto scalar_val = boost::get<ScalarTargetValue>(&col_val);
+              const auto crt_row = resultRowPtr->getRowAt(row_id);
+              const auto scalar_val = boost::get<ScalarTargetValue>(&crt_row[backref_rowid_idx]);
               CHECK(scalar_val) << "\"rowid\" is not a scalar column";
               const auto int_val = boost::get<int64_t>(scalar_val);
               CHECK(int_val) << "\"rowid\" must be an integer";

@@ -24,7 +24,8 @@ uniform int uDataId;
 uniform int uNodeIdx;
 flat in inTid fPrimitiveId;
 flat in vec4 fColor;
-flat in float fPointSize;
+// Note that Intel's GLSL compiler seems to prefer not having the flat qualifier on non-vector types
+in float fPointSize;
 const vec2 halfvec = vec2(0.5);
 
 vec4 getFragColor() {

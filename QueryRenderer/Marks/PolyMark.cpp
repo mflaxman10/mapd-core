@@ -264,7 +264,7 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto prop : props) {
     propName = prop->getName();
     propFuncName = prop->getGLSLFunc();
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
+    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
       // NOTE: Because the domains of scales can be coerced into
@@ -364,23 +364,6 @@ void PolyMark::_updateShader() {
         &x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot): add z
     _buildShaderSrc(lineShaders, strokeProps, "LineData", "lineData");
   }
-
-  // static int CROOTcnt = 0;
-  // CROOTcnt++;
-  // if (CROOTcnt == 1) {
-  //   std::ofstream shadersrcstream;
-  //   shadersrcstream.open("shadersource.vert");
-  //   shadersrcstream << polyShaders[0];
-  //   shadersrcstream.close();
-
-  //   // shadersrcstream.open("shadersource.geom");
-  //   // shadersrcstream << lineShaders[2];
-  //   // shadersrcstream.close();
-
-  //   shadersrcstream.open("shadersource.frag");
-  //   shadersrcstream << polyShaders[1];
-  //   shadersrcstream.close();
-  // }
 
   // now build the shader object
   // TODO(croot): How would we share shaders across different

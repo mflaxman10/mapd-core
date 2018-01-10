@@ -153,8 +153,10 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
 
     // now do the buffering
     GLBaseBuffer::bufferSubData(data, numBytes, offsetBytes);
-
-    _updateBufferLayouts(layoutPtr, numBytes, offsetBytes);
+    
+    if (layoutPtr) {
+      _updateBufferLayouts(layoutPtr, numBytes, offsetBytes);
+    }
   }
 
  protected:

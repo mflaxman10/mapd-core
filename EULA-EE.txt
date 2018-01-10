@@ -1,5 +1,5 @@
 MapD Enterprise Edition End User License Agreement
-Last Updated: 21-September-2017
+Last Updated: 16-January-2018
 
 	This End User License Agreement ("Agreement") is a legal agreement
 	between you or the company or legal entity you represent ("you", "your"
@@ -90,9 +90,9 @@ Last Updated: 21-September-2017
 
        2.4 Trial Software. MapD may, in its discretion, provide access to
        "pre-release" or "trial" software (collectively, "Trial Software").
-       Unless otherwise specified in the applicable Order, all Software is
-       Trial Software. You may only use Trial Software on a non-production
-       basis for no more than twenty-one (21) days, and MapD may terminate your
+       Unless otherwise specified in the applicable Order (a) all Software is
+       Trial Software, (b) You may only use Trial Software on a non-production
+       basis for no more than 30 days, and (c) MapD may terminate your
        license to use such Trial Software at any time upon written notice. In
        addition, the following Sections of this Agreement do not apply to Trial
        Software: 3.1 (Support Services), 7.1 (Limited Warranty), and 8.1
@@ -197,14 +197,14 @@ Last Updated: 21-September-2017
        Software as set forth on the applicable Order ("Fees") and in accordance
        with the payment terms set forth therein and any applicable Cloud
        Provider Terms. If your Order is with MapD (a) all amounts not paid when
-       due will accrue interest until paid at the lesser of one and one half
-       percent (1.5%) per month or the maximum rate allowed by applicable law,
-       and (b) you will reimburse MapD for all costs incurred by MapD (included
-       reasonable attorneys' fees) in collecting past due amounts. MapD or your
-       Cloud Provider may increase the Fees for any applicable subsequent
-       subscription terms upon written notice to you. Except as expressly set
-       forth in this Agreement or any applicable Cloud Provider Terms, all Fees
-       are non-cancelable and non-refundable.
+       due will accrue interest until paid at the lesser 1.5% per month or the
+       maximum rate allowed by applicable law, and (b) you will reimburse MapD
+       for all costs incurred by MapD (included reasonable attorneys' fees) in
+       collecting past due amounts. MapD or your Cloud Provider may increase
+       the Fees for any applicable subsequent subscription terms upon written
+       notice to you. Except as expressly set forth in this Agreement or any
+       applicable Cloud Provider Terms, all Fees are non-cancelable and
+       non-refundable.
 
        4.2 Taxes. The Fees and any other charges described in this Agreement do
        not include federal, state or local sales, VAT, GST, foreign
@@ -256,27 +256,27 @@ similar nature, but in no event less than a reasonable degree of care.
        applicable Order, and subject to earlier termination under this Section
        6, will continue in effect for the subscription term set forth in the
        Order. If no subscription term is specified in the Order, the
-       subscription term will be for one (1) year only.
+       subscription term will be for 1 year only.
 
        6.2 Termination. Either party will have the right to terminate this
        Agreement upon written notice to the other party, in the event that the
        other party (a) breaches any material terms or obligations under this
-       Agreement and fails to cure such breach within thirty (30) days after
-       notice thereof, or (b) dissolves, is declared insolvent or bankrupt,
-       makes an assignment for the benefit of creditors, has a receiver
-       appointed, or is the subject of any proceeding under any bankruptcy or
-       insolvency laws, which proceeding, if initiated against such party, is
-       not dismissed within thirty (30) days. If your Order is with MapD and
-       you terminate this Agreement for an uncured material breach by MapD,
-       MapD will provide you a prorated refund of any pre-paid Fees for the
-       remainder of your subscription term, provided that such refund is MapD's
-       sole and exclusive obligation and your sole and exclusive remedy for any
-       such material breach by MapD. This Agreement will automatically
-       terminate in the event that you violate Sections 2.1, 2.2, 2.6, or 5.
-       You may terminate this Agreement and your Use of the Software at any
-       time for convenience with or without notice to MapD, though you will not
-       be entitled to a refund of any pre-paid Fees or relieved of any
-       obligation to pay Fees as set out in an Order.
+       Agreement and fails to cure such breach within 30 days after notice
+       thereof, or (b) dissolves, is declared insolvent or bankrupt, makes an
+       assignment for the benefit of creditors, has a receiver appointed, or is
+       the subject of any proceeding under any bankruptcy or insolvency laws,
+       which proceeding, if initiated against such party, is not dismissed
+       within 30 days. If your Order is with MapD and you terminate this
+       Agreement for an uncured material breach by MapD, MapD will provide you
+       a prorated refund of any pre-paid Fees for the remainder of your
+       subscription term, provided that such refund is MapD's sole and
+       exclusive obligation and your sole and exclusive remedy for any such
+       material breach by MapD. This Agreement will automatically terminate in
+       the event that you violate Sections 2.1, 2.2, 2.6, or 5.  You may
+       terminate this Agreement and your Use of the Software at any time for
+       convenience with or without notice to MapD, though you will not be
+       entitled to a refund of any pre-paid Fees or relieved of any obligation
+       to pay Fees as set out in an Order.
 
        6.3 Termination by Your Cloud Provider. You acknowledge that your Cloud
        Provider may have the right to suspend or terminate your Cloud Services
@@ -289,9 +289,9 @@ similar nature, but in no event less than a reasonable degree of care.
        will (a) immediately cease all Use of the Software and Documentation,
        (b) return to MapD, destroy or erase all copies (electronic or
        otherwise) of the Software, Documentation, and any Confidential
-       Information you may have received from MapD, and (c) within ten (10)
-       days of such termination, furnish written notice of such return,
-       destruction or erasure to MapD.
+       Information you may have received from MapD, and (c) within 10 days of
+       such termination, furnish written notice of such return, destruction or
+       erasure to MapD.
 
        6.5 Survival. The following sections will survive any termination of
        this Agreement: 1, 2.3, 4.1 and 4.2 (solely with respect to any Fees and
@@ -300,7 +300,7 @@ similar nature, but in no event less than a reasonable degree of care.
 
 7. WARRANTY AND DISCLAIMER
 
-       7.1 Limited Warranty. MapD warrants that for a period of ninety (90)
+       7.1 Limited Warranty. MapD warrants that for a period of 90
        days from the start of your subscription term (the "Warranty Period")
        the Software will function substantially in accordance with the
        Documentation (the "Software Warranty"). In the event that you notify
@@ -392,8 +392,8 @@ LOSS OF PROFITS, GOODWILL, USE OF DATA, OR FOR ANY INDIRECT, INCIDENTAL,
 SPECIAL, CONSEQUENTIAL OR EXEMPLARY DAMAGES, EVEN IF ADVISED OF THE POSSIBILITY
 OF SUCH DAMAGES. MAPD'S AND ITS LICENSORS' TOTAL AGGREGATE LIABILITY UNDER THIS
 AGREEMENT, WHETHER IN CONTRACT, TORT, OR OTHERWISE, WILL NOT EXCEED THE
-SUBSCRIPTION FEES ACTUALLY PAID BY YOU AND RECEIVED BY MAPD IN THE TWELVE (12)
-MONTHS PRECEDING THE EVENT THAT GAVE RISE TO LIABILITY.
+SUBSCRIPTION FEES ACTUALLY PAID BY YOU AND RECEIVED BY MAPD IN THE 12 MONTHS
+PRECEDING THE EVENT THAT GAVE RISE TO LIABILITY.
 
 10. MISCELLANEOUS
 
@@ -479,7 +479,7 @@ MONTHS PRECEDING THE EVENT THAT GAVE RISE TO LIABILITY.
        the personal jurisdiction of such court, and you and MapD each waive any
        right to a jury trial. In no event will any Claim, or any other action
        or proceeding by you (including arbitration under this Section 10.6) be
-       instituted more than one (1) year after the cause of action arose. Any
+       instituted more than 1 year after the cause of action arose. Any
        judgment on the award rendered by the arbitrator may be entered in any
        court of competent jurisdiction. If a court of competent jurisdiction
        finds the foregoing arbitration provisions invalid or inapplicable, you

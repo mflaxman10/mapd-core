@@ -177,6 +177,8 @@ class GLShader : public GLResource {
   bool hasUniformAttribute(const std::string& attrName);
   gl::GLenum getUniformAttributeGLType(const std::string& attrName);
 
+  bool hasSubroutine(const std::string& attrName);
+
   GLShaderBlockLayoutShPtr getBlockLayout(const std::string& blockName) const;
 
   // TODO(croot): this doesn't work if called like so:

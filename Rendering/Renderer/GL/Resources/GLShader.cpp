@@ -1595,6 +1595,10 @@ bool GLShader::hasUniformAttribute(const std::string& attrName) {
   return (iter != _uniformAttrs.end());
 }
 
+bool GLShader::hasSubroutine(const std::string& attrName) {
+  return (_uniformSubroutineAttrs.find(attrName) != _uniformSubroutineAttrs.end());
+}
+
 GLenum GLShader::getUniformAttributeGLType(const std::string& attrName) {
   UniformAttrMap::const_iterator iter = _uniformAttrs.find(attrName);
 

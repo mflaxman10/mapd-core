@@ -794,6 +794,10 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
     size_t row_idx = 0;
     size_t vertex_ctr = 0;
     for (size_t i = 0; i < entry_count; ++i) {
+      if (rows->isRowAtTruncated(i)) {
+        continue;
+      }
+
       const auto crt_row = rows->getRowAtNoTranslations(i);
       if (crt_row.empty()) {
         continue;
@@ -1058,6 +1062,10 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     } else {
       size_t row_idx = 0;
       for (size_t i = 0; i < entry_count; ++i) {
+        if (rows->isRowAtTruncated(i)) {
+          continue;
+        }
+
         const auto crt_row = rows->getRowAtNoTranslations(i);
         if (crt_row.empty()) {
           continue;
@@ -1286,6 +1294,10 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   } else {
     size_t row_idx = 0;
     for (size_t i = 0; i < entry_count; ++i) {
+      if (rows->isRowAtTruncated(i)) {
+        continue;
+      }
+
       const auto crt_row = rows->getRowAtNoTranslations(i);
       if (crt_row.empty()) {
         continue;

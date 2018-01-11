@@ -68,7 +68,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                              ScaleType type,
                              bool& sizeChanged,
                              bool& valsChanged,
-                             std::function<void(T&)> valConvert) {
+                             std::function<void(const T&)> validateValFunc) {
     sizeChanged = false;
     valsChanged = false;
 
@@ -168,7 +168,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         // gather all the items
         size_t idx = 0;
         for (vitr = jsonObj.Begin(); vitr != jsonObj.End(); ++vitr, ++idx) {
-          _setItem(idx, *vitr, valConvert);
+          _setItem(idx, *vitr);
         }
       }
 
@@ -186,6 +186,13 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       sizeChanged = (prevSz != newSz);
     }
 
+    if (validateValFunc) {
+      CHECK(_vectorPtr);
+      for (const auto& val : (*_vectorPtr)) {
+        validateValFunc(val);
+      }
+    }
+
     updateJSONPath(objPath);
   }
 
@@ -199,8 +206,18 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     return double((*_vectorPtr)[sz - 1] - (*_vectorPtr)[0]) / divisor;
   }
 
-  std::vector<T>& getVectorDataRef() { return *_vectorPtr; }
-  std::vector<T> getVectorData() const { return *_vectorPtr; }
+  std::vector<T>& getVectorDataRef() {
+    CHECK(_vectorPtr);
+    return *_vectorPtr;
+  }
+  std::vector<T> getVectorData(std::function<T(const T&)> domainValConvert = nullptr) const {
+    CHECK(_vectorPtr);
+    auto rtn = *_vectorPtr;
+    if (domainValConvert) {
+      std::transform(rtn.begin(), rtn.end(), rtn.begin(), domainValConvert);
+    }
+    return rtn;
+  }
 
   static T getNullValue() {
     THROW_RUNTIME_EX("Nulls of domain/range type " + std::string(typeid(T).name()) + " are not currently supported.");
@@ -230,10 +247,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   void _pushItem(const rapidjson::Value& obj) { _vectorPtr->push_back(getDataValueFromJSONObj(obj)); }
 
-  void _setItem(size_t idx, const rapidjson::Value& obj, std::function<void(T&)> valConvertFunc) {
-    (*_vectorPtr)[idx] = getDataValueFromJSONObj(obj);
-    valConvertFunc((*_vectorPtr)[idx]);
-  }
+  void _setItem(size_t idx, const rapidjson::Value& obj) { (*_vectorPtr)[idx] = getDataValueFromJSONObj(obj); }
 
   void _widthHeightUpdateCB(const size_t newval, const size_t oldval) {
     CHECK(_vectorPtr && _vectorPtr->size() == 2);

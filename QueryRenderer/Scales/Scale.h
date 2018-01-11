@@ -16,6 +16,7 @@
 
 #include <string>
 #include <vector>
+#include <cmath>
 
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
@@ -24,6 +25,9 @@
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/any.hpp>
+
+#include <cfenv>
+#include <cerrno>
 
 namespace QueryRenderer {
 
@@ -515,11 +519,10 @@ class Scale : public BaseScale {
     return shaderCode;
   }
 
-  std::pair<bool, bool> _updateFromJSONObj(
-      const rapidjson::Value& obj,
-      const rapidjson::Pointer& objPath,
-      std::function<void(DomainType&)> domainValConvert = [](DomainType& domainVal) { return; },
-      std::function<void(RangeType&)> rangeValConvert = [](RangeType& rangeVal) { return; }) {
+  std::pair<bool, bool> _updateFromJSONObj(const rapidjson::Value& obj,
+                                           const rapidjson::Pointer& objPath,
+                                           std::function<void(const DomainType&)> domainValidateFunc = nullptr,
+                                           std::function<void(const RangeType&)> rangeValidateFunc = nullptr) {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 
@@ -529,8 +532,8 @@ class Scale : public BaseScale {
           obj.IsObject(),
           RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), obj, "scale items must be objects."));
 
-      _domainPtr.initializeFromJSONObj(obj, objPath, _type, _domainSizeChanged, _domainValsChanged, domainValConvert);
-      _rangePtr.initializeFromJSONObj(obj, objPath, _type, _rangeSizeChanged, _rangeValsChanged, rangeValConvert);
+      _domainPtr.initializeFromJSONObj(obj, objPath, _type, _domainSizeChanged, _domainValsChanged, domainValidateFunc);
+      _rangePtr.initializeFromJSONObj(obj, objPath, _type, _rangeSizeChanged, _rangeValsChanged, rangeValidateFunc);
 
       domainRangeUpdated = hasDomainDataChanged() || hasRangeDataChanged();
 
@@ -597,11 +600,16 @@ class Scale : public BaseScale {
                                const bool ignoreRange,
                                const bool ignoreAccumAttrs,
                                const bool ignoreAccum,
-                               const bool ignoreNull = false) {
+                               const bool ignoreNull = false,
+                               std::function<DomainType(const DomainType&)> domainValConvert = nullptr) {
     const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
     if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
       auto overridePtr = _domainOverrideData.dataPtr;
       if (overridePtr) {
+        // NOTE: an overridePtr should only be set when strings are used in the domain and
+        // accumulation rendering is activated.
+        // So there's no need to do any value conversion
+        CHECK(!domainValConvert);
         auto uintDomain = std::dynamic_pointer_cast<ScaleDomainRangeData<unsigned int>>(overridePtr);
         if (uintDomain) {
           activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix, uintDomain->getVectorDataRef());
@@ -686,7 +694,8 @@ class Scale : public BaseScale {
 
         THROW_RUNTIME_EX("Override domain type not supported.");
       } else {
-        activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix, _domainPtr.getVectorDataRef());
+        activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
+                                          _domainPtr.getVectorData(domainValConvert));
 
         if (_useNullVal) {
           activeShader->setUniformAttribute("nullDomainVal_" + this->_name + extraSuffix, _domainPtr.getNullValue());
@@ -796,21 +805,29 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   bool hasPropertiesChanged() const final { return hasClampChanged(); }
   bool hasClampChanged() const { return _clampChanged; }
 
-  virtual void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
-                                      std::unordered_map<std::string, std::string>& subroutineMap,
-                                      const std::string& extraSuffix = "",
-                                      bool ignoreDomain = false,
-                                      bool ignoreRange = false,
-                                      bool ignoreAccumAttrs = false,
-                                      bool ignoreAccum = false) {
+  void _bindQuantitativeUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+                                           std::unordered_map<std::string, std::string>& subroutineMap,
+                                           const std::string& extraSuffix,
+                                           bool ignoreDomain,
+                                           bool ignoreRange,
+                                           const bool ignoreAccumAttrs,
+                                           const bool ignoreAccum,
+                                           std::function<DomainType(const DomainType&)> domainValConvert) {
     bool doAccum = false;
     if (!ignoreAccum && this->hasAccumulator()) {
       ignoreDomain = true;
       ignoreRange = true;
       doAccum = true;
     }
-    this->_bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, doAccum);
+    this->_bindUniformsToRenderer(activeShader,
+                                  subroutineMap,
+                                  extraSuffix,
+                                  ignoreDomain,
+                                  ignoreRange,
+                                  ignoreAccumAttrs,
+                                  ignoreAccum,
+                                  doAccum,
+                                  domainValConvert);
 
     if (!doAccum) {
       // TODO(croot): cache these name bindings so we're not building up these strings
@@ -857,6 +874,17 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
   }
 
+  virtual void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+                                      std::unordered_map<std::string, std::string>& subroutineMap,
+                                      const std::string& extraSuffix = "",
+                                      bool ignoreDomain = false,
+                                      bool ignoreRange = false,
+                                      bool ignoreAccumAttrs = false,
+                                      bool ignoreAccum = false) {
+    _bindQuantitativeUniformsToRenderer(
+        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, nullptr);
+  }
+
   std::string getGLSLCode(const std::string& extraSuffix = "",
                           const bool ignoreDomain = false,
                           const bool ignoreRange = false,
@@ -878,12 +906,10 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 
   bool _updateQuantitativeFromJSONObj(const rapidjson::Value& obj,
                                       const rapidjson::Pointer& objPath,
-                                      std::function<void(DomainType&)> domainValConvert = [](DomainType& domainVal) {
-                                        return;
-                                      }) {
+                                      std::function<void(const DomainType&)> domainValidateFunc = nullptr) {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath, domainValConvert);
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath, domainValidateFunc);
 
     if (drUpdated || cacheUpdated) {
       rapidjson::Value::ConstMemberIterator itr;
@@ -1055,17 +1081,29 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
 
   ~LogScale() {}
 
+  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+                              std::unordered_map<std::string, std::string>& subroutineMap,
+                              const std::string& extraSuffix = "",
+                              bool ignoreDomain = false,
+                              bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
+                              bool ignoreAccum = false) final {
+    this->_bindQuantitativeUniformsToRenderer(
+        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, logFunc);
+  }
+
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    return this->_updateQuantitativeFromJSONObj(obj, objPath, logFunc);
+    return this->_updateQuantitativeFromJSONObj(obj, objPath, validateLogFunc);
   }
 
   operator std::string() const final { return "LogScale" + this->_printInfo(); }
 
  private:
-  static void logFunc(DomainType& val) {
+  static void validateLogFunc(const DomainType& val) {
     RUNTIME_EX_ASSERT(val > 0, std::to_string(val) + " is <= 0. Log scales only work with positive values");
-    val = std::log(val);
   }
+
+  static DomainType logFunc(const DomainType& val) { return std::log(val); }
 };
 
 template <typename DomainType, typename RangeType>
@@ -1099,8 +1137,14 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
                               bool ignoreAccum = false) final {
-    QuantitativeScale<DomainType, RangeType>::bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
+    this->_bindQuantitativeUniformsToRenderer(activeShader,
+                                              subroutineMap,
+                                              extraSuffix,
+                                              ignoreDomain,
+                                              ignoreRange,
+                                              ignoreAccumAttrs,
+                                              ignoreAccum,
+                                              std::bind(powFunc, std::placeholders::_1, _exponent));
 
     if (this->hasAccumulator() == ignoreAccum) {
       activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix, _exponent);
@@ -1127,7 +1171,8 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
       }
     }
 
-    return this->_updateQuantitativeFromJSONObj(obj, objPath, std::bind(powFunc, std::placeholders::_1, _exponent));
+    return this->_updateQuantitativeFromJSONObj(
+        obj, objPath, std::bind(validatePowFunc, std::placeholders::_1, _exponent));
   }
 
   operator std::string() const final { return "PowScale" + this->_printInfo(); }
@@ -1139,7 +1184,33 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
   // keep this as a float.
   float _exponent;
 
-  static void powFunc(DomainType& val, float exponent) { val = std::pow(val, exponent); }
+  static void validatePowFunc(const DomainType& val, const float exponent) {
+    if (math_errhandling & MATH_ERREXCEPT) {
+      std::feclearexcept(FE_ALL_EXCEPT);
+      std::pow(val, exponent);
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_DIVBYZERO),
+          "pow(" + std::to_string(val) + ", " + std::to_string(exponent) + ") results in a divide-by-zero.");
+      RUNTIME_EX_ASSERT(!std::fetestexcept(FE_INVALID),
+                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) + ") cannot be evaluated.");
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_OVERFLOW),
+          "pow(" + std::to_string(val) + ", " + std::to_string(exponent) + ") results in an overflow error.");
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_UNDERFLOW),
+          "pow(" + std::to_string(val) + ", " + std::to_string(exponent) + ") results in an underflow error.");
+    } else {
+      errno = 0;
+      std::pow(val, exponent);
+      RUNTIME_EX_ASSERT(errno != ERANGE,
+                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
+                            ") results in a divide-by-zero or overflow or underflow error.");
+      RUNTIME_EX_ASSERT(!std::fetestexcept(EDOM),
+                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) + ") cannot be evaluated.");
+    }
+  }
+
+  static DomainType powFunc(const DomainType& val, const float exponent) { return std::pow(val, exponent); }
 };
 
 template <typename DomainType, typename RangeType>
@@ -1165,17 +1236,29 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
 
   ~SqrtScale() {}
 
+  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+                              std::unordered_map<std::string, std::string>& subroutineMap,
+                              const std::string& extraSuffix = "",
+                              bool ignoreDomain = false,
+                              bool ignoreRange = false,
+                              bool ignoreAccumAttrs = false,
+                              bool ignoreAccum = false) final {
+    this->_bindQuantitativeUniformsToRenderer(
+        activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum, sqrtFunc);
+  }
+
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final {
-    return this->_updateQuantitativeFromJSONObj(obj, objPath, sqrtFunc);
+    return this->_updateQuantitativeFromJSONObj(obj, objPath, sqrtValidateFunc);
   }
 
   operator std::string() const final { return "SqrtScale" + this->_printInfo(); }
 
  private:
-  static void sqrtFunc(DomainType& val) {
+  static void sqrtValidateFunc(const DomainType& val) {
     RUNTIME_EX_ASSERT(val >= 0, std::to_string(val) + " is < 0. sqrt scales only work with positive values");
-    val = std::sqrt(val);
   }
+
+  static DomainType sqrtFunc(const DomainType& val) { return std::sqrt(val); }
 };
 
 template <typename DomainType, typename RangeType>

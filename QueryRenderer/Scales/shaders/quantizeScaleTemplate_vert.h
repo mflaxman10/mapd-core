@@ -14,7 +14,6 @@ const std::string QuantizeScaleTemplate_vert::source = R"glsl(
 
 #define numRanges_<name> <numRanges>
 
-uniform double quantizeDiff_<name>;
 uniform domainType_<name> uDomains_<name>[2];
 uniform domainType_<name> nullDomainVal_<name>;
 uniform rangeType_<name> uRanges_<name>[numRanges_<name>];
@@ -59,7 +58,8 @@ rangeType_<name> getQuantizeScale_<name>(in domainType_<name> category) {
     } else {
       diff = max(double(category), double(category - uDomains_<name>[0]));
     }
-    idx = int(max(min(trunc(diff / quantizeDiff_<name>), double(numRanges_<name>-1)),
+    double quantizeDiff = double(uDomains_<name>[1] - uDomains_<name>[0]) / double(numRanges_<name>-1);
+    idx = int(max(min(trunc(diff / quantizeDiff), double(numRanges_<name>-1)),
     double(0)));
     val = uRanges_<name>[idx];
   }

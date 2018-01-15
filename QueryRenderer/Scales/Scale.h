@@ -1489,14 +1489,6 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
       this->_bindUniformsToRenderer(
           activeShader, subroutineMap, extraSuffix, ignoreDomain, ignoreRange, ignoreAccumAttrs, ignoreAccum);
     }
-
-    // TODO(croot): do I need to worry about any domain overrides here?
-    // I don't believe I do, since string domains would not be used in quantize scales
-    const auto isPctAccum = this->getAccumulatorType() == AccumulatorType::PCT;
-    if (ignoreAccum == isPctAccum) {
-      double diff = this->_domainPtr.getDifference(this->_rangePtr.size());
-      activeShader->setUniformAttribute<double>("quantizeDiff_" + this->_name + extraSuffix, diff);
-    }
   }
 
   std::string getGLSLCode(const std::string& extraSuffix = "",

@@ -4,7 +4,7 @@
 #include "Types.h"
 #include "Resources/Types.h"
 #include "../../Renderer.h"
-#include "../../Objects/Types.h"
+#include "../../Objects/Viewport.h"
 #include "State/GLBindState.h"
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>

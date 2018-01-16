@@ -1,6 +1,7 @@
 #include "GLVertexArray.h"
 #include "GLVertexBuffer.h"
 #include "GLIndexBuffer.h"
+#include "../GLRenderer.h"
 #include "../GLResourceManager.h"
 
 using namespace gl;

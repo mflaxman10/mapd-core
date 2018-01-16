@@ -2,6 +2,7 @@
 #include "GLShader.h"
 #include "GLShaderBlockLayout.h"
 #include "../GLResourceManager.h"
+#include "../GLRenderer.h"
 #include <glbinding/ContextInfo.h>
 #include <glbinding/gl/extension.h>
 #include <boost/algorithm/string/predicate.hpp>
@@ -339,10 +340,10 @@ GLenum UniformSamplerAttr::setTexImgUnit(const GLenum texImgUnit, const int numE
 
   RUNTIME_EX_ASSERT(texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
                     "Invalid start texture image unit set for uniform sampler attr. Start texture image unit: " +
-                        std::to_string(static_cast<int>(texImgUnit)) +
-                        " + number of samplers: " + std::to_string(size) +
-                        " is not in the texture image unit range: [" + std::to_string(static_cast<int>(GL_TEXTURE0)) +
-                        ", " + std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
+                        std::to_string(static_cast<int>(texImgUnit)) + " + number of samplers: " +
+                        std::to_string(size) + " is not in the texture image unit range: [" +
+                        std::to_string(static_cast<int>(GL_TEXTURE0)) + ", " +
+                        std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
 
   GLint lastUsedUnit = static_cast<int>(texImgUnit);
   std::vector<GLint> usedImgUnits(sizeToUse);
@@ -439,9 +440,14 @@ void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId, const GLint b
   // TODO(croot): check that this binding index isn't in use elsewhere?
   // What happens in that case?
   switch (bufferTarget) {
-    case GL_UNIFORM_BUFFER: MAPD_CHECK_GL_ERROR(glUniformBlockBinding(programId, blockIndex, bindingIndex)); break;
-    case GL_SHADER_STORAGE_BUFFER: MAPD_CHECK_GL_ERROR(glShaderStorageBlockBinding(programId, blockIndex, bindingIndex)); break;
-    default: CHECK(false);
+    case GL_UNIFORM_BUFFER:
+      MAPD_CHECK_GL_ERROR(glUniformBlockBinding(programId, blockIndex, bindingIndex));
+      break;
+    case GL_SHADER_STORAGE_BUFFER:
+      MAPD_CHECK_GL_ERROR(glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
+      break;
+    default:
+      CHECK(false);
   }
   bufferBindingIndex = bindingIndex;
 }
@@ -459,9 +465,9 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId, const size_t offsetB
 }
 
 void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
-                                         const GLenum type,
-                                         const GLint size,
-                                         const GLuint idx) {
+                                        const GLenum type,
+                                        const GLint size,
+                                        const GLuint idx) {
   activeAttrs.insert(make_pair(attrName, createUniformAttrInfoPtr(type, size, -1)));
 
   ShaderBlockLayoutType layoutType = blockLayoutPtr->getLayoutType();
@@ -1286,17 +1292,25 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     std::string attrBlockName(attrName);
 
     // get block stats
-    const GLenum properties[3] = { GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE, GL_NUM_ACTIVE_VARIABLES };
+    const GLenum properties[3] = {GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE, GL_NUM_ACTIVE_VARIABLES};
     GLint values[3];
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_SHADER_STORAGE_BLOCK, i, 3, properties, 3, nullptr, values));
+    MAPD_CHECK_GL_ERROR(
+        glGetProgramResourceiv(_programId, GL_SHADER_STORAGE_BLOCK, i, 3, properties, 3, nullptr, values));
     GLint bindingIndex = values[0];
     GLint bufferSize = values[1];
     GLint numActiveVariables = values[2];
 
     // get active variables
     std::vector<GLint> activeVariableIndices(numActiveVariables);
-    const GLenum properties2[1] = { GL_ACTIVE_VARIABLES };
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_SHADER_STORAGE_BLOCK, i, 1, properties2, numActiveVariables, nullptr, &activeVariableIndices[0]));
+    const GLenum properties2[1] = {GL_ACTIVE_VARIABLES};
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId,
+                                               GL_SHADER_STORAGE_BLOCK,
+                                               i,
+                                               1,
+                                               properties2,
+                                               numActiveVariables,
+                                               nullptr,
+                                               &activeVariableIndices[0]));
 
     // store
     auto blockItr = _shaderStorageBlockAttrs.insert(
@@ -1319,19 +1333,20 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   }
 
   // set up the shader storage block attrs
-  for (const auto& indexItr : shaderStorageBlockAttrIndices)
-  {
+  for (const auto& indexItr : shaderStorageBlockAttrIndices) {
     GLint bufferVariableIndex = indexItr.first;
     std::string blockName = indexItr.second;
 
     // get name
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceName(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
+    MAPD_CHECK_GL_ERROR(
+        glGetProgramResourceName(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
     std::string attrNameStr(attrName);
 
     // get type and size
-    const GLenum properties3[2] = { GL_TYPE, GL_ARRAY_SIZE };
+    const GLenum properties3[2] = {GL_TYPE, GL_ARRAY_SIZE};
     GLint values[2];
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 2, properties3, 2, nullptr, values));
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(
+        _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 2, properties3, 2, nullptr, values));
     GLenum attrType = (GLenum)values[0];
     GLint attrSz = values[1];
 
@@ -1357,8 +1372,8 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     shaderStorageBlockItr.second->blockLayoutPtr->endAddingAttrs();
     CHECK(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize) ==
           shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
-          << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
-          << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
+        << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
+        << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
   }
 
   // now setup the vertex attributes
@@ -1527,17 +1542,19 @@ ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(const std:
   RUNTIME_EX_ASSERT(itr != _shaderStorageBlockAttrs.end(),
                     "Shader storage block \"" + blockName + "\" is not defined in the shader.");
 
-  RUNTIME_EX_ASSERT(ssbo != nullptr, "Shader storage buffer object is null. Cannot bind it to the block " + blockName + ".");
+  RUNTIME_EX_ASSERT(ssbo != nullptr,
+                    "Shader storage buffer object is null. Cannot bind it to the block " + blockName + ".");
 
   GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
   // this should've already passed via the validateUsability() method above.
   CHECK(renderer);
-  RUNTIME_EX_ASSERT(renderer->getBoundShaderStorageBuffer() == ssbo,
-                    "The shader storage buffer object is not currently bound to the active renderer. Bind the SSBO first.");
-
   RUNTIME_EX_ASSERT(
-      idx < (int)ssbo->numItems(),
-      "Index " + std::to_string(idx) + " out of bounds. SSBO has only " + std::to_string(ssbo->numItems()) + " blocks.");
+      renderer->getBoundShaderStorageBuffer() == ssbo,
+      "The shader storage buffer object is not currently bound to the active renderer. Bind the SSBO first.");
+
+  RUNTIME_EX_ASSERT(idx < (int)ssbo->numItems(),
+                    "Index " + std::to_string(idx) + " out of bounds. SSBO has only " +
+                        std::to_string(ssbo->numItems()) + " blocks.");
 
   return itr->second.get();
 }

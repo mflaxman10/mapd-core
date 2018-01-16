@@ -3,9 +3,9 @@
 
 #include "../Types.h"
 #include "../../../RenderError.h"
-#include "../GLRenderer.h"
-#include "../../../Window.h"
 #include "Types.h"
+#include "Enums.h"
+#include "../State/GLBindState.h"
 #include <glbinding/gl/types.h>
 #include <thread>
 #include <glog/logging.h>
@@ -23,10 +23,8 @@ class GLResource {
   virtual gl::GLuint getId() const = 0;
   virtual gl::GLenum getTarget() const = 0;
 
-  bool isUsable() const { return (!_rendererPtr.expired() && _usable); }
-  bool isUsableOnThread() const {
-    return (isUsable() && !_rendererPtr.expired() && _rendererPtr.lock()->isActiveOnCurrentThread());
-  }
+  bool isUsable() const;
+  bool isUsableOnThread() const;
   const Renderer* getRenderer() const;
   Renderer* getRenderer();
   GLRenderer* getGLRenderer();

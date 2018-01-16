@@ -4,6 +4,7 @@
 #include "GLTexture2d.h"
 #include "GLRenderbuffer.h"
 #include "GLPixelBuffer2d.h"
+#include "../GLRenderer.h"
 
 #include <glbinding/gl/functions.h>
 #include <glbinding/gl/bitfield.h>

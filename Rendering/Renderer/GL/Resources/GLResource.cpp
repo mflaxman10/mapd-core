@@ -1,5 +1,7 @@
 #include "GLResource.h"
 #include "../GLResourceManager.h"
+#include "../GLRenderer.h"
+#include "../../../Window.h"
 
 namespace Rendering {
 namespace GL {
@@ -17,6 +19,14 @@ UniqueResourceId GLResource::getRsrcId() const {
   auto rndr = getRenderer();
   RUNTIME_EX_ASSERT(rndr != nullptr, "The renderer for the resource has been deleted. Cannot retrieve its unique id.");
   return std::make_pair(rndr->getId(), _rsrcId);
+}
+
+bool GLResource::isUsable() const {
+  return (!_rendererPtr.expired() && _usable);
+}
+
+bool GLResource::isUsableOnThread() const {
+  return (isUsable() && !_rendererPtr.expired() && _rendererPtr.lock()->isActiveOnCurrentThread());
 }
 
 const Renderer* GLResource::getRenderer() const {

@@ -1,6 +1,7 @@
 #include "GLTexture2d.h"
 #include "../MapDGL.h"
 #include "GLPixelBuffer2d.h"
+#include "../GLRenderer.h"
 #include <glbinding/gl/functions.h>
 
 using namespace gl;
@@ -219,10 +220,10 @@ void GLTexture2d::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
   RUNTIME_EX_ASSERT(pbo->getPixelFormat() == _pixelFormat && pbo->getPixelType() == _pixelType,
                     "Cannot copy contents of the pixel buffer to the texture. The pixel formats/types do not match - "
                     "pixel buffer: format: " +
-                        std::to_string(static_cast<int>(pbo->getPixelFormat())) +
-                        ", type: " + std::to_string(static_cast<int>(pbo->getPixelType())) +
-                        ", texture: format: " + std::to_string(static_cast<int>(_pixelFormat)) +
-                        ", type: " + std::to_string(static_cast<int>(_pixelType)));
+                        std::to_string(static_cast<int>(pbo->getPixelFormat())) + ", type: " +
+                        std::to_string(static_cast<int>(pbo->getPixelType())) + ", texture: format: " +
+                        std::to_string(static_cast<int>(_pixelFormat)) + ", type: " +
+                        std::to_string(static_cast<int>(_pixelType)));
 
   size_t widthToUse = (width < 0 ? pbo->getWidth() : static_cast<size_t>(width));
   size_t heightToUse = (height < 0 ? pbo->getHeight() : static_cast<size_t>(height));

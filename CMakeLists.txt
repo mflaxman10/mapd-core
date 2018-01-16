@@ -267,11 +267,15 @@ endif()
 if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
   option(ENABLE_RENDERING "Build backend renderer" OFF)
   if(ENABLE_RENDERING)
+    # muparserx - currently render-only
+    include_directories(ThirdParty/muparserx)
+    add_subdirectory(ThirdParty/muparserx)
+
     option(ENABLE_RENDERER_PROFILING "Log timing information for rendering tasks" OFF)
     if(ENABLE_RENDERER_PROFILING)
       add_definitions("-DENABLE_RENDERER_PROFILING")
     endif()
-    
+
     add_definitions("-DHAVE_RENDERING")
     add_subdirectory(Rendering)
     add_subdirectory(QueryRenderer)

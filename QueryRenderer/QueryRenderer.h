@@ -28,7 +28,8 @@ namespace QueryRenderer {
 
 class QueryRenderer {
  public:
-  explicit QueryRenderer(const std::string& userId,
+  explicit QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                         const std::string& userId,
                          const int widgetId,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
                          const bool doHitTest = false,

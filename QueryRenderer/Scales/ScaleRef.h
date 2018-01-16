@@ -87,6 +87,7 @@ struct ConvertDomainRangeData {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
     destData.reset(new ScaleDomainRangeData<T>(ctx,
+                                               srcData->isDomain(),
                                                srcData->getName(),
                                                TypeToQueryDataTypeSelector<T>::getQueryDataType(),
                                                srcVec.size(),
@@ -135,7 +136,7 @@ struct ConvertDomainRangeData<
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
     destData.reset(new ScaleDomainRangeData<T>(
-        ctx, srcData->getName(), QueryDataType::COLOR, srcVec.size(), srcData->useString()));
+        ctx, srcData->isDomain(), srcData->getName(), QueryDataType::COLOR, srcVec.size(), srcData->useString()));
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       convertColor(srcVec[i], destVec[i]);
@@ -500,7 +501,7 @@ class ScaleRef : public BaseScaleRef {
     if (domainData) {
       auto& vec = domainData->getVectorDataRef();
       _coercedDomainData.reset(new ScaleDomainRangeData<DomainType>(
-          _ctx, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
+          _ctx, true, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
 
       // get data from the executor
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();

@@ -115,6 +115,7 @@ class AABox {
         _data[i] = center[i] + extents[i];
       }
     }
+    return *this;
   }
 
   /**
@@ -339,7 +340,7 @@ class AABox {
   /**
    * Extends a bounding box so that it would contain a specific point.
    */
-  AABox<T, DIMS>& encapsulate(const Point<T, DIMS>& pt) { encapsulate(std::array<T, DIMS>(pt)); }
+  AABox<T, DIMS>& encapsulate(const Point<T, DIMS>& pt) { return encapsulate(std::array<T, DIMS>(pt)); }
 
   AABox<T, DIMS>& encapsulate(const std::array<T, DIMS>& pt) {
     std::size_t minIndex, maxIndex;

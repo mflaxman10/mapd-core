@@ -15,6 +15,10 @@
 
 namespace QueryRenderer {
 
+std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
+                                              const QueryRendererContextShPtr& ctx,
+                                              const QueryDataTableShPtr& tablePtr);
+
 std::string getScaleNameFromJSONObj(const rapidjson::Value& obj);
 ScaleType getScaleTypeFromJSONObj(const rapidjson::Value& obj);
 QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,

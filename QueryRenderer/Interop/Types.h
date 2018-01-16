@@ -9,6 +9,10 @@ class QueryBuffer;
 typedef std::shared_ptr<QueryBuffer> QueryBufferShPtr;
 typedef std::weak_ptr<QueryBuffer> QueryBufferWkPtr;
 
+class BaseQueryLayoutBuffer;
+typedef std::shared_ptr<BaseQueryLayoutBuffer> QueryLayoutBufferShPtr;
+typedef std::weak_ptr<BaseQueryLayoutBuffer> QueryLayoutBufferWkPtr;
+
 class QueryVertexBuffer;
 typedef std::shared_ptr<QueryVertexBuffer> QueryVertexBufferShPtr;
 typedef std::weak_ptr<QueryVertexBuffer> QueryVertexBufferWkPtr;

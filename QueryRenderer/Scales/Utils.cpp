@@ -14,25 +14,92 @@ using ::Rendering::Colors::ColorHSL;
 using ::Rendering::Colors::ColorLAB;
 using ::Rendering::Colors::ColorHCL;
 
-static QueryDataType getDataTypeFromDataRefJSONObj(const rapidjson::Value& obj, const QueryRendererContextShPtr& ctx) {
-  RUNTIME_EX_ASSERT(obj.IsObject(), RapidJSONUtils::getJsonParseErrorStr(obj, "data reference is not a JSON object."));
+std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
+                                              const QueryRendererContextShPtr& ctx,
+                                              const QueryDataTableShPtr& tablePtr) {
+  auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
+  CHECK(jsonDataPtr);
+
+  rapidjson::Value::ConstMemberIterator mitr;
+  std::string fieldProp = "field", fieldsProp = "fields";
+  RUNTIME_EX_ASSERT(
+      ((mitr = obj.FindMember(fieldProp.c_str())) != obj.MemberEnd() && mitr->value.IsString()) ||
+          ((mitr = obj.FindMember(fieldsProp.c_str())) != obj.MemberEnd() && mitr->value.IsArray() &&
+           mitr->value.Size()),
+      RapidJSONUtils::getJsonParseErrorStr(ctx->getUserWidgetIds(),
+                                           obj,
+                                           "data reference object must have a \"" + fieldProp + "\" (string) or \"" +
+                                               fieldsProp + "\" (array of strings) property."));
+
+  std::vector<std::string> columnNames;
+  if (mitr->value.IsString()) {
+    columnNames = {mitr->value.GetString()};
+  } else {
+    for (auto& item : mitr->value.GetArray()) {
+      RUNTIME_EX_ASSERT(item.IsString(),
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            ctx->getUserWidgetIds(),
+                            obj,
+                            "All items in the \"" + fieldsProp + "\" property must be strings. Item " +
+                                RapidJSONUtils::getObjAsString(item) + " is not a string."));
+      columnNames.push_back(item.GetString());
+    }
+  }
+
+  for (const auto& col : columnNames) {
+    RUNTIME_EX_ASSERT(tablePtr->hasAttribute(col),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          ctx->getUserWidgetIds(),
+                          obj,
+                          "Attribute \"" + col + "\" in the \"fields\" array does not exist in the data table \"" +
+                              jsonDataPtr->getName() + "\"."));
+  }
+
+  return columnNames;
+}
+
+namespace {
+QueryDataType getDataTypeFromDataRefJSONObj(const rapidjson::Value& obj, const QueryRendererContextShPtr& ctx) {
+  RUNTIME_EX_ASSERT(
+      obj.IsObject(),
+      RapidJSONUtils::getJsonParseErrorStr(ctx->getUserWidgetIds(), obj, "data reference is not a JSON object."));
 
   rapidjson::Value::ConstMemberIterator mitr;
   RUNTIME_EX_ASSERT(
       (mitr = obj.FindMember("data")) != obj.MemberEnd() && mitr->value.IsString(),
-      RapidJSONUtils::getJsonParseErrorStr(obj, "data reference object doesn't contain a \"data\" string property."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          ctx->getUserWidgetIds(), obj, "data reference object doesn't contain a \"data\" string property."));
   std::string dataTableName = mitr->value.GetString();
   QueryDataTableShPtr tablePtr = ctx->getDataTable(dataTableName);
 
   RUNTIME_EX_ASSERT(tablePtr != nullptr,
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "data table \"" + dataTableName + "\" doesn't exist."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        ctx->getUserWidgetIds(), obj, "data table \"" + dataTableName + "\" doesn't exist."));
 
-  RUNTIME_EX_ASSERT(
-      (mitr = obj.FindMember("field")) != obj.MemberEnd() && mitr->value.IsString(),
-      RapidJSONUtils::getJsonParseErrorStr(obj, "data reference object must contain a \"field\" string property."));
+  auto columnNames = getFieldsFromDataRef(obj, ctx, tablePtr);
+  CHECK(columnNames.size());
 
-  return tablePtr->getAttributeType(mitr->value.GetString());
+  auto rtntype = tablePtr->getAttributeType(columnNames[0]);
+  for (size_t i = 1; i < columnNames.size(); ++i) {
+    auto itemtype = tablePtr->getAttributeType(columnNames[i]);
+
+    try {
+      auto highertype = RapidJSONUtils::getHigherPriorityDataType(rtntype, itemtype);
+      if (highertype != rtntype) {
+        rtntype = highertype;
+      }
+    } catch (const std::runtime_error& e) {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(ctx->getUserWidgetIds(),
+                                                            obj,
+                                                            "scale domain item at index " + std::to_string(i) +
+                                                                " has an incompatible type. " + to_string(rtntype) +
+                                                                " is not compatible with " + to_string(itemtype)));
+    }
+  }
+
+  return rtntype;
 }
+}  // namespace
 
 std::string getScaleNameFromJSONObj(const rapidjson::Value& obj) {
   RUNTIME_EX_ASSERT(obj.IsObject(), RapidJSONUtils::getJsonParseErrorStr(obj, "scale items must be JSON objects."));
@@ -192,15 +259,16 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
   return rangeType;
 }
 
+namespace {
 template <typename DomainType, typename RangeType>
-static ScaleShPtr createScalePtr(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath,
-                                 const QueryRendererContextShPtr& ctx,
-                                 const QueryDataType domainType,
-                                 const QueryDataType rangeType,
-                                 const std::string& scaleName,
-                                 const ScaleType scaleType,
-                                 const ScaleInterpType interpType = ScaleInterpType::UNDEFINED) {
+ScaleShPtr createScalePtr(const rapidjson::Value& obj,
+                          const rapidjson::Pointer& objPath,
+                          const QueryRendererContextShPtr& ctx,
+                          const QueryDataType domainType,
+                          const QueryDataType rangeType,
+                          const std::string& scaleName,
+                          const ScaleType scaleType,
+                          const ScaleInterpType interpType = ScaleInterpType::UNDEFINED) {
   switch (scaleType) {
     case ScaleType::LINEAR:
       return ScaleShPtr(
@@ -241,7 +309,7 @@ static ScaleShPtr createScalePtr(const rapidjson::Value& obj,
   }
 }
 
-static ::Rendering::Colors::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interpType) {
+::Rendering::Colors::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interpType) {
   switch (interpType) {
     case ScaleInterpType::InterpolateRgb:
       return ::Rendering::Colors::ColorType::RGBA;
@@ -260,6 +328,7 @@ static ::Rendering::Colors::ColorType getColorTypeFromScaleInterpType(const Scal
 
   return ::Rendering::Colors::ColorType::RGBA;
 }
+}  // namespace
 
 std::pair<::Rendering::Colors::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
     const rapidjson::Value& obj) {
@@ -282,14 +351,15 @@ std::pair<::Rendering::Colors::ColorType, ScaleInterpType> getScaleRangeColorTyp
   return std::make_pair(colorType, interpType);
 }
 
+namespace {
 template <typename DomainType>
-static ScaleShPtr createRangeColorScalePtr(const rapidjson::Value& obj,
-                                           const rapidjson::Pointer& objPath,
-                                           const QueryRendererContextShPtr& ctx,
-                                           const QueryDataType domainType,
-                                           const QueryDataType rangeType,
-                                           const std::string& scaleName,
-                                           ScaleType scaleType) {
+ScaleShPtr createRangeColorScalePtr(const rapidjson::Value& obj,
+                                    const rapidjson::Pointer& objPath,
+                                    const QueryRendererContextShPtr& ctx,
+                                    const QueryDataType domainType,
+                                    const QueryDataType rangeType,
+                                    const std::string& scaleName,
+                                    ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::COLOR);
   ::Rendering::Colors::ColorType colorType;
   ScaleInterpType interpType;
@@ -315,13 +385,13 @@ static ScaleShPtr createRangeColorScalePtr(const rapidjson::Value& obj,
 }
 
 template <typename DomainType>
-static ScaleShPtr createRangeSymbolShapeEnumPtr(const rapidjson::Value& obj,
-                                                const rapidjson::Pointer& objPath,
-                                                const QueryRendererContextShPtr& ctx,
-                                                const QueryDataType domainType,
-                                                const QueryDataType rangeType,
-                                                const std::string& scaleName,
-                                                ScaleType scaleType) {
+ScaleShPtr createRangeSymbolShapeEnumPtr(const rapidjson::Value& obj,
+                                         const rapidjson::Pointer& objPath,
+                                         const QueryRendererContextShPtr& ctx,
+                                         const QueryDataType domainType,
+                                         const QueryDataType rangeType,
+                                         const std::string& scaleName,
+                                         ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::SYMBOL_SHAPE_ENUM);
   RUNTIME_EX_ASSERT(scaleType == ScaleType::ORDINAL || scaleType == ScaleType::THRESHOLD,
                     "Symbol shapes can only be used as the range for ordinal or threshold scales.");
@@ -329,13 +399,13 @@ static ScaleShPtr createRangeSymbolShapeEnumPtr(const rapidjson::Value& obj,
 }
 
 template <typename RangeType>
-static ScaleShPtr createDomainColorScalePtr(const rapidjson::Value& obj,
-                                            const rapidjson::Pointer& objPath,
-                                            const QueryRendererContextShPtr& ctx,
-                                            const QueryDataType domainType,
-                                            const QueryDataType rangeType,
-                                            const std::string& scaleName,
-                                            ScaleType scaleType) {
+ScaleShPtr createDomainColorScalePtr(const rapidjson::Value& obj,
+                                     const rapidjson::Pointer& objPath,
+                                     const QueryRendererContextShPtr& ctx,
+                                     const QueryDataType domainType,
+                                     const QueryDataType rangeType,
+                                     const std::string& scaleName,
+                                     ScaleType scaleType) {
   CHECK(domainType == QueryDataType::COLOR);
   rapidjson::Value::ConstMemberIterator itr = obj.FindMember("domain");
   CHECK(itr != obj.MemberEnd() && itr->value.IsArray() && itr->value.Size());
@@ -357,6 +427,7 @@ static ScaleShPtr createDomainColorScalePtr(const rapidjson::Value& obj,
                        ". Cannot create scale with color range.");
   }
 }
+}  // namespace
 
 ScaleShPtr createScale(const rapidjson::Value& obj,
                        const rapidjson::Pointer& objPath,

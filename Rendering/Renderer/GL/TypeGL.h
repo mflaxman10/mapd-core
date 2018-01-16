@@ -32,6 +32,7 @@ struct BaseTypeGL {
 
   virtual int numComponents() const = 0;
   virtual int numBytes() const = 0;
+  virtual int numComponentBytes() const = 0;
   gl::GLenum baseGLType() const { return _baseGLType; }
   gl::GLenum glslGLType() const { return _glslGLType; }
   std::string glslType() const;
@@ -143,6 +144,7 @@ struct TypeGL : TypeGLMiddleLayer<T> {
 
   int numComponents() const { return componentCnt; }
   int numBytes() const { return sizeof(T) * numComponents(); }
+  int numComponentBytes() const { return sizeof(T); }
 };
 
 template <typename T, int componentCnt>
@@ -156,6 +158,7 @@ struct TypeGL<T, componentCnt, typename std::enable_if<BaseTypeGL::is_convertibl
 
   int numComponents() const { return componentCnt; }
   int numBytes() const { return sizeof(T) * numComponents(); }
+  int numComponentBytes() const { return sizeof(T); }
 
   void setUseAsFloat(const bool useAsFloat, const bool normalize = false) {
     BaseTypeGL::_setUseAsFloat(useAsFloat, normalize);

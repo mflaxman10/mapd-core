@@ -2,11 +2,14 @@
 #define QUERYRENDERER_SCALES_SCALEDOMAINRANGEDATA_H_
 
 #include "Types.h"
+#include "Utils.h"
 #include "../Types.h"
 #include "../Data/Types.h"
 #include "../Data/QueryDataTable.h"
+#include "../Data/QuerySourceDataTable.h"
 #include "../QueryRendererContext.h"
-#include "../Utils/Utils.h"
+#include "../Utils/StringUtils.h"
+#include "../Utils/NumericUtils.h"
 #include "../Marks/Enums.h"
 #include <Rendering/Renderer/GL/TypeGL.h>
 #include <vector>
@@ -19,23 +22,26 @@ namespace QueryRenderer {
 class BaseScaleDomainRangeData {
  public:
   BaseScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+                           const bool isDomain,
                            const std::string& name,
                            const QueryDataType dataType,
                            const bool useString = false)
-      : _ctx(ctx), _name(name), _dataType(dataType), _useString(useString) {}
+      : _ctx(ctx), _isDomain(isDomain), _name(name), _dataType(dataType), _useString(useString) {}
   virtual ~BaseScaleDomainRangeData() {}
   virtual int size() const = 0;
   QueryDataType getType() const { return _dataType; }
   virtual const ::Rendering::GL::TypeGLShPtr& getTypeGL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
 
-  std::string getName() { return _name; }
-  bool useString() { return _useString; }
+  bool isDomain() const { return _isDomain; }
+  std::string getName() const { return _name; }
+  bool useString() const { return _useString; }
 
   virtual operator std::string() const = 0;
 
  protected:
   QueryRendererContextShPtr _ctx;
+  const bool _isDomain;
   const std::string _name;
   const QueryDataType _dataType;
   const bool _useString;
@@ -45,19 +51,21 @@ template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
   ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+                       const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        const bool useString = false)
-      : BaseScaleDomainRangeData(ctx, name, dataType, useString),
+      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString),
         _vectorPtr(nullptr),
         _cachedTypeGL(nullptr),
         _propCbSubscriptionId(0) {}
   ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+                       const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        size_t size,
                        bool useString = false)
-      : BaseScaleDomainRangeData(ctx, name, dataType, useString),
+      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString),
         _vectorPtr(new std::vector<T>(size)),
         _cachedTypeGL(nullptr),
         _propCbSubscriptionId(0) {}
@@ -65,7 +73,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   void initializeFromJSONObj(const rapidjson::Value& obj,
                              const rapidjson::Pointer& objPath,
-                             ScaleType type,
+                             const ScaleType type,
                              bool& sizeChanged,
                              bool& valsChanged,
                              std::function<void(const T&)> validateValFunc) {
@@ -77,7 +85,6 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     bool isObject = false, isString = false;
     QueryDataTableShPtr tablePtr;
-    DataColumnShPtr columnPtr;
 
     mitr = obj.FindMember(_name.c_str());
     RUNTIME_EX_ASSERT(mitr != obj.MemberEnd(),
@@ -107,59 +114,16 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         prevSz = _vectorPtr->size();
       }
       if (isObject) {
+        RUNTIME_EX_ASSERT(_isDomain,
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(), jsonObj, "Only domains support data references currently"));
         RUNTIME_EX_ASSERT(
             (mitr = jsonObj.FindMember("data")) != jsonObj.MemberEnd() && mitr->value.IsString(),
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(), jsonObj, "scale data reference must have a \"data\" string property."));
         tablePtr = _ctx->getDataTable(mitr->value.GetString());
 
-        RUNTIME_EX_ASSERT(
-            (mitr = jsonObj.FindMember("field")) != jsonObj.MemberEnd() && mitr->value.IsString(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), jsonObj, "scale data reference must have a \"field\" string property."));
-
-        // Only supports hand-written data right now.
-        // TODO(croot): Support query result vbo -- this is somewhat
-        // tricky, because in order to do so we'd have to use compute
-        // shaders/cuda to do min/max/other math stuff, and uniform buffers or
-        // storage buffers to send the values as uniforms
-
-        // TODO(croot): if we support query result vbos, then we need to set
-        // up callbacks for data replace/update/removes
-        RUNTIME_EX_ASSERT(tablePtr->getType() == QueryDataTableType::EMBEDDED,
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
-                              jsonObj,
-                              "scale data references only support JSON-embedded data tables currently."));
-
-        auto dataTablePtr = dynamic_cast<DataTable*>(tablePtr.get());
-        std::string columnName = mitr->value.GetString();
-        if (dataTablePtr) {
-          columnPtr = dataTablePtr->getColumn(columnName);
-        } else if (auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(tablePtr.get())) {
-          columnPtr = polyDataTablePtr->getColumn(columnName);
-        } else if (auto lineDataTablePtr = dynamic_cast<LineDataTable*>(tablePtr.get())) {
-          columnPtr = lineDataTablePtr->getColumn(columnName);
-        } else {
-          THROW_RUNTIME_EX(
-              RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                   jsonObj,
-                                                   "Unsupported data reference table type. Data reference is not a "
-                                                   "vertex, line or poly buffer-based data table."));
-        }
-
-        auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());
-
-        RUNTIME_EX_ASSERT(dataColumnPtr != nullptr,
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
-                              jsonObj,
-                              "Data column " + columnName + " is of type " + to_string(columnPtr->getColumnType()) +
-                                  " is not compatible with domain/range data of type " + to_string(getType())));
-
-        _vectorPtr = dataColumnPtr->getColumnData();
-
-        _updateVectorDataByType(dataColumnPtr, type);
+        _updateFromDataObj(type, jsonObj, tablePtr);
       } else if (isString) {
         _setFromStringValue(mitr->value.GetString(), type);
       } else {
@@ -219,10 +183,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     return rtn;
   }
 
-  static T getNullValue() {
-    THROW_RUNTIME_EX("Nulls of domain/range type " + std::string(typeid(T).name()) + " are not currently supported.");
-    return T();
-  }
+  static T getNullValue() { return ::QueryRenderer::getNullValue<T>(); }
 
   const ::Rendering::GL::TypeGLShPtr& getTypeGL() {
     if (!_cachedTypeGL) {
@@ -244,6 +205,61 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
   rapidjson::Pointer _jsonPath;
   PropUpdateCallbackId _propCbSubscriptionId;
+
+  void _updateFromDataObj(const ScaleType type, const rapidjson::Value& dataObj, const QueryDataTableShPtr& tablePtr) {
+    auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
+    CHECK(jsonDataPtr);
+
+    // TODO(croot): if we support query result vbos, then we need to set
+    // up callbacks for data replace/update/removes
+    auto tableType = tablePtr->getType();
+    RUNTIME_EX_ASSERT(tableType == QueryDataTableType::EMBEDDED || tableType == QueryDataTableType::SOURCED,
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          dataObj,
+                          "scale data references only support JSON-embedded or sourced data tables currently."));
+
+    auto columnNames = getFieldsFromDataRef(dataObj, _ctx, tablePtr);
+    CHECK(columnNames.size());
+
+    if (tableType == QueryDataTableType::EMBEDDED) {
+      CHECK(columnNames.size() == 1);
+      const auto& columnName = columnNames[0];
+
+      DataColumnShPtr columnPtr;
+      auto dataTablePtr = dynamic_cast<DataTable*>(tablePtr.get());
+      if (dataTablePtr) {
+        columnPtr = dataTablePtr->getColumn(columnName);
+      } else {
+        auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(tablePtr.get());
+
+        RUNTIME_EX_ASSERT(polyDataTablePtr != nullptr,
+                          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                                               dataObj,
+                                                               "Unsupported data reference table type. Data reference "
+                                                               "is not a vertex or poly buffer-based data table."));
+
+        columnPtr = polyDataTablePtr->getColumn(columnName);
+      }
+
+      auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());
+
+      RUNTIME_EX_ASSERT(dataColumnPtr != nullptr,
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            dataObj,
+                            "Data column " + columnName + " is of type " + to_string(columnPtr->getColumnType()) +
+                                " is not compatible with domain/range data of type " + to_string(getType())));
+
+      _vectorPtr = dataColumnPtr->getColumnData();
+      _updateVectorDataByType(dataColumnPtr, type);
+    } else {
+      auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(tablePtr.get());
+      CHECK(sourcedDataPtr);
+      auto newData = sourcedDataPtr->getTypedVectorData<T>(columnNames);
+      _vectorPtr.reset(new std::vector<T>(std::move(newData)));
+    }
+  }
 
   void _pushItem(const rapidjson::Value& obj) { _vectorPtr->push_back(getDataValueFromJSONObj(obj)); }
 
@@ -315,6 +331,11 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
+void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateFromDataObj(const ScaleType type,
+                                                                              const rapidjson::Value& dataObj,
+                                                                              const QueryDataTableShPtr& tablePtr);
+
+template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_setFromStringValue(const std::string& strVal,
                                                                                const ScaleType type);
 template <>
@@ -331,6 +352,11 @@ double ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDifference(const 
 template <>
 ::Rendering::Colors::ColorHSL ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
+
+template <>
+void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateFromDataObj(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_setFromStringValue(const std::string& strVal,
@@ -352,6 +378,11 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
+void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateFromDataObj(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr);
+
+template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_setFromStringValue(const std::string& strVal,
                                                                               const ScaleType type);
 
@@ -369,6 +400,11 @@ double ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDifference(const 
 template <>
 ::Rendering::Colors::ColorHCL ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
+
+template <>
+void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateFromDataObj(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_setFromStringValue(const std::string& strVal,
@@ -389,31 +425,12 @@ template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj);
 
 template <>
+void ScaleDomainRangeData<std::string>::_updateFromDataObj(const ScaleType type,
+                                                           const rapidjson::Value& dataObj,
+                                                           const QueryDataTableShPtr& tablePtr);
+
+template <>
 void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, const ScaleType type);
-
-/*
- * int specializations
- */
-template <>
-int ScaleDomainRangeData<int>::getNullValue();
-
-/*
- * float specializations
- */
-template <>
-float ScaleDomainRangeData<float>::getNullValue();
-
-/*
- * double specializations
- */
-template <>
-double ScaleDomainRangeData<double>::getNullValue();
-
-/*
- * int64 specializations
- */
-template <>
-int64_t ScaleDomainRangeData<int64_t>::getNullValue();
 
 }  // namespace QueryRenderer
 

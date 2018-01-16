@@ -107,21 +107,33 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   bool hasSsboDataFromLayout(const QueryDataLayoutShPtr& ssboLayout) const;
   bool hasAttribute(const std::string& attrName) final;
   bool hasAttributeFromLayout(const std::string& attrName,
-                              const QueryDataLayoutShPtr& vertLayout = nullptr,
+                              const QueryDataLayoutShPtr& vboLayout = nullptr,
                               const QueryDataLayoutShPtr& ssboLayout = nullptr);
+  std::set<std::string> getAllAttrNames() const final;
+  std::set<std::string> getAllAttrNamesFromLayout(const QueryDataLayoutShPtr& vboLayout,
+                                                  const QueryDataLayoutShPtr& ssboLayout) const;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   QueryBufferWkPtr getAttributeDataBufferFromLayout(const GpuId& gpuId,
                                                     const std::string& attrName,
-                                                    const QueryDataLayoutShPtr& vertLayout = nullptr,
+                                                    const QueryDataLayoutShPtr& vboLayout = nullptr,
                                                     const QueryDataLayoutShPtr& ssboLayout = nullptr);
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffersFromLayout(const std::string& attrName,
-                                                                      const QueryDataLayoutShPtr& vertLayout = nullptr,
+                                                                      const QueryDataLayoutShPtr& vboLayout = nullptr,
                                                                       const QueryDataLayoutShPtr& ssboLayout = nullptr);
   QueryDataType getAttributeType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   QueryDataType getAttributeTypeFromLayout(const std::string& attrName,
-                                           const QueryDataLayoutShPtr& vertLayout = nullptr,
+                                           const QueryDataLayoutShPtr& vboLayout = nullptr,
                                            const QueryDataLayoutShPtr& ssboLayout = nullptr);
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLTypeFromLayout(
+      const std::string& attrName,
+      const QueryDataLayoutShPtr& vboLayout = nullptr,
+      const QueryDataLayoutShPtr& ssboLayout = nullptr);
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName,
+                                                                           const QueryDataLayoutShPtr& vboLayout,
+                                                                           const QueryDataLayoutShPtr& ssboLayout);
   int numRows(const GpuId& gpuId) final;
 
   const std::string& getPolyTableNameRef() const { return _polyTableName; }
@@ -183,9 +195,12 @@ class SqlQueryPolyDataTableJSON : public BaseQueryDataTable, public BaseQueryDat
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
+  std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
   QueryDataType getAttributeType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
@@ -235,9 +250,12 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
+  std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
   QueryDataType getAttributeType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
   operator std::string() const final;

@@ -25,9 +25,11 @@ namespace QueryRenderer {
 struct CudaHandle {
   void* handle;
   unsigned int numBytes;
+  bool mapped;
 
-  CudaHandle() : handle(nullptr), numBytes(0) {}
-  CudaHandle(void* handle, unsigned int numBytes) : handle(handle), numBytes(numBytes) {}
+  CudaHandle() : handle(nullptr), numBytes(0), mapped(false) {}
+  CudaHandle(void* handle, const unsigned int numBytes, const bool mapped)
+      : handle(handle), numBytes(numBytes), mapped(mapped) {}
 };
 
 struct PolyTableByteData {
@@ -128,6 +130,9 @@ class QueryBuffer {
   }
 
 #ifdef HAVE_CUDA
+  CudaHandle getCudaHandleForCudaUse(const bool useAllAllocatedBytes = false);
+  void unsetCudaHandleForRenderUse();
+
   CudaHandle getCudaHandlePreQuery(bool useAllAllocatedBytes = false);
 #endif
 
@@ -136,11 +141,14 @@ class QueryBuffer {
   virtual void resize(size_t numBytes);
   virtual void rebuild(size_t numBytes);
 
+  virtual operator std::string() const;
+
  protected:
   Rendering::GL::Resources::GLBaseBufferShPtr _bufRsrc;
 
   size_t _getGpuId() const;
   void _setUsedBytes(size_t usedBytes) { _usedBytes = usedBytes; }
+  std::string _printInfo() const;
 
 #ifdef HAVE_CUDA
   void _initCudaGraphicsResource();
@@ -153,10 +161,11 @@ class QueryBuffer {
   size_t _usedBytes;
 
 #ifdef HAVE_CUDA
+  CUdeviceptr _activeDevPtr;
+  size_t _activeUsedBytes;
+
   std::unordered_map<CUcontext, CUgraphicsResource> _cudaResourceMap;
   std::unordered_set<CUgraphicsResource> _mappedCudaResources;
-
-  void checkCudaErrorsInternal(CUresult result, const char* filename, int lineno);
 
   CUgraphicsResource _getCudaGraphicsResource();
 
@@ -165,10 +174,25 @@ class QueryBuffer {
 #endif  // HAVE_CUDA
 };
 
-template <typename GLBufferType, typename GLLayoutType = ::Rendering::GL::Resources::GLBaseBufferLayout>
-class QueryLayoutBuffer : public QueryBuffer {
+class BaseQueryLayoutBuffer : public QueryBuffer {
  public:
-  explicit QueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER) : QueryBuffer(type) {}
+  virtual ~BaseQueryLayoutBuffer() {}
+
+  QueryDataLayoutShPtr getQueryDataLayout() const { return _queryDataLayoutPtr; }
+
+ protected:
+  explicit BaseQueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER) : QueryBuffer(type) {}
+  void setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr) { _queryDataLayoutPtr = queryDataLayoutPtr; }
+
+ private:
+  QueryDataLayoutShPtr _queryDataLayoutPtr;
+};
+
+template <typename GLBufferType, typename GLLayoutType = ::Rendering::GL::Resources::GLBaseBufferLayout>
+class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
+ public:
+  explicit QueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER)
+      : BaseQueryLayoutBuffer(type) {}
 
   virtual ~QueryLayoutBuffer() {}
 
@@ -226,14 +250,12 @@ class QueryLayoutBuffer : public QueryBuffer {
     _setUsedBytes(numBytes);
   }
 
-  QueryDataLayoutShPtr getQueryDataLayout() const { return _queryDataLayoutPtr; }
-
   void setQueryDataLayout(const std::set<std::string>& supportedExtensions,
                           const QueryDataLayoutShPtr& queryDataLayoutPtr,
                           size_t usedBytes = 0,
                           size_t offsetBytes = 0) {
     CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
-    _queryDataLayoutPtr = queryDataLayoutPtr;
+    BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
     setBufferLayout(queryDataLayoutPtr->convertToBufferLayout(supportedExtensions), usedBytes, offsetBytes);
   }
 
@@ -241,9 +263,6 @@ class QueryLayoutBuffer : public QueryBuffer {
 
  protected:
   std::shared_ptr<GLBufferType> _getGLResource() const { return std::dynamic_pointer_cast<GLBufferType>(_bufRsrc); }
-
- private:
-  QueryDataLayoutShPtr _queryDataLayoutPtr;
 };
 
 class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer> {

@@ -1095,6 +1095,12 @@ bool RootCache::supportsInt64() const {
   return *_supportsInt64Ptr;
 }
 
+GpuId RootCache::getStartGpuId() const {
+  RootPerGpuDataMap_in_order& inOrder = perGpuData->get<inorder>();
+  CHECK(inOrder.size());
+  return inOrder[0]->gpuId;
+}
+
 DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() {
   RUNTIME_EX_ASSERT(perGpuData && perGpuData->size(),
                     "Cannot get a distributed render compositor. There are no render contexts initialized.");

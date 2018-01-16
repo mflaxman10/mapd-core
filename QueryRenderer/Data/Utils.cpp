@@ -2,6 +2,7 @@
 #include "QueryDataTable.h"
 #include "QueryPolyDataTable.h"
 #include "QueryLineDataTable.h"
+#include "QuerySourceDataTable.h"
 #include "../QueryRendererContext.h"
 #include "../Utils/RapidJSONUtils.h"
 
@@ -16,6 +17,18 @@ std::string getDataTableNameFromJSONObj(const rapidjson::Value& obj) {
   RUNTIME_EX_ASSERT((itr = obj.FindMember("name")) != obj.MemberEnd() && itr->value.IsString(),
                     RapidJSONUtils::getJsonParseErrorStr(
                         obj, "A data object must contain a \"name\" property and it must be a string"));
+
+  return itr->value.GetString();
+}
+
+std::string getSourcedDataTableNameFromJSONObj(const rapidjson::Value& obj) {
+  RUNTIME_EX_ASSERT(obj.IsObject(),
+                    RapidJSONUtils::getJsonParseErrorStr(obj, "A data object in the JSON must be an object."));
+
+  rapidjson::Value::ConstMemberIterator itr;
+  RUNTIME_EX_ASSERT((itr = obj.FindMember("source")) != obj.MemberEnd() && itr->value.IsString(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "A sourced data table must contain a \"source\" property and it must be a string"));
 
   return itr->value.GetString();
 }
@@ -67,6 +80,8 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
     tableType = QueryDataTableType::EMBEDDED;
   } else if ((itr = obj.FindMember("url")) != obj.MemberEnd()) {
     tableType = QueryDataTableType::URL;
+  } else if ((itr = obj.FindMember("source")) != obj.MemberEnd()) {
+    tableType = QueryDataTableType::SOURCED;
   }
 
   RUNTIME_EX_ASSERT(tableType != QueryDataTableType::UNSUPPORTED,
@@ -130,7 +145,16 @@ QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
                                                                     to_string(tableTypes.first) +
                                                                     " is not a supported table."));
       }
-
+    case QueryDataTableType::SOURCED:
+      switch (tableTypes.first) {
+        case QueryDataTableBaseType::BASIC_VBO:
+          return QuerySourceDataTableShPtr(new QuerySourceDataTable(ctx, tableName, obj, objPath));
+        default:
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj,
+                                                                "Cannot create data table \"" + tableName + "\". " +
+                                                                    to_string(tableTypes.first) +
+                                                                    " is not a supported table."));
+      }
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj,
                                                             "Cannot create data table \"" + tableName +

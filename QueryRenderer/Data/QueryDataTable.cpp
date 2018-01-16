@@ -133,6 +133,28 @@ bool SqlQueryDataTableJSON::hasAttribute(const std::string& attrName) {
   return (itr->second.vbo ? itr->second.vbo->hasAttribute(attrName, getVboQueryDataLayout()) : false);
 }
 
+std::set<std::string> SqlQueryDataTableJSON::getAllAttrNames() const {
+  // all vbos should have the same set of columns
+  std::set<std::string> rtn;
+  auto itr = _perGpuData.begin();
+
+  if (itr != _perGpuData.end() && itr->second.vbo) {
+    auto qlayout = getVboQueryDataLayout();
+    auto gllayout = (qlayout ? qlayout->getBufferLayout() : nullptr);
+    if (!gllayout) {
+      auto glvbo = itr->second.vbo->getGLVertexBufferPtr();
+      CHECK_EQ(glvbo->getNumBufferLayouts(), 1);
+      gllayout = glvbo->getBufferLayoutAtIndex(0);
+    }
+    CHECK(gllayout);
+    for (int i = 0; i < gllayout->numAttributes(); ++i) {
+      rtn.insert((*gllayout)[i].name);
+    }
+  }
+
+  return rtn;
+}
+
 QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
@@ -162,15 +184,30 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers
 }
 
 QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrName) {
+  return getQueryDataTypeFromGLBufferAttrType(getAttributeGLType(attrName));
+}
+
+GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& attrName) {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
 
   RUNTIME_EX_ASSERT(itr->second.vbo,
-                    "Cannot get attribute type for " + attrName + " in table " + getPrimaryTableName() +
-                        ". The table's vbo has not been initialized yet.");
+                    _printInfo(true) + ": Cannot get attribute type for attribute \"" + attrName +
+                        "\" in vega table \"" + getName() + "\". The table's vbo has not been initialized yet.");
 
-  return getQueryDataTypeFromGLBufferAttrType(itr->second.vbo->getAttributeType(attrName));
+  return itr->second.vbo->getAttributeType(attrName);
+}
+
+GLBufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
+  auto layout = getVboQueryDataLayout();
+  RUNTIME_EX_ASSERT(layout,
+                    _printInfo(true) + ": Cannot get the layout for attribute \"" + attrName +
+                        "\". The vega data table has no data.");
+  RUNTIME_EX_ASSERT(
+      layout->hasAttribute(attrName),
+      _printInfo(true) + ": Cannot find a layout for the attribute \"" + attrName + "\" in the vega data table.");
+  return layout->getBufferLayout();
 }
 
 int SqlQueryDataTableJSON::numRows(const GpuId& gpuId) {
@@ -577,6 +614,14 @@ bool DataTable::hasData() const {
   return false;
 }
 
+std::set<std::string> DataTable::getAllAttrNames() const {
+  std::set<std::string> rtn;
+  for (auto& item : _columns) {
+    rtn.insert(item->columnName);
+  }
+  return rtn;
+}
+
 QueryDataType DataTable::getAttributeType(const std::string& attrName) {
   ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
 
@@ -585,6 +630,29 @@ QueryDataType DataTable::getAttributeType(const std::string& attrName) {
                     std::string(*this) + " getColumnType(): column \"" + attrName + "\" does not exist.");
 
   return (*itr)->getColumnType();
+}
+
+GLBufferAttrType DataTable::getAttributeGLType(const std::string& attrName) {
+  // all vbos should have the same set of columns, so only need to check the first one.
+  auto itr = _perGpuData.begin();
+  CHECK(itr != _perGpuData.end());
+  _initBuffers(itr->second);
+  return itr->second.vbo->getAttributeType(attrName);
+}
+
+GLBufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attrName) {
+  auto itr = _perGpuData.begin();
+  CHECK(itr != _perGpuData.end());
+  _initBuffers(itr->second);
+  auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
+  auto layout = glbuffer->getBufferLayoutAtIndex(0);
+  RUNTIME_EX_ASSERT(layout,
+                    std::string(*this) + ": Cannot get the layout for attribute \"" + attrName +
+                        "\". The vega data table has no data.");
+  RUNTIME_EX_ASSERT(
+      layout->hasAttribute(attrName),
+      std::string(*this) + ": Cannot find a layout for the attribute \"" + attrName + "\" in the vega data table.");
+  return layout;
 }
 
 DataColumnShPtr DataTable::getColumn(const std::string& columnName) {

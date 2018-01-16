@@ -42,6 +42,74 @@ std::string to_string(const GLResourceType value) {
   return "";
 }
 
+std::string to_string(const GLBufferLayoutType value) {
+  switch (value) {
+    case GLBufferLayoutType::INTERLEAVED:
+      return "INTERLEAVED";
+    case GLBufferLayoutType::SEQUENTIAL:
+      return "SEQUENTIAL";
+    case GLBufferLayoutType::CUSTOM:
+      return "CUSTOM";
+  }
+  return "";
+}
+
+std::string to_string(const GLBufferAttrType value) {
+  switch (value) {
+    case GLBufferAttrType::UINT:
+      return "UINT";
+    case GLBufferAttrType::VEC2UI:
+      return "VEC2UI";
+    case GLBufferAttrType::VEC3UI:
+      return "VEC3UI";
+    case GLBufferAttrType::VEC4UI:
+      return "VEC4UI";
+    case GLBufferAttrType::INT:
+      return "INT";
+    case GLBufferAttrType::VEC2I:
+      return "VEC2I";
+    case GLBufferAttrType::VEC3I:
+      return "VEC3I";
+    case GLBufferAttrType::VEC4I:
+      return "VEC4I";
+    case GLBufferAttrType::FLOAT:
+      return "FLOAT";
+    case GLBufferAttrType::VEC2F:
+      return "VEC2F";
+    case GLBufferAttrType::VEC3F:
+      return "VEC3F";
+    case GLBufferAttrType::VEC4F:
+      return "VEC4F";
+    case GLBufferAttrType::DOUBLE:
+      return "DOUBLE";
+    case GLBufferAttrType::VEC2D:
+      return "VEC2D";
+    case GLBufferAttrType::VEC3D:
+      return "VEC3D";
+    case GLBufferAttrType::VEC4D:
+      return "VEC4D";
+    case GLBufferAttrType::UINT64:
+      return "UINT64";
+    case GLBufferAttrType::VEC2UI64:
+      return "VEC2UI64";
+    case GLBufferAttrType::VEC3UI64:
+      return "VEC3UI64";
+    case GLBufferAttrType::VEC4UI64:
+      return "VEC4UI64";
+    case GLBufferAttrType::INT64:
+      return "INT64";
+    case GLBufferAttrType::VEC2I64:
+      return "VEC2I64";
+    case GLBufferAttrType::VEC3I64:
+      return "VEC3I64";
+    case GLBufferAttrType::VEC4I64:
+      return "VEC4I64";
+    case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
+      return "MAX_GL_BUFFER_ATTR_TYPE";
+  }
+  return "";
+}
+
 std::string to_string(const BufferAccessType value) {
   switch (value) {
     case BufferAccessType::READ:
@@ -165,6 +233,16 @@ std::string to_string(const StorageQualifier value) {
 }  // namespace Rendering
 
 std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLResourceType value) {
+  os << Rendering::GL::Resources::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferLayoutType value) {
+  os << Rendering::GL::Resources::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferAttrType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }

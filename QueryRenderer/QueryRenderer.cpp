@@ -6,7 +6,7 @@
 #include "Marks/Utils.h"
 #include "Scales/Scale.h"
 #include "Scales/Utils.h"
-#include "Utils/Utils.h"
+#include "Utils/ProfUtils.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryRenderUnpremultiplyPass.h"
@@ -75,12 +75,13 @@ static bool idCounterCompare(const std::pair<unsigned int, float>& a, const std:
   return (a.second < b.second);
 }
 
-QueryRenderer::QueryRenderer(const std::string& userId,
+QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                             const std::string& userId,
                              const int widgetId,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
-    : _ctx(new QueryRendererContext(userId, widgetId, qrmGpuCache, doHitTest, doDepthTest)),
+    : _ctx(new QueryRendererContext(cudaMgr, userId, widgetId, qrmGpuCache, doHitTest, doDepthTest)),
       _pboGpu(EMPTY_GPUID),
       _idPixelsDirty(false) {}
 
@@ -152,8 +153,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
-                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) + ", error: " +
+                                           rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
@@ -172,7 +173,7 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), *obj, "Root object is not a JSON object."));
 
     rapidjson::Value::ConstMemberIterator mitr;
-    rapidjson::Value::ConstValueIterator vitr;
+    rapidjson::Value::ConstValueIterator vitr, vvitr;
 
     RUNTIME_EX_ASSERT(
         (mitr = obj->FindMember("width")) != obj->MemberEnd(),
@@ -204,28 +205,23 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array."));
 
-        QueryDataTableShPtr dataTablePtr;
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
+        std::unordered_set<std::string> sourcedNames;
         unvisitedNames.reserve(_ctx->_dataTableMap.size());
         for (auto kv : _ctx->_dataTableMap) {
           unvisitedNames.insert(kv->getNameRef());
         }
 
-        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
-          rapidjson::Pointer dataObjPath = dataPath.Append(vitr - mitr->value.Begin());
-
-          std::string tableName = getDataTableNameFromJSONObj(*vitr);
-
-          RUNTIME_EX_ASSERT(
-              visitedNames.find(tableName) == visitedNames.end(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(), *vitr, "a data table with the name \"" + tableName + "\" already exists."));
-
-          dataTablePtr = _ctx->getDataTable(tableName);
-
+        auto buildDataTable = [this, &dataEvents, &unvisitedNames, &visitedNames](
+            const rapidjson::Value& obj,
+            rapidjson::Pointer& dataObjPath,
+            const std::string& tableName,
+            const QueryDataTableBaseType baseDataType,
+            const QueryDataTableType dataType) {
+          auto dataTablePtr = _ctx->getDataTable(tableName);
           if (!dataTablePtr) {
-            dataTablePtr = createDataTable(*vitr, dataObjPath, _ctx, tableName);
+            dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
             auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
             CHECK(dtPtr);
             _ctx->_dataTableMap.push_back(dtPtr);
@@ -233,14 +229,13 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             // TODO(croot): data table is changing. Need to validate any previously existing references.
             // One way to do this is store a map of all objects changing in-place in order to
             // validate.
-            auto tableTypes = getDataTableTypesFromJSONObj(*vitr);
-            if (dataTablePtr->getBaseType() != tableTypes.first || dataTablePtr->getType() != tableTypes.second) {
+            if (dataTablePtr->getBaseType() != baseDataType || dataTablePtr->getType() != dataType) {
               // completely new data table type, so destroy previous one and
               // build a new one from scratch.
               auto& nameLookup = _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
               auto itr = nameLookup.find(tableName);
               CHECK(itr != nameLookup.end());
-              dataTablePtr = createDataTable(*vitr, dataObjPath, _ctx, tableName);
+              dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
               auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dtPtr);
               nameLookup.replace(itr, dtPtr);
@@ -249,7 +244,7 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             } else {
               auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dataTableJSONPtr);
-              if (dataTableJSONPtr->updateFromJSONObj(*vitr, dataObjPath)) {
+              if (dataTableJSONPtr->updateFromJSONObj(obj, dataObjPath)) {
                 dataEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(dataTableJSONPtr);
               }
             }
@@ -257,12 +252,58 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
 
           unvisitedNames.erase(tableName);
           visitedNames.insert(std::move(tableName));
+        };
+
+        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
+          rapidjson::Pointer dataObjPath = dataPath.Append(vitr - mitr->value.Begin());
+
+          std::string tableName = getDataTableNameFromJSONObj(*vitr);
+
+          if (sourcedNames.find(tableName) != sourcedNames.end()) {
+            continue;
+          }
+
+          RUNTIME_EX_ASSERT(
+              visitedNames.find(tableName) == visitedNames.end(),
+              RapidJSONUtils::getJsonParseErrorStr(
+                  _ctx->getUserWidgetIds(), *vitr, "a data table with the name \"" + tableName + "\" already exists."));
+
+          auto tableTypes = getDataTableTypesFromJSONObj(*vitr);
+
+          if (tableTypes.second == QueryDataTableType::SOURCED) {
+            auto sourcedTableName = getSourcedDataTableNameFromJSONObj(*vitr);
+            if (visitedNames.find(sourcedTableName) == visitedNames.end()) {
+              rapidjson::Pointer sourceDataObjPath;
+              rapidjson::Value sourceDataObj;
+              for (vvitr = vitr + 1; vvitr != mitr->value.End(); ++vvitr) {
+                auto newTableName = getDataTableNameFromJSONObj(*vvitr);
+                if (newTableName == sourcedTableName) {
+                  sourceDataObjPath = dataPath.Append(vvitr - mitr->value.Begin());
+                  break;
+                }
+              }
+
+              RUNTIME_EX_ASSERT(vvitr != mitr->value.End(),
+                                RapidJSONUtils::getJsonParseErrorStr(
+                                    _ctx->getUserWidgetIds(),
+                                    *vitr,
+                                    "Source data reference \"" + sourcedTableName + "\" does not exist in the vega."));
+
+              auto sourceTableTypes = getDataTableTypesFromJSONObj(*vvitr);
+              buildDataTable(
+                  *vvitr, sourceDataObjPath, sourcedTableName, sourceTableTypes.first, sourceTableTypes.second);
+              sourcedNames.insert(sourcedTableName);
+            }
+          }
+
+          buildDataTable(*vitr, dataObjPath, tableName, tableTypes.first, tableTypes.second);
         }
 
         // now remove any unused tables that may be lingering around
         auto& nameLookup = _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
         for (const auto& itr : unvisitedNames) {
           auto dataPtr = _ctx->getDataTable(itr);
+          dataPtr->_markForDeletion();
           auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
           CHECK(dataTableJSONPtr);
           dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(dataTableJSONPtr);
@@ -1041,8 +1082,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
-                  CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
+                                                                << " > " << txHeight;
                   auto txArea = txWidth * txHeight;
                   std::vector<uint32_t> accumTextureData(txArea * textures.size());
                   uint32_t* rawDataPtr = &accumTextureData[0];
@@ -1136,8 +1177,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   auto txWidth = textureArray->getWidth();
                   auto txHeight = textureArray->getHeight();
                   auto txDepth = textureArray->getDepth();
-                  CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                  CHECK(width <= txWidth && height <= txHeight) << width << " > " << txWidth << " or " << height
+                                                                << " > " << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
                   textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
 

@@ -34,6 +34,42 @@ enum class GLBufferType {
   SHADER_STORAGE_BUFFER
 };
 
+enum class GLBufferLayoutType { INTERLEAVED = 0, SEQUENTIAL, CUSTOM };
+
+enum class GLBufferAttrType {
+  UINT = 0,
+  VEC2UI,
+  VEC3UI,
+  VEC4UI,
+
+  INT,
+  VEC2I,
+  VEC3I,
+  VEC4I,
+
+  FLOAT,
+  VEC2F,
+  VEC3F,
+  VEC4F,
+
+  DOUBLE,
+  VEC2D,
+  VEC3D,
+  VEC4D,
+
+  UINT64,
+  VEC2UI64,
+  VEC3UI64,
+  VEC4UI64,
+
+  INT64,
+  VEC2I64,
+  VEC3I64,
+  VEC4I64,
+
+  MAX_GL_BUFFER_ATTR_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
+};
+
 // see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
 // for a description of the different layout types
 enum class ShaderBlockLayoutType { PACKED = 0, SHARED, STD140, STD430 };
@@ -59,6 +95,8 @@ enum class BufferAccessFreq { STREAM = 0, STATIC, DYNAMIC };
 gl::GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq);
 
 std::string to_string(const GLResourceType value);
+std::string to_string(const GLBufferLayoutType value);
+std::string to_string(const GLBufferAttrType value);
 std::string to_string(const BufferAccessType value);
 std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
@@ -69,6 +107,8 @@ std::string to_string(const StorageQualifier value);
 }  // namespace Rendering
 
 std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLResourceType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferLayoutType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferAttrType value);
 std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessType value);
 std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::ShaderBlockLayoutType value);

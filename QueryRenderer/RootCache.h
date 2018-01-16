@@ -4,7 +4,6 @@
 #include "PerGpuData.h"
 #include "Data/QueryPolyDataTable.h"
 #include "Data/QueryLineDataTable.h"
-#include "Utils/Utils.h"
 #include "Rendering/QueryBufferPool.h"
 #include "QueryEngine/ResultSet.h"
 
@@ -370,6 +369,7 @@ struct RootCache {
   }
 
   bool supportsInt64() const;
+  GpuId getStartGpuId() const;
   DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr();
   GpuId getCompositorGpuId() const;
 

@@ -26,8 +26,25 @@ enum class QueryDataType {
   POLYGON_DOUBLE,
   LINE_DOUBLE
 };
-enum class QueryDataTableType { SQLQUERY = 0, EMBEDDED, URL, UNSUPPORTED };
-enum class QueryDataTableBaseType { BASIC_VBO = 0, POLY, LINE, UNSUPPORTED };
+
+enum class QueryDataTableType {
+  SQLQUERY = 0,
+  EMBEDDED,
+  URL,
+  SOURCED,
+  TRANSFORMED,
+  UNSUPPORTED  // leave UNSUPPORTED as last enum
+};
+
+enum class QueryDataTableBaseType {
+  BASIC_VBO = 0,
+  POLY,
+  LINE,
+  UNSUPPORTED  // leave as last enum
+};
+
+bool isBaseDataTableType(const QueryDataTableType);
+std::string getBaseDataTableTypesAsStr();
 
 class BaseQueryDataTable;
 typedef std::unique_ptr<BaseQueryDataTable> QueryDataTableUqPtr;
@@ -60,6 +77,9 @@ typedef std::shared_ptr<SqlQueryLineDataTableJSON> SqlQueryLineDataTableShPtr;
 
 class SqlQueryPolyDataTableCache;
 typedef std::shared_ptr<SqlQueryPolyDataTableCache> SqlQueryPolyDataTableCacheShPtr;
+
+class QuerySourceDataTable;
+typedef std::shared_ptr<QuerySourceDataTable> QuerySourceDataTableShPtr;
 
 std::string to_string(QueryDataType dataType);
 std::string to_string(QueryDataTableType dataTableType);

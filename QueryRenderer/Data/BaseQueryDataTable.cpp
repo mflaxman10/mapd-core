@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
-         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath);
+  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
+         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)

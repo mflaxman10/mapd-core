@@ -1,4 +1,5 @@
 #include "Types.h"
+#include "../Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -49,10 +50,12 @@ std::string to_string(QueryDataTableType dataTableType) {
       return "EMBEDDED";
     case QueryDataTableType::URL:
       return "URL";
+    case QueryDataTableType::SOURCED:
+      return "SOURCED";
+    case QueryDataTableType::TRANSFORMED:
+      return "TRANSFORMED";
     case QueryDataTableType::UNSUPPORTED:
       return "UNSUPPORTED";
-    default:
-      return "<QueryDataTableType " + std::to_string(static_cast<int>(dataTableType)) + ">";
   }
   return "";
 }
@@ -63,10 +66,33 @@ std::string to_string(QueryDataTableBaseType dataTableBaseType) {
       return "BASIC_VBO";
     case QueryDataTableBaseType::POLY:
       return "POLY";
-    default:
-      return "<QueryDataTableBaseType " + std::to_string(static_cast<int>(dataTableBaseType)) + ">";
+    case QueryDataTableBaseType::LINE:
+      return "LINE";
+    case QueryDataTableBaseType::UNSUPPORTED:
+      return "UNSUPPORTED";
   }
   return "";
+}
+
+bool isBaseDataTableType(const QueryDataTableType val) {
+  switch (val) {
+    case QueryDataTableType::SQLQUERY:
+    case QueryDataTableType::EMBEDDED:
+    case QueryDataTableType::URL:
+      return true;
+    case QueryDataTableType::SOURCED:
+    case QueryDataTableType::TRANSFORMED:
+    case QueryDataTableType::UNSUPPORTED:
+      return false;
+  }
+  return false;
+}
+
+std::string getBaseDataTableTypesAsStr() {
+  return enum_to_string<QueryDataTableType>(static_cast<QueryDataTableType>(0),
+                                            QueryDataTableType::UNSUPPORTED,
+                                            static_cast<std::string (*)(QueryDataTableType)>(&to_string),
+                                            [](const QueryDataTableType val) { return isBaseDataTableType(val); });
 }
 
 QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {

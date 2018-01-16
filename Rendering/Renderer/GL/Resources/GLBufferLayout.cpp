@@ -41,13 +41,13 @@ static void initializeAttrTypes(
 std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>
     GLBaseBufferLayout::attrTypeInfo;
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(unsigned int a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const unsigned int a, const int numComponents) {
   RUNTIME_EX_ASSERT(numComponents == 1, "Only 1 component of unsigned ints are currently supported.");
 
   return GLBufferAttrType::UINT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(int a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int a, const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::INT;
@@ -64,7 +64,7 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(int a, int numComponents)
   return GLBufferAttrType::INT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(float a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const float a, const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::FLOAT;
@@ -81,7 +81,7 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(float a, int numComponent
   return GLBufferAttrType::FLOAT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(double a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const double a, const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::DOUBLE;
@@ -98,7 +98,7 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(double a, int numComponen
   return GLBufferAttrType::DOUBLE;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(uint64_t a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const uint64_t a, const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::UINT64;
@@ -115,7 +115,7 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(uint64_t a, int numCompon
   return GLBufferAttrType::UINT64;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(int64_t a, int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int64_t a, const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::INT64;
@@ -131,6 +131,9 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(int64_t a, int numCompone
 
   return GLBufferAttrType::INT64;
 }
+
+GLBaseBufferLayout::GLBaseBufferLayout(const GLBaseBufferLayout& layout)
+    : _layoutType(layout._layoutType), _attrMap(layout._attrMap), _itemByteSize(layout._itemByteSize) {}
 
 GLBaseBufferLayout::GLBaseBufferLayout(const std::set<std::string>& supportedExtensions, GLBufferLayoutType layoutType)
     : _layoutType(layoutType), _itemByteSize(0) {
@@ -151,7 +154,7 @@ TypeGLShPtr GLBaseBufferLayout::getAttributeTypeGL(const std::string& attrName) 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
                     "GLBaseBufferLayout::getAttributeTypeGL(): attribute " + attrName + " does not exist in layout.");
 
-  return (*itr)->typeInfo->clone();
+  return itr->typeInfo->clone();
 }
 
 GLBufferAttrType GLBaseBufferLayout::getAttributeType(const std::string& attrName) const {
@@ -161,9 +164,9 @@ GLBufferAttrType GLBaseBufferLayout::getAttributeType(const std::string& attrNam
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
-                    "GLBaseBufferLayout::getAttributeType(): attribute " + attrName + " does not exist in layout.");
+                    "GLBaseBufferLayout::getAttributeType(): attribute \"" + attrName + "\" does not exist in layout.");
 
-  return (*itr)->type;
+  return itr->type;
 }
 
 const GLBufferAttrInfo& GLBaseBufferLayout::getAttributeInfo(const std::string& attrName) const {
@@ -175,7 +178,7 @@ const GLBufferAttrInfo& GLBaseBufferLayout::getAttributeInfo(const std::string& 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
                     "GLBaseBufferLayout::getAttributeInfo(): attribute " + attrName + " does not exist in layout.");
 
-  return **itr;
+  return *itr;
 }
 
 int GLBaseBufferLayout::getAttributeByteOffset(const std::string& attrName) const {
@@ -192,26 +195,25 @@ bool GLBaseBufferLayout::operator==(const GLBaseBufferLayout& layoutPtr) const {
   }
 
   for (size_t i = 0; i < _attrMap.size(); ++i) {
-    if (*_attrMap[i] != *layoutPtr._attrMap[i]) {
+    if (_attrMap[i] != layoutPtr._attrMap[i]) {
       return false;
     }
   }
   return true;
 }
 
-const GLBufferAttrInfo& GLBaseBufferLayout::operator[](size_t i) const {
+const GLBufferAttrInfo& GLBaseBufferLayout::operator[](const size_t i) const {
   RUNTIME_EX_ASSERT(i < _attrMap.size(),
                     "GLBaseBufferLayout::operator[]: cannot retrieve attribute info at index: " + std::to_string(i) +
                         ". The layout only has " + std::to_string(_attrMap.size()) + " attributes.");
 
-  return *_attrMap[i];
+  return _attrMap[i];
 }
 
 void GLCustomBufferLayout::addAttribute(const std::string& attrName, GLBufferAttrType type, int stride, int offset) {
   RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
                     "GLCustomBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
-  _attrMap.push_back(BufferAttrInfoPtr(
-      new GLBufferAttrInfo(attrName, type, attrTypeInfo[static_cast<int>(type)].get(), stride, offset)));
+  _attrMap.emplace_back(attrName, type, attrTypeInfo[static_cast<int>(type)].get(), stride, offset);
 
   int enumVal = static_cast<int>(type);
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
@@ -226,8 +228,7 @@ void GLInterleavedBufferLayout::addAttribute(const std::string& attrName, const 
   // that for when the layout is bound to the renderer/shader/VAO
 
   int enumVal = static_cast<int>(type);
-  _attrMap.push_back(
-      BufferAttrInfoPtr(new GLBufferAttrInfo(attrName, type, attrTypeInfo[enumVal].get(), -1, _itemByteSize)));
+  _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, _itemByteSize);
 
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
@@ -240,15 +241,13 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
                                              const size_t numInstancesForAttr) const {
   GLuint attrLoc;
   BaseTypeGL* attrPtr;
-  GLBufferAttrInfo* bufAttrPtr;
 
   if (!attr.length()) {
     BufferAttrMap::iterator itr;
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
-      bufAttrPtr = itr->get();
-      attrLoc = activeShader->getVertexAttributeLocation(bufAttrPtr->name);
-      attrPtr = bufAttrPtr->typeInfo;
-      attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + bufAttrPtr->offset);
+      attrLoc = activeShader->getVertexAttributeLocation(itr->name);
+      attrPtr = itr->typeInfo;
+      attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + itr->offset);
       if (numInstancesForAttr) {
         MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
       }
@@ -259,10 +258,9 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
 
     RUNTIME_EX_ASSERT((itr = nameLookup.find(attr)) != nameLookup.end(),
                       "GLInterleavedBufferLayout::bindToShader(): attribute " + attr + " does not exist in layout.");
-    bufAttrPtr = itr->get();
-    attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : bufAttrPtr->name);
-    attrPtr = bufAttrPtr->typeInfo;
-    attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + bufAttrPtr->offset);
+    attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : itr->name);
+    attrPtr = itr->typeInfo;
+    attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + itr->offset);
 
     if (numInstancesForAttr) {
       MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(attrLoc, numInstancesForAttr));
@@ -276,8 +274,7 @@ void GLSequentialBufferLayout::addAttribute(const std::string& attrName, GLBuffe
       "GLSequentialBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
 
   int enumVal = static_cast<int>(type);
-  _attrMap.push_back(BufferAttrInfoPtr(
-      new GLBufferAttrInfo(attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1)));
+  _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1);
 
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
@@ -293,16 +290,13 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
   int offset = offsetBytes;
   auto numVerts = usedBytes / _itemByteSize;
 
-  GLBufferAttrInfo* bufAttrPtr;
-
   BufferAttrMap::iterator itr;
 
   if (!attr.length()) {
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
-      bufAttrPtr = itr->get();
-      attrLoc = activeShader->getVertexAttributeLocation(bufAttrPtr->name);
-      attrPtr = bufAttrPtr->typeInfo;
-      attrPtr->bind(attrLoc, bufAttrPtr->stride, offset);
+      attrLoc = activeShader->getVertexAttributeLocation(itr->name);
+      attrPtr = itr->typeInfo;
+      attrPtr->bind(attrLoc, itr->stride, offset);
       MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
 
       if (numInstancesForAttr) {
@@ -316,12 +310,11 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
                       "GLSequentialBufferLayout::bindToRenderer(): attribute " + attr + " doesn't exist in layout.");
 
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
-      bufAttrPtr = itr->get();
-      attrPtr = bufAttrPtr->typeInfo;
+      attrPtr = itr->typeInfo;
 
-      if (bufAttrPtr->name == attr) {
-        attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : bufAttrPtr->name);
-        attrPtr->bind(attrLoc, bufAttrPtr->stride, offset);
+      if (itr->name == attr) {
+        attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : itr->name);
+        attrPtr->bind(attrLoc, itr->stride, offset);
         MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
 
         if (numInstancesForAttr) {

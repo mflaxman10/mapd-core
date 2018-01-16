@@ -1,7 +1,6 @@
 #include "ScaleDomainRangeData.h"
 #include "Scale.h"
 #include <Rendering/Colors/ColorUnion.h>
-#include <Shared/sqltypes.h>
 
 namespace QueryRenderer {
 
@@ -23,6 +22,14 @@ double ScaleDomainRangeData<ColorRGBA>::getDifference(const double divisor) cons
 template <>
 ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorRGBA(ColorUnion(obj.GetString()));
+}
+
+template <>
+void ScaleDomainRangeData<ColorRGBA>::_updateFromDataObj(const ScaleType type,
+                                                         const rapidjson::Value& dataObj,
+                                                         const QueryDataTableShPtr& tablePtr) {
+  THROW_RUNTIME_EX(
+      RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
 
 template <>
@@ -54,6 +61,14 @@ ColorHSL ScaleDomainRangeData<ColorHSL>::getDataValueFromJSONObj(const rapidjson
 }
 
 template <>
+void ScaleDomainRangeData<ColorHSL>::_updateFromDataObj(const ScaleType type,
+                                                        const rapidjson::Value& dataObj,
+                                                        const QueryDataTableShPtr& tablePtr) {
+  THROW_RUNTIME_EX(
+      RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
+}
+
+template <>
 void ScaleDomainRangeData<ColorHSL>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " HSL color domain/range is invalid."));
@@ -81,6 +96,14 @@ ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(const rapidjson
 }
 
 template <>
+void ScaleDomainRangeData<ColorLAB>::_updateFromDataObj(const ScaleType type,
+                                                        const rapidjson::Value& dataObj,
+                                                        const QueryDataTableShPtr& tablePtr) {
+  THROW_RUNTIME_EX(
+      RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
+}
+
+template <>
 void ScaleDomainRangeData<ColorLAB>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " LAB color domain/range is invalid."));
@@ -105,6 +128,14 @@ double ScaleDomainRangeData<ColorHCL>::getDifference(const double divisor) const
 template <>
 ColorHCL ScaleDomainRangeData<ColorHCL>::getDataValueFromJSONObj(const rapidjson::Value& obj) {
   return ColorHCL(ColorUnion(obj.GetString()));
+}
+
+template <>
+void ScaleDomainRangeData<ColorHCL>::_updateFromDataObj(const ScaleType type,
+                                                        const rapidjson::Value& dataObj,
+                                                        const QueryDataTableShPtr& tablePtr) {
+  THROW_RUNTIME_EX(
+      RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
 
 template <>
@@ -136,6 +167,14 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rap
 }
 
 template <>
+void ScaleDomainRangeData<std::string>::_updateFromDataObj(const ScaleType type,
+                                                           const rapidjson::Value& dataObj,
+                                                           const QueryDataTableShPtr& tablePtr) {
+  THROW_RUNTIME_EX(
+      RapidJSONUtils::getJsonParseErrorStr("String domain/ranges currently do not support data references"));
+}
+
+template <>
 void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " + to_string(type) +
@@ -149,34 +188,18 @@ void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& s
 /*
  * int specializations
  */
-template <>
-int ScaleDomainRangeData<int>::getNullValue() {
-  return NULL_INT;
-}
 
 /*
  * float specializations
  */
-template <>
-float ScaleDomainRangeData<float>::getNullValue() {
-  return NULL_FLOAT;
-}
 
 /*
  * double specializations
  */
-template <>
-double ScaleDomainRangeData<double>::getNullValue() {
-  return NULL_DOUBLE;
-}
 
 /*
  * int64_t specializations
  */
-template <>
-int64_t ScaleDomainRangeData<int64_t>::getNullValue() {
-  return NULL_INT;
-}
 
 /*
  * uint64_t specializations

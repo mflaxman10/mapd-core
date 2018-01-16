@@ -216,6 +216,7 @@ rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
   val2 = uDomains_<name>[idx2];
 #endif
 
+
 #if domainTypeEnum_<name> == DOUBLE
   double t = (transformedVal - val1) / (val2 - val1);
 #elif domainTypeEnum_<name> == INT64_NV
@@ -231,7 +232,7 @@ rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
 #else
   float t = (float(transformedVal) - float(val1)) / (float(val2) - float(val1));
 #endif
-  if (isnan(t)) {
+  if (val2 == val1 || isnan(t)) {
     t = 0.5;
   }
 

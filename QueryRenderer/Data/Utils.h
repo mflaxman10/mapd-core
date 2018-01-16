@@ -9,6 +9,7 @@
 namespace QueryRenderer {
 
 std::string getDataTableNameFromJSONObj(const rapidjson::Value& obj);
+std::string getSourcedDataTableNameFromJSONObj(const rapidjson::Value& obj);
 std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONObj(const rapidjson::Value& obj);
 QueryDataTableShPtr createDataTable(const rapidjson::Value& obj,
                                     const rapidjson::Pointer& objPath,

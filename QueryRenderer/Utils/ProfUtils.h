@@ -1,18 +1,10 @@
-#ifndef QUERYRENDERER_UTILITIES_H_
-#define QUERYRENDERER_UTILITIES_H_
+#ifndef QUERYRENDERER_PROFUTILS_H_
+#define QUERYRENDERER_PROFUTILS_H_
 
 #include <chrono>
 #include <string>
 
 #include "Shared/measure.h"
-
-namespace QueryRenderer {
-
-std::chrono::milliseconds getCurrentTimeMS();
-
-std::string makeLowerCase(const std::string& str);
-std::string makeUpperCase(const std::string& str);
-}
 
 #if defined(ENABLE_RENDERER_PROFILING)
 #define START_RENDERER_TIMER(name) auto name = timer_start()
@@ -27,4 +19,4 @@ std::string makeUpperCase(const std::string& str);
 #define STOP_RENDERER_TIMER(name, renderer, loglevel, prefix)
 #endif
 
-#endif  // QUERYRENDERER_UTILITIES_H_
+#endif  // QUERYRENDERER_PROFUTILS_H_

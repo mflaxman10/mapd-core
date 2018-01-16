@@ -2,6 +2,7 @@
 #define RENDERING_GL_RESOURCES_GLBUFFERLAYOUT_H_
 
 #include "Types.h"
+#include "Enums.h"
 #include "../Types.h"
 #include "../../../RenderError.h"
 #include "../TypeGL.h"
@@ -15,42 +16,6 @@ namespace Rendering {
 namespace GL {
 namespace Resources {
 
-enum class GLBufferLayoutType { INTERLEAVED = 0, SEQUENTIAL, CUSTOM };
-
-enum class GLBufferAttrType {
-  UINT = 0,
-  VEC2UI,
-  VEC3UI,
-  VEC4UI,
-
-  INT,
-  VEC2I,
-  VEC3I,
-  VEC4I,
-
-  FLOAT,
-  VEC2F,
-  VEC3F,
-  VEC4F,
-
-  DOUBLE,
-  VEC2D,
-  VEC3D,
-  VEC4D,
-
-  UINT64,
-  VEC2UI64,
-  VEC3UI64,
-  VEC4UI64,
-
-  INT64,
-  VEC2I64,
-  VEC3I64,
-  VEC4I64,
-
-  MAX_GL_BUFFER_ATTR_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
-};
-
 struct GLBufferAttrInfo {
   std::string name;
   GLBufferAttrType type;
@@ -58,6 +23,8 @@ struct GLBufferAttrInfo {
   int stride;
   int offset;
 
+  GLBufferAttrInfo(const GLBufferAttrInfo& other)
+      : name(other.name), type(other.type), typeInfo(other.typeInfo), stride(other.stride), offset(other.offset) {}
   GLBufferAttrInfo(const std::string& name, GLBufferAttrType type, BaseTypeGL* typeInfo, int stride, int offset)
       : name(name), type(type), typeInfo(typeInfo), stride(stride), offset(offset) {}
 
@@ -70,7 +37,6 @@ struct GLBufferAttrInfo {
 
 class GLBaseBufferLayout {
  public:
-  GLBaseBufferLayout(const GLBaseBufferLayout& layout);
   virtual ~GLBaseBufferLayout() {}
 
   GLBufferLayoutType getLayoutType() const { return _layoutType; }
@@ -87,22 +53,21 @@ class GLBaseBufferLayout {
 
   // TODO(croot): add an iterator to iterate over the attributes?
   inline int numAttributes() const { return _attrMap.size(); }
-  const GLBufferAttrInfo& operator[](size_t i) const;
+  const GLBufferAttrInfo& operator[](const size_t i) const;
 
   virtual bool operator==(const GLBaseBufferLayout& layoutPtr) const;
-
   virtual bool operator!=(const GLBaseBufferLayout& layoutPtr) const { return !operator==(layoutPtr); }
 
  protected:
+  GLBaseBufferLayout(const GLBaseBufferLayout& layout);
   GLBaseBufferLayout(const std::set<std::string>& supportedExtensions, GLBufferLayoutType layoutType);
 
   // tags for boost::multi_index_container
   struct name {};
   struct rsrcid {};
 
-  typedef std::unique_ptr<GLBufferAttrInfo> BufferAttrInfoPtr;
   typedef boost::multi_index_container<
-      BufferAttrInfoPtr,
+      GLBufferAttrInfo,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
 
@@ -120,12 +85,12 @@ class GLBaseBufferLayout {
   size_t _itemByteSize;
 
   static std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)> attrTypeInfo;
-  static GLBufferAttrType getBufferAttrType(unsigned int a, int numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(int a, int numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(float a, int numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(double a, int numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(uint64_t a, int numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(int64_t a, int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const unsigned int a, const int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const int a, const int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const float a, const int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const double a, const int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const uint64_t a, const int numComponents = 1);
+  static GLBufferAttrType getBufferAttrType(const int64_t a, const int numComponents = 1);
 
  private:
   virtual void bindToShader(GLShader* activeShader,
@@ -141,6 +106,7 @@ class GLBaseBufferLayout {
 
 class GLCustomBufferLayout : public GLBaseBufferLayout {
  public:
+  GLCustomBufferLayout(const GLCustomBufferLayout& layout) : GLBaseBufferLayout(layout) {}
   GLCustomBufferLayout(const std::set<std::string>& supportedExtensions)
       : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::CUSTOM) {}
   ~GLCustomBufferLayout() {}
@@ -161,6 +127,7 @@ class GLCustomBufferLayout : public GLBaseBufferLayout {
 
 class GLInterleavedBufferLayout : public GLBaseBufferLayout {
  public:
+  GLInterleavedBufferLayout(const GLInterleavedBufferLayout& layout) : GLBaseBufferLayout(layout) {}
   GLInterleavedBufferLayout(const std::set<std::string>& supportedExtensions)
       : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED) {}
 
@@ -175,8 +142,7 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
 
-    _attrMap.push_back(
-        BufferAttrInfoPtr(new GLBufferAttrInfo(attrName, type, attrTypeInfo[enumVal].get(), -1, _itemByteSize)));
+    _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, _itemByteSize);
 
     _itemByteSize += attrTypeInfo[enumVal]->numBytes();
   }
@@ -192,6 +158,7 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
 
 class GLSequentialBufferLayout : public GLBaseBufferLayout {
  public:
+  GLSequentialBufferLayout(const GLSequentialBufferLayout& layout) : GLBaseBufferLayout(layout) {}
   GLSequentialBufferLayout(const std::set<std::string>& supportedExtensions)
       : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::SEQUENTIAL) {}
 
@@ -205,8 +172,7 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
 
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
-    _attrMap.push_back(BufferAttrInfoPtr(
-        new GLBufferAttrInfo(attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1)));
+    _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1);
 
     _itemByteSize += attrTypeInfo[enumVal]->numBytes();
   }

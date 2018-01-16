@@ -228,6 +228,15 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
 
       auto currDataPtr = _dataPtr;
       _dataPtr = _ctx->getDataTable(mitr->value.GetString());
+
+      RUNTIME_EX_ASSERT(_dataPtr->getType() != QueryDataTableType::SOURCED,
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            fromObj,
+                            "\"" + std::string(mitr->value.GetString()) + "\" is a " + to_string(_dataPtr->getType()) +
+                                " data table. Referencing tables of type " + to_string(_dataPtr->getType()) +
+                                " by marks is not currently supported."));
+
       rtn = (currDataPtr != _dataPtr);
 
       RUNTIME_EX_ASSERT(
@@ -291,8 +300,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
+                                                     << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
           auto keyName = key.getName();
@@ -340,8 +349,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
+                                                     << ") - property: " << prop->getName();
         ++vboCnt;
 
         if (_vboProps.insert(prop).second) {

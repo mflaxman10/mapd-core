@@ -2,7 +2,7 @@
 #define QUERYRENDERER_QUERYACCUMTXPOOL_H_
 
 #include "Types.h"
-#include "../Utils/Utils.h"
+#include "../Utils/TimeUtils.h"
 #include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 

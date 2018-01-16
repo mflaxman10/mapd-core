@@ -23,6 +23,10 @@ size_t GLLayoutManagerBuffer::numItems(const GLBufferLayoutShPtr& layoutPtr) con
   return layoutData.usedBytes / layoutData.layoutPtr->getNumBytesPerItem();
 }
 
+size_t GLLayoutManagerBuffer::getOffsetBytes(const GLBufferLayoutShPtr& layoutPtr) const {
+  return _getBufferLayoutDataToUse(layoutPtr, "Cannot get byte offset. ").offsetBytes;
+}
+
 bool GLLayoutManagerBuffer::hasAttribute(const std::string& attrName, const GLBufferLayoutShPtr& layoutPtr) const {
   if (!_layoutMap.size()) {
     return false;

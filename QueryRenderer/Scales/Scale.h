@@ -8,7 +8,6 @@
 #include "shaders/accumulatorScalePct_1stPass_vert.h"
 
 #include "../PerGpuData.h"
-#include "../Utils/Utils.h"
 
 #include <Rendering/Renderer/GL/TypeGL.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
@@ -321,8 +320,8 @@ class Scale : public BaseScale {
         bool allowsAccumulator = false,
         uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL))
       : BaseScale(obj, objPath, ctx, name, type, allowsAccumulator, accumTypeMask),
-        _domainPtr(ctx, "domain", domainDataType, false),
-        _rangePtr(ctx, "range", rangeDataType, true),
+        _domainPtr(ctx, true, "domain", domainDataType, false),
+        _rangePtr(ctx, false, "range", rangeDataType, true),
         _nullVal(),
         _useNullVal(false) {
     _initGLTypes();

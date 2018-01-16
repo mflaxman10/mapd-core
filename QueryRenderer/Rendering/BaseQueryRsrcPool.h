@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 #define QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 
-#include "../Utils/Utils.h"
+#include "../Utils/TimeUtils.h"
 #include <Rendering/Renderer/GL/Types.h>
 
 #include <boost/multi_index_container.hpp>

@@ -19,6 +19,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
  public:
   size_t getNumUsedBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   size_t numItems(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  size_t getOffsetBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
   bool hasAttribute(const std::string& attrName, const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   TypeGLShPtr getAttributeTypeGL(const std::string& attrName, const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
@@ -171,6 +172,9 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   }
 
  private:
+  using GLLayoutManagerBuffer::bufferData;
+  using GLLayoutManagerBuffer::bufferSubData;
+
   const std::shared_ptr<GLLayoutType> _getLayoutSharedPointer(const GLBufferLayoutShPtr& layout) const {
     auto rtn = std::dynamic_pointer_cast<GLLayoutType>(layout);
     return const_cast<const std::shared_ptr<GLLayoutType>&>(rtn);

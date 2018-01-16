@@ -15,12 +15,14 @@
 
 namespace QueryRenderer {
 
-QueryRendererContext::QueryRendererContext(const std::string& userId,
+QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                                           const std::string& userId,
                                            int widgetId,
                                            const std::shared_ptr<RootCache>& qrmGpuCache,
                                            bool doHitTest,
                                            bool doDepthTest)
-    : _qrmGpuCache(qrmGpuCache),
+    : _cudaMgr(cudaMgr),
+      _qrmGpuCache(qrmGpuCache),
       executor_(nullptr),
       _userWidget(userId, widgetId),
       _doHitTest(doHitTest),
@@ -31,26 +33,6 @@ QueryRendererContext::QueryRendererContext(const std::string& userId,
       _currPropCbId(0),
       _width(0),
       _height(0) {}
-
-QueryRendererContext::QueryRendererContext(const std::string& userId,
-                                           int widgetId,
-                                           const std::shared_ptr<RootCache>& qrmGpuCache,
-                                           int width,
-                                           int height,
-                                           bool doHitTest,
-                                           bool doDepthTest)
-    : _qrmGpuCache(qrmGpuCache),
-      executor_(nullptr),
-      _userWidget(userId, widgetId),
-      _doHitTest(doHitTest),
-      _doDepthTest(doDepthTest),
-      _supportsInt64(qrmGpuCache->supportsInt64()),
-      _jsonCache(nullptr),
-      _currCbId(0),
-      _currPropCbId(0),
-      _queryDataLayoutPtr(nullptr),
-      _width(width),
-      _height(height) {}
 
 QueryRendererContext::~QueryRendererContext() {
   _clear();

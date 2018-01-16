@@ -136,8 +136,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     }
 
     rtn += "uniform " + blockName + " {\n";
-    for (auto& attrInfoPtr : _attrMap) {
-      rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+    for (auto& attrInfo : _attrMap) {
+      rtn += "  " + attrInfo.typeInfo->glslType() + " " + attrInfo.name + ";\n";
     }
     rtn += "}";
 
@@ -154,8 +154,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     CHECK_GT(instanceName.length(), 0) << "SSBOs must have a valid instance name";
 
     rtn = "struct " + blockName + "Type {\n";
-    for (auto& attrInfoPtr : _attrMap) {
-      rtn += "  " + attrInfoPtr->typeInfo->glslType() + " " + attrInfoPtr->name + ";\n";
+    for (auto& attrInfo : _attrMap) {
+      rtn += "  " + attrInfo.typeInfo->glslType() + " " + attrInfo.name + ";\n";
     }
     rtn += "};\n";
 

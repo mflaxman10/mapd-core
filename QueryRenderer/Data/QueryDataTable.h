@@ -70,9 +70,12 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) final;
+  std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
   QueryDataType getAttributeType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
   bool hasLayoutChanged(const GpuId* gpuId = nullptr) const { return _layoutChanged; }
@@ -259,7 +262,10 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
     return (nameLookup.find(attrName) != nameLookup.end());
   }
 
+  std::set<std::string> getAllAttrNames() const final;
   QueryDataType getAttributeType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;

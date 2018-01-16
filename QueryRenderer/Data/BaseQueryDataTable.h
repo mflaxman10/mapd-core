@@ -22,9 +22,12 @@ class BaseQueryDataTable {
   virtual bool hasData() const = 0;
   virtual int numRows(const GpuId& gpuId) = 0;
   virtual bool hasAttribute(const std::string& attrName) = 0;
+  virtual std::set<std::string> getAllAttrNames() const = 0;
   virtual QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) = 0;
   virtual std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) = 0;
   virtual QueryDataType getAttributeType(const std::string& attrName) = 0;
+  virtual ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) = 0;
+  virtual ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) = 0;
 
   QueryDataTableType getType() const { return _type; }
   QueryDataTableBaseType getBaseType() const { return _baseType; }
@@ -39,8 +42,10 @@ class BaseQueryDataTable {
 
  private:
   virtual bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) = 0;
+  virtual void _markForDeletion() {}
 
   friend class QueryRendererContext;
+  friend class QueryRenderer;
 };
 
 class BaseQueryDataTableJSON : public JSONRefObject {

@@ -8,6 +8,7 @@
 #include "Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
 #include <Rendering/Math/Matrix2d.h>
+#include <CudaMgr/CudaMgr.h>
 
 namespace QueryRenderer {
 
@@ -15,22 +16,16 @@ typedef std::vector<GeomConfigShPtr> GeomConfigVector;
 
 class QueryRendererContext {
  public:
-  explicit QueryRendererContext(const std::string& userId,
+  explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                                const std::string& userId,
                                 int widgetId,
                                 const RootCacheShPtr& qrmGpuCache,
-                                bool doHitTest = false,
-                                bool doDepthTest = false);
-
-  explicit QueryRendererContext(const std::string& userId,
-                                int widgetId,
-                                const RootCacheShPtr& qrmGpuCache,
-                                int width,
-                                int height,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
   ~QueryRendererContext();
 
+  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
   void setWidthHeight(const size_t width, const size_t height);
@@ -50,7 +45,7 @@ class QueryRendererContext {
     return qrmGpuCache->numSamples;
   }
 
-  Executor* const getExecutor() { return executor_; }
+  Executor* getExecutor() { return executor_; }
   QueryExecCB getQueryExecutionFunc() { return execFunc_; }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
   int16_t getNodeIdx() const { return nodeIdx_; }
@@ -133,6 +128,7 @@ class QueryRendererContext {
   typedef std::unordered_map<std::string, EventCallbacksArray> EventCallbacksByNameMap;
   typedef std::unordered_map<int, EventCallbacksByNameMap> EventCallbacksMap;
 
+  CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::weak_ptr<RootCache> _qrmGpuCache;
   DataTableMap _dataTableMap;
   ScaleConfigMap _scaleConfigMap;

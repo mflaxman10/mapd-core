@@ -1,6 +1,6 @@
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
-#include <QueryRenderer/Utils/Utils.h>
+#include <QueryRenderer/Utils/StringUtils.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
 
 #ifdef HAVE_CUDA

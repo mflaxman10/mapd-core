@@ -76,7 +76,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
         break;
     }
 
-    _attrMap.push_back(BufferAttrInfoPtr(new GLBufferAttrInfo(attrName, type, typeGL, -1, _itemByteSize)));
+    _attrMap.emplace_back(attrName, type, typeGL, -1, _itemByteSize);
     _itemByteSize += offset;
   }
 
@@ -128,8 +128,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
-    _attrMap.push_back(
-        BufferAttrInfoPtr(new GLBufferAttrInfo(attrName, type, attrTypeInfo[enumVal].get(), -1, offset)));
+    _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, offset);
   }
 
   void bindToShader(GLShader* activeShader,

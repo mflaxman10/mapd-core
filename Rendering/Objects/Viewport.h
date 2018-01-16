@@ -13,7 +13,7 @@ class Viewport : public Math::AABox<int, 2> {
   enum Index { MIN_X = 0, MIN_Y, MAX_X, MAX_Y };
 
   Viewport() : Math::AABox<int, 2>() {}
-  explicit Viewport(int x, int y, int w, int h) : Math::AABox<int, 2>({x, y, x + w, y + h}) {}
+  explicit Viewport(int x, int y, int w, int h) : Math::AABox<int, 2>(std::array<int, 4>({{x, y, x + w, y + h}})) {}
   explicit Viewport(const std::array<int, 4>& data) : Math::AABox<int, 2>(data) {}
   ~Viewport() {}
 

@@ -1,6 +1,6 @@
 #include "QueryRenderManager.h"
 #include "QueryRenderer.h"
-#include "Utils/Utils.h"
+#include "Utils/TimeUtils.h"
 #include "Rendering/QueryRenderSMAAPass.h"
 #include <Rendering/WindowManager.h>
 #include <Rendering/Settings/WindowSettings.h>
@@ -522,7 +522,8 @@ void QueryRenderManager::_addUserWidgetInternal(const std::string& userId,
     lastRenderTimeList.erase(itr);
   }
 
-  _rendererMap.emplace(userId, widgetId, new QueryRenderer(userId, widgetId, _gpuCache, doHitTest, doDepthTest));
+  _rendererMap.emplace(
+      userId, widgetId, new QueryRenderer(_cudaMgr, userId, widgetId, _gpuCache, doHitTest, doDepthTest));
 }
 
 void QueryRenderManager::_removeUserWidgetInternal(const std::string& userId, int widgetId) {
@@ -554,9 +555,7 @@ void QueryRenderManager::_removeUserInternal(const std::string& userId) {
 }
 
 GpuId QueryRenderManager::getStartGpuId() const {
-  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
-  CHECK(inOrder.size());
-  return inOrder[0]->gpuId;
+  return _gpuCache->getStartGpuId();
 }
 
 void QueryRenderManager::setActiveUserWidget(const std::string& userId, int widgetId) {

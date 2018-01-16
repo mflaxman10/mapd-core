@@ -65,6 +65,10 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
   std::string _printInfo() const;
 
+  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+    THROW_RUNTIME_EX(std::string(*this) + ": Evaluate data table to JSON is not supported.");
+  }
+
  private:
   virtual bool _isInternalCacheUpToDate() { return true; }
   virtual void _updateFromJSONObj(const rapidjson::Value& obj,

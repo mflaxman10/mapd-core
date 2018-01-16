@@ -1,6 +1,7 @@
 #include "RapidJSONUtils.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
+#include "StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -338,6 +339,81 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType base
 
   THROW_RUNTIME_EX(to_string(baseDataType) + " is incompatible with " + to_string(checkDataType));
   return baseDataType;
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const bool val) {
+  writer.Bool(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string val) {
+  writer.String(val.c_str());
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val) {
+  writer.Int(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val) {
+  writer.Uint(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val) {
+  writer.Int64(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const uint64_t val) {
+  writer.Uint64(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const float val) {
+  writer.Double(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const double val) {
+  writer.Double(val);
+}
+
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const AnyDataType& val) {
+  switch (val.getType()) {
+    case QueryDataType::INT:
+      writeValToJSON(writer, val.getVal<int>());
+      break;
+    case QueryDataType::UINT:
+      writeValToJSON(writer, val.getVal<unsigned int>());
+      break;
+    case QueryDataType::FLOAT:
+      writeValToJSON(writer, val.getVal<float>());
+      break;
+    case QueryDataType::INT64:
+      writeValToJSON(writer, val.getVal<int64_t>());
+      break;
+    case QueryDataType::UINT64:
+      writeValToJSON(writer, val.getVal<uint64_t>());
+      break;
+    case QueryDataType::DOUBLE:
+      writeValToJSON(writer, val.getVal<double>());
+      break;
+    case QueryDataType::LINE_JOIN_ENUM: {
+      auto enumVal = static_cast<LineJoinType>(val.getVal<int>());
+      writer.String(makeLowerCase(to_string(enumVal)).c_str());
+    } break;
+    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+      auto enumVal = static_cast<SymbolShapeType>(val.getVal<int>());
+      writer.String(makeLowerCase(to_string(enumVal)).c_str());
+    } break;
+    case QueryDataType::COLOR: {
+      writer.String(std::string(val.getColorRef<::Rendering::Colors::ColorUnion>()).c_str());
+    } break;
+    case QueryDataType::STRING:
+      writer.String(val.getStringVal().c_str());
+      break;
+    case QueryDataType::BOOL:
+      writer.Bool(val.getVal<bool>());
+      break;
+    case QueryDataType::LINE_DOUBLE:
+    case QueryDataType::POLYGON_DOUBLE:
+      CHECK(false) << "Unsupported type " << to_string(val.getType());
+  }
 }
 
 }  // namespace QueryRenderer

@@ -84,6 +84,16 @@ struct RapidJSONUtils {
 
     return rtn;
   }
+
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const bool val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const uint64_t val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const float val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const double val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const AnyDataType& val);
 };
 
 }  // namespace QueryRenderer

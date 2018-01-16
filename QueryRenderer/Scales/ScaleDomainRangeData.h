@@ -40,6 +40,7 @@ class BaseScaleDomainRangeData {
   QueryDataType getType() const { return _dataType; }
   virtual const ::Rendering::GL::TypeGLShPtr& getTypeGL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
+  virtual void evalToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
 
   bool isDomain() const { return _isDomain; }
   std::string getName() const { return _name; }
@@ -51,6 +52,7 @@ class BaseScaleDomainRangeData {
     _justUpdated = updating;
   }
 
+  bool hasDataRef() const { return _dataRefPtr != nullptr; }
   QueryDataTableShPtr getDataRef() const { return _dataRefPtr; }
 
   virtual operator std::string() const = 0;
@@ -231,6 +233,15 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       std::transform(rtn.begin(), rtn.end(), rtn.begin(), domainValConvert);
     }
     return rtn;
+  }
+
+  void evalToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer) const final {
+    writer.Key(_name.c_str());
+    writer.StartArray();
+    for (const auto& val : *_vectorPtr) {
+      RapidJSONUtils::writeValToJSON(writer, val);
+    }
+    writer.EndArray();
   }
 
   static T getNullValue() { return ::QueryRenderer::getNullValue<T>(); }

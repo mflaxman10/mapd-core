@@ -12,6 +12,8 @@
 #include <thread>
 #include <cstring>
 #include "rapidjson/error/en.h"
+#include "rapidjson/writer.h"
+#include "rapidjson/stringbuffer.h"
 
 namespace QueryRenderer {
 
@@ -507,6 +509,36 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const bool isPreAgg) {
   auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   aggData[evaluatorName][tableName][attrName][static_cast<int>(opType)] = value;
+}
+
+std::string QueryRendererContext::getVegaMetaData() const {
+  rapidjson::StringBuffer s;
+  rapidjson::Writer<rapidjson::StringBuffer> writer(s);
+  writer.StartObject();
+  bool scale_write_begun = false;
+  std::unordered_set<std::string> visited_scales;
+  std::for_each(_geomConfigs.begin(),
+                _geomConfigs.end(),
+                [&writer, &scale_write_begun, &visited_scales](const GeomConfigShPtr& geomConfig) {
+                  const auto scales = geomConfig->getScaleRefs();
+                  for (const auto& scale : scales) {
+                    if ((scale->hasDataRef() || scale->getAccumulatorType() == AccumulatorType::DENSITY) &&
+                        visited_scales.find(scale->getName()) == visited_scales.end()) {
+                      if (!scale_write_begun) {
+                        writer.Key("scales");
+                        writer.StartArray();
+                        scale_write_begun = true;
+                      }
+                      scale->evalToJSON(writer);
+                      visited_scales.insert(scale->getName());
+                    }
+                  }
+                });
+  if (scale_write_begun) {
+    writer.EndArray();
+  }
+  writer.EndObject();
+  return s.GetString();
 }
 
 void QueryRendererContext::fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj) {

@@ -51,8 +51,8 @@ class BaseScaleRef {
   virtual void updateScaleRef(const ScaleShPtr& scalePtr) = 0;
 
   ScaleShPtr getScalePtr() { return _scalePtr; }
-  const std::vector<QueryDataTableShPtr> getDataRefs() const {
-    return (_scalePtr ? _scalePtr->getDataRefs() : std::vector<QueryDataTableShPtr>());
+  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const {
+    return (_scalePtr ? _scalePtr->getDataRefs() : std::unordered_set<QueryDataTableShPtr>());
   }
 
   AccumulatorType getAccumulatorType() const;

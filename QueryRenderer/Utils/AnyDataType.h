@@ -87,9 +87,10 @@ class AnyDataType {
         case QueryDataType::LINE_JOIN_ENUM:
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return boost::any_cast<int>(_val);
+        case QueryDataType::BOOL:
+          return boost::any_cast<bool>(_val);
         case QueryDataType::COLOR:
         case QueryDataType::STRING:
-        case QueryDataType::BOOL:
         case QueryDataType::POLYGON_DOUBLE:
         case QueryDataType::LINE_DOUBLE:
           break;

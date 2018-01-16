@@ -120,6 +120,8 @@ class QueryRendererContext {
                   const AnyDataType& value,
                   const bool isPreAgg);
 
+  std::string getVegaMetaData() const;
+
   friend class QueryRenderer;
 
  private:

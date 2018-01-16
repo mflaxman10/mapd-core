@@ -108,13 +108,13 @@ class BaseColor4f : BaseOpacityValidator {
   operator std::string() const {
     std::ostringstream s;
     int i = 0;
-    s << "[";
+    s << "(";
     for (i = 0; i < static_cast<int>(_colorArray.size()) - 1; ++i) {
       s << _colorArray[i] << ",";
     }
     s << _colorArray[i];
 
-    s << "]";
+    s << ")";
     return s.str();
   }
 

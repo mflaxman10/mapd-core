@@ -14,6 +14,30 @@
 
 namespace QueryRenderer {
 
+// TODO(croot): may need to templatize this when floating-pt
+// atomics are supported
+struct RenderAccumStats {
+  unsigned int min;
+  unsigned int max;
+  unsigned int count;
+  unsigned int numpixels;
+  unsigned int sqdiffsum;
+  double avg;
+  double variance;
+  double stddev;
+
+  RenderAccumStats() : min(0), max(0), count(0), numpixels(0), sqdiffsum(0), avg(0), variance(0), stddev(0) {}
+  RenderAccumStats(const std::array<unsigned int, 5>& statsarray)
+      : min(statsarray[0]),
+        max(statsarray[1]),
+        count(statsarray[2]),
+        numpixels(statsarray[3]),
+        sqdiffsum(statsarray[4]),
+        avg(numpixels > 0 ? double(count) / double(numpixels) : 0),
+        variance(numpixels > 0 ? double(sqdiffsum) / double(numpixels) : 0),
+        stddev(std::sqrt(variance)) {}
+};
+
 class QueryAccumTxPool {
  public:
   static const size_t maxTextures;
@@ -29,9 +53,10 @@ class QueryAccumTxPool {
   void setAccumTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
   void setAccumTxInactive(const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& txs);
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveExtentsTx(::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-                                                                    const bool calcStdDev = false);
-  ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveExtentsTx(
+  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
+      ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+      const bool calcStdDev = false);
+  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
       const bool calcStdDev = false);
   void setExtentsTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
@@ -46,12 +71,12 @@ class QueryAccumTxPool {
                  size_t numTextures);
   void _initialize(size_t width, size_t height, size_t numTextures);
   void _cleanupUnusedTxs();
-  void _runExtentsPass(::Rendering::GL::GLRendererShPtr& renderer,
-                       ::Rendering::GL::Resources::GLTexture2dShPtr& extentTx,
-                       const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-                       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-                       bool calcStdDev);
-  ::Rendering::GL::Resources::GLTexture2dShPtr _getInactiveExtentsTxInternal(
+  RenderAccumStats _runExtentsPass(::Rendering::GL::GLRendererShPtr& renderer,
+                                   ::Rendering::GL::Resources::GLTexture2dShPtr& extentTx,
+                                   const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+                                   const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+                                   bool calcStdDev);
+  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats> _getInactiveExtentsTxInternal(
       const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
       const bool calcStdDev);

@@ -223,11 +223,11 @@ void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& t
   }
 }
 
-void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
-                                       GLTexture2dShPtr& extentTx,
-                                       const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-                                       const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-                                       bool calcStdDev) {
+RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
+                                                   GLTexture2dShPtr& extentTx,
+                                                   const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+                                                   const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+                                                   bool calcStdDev) {
   CHECK(clearExtentsPboPtr && extentsShaderPtr);
 
   // flushing to make sure all commands from the previous passes are complete
@@ -285,22 +285,24 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
     renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
-#if 0
-  // CROOT debug code
-  std::vector<unsigned int> extents({0, 0, 0, 0, 0});
+  std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
   renderer->bindTexture2d(extentTx);
   renderer->getBoundTexture2dPixels(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &extents[0]);
-  std::cerr << "CROOT - the extents - min: " << extents[0] << ", max: " << extents[1] << ", allCnt: " << extents[2]
-            << ", numAccumPixels: " << extents[3] << ", mean: " << (double(extents[2]) / double(extents[3]))
-            << ", stdDev cnt: " << extents[4] << ", variance: " << (double(extents[4]) / double(extents[3]))
-            << ", std dev: " << std::sqrt(double(extents[4]) / double(extents[3])) << std::endl;
+  RenderAccumStats stats(extents);
+
+#if 0
+  std::cerr << "CROOT - the extents - min: " << stats.min << ", max: " << stats.max << ", allCnt: " << stats.count
+            << ", numAccumPixels: " << stats.numpixels << ", mean: " << stats.avg << ", stdDev cnt: " << stats.sqdiffsum
+            << ", variance: " << stats.variance << ", std dev: " << stats.stddev << std::endl;
 #endif
+
+  return stats;
 }
 
-::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::_getInactiveExtentsTxInternal(
-    const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-    const bool calcStdDev) {
+std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
+QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+                                                const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+                                                const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
   GLRendererShPtr renderer = _rendererPtr.lock();
   CHECK(renderer);
@@ -345,12 +347,10 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
     _inactiveExtentTxQueue.pop_front();
   }
 
-  _runExtentsPass(renderer, rtn, tx, txArray, calcStdDev);
-
-  return rtn;
+  return std::make_pair(rtn, _runExtentsPass(renderer, rtn, tx, txArray, calcStdDev));
 }
 
-::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::getInactiveExtentsTx(
+std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats> QueryAccumTxPool::getInactiveExtentsTx(
     ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
@@ -360,7 +360,7 @@ void QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
   return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
 }
 
-::Rendering::GL::Resources::GLTexture2dShPtr QueryAccumTxPool::getInactiveExtentsTx(
+std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats> QueryAccumTxPool::getInactiveExtentsTx(
     const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);

@@ -6,6 +6,7 @@
 #include <QueryEngine/TargetMetaInfo.h>
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
+#include "rapidjson/writer.h"
 #include <memory>
 #include <vector>
 #include <Rendering/Objects/Array2d.h>
@@ -39,6 +40,13 @@ class JSONRefObject {
   RefType getRefType() const { return _refType; }
   std::string getName() const { return _name; }
   const std::string& getNameRef() const { return _name; }
+  void evalToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+    writer.StartObject();
+    writer.Key("name");
+    writer.String(_name.c_str());
+    _evalToJSONInternal(writer);
+    writer.EndObject();
+  }
 
  protected:
   // JSONRefObject(const RefType refType, const std::string& name) : _name(name), _refType(refType) {}
@@ -51,6 +59,8 @@ class JSONRefObject {
 
  private:
   RefType _refType;
+
+  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
 };
 typedef std::shared_ptr<JSONRefObject> RefObjWkPtr;
 typedef std::shared_ptr<JSONRefObject> RefObjShPtr;

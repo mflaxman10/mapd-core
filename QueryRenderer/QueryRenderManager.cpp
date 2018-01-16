@@ -463,7 +463,7 @@ void QueryRenderManager::_resetQueryResultBuffers() noexcept {
   _gpuCache->polyCacheMap->clearOverflowBuffers();
 }
 
-void QueryRenderManager::_setActiveUserWidgetInternal(const std::string& userId, int widgetId) {
+void QueryRenderManager::_setActiveUserWidgetInternal(const std::string& userId, int widgetId) const {
   // purge any idle users
   if (_activeItr == _rendererMap.end() || (userId != _activeItr->userId || widgetId != _activeItr->widgetId)) {
     auto itr = _rendererMap.find(std::make_tuple(userId, widgetId));
@@ -617,7 +617,7 @@ void QueryRenderManager::_clearActiveUserWidget() {
   LOG(INFO) << "Active render session [userId: -1, widgetId: -1] (unset)";
 }
 
-void QueryRenderManager::_purgeUnusedWidgetsInternal() {
+void QueryRenderManager::_purgeUnusedWidgetsInternal() const {
   std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxWidgetIdleTime;
 
   // the currently active itr should not be a purgable
@@ -637,7 +637,7 @@ void QueryRenderManager::_purgeUnusedWidgetsInternal() {
   lastRenderTimeList.erase(lastRenderTimeList.begin(), itr);
 }
 
-void QueryRenderManager::_updateActiveLastRenderTime() {
+void QueryRenderManager::_updateActiveLastRenderTime() const {
   if (_activeItr == _rendererMap.end()) {
     return;
   }
@@ -1341,6 +1341,13 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(const std
   return rtn;
 }
 
+std::string QueryRenderManager::_getDistributedVegaMetaData(const std::string& userId, const int widgetId) const {
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  return _activeItr->renderer->getVegaMetaData();
+}
+
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const std::string& userId,
                                                              const int widgetId,
                                                              const std::string& jsonStr,
@@ -1507,6 +1514,17 @@ PngData QueryRenderManager::compositeRenderDataToPng(const std::string& userId,
       },
       [this] { _resetQueryResultBuffers(); });
   return rtn;
+}
+
+std::string QueryRenderManager::getVegaMetaData(const std::string& userId, const int widgetId) const {
+  std::lock_guard<std::mutex> render_lock(_renderMtx);
+  if (_activeItr == _rendererMap.end() || _activeItr->userId != userId || _activeItr->widgetId != widgetId) {
+    RUNTIME_EX_ASSERT(_hasUserWidgetInternal(userId, widgetId),
+                      "The user/widget id pair: " + userId + ":" + std::to_string(widgetId) + " does not exist.");
+    _rndrCmdQueue->runCommand([&] { _setActiveUserWidgetInternal(userId, widgetId); });
+  }
+
+  return _activeItr->renderer->getVegaMetaData();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {

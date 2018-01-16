@@ -32,6 +32,8 @@ namespace QueryRenderer {
 
 ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj);
 
+struct RenderAccumStats;
+
 class BaseScale : public JSONRefObject {
  public:
   static const size_t maxAccumTextures;
@@ -83,7 +85,8 @@ class BaseScale : public JSONRefObject {
   const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL();
   const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL();
 
-  const std::vector<QueryDataTableShPtr> getDataRefs() const;
+  bool hasDataRef() const;
+  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
 
   std::string getScaleGLSLFuncName(const std::string& extraSuffix = "", const bool ignoreAccumulator = false);
   std::string getAccumulator1stPassFragSrc() const;
@@ -225,6 +228,8 @@ class BaseScale : public JSONRefObject {
 
   void _updateState(const rapidjson::Pointer& objPath, const bool updated) { _jsonPath = objPath; }
 
+  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const;
+
  private:
   struct PerGpuData : BasePerGpuData {
     std::vector<::Rendering::GL::Resources::GLTexture2dShPtr> accumulatorTexPtrArray;
@@ -272,6 +277,7 @@ class BaseScale : public JSONRefObject {
   uint32_t _maxDensity;
   bool _findMaxDensity;
   bool _findStdDev;
+  std::unique_ptr<RenderAccumStats> _accumStats;
 
   std::unique_ptr<AnyDataType> _pctCatValPtr;
   std::unique_ptr<AnyDataType> _pctMarginValPtr;
@@ -578,7 +584,7 @@ class Scale : public BaseScale {
                 this->_ctx->getUserWidgetIds(),
                 mitr->value,
                 "the scale \"" + this->_name + "\" has a range of type " + to_string(_rangePtr.getType()) +
-                    " which is not compatible with a nullValue of type " + to_string(itemType) + "."));
+                    " which is not compatible with a \"" + nullstr + "\" of type " + to_string(itemType) + "."));
 
         _nullVal = this->_rangePtr.getDataValueFromJSONObj(mitr->value);
         _useNullVal = true;
@@ -749,6 +755,15 @@ class Scale : public BaseScale {
     }
 
     BaseScale::_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);
+  }
+
+  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+    BaseScale::_evalToJSONInternal(writer);
+    if (_useNullVal) {
+      // TODO(croot): expose "nullValue" as a constant somewhere;
+      writer.Key("nullValue");
+      RapidJSONUtils::writeValToJSON(writer, _nullVal);
+    }
   }
 
   std::string _printInfo() const {
@@ -980,6 +995,13 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     this->_updateState(objPath, cacheUpdated);
 
     return drUpdated;
+  }
+
+  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+    Scale<DomainType, RangeType>::_evalToJSONInternal(writer);
+    // TODO(croot): move the "clamp" prop name into a const somewhere.
+    writer.Key("clamp");
+    writer.Bool(_useClamp);
   }
 
  private:
@@ -1230,6 +1252,13 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
   }
 
   static DomainType powFunc(const DomainType& val, const float exponent) { return std::pow(val, exponent); }
+
+  void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const final {
+    QuantitativeScale<DomainType, RangeType>::_evalToJSONInternal(writer);
+    // TODO(croot): move the "exponent" prop name into a const somewhere.
+    writer.Key("exponent");
+    writer.Double(_exponent);
+  }
 };
 
 template <typename DomainType, typename RangeType>
@@ -1418,6 +1447,13 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 
     CHECK(static_cast<int>(data.size()) == this->getNumAccumulatorValues());
     shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
+  }
+
+  void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const final {
+    Scale<DomainType, RangeType>::_evalToJSONInternal(writer);
+    // TODO(croot): expose "default" as a constant somewhere;
+    writer.Key("default");
+    RapidJSONUtils::writeValToJSON(writer, _defaultVal);
   }
 };
 

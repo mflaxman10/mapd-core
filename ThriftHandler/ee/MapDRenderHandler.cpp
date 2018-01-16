@@ -603,6 +603,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
   _return.execution_time_ms = renderInfo.total_execution_time_ms;
   _return.render_time_ms = renderInfo.total_render_time_ms;
   _return.image = boost::get<std::string>(renderInfo.renderData);
+  _return.vega_metadata = render_manager_->getVegaMetaData(session_id, widget_id);
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING

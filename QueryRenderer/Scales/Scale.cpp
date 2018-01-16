@@ -234,17 +234,24 @@ const ::Rendering::GL::TypeGLShPtr& BaseScale::getRangeTypeGL() {
   return _rangeTypeGL;
 }
 
-const std::vector<QueryDataTableShPtr> BaseScale::getDataRefs() const {
-  std::vector<QueryDataTableShPtr> rtn;
+bool BaseScale::hasDataRef() const {
+  auto domain = getDomainData(true);
+  auto range = getRangeData(true);
+  CHECK(domain && range);
+  return domain->hasDataRef() || range->hasDataRef();
+}
+
+const std::unordered_set<QueryDataTableShPtr> BaseScale::getDataRefs() const {
+  std::unordered_set<QueryDataTableShPtr> rtn;
   auto domain = getDomainData(true);
   auto domainDataRef = domain->getDataRef();
   if (domainDataRef) {
-    rtn.push_back(domainDataRef);
+    rtn.insert(domainDataRef);
   }
   auto range = getRangeData(true);
   auto rangeDataRef = range->getDataRef();
   if (rangeDataRef) {
-    rtn.push_back(rangeDataRef);
+    rtn.insert(rangeDataRef);
   }
   return rtn;
 }
@@ -361,13 +368,16 @@ void BaseScale::renderAccumulation(::Rendering::GL::GLRenderer* glRenderer,
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
 
+    RenderAccumStats accumStats;
     if (compTxArrayPtr) {
       CHECK_GE(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
-      extentTx = accumPool->getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
+      std::tie(extentTx, accumStats) = accumPool->getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
     } else {
       CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;
-      extentTx = accumPool->getInactiveExtentsTx(itr->second.accumulatorTexPtrArray[0], _findStdDev);
+      std::tie(extentTx, accumStats) =
+          accumPool->getInactiveExtentsTx(itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }
+    _accumStats.reset(new RenderAccumStats(std::move(accumStats)));
   }
 
   // make sure the command buffer is flushed to ensure all previous commands are buffered first
@@ -697,7 +707,9 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj, const
   if (type != AccumulatorType::PCT) {
     _pctCatValPtr.reset();
     _pctMarginValPtr.reset();
-    _pctAccumChanged = _accumType == AccumulatorType::PCT;
+    _pctAccumChanged = (_accumType == AccumulatorType::PCT);
+  } else if (type != AccumulatorType::DENSITY) {
+    _accumStats.reset();
   }
 
   rtn = (type != _accumType);
@@ -884,6 +896,76 @@ void BaseScale::_postJSONUpdate() {
   auto rangePtr = getRangeData();
   if (rangePtr) {
     rangePtr->_postJSONUpdate();
+  }
+}
+
+void BaseScale::_evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+  writer.Key("type");
+  writer.String(makeLowerCase(to_string(_type)).c_str());
+
+  auto domainPtr = getDomainData(true);
+  CHECK(domainPtr);
+  domainPtr->evalToJSON(writer);
+  auto rangePtr = getRangeData(true);
+  CHECK(rangePtr);
+  rangePtr->evalToJSON(writer);
+
+  if (_accumType != AccumulatorType::UNDEFINED) {
+    writer.Key("accumulator");
+    writer.String(makeLowerCase(to_string(_accumType)).c_str());
+    switch (_accumType) {
+      case AccumulatorType::PCT:
+        writer.Key("pctCategory");
+        if (_pctCatValPtr) {
+          RapidJSONUtils::writeValToJSON(writer, *_pctCatValPtr);
+        } else {
+          RapidJSONUtils::writeValToJSON(writer, "undefined");
+        }
+        if (_pctMarginValPtr) {
+          writer.Key("pctCategoryMargin");
+          RapidJSONUtils::writeValToJSON(writer, *_pctMarginValPtr);
+        }
+        break;
+      case AccumulatorType::DENSITY:
+        writer.Key("minDensityCnt");
+        if (!_findMinDensity) {
+          RapidJSONUtils::writeValToJSON(writer, _minDensity);
+        } else {
+          if (_accumStats) {
+            if (_numMinStdDev) {
+              RapidJSONUtils::writeValToJSON(
+                  writer, std::max(double(_accumStats->min), _accumStats->avg - _numMinStdDev * _accumStats->stddev));
+            } else {
+              RapidJSONUtils::writeValToJSON(writer, _accumStats->min);
+            }
+          } else {
+            RapidJSONUtils::writeValToJSON(writer, "undefined");
+          }
+        }
+        writer.Key("maxDensityCnt");
+        if (!_findMaxDensity) {
+          RapidJSONUtils::writeValToJSON(writer, _maxDensity);
+        } else {
+          if (_accumStats) {
+            if (_numMaxStdDev) {
+              RapidJSONUtils::writeValToJSON(
+                  writer, std::min(double(_accumStats->max), _accumStats->avg + _numMaxStdDev * _accumStats->stddev));
+            } else {
+              RapidJSONUtils::writeValToJSON(writer, _accumStats->max);
+            }
+          } else {
+            RapidJSONUtils::writeValToJSON(writer, "undefined");
+          }
+        }
+        break;
+      case AccumulatorType::MIN:
+      case AccumulatorType::MAX:
+      case AccumulatorType::BLEND:
+      case AccumulatorType::UNDEFINED:
+      case AccumulatorType::ALL:
+        // noop
+        break;
+    }
   }
 }
 

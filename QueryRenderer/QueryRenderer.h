@@ -65,6 +65,7 @@ class QueryRenderer {
   QueryRendererContext* getContext() { return _ctx.get(); }
   AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg = false) const;
   void setAggDataMap(const AggDataMap& mergedData);
+  std::string getVegaMetaData() const;
 
   static void renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
                            QueryRendererContext* ctx,

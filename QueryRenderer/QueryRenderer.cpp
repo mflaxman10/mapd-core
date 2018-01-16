@@ -1669,4 +1669,8 @@ void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
   _ctx->setAggDataMap(mergedData, false);
 }
 
+std::string QueryRenderer::getVegaMetaData() const {
+  return _ctx->getVegaMetaData();
+}
+
 }  // namespace QueryRenderer

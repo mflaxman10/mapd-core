@@ -33,7 +33,8 @@ class BaseMark {
   void setPropsDirty() { _propsDirty = true; }
 
   const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
-  const std::vector<QueryDataTableShPtr> getDataRefs() const;
+  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
+  const std::unordered_set<ScaleShPtr> getScaleRefs() const;
 
   bool hasAccumulator() const;
   std::string getAccumulatorScaleName() const;

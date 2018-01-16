@@ -173,10 +173,10 @@ BaseMark::BaseMark(GeomType geomType,
 
 BaseMark::~BaseMark() {}
 
-const std::vector<QueryDataTableShPtr> BaseMark::getDataRefs() const {
-  std::vector<QueryDataTableShPtr> rtn;
+const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
+  std::unordered_set<QueryDataTableShPtr> rtn;
   if (_dataPtr) {
-    rtn.push_back(_dataPtr);
+    rtn.insert(_dataPtr);
   }
   const auto usedProps = _getUsedProps();
   for (const auto& prop : usedProps) {
@@ -184,8 +184,20 @@ const std::vector<QueryDataTableShPtr> BaseMark::getDataRefs() const {
     if (scaleRef) {
       const auto dataRefs = scaleRef->getDataRefs();
       for (const auto& dataRef : dataRefs) {
-        rtn.push_back(dataRef);
+        rtn.insert(dataRef);
       }
+    }
+  }
+  return rtn;
+}
+
+const std::unordered_set<ScaleShPtr> BaseMark::getScaleRefs() const {
+  std::unordered_set<ScaleShPtr> rtn;
+  const auto usedProps = _getUsedProps();
+  for (const auto& prop : usedProps) {
+    const auto scaleRef = prop->getScale();
+    if (scaleRef) {
+      rtn.insert(scaleRef);
     }
   }
   return rtn;

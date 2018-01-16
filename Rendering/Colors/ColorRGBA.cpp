@@ -198,7 +198,17 @@ void ColorRGBA::initFromCSSString(const std::string& colorStr) {
 }
 
 ColorRGBA::operator std::string() const {
-  return "rgba" + BaseColorPacked4f::operator std::string();
+  std::ostringstream s;
+  auto converter = PackedFloatConverters::ConvertUInt8To0to1();
+  int i = 0;
+  s << "rgba(";
+  for (i = 0; i < static_cast<int>(_colorArray.size()) - 1; ++i) {
+    s << static_cast<int>(converter.inverse(_colorArray[i])) << ",";
+  }
+  s << _colorArray[i];
+
+  s << ")";
+  return s.str();
 }
 
 bool ColorRGBA::isColorString(const std::string& colorStr) {

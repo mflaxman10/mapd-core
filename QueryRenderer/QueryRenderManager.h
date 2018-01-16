@@ -195,6 +195,8 @@ class QueryRenderManager {
                                    const std::vector<RawRenderData>& buffers,
                                    const int compressionLevel = -1);
 
+  std::string getVegaMetaData(const std::string& userId, const int widgetId) const;
+
   // get the id at a specific pixel
   std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
 
@@ -247,7 +249,7 @@ class QueryRenderManager {
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::shared_ptr<RootCache> _gpuCache;
-  RendererMap _rendererMap;
+  mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
@@ -267,8 +269,8 @@ class QueryRenderManager {
 
   static const std::chrono::milliseconds maxWidgetIdleTime;
   void _clearActiveUserWidget();
-  void _purgeUnusedWidgetsInternal();
-  void _updateActiveLastRenderTime();
+  void _purgeUnusedWidgetsInternal() const;
+  void _updateActiveLastRenderTime() const;
 
   bool _hasUserInternal(const std::string& userId) const;
   bool _hasUserWidgetInternal(const std::string& userId, int widgetId) const;
@@ -278,7 +280,7 @@ class QueryRenderManager {
                               bool doDepthTest = false);
   void _removeUserWidgetInternal(const std::string& userId, int widgetId);
   void _removeUserInternal(const std::string& userId);
-  void _setActiveUserWidgetInternal(const std::string& userId, int widgetId);
+  void _setActiveUserWidgetInternal(const std::string& userId, int widgetId) const;
   void _configureRenderInternal(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr);
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
@@ -324,6 +326,7 @@ class QueryRenderManager {
                                                      const std::string& jsonStr,
                                                      const std::vector<RawRenderData>& buffers,
                                                      const int compressionLevel = -1);
+  std::string _getDistributedVegaMetaData(const std::string& userId, const int widgetId) const;
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

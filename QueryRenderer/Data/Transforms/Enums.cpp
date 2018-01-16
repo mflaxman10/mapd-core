@@ -60,6 +60,9 @@ std::string to_string(const OpType value) {
       return "STDDEVP";
     case OpType::FORMULA:
       return "FORMULA";
+    case OpType::SQDIFFSUM:
+      return "SQDIFFSUM";
+    case OpType::NON_CLIENT_FACING_SEPARATOR:
     case OpType::MAX_OP_TYPE:
       CHECK(false);
   }
@@ -116,8 +119,10 @@ bool isAggOpType(const OpType opType) {
     case OpType::VARIANCEP:
     case OpType::STDDEV:
     case OpType::STDDEVP:
+    case OpType::SQDIFFSUM:
       return true;
     case OpType::FORMULA:
+    case OpType::NON_CLIENT_FACING_SEPARATOR:
     case OpType::MAX_OP_TYPE:
       return false;
   }

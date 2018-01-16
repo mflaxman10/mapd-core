@@ -40,8 +40,8 @@ PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const 
 
 PointMark::~PointMark() {}
 
-std::set<BaseRenderProperty*> PointMark::_getUsedProps() {
-  std::set<BaseRenderProperty*> rtn = {&x, &y, &size, &fillColor};  // TODO(croot) add z
+std::set<const BaseRenderProperty*> PointMark::_getUsedProps() const {
+  std::set<const BaseRenderProperty*> rtn = {&x, &y, &size, &fillColor};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }

@@ -59,12 +59,14 @@ class PersistentLeafClient {
   int32_t get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id);
   void set_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id, const int32_t new_epoch);
 
-  void render_vega_raw_pixels(TRawPixelDataResult& _return,
-                              const TSessionId session,
-                              const int64_t widget_id,
-                              const int16_t node_idx,
-                              const std::string& vega_json,
-                              const std::string& nonce);
+  void start_render_query(TPendingRenderQuery& _return,
+                          const TSessionId& session,
+                          const int64_t widget_id,
+                          const int16_t node_idx,
+                          const std::string& vega_json);
+  void execute_next_render_step(TRenderStepResult& _return,
+                                const TPendingRenderQuery& pending_render,
+                                const TRenderDataAggMap& merged_data);
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const TSessionId session,
                                 const int64_t widget_id,
@@ -73,6 +75,7 @@ class PersistentLeafClient {
                                 const bool column_format,
                                 const int32_t pixel_radius,
                                 const std::string& nonce);
+
   void sql_execute(TQueryResult& _return,
                    const TSessionId session,
                    const std::string& query_str,

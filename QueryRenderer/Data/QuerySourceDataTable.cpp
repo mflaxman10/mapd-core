@@ -10,6 +10,8 @@ using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 
+const std::string QuerySourceDataTable::xformProp = "transform";
+
 QuerySourceDataTable::QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
                                            const std::string& name,
                                            const rapidjson::Value& obj,
@@ -17,7 +19,7 @@ QuerySourceDataTable::QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
     : BaseQueryDataTable(QueryDataTableType::SOURCED, QueryDataTableBaseType::BASIC_VBO),
       BaseQueryDataTableJSON(ctx, name, obj, objPath),
       _dataRefSubscriptionId(0),
-      _dirty(true) {
+      _justUpdated(false) {
   _updateFromJSONObj(obj, objPath);
 }
 
@@ -79,6 +81,12 @@ std::set<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
   return {};
 }
 
+std::string QuerySourceDataTable::getSourceTableName() const {
+  auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(_dataPtr.get());
+  CHECK(jsonDataPtr);
+  return jsonDataPtr->getName();
+}
+
 QuerySourceDataTable::operator std::string() const {
   auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(_dataPtr.get());
   CHECK(jsonDataPtr);
@@ -91,8 +99,8 @@ std::string QuerySourceDataTable::_printInfo(bool useClassSuffix) const {
 }
 
 bool QuerySourceDataTable::_isInternalCacheUpToDate() {
-  CHECK(false) << "to be implemented";
-  return true;
+  return true;  // noop, we are not maintaining an internal cache in any way that could be
+                // affected by an unchanging vega
 }
 
 void QuerySourceDataTable::_subscribeToDataEvent(const QueryDataTableShPtr& dataPtr) {
@@ -124,10 +132,15 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType, const Ref
       CHECK(dataPtr == _dataPtr);
     // pass thru to the REPLACE code
     case RefEventType::REPLACE: {
-      CHECK(false) << "needs to be implemented. Need to rebuild transforms";
-
-      _dirty = true;
-
+      if (_justUpdated) {
+        return;
+      }
+      CHECK(_jsonPath.IsValid());
+      auto xformPath = _jsonPath.Append(xformProp.c_str(), xformProp.length());
+      auto dataObj = _ctx->getJSONObj(xformPath);
+      CHECK(dataObj) << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
+      _xformPtr = createTransform(_ctx, _dataPtr, *dataObj, xformPath);
+      _ctx->fireRefEvent(RefEventType::UPDATE, this);
     } break;
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(std::string(*this) + ": Error, data table " + refObjPtr->getName() +
@@ -152,8 +165,10 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
                                                          "Source data object \"" + _name + "\" must contain an \"" +
                                                              srcProp + "\" property and it must be a string"));
 
-  if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, itr->value)) {
-    auto sourceName = std::string(itr->value.GetString());
+  auto sourceName = std::string(itr->value.GetString());
+  _justUpdated = false;
+  auto dataPtrJsonPath = objPath.Append(sourceName.c_str(), sourceName.length());
+  if (!_ctx->isJSONCacheUpToDate(dataPtrJsonPath, itr->value)) {
     auto dataPtr = _ctx->getDataTable(sourceName);
 
     RUNTIME_EX_ASSERT(
@@ -165,13 +180,13 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
       _unsubscribeFromDataEvent();
       _subscribeToDataEvent(dataPtr);
     }
+    _justUpdated = true;
   }
 
   CHECK(_dataPtr);
   auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(jsonDataPtr);
 
-  const std::string xformProp = "transform";
   RUNTIME_EX_ASSERT((itr = obj.FindMember(xformProp.c_str())) != obj.MemberEnd() && itr->value.IsArray(),
                     RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
                                                          obj,

@@ -196,7 +196,7 @@ GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& at
                     _printInfo(true) + ": Cannot get attribute type for attribute \"" + attrName +
                         "\" in vega table \"" + getName() + "\". The table's vbo has not been initialized yet.");
 
-  return itr->second.vbo->getAttributeType(attrName);
+  return itr->second.vbo->getAttributeType(attrName, _vboQueryDataLayoutPtr);
 }
 
 GLBufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
@@ -217,7 +217,7 @@ int SqlQueryDataTableJSON::numRows(const GpuId& gpuId) {
       itr != _perGpuData.end(),
       _printInfo(true) + ": Cannot find number of rows for column data VBO on gpu " + std::to_string(gpuId));
 
-  return itr->second.vbo->numVertices();
+  return itr->second.vbo->numVertices(_vboQueryDataLayoutPtr);
 }
 
 bool SqlQueryDataTableJSON::hasLayoutOffsetChanged(const GpuId* gpuId) const {

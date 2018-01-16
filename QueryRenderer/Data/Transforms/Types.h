@@ -12,6 +12,7 @@ class AggXform;
 typedef std::shared_ptr<AggXform> AggXformShPtr;
 
 class XformOp;
+typedef std::weak_ptr<XformOp> XformOpWkPtr;
 typedef std::shared_ptr<XformOp> XformOpShPtr;
 
 class AggOp;

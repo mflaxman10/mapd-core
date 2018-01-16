@@ -14,8 +14,10 @@ namespace QueryRenderer {
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLLayoutManagerBuffer;
 
-XformOp::CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr) : _cudaMgr(cudaMgr) {
+XformOp::CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr, const RootCache* rootCache)
+    : _cudaMgr(cudaMgr), _rootCache(rootCache) {
   CHECK(cudaMgr);
+  CHECK(rootCache);
 #ifdef HAVE_CUDA
   checkCudaErrors(cuCtxGetCurrent(&_currCudaCtx), __FILE__, __LINE__, 0);
 #endif  // HAVE_CUDA
@@ -34,6 +36,83 @@ XformOp::CudaMappedBuffers::~CudaMappedBuffers() {
   }
   checkCudaErrors(cuCtxSetCurrent(_currCudaCtx), __FILE__, __LINE__, 0);
 #endif  // HAVE_CUDA
+}
+
+XformOp::BufferInfoMap XformOp::CudaMappedBuffers::getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr,
+                                                                           const InputMap& inputs) {
+  BufferInfoMap bufferInputs;
+  std::for_each(inputs.begin(), inputs.end(), [this, &bufferInputs, &inputDataPtr](const auto& input) {
+    auto bufferMap = inputDataPtr->getAttributeDataBuffers(input.attrName);
+    if (bufferMap.size()) {
+      for (auto& item : bufferMap) {
+        auto gpuId = item.first;
+        auto buffer = item.second.lock();
+        CHECK(buffer);
+
+        // We're only grabbing the query layout buffer here to get at the
+        // value of the invalid key.
+        // If invalid rows are purged before rendering, this can be removed
+        // because we'd be assured that no invalid keys exist.
+        // Or if we can settle on a static value for the invalid key and ensure that
+        // "key" is used as an internal keyword and can't be used elsewhere,
+        // than this can also be removed.
+        std::shared_ptr<int64_t> invalidKey;
+        auto queryResultBuffer = dynamic_cast<BaseQueryLayoutBuffer*>(buffer.get());
+        if (queryResultBuffer) {
+          auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
+          if (queryDataLayoutPtr) {
+            invalidKey.reset(new int64_t(queryDataLayoutPtr->invalidKey));
+          }
+        }
+
+#ifdef HAVE_CUDA
+        auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
+        const auto startGpuId = _rootCache->getStartGpuId();
+        auto gpuIdx = gpuId - startGpuId;
+        CudaMappedBuffers::CudaBufMap::iterator itr;
+        auto cudaCtx = cudaCtxVector[gpuIdx];
+        checkCudaErrors(cuCtxSetCurrent(cudaCtx), __FILE__, __LINE__, gpuId);
+        if ((itr = mapped_buffers.find(gpuIdx)) == mapped_buffers.end()) {
+          auto insert = mapped_buffers.insert({gpuIdx, {{}}});
+          CHECK(insert.second);
+          itr = insert.first;
+        }
+
+        typename decltype(itr->second)::iterator bitr;
+        if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
+          auto perGpuItr = _rootCache->perGpuData->find(gpuId);
+          CHECK(perGpuItr != _rootCache->perGpuData->end());
+          (*perGpuItr)->makeActiveOnCurrentThread();
+          auto cudaHandle = buffer->getCudaHandleForCudaUse();
+          auto insert = itr->second.insert({buffer, cudaHandle});
+          CHECK(insert.second);
+          bitr = insert.first;
+        }
+
+        auto devptr = reinterpret_cast<int8_t*>(bitr->second.handle);
+        ::thrust::device_ptr<int8_t> thrustDataPtr = ::thrust::device_pointer_cast(devptr);
+        auto glbuffer = bitr->first->getGLBufferPtr();
+        auto gllayoutbuffer = dynamic_cast<GLLayoutManagerBuffer*>(glbuffer.get());
+        CHECK(gllayoutbuffer);
+
+        typename BufferInfoMap::iterator bufinItr;
+        if ((bufinItr = bufferInputs.find(input.attrName)) == bufferInputs.end()) {
+          auto insert = bufferInputs.emplace(input.attrName, input.dataLayout);
+          CHECK(insert.second);
+          bufinItr = insert.first;
+        }
+
+        bufferInputs.modify(
+            bufinItr,
+            BufferInfo::AddNewBufferData(gpuIdx, thrustDataPtr, bitr->second.numBytes, gllayoutbuffer, invalidKey));
+      }
+#else
+        CHECK(false) << "Vega operator buffer evaluation requires CUDA";
+      }
+#endif  // HAVE_CUDA
+    }
+  });
+  return bufferInputs;
 }
 
 XformOp::XformOp(const XformShPtr& prntXform, const InputMap& inputs)
@@ -64,20 +143,23 @@ std::unordered_set<std::string> XformOp::getInputAttrNames() const {
 }
 
 XformOp::operator std::string() const {
-  return "{Inputs: [" + boost::algorithm::join(getInputAttrNames(), ", ") + "], operator: " + getOpTypeAsStr() + "}";
+  CHECK(_prntXform);
+  return "{source: \"" + _prntXform->getSourceDataTableName() + "\", inputs: [" +
+         boost::algorithm::join(getInputAttrNames(), ", ") + "], operator: " + getOpTypeAsStr() + "}";
 }
 
-AnyDataType XformOp::evaluate(CudaMappedBuffers* mappedBuffers = nullptr) {
+XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers) {
   CHECK(_prntXform);
 
   std::shared_ptr<CudaMappedBuffers> myMappedBuffers;
   CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
-    myMappedBuffers.reset(new CudaMappedBuffers(_prntXform->_ctx->getCudaMgr()));
+    myMappedBuffers.reset(
+        new CudaMappedBuffers(_prntXform->_ctx->getCudaMgr(), _prntXform->_ctx->getRootGpuCache().get()));
     myMappedBuffersPtr = myMappedBuffers.get();
   }
 
-  return evaluateInternal(myMappedBuffersPtr->mapped_buffers);
+  return evaluateInternal(evaluatorName, myMappedBuffersPtr);
 }
 
 const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
@@ -85,106 +167,40 @@ const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
   return _prntXform->_ctx->getCudaMgr();
 }
 
-AnyDataType XformOp::evaluateInternal(CudaMappedBuffers::CudaBufMap& mapped_buffers) {
-  if (isDirty()) {
-    EvaluatedDepOpMap dependentVals;
-    auto depInfoPtr = _getDependencyOps();
-    if (depInfoPtr) {
-      for (auto& item : *depInfoPtr) {
-        auto insert = dependentVals.insert({item.first, item.second->evaluateInternal(mapped_buffers)});
-        CHECK(insert.second);
-      }
-    }
-
-    BufferInfoMap bufferInputs;
-    auto inputDataPtr = _prntXform->getInputDataTable();
-    std::for_each(
-        _inputs.begin(), _inputs.end(), [this, &mapped_buffers, &bufferInputs, &inputDataPtr](const auto& input) {
-          auto bufferMap = inputDataPtr->getAttributeDataBuffers(input.attrName);
-          if (bufferMap.size()) {
-            for (auto& item : bufferMap) {
-              auto gpuId = item.first;
-              auto buffer = item.second.lock();
-              CHECK(buffer);
-
-              // We're only grabbing the query layout buffer here to get at the
-              // value of the invalid key.
-              // If invalid rows are purged before rendering, this can be removed
-              // because we'd be assured that no invalid keys exist.
-              // Or if we can settle on a static value for the invalid key and ensure that
-              // "key" is used as an internal keyword and can't be used elsewhere,
-              // than this can also be removed.
-              std::shared_ptr<int64_t> invalidKey;
-              auto queryResultBuffer = dynamic_cast<BaseQueryLayoutBuffer*>(buffer.get());
-              if (queryResultBuffer) {
-                auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
-                if (queryDataLayoutPtr) {
-                  invalidKey.reset(new int64_t(queryDataLayoutPtr->invalidKey));
-                }
-              }
-
-#ifdef HAVE_CUDA
-              auto& cudaCtxVector = _prntXform->_ctx->getCudaMgr()->getDeviceContexts();
-              auto startGpuId = _prntXform->_ctx->getRootGpuCache()->getStartGpuId();
-              auto gpuIdx = gpuId - startGpuId;
-              CudaMappedBuffers::CudaBufMap::iterator itr;
-              auto cudaCtx = cudaCtxVector[gpuIdx];
-              checkCudaErrors(cuCtxSetCurrent(cudaCtx), __FILE__, __LINE__, gpuId);
-              if ((itr = mapped_buffers.find(gpuIdx)) == mapped_buffers.end()) {
-                auto insert = mapped_buffers.insert({gpuIdx, {{}}});
-                CHECK(insert.second);
-                itr = insert.first;
-              }
-
-              typename decltype(itr->second)::iterator bitr;
-              if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
-                auto cudaHandle = buffer->getCudaHandleForCudaUse();
-                auto insert = itr->second.insert({buffer, cudaHandle});
-                CHECK(insert.second);
-                bitr = insert.first;
-              }
-
-              auto devptr = reinterpret_cast<int8_t*>(bitr->second.handle);
-              ::thrust::device_ptr<int8_t> thrustDataPtr = ::thrust::device_pointer_cast(devptr);
-              auto glbuffer = bitr->first->getGLBufferPtr();
-              auto gllayoutbuffer = dynamic_cast<GLLayoutManagerBuffer*>(glbuffer.get());
-              CHECK(gllayoutbuffer);
-
-              typename BufferInfoMap::iterator bufinItr;
-              if ((bufinItr = bufferInputs.find(input.attrName)) == bufferInputs.end()) {
-                auto insert = bufferInputs.emplace(input.attrName, input.dataLayout);
-                CHECK(insert.second);
-                bufinItr = insert.first;
-              }
-
-              bufferInputs.modify(bufinItr,
-                                  BufferInfo::AddNewBufferData(
-                                      gpuIdx, thrustDataPtr, bitr->second.numBytes, gllayoutbuffer, invalidKey));
-            }
-#else
-          CHECK(false) << "Vega operator buffer evaluation requires CUDA";
-#endif  // HAVE_CUDA
-          }
-        });
-
-    _cachedResult = _evaluate(bufferInputs, dependentVals);
-    _dirty = false;
-  }
-  return _cachedResult;
+QueryRendererContext* XformOp::getRenderContext() {
+  CHECK(_prntXform && _prntXform->_ctx);
+  return _prntXform->_ctx.get();
 }
 
-bool XformOp::isDirty() const {
-  if (!_dirty) {
+XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName, CudaMappedBuffers* mapped_buffers) {
+  if (_dirty) {
+    EvaluatedDepOpMap dependentVals;
     auto depInfoPtr = _getDependencyOps();
+
+    _dirty = false;
+    _eval_finished = true;
     if (depInfoPtr) {
-      for (const auto& item : *depInfoPtr) {
-        if (item.second->isDirty()) {
-          return true;
+      for (auto& item : *depInfoPtr) {
+        auto evalInfo = item.second->evaluateInternal(evaluatorName, mapped_buffers);
+        _eval_finished = _eval_finished && evalInfo.eval_finished;
+
+        if (_eval_finished) {
+          auto insert = dependentVals.insert({item.first, evalInfo.value});
+          CHECK(insert.second);
         }
       }
     }
+
+    if (!_eval_finished) {
+      return {_eval_finished, _cachedResult};
+    }
+
+    auto evalResult = _evaluate(evaluatorName, mapped_buffers, dependentVals);
+    _eval_finished = evalResult.eval_finished;
+    _cachedResult = evalResult.value;
   }
-  return _dirty;
+
+  return {_eval_finished, _cachedResult};
 }
 
 XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const OpType depOpType) const {
@@ -203,6 +219,43 @@ XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const OpTyp
   auto opmap = _getDependencyOps(&depOpType);
   CHECK(opmap) << "Ops with dependencies need this defined";
   return opmap->at(attritr->second);
+}
+
+void XformOp::setDirty() {
+  _dirty = true;
+
+  bool cleanup = false;
+  for (auto& item : _dependents) {
+    auto ptr = item.second.lock();
+    if (ptr) {
+      ptr->setDirty();
+    } else {
+      cleanup = true;
+    }
+  }
+  if (cleanup) {
+    _cleanupDependents();
+  }
+}
+
+void XformOp::setDependent(const XformOpWkPtr& op) {
+  auto opptr = op.lock();
+  if (opptr) {
+    _dependents.insert({opptr.get(), opptr});
+  }
+
+  _cleanupDependents();
+}
+
+void XformOp::_cleanupDependents() {
+  auto itr = _dependents.begin();
+  while (itr != _dependents.end()) {
+    if (itr->second.expired()) {
+      itr = _dependents.erase(itr);
+    } else {
+      ++itr;
+    }
+  }
 }
 
 }  // namespace QueryRenderer

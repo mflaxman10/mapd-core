@@ -541,14 +541,19 @@ void HAHandler::insert_data(const TSessionId& session, const TInsertData& insert
   mapd_handler_->insert_data(session, insert_data);
 };
 
-void HAHandler::render_vega_raw_pixels(TRawPixelDataResult& _return,
-                                       const TSessionId& session,
-                                       const int64_t widget_id,
-                                       const int16_t node_idx,
-                                       const std::string& vega_json,
-                                       const std::string& nonce) {
-  mapd_handler_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json, nonce);
-};
+void HAHandler::start_render_query(TPendingRenderQuery& _return,
+                                   const TSessionId& session,
+                                   const int64_t widget_id,
+                                   const int16_t node_idx,
+                                   const std::string& vega_json) {
+  mapd_handler_->start_render_query(_return, session, widget_id, node_idx, vega_json);
+}
+
+void HAHandler::execute_next_render_step(TRenderStepResult& _return,
+                                         const TPendingRenderQuery& pending_render,
+                                         const TRenderDataAggMap& merged_data) {
+  mapd_handler_->execute_next_render_step(_return, pending_render, merged_data);
+}
 
 void HAHandler::clear_cpu_memory(const TSessionId& session) {
   mapd_handler_->clear_cpu_memory(session);

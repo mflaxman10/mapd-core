@@ -21,9 +21,6 @@
 #include "../AggregatedResult.h"
 #include "PersistentLeafClient.h"
 #include "QueryEngine/TargetMetaInfo.h"
-#ifdef HAVE_RENDERING
-#include "QueryRenderer/QueryRenderManager.h"
-#endif  // HAVE_RENDERING
 #include "Shared/mapd_shared_mutex.h"
 #include "DataMgr/MemoryLevel.h"
 
@@ -41,6 +38,10 @@ class RenderInfo;
 namespace Catalog_Namespace {
 class SessionInfo;
 }  // Catalog_Namespace
+
+namespace QueryRenderer {
+class QueryRenderManager;
+}  // namespace QueryRenderer
 
 struct ExecutionOptions;
 
@@ -127,6 +128,10 @@ class LeafAggregator {
   void broadcastResultSet(const ResultSet* result_set,
                           const TRowDescriptor& row_desc,
                           const std::vector<TPendingQuery>& pending_queries) const;
+
+  std::vector<TPendingRenderQuery> startRenderOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
+                                                       const int64_t widget_id,
+                                                       const std::string& vega_json);
 
   typedef std::map<TSessionId, std::vector<TSessionId>> SessionMap;
 

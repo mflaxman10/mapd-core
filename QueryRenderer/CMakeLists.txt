@@ -8,7 +8,7 @@ set(QUERY_RENDERER_LIBS ${Boost_LIBRARIES} ${OPENGL_gl_LIBRARY} ${PNG_LIBRARIES}
 
 set(QUERY_RENDERER_INCLUDE_DIRS ${Boost_INCLUDE_DIR} ${GL_INCLUDE_DIR} ${PNG_INCLUDE_DIR} ${CUDA_INCLUDE_DIR} ${Glog_INCLUDE_DIR} ThirdParty/rapidjson)
 
-set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp)
+set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp PendingRenderClosure.cpp ThriftUtils.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/QueryLineDataTable.cpp Data/QuerySourceDataTable.cpp Data/Utils.cpp Data/Types.cpp Data/Transforms/Enums.cpp Data/Transforms/Utils.cpp Data/Transforms/BaseXform.cpp Data/Transforms/AggXform.cpp Data/Transforms/AggXformOp.cpp Data/Transforms/FormulaXform.cpp Data/Transforms/FormulaXformOp.cpp Data/Transforms/XformOp.cpp)
 

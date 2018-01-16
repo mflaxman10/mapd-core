@@ -93,6 +93,9 @@ class BaseRenderProperty {
   QueryShaderStorageBufferShPtr getSsboPtr() const;
 
   bool usesScaleConfig() const { return (_scaleConfigPtr != nullptr || _scalePtr != nullptr); }
+  ScaleShPtr getScale() const {
+    return (_scalePtr ? _scalePtr : (_scaleConfigPtr ? _scaleConfigPtr->getScalePtr() : nullptr));
+  }
 
   const ScaleRefShPtr& getScaleReference() const { return _scaleConfigPtr; }
   bool hasAccumulatorScale() const { return (_scaleConfigPtr ? _scaleConfigPtr->hasAccumulator() : false); }
@@ -104,7 +107,7 @@ class BaseRenderProperty {
 
   void bindUniformScaleToRenderer(::Rendering::GL::Resources::GLShader* activeShader) const;
 
-  std::string getDataColumnName() { return _vboAttrName; }
+  std::string getDataColumnName() const { return _vboAttrName; }
   const QueryDataTableShPtr& getDataTablePtr() { return _dataPtr; }
 
   bool initGpuResources(const QueryRendererContext* ctx,

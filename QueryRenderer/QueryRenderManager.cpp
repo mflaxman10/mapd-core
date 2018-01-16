@@ -213,6 +213,9 @@ void runInternalExternalRenderCommand(QueryRenderManager::RenderCmdQueue& rndrCm
 }
 }  // namespace
 
+const int16_t QueryRenderManager::AGGREGATOR_NODE_IDX = -2;
+const int64_t QueryRenderManager::NON_DISTRIBUTED_NODE_IDX = -1;
+
 const std::chrono::milliseconds QueryRenderManager::maxWidgetIdleTime =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 
@@ -292,8 +295,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
   RUNTIME_EX_ASSERT(numGpus <= static_cast<int>(_cudaMgr->deviceProperties.size()),
                     "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                        std::to_string(_cudaMgr->deviceProperties.size()) +
-                        ", num GL devices: " + std::to_string(numGpus));
+                        std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
+                        std::to_string(numGpus));
 
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
 
@@ -1183,6 +1186,161 @@ PngData QueryRenderManager::renderToPng(const int compressionLevel) {
   return rtn;
 }
 
+void QueryRenderManager::_executeVegaParse(const std::string& userId,
+                                           const int widgetId,
+                                           const std::string& jsonStr,
+                                           RenderInfo* renderInfo,
+                                           std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
+  CHECK(renderTimerPtr);
+  auto clock_begin = timer_start();
+
+  _configureRenderInternal(jsonStr);
+
+  CHECK(renderInfo);
+
+  if (renderInfo->render_allocator_map_ptr) {
+    // unmap any used buffers from cuda back to opengl
+    renderInfo->render_allocator_map_ptr->prepForRendering(nullptr);
+  }
+
+  // Note: this time includes query queue time
+  renderTimerPtr->vega_parse_time_ms = timer_stop(clock_begin) - renderTimerPtr->execution_time_ms;
+}
+
+RenderRequestInfo QueryRenderManager::_executeRender(const std::string& userId,
+                                                     const int widgetId,
+                                                     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+                                                     QueryRenderCB queryRenderFunc) {
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(renderTimerPtr);
+
+  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've attained that
+  // lock. And the PendingRenderClosure should be making this call.
+  // Also note that we are not unsetting any query execution params or
+  // resetting query result buffers as that should also be handled in the
+  // destructor of the PendingRenderClosuere.
+
+  auto clock_begin = timer_start();
+
+  auto renderdata = queryRenderFunc(_activeItr->renderer);
+  _updateActiveLastRenderTime();
+
+  // Note: this time includes query queue time
+  renderTimerPtr->render_time_ms = timer_stop(clock_begin);
+
+  return RenderRequestInfo(
+      std::move(renderdata), renderTimerPtr->execution_time_ms, renderTimerPtr->getFullRenderTime());
+}
+
+void QueryRenderManager::_cleanupDistributedRender(const std::string& userId, const int widgetId) {
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  _rndrCmdQueue->runCommand([&] {
+    _activeItr->renderer->unsetQueryExecutionParams();
+    _resetQueryResultBuffers();
+  });
+}
+
+void QueryRenderManager::_setDistributedExecutionParamsInternal(
+    const std::string& userId,
+    const int widgetId,
+    Executor* executor,
+    QueryExecCB queryExecFunc,
+    std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+    const int16_t nodeIdx,
+    const bool doHitTest,
+    const bool doDepthTest) {
+  _rndrCmdQueue->runCommand([&] {
+    if (!_hasUserWidgetInternal(userId, widgetId)) {
+      _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
+    }
+    _setActiveUserWidgetInternal(userId, widgetId);
+    _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr, nodeIdx);
+  });
+}
+
+void QueryRenderManager::_executeDistributedParseInternal(const std::string& userId,
+                                                          const int widgetId,
+                                                          const std::string& jsonStr,
+                                                          RenderInfo* renderInfo,
+                                                          std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
+  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've attained that
+  // lock. And the PendingRenderClosure should be making this call.
+  // Also note that we are not unsetting any query execution params or
+  // resetting query result buffers as that should also be handled in the
+  // destructor of the PendingRenderClosuere.
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  _rndrCmdQueue->runCommand([&] { _executeVegaParse(userId, widgetId, jsonStr, renderInfo, renderTimerPtr); });
+}
+
+AggDataMap QueryRenderManager::_getDistributedMergeData(const std::string& userId, const int widgetId) const {
+  // SEE NOTE in _executeDistributedParseInternal about locking
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  return _activeItr->renderer->getAggDataMapAndClearOpp(true);
+}
+
+void QueryRenderManager::_setDistributedMergeData(const std::string& userId,
+                                                  const int widgetId,
+                                                  const AggDataMap& mergedData) {
+  // SEE NOTE in _executeDistributedParseInternal about locking
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  _rndrCmdQueue->runCommand([&] { _activeItr->renderer->setAggDataMap(mergedData); });
+}
+
+RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
+    const std::string& userId,
+    const int widgetId,
+    const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
+  // SEE NOTE in _executeDistributedParseInternal about locking
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  RenderRequestInfo rtn;
+  _rndrCmdQueue->runCommand([&] {
+    rtn = _executeRender(userId, widgetId, renderTimerPtr, [](const QueryRendererUqPtr& activeRenderer) {
+      return activeRenderer->renderRawData();
+    });
+  });
+  return rtn;
+}
+
+RenderRequestInfo QueryRenderManager::_executeCustomDistributedRenderInternal(
+    const std::string& userId,
+    const int widgetId,
+    QueryRenderCB queryRenderFunc,
+    const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
+  // SEE NOTE in _executeDistributedParseInternal about locking
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  RenderRequestInfo rtn;
+  _rndrCmdQueue->runCommand([&] { rtn = _executeRender(userId, widgetId, renderTimerPtr, queryRenderFunc); });
+  return rtn;
+}
+
+PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(const std::string& userId,
+                                                                       const int widgetId,
+                                                                       const std::string& jsonStr,
+                                                                       const std::vector<RawRenderData>& buffers,
+                                                                       const int compressionLevel) {
+  // SEE NOTE in _executeDistributedParseInternal about locking
+  PngData rtn;
+  CHECK(_activeItr != _rendererMap.end());
+  CHECK_EQ(_activeItr->userId, userId);
+  CHECK_EQ(_activeItr->widgetId, widgetId);
+  _rndrCmdQueue->runCommand([&] { rtn = _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel); });
+  return rtn;
+}
+
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const std::string& userId,
                                                              const int widgetId,
                                                              const std::string& jsonStr,
@@ -1199,42 +1357,21 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const std::string& 
   RenderRequestInfo rtn;
   _rndrCmdQueue->runCommand(
       [&] {
-        auto clock_begin = timer_start();
         if (!_hasUserWidgetInternal(userId, widgetId)) {
           _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
         }
-
         _setActiveUserWidgetInternal(userId, widgetId);
 
         _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr, nodeIdx);
-
-        try {
-          _configureRenderInternal(jsonStr);
-
-          CHECK(renderInfo);
-
-          if (renderInfo->render_allocator_map_ptr) {
-            // unmap any used buffers from cuda back to opengl
-            renderInfo->render_allocator_map_ptr->prepForRendering(nullptr);
-          }
-
-          auto renderdata = queryRenderFunc(_activeItr->renderer);
-          _updateActiveLastRenderTime();
-
-          // Note: this time includes query queue time
-          int64_t render_time_ms = timer_stop(clock_begin);
-
-          _activeItr->renderer->unsetQueryExecutionParams();
-
-          rtn = RenderRequestInfo(std::move(renderdata),
-                                  renderTimerPtr->execution_time_ms,
-                                  render_time_ms - renderTimerPtr->execution_time_ms - renderTimerPtr->queue_time_ms);
-        } catch (const std::exception& e) {
-          _activeItr->renderer->unsetQueryExecutionParams();
-          throw std::runtime_error(e.what());
-        }
+        _executeVegaParse(userId, widgetId, jsonStr, renderInfo, renderTimerPtr);
+        rtn = _executeRender(userId, widgetId, renderTimerPtr, queryRenderFunc);
       },
-      [this] { _resetQueryResultBuffers(); });
+      [this] {
+        if (_activeItr != _rendererMap.end()) {
+          _activeItr->renderer->unsetQueryExecutionParams();
+        }
+        _resetQueryResultBuffers();
+      });
   return rtn;
 }
 

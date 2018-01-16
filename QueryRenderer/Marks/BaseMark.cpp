@@ -173,6 +173,24 @@ BaseMark::BaseMark(GeomType geomType,
 
 BaseMark::~BaseMark() {}
 
+const std::vector<QueryDataTableShPtr> BaseMark::getDataRefs() const {
+  std::vector<QueryDataTableShPtr> rtn;
+  if (_dataPtr) {
+    rtn.push_back(_dataPtr);
+  }
+  const auto usedProps = _getUsedProps();
+  for (const auto& prop : usedProps) {
+    const auto scaleRef = prop->getScale();
+    if (scaleRef) {
+      const auto dataRefs = scaleRef->getDataRefs();
+      for (const auto& dataRef : dataRefs) {
+        rtn.push_back(dataRef);
+      }
+    }
+  }
+  return rtn;
+}
+
 bool BaseMark::hasAccumulator() const {
   return !_activeAccumulator.expired();
 }
@@ -269,7 +287,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
   return rtn;
 }
 
-void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool force) {
+void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force) {
   // Now update which props are vbo-defined, and which will be uniforms
   size_t sum = _vboProps.size() + _ssboProps.size() + _uniformProps.size();
   CHECK(sum == 0 || usedProps.size() == sum || usedProps.size() == sum - 1);  // include the possible use of key
@@ -300,8 +318,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
-                                                     << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS)
+            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
           auto keyName = key.getName();
@@ -349,8 +367,8 @@ void BaseMark::_updateProps(const std::set<BaseRenderProperty*>& usedProps, bool
         // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS) << std::string(*this) << " (isEmpty? " << _isEmpty
-                                                     << ") - property: " << prop->getName();
+        CHECK(!_isEmpty || _type == GeomType::POLYS)
+            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
         ++vboCnt;
 
         if (_vboProps.insert(prop).second) {

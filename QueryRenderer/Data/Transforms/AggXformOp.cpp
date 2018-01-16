@@ -1,4 +1,6 @@
 #include "AggXformOp.h"
+#include "BaseXform.h"
+#include "../../QueryRendererContext.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
@@ -99,236 +101,398 @@ void AggOp::_validateInputs() {
 }
 
 /*********************** COUNT evaluation ***********************/
-AnyDataType AggCountOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                  const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
+XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName,
+                                          XformOp::CudaMappedBuffers* mappedBuffers,
+                                          const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
   try {
-    if (itr->bufferDataMap.size()) {
-      auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-      auto elemitr = itr->bufferDataMap.begin();
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      auto val = thrust::getColumnCount(elemitr->second.thrustDataPtr,
-                                        elemitr->second.numbytes,
-                                        elemitr->second.buf,
-                                        elemitr->second.invalidKey,
-                                        itr->attrName,
-                                        itr->dataLayout);
-      while (++elemitr != itr->bufferDataMap.end()) {
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-        val += thrust::getColumnCount(elemitr->second.thrustDataPtr,
-                                      elemitr->second.numbytes,
-                                      elemitr->second.buf,
-                                      elemitr->second.invalidKey,
-                                      itr->attrName,
-                                      itr->dataLayout);
-      }
-      return val;
+    AnyDataType val;
+    bool eval_finished = true;
+    auto ctx = getRenderContext();
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
     } else {
-      return AnyDataType(QueryDataType::INT, 0);
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+        if (itr->bufferDataMap.size()) {
+          auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+          auto elemitr = itr->bufferDataMap.begin();
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = thrust::getColumnCount(elemitr->second.thrustDataPtr,
+                                       elemitr->second.numbytes,
+                                       elemitr->second.buf,
+                                       elemitr->second.invalidKey,
+                                       itr->attrName,
+                                       itr->dataLayout);
+          while (++elemitr != itr->bufferDataMap.end()) {
+            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            val += thrust::getColumnCount(elemitr->second.thrustDataPtr,
+                                          elemitr->second.numbytes,
+                                          elemitr->second.buf,
+                                          elemitr->second.invalidKey,
+                                          itr->attrName,
+                                          itr->dataLayout);
+          }
+        } else {
+          val = AnyDataType(QueryDataType::INT, 0);
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
+      }
     }
+
+    return {eval_finished, val};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
+  return {true, AnyDataType(QueryDataType::INT, 0)};
 #endif  // HAVE_CUDA
 }
 
 /*********************** VALID evaluation ***********************/
-AnyDataType AggValidOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                  const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
+XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName,
+                                          XformOp::CudaMappedBuffers* mappedBuffers,
+                                          const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
   try {
-    if (itr->bufferDataMap.size()) {
-      auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-      auto elemitr = itr->bufferDataMap.begin();
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      auto val = thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
-                                             elemitr->second.numbytes,
-                                             elemitr->second.buf,
-                                             elemitr->second.invalidKey,
-                                             itr->attrName,
-                                             itr->dataLayout);
-      while (++elemitr != itr->bufferDataMap.end()) {
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-        val += thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
-                                           elemitr->second.numbytes,
-                                           elemitr->second.buf,
-                                           elemitr->second.invalidKey,
-                                           itr->attrName,
-                                           itr->dataLayout);
-      }
-      return val;
+    AnyDataType val;
+    bool eval_finished = true;
+    auto ctx = getRenderContext();
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
     } else {
-      return AnyDataType(QueryDataType::INT, 0);
-    }
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
-  }
-#else
-  CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
-#endif  // HAVE_CUDA
-}
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
 
-/*********************** MISSING evaluation ***********************/
-AnyDataType AggMissingOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                    const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
-#ifdef HAVE_CUDA
-  try {
-    if (itr->bufferDataMap.size()) {
-      auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-      auto elemitr = itr->bufferDataMap.begin();
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      auto val = thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
+        if (itr->bufferDataMap.size()) {
+          auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+          auto elemitr = itr->bufferDataMap.begin();
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
+                                            elemitr->second.numbytes,
+                                            elemitr->second.buf,
+                                            elemitr->second.invalidKey,
+                                            itr->attrName,
+                                            itr->dataLayout);
+          while (++elemitr != itr->bufferDataMap.end()) {
+            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            val += thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
                                                elemitr->second.numbytes,
                                                elemitr->second.buf,
                                                elemitr->second.invalidKey,
                                                itr->attrName,
                                                itr->dataLayout);
-      while (++elemitr != itr->bufferDataMap.end()) {
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-        val += thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
-                                             elemitr->second.numbytes,
-                                             elemitr->second.buf,
-                                             elemitr->second.invalidKey,
-                                             itr->attrName,
-                                             itr->dataLayout);
+          }
+        } else {
+          val = AnyDataType(QueryDataType::INT, 0);
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
       }
-      return val;
-    } else {
-      return AnyDataType(QueryDataType::INT, 0);
     }
+
+    return {eval_finished, val};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
+  return {true, AnyDataType(QueryDataType::INT, 0)};
+#endif  // HAVE_CUDA
+}
+
+/*********************** MISSING evaluation ***********************/
+XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorName,
+                                            XformOp::CudaMappedBuffers* mappedBuffers,
+                                            const EvaluatedDepOpMap& dependencyResults) {
+#ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
+  try {
+    AnyDataType val;
+
+    auto ctx = getRenderContext();
+    bool eval_finished = true;
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
+    } else {
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+
+        if (itr->bufferDataMap.size()) {
+          auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+          auto elemitr = itr->bufferDataMap.begin();
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
+                                              elemitr->second.numbytes,
+                                              elemitr->second.buf,
+                                              elemitr->second.invalidKey,
+                                              itr->attrName,
+                                              itr->dataLayout);
+          while (++elemitr != itr->bufferDataMap.end()) {
+            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            val += thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
+                                                 elemitr->second.numbytes,
+                                                 elemitr->second.buf,
+                                                 elemitr->second.invalidKey,
+                                                 itr->attrName,
+                                                 itr->dataLayout);
+          }
+        } else {
+          val = AnyDataType(QueryDataType::INT, 0);
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
+      }
+    }
+
+    return {eval_finished, val};
+  } catch (std::runtime_error& err) {
+    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
+  }
+#else
+  CHECK(false) << "Not implemented yet";
+  return {true, AnyDataType(QueryDataType::INT, 0)};
 #endif  // HAVE_CUDA
 }
 
 /*********************** MIN evaluation ***********************/
-AnyDataType AggMinOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
+XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
+                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
   try {
-    RUNTIME_EX_ASSERT(itr->bufferDataMap.size(),
-                      std::string(*this) + ": There is no data from which to calculate the minimum.");
-    auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-    auto elemitr = itr->bufferDataMap.begin();
-    checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-    auto val = thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
-                                        elemitr->second.numbytes,
-                                        elemitr->second.buf,
-                                        elemitr->second.invalidKey,
-                                        itr->attrName,
-                                        itr->dataLayout);
-    while (++elemitr != itr->bufferDataMap.end()) {
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      val = std::min(val,
-                     thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
-                                              elemitr->second.numbytes,
-                                              elemitr->second.buf,
-                                              elemitr->second.invalidKey,
-                                              itr->attrName,
-                                              itr->dataLayout));
+    AnyDataType val(QueryDataType::INT, std::numeric_limits<int>::max());
+    auto ctx = getRenderContext();
+    bool eval_finished = true;
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
+    } else {
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+
+        RUNTIME_EX_ASSERT(itr->bufferDataMap.size(),
+                          std::string(*this) + ": There is no data from which to calculate the minimum.");
+        auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+        auto elemitr = itr->bufferDataMap.begin();
+        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+        val = thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
+                                       elemitr->second.numbytes,
+                                       elemitr->second.buf,
+                                       elemitr->second.invalidKey,
+                                       itr->attrName,
+                                       itr->dataLayout);
+
+        while (++elemitr != itr->bufferDataMap.end()) {
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = std::min(val,
+                         thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
+                                                  elemitr->second.numbytes,
+                                                  elemitr->second.buf,
+                                                  elemitr->second.invalidKey,
+                                                  itr->attrName,
+                                                  itr->dataLayout));
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
+      }
     }
-    return val;
+
+    return {eval_finished, val};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
+  return {true, AnyDataType(QueryDataType::INT, 0)};
 #endif  // HAVE_CUDA
 }
 
 /*********************** MAX evaluation ***********************/
-AnyDataType AggMaxOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
+XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
+                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
   try {
-    RUNTIME_EX_ASSERT(itr->bufferDataMap.size(),
-                      std::string(*this) + ": There is no data from which to calculate the minimum.");
-    auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-    auto elemitr = itr->bufferDataMap.begin();
-    checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-    auto val = thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
+    AnyDataType val(QueryDataType::INT, std::numeric_limits<int>::lowest());
+    auto ctx = getRenderContext();
+    bool eval_finished = true;
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
+    } else {
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+
+        RUNTIME_EX_ASSERT(itr->bufferDataMap.size(),
+                          std::string(*this) + ": There is no data from which to calculate the maximum.");
+        auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+        auto elemitr = itr->bufferDataMap.begin();
+        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+        val = thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
+                                       elemitr->second.numbytes,
+                                       elemitr->second.buf,
+                                       elemitr->second.invalidKey,
+                                       itr->attrName,
+                                       itr->dataLayout);
+        while (++elemitr != itr->bufferDataMap.end()) {
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = std::max(val,
+                         thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
+                                                  elemitr->second.numbytes,
+                                                  elemitr->second.buf,
+                                                  elemitr->second.invalidKey,
+                                                  itr->attrName,
+                                                  itr->dataLayout));
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
+      }
+    }
+
+    return {eval_finished, val};
+  } catch (std::runtime_error& err) {
+    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
+  }
+#else
+  CHECK(false) << "Not implemented yet";
+  return {true, AnyDataType(QueryDataType::INT, 0)};
+#endif  // HAVE_CUDA
+}
+
+/*********************** SUM evaluation ***********************/
+XformOp::EvalResult AggSumOp::_evaluate(const std::string& evaluatorName,
+                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        const EvaluatedDepOpMap& dependencyResults) {
+#ifdef HAVE_CUDA
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
+  try {
+    AnyDataType val;
+    auto ctx = getRenderContext();
+    bool eval_finished = true;
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
+    } else {
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+
+        if (itr->bufferDataMap.size()) {
+          auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+          auto elemitr = itr->bufferDataMap.begin();
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = thrust::getColumnSum(elemitr->second.thrustDataPtr,
+                                     elemitr->second.numbytes,
+                                     elemitr->second.buf,
+                                     elemitr->second.invalidKey,
+                                     itr->attrName,
+                                     itr->dataLayout);
+          while (++elemitr != itr->bufferDataMap.end()) {
+            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            val += thrust::getColumnSum(elemitr->second.thrustDataPtr,
                                         elemitr->second.numbytes,
                                         elemitr->second.buf,
                                         elemitr->second.invalidKey,
                                         itr->attrName,
                                         itr->dataLayout);
-    while (++elemitr != itr->bufferDataMap.end()) {
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      val = std::max(val,
-                     thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
-                                              elemitr->second.numbytes,
-                                              elemitr->second.buf,
-                                              elemitr->second.invalidKey,
-                                              itr->attrName,
-                                              itr->dataLayout));
-    }
-    return val;
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
-  }
-#else
-  CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
-#endif  // HAVE_CUDA
-}
+          }
+        } else {
+          val = AnyDataType(QueryDataType::INT, 0);
+        }
 
-/*********************** SUM evaluation ***********************/
-AnyDataType AggSumOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
-#ifdef HAVE_CUDA
-  try {
-    if (itr->bufferDataMap.size()) {
-      auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-      auto elemitr = itr->bufferDataMap.begin();
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      auto val = thrust::getColumnSum(elemitr->second.thrustDataPtr,
-                                      elemitr->second.numbytes,
-                                      elemitr->second.buf,
-                                      elemitr->second.invalidKey,
-                                      itr->attrName,
-                                      itr->dataLayout);
-      while (++elemitr != itr->bufferDataMap.end()) {
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-        val += thrust::getColumnSum(elemitr->second.thrustDataPtr,
-                                    elemitr->second.numbytes,
-                                    elemitr->second.buf,
-                                    elemitr->second.invalidKey,
-                                    itr->attrName,
-                                    itr->dataLayout);
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
       }
-      return val;
-    } else {
-      return AnyDataType(QueryDataType::INT, 0);
     }
+
+    return {eval_finished, val};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return AnyDataType(QueryDataType::INT, 0);
+  return {true, AnyDataType(QueryDataType::INT, 0)};
 #endif  // HAVE_CUDA
 }
 
 /*********************** AVG evaluation ***********************/
-AnyDataType AggAvgOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) {
+XformOp::EvalResult AggAvgOp::_evaluate(const std::string& evaluatorName,
+                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        const EvaluatedDepOpMap& dependencyResults) {
   auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
   auto sumitr = dependencyResults.find(depoutputs.at(OpType::SUM));
   CHECK(cntitr != dependencyResults.end());
@@ -336,12 +500,22 @@ AnyDataType AggAvgOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const 
   switch (sumitr->second.getType()) {
     case QueryDataType::INT:
     case QueryDataType::UINT:
-    case QueryDataType::FLOAT:
-      return AnyDataType(QueryDataType::FLOAT, sumitr->second.getVal<float>() / cntitr->second.getVal<float>());
+    case QueryDataType::FLOAT: {
+      auto denom = cntitr->second.getVal<float>();
+      if (!denom) {
+        return {true, AnyDataType(QueryDataType::FLOAT, 0.0f)};
+      }
+      return {true, AnyDataType(QueryDataType::FLOAT, sumitr->second.getVal<float>() / denom)};
+    }
     case QueryDataType::INT64:
     case QueryDataType::UINT64:
-    case QueryDataType::DOUBLE:
-      return AnyDataType(QueryDataType::DOUBLE, sumitr->second.getVal<double>() / cntitr->second.getVal<double>());
+    case QueryDataType::DOUBLE: {
+      auto denom = cntitr->second.getVal<double>();
+      if (!denom) {
+        return {true, AnyDataType(QueryDataType::DOUBLE, 0.0)};
+      }
+      return {true, AnyDataType(QueryDataType::DOUBLE, sumitr->second.getVal<double>() / denom)};
+    }
     default:
       THROW_RUNTIME_EX("The op \"" + getOpTypeAsStr() + "\" does not support data of type " +
                        to_string(sumitr->second.getType()) +
@@ -349,118 +523,147 @@ AnyDataType AggAvgOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo, const 
   }
 }
 
-/*********************** VARIANCE evaluation ***********************/
-AnyDataType AggVarianceOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                     const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
-
-  auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
-  auto avgitr = dependencyResults.find(depoutputs.at(OpType::AVG));
-  CHECK(cntitr != dependencyResults.end());
-  CHECK(avgitr != dependencyResults.end());
-
+/*********************** SQDIFFSUM evaluation (variance dependency only) ***********************/
+XformOp::EvalResult AggSqDiffSumOp::_evaluate(const std::string& evaluatorName,
+                                              XformOp::CudaMappedBuffers* mappedBuffers,
+                                              const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  AnyDataType sqdiffsum(QueryDataType::INT, 0);
-  if (itr->bufferDataMap.size()) {
-    auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-    auto elemitr = itr->bufferDataMap.begin();
-    checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-    sqdiffsum = thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
+  CHECK_EQ(_inputs.size(), 1);
+  const auto inputitr = _inputs.begin();
+  auto avgitr = dependencyResults.find(depoutputs.at(OpType::AVG));
+  CHECK(avgitr != dependencyResults.end());
+  try {
+    AnyDataType val(QueryDataType::INT, 0);
+    auto ctx = getRenderContext();
+    bool eval_finished = true;
+    const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+    if (is_distrib_render &&
+        ctx->hasAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false)) {
+      val =
+          ctx->getAggData(evaluatorName, _prntXform->getSourceDataTableName(), inputitr->attrName, getOpType(), false);
+    } else {
+      auto bufferInfo = mappedBuffers->getCudaBuffersForInputs(_prntXform->getInputDataTable(), _inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1);
+        auto itr = bufferInfo.begin();
+
+        if (itr->bufferDataMap.size()) {
+          auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
+          auto elemitr = itr->bufferDataMap.begin();
+          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          val = thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
                                            elemitr->second.numbytes,
                                            elemitr->second.buf,
                                            elemitr->second.invalidKey,
                                            itr->attrName,
                                            itr->dataLayout,
                                            avgitr->second);
-    while (++elemitr != itr->bufferDataMap.end()) {
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      sqdiffsum += thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
+          while (++elemitr != itr->bufferDataMap.end()) {
+            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            val += thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
                                               elemitr->second.numbytes,
                                               elemitr->second.buf,
                                               elemitr->second.invalidKey,
                                               itr->attrName,
                                               itr->dataLayout,
                                               avgitr->second);
+          }
+        }
+
+        if (is_distrib_render) {
+          ctx->setAggData(evaluatorName, _prntXform->getSourceDataTableName(), itr->attrName, getOpType(), val, true);
+          eval_finished = ctx->isAggregatorRender();
+        }
+      } else {
+        CHECK(is_distrib_render);
+        eval_finished = false;
+      }
     }
+
+    return {eval_finished, val};
+  } catch (std::runtime_error& err) {
+    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
 #else
-  CHECK(false) << "Not implemented yet.";
-  AnyDataType sqdiffsum(QueryDataType::INT, 0);
+  CHECK(false) << "Not implemented yet";
+  return {true, AnyDataType(QueryDataType::INT, 0)};
 #endif  // HAVE_CUDA
+}
 
-  switch (sqdiffsum.getType()) {
+/*********************** VARIANCE evaluation ***********************/
+XformOp::EvalResult AggVarianceOp::_evaluate(const std::string& evaluatorName,
+                                             XformOp::CudaMappedBuffers* mappedBuffers,
+                                             const EvaluatedDepOpMap& dependencyResults) {
+  auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
+  auto sqdiffsumitr = dependencyResults.find(depoutputs.at(OpType::SQDIFFSUM));
+  CHECK(cntitr != dependencyResults.end());
+  CHECK(sqdiffsumitr != dependencyResults.end());
+
+  switch (sqdiffsumitr->second.getType()) {
+    case QueryDataType::INT:
+    case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
-      float val = sqdiffsum.getVal<float>() / (cntitr->second.getVal<float>() - 1);
-      return AnyDataType(QueryDataType::FLOAT, val);
+      auto denom = cntitr->second.getVal<float>();
+      float val = 0.0f;
+      if (denom > 1) {
+        val = sqdiffsumitr->second.getVal<float>() / (denom - 1);
+      }
+      return {true, AnyDataType(QueryDataType::FLOAT, val)};
     } break;
+    case QueryDataType::INT64:
+    case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
-      double val = sqdiffsum.getVal<double>() / (cntitr->second.getVal<double>() - 1);
-      return AnyDataType(QueryDataType::DOUBLE, val);
+      auto denom = cntitr->second.getVal<double>();
+      double val = 0.0f;
+      if (denom > 1) {
+        val = sqdiffsumitr->second.getVal<double>() / (denom - 1);
+      }
+      return {true, AnyDataType(QueryDataType::DOUBLE, val)};
     } break;
     default:
-      CHECK(false) << "The op " + std::string(*this) + " does not support data of type " << sqdiffsum.getType()
-                   << ". Only float and doubles are currently supported.";
+      CHECK(false) << "The op " + std::string(*this) + " does not support data of type "
+                   << sqdiffsumitr->second.getType() << ". Only float and doubles are currently supported.";
   }
 
-  return sqdiffsum;
+  return {true, sqdiffsumitr->second};
 }
 
 /*********************** VARIANCEP evaluation ***********************/
-AnyDataType AggVariancePOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                      const EvaluatedDepOpMap& dependencyResults) {
-  CHECK_EQ(bufferInfo.size(), 1);
-  auto itr = bufferInfo.begin();
-
+XformOp::EvalResult AggVariancePOp::_evaluate(const std::string& evaluatorName,
+                                              XformOp::CudaMappedBuffers* mappedBuffers,
+                                              const EvaluatedDepOpMap& dependencyResults) {
   auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
-  auto avgitr = dependencyResults.find(depoutputs.at(OpType::AVG));
+  auto sqdiffsumitr = dependencyResults.find(depoutputs.at(OpType::SQDIFFSUM));
   CHECK(cntitr != dependencyResults.end());
-  CHECK(avgitr != dependencyResults.end());
+  CHECK(sqdiffsumitr != dependencyResults.end());
 
-#ifdef HAVE_CUDA
-  AnyDataType sqdiffsum(QueryDataType::INT, 0);
-  if (itr->bufferDataMap.size()) {
-    auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
-    auto elemitr = itr->bufferDataMap.begin();
-    checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-    sqdiffsum = thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
-                                           elemitr->second.numbytes,
-                                           elemitr->second.buf,
-                                           elemitr->second.invalidKey,
-                                           itr->attrName,
-                                           itr->dataLayout,
-                                           avgitr->second);
-    while (++elemitr != itr->bufferDataMap.end()) {
-      checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
-      sqdiffsum += thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
-                                              elemitr->second.numbytes,
-                                              elemitr->second.buf,
-                                              elemitr->second.invalidKey,
-                                              itr->attrName,
-                                              itr->dataLayout,
-                                              avgitr->second);
-    }
-  }
-#else
-  CHECK(false) << "Not implemented yet.";
-  AnyDataType sqdiffsum(QueryDataType::INT, 0);
-#endif  // HAVE_CUDA
-
-  switch (sqdiffsum.getType()) {
+  switch (sqdiffsumitr->second.getType()) {
+    case QueryDataType::INT:
+    case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
-      float val = sqdiffsum.getVal<float>() / (cntitr->second.getVal<float>());
-      return AnyDataType(QueryDataType::FLOAT, val);
+      float val = 0.0f;
+      float denom = cntitr->second.getVal<float>();
+      if (denom > 0) {
+        val = sqdiffsumitr->second.getVal<float>() / denom;
+      }
+      return {true, AnyDataType(QueryDataType::FLOAT, val)};
     } break;
+    case QueryDataType::INT64:
+    case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
-      double val = sqdiffsum.getVal<double>() / (cntitr->second.getVal<double>());
-      return AnyDataType(QueryDataType::DOUBLE, val);
+      double val = 0.0f;
+      double denom = cntitr->second.getVal<double>();
+      if (denom > 0) {
+        val = sqdiffsumitr->second.getVal<double>() / denom;
+      }
+      return {true, AnyDataType(QueryDataType::DOUBLE, val)};
     } break;
     default:
-      CHECK(false) << "The op " + std::string(*this) + " does not support data of type " << sqdiffsum.getType()
-                   << ". Only float and doubles are currently supported.";
+      CHECK(false) << "The op " + std::string(*this) + " does not support data of type "
+                   << sqdiffsumitr->second.getType() << ". Only float and doubles are currently supported.";
   }
 
-  return sqdiffsum;
+  return {true, sqdiffsumitr->second};
 }
 
 /*********************** STDDEV evaluation ***********************/
@@ -468,11 +671,23 @@ namespace {
 AnyDataType evaluateStdDev(const XformOp* op, const AnyDataType& variance) {
   switch (variance.getType()) {
     case QueryDataType::FLOAT: {
-      float val = sqrt(variance.getVal<float>());
+      float var = variance.getVal<float>();
+      float val = 0.0f;
+      LOG_IF(WARNING, var < 0.0) << "Attempting to calculate a stddev with a variance < 0 for operator "
+                                 << std::string(*op);
+      if (var > 0) {
+        val = sqrt(var);
+      }
       return AnyDataType(QueryDataType::FLOAT, val);
     } break;
     case QueryDataType::DOUBLE: {
-      double val = sqrt(variance.getVal<double>());
+      double var = variance.getVal<double>();
+      double val = 0.0f;
+      LOG_IF(WARNING, var < 0.0) << "Attempting to calculate a stddev with a variance < 0 for operator "
+                                 << std::string(*op);
+      if (var > 0) {
+        val = sqrt(var);
+      }
       return AnyDataType(QueryDataType::DOUBLE, val);
     } break;
     default:
@@ -484,19 +699,21 @@ AnyDataType evaluateStdDev(const XformOp* op, const AnyDataType& variance) {
 }
 }  // namespace
 
-AnyDataType AggStdDevOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                   const EvaluatedDepOpMap& dependencyResults) {
+XformOp::EvalResult AggStdDevOp::_evaluate(const std::string& evaluatorName,
+                                           XformOp::CudaMappedBuffers* mappedBuffers,
+                                           const EvaluatedDepOpMap& dependencyResults) {
   auto varitr = dependencyResults.find(depoutputs.at(OpType::VARIANCE));
   CHECK(varitr != dependencyResults.end());
-  return evaluateStdDev(this, varitr->second);
+  return {true, evaluateStdDev(this, varitr->second)};
 }
 
 /*********************** STDDEVP evaluation ***********************/
-AnyDataType AggStdDevPOp::_evaluate(const XformOp::BufferInfoMap& bufferInfo,
-                                    const EvaluatedDepOpMap& dependencyResults) {
+XformOp::EvalResult AggStdDevPOp::_evaluate(const std::string& evaluatorName,
+                                            XformOp::CudaMappedBuffers* mappedBuffers,
+                                            const EvaluatedDepOpMap& dependencyResults) {
   auto varitr = dependencyResults.find(depoutputs.at(OpType::VARIANCEP));
   CHECK(varitr != dependencyResults.end());
-  return evaluateStdDev(this, varitr->second);
+  return {true, evaluateStdDev(this, varitr->second)};
 }
 
 /*********************** Operator Dependency Info ***********************/
@@ -577,8 +794,34 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const OpType* opType) const
   return &_dependentOps;
 }
 
+/*********************** SQDIFFSUM dependency info ***********************/
+const XformOp::DepOpDefsMap AggSqDiffSumOp::depoutputs = {{OpType::AVG, "avgval"}};
+
+XformOp::DepOpInfoMap AggSqDiffSumOp::getRequiredDependencyInfo() const {
+  return generateInputDependencyInfo(this, depoutputs);
+}
+
+void AggSqDiffSumOp::setDependency(const XformOpShPtr& op) {
+  setInputDependency(this, depoutputs, _dependentOps, op);
+}
+
+const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(const OpType* opType) const {
+  if (!opType || *opType == OpType::AVG) {
+    auto output = depoutputs.at(OpType::AVG);
+    if (_dependentOps.find(output) == _dependentOps.end()) {
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggAvgOp(_prntXform, getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+    }
+  }
+
+  return &_dependentOps;
+}
+
 /*********************** VARIANCE dependency info ***********************/
-const XformOp::DepOpDefsMap AggVarianceOp::depoutputs = {{OpType::COUNT, "cntval"}, {OpType::AVG, "avgval"}};
+const XformOp::DepOpDefsMap AggVarianceOp::depoutputs = {{OpType::COUNT, "cntval"},
+                                                         {OpType::SQDIFFSUM, "sqdiffsumval"}};
 
 XformOp::DepOpInfoMap AggVarianceOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, depoutputs);
@@ -599,13 +842,13 @@ const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(const OpType* opType) 
     }
   }
 
-  if (!opType || *opType == OpType::AVG) {
-    const auto& output = depoutputs.at(OpType::AVG);
+  if (!opType || *opType == OpType::SQDIFFSUM) {
+    const auto& output = depoutputs.at(OpType::SQDIFFSUM);
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(
-          std::piecewise_construct,
-          std::forward_as_tuple(output),
-          std::forward_as_tuple(new AggSumOp(_prntXform, getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+      _dependentOps.emplace(std::piecewise_construct,
+                            std::forward_as_tuple(output),
+                            std::forward_as_tuple(new AggSqDiffSumOp(
+                                _prntXform, getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
     }
   }
 

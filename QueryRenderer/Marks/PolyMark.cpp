@@ -60,8 +60,8 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
 
 PolyMark::~PolyMark() {}
 
-std::set<BaseRenderProperty*> PolyMark::_getUsedProps() {
-  std::set<BaseRenderProperty*> rtn = {
+std::set<const BaseRenderProperty*> PolyMark::_getUsedProps() const {
+  std::set<const BaseRenderProperty*> rtn = {
       &x, &y, &fillColor, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
@@ -479,7 +479,7 @@ void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
 }
 
 void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                                      const std::set<BaseRenderProperty*>& props,
+                                      const std::set<const BaseRenderProperty*>& props,
                                       const bool isFillPass) {
   std::unordered_map<std::string, std::string> subroutines;
 

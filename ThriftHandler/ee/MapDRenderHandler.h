@@ -44,11 +44,15 @@ class MapDRenderHandler {
                    const int32_t compression_level,
                    const std::string& nonce);
 
-  void render_vega_raw_pixels(TRawPixelDataResult& _return,
-                              const Catalog_Namespace::SessionInfo& session_info,
-                              const int64_t widget_id,
-                              const int16_t node_idx,
-                              const std::string& vega_json);
+  void start_render_query(TPendingRenderQuery& _return,
+                          const TSessionId& session,
+                          const int64_t widget_id,
+                          const int16_t node_idx,
+                          const std::string& vega_json);
+
+  void execute_next_render_step(TRenderStepResult& _return,
+                                const TPendingRenderQuery& pending_render,
+                                const TRenderDataAggMap& merged_data);
 
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const Catalog_Namespace::SessionInfo& session_info,

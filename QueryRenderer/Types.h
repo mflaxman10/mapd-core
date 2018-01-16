@@ -14,12 +14,21 @@ class Executor;
 
 namespace QueryRenderer {
 
+class AnyDataType;
+
 enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
 
 struct RenderQueryExecuteTimer {
   int64_t queue_time_ms;
   int64_t execution_time_ms;
+  int64_t vega_parse_time_ms;
   int64_t render_time_ms;
+
+  RenderQueryExecuteTimer() : queue_time_ms(0), execution_time_ms(0), vega_parse_time_ms(0), render_time_ms(0) {}
+
+  inline int64_t getFullRenderTime() const {
+    return vega_parse_time_ms + render_time_ms - queue_time_ms - execution_time_ms;
+  }
 };
 
 enum class RefType { DATA = 0, SCALE };
@@ -266,14 +275,14 @@ struct RenderQueryExecuteData {
 
   RenderQueryExecuteData() : execute_time_ms(0), in_situ_data(false) {}
 
-  RenderQueryExecuteData(std::shared_ptr<ResultSet>& result_rows,
-                         std::vector<TargetMetaInfo>& target_meta_info,
-                         std::vector<TableIdNamePair>& referenced_tables,
-                         int64_t execute_time_ms,
-                         bool in_situ_data,
-                         std::shared_ptr<QueryDataLayout> vbo_data_layout,
-                         std::shared_ptr<QueryDataLayout> ssbo_data_layout,
-                         std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
+  RenderQueryExecuteData(const std::shared_ptr<ResultSet> result_rows,
+                         const std::vector<TargetMetaInfo>& target_meta_info,
+                         const std::vector<TableIdNamePair>& referenced_tables,
+                         const int64_t execute_time_ms,
+                         const bool in_situ_data,
+                         const QueryDataLayoutShPtr vbo_data_layout,
+                         const QueryDataLayoutShPtr ssbo_data_layout,
+                         const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
       : result_rows(result_rows),
         target_meta_info(target_meta_info),
         referenced_tables(referenced_tables),
@@ -288,17 +297,23 @@ typedef std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
                                              Executor*,
                                              const std::string&,
                                              const rapidjson::Value*,
-                                             RenderQuerySpecialtyType)>
+                                             const RenderQuerySpecialtyType)>
     QueryExecCB;
 
 typedef std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)> QueryRenderCB;
+typedef std::unordered_map<
+    std::string,
+    std::unordered_map<std::string, std::unordered_map<std::string, std::unordered_map<int, AnyDataType>>>>
+    AggDataMap;
 
+std::string to_string(const RefEventType eventType);
 std::string to_string(const UserWidgetIdPair& value);
 std::string to_string(const RefType refType);
 std::string to_string(const RefEventType refEventType);
 
 }  // namespace QueryRenderer
 
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType eventType);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::UserWidgetIdPair& value);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refType);

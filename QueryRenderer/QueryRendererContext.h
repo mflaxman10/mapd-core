@@ -7,6 +7,7 @@
 #include "Data/Types.h"
 #include "Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
+#include "Data/Transforms/Enums.h"
 #include <Rendering/Math/Matrix2d.h>
 #include <CudaMgr/CudaMgr.h>
 
@@ -73,9 +74,12 @@ class QueryRendererContext {
   const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;
   size_t getNumTotalMarks() const;
   size_t getNumAggRenderableMarks() const;
+  size_t getNumSoloAggRenderableMarks() const;
 
-  RefCallbackId subscribeToRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
-  void unsubscribeFromRefEvent(RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);
+  RefCallbackId subscribeToRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
+  void unsubscribeFromRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);
+  void fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj);
+  void fireRefEvent(const RefEventType eventType, const JSONRefObject* eventObj);
 
   PropUpdateCallbackId subscribeToPropEvent(const std::string& propName,
                                             std::function<void(const size_t, const size_t)> cbFunc);
@@ -91,6 +95,31 @@ class QueryRendererContext {
   void addAccumulatorScale(const std::string& scaleName);
   void removeAccumulatorScale(const std::string& scaleName);
 
+  bool isLeafRender() const;
+  bool isAggregatorRender() const;
+
+  const AggDataMap& getAggDataMapRef(const bool isPreAgg) const;
+  AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg);
+  bool hasAggData(const bool isPreAgg) const;
+  bool hasAggData(const std::string& evaluatorName, const bool isPreAgg) const;
+  bool hasAggData(const std::string& evaluatorName,
+                  const std::string& tableName,
+                  const std::string& attrName,
+                  const OpType opType,
+                  const bool isPreAgg) const;
+  AnyDataType getAggData(const std::string& evaluatorName,
+                         const std::string& tableName,
+                         const std::string& attrName,
+                         const OpType opType,
+                         const bool isPreAgg);
+  void setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg);
+  void setAggData(const std::string& evaluatorName,
+                  const std::string& tableName,
+                  const std::string& attrName,
+                  const OpType opType,
+                  const AnyDataType& value,
+                  const bool isPreAgg);
+
   friend class QueryRenderer;
 
  private:
@@ -105,9 +134,19 @@ class QueryRendererContext {
               boost::multi_index::tag<ScaleName>,
               boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
       ScaleConfigMap;
+
   typedef ScaleConfigMap::index<ScaleName>::type ScaleConfigMap_by_name;
 
+  // extracts a data table's type as a key
+  struct DataTableTypeKey {
+    // result_type typedef required by boost
+    typedef int result_type;
+
+    result_type operator()(const QueryDataTableJSONShPtr& table) const;  // operator() must be const
+  };
+
   struct DataTableName {};
+  struct DataTableType {};
   typedef boost::multi_index_container<
       QueryDataTableJSONShPtr,
       boost::multi_index::indexed_by<
@@ -116,9 +155,13 @@ class QueryRendererContext {
           // hashed on name
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<DataTableName>,
-              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
+              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>,
+
+          boost::multi_index::hashed_non_unique<boost::multi_index::tag<DataTableType>, DataTableTypeKey>>>
       DataTableMap;
+
   typedef DataTableMap::index<DataTableName>::type DataTableMap_by_name;
+  typedef DataTableMap::index<DataTableType>::type DataTableMap_by_type;
 
   typedef std::shared_ptr<BaseMark> GeomConfigShPtr;
 
@@ -143,10 +186,6 @@ class QueryRendererContext {
 
   UserWidgetIdPair _userWidget;
 
-  // size_t _width;
-  // size_t _height;
-  // ::Rendering::Math::Matrix2d<float> _viewProjMatrix;
-
   bool _doHitTest;
   bool _doDepthTest;
   bool _supportsInt64;
@@ -160,10 +199,12 @@ class QueryRendererContext {
 
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 
+  AggDataMap _preAggData;
+  AggDataMap _postAggData;
+
   void _clear(bool preserveDimensions = false);
   void _updateConfigGpuResources();
-
-  void _fireRefEvent(RefEventType eventType, const RefObjShPtr& eventObj);
+  void _postJSONUpdate();
 
   void _update();
 

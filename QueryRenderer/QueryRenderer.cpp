@@ -395,6 +395,7 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         auto& scaleNameLookup = _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
         for (const auto& unvisitedName : unvisitedNames) {
           scalePtr = _ctx->getScale(unvisitedName);
+          scalePtr->_markForDeletion();
           scaleNameLookup.erase(unvisitedName);
           _ctx->_accumulatorScales.erase(unvisitedName);
           scaleEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(scalePtr);
@@ -447,16 +448,18 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
       }
     }
 
+    _ctx->_jsonCache = jsonDocumentPtr;
+
     // now fire events so dependencies are cleaned and validated
     for (size_t i = 0; i < dataEvents.size(); ++i) {
       for (auto& dataPtr : dataEvents[i]) {
-        _ctx->_fireRefEvent(static_cast<RefEventType>(i), dataPtr);
+        _ctx->fireRefEvent(static_cast<RefEventType>(i), dataPtr);
       }
     }
 
     for (size_t i = 0; i < scaleEvents.size(); ++i) {
       for (auto& scalePtr : scaleEvents[i]) {
-        _ctx->_fireRefEvent(static_cast<RefEventType>(i), scalePtr);
+        _ctx->fireRefEvent(static_cast<RefEventType>(i), scalePtr);
       }
     }
 
@@ -479,8 +482,6 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         activeAccumulator = "";
       }
     }
-
-    _ctx->_jsonCache = jsonDocumentPtr;
   }
 
   // now update the data
@@ -490,6 +491,8 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
   // with the used gpus after configuration.. this must be donw
   // after the gpu resources update above.
   _updatePbo();
+
+  _ctx->_postJSONUpdate();
 }
 
 size_t QueryRenderer::getWidth() {
@@ -608,6 +611,7 @@ void QueryRenderer::unsetQueryExecutionParams() {
   _ctx->executor_ = nullptr;
   _ctx->execFunc_ = nullptr;
   _ctx->renderTimer_ = nullptr;
+  _ctx->nodeIdx_ = -1;
 
   _releaseLineBuffers();
 
@@ -1651,6 +1655,18 @@ size_t QueryRenderer::getNumTotalMarks() const {
 
 size_t QueryRenderer::getNumAggRenderableMarks() const {
   return _ctx->getNumAggRenderableMarks();
+}
+
+size_t QueryRenderer::getNumSoloAggRenderableMarks() const {
+  return _ctx->getNumSoloAggRenderableMarks();
+}
+
+AggDataMap QueryRenderer::getAggDataMapAndClearOpp(const bool isPreAgg) const {
+  return _ctx->getAggDataMapAndClearOpp(isPreAgg);
+}
+
+void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
+  _ctx->setAggDataMap(mergedData, false);
 }
 
 }  // namespace QueryRenderer

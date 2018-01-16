@@ -32,11 +32,12 @@ class BaseMark {
   void setShaderDirty() { _shaderDirty = true; }
   void setPropsDirty() { _propsDirty = true; }
 
+  const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
+  const std::vector<QueryDataTableShPtr> getDataRefs() const;
+
   bool hasAccumulator() const;
   std::string getAccumulatorScaleName() const;
   ScaleShPtr getAccumulatorScale() const;
-
-  const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
 
   // set/clear accumulator should only be called by render property
   // TODO(croot): make these functions private and make render properties friends?
@@ -134,9 +135,9 @@ class BaseMark {
   // for multi-index hash-by-property-name tag
   struct PropertyName {};
   typedef boost::multi_index_container<
-      BaseRenderProperty*,
+      const BaseRenderProperty*,
       boost::multi_index::indexed_by<
-          boost::multi_index::ordered_unique<boost::multi_index::identity<BaseRenderProperty*>>,
+          boost::multi_index::ordered_unique<boost::multi_index::identity<const BaseRenderProperty*>>,
 
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<PropertyName>,
@@ -165,9 +166,10 @@ class BaseMark {
   bool _initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
+  void _postJSONUpdate() {}
 
-  virtual std::set<BaseRenderProperty*> _getUsedProps() = 0;
-  void _updateProps(const std::set<BaseRenderProperty*>& usedProps, bool force = false);
+  virtual std::set<const BaseRenderProperty*> _getUsedProps() const = 0;
+  void _updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force = false);
   void _updateShader(std::string& vertSrc, std::string& fragSrc);
   void _setKeyInShaderSrc(std::string& shaderSrc);
 

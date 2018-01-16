@@ -60,8 +60,11 @@ class QueryRenderer {
   QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
   size_t getNumTotalMarks() const;
   size_t getNumAggRenderableMarks() const;
+  size_t getNumSoloAggRenderableMarks() const;
 
   QueryRendererContext* getContext() { return _ctx.get(); }
+  AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg = false) const;
+  void setAggDataMap(const AggDataMap& mergedData);
 
   static void renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
                            QueryRendererContext* ctx,

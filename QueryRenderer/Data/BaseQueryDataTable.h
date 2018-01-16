@@ -70,6 +70,9 @@ class BaseQueryDataTableJSON : public JSONRefObject {
   virtual void _updateFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool force = false) = 0;
+  virtual void _postJSONUpdate() {}
+
+  friend class QueryRendererContext;
 };
 
 class BaseQueryDataTableSQL {

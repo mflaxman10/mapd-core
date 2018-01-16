@@ -1,5 +1,6 @@
 #include "QueryDataLayout.h"
 #include <Rendering/Renderer/GL/Resources/GLShaderBlockLayout.h>
+#include <Shared/sqltypes.h>
 
 namespace QueryRenderer {
 
@@ -9,6 +10,22 @@ using Rendering::GL::Resources::GLSequentialBufferLayout;
 using Rendering::GL::Resources::GLBufferAttrType;
 using Rendering::GL::Resources::GLShaderBlockLayout;
 using Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
+
+QueryDataLayout::AttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti) {
+  if (ti.is_fp()) {
+    return ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE;
+  }
+  if (ti.is_integer() || ti.is_boolean() || ti.is_decimal()) {
+    return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
+  }
+  if (ti.is_string()) {
+    CHECK_EQ(kENCODING_DICT, ti.get_compression());
+    return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
+  }
+  throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " + ti.get_type_name() +
+                           " which is not supported in render queries.");
+  return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
+}
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 

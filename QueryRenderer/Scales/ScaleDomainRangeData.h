@@ -21,12 +21,20 @@ namespace QueryRenderer {
 
 class BaseScaleDomainRangeData {
  public:
-  BaseScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+  BaseScaleDomainRangeData(BaseScale* prntScale,
+                           const QueryRendererContextShPtr& ctx,
                            const bool isDomain,
                            const std::string& name,
                            const QueryDataType dataType,
                            const bool useString = false)
-      : _ctx(ctx), _isDomain(isDomain), _name(name), _dataType(dataType), _useString(useString) {}
+      : _prntScale(prntScale),
+        _ctx(ctx),
+        _isDomain(isDomain),
+        _name(name),
+        _dataType(dataType),
+        _useString(useString),
+        _dataRefSubscriptionId(0),
+        _justUpdated(false) {}
   virtual ~BaseScaleDomainRangeData() {}
   virtual int size() const = 0;
   QueryDataType getType() const { return _dataType; }
@@ -37,39 +45,77 @@ class BaseScaleDomainRangeData {
   std::string getName() const { return _name; }
   bool useString() const { return _useString; }
 
+  void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating) {
+    // _jsonPath should only be updated via this function
+    _jsonPath = objPath.Append(_name.c_str(), _name.length());
+    _justUpdated = updating;
+  }
+
+  QueryDataTableShPtr getDataRef() const { return _dataRefPtr; }
+
   virtual operator std::string() const = 0;
 
  protected:
+  BaseScale* _prntScale;
   QueryRendererContextShPtr _ctx;
   const bool _isDomain;
   const std::string _name;
   const QueryDataType _dataType;
   const bool _useString;
+  rapidjson::Pointer _jsonPath;
+
+  void _subscribeToDataEvent(const QueryDataTableShPtr& dataRefPtr);
+  void _unsubscribeFromDataEvent();
+
+ private:
+  QueryDataTableShPtr _dataRefPtr;
+  RefCallbackId _dataRefSubscriptionId;
+  bool _justUpdated;
+
+  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+  virtual std::pair<bool, bool> _updateDataFromDataRef(const ScaleType type,
+                                                       const rapidjson::Value& dataObj,
+                                                       const QueryDataTableShPtr& dataRefPtr) {
+    CHECK(false);
+    return std::make_pair(false, false);
+  }
+
+  void _markForDeletion() { _unsubscribeFromDataEvent(); }
+
+  void _postJSONUpdate() { _justUpdated = false; }
+
+  friend class BaseScale;
 };
 
 template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
-  ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+  ScaleDomainRangeData(BaseScale* prntScale,
+                       const QueryRendererContextShPtr& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        const bool useString = false)
-      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString),
+      : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString),
         _vectorPtr(nullptr),
         _cachedTypeGL(nullptr),
         _propCbSubscriptionId(0) {}
-  ScaleDomainRangeData(const QueryRendererContextShPtr& ctx,
+  ScaleDomainRangeData(BaseScale* prntScale,
+                       const QueryRendererContextShPtr& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        size_t size,
                        bool useString = false)
-      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString),
+      : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString),
         _vectorPtr(new std::vector<T>(size)),
         _cachedTypeGL(nullptr),
         _propCbSubscriptionId(0) {}
-  ~ScaleDomainRangeData() { _unsubscribePropCB(); }
+
+  ~ScaleDomainRangeData() {
+    _unsubscribePropCB();
+    _unsubscribeFromDataEvent();
+  }
 
   void initializeFromJSONObj(const rapidjson::Value& obj,
                              const rapidjson::Pointer& objPath,
@@ -92,6 +138,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                           _ctx->getUserWidgetIds(), obj, "scale objects must have a \"" + _name + "\" property."));
 
     if (!_ctx->isJSONCacheUpToDate(_jsonPath, mitr->value)) {
+      updateJSONPath(objPath, true);
       if (_useString) {
         RUNTIME_EX_ASSERT(((isObject = mitr->value.IsObject()) || (isString = mitr->value.IsString()) ||
                            (mitr->value.IsArray() && mitr->value.Size())),
@@ -109,37 +156,42 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
       const rapidjson::Value& jsonObj = mitr->value;
 
-      int prevSz = 0;
-      if (_vectorPtr) {
-        prevSz = _vectorPtr->size();
-      }
+      int prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
       if (isObject) {
         RUNTIME_EX_ASSERT(_isDomain,
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getUserWidgetIds(), jsonObj, "Only domains support data references currently"));
+
+        const auto& dataObj = mitr->value;
         RUNTIME_EX_ASSERT(
             (mitr = jsonObj.FindMember("data")) != jsonObj.MemberEnd() && mitr->value.IsString(),
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(), jsonObj, "scale data reference must have a \"data\" string property."));
         tablePtr = _ctx->getDataTable(mitr->value.GetString());
 
-        _updateFromDataObj(type, jsonObj, tablePtr);
-      } else if (isString) {
-        _setFromStringValue(mitr->value.GetString(), type);
+        // TODO(croot): if we support data references in places other than scale domain/ranges, then
+        // we should create a data ref object: https://vega.github.io/vega/docs/scales/#dataref
+        // It seems that vega only supports data references at the scale level, so this would be ok
+        // for now, but it'd be better to create a dataref class/struct.
+        _unsubscribeFromDataEvent();
+        _updateDataFromDataRef(type, dataObj, tablePtr);
+        _subscribeToDataEvent(tablePtr);
       } else {
-        _vectorPtr.reset(new std::vector<T>(jsonObj.Capacity()));
+        _unsubscribeFromDataEvent();
+        if (isString) {
+          _setFromStringValue(mitr->value.GetString(), type);
+        } else {
+          _vectorPtr.reset(new std::vector<T>(jsonObj.Capacity()));
 
-        // gather all the items
-        size_t idx = 0;
-        for (vitr = jsonObj.Begin(); vitr != jsonObj.End(); ++vitr, ++idx) {
-          _setItem(idx, *vitr);
+          // gather all the items
+          size_t idx = 0;
+          for (vitr = jsonObj.Begin(); vitr != jsonObj.End(); ++vitr, ++idx) {
+            _setItem(idx, *vitr);
+          }
         }
       }
 
-      int newSz = 0;
-      if (_vectorPtr) {
-        newSz = _vectorPtr->size();
-      }
+      int newSz = (_vectorPtr ? _vectorPtr->size() : 0);
 
       // only need to regenerate the shader if the size of the
       // scale data changed, but we need to update any coerced
@@ -148,6 +200,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       // data changed vs only the values changed.
       valsChanged = true;
       sizeChanged = (prevSz != newSz);
+    } else {
+      updateJSONPath(objPath, false);
     }
 
     if (validateValFunc) {
@@ -156,11 +210,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         validateValFunc(val);
       }
     }
-
-    updateJSONPath(objPath);
   }
-
-  void updateJSONPath(const rapidjson::Pointer& objPath) { _jsonPath = objPath.Append(_name.c_str(), _name.length()); }
 
   int size() const { return (_vectorPtr == nullptr ? 0 : _vectorPtr->size()); }
 
@@ -203,35 +253,32 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  private:
   std::shared_ptr<std::vector<T>> _vectorPtr;
   ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
-  rapidjson::Pointer _jsonPath;
   PropUpdateCallbackId _propCbSubscriptionId;
 
-  void _updateFromDataObj(const ScaleType type, const rapidjson::Value& dataObj, const QueryDataTableShPtr& tablePtr) {
-    auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
-    CHECK(jsonDataPtr);
-
-    // TODO(croot): if we support query result vbos, then we need to set
-    // up callbacks for data replace/update/removes
-    auto tableType = tablePtr->getType();
+  virtual std::pair<bool, bool> _updateDataFromDataRef(const ScaleType type,
+                                                       const rapidjson::Value& dataObj,
+                                                       const QueryDataTableShPtr& dataRefPtr) final {
+    auto tableType = dataRefPtr->getType();
     RUNTIME_EX_ASSERT(tableType == QueryDataTableType::EMBEDDED || tableType == QueryDataTableType::SOURCED,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
                           dataObj,
                           "scale data references only support JSON-embedded or sourced data tables currently."));
 
-    auto columnNames = getFieldsFromDataRef(dataObj, _ctx, tablePtr);
+    auto columnNames = getFieldsFromDataRef(dataObj, _ctx, dataRefPtr);
     CHECK(columnNames.size());
 
+    const auto prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
     if (tableType == QueryDataTableType::EMBEDDED) {
       CHECK(columnNames.size() == 1);
       const auto& columnName = columnNames[0];
 
       DataColumnShPtr columnPtr;
-      auto dataTablePtr = dynamic_cast<DataTable*>(tablePtr.get());
+      auto dataTablePtr = dynamic_cast<DataTable*>(dataRefPtr.get());
       if (dataTablePtr) {
         columnPtr = dataTablePtr->getColumn(columnName);
       } else {
-        auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(tablePtr.get());
+        auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(dataRefPtr.get());
 
         RUNTIME_EX_ASSERT(polyDataTablePtr != nullptr,
                           RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
@@ -252,13 +299,18 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                                 " is not compatible with domain/range data of type " + to_string(getType())));
 
       _vectorPtr = dataColumnPtr->getColumnData();
-      _updateVectorDataByType(dataColumnPtr, type);
+      if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
+        std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
+        _vectorPtr.reset(new std::vector<T>({minmaxDomain.first, minmaxDomain.second}));
+      }
     } else {
-      auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(tablePtr.get());
+      auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(dataRefPtr.get());
       CHECK(sourcedDataPtr);
       auto newData = sourcedDataPtr->getTypedVectorData<T>(columnNames);
       _vectorPtr.reset(new std::vector<T>(std::move(newData)));
     }
+    const auto newSz = (_vectorPtr ? _vectorPtr->size() : 0);
+    return std::make_pair(newSz != prevSz, true);
   }
 
   void _pushItem(const rapidjson::Value& obj) { _vectorPtr->push_back(getDataValueFromJSONObj(obj)); }
@@ -310,14 +362,6 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       }
     }
   }
-
-  void _updateVectorDataByType(TDataColumn<T>* dataColumnPtr, const ScaleType type) {
-    if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
-      std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
-
-      _vectorPtr.reset(new std::vector<T>({minmaxDomain.first, minmaxDomain.second}));
-    }
-  }
 };
 
 /*
@@ -331,18 +375,14 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateFromDataObj(const ScaleType type,
-                                                                              const rapidjson::Value& dataObj,
-                                                                              const QueryDataTableShPtr& tablePtr);
+std::pair<bool, bool> ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateDataFromDataRef(
+    const ScaleType type,
+    const rapidjson::Value& dataObj,
+    const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_setFromStringValue(const std::string& strVal,
                                                                                const ScaleType type);
-template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateVectorDataByType(
-    TDataColumn<::Rendering::Colors::ColorRGBA>* dataColumnPtr,
-    const ScaleType type);
-
 /*
  * HSL specializations
  */
@@ -354,18 +394,14 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateFromDataObj(const ScaleType type,
-                                                                             const rapidjson::Value& dataObj,
-                                                                             const QueryDataTableShPtr& tablePtr);
+std::pair<bool, bool> ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateDataFromDataRef(
+    const ScaleType type,
+    const rapidjson::Value& dataObj,
+    const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_setFromStringValue(const std::string& strVal,
                                                                               const ScaleType type);
-
-template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateVectorDataByType(
-    TDataColumn<::Rendering::Colors::ColorHSL>* dataColumnPtr,
-    const ScaleType type);
 
 /*
  * LAB specializations
@@ -378,18 +414,14 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateFromDataObj(const ScaleType type,
-                                                                             const rapidjson::Value& dataObj,
-                                                                             const QueryDataTableShPtr& tablePtr);
+std::pair<bool, bool> ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateDataFromDataRef(
+    const ScaleType type,
+    const rapidjson::Value& dataObj,
+    const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_setFromStringValue(const std::string& strVal,
                                                                               const ScaleType type);
-
-template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateVectorDataByType(
-    TDataColumn<::Rendering::Colors::ColorLAB>* dataColumnPtr,
-    const ScaleType type);
 
 /*
  * HCL specializations
@@ -402,18 +434,14 @@ template <>
     const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateFromDataObj(const ScaleType type,
-                                                                             const rapidjson::Value& dataObj,
-                                                                             const QueryDataTableShPtr& tablePtr);
+std::pair<bool, bool> ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateDataFromDataRef(
+    const ScaleType type,
+    const rapidjson::Value& dataObj,
+    const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_setFromStringValue(const std::string& strVal,
                                                                               const ScaleType type);
-
-template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateVectorDataByType(
-    TDataColumn<::Rendering::Colors::ColorHCL>* dataColumnPtr,
-    const ScaleType type);
 
 /*
  * string specializations
@@ -425,9 +453,9 @@ template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj);
 
 template <>
-void ScaleDomainRangeData<std::string>::_updateFromDataObj(const ScaleType type,
-                                                           const rapidjson::Value& dataObj,
-                                                           const QueryDataTableShPtr& tablePtr);
+std::pair<bool, bool> ScaleDomainRangeData<std::string>::_updateDataFromDataRef(const ScaleType type,
+                                                                                const rapidjson::Value& dataObj,
+                                                                                const QueryDataTableShPtr& tablePtr);
 
 template <>
 void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, const ScaleType type);

@@ -83,6 +83,8 @@ class BaseScale : public JSONRefObject {
   const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL();
   const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL();
 
+  const std::vector<QueryDataTableShPtr> getDataRefs() const;
+
   std::string getScaleGLSLFuncName(const std::string& extraSuffix = "", const bool ignoreAccumulator = false);
   std::string getAccumulator1stPassFragSrc() const;
 
@@ -106,8 +108,14 @@ class BaseScale : public JSONRefObject {
                                       bool ignoreAccumAttrs = false,
                                       bool ignoreAccum = false) = 0;
 
-  virtual BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) = 0;
-  virtual BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) = 0;
+  virtual const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const = 0;
+  virtual const BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) const = 0;
+  BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) {
+    return const_cast<BaseScaleDomainRangeData*>(static_cast<const BaseScale&>(*this).getDomainData(getOrig));
+  }
+  BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) {
+    return const_cast<BaseScaleDomainRangeData*>(static_cast<const BaseScale&>(*this).getRangeData(getOrig));
+  }
 
   std::string getPctAccumCategoryUniformName() const { return "uPctVal_" + _name; }
   std::string getPctAccumMarginUniformName() const { return "uPctMargin_" + _name; }
@@ -215,12 +223,7 @@ class BaseScale : public JSONRefObject {
   OverrideData _domainOverrideData;
   ScaleDomainRangeDataShPtr _rangeOverrideData;
 
-  void _updateState(const rapidjson::Pointer& objPath, const bool updated) {
-    _jsonPath = objPath;
-    if (!updated) {
-      _pctAccumChanged = false;
-    }
-  }
+  void _updateState(const rapidjson::Pointer& objPath, const bool updated) { _jsonPath = objPath; }
 
  private:
   struct PerGpuData : BasePerGpuData {
@@ -288,6 +291,8 @@ class BaseScale : public JSONRefObject {
   bool _markedForDeletion;
 
   void _initGpuResources(QueryRendererContext* ctx, bool initializing);
+  void _postJSONUpdate();
+
   ::Rendering::GL::Resources::GLShaderShPtr _buildAccumulatorShader(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                                                     size_t numTextures);
 
@@ -299,12 +304,28 @@ class BaseScale : public JSONRefObject {
   std::string _getDomainOverrideTableName() const;
 
   void _clearResources();
-  virtual void _markForDeletion() { _markedForDeletion = true; }
+  virtual void _markForDeletion() {
+    auto domainPtr = getDomainData();
+    if (domainPtr) {
+      domainPtr->_markForDeletion();
+    }
+    auto rangePtr = getRangeData();
+    if (rangePtr) {
+      rangePtr->_markForDeletion();
+    }
+    _markedForDeletion = true;
+  }
+
+  void setDomainSizeChanged() { _domainSizeChanged = true; }
+  void setDomainValsChanged() { _domainValsChanged = true; }
+  void setRangeSizeChanged() { _rangeSizeChanged = true; }
+  void setRangeValsChanged() { _rangeValsChanged = true; }
 
   friend class QueryRenderer;
   friend class QueryRendererContext;
   friend class BaseScaleRef;
   friend class DistributedRenderBufferCompositor;
+  friend class BaseScaleDomainRangeData;
 };
 
 template <typename DomainType, typename RangeType>
@@ -320,8 +341,8 @@ class Scale : public BaseScale {
         bool allowsAccumulator = false,
         uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL))
       : BaseScale(obj, objPath, ctx, name, type, allowsAccumulator, accumTypeMask),
-        _domainPtr(ctx, true, "domain", domainDataType, false),
-        _rangePtr(ctx, false, "range", rangeDataType, true),
+        _domainPtr(this, ctx, true, "domain", domainDataType, false),
+        _rangePtr(this, ctx, false, "range", rangeDataType, true),
         _nullVal(),
         _useNullVal(false) {
     _initGLTypes();
@@ -329,14 +350,14 @@ class Scale : public BaseScale {
 
   virtual ~Scale() {}
 
-  BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) {
+  const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const {
     if (!getOrig && _domainOverrideData.dataPtr) {
       return _domainOverrideData.dataPtr.get();
     }
     return &_domainPtr;
   };
 
-  BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) {
+  const BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) const {
     if (!getOrig && _rangeOverrideData) {
       return _rangeOverrideData.get();
     }
@@ -583,10 +604,9 @@ class Scale : public BaseScale {
                                                  "counts."));
       }
     } else if (_jsonPath != objPath) {
-      _domainSizeChanged = _domainValsChanged = _rangeSizeChanged = _rangeValsChanged = true;
-
-      _domainPtr.updateJSONPath(objPath);
-      _rangePtr.updateJSONPath(objPath);
+      _domainSizeChanged = _domainValsChanged = _rangeSizeChanged = _rangeValsChanged = false;
+      _domainPtr.updateJSONPath(objPath, false);
+      _rangePtr.updateJSONPath(objPath, false);
     }
 
     return std::make_pair(domainRangeUpdated, cacheUpdated);

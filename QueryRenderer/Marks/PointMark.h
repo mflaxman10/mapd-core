@@ -33,7 +33,7 @@ class PointMark : public BaseMark {
   ColorRenderProperty fillColor;
   rapidjson::Pointer _fillColorJsonPath;
 
-  std::set<BaseRenderProperty*> _getUsedProps() final;
+  std::set<const BaseRenderProperty*> _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool dataChanged,

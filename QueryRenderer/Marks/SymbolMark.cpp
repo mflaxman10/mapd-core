@@ -178,21 +178,21 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
 
 SymbolMark::~SymbolMark() {}
 
-std::set<BaseRenderProperty*> SymbolMark::_getUsedProps() {
-  std::set<BaseRenderProperty*> rtn = {&shape,
-                                       &x,
-                                       &x2,
-                                       &xc,
-                                       &y,
-                                       &y2,
-                                       &yc,
-                                       &width,
-                                       &height,
-                                       &fillColor,
-                                       &strokeColor,
-                                       &strokeWidth,
-                                       &lineJoin,
-                                       &miterLimit};  // TODO(croot) add z
+std::set<const BaseRenderProperty*> SymbolMark::_getUsedProps() const {
+  std::set<const BaseRenderProperty*> rtn = {&shape,
+                                             &x,
+                                             &x2,
+                                             &xc,
+                                             &y,
+                                             &y2,
+                                             &yc,
+                                             &width,
+                                             &height,
+                                             &fillColor,
+                                             &strokeColor,
+                                             &strokeWidth,
+                                             &lineJoin,
+                                             &miterLimit};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }
@@ -908,7 +908,7 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
 }
 
 void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                                        const std::set<BaseRenderProperty*>& props,
+                                        const std::set<const BaseRenderProperty*>& props,
                                         const bool isFillPass) {
   std::unordered_map<std::string, std::string> subroutines;
 

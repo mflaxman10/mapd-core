@@ -9,6 +9,8 @@
 #include <vector>
 #include <cstdint>
 
+class SQLTypeInfo;
+
 namespace QueryRenderer {
 
 struct QueryDataLayout {
@@ -64,6 +66,8 @@ struct QueryDataLayout {
 
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
+
+  static AttrType sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti);
 
  private:
   static const std::string dummyPrefix;

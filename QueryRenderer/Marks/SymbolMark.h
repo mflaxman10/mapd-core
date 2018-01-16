@@ -83,13 +83,13 @@ class SymbolMark : public BaseMark {
 
   CoordDimensionTypes _posDimTypes;
 
-  std::set<BaseRenderProperty*> _fillProps;
-  std::set<BaseRenderProperty*> _strokeProps;
+  std::set<const BaseRenderProperty*> _fillProps;
+  std::set<const BaseRenderProperty*> _strokeProps;
 
   static std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> geomFillData;
   static std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> geomStrokeData;
 
-  std::set<BaseRenderProperty*> _getUsedProps() final;
+  std::set<const BaseRenderProperty*> _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool dataChanged,
@@ -114,7 +114,7 @@ class SymbolMark : public BaseMark {
                        PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                              const std::set<BaseRenderProperty*>& props,
+                              const std::set<const BaseRenderProperty*>& props,
                               const bool isFillPass);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

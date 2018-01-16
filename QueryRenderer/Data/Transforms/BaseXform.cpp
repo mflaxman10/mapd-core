@@ -64,4 +64,39 @@ bool BaseXform::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
   return false;
 }
 
+std::string BaseXform::getSourceDataTableName() const {
+  CHECK(_dataPtr);
+  auto currDataPtr = _dataPtr.get();
+
+  while (currDataPtr) {
+    auto dataJSONPtr = dynamic_cast<const BaseQueryDataTableJSON*>(currDataPtr);
+    if (dataJSONPtr) {
+      return dataJSONPtr->getName();
+    }
+    auto xformJSONPtr = dynamic_cast<const BaseXform*>(currDataPtr);
+    CHECK(xformJSONPtr);
+    currDataPtr = xformJSONPtr->_dataPtr.get();
+  }
+  CHECK(false);
+  return "";
+}
+
+void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName) {
+  CHECK(_dataPtr);
+  auto currDataPtr = _dataPtr.get();
+
+  while (currDataPtr) {
+    auto dataJSONPtr = dynamic_cast<BaseQueryDataTableJSON*>(currDataPtr);
+    if (dataJSONPtr) {
+      return;
+    }
+
+    auto xformJSONPtr = dynamic_cast<BaseXform*>(currDataPtr);
+    CHECK(xformJSONPtr);
+    xformJSONPtr->_markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
+
+    currDataPtr = xformJSONPtr->_dataPtr.get();
+  }
+}
+
 }  // namespace QueryRenderer

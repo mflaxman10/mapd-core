@@ -51,6 +51,9 @@ class BaseScaleRef {
   virtual void updateScaleRef(const ScaleShPtr& scalePtr) = 0;
 
   ScaleShPtr getScalePtr() { return _scalePtr; }
+  const std::vector<QueryDataTableShPtr> getDataRefs() const {
+    return (_scalePtr ? _scalePtr->getDataRefs() : std::vector<QueryDataTableShPtr>());
+  }
 
   AccumulatorType getAccumulatorType() const;
   bool hasAccumulator() const;
@@ -86,7 +89,8 @@ struct ConvertDomainRangeData {
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(ctx,
+    destData.reset(new ScaleDomainRangeData<T>(nullptr,
+                                               ctx,
                                                srcData->isDomain(),
                                                srcData->getName(),
                                                TypeToQueryDataTypeSelector<T>::getQueryDataType(),
@@ -135,8 +139,13 @@ struct ConvertDomainRangeData<
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(
-        ctx, srcData->isDomain(), srcData->getName(), QueryDataType::COLOR, srcVec.size(), srcData->useString()));
+    destData.reset(new ScaleDomainRangeData<T>(nullptr,
+                                               ctx,
+                                               srcData->isDomain(),
+                                               srcData->getName(),
+                                               QueryDataType::COLOR,
+                                               srcVec.size(),
+                                               srcData->useString()));
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       convertColor(srcVec[i], destVec[i]);
@@ -501,7 +510,7 @@ class ScaleRef : public BaseScaleRef {
     if (domainData) {
       auto& vec = domainData->getVectorDataRef();
       _coercedDomainData.reset(new ScaleDomainRangeData<DomainType>(
-          _ctx, true, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
+          nullptr, _ctx, true, domainData->getName(), _coercedDomainDataType, vec.size(), domainData->useString()));
 
       // get data from the executor
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();

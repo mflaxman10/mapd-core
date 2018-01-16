@@ -26,6 +26,8 @@ enum class OpType {
   STDDEV,
   STDDEVP,
   FORMULA,
+  NON_CLIENT_FACING_SEPARATOR,
+  SQDIFFSUM,
   MAX_OP_TYPE  // Always keep an MAX_OP_TYPE as last item
 };
 

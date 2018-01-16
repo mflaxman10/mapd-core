@@ -54,8 +54,8 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
 
 LineMark::~LineMark() {}
 
-std::set<BaseRenderProperty*> LineMark::_getUsedProps() {
-  std::set<BaseRenderProperty*> rtn = {
+std::set<const BaseRenderProperty*> LineMark::_getUsedProps() const {
+  std::set<const BaseRenderProperty*> rtn = {
       &x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
@@ -447,7 +447,7 @@ void LineMark::_buildStrokeVAO(const GpuId& gpuId,
 }
 
 void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                                      const std::set<BaseRenderProperty*>& props,
+                                      const std::set<const BaseRenderProperty*>& props,
                                       const bool isFillPass) {
   std::unordered_map<std::string, std::string> subroutines;
 

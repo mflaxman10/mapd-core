@@ -2,7 +2,6 @@
 #define QUERYRENDERER_FORMULAXFORMOP_H_
 
 #include "XformOp.h"
-#include <muparserx/mpParser.h>
 
 namespace QueryRenderer {
 
@@ -19,9 +18,10 @@ class FormulaOp : public XformDepOp {
   const std::string _formulaStr;
   DepOpMap _dependencies;
   DepOpDefsMap _depDefs;
-  ::mup::ParserX _expParser;
 
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
   const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final { return &_dependencies; }
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &_depDefs; }
 };

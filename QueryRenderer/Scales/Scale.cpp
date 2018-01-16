@@ -234,6 +234,21 @@ const ::Rendering::GL::TypeGLShPtr& BaseScale::getRangeTypeGL() {
   return _rangeTypeGL;
 }
 
+const std::vector<QueryDataTableShPtr> BaseScale::getDataRefs() const {
+  std::vector<QueryDataTableShPtr> rtn;
+  auto domain = getDomainData(true);
+  auto domainDataRef = domain->getDataRef();
+  if (domainDataRef) {
+    rtn.push_back(domainDataRef);
+  }
+  auto range = getRangeData(true);
+  auto rangeDataRef = range->getDataRef();
+  if (rangeDataRef) {
+    rtn.push_back(rangeDataRef);
+  }
+  return rtn;
+}
+
 std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix, const bool ignoreAccumulator) {
   std::string scaleName;
 
@@ -846,11 +861,30 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
   } else {
     _justBuilt = false;
   }
+}
 
+void BaseScale::_postJSONUpdate() {
   // unset from update
   // TODO(croot): should scales have an update function much like a mark
   // that's called in QueryRendererContext::update?
-  _accumTypeChanged = _numAccumulatorValsChanged = _numAccumulatorTxtsChanged = false;
+  _domainSizeChanged = false;
+  _domainValsChanged = false;
+  _rangeSizeChanged = false;
+  _rangeValsChanged = false;
+  _accumTypeChanged = false;
+  _numAccumulatorValsChanged = false;
+  _numAccumulatorTxtsChanged = false;
+  _pctAccumChanged = false;
+
+  auto domainPtr = getDomainData();
+  if (domainPtr) {
+    domainPtr->_postJSONUpdate();
+  }
+
+  auto rangePtr = getRangeData();
+  if (rangePtr) {
+    rangePtr->_postJSONUpdate();
+  }
 }
 
 void BaseScale::_setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,

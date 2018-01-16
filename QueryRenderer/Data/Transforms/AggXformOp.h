@@ -60,7 +60,9 @@ class AggCountOp : public AggOp {
   OpType getOpType() const final { return OpType::COUNT; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggValidOp : public AggOp {
@@ -74,7 +76,9 @@ class AggValidOp : public AggOp {
   OpType getOpType() const final { return OpType::COUNT_VALID; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggMissingOp : public AggOp {
@@ -88,7 +92,9 @@ class AggMissingOp : public AggOp {
   OpType getOpType() const final { return OpType::COUNT_MISSING; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggMinOp : public AggOp {
@@ -102,7 +108,9 @@ class AggMinOp : public AggOp {
   OpType getOpType() const final { return OpType::MIN; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggMaxOp : public AggOp {
@@ -116,7 +124,9 @@ class AggMaxOp : public AggOp {
   OpType getOpType() const final { return OpType::MAX; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggSumOp : public AggOp {
@@ -130,7 +140,9 @@ class AggSumOp : public AggOp {
   OpType getOpType() const final { return OpType::SUM; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggAvgOp : public AggDepOp {
@@ -148,8 +160,32 @@ class AggAvgOp : public AggDepOp {
  private:
   static const DepOpDefsMap depoutputs;
 
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 
+  const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
+  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+};
+
+class AggSqDiffSumOp : public AggDepOp {
+ public:
+  AggSqDiffSumOp(const XformShPtr& prntXform,
+                 const std::string& inputAttrName,
+                 const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
+      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs) {}
+  ~AggSqDiffSumOp() {}
+  OpType getOpType() const final { return OpType::SQDIFFSUM; }
+  DepOpInfoMap getRequiredDependencyInfo() const final;
+  void setDependency(const XformOpShPtr& op) final;
+
+ private:
+  static const DepOpDefsMap depoutputs;
+
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
   const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
 };
@@ -170,7 +206,9 @@ class AggVarianceOp : public AggDepOp {
   static const DepOpDefsMap depoutputs;
 
  private:
-  virtual AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults);
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults);
 
   const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
@@ -187,7 +225,9 @@ class AggVariancePOp : public AggVarianceOp {
   OpType getOpType() const final { return OpType::VARIANCEP; }
 
  private:
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 };
 
 class AggStdDevOp : public AggDepOp {
@@ -205,7 +245,9 @@ class AggStdDevOp : public AggDepOp {
  private:
   static const DepOpDefsMap depoutputs;
 
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
@@ -226,7 +268,9 @@ class AggStdDevPOp : public AggDepOp {
  private:
   static const DepOpDefsMap depoutputs;
 
-  AnyDataType _evaluate(const BufferInfoMap& bufferInfo, const EvaluatedDepOpMap& dependencyResults) final;
+  XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                CudaMappedBuffers* mappedBuffers,
+                                const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }

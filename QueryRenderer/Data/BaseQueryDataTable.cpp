@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
-         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath) + "}";
+  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name + ", json path: " +
+         RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 
 BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
@@ -112,6 +112,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
     auto executor = _ctx->getExecutor();
     const std::string& sqlQueryToUse(sqlQueryOverride.empty() ? _sqlQueryStr : sqlQueryOverride);
     auto executeCB = _ctx->getQueryExecutionFunc();
+
     if (executeCB) {
       auto renderTimerPtr = _ctx->getRenderTimer();
       const rapidjson::Value* obj = dataObj;
@@ -121,6 +122,8 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       CHECK(obj);
       auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _renderQueryType);
 
+      _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
+      _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
       if (render_execute_info.result_rows) {
         auto& tables = render_execute_info.referenced_tables;
         CHECK(tables.size() > 0);
@@ -138,8 +141,6 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
           _tableIds.push_back(tableItr.first);
         }
 
-        _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
-        _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
         _resultRows = render_execute_info.result_rows;
         _rowSetMemOwner = render_execute_info.row_set_mem_owner;
 
@@ -190,6 +191,8 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
     }
   } else {
     _clear();
+    _vboQueryDataLayoutPtr.reset();
+    _ssboQueryDataLayoutPtr.reset();
   }
 
   return false;

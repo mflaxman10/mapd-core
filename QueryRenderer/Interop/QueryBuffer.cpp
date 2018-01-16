@@ -238,7 +238,7 @@ void QueryBuffer::_initCudaGraphicsResource() {
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr == _cudaResourceMap.end()) {
     CUgraphicsResource rsrc;
-    CUresult result = cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
+    CUresult result = cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_NONE);
 
     if (result == CUDA_ERROR_UNKNOWN) {
       throw ::Rendering::OutOfGpuMemoryError(

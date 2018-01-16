@@ -1,4 +1,5 @@
 #include "AggXform.h"
+#include "../Utils.h"
 #include "../../Utils/RapidJSONUtils.h"
 #include "../../Utils/StringUtils.h"
 #include "../../QueryRendererContext.h"
@@ -38,10 +39,13 @@ void buildAggDependencyGraph(AggXform::OperatorMap_by_NameAndType& opNameTypeMap
         auto itr = opNameTypeMap.find(key);
         if (itr != opNameTypeMap.end()) {
           op->setDependency(*itr);
+          (*itr)->setDependent(op);
         } else if ((itr = tmpOpNameTypeMap.find(key)) != tmpOpNameTypeMap.end()) {
           op->setDependency(*itr);
+          (*itr)->setDependent(op);
         } else {
           auto dep = op->getDependency(depInfo.first, depop);
+          dep->setDependent(op);
           auto aggdep = std::dynamic_pointer_cast<AggOp>(dep);
           CHECK(aggdep);
           CHECK(tmpOpNameTypeMap.insert(aggdep).second);
@@ -164,8 +168,12 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
                 to_string(_dataPtr->getAllAttrNames())));
 
     auto colName = std::string(fieldArray[i].GetString());
+    bool attrExistsInData = _dataPtr->hasAttribute(colName);
+    QueryDataLayoutShPtr aggLayout = (!attrExistsInData && (_ctx->isAggregatorRender() || _ctx->isLeafRender())
+                                          ? getDataLayoutForAttribute(_dataPtr, colName)
+                                          : nullptr);
     RUNTIME_EX_ASSERT(
-        _dataPtr->hasAttribute(colName),
+        _dataPtr->hasAttribute(colName) || aggLayout,
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             fieldItr->value,
@@ -173,7 +181,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
                 "\" property array does not exist in the data source. The available columns are " +
                 to_string(_dataPtr->getAllAttrNames())));
 
-    auto attrType = _dataPtr->getAttributeGLType(colName);
+    auto attrType = (attrExistsInData ? _dataPtr->getAttributeGLType(colName)
+                                      : aggLayout->getBufferLayout()->getAttributeType(colName));
     RUNTIME_EX_ASSERT(
         attrType == GLBufferAttrType::UINT || attrType == GLBufferAttrType::INT ||
             attrType == GLBufferAttrType::FLOAT || attrType == GLBufferAttrType::DOUBLE ||
@@ -279,6 +288,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
             attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggStdDevPOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
+          case OpType::NON_CLIENT_FACING_SEPARATOR:
+          case OpType::SQDIFFSUM:
           case OpType::FORMULA:
           case OpType::MAX_OP_TYPE:
             CHECK(false);
@@ -307,6 +318,30 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
   }
 
   _dataLayoutPtr = dataLayoutPtr;
+}
+
+void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {
+  const auto& aggMap = _ctx->getAggDataMapRef(false);
+
+  auto& opNameTypeMap = _ops.get<OpByNameAndType>();
+  auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();
+  try {
+    auto& tablemap = aggMap.at(evaluatorName);
+    auto& attrmap = tablemap.at(getSourceDataTableName());
+    for (auto& attr_item : attrmap) {
+      for (auto& op_item : attr_item.second) {
+        auto key = std::make_tuple(attr_item.first, static_cast<OpType>(op_item.first));
+        auto opitr = opNameTypeMap.find(key);
+        if (opitr != opNameTypeMap.end()) {
+          (*opitr)->setDirty();
+        } else if ((opitr = tmpOpNameTypeMap.find(key)) != tmpOpNameTypeMap.end()) {
+          (*opitr)->setDirty();
+        }
+      }
+    }
+  } catch (std::out_of_range& err) {
+    // pass thru
+  }
 }
 
 }  // namespace QueryRenderer

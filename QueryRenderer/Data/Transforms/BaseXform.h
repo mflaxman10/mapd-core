@@ -26,7 +26,9 @@ class BaseXform : public BaseQueryDataTable {
   virtual std::set<std::string> getAllOutputNames() const = 0;
   virtual operator std::string() const = 0;
 
+  std::string getSourceDataTableName() const;
   const QueryDataTableShPtr getInputDataTable() const { return _dataPtr; }
+
   const ::Rendering::GL::Resources::GLBufferLayoutShPtr getOutputsGLDataLayout() const {
     CHECK(_dataLayoutPtr);
     return _dataLayoutPtr;
@@ -47,7 +49,10 @@ class BaseXform : public BaseQueryDataTable {
   void initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
   virtual void _initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
   bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
+  virtual void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) = 0;
 
+  friend class QuerySourceDataTable;
   friend class XformOp;
   friend XformShPtr createTransform(const QueryRendererContextShPtr&,
                                     const QueryDataTableShPtr&,

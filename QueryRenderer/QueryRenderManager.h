@@ -29,6 +29,7 @@
 
 class Executor;
 class RenderInfo;
+class LeafAggregator;
 
 namespace QueryRenderer {
 
@@ -38,6 +39,9 @@ class QueryRenderManager {
  public:
   class RenderCmdQueue;
   class RenderCmdExecutor;
+
+  static const int16_t AGGREGATOR_NODE_IDX;
+  static const int64_t NON_DISTRIBUTED_NODE_IDX;
 
   QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                      int numGpus = -1,
@@ -140,7 +144,7 @@ class QueryRenderManager {
                                            QueryRenderCB queryRenderFunc,
                                            const bool doHitTest = false,
                                            const bool doDepthTest = false,
-                                           const int16_t nodeIdx = -1);
+                                           const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
   RenderRequestInfo runCustomRenderRequest(const UserWidgetPair& userWidgetPair,
                                            const std::string& jsonStr,
@@ -150,7 +154,7 @@ class QueryRenderManager {
                                            QueryRenderCB queryRenderFunc,
                                            const bool doHitTest = false,
                                            const bool doDepthTest = false,
-                                           const int16_t nodeIdx = -1);
+                                           const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
   RenderRequestInfo runPixelDataRenderRequest(const std::string& userId,
                                               const int widgetId,
@@ -279,6 +283,50 @@ class QueryRenderManager {
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
   PngData _renderToPngInternal(int compressionLevel = -1);
+
+  void _executeVegaParse(const std::string& userId,
+                         const int widgetId,
+                         const std::string& jsonStr,
+                         RenderInfo* renderInfo,
+                         std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+
+  RenderRequestInfo _executeRender(const std::string& userId,
+                                   const int widgetId,
+                                   const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+                                   QueryRenderCB queryRenderFunc);
+
+  void _cleanupDistributedRender(const std::string& userId, const int widgetId);
+  void _setDistributedExecutionParamsInternal(const std::string& userId,
+                                              const int widgetId,
+                                              Executor* executor,
+                                              QueryExecCB queryExecFunc,
+                                              std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+                                              const int16_t nodeIdx,
+                                              const bool doHitTest,
+                                              const bool doDepthTest);
+  void _executeDistributedParseInternal(const std::string& userId,
+                                        const int widgetId,
+                                        const std::string& jsonStr,
+                                        RenderInfo* renderInfo,
+                                        std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+  AggDataMap _getDistributedMergeData(const std::string& userId, const int widgetId) const;
+  void _setDistributedMergeData(const std::string& userId, const int widgetId, const AggDataMap& mergedData);
+  RenderRequestInfo _executeDistributedRenderInternal(const std::string& userId,
+                                                      const int widgetId,
+                                                      const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+  RenderRequestInfo _executeCustomDistributedRenderInternal(
+      const std::string& userId,
+      const int widgetId,
+      QueryRenderCB queryRenderFunc,
+      const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+  PngData _executeDistributedCompositeRenderInternal(const std::string& userId,
+                                                     const int widgetId,
+                                                     const std::string& jsonStr,
+                                                     const std::vector<RawRenderData>& buffers,
+                                                     const int compressionLevel = -1);
+
+  friend class PendingRenderClosure;
+  friend class ::LeafAggregator;
 };
 
 }  // namespace QueryRenderer

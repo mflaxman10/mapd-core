@@ -258,6 +258,9 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
 
   _myoutput = asStr;
   _myop.reset(new FormulaOp(ptr, exprStr, depops));
+  for (auto& depitem : depops) {
+    depitem.second->setDependent(_myop);
+  }
 }
 
 }  // namespace QueryRenderer

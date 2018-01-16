@@ -11,6 +11,70 @@ using ::Rendering::Colors::ColorLAB;
 using ::Rendering::Colors::ColorHCL;
 using ::Rendering::Colors::ColorUnion;
 
+void BaseScaleDomainRangeData::_subscribeToDataEvent(const QueryDataTableShPtr& dataRefPtr) {
+  // setup callbacks for data updates
+  CHECK(_prntScale);
+  CHECK_EQ(_dataRefSubscriptionId, 0);
+  auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataRefPtr);
+  CHECK(dataJSONPtr);
+  auto cb = std::bind(&BaseScaleDomainRangeData::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+  _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+  _dataRefPtr = dataRefPtr;
+}
+
+void BaseScaleDomainRangeData::_unsubscribeFromDataEvent() {
+  if (_dataRefPtr && _dataRefSubscriptionId) {
+    CHECK(_prntScale);
+    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataRefPtr);
+    CHECK(dataJSONPtr);
+    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _dataRefSubscriptionId = 0;
+  }
+}
+
+void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  CHECK(_prntScale);
+  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(refObjPtr);
+  CHECK(dataPtr);
+  switch (refEventType) {
+    case RefEventType::UPDATE:
+      CHECK(dataPtr == _dataRefPtr);
+    // pass thru to the REPLACE code
+    case RefEventType::REPLACE: {
+      if (_justUpdated) {
+        return;
+      }
+      CHECK(_ctx);
+      const auto dataObjPtr = _ctx->getJSONObj(_jsonPath);
+      CHECK(dataObjPtr);
+      bool sizeChanged, valsChanged;
+      std::tie(sizeChanged, valsChanged) = _updateDataFromDataRef(_prntScale->getType(), *dataObjPtr, dataPtr);
+      if (sizeChanged) {
+        if (isDomain()) {
+          _prntScale->setDomainSizeChanged();
+        } else {
+          _prntScale->setRangeSizeChanged();
+        }
+      }
+      if (valsChanged) {
+        if (isDomain()) {
+          _prntScale->setDomainValsChanged();
+        } else {
+          _prntScale->setRangeValsChanged();
+        }
+      }
+      _ctx->fireRefEvent(RefEventType::UPDATE, _prntScale);
+    } break;
+    case RefEventType::REMOVE:
+      THROW_RUNTIME_EX(std::string(*this) + ": Error, data table " + refObjPtr->getName() +
+                       " has been removed but is still being referenced by this scale domain/range.")
+      break;
+    case RefEventType::ALL:
+      CHECK(false);
+      break;
+  }
+}
+
 /*
  * RGBA specializations
  */
@@ -25,9 +89,9 @@ ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(const rapidjs
 }
 
 template <>
-void ScaleDomainRangeData<ColorRGBA>::_updateFromDataObj(const ScaleType type,
-                                                         const rapidjson::Value& dataObj,
-                                                         const QueryDataTableShPtr& tablePtr) {
+std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::_updateDataFromDataRef(const ScaleType type,
+                                                                              const rapidjson::Value& dataObj,
+                                                                              const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
@@ -36,15 +100,6 @@ template <>
 void ScaleDomainRangeData<ColorRGBA>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " RGBA color domain/range is invalid."));
-}
-
-template <>
-void ScaleDomainRangeData<ColorRGBA>::_updateVectorDataByType(TDataColumn<ColorRGBA>* dataColumnPtr, ScaleType type) {
-  if (type == ScaleType::LINEAR) {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        "getting the extrema of RGBA colors in the domain/range is unsupported for scale type" + to_string(type) +
-        "."));
-  }
 }
 
 /*
@@ -61,9 +116,9 @@ ColorHSL ScaleDomainRangeData<ColorHSL>::getDataValueFromJSONObj(const rapidjson
 }
 
 template <>
-void ScaleDomainRangeData<ColorHSL>::_updateFromDataObj(const ScaleType type,
-                                                        const rapidjson::Value& dataObj,
-                                                        const QueryDataTableShPtr& tablePtr) {
+std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::_updateDataFromDataRef(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
@@ -72,14 +127,6 @@ template <>
 void ScaleDomainRangeData<ColorHSL>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " HSL color domain/range is invalid."));
-}
-
-template <>
-void ScaleDomainRangeData<ColorHSL>::_updateVectorDataByType(TDataColumn<ColorHSL>* dataColumnPtr, ScaleType type) {
-  if (type == ScaleType::LINEAR) {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        "getting the extrema of HSL colors in the domain/range is unsupported for scale type" + to_string(type) + "."));
-  }
 }
 
 /*
@@ -96,9 +143,9 @@ ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(const rapidjson
 }
 
 template <>
-void ScaleDomainRangeData<ColorLAB>::_updateFromDataObj(const ScaleType type,
-                                                        const rapidjson::Value& dataObj,
-                                                        const QueryDataTableShPtr& tablePtr) {
+std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::_updateDataFromDataRef(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
@@ -107,14 +154,6 @@ template <>
 void ScaleDomainRangeData<ColorLAB>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " LAB color domain/range is invalid."));
-}
-
-template <>
-void ScaleDomainRangeData<ColorLAB>::_updateVectorDataByType(TDataColumn<ColorLAB>* dataColumnPtr, ScaleType type) {
-  if (type == ScaleType::LINEAR) {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        "getting the extrema of LAB colors in the domain/range is unsupported for scale type" + to_string(type) + "."));
-  }
 }
 
 /*
@@ -131,9 +170,9 @@ ColorHCL ScaleDomainRangeData<ColorHCL>::getDataValueFromJSONObj(const rapidjson
 }
 
 template <>
-void ScaleDomainRangeData<ColorHCL>::_updateFromDataObj(const ScaleType type,
-                                                        const rapidjson::Value& dataObj,
-                                                        const QueryDataTableShPtr& tablePtr) {
+std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::_updateDataFromDataRef(const ScaleType type,
+                                                                             const rapidjson::Value& dataObj,
+                                                                             const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("Color domain/ranges do not currently support data references."));
 }
@@ -142,14 +181,6 @@ template <>
 void ScaleDomainRangeData<ColorHCL>::_setFromStringValue(const std::string& strVal, ScaleType type) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr("string value \"" + strVal + "\" for scale type " +
                                                         to_string(type) + " HCL color domain/range is invalid."));
-}
-
-template <>
-void ScaleDomainRangeData<ColorHCL>::_updateVectorDataByType(TDataColumn<ColorHCL>* dataColumnPtr, ScaleType type) {
-  if (type == ScaleType::LINEAR) {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        "getting the extrema of HCL colors in the domain/range is unsupported for scale type" + to_string(type) + "."));
-  }
 }
 
 /*
@@ -167,9 +198,9 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rap
 }
 
 template <>
-void ScaleDomainRangeData<std::string>::_updateFromDataObj(const ScaleType type,
-                                                           const rapidjson::Value& dataObj,
-                                                           const QueryDataTableShPtr& tablePtr) {
+std::pair<bool, bool> ScaleDomainRangeData<std::string>::_updateDataFromDataRef(const ScaleType type,
+                                                                                const rapidjson::Value& dataObj,
+                                                                                const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(
       RapidJSONUtils::getJsonParseErrorStr("String domain/ranges currently do not support data references"));
 }

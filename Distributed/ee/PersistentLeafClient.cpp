@@ -131,15 +131,22 @@ void PersistentLeafClient::set_table_epoch(const TSessionId session,
   client_->set_table_epoch(session, db_id, table_id, new_epoch);
 }
 
-void PersistentLeafClient::render_vega_raw_pixels(TRawPixelDataResult& _return,
-                                                  const TSessionId session,
-                                                  const int64_t widget_id,
-                                                  const int16_t node_idx,
-                                                  const std::string& vega_json,
-                                                  const std::string& nonce) {
+void PersistentLeafClient::start_render_query(TPendingRenderQuery& _return,
+                                              const TSessionId& session,
+                                              const int64_t widget_id,
+                                              const int16_t node_idx,
+                                              const std::string& vega_json) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
-  client_->render_vega_raw_pixels(_return, session, widget_id, node_idx, vega_json, nonce);
+  client_->start_render_query(_return, session, widget_id, node_idx, vega_json);
+}
+
+void PersistentLeafClient::execute_next_render_step(TRenderStepResult& _return,
+                                                    const TPendingRenderQuery& pending_render,
+                                                    const TRenderDataAggMap& merged_data) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  setupClientIfNull();
+  client_->execute_next_render_step(_return, pending_render, merged_data);
 }
 
 void PersistentLeafClient::get_result_row_for_pixel(

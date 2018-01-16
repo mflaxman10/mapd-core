@@ -32,22 +32,6 @@ namespace {
 static const int DefaultNumBytesPerColumnType = 8;
 static const size_t parallel_rowcnt_cutoff = 10000;
 
-::QueryRenderer::QueryDataLayout::AttrType sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti) {
-  if (ti.is_fp()) {
-    return ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE;
-  }
-  if (ti.is_integer() || ti.is_boolean() || ti.is_decimal()) {
-    return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
-  }
-  if (ti.is_string()) {
-    CHECK_EQ(kENCODING_DICT, ti.get_compression());
-    return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
-  }
-  throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " + ti.get_type_name() +
-                           " which is not supported in render queries.");
-  return ::QueryRenderer::QueryDataLayout::AttrType::INT64;
-}
-
 void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
                        const std::string& session_id,
                        const int render_widget_id) {
@@ -255,7 +239,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
       attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
     } else {
       const auto type_info = targets_meta[i].get_type_info();
-      attr_types.push_back(sql_type_to_render_type(alias, type_info));
+      attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(alias, type_info));
       if (type_info.is_decimal()) {
         decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
       }
@@ -453,7 +437,7 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
     attr_names.push_back(alias);
     const auto target_expr = te->get_expr();
     const auto type_info = target_expr->get_type_info();
-    attr_types.push_back(sql_type_to_render_type(alias, type_info));
+    attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(alias, type_info));
     if (type_info.is_decimal()) {
       decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
     }

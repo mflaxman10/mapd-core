@@ -42,12 +42,12 @@ class PolyMark : public BaseMark {
   RenderProperty<uint64_t> id;
   rapidjson::Pointer _idJsonPath;
 
-  std::set<BaseRenderProperty*> _usedProps;
-  std::set<BaseRenderProperty*> _usedStrokeProps;
+  std::set<const BaseRenderProperty*> _usedProps;
+  std::set<const BaseRenderProperty*> _usedStrokeProps;
 
   bool _doFill();
   bool _doStroke();
-  std::set<BaseRenderProperty*> _getUsedProps() final;
+  std::set<const BaseRenderProperty*> _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool dataChanged,
@@ -70,7 +70,7 @@ class PolyMark : public BaseMark {
                        PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                              const std::set<BaseRenderProperty*>& props,
+                              const std::set<const BaseRenderProperty*>& props,
                               const bool isFillPass);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

@@ -28,17 +28,20 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
+  QueryDataTableShPtr getSourceDataRef() const { return _dataPtr; }
+  std::string getSourceTableName() const;
+
   template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::vector<std::string>& attrs) const {
     CHECK(_xformPtr);
     auto aggXform = dynamic_cast<AggXform*>(_xformPtr.get());
     if (aggXform) {
-      return aggXform->getTypedVectorData<T>(attrs);
+      return aggXform->getTypedVectorData<T>(_name, attrs);
     }
 
     auto formulaXform = dynamic_cast<FormulaXform*>(_xformPtr.get());
     if (formulaXform) {
-      return formulaXform->getTypedVectorData<T>(attrs);
+      return formulaXform->getTypedVectorData<T>(_name, attrs);
     }
 
     THROW_RUNTIME_EX(std::string(*this) +
@@ -52,10 +55,9 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
  private:
   QueryDataTableShPtr _dataPtr;
-  rapidjson::Pointer _dataPtrJsonPath;
   RefCallbackId _dataRefSubscriptionId;
   XformShPtr _xformPtr;
-  bool _dirty;
+  bool _justUpdated;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const rapidjson::Value& obj,
@@ -68,6 +70,16 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
   void _markForDeletion() final;
+  void _markAggXformsDirtyAfterRenderStep() {
+    CHECK(_xformPtr);
+    _xformPtr->_markAggOpsDirtyAfterRenderStep(_name);
+  }
+
+  void _postJSONUpdate() final { _justUpdated = false; }
+
+  static const std::string xformProp;
+
+  friend class QueryRendererContext;
 };
 
 }  // namespace QueryRenderer

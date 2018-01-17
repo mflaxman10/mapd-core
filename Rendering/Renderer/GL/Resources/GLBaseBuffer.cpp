@@ -123,7 +123,7 @@ void GLBaseBuffer::bufferSubData(const void* data, size_t numBytes, size_t byteO
   // frequently. Should perhaps look into buffer object streaming techniques:
   // https://www.opengl.org/wiki/Buffer_Object_Streaming
 
-  RUNTIME_EX_ASSERT(byteOffset + numBytes < _numBytes,
+  RUNTIME_EX_ASSERT(byteOffset + numBytes <= _numBytes,
                     "Cannot update GL buffer with " + std::to_string(numBytes) + " bytes starting at byteOffset: " +
                         std::to_string(byteOffset) + " as it would overrun the buffer of " + std::to_string(_numBytes) +
                         " bytes.");

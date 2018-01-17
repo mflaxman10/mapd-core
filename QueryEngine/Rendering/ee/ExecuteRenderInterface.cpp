@@ -829,7 +829,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
                    &(*lineDrawBufferData.secondary_vertices_ptr)[0],
                    lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
-      cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size();
+      cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType;
     }
   }
 

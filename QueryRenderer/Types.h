@@ -27,9 +27,7 @@ struct RenderQueryExecuteTimer {
 
   RenderQueryExecuteTimer() : queue_time_ms(0), execution_time_ms(0), vega_parse_time_ms(0), render_time_ms(0) {}
 
-  inline int64_t getFullRenderTime() const {
-    return vega_parse_time_ms + render_time_ms - queue_time_ms - execution_time_ms;
-  }
+  inline int64_t getFullRenderTime() const { return vega_parse_time_ms + render_time_ms; }
 };
 
 enum class RefType { DATA = 0, SCALE };

@@ -453,11 +453,11 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   const auto session_id = session_info.get_session_id();
   std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
+  QueryRenderer::RenderRequestInfo render_request_info;
 
-  QueryRenderer::RenderRequestInfo renderInfo;
   if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
-    renderInfo = leaf_aggregator.render(
+    render_request_info = leaf_aggregator.render(
         session_info,
         widget_id,
         vega_json,
@@ -465,15 +465,14 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
         executor.get(),
         render_manager_.get(),
         render_info.get(),
-        [this, &_return, &session_info, &cat, &render_info](
-            QueryRenderer::RenderQueryExecuteTimer& render_timer,
-            Executor* executor,
-            const std::string& query_str,
-            const rapidjson::Value* dataObj,
-            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE) {
+        [this, &session_info, &cat, &render_info](QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                                                  Executor* executor,
+                                                  const std::string& query_str,
+                                                  const rapidjson::Value* dataObj,
+                                                  const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                                                      QueryRenderer::RenderQuerySpecialtyType::NONE) {
           std::string query_ra;
-          _return.execution_time_ms +=
+          render_timer.execution_time_ms +=
               measure<>::execution([&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
@@ -494,7 +493,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               CHECK(render_info->render_allocator_map_ptr);
               render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
             });
-            _return.execution_time_ms += execution_time;
+            render_timer.execution_time_ms += execution_time;
 
             std::vector<::QueryRenderer::TableIdNamePair> referenced_tables;
             std::transform(render_info->table_names.begin(),
@@ -548,21 +547,21 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
     throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
   } else {
-    renderInfo = render_manager_->runRenderRequest(
+    render_request_info = render_manager_->runRenderRequest(
         session_id,
         widget_id,
         vega_json,
         executor.get(),
         render_info.get(),
-        [&](QueryRenderer::RenderQueryExecuteTimer& render_timer,
-            Executor* executor,
-            const std::string& query_str,
-            const rapidjson::Value* dataObj,
-            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE) {
+        [this, &session_info, &render_info](QueryRenderer::RenderQueryExecuteTimer& render_timer,
+                                            Executor* executor,
+                                            const std::string& query_str,
+                                            const rapidjson::Value* dataObj,
+                                            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                                                QueryRenderer::RenderQuerySpecialtyType::NONE) {
 
           std::string query_ra;
-          _return.execution_time_ms +=
+          render_timer.execution_time_ms +=
               measure<>::execution([&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
@@ -600,9 +599,9 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
         true);
   }
 
-  _return.execution_time_ms = renderInfo.total_execution_time_ms;
-  _return.render_time_ms = renderInfo.total_render_time_ms;
-  _return.image = boost::get<std::string>(renderInfo.renderData);
+  _return.execution_time_ms = render_request_info.total_execution_time_ms;
+  _return.render_time_ms = render_request_info.total_render_time_ms;
+  _return.image = boost::get<std::string>(render_request_info.renderData);
   _return.vega_metadata = render_manager_->getVegaMetaData(session_id, widget_id);
 #else
   throw_render_disabled();
@@ -973,8 +972,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     } else {
       auto td = cat.getMetadataForTable(table_id);
       CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-      CHECK(!isCache || td->tableName == table_name)
-          << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
+      CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
+                                                     << table_name << " != " << td->tableName;
 
       if (!table_name.size()) {
         table_name = td->tableName;

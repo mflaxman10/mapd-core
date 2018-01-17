@@ -1206,10 +1206,10 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
 
   // capture the lock acquistion time
   auto clock_begin = timer_start();
-
   std::lock_guard<std::mutex> lock(execute_mutex_);
   ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
   int64_t queue_time_ms = timer_stop(clock_begin);
+
   clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 

@@ -8,6 +8,7 @@ namespace QueryRenderer {
 void AnyDataType::set(const QueryDataType type, const boost::any& val) {
   _type = type;
   _val = val;
+  _sz = -1;
 }
 
 void AnyDataType::convertToType(const QueryDataType newType) {
@@ -45,6 +46,11 @@ void AnyDataType::convertToType(const QueryDataType newType) {
 }
 
 std::string AnyDataType::getStringVal() const {
+  RUNTIME_EX_ASSERT(
+      _sz == -1,
+      "Can only call getStringVal() on a singular value AnyDataType string. This particular type is a vector of size " +
+          std::to_string(_sz) + " of type " + to_string(_type) + ".");
+
   // TODO(croot): support converting any type to a string
   RUNTIME_EX_ASSERT(_type == QueryDataType::STRING,
                     "Cannot extract a string from the AnyDataType object. It is marked as a " + to_string(_type) + ".");
@@ -62,7 +68,7 @@ std::string AnyDataType::getStringVal() const {
 }
 
 bool AnyDataType::operator==(const AnyDataType& other) const {
-  if (_type != other._type || _val.type() != other._val.type()) {
+  if (_type != other._type || _val.type() != other._val.type() || _sz != other._sz) {
     return false;
   } else if (_val.empty()) {
     // both are empty, so they're equal
@@ -71,27 +77,85 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
 
   try {
     switch (_type) {
-      case QueryDataType::INT:
-        return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
-      case QueryDataType::UINT:
-        return boost::any_cast<unsigned int>(_val) == boost::any_cast<unsigned int>(other._val);
-      case QueryDataType::FLOAT:
-        return boost::any_cast<float>(_val) == boost::any_cast<float>(other._val);
-      case QueryDataType::INT64:
-        return boost::any_cast<int64_t>(_val) == boost::any_cast<int64_t>(other._val);
-      case QueryDataType::UINT64:
-        return boost::any_cast<uint64_t>(_val) == boost::any_cast<uint64_t>(other._val);
-      case QueryDataType::DOUBLE:
-        return boost::any_cast<double>(_val) == boost::any_cast<double>(other._val);
+      case QueryDataType::INT: {
+        if (_sz == -1) {
+          return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<int>&>(_val) == boost::any_cast<const std::vector<int>&>(other._val);
+        }
+      }
+      case QueryDataType::UINT: {
+        if (_sz == -1) {
+          return boost::any_cast<unsigned int>(_val) == boost::any_cast<unsigned int>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<unsigned int>&>(_val) ==
+                 boost::any_cast<const std::vector<unsigned int>&>(other._val);
+        }
+      }
+      case QueryDataType::FLOAT: {
+        if (_sz == -1) {
+          return boost::any_cast<float>(_val) == boost::any_cast<float>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<float>&>(_val) ==
+                 boost::any_cast<const std::vector<float>&>(other._val);
+        }
+      }
+      case QueryDataType::INT64: {
+        if (_sz == -1) {
+          return boost::any_cast<int64_t>(_val) == boost::any_cast<int64_t>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<int64_t>&>(_val) ==
+                 boost::any_cast<const std::vector<int64_t>&>(other._val);
+        }
+      }
+      case QueryDataType::UINT64: {
+        if (_sz == -1) {
+          return boost::any_cast<uint64_t>(_val) == boost::any_cast<uint64_t>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<uint64_t>&>(_val) ==
+                 boost::any_cast<const std::vector<uint64_t>&>(other._val);
+        }
+      }
+      case QueryDataType::DOUBLE: {
+        if (_sz == -1) {
+          return boost::any_cast<double>(_val) == boost::any_cast<double>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<double>&>(_val) ==
+                 boost::any_cast<const std::vector<double>&>(other._val);
+        }
+      }
       case QueryDataType::LINE_JOIN_ENUM:
-      case QueryDataType::SYMBOL_SHAPE_ENUM:
-        return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
-      case QueryDataType::COLOR:
-        return getColorRef<::Rendering::Colors::ColorUnion>() == other.getColorRef<::Rendering::Colors::ColorUnion>();
-      case QueryDataType::STRING:
-        return getStringVal() == other.getStringVal();
-      case QueryDataType::BOOL:
-        return boost::any_cast<bool>(_val) == boost::any_cast<bool>(other._val);
+      case QueryDataType::SYMBOL_SHAPE_ENUM: {
+        if (_sz == -1) {
+          return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<int>&>(_val) == boost::any_cast<const std::vector<int>&>(other._val);
+        }
+      }
+      case QueryDataType::COLOR: {
+        if (_sz == -1) {
+          return getColorRef<::Rendering::Colors::ColorUnion>() == other.getColorRef<::Rendering::Colors::ColorUnion>();
+        } else {
+          return boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(_val) ==
+                 boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(other._val);
+        }
+      }
+      case QueryDataType::STRING: {
+        if (_sz == -1) {
+          return getStringVal() == other.getStringVal();
+        } else {
+          return boost::any_cast<const std::vector<std::string>&>(_val) ==
+                 boost::any_cast<const std::vector<std::string>&>(other._val);
+        }
+      }
+      case QueryDataType::BOOL: {
+        if (_sz == -1) {
+          return boost::any_cast<bool>(_val) == boost::any_cast<bool>(other._val);
+        } else {
+          return boost::any_cast<const std::vector<bool>&>(_val) ==
+                 boost::any_cast<const std::vector<bool>&>(other._val);
+        }
+      }
       case QueryDataType::POLYGON_DOUBLE:
         CHECK(false);
       case QueryDataType::LINE_DOUBLE:
@@ -110,6 +174,11 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
 }
 
 AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
+  RUNTIME_EX_ASSERT(
+      _sz == -1 && other._sz == -1,
+      "Cannot perform operator += on AnyDataType array objects. The object left of the operand is of size " +
+          std::to_string(_sz) + ". And the object to the right of the operand is of size " + std::to_string(other._sz));
+
   RUNTIME_EX_ASSERT(_type == other._type,
                     "Cannot perform operator += on AnyDataType objects of different types. The object left of the "
                     "operand is labeled as a " +
@@ -164,6 +233,11 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
 }
 
 bool AnyDataType::operator<(const AnyDataType& other) const {
+  RUNTIME_EX_ASSERT(
+      _sz == -1 && other._sz == -1,
+      "Cannot perform operator < on AnyDataType array objects. The object left of the operand is of size " +
+          std::to_string(_sz) + ". And the object to the right of the operand is of size " + std::to_string(other._sz));
+
   RUNTIME_EX_ASSERT(_type == other._type,
                     "Cannot perform operator < on AnyDataType objects of different types. The object left of the "
                     "operand is labeled as a " +
@@ -209,58 +283,64 @@ bool AnyDataType::operator<(const AnyDataType& other) const {
 }
 
 AnyDataType::operator std::string() const {
-  std::string rtn = "type: " + to_string(_type) + " val: ";
+  std::string rtn = "{type: " + to_string(_type) + " val: ";
   if (_val.empty()) {
     rtn += "empty";
   }
 
-  try {
-    switch (_type) {
-      case QueryDataType::INT:
-        rtn += std::to_string(boost::any_cast<int>(_val));
-        return rtn;
-      case QueryDataType::UINT:
-        rtn += std::to_string(boost::any_cast<unsigned int>(_val));
-        return rtn;
-      case QueryDataType::FLOAT:
-        rtn += std::to_string(boost::any_cast<float>(_val));
-        return rtn;
-      case QueryDataType::INT64:
-        rtn += std::to_string(boost::any_cast<int64_t>(_val));
-        return rtn;
-      case QueryDataType::UINT64:
-        rtn += std::to_string(boost::any_cast<uint64_t>(_val));
-        return rtn;
-      case QueryDataType::DOUBLE:
-        rtn += std::to_string(boost::any_cast<double>(_val));
-        return rtn;
-      case QueryDataType::COLOR:
-        rtn += std::string(boost::any_cast<::Rendering::Colors::ColorUnion>(_val));
-        return rtn;
-      case QueryDataType::STRING:
-        rtn += std::string(boost::any_cast<std::string>(_val));
-        return rtn;
-      case QueryDataType::BOOL:
-        rtn += std::to_string(boost::any_cast<bool>(_val));
-        return rtn;
-      case QueryDataType::LINE_JOIN_ENUM:
-        rtn += to_string(static_cast<LineJoinType>(boost::any_cast<int>(_val)));
-        return rtn;
-      case QueryDataType::SYMBOL_SHAPE_ENUM:
-        rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
-        return rtn;
-      case QueryDataType::POLYGON_DOUBLE:
-        break;
-      case QueryDataType::LINE_DOUBLE:
-        break;
+  if (_sz == -1) {
+    try {
+      switch (_type) {
+        case QueryDataType::INT:
+          rtn += std::to_string(boost::any_cast<int>(_val));
+          return rtn;
+        case QueryDataType::UINT:
+          rtn += std::to_string(boost::any_cast<unsigned int>(_val));
+          return rtn;
+        case QueryDataType::FLOAT:
+          rtn += std::to_string(boost::any_cast<float>(_val));
+          return rtn;
+        case QueryDataType::INT64:
+          rtn += std::to_string(boost::any_cast<int64_t>(_val));
+          return rtn;
+        case QueryDataType::UINT64:
+          rtn += std::to_string(boost::any_cast<uint64_t>(_val));
+          return rtn;
+        case QueryDataType::DOUBLE:
+          rtn += std::to_string(boost::any_cast<double>(_val));
+          return rtn;
+        case QueryDataType::COLOR:
+          rtn += std::string(boost::any_cast<::Rendering::Colors::ColorUnion>(_val));
+          return rtn;
+        case QueryDataType::STRING:
+          rtn += std::string(boost::any_cast<std::string>(_val));
+          return rtn;
+        case QueryDataType::BOOL:
+          rtn += std::to_string(boost::any_cast<bool>(_val));
+          return rtn;
+        case QueryDataType::LINE_JOIN_ENUM:
+          rtn += to_string(static_cast<LineJoinType>(boost::any_cast<int>(_val)));
+          return rtn;
+        case QueryDataType::SYMBOL_SHAPE_ENUM:
+          rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
+          return rtn;
+        case QueryDataType::POLYGON_DOUBLE:
+          break;
+        case QueryDataType::LINE_DOUBLE:
+          break;
+      }
+    } catch (boost::bad_any_cast& err) {
+      THROW_RUNTIME_EX(
+          "Cannot convert AnyDataType to a string. Its internals have gotten out of sync. It's labeled as a " +
+          to_string(_type) + " but its value is not.");
     }
-  } catch (boost::bad_any_cast& err) {
-    THROW_RUNTIME_EX(
-        "Cannot convert AnyDataType to a string. Its internals have gotten out of sync. It's labeled as a " +
-        to_string(_type) + " but its value is not.");
-  }
 
-  THROW_RUNTIME_EX("Conversion of AnyDataType type " + to_string(_type) + " to a string is not yet supported");
+    THROW_RUNTIME_EX("Conversion of AnyDataType type " + to_string(_type) + " to a string is not yet supported");
+  } else {
+    rtn += "vector of size " + std::to_string(_sz);
+  }
+  rtn += "}";
+
   return rtn;
 }
 

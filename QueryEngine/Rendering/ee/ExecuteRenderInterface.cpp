@@ -316,9 +316,8 @@ void setLineVertexBufferDataEntry(
 
   auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv, const TargetMetaInfo& target) {
     const auto type_info = target.get_type_info();
-    // TODO(adb): are array columns always floating point?
     if (type_info.is_fp() || type_info.is_array()) {
-      if (type_info.get_type() == kFLOAT) {
+      if (type_info.get_type() == kFLOAT || type_info.get_subtype() == kFLOAT) {
         const auto float_ptr = boost::get<float>(scalar_tv);
         return static_cast<double>(*float_ptr);
       } else {
@@ -564,6 +563,13 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   std::unordered_map<std::string, unsigned int> query_column_indices;
   unsigned int query_column_index_ctr = 0;
   for (const auto& target : resultTargets) {
+    const auto type_info = target.get_type_info();
+    if (type_info.is_array() && !(type_info.get_subtype() == kFLOAT || type_info.get_subtype() == kDOUBLE)) {
+      std::string msg = std::string("Unable to complete line rendering request. Array column " + target.get_resname() +
+                                    " is not of type `float` or `double`.");
+      LOG(ERROR) << msg;
+      throw std::runtime_error(msg);
+    }
     query_column_indices.insert(std::make_pair(target.get_resname(), query_column_index_ctr++));
   }
 

@@ -8,7 +8,7 @@ void BaseXform::initialize(const XformShPtr& ptr, const rapidjson::Value& obj, c
   _initialized = true;
 }
 
-bool BaseXform::hasAttribute(const std::string& attrName) {
+bool BaseXform::hasAttribute(const std::string& attrName) const {
   CHECK(_dataLayoutPtr);
   return _dataLayoutPtr->hasAttribute(attrName);
 }

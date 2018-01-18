@@ -137,10 +137,10 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQuer
   ~SqlQueryLineDataTableJSON();
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   bool hasAttributeFromLayout(const std::string& attrName,
                               const QueryDataLayoutShPtr& vertLayout = nullptr,
-                              const QueryDataLayoutShPtr& ssboLayout = nullptr);
+                              const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
   std::set<std::string> getAllAttrNames() const final;
   std::set<std::string> getAllAttrNamesFromLayout(const QueryDataLayoutShPtr& vboLayout,
                                                   const QueryDataLayoutShPtr& ssboLayout) const;
@@ -202,7 +202,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   int numRows(const GpuId& gpuId) { return _numRows; }
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;

@@ -237,13 +237,13 @@ bool SqlQueryPolyDataTableCache::hasSsboDataFromLayout(const QueryDataLayoutShPt
   return false;
 }
 
-bool SqlQueryPolyDataTableCache::hasAttribute(const std::string& attrName) {
+bool SqlQueryPolyDataTableCache::hasAttribute(const std::string& attrName) const {
   return hasAttributeFromLayout(attrName);
 }
 
 bool SqlQueryPolyDataTableCache::hasAttributeFromLayout(const std::string& attrName,
                                                         const QueryDataLayoutShPtr& vboLayout,
-                                                        const QueryDataLayoutShPtr& ssboLayout) {
+                                                        const QueryDataLayoutShPtr& ssboLayout) const {
   // poly data across all gpus should be the same, so only
   // checking the first one.
   if (_perGpuData.empty()) {
@@ -616,7 +616,7 @@ bool SqlQueryPolyDataTableJSON::hasData() const {
          _sqlCache->hasVboDataFromLayout(getVboQueryDataLayout());
 }
 
-bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) {
+bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const {
   if (!_sqlCache) {
     return false;
   }
@@ -1317,11 +1317,11 @@ bool PolyDataTable::hasData() const {
   return false;
 }
 
-bool PolyDataTable::hasAttribute(const std::string& attrName) {
+bool PolyDataTable::hasAttribute(const std::string& attrName) const {
   if (attrName == xcoordName || attrName == ycoordName) {
     return true;
   } else {
-    ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
+    const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
     return (nameLookup.find(attrName) != nameLookup.end());
   }
 }

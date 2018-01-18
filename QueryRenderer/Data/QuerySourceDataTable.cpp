@@ -41,7 +41,7 @@ int QuerySourceDataTable::numRows(const GpuId& gpuId) {
   return 0;
 }
 
-bool QuerySourceDataTable::hasAttribute(const std::string& attrName) {
+bool QuerySourceDataTable::hasAttribute(const std::string& attrName) const {
   CHECK(_xformPtr);
   return _xformPtr->hasAttribute(attrName);
 }

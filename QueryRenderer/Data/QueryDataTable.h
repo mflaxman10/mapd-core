@@ -69,7 +69,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
   ~SqlQueryDataTableJSON() {}
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
@@ -257,8 +257,8 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   std::pair<C1, C2> getExtrema(const std::string& column);
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final {
-    ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
+  bool hasAttribute(const std::string& attrName) const final {
+    const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
     return (nameLookup.find(attrName) != nameLookup.end());
   }
 

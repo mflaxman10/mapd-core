@@ -11,7 +11,7 @@ class BaseXform : public BaseQueryDataTable {
  public:
   virtual ~BaseXform() {}
 
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;

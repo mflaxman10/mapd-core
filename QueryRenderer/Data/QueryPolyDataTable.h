@@ -128,10 +128,10 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   bool hasData() const final;
   bool hasVboDataFromLayout(const QueryDataLayoutShPtr& vertLayout) const;
   bool hasSsboDataFromLayout(const QueryDataLayoutShPtr& ssboLayout) const;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   bool hasAttributeFromLayout(const std::string& attrName,
                               const QueryDataLayoutShPtr& vboLayout = nullptr,
-                              const QueryDataLayoutShPtr& ssboLayout = nullptr);
+                              const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
   std::set<std::string> getAllAttrNames() const final;
   std::set<std::string> getAllAttrNamesFromLayout(const QueryDataLayoutShPtr& vboLayout,
                                                   const QueryDataLayoutShPtr& ssboLayout) const;
@@ -220,7 +220,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryDataTable, public BaseQueryDat
   ~SqlQueryPolyDataTableJSON();
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
@@ -275,7 +275,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   int numRows(const GpuId& gpuId) { return _numRows; }
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) final;
+  bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;

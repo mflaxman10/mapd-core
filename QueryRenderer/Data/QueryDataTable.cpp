@@ -121,7 +121,7 @@ bool SqlQueryDataTableJSON::hasData() const {
   return false;
 }
 
-bool SqlQueryDataTableJSON::hasAttribute(const std::string& attrName) {
+bool SqlQueryDataTableJSON::hasAttribute(const std::string& attrName) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto itr = _perGpuData.begin();
 

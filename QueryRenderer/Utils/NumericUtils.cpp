@@ -32,7 +32,7 @@ double getNullValue<double>() {
  */
 template <>
 int64_t getNullValue<int64_t>() {
-  return NULL_INT;
+  return NULL_BIGINT;
 }
 
 }  // namespace QueryRenderer

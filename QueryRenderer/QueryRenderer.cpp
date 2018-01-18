@@ -99,8 +99,9 @@ void QueryRenderer::_clearGpuResources() {
 }
 
 void QueryRenderer::_clearAll(bool preserveDimensions) {
-  _clear(preserveDimensions);
+  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that are cleared in `_clear()`. Therefore, we clear GPU resources first before destroying the QRC related information.
   _clearGpuResources();
+  _clear(preserveDimensions);
 }
 
 void QueryRenderer::_resizeFramebuffers(int width, int height) {

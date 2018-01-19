@@ -181,7 +181,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   }
 
   void cleanupExecuteGpu(const int gpuIdx, const bool gpuUsed, const size_t usedBytes) final {
-    renderMgr_->setCudaHandleUsedBytes(gpuIdx, (gpuUsed ? usedBytes : 0), (gpuUsed ? queryDataLayoutPtr : nullptr));
+    renderMgr_->setCudaHandleUsedBytes(gpuIdx, (gpuUsed ? usedBytes : 0), queryDataLayoutPtr);
   }
 
   QueryDataLayoutShPtr getVboLayout() const final { return queryDataLayoutPtr; }

@@ -1,11 +1,15 @@
 #include "FormulaXformOp.h"
+#include "BaseXform.h"
+#include "../Utils.h"
 #include <muparserx/mpParser.h>
+
+using ::Rendering::GL::Resources::GLBufferAttrType;
 
 namespace QueryRenderer {
 
 namespace {
 
-void validateParserWithDeps(FormulaOp* op,
+void validateParserWithDeps(FormulaXformOp* op,
                             const std::string& formulaStr,
                             const XformOp::DepOpMap& deps,
                             ::mup::ParserX& parser) {
@@ -27,10 +31,99 @@ void validateParserWithDeps(FormulaOp* op,
   }
 }
 
+GLBufferAttrType getHigherPriorityGLDataType(const GLBufferAttrType baseDataType,
+                                             const GLBufferAttrType checkDataType) {
+  if (baseDataType == checkDataType) {
+    return baseDataType;
+  }
+
+  if (baseDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+    return checkDataType;
+  } else if (checkDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+    return baseDataType;
+  }
+
+  switch (baseDataType) {
+    case GLBufferAttrType::FLOAT:
+      if (checkDataType == GLBufferAttrType::INT || checkDataType == GLBufferAttrType::UINT) {
+        return GLBufferAttrType::FLOAT;
+      } else {
+        return GLBufferAttrType::DOUBLE;
+      }
+    case GLBufferAttrType::DOUBLE:
+      return GLBufferAttrType::DOUBLE;
+    case GLBufferAttrType::INT:
+      if (checkDataType == GLBufferAttrType::UINT) {
+        // if int < 0, so int64 will hold both
+        return GLBufferAttrType::INT64;
+      } else if (checkDataType == GLBufferAttrType::UINT64) {
+        return GLBufferAttrType::DOUBLE;
+      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::INT64 ||
+                 checkDataType == GLBufferAttrType::DOUBLE) {
+        return checkDataType;
+      }
+      break;
+    case GLBufferAttrType::UINT:
+      if (checkDataType == GLBufferAttrType::INT) {
+        // if the int < 0, so int64 will hold both
+        return GLBufferAttrType::INT64;
+      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::INT64 ||
+                 checkDataType == GLBufferAttrType::UINT64 || checkDataType == GLBufferAttrType::DOUBLE) {
+        return checkDataType;
+      }
+      break;
+    case GLBufferAttrType::INT64:
+      if (checkDataType == GLBufferAttrType::INT || checkDataType == GLBufferAttrType::UINT) {
+        return GLBufferAttrType::INT64;
+      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::DOUBLE) {
+        return GLBufferAttrType::DOUBLE;
+      } else if (checkDataType == GLBufferAttrType::UINT64) {
+        return GLBufferAttrType::DOUBLE;
+      }
+      break;
+    case GLBufferAttrType::UINT64:
+      if (checkDataType == GLBufferAttrType::INT) {
+        return GLBufferAttrType::DOUBLE;
+      } else if (checkDataType == GLBufferAttrType::UINT) {
+        return GLBufferAttrType::UINT64;
+      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::DOUBLE) {
+        return GLBufferAttrType::DOUBLE;
+      } else if (checkDataType == GLBufferAttrType::INT64) {
+        return GLBufferAttrType::DOUBLE;
+      }
+      break;
+
+    default:
+      break;
+  }
+
+  THROW_RUNTIME_EX("Determining the higher priority type between " + to_string(baseDataType) + " and " +
+                   to_string(checkDataType) + " is unsupported");
+  return baseDataType;
+}
+
+GLBufferAttrType getGLTypeFromValueType(const ::mup::Value& val) {
+  auto chartype = val.GetType();
+  switch (chartype) {
+    case 'i':
+      return GLBufferAttrType::INT;
+    case 'f':
+      return GLBufferAttrType::DOUBLE;
+    default:
+      THROW_RUNTIME_EX("Cannot convert muparserx type to gl type. '" + std::string(&chartype, 1) +
+                       "' is not supported.");
+  }
+  return GLBufferAttrType::INT;
+}
+
 }  // namespace
 
-FormulaOp::FormulaOp(const XformShPtr& prntXform, const std::string& formulaStr, const DepOpMap& dependencies)
-    : XformDepOp(prntXform, CudaMappedBuffers::InputMap()), _formulaStr(formulaStr), _dependencies(dependencies) {
+FormulaXformOp::FormulaXformOp(const XformShPtr& prntXform, const std::string& formulaStr, const DepOpMap& dependencies)
+    : XformDepOp(prntXform, CudaMappedBuffers::InputMap(), false),
+      _formulaStr(formulaStr),
+      _dependencies(dependencies),
+      _cachedOutputType(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+  _validateInputs();
   ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   validateParserWithDeps(this, _formulaStr, _dependencies, expParser);
   std::transform(
@@ -39,7 +132,7 @@ FormulaOp::FormulaOp(const XformShPtr& prntXform, const std::string& formulaStr,
       });
 }
 
-XformOp::DepOpInfoMap FormulaOp::getRequiredDependencyInfo() const {
+XformOp::DepOpInfoMap FormulaXformOp::getRequiredDependencyInfo() const {
   XformOp::DepOpInfoMap rtn;
   std::transform(_dependencies.begin(), _dependencies.end(), std::inserter(rtn, rtn.end()), [](const auto& item) {
     return std::make_pair(item.first, OpTypeContainer({item.second->getOpType()}));
@@ -47,83 +140,146 @@ XformOp::DepOpInfoMap FormulaOp::getRequiredDependencyInfo() const {
   return rtn;
 }
 
-void FormulaOp::setDependency(const XformOpShPtr& op) {
+void FormulaXformOp::setDependency(const XformOpShPtr& op) {
   THROW_RUNTIME_EX(std::string(*this) + ": Cannot explicitly set a dependency for a formula operator.");
 }
 
-XformOp::EvalResult FormulaOp::_evaluate(const std::string& evaluatorName,
-                                         CudaMappedBuffers* mappedBuffers,
-                                         const EvaluatedDepOpMap& dependencyResults) {
+SQLTypeInfo FormulaXformOp::getOutputType() const {
+  return QueryDataLayout::render_type_to_sql_type(getOutputGLType());
+}
+
+GLBufferAttrType FormulaXformOp::getOutputGLType() const {
+  if (_cachedOutputType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+    ::mup::ParserX p(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
+    ::mup::var_maptype vmap, cmap;
+    try {
+      p.SetExpr(_formulaStr);
+      vmap = p.GetExprVar();
+      cmap = p.GetConst();
+    } catch (::mup::ParserError& err) {
+      THROW_RUNTIME_EX("Could not properly compile the expression \"" + _formulaStr + "\". Error: " + err.GetMsg());
+    } catch (std::exception& err) {
+      CHECK(false) << err.what();
+    }
+
+    // TODO(croot): iterating through the types used in the expressions to get a guess
+    // of what the output type would be, but this is not accurate.
+    // For instance, an int / int should probably be a float, unless we require for
+    // casting in the expression, which muparserx can do.
+    // Nevertheless, without a way to have a callback called with the arguments used for each
+    // function, we can't make determinations like this, so getting the types from the
+    // variables and constants in the expression is currently the best way without
+    // fully evaluating the expression. We don't want to do that tho because
+    // we want evaluation to be lazy
+    XformOp::DepOpMap depops;
+    std::for_each(vmap.begin(), vmap.end(), [this](const auto& item) {
+      const auto opPtr = _prntXform->getOutputOp(item.first);
+      CHECK(opPtr) << "couldn't find op \"" << item.first << "\"";
+      _cachedOutputType = getHigherPriorityGLDataType(_cachedOutputType, opPtr->getOutputGLType());
+    });
+
+    std::for_each(cmap.begin(), cmap.end(), [this](const auto& item) {
+      auto val = (::mup::Value&)(*(item.second));
+      _cachedOutputType = getHigherPriorityGLDataType(_cachedOutputType, getGLTypeFromValueType(val));
+    });
+  }
+
+  return _cachedOutputType;
+}
+
+namespace {
+class FormulaOpEvaluator : public OpEvaluator {
+ public:
+  static OpEvaluatorShPtr createEvaluator(const XformOp::EvaluatedDepOpMap& dependencyResults,
+                                          const std::string& formulaStr) {
+    std::shared_ptr<FormulaOpEvaluator> evalop(new FormulaOpEvaluator());
+    ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
+    for (const auto& depResult : dependencyResults) {
+      auto depDataResult = depResult.second->getResult();
+      switch (depDataResult->getType()) {
+        case QueryDataType::INT:
+        case QueryDataType::INT64:
+        case QueryDataType::UINT:
+        case QueryDataType::UINT64: {
+          auto val = depDataResult->getVal<int>();
+          if (!std::isfinite(val)) {
+            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
+          }
+          expParser.DefineConst(depResult.first, val);
+        } break;
+        case QueryDataType::FLOAT: {
+          auto val = depDataResult->getVal<float>();
+          if (!std::isfinite(val)) {
+            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
+          }
+          expParser.DefineConst(depResult.first, val);
+        } break;
+        case QueryDataType::DOUBLE: {
+          auto val = depDataResult->getVal<double>();
+          if (!std::isfinite(val)) {
+            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
+          }
+          expParser.DefineConst(depResult.first, val);
+        } break;
+        default:
+          throw std::runtime_error("Cannot evaluate formula expression. Unsupported data type " +
+                                   to_string(depDataResult->getType()));
+      }
+    }
+
+    try {
+      expParser.SetExpr(formulaStr);
+      auto& result = expParser.Eval();
+
+      auto chartype = result.GetType();
+      switch (chartype) {
+        case 'i': {
+          auto val = result.GetInteger();
+          if (!std::isfinite(val)) {
+            throw std::runtime_error("The result of evaluating expression is " +
+                                     std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
+          }
+          evalop->result_.reset(new AnyDataType(QueryDataType::INT, val));
+        } break;
+        case 'f': {
+          auto val = result.GetFloat();
+          if (!std::isfinite(val)) {
+            throw std::runtime_error("The result of evaluating expression is " +
+                                     std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
+          }
+          evalop->result_.reset(new AnyDataType(QueryDataType::DOUBLE, val));
+        } break;
+        default:
+          throw std::runtime_error("Cannot convert muparserx type to valid data type. '" + std::string(&chartype, 1) +
+                                   "' is not supported.");
+      }
+    } catch (::mup::ParserError& err) {
+      throw std::runtime_error("Could not properly execute the expression expression. Error: " + err.GetMsg());
+    } catch (std::runtime_error& err) {
+      throw err;
+    } catch (std::exception& err) {
+      CHECK(false) << err.what();
+    }
+    return evalop;
+  }
+
+ protected:
+  FormulaOpEvaluator() : OpEvaluator() {}
+};
+}  // namespace
+
+const XformOp::EvalResult FormulaXformOp::_evaluate(const std::string& evaluatorName,
+                                                    CudaMappedBuffers* mappedBuffers,
+                                                    const EvaluatedDepOpMap& dependencyResults) {
   CHECK_EQ(dependencyResults.size(), _dependencies.size());
-
-  ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
-  for (const auto& depResult : dependencyResults) {
-    switch (depResult.second.getType()) {
-      case QueryDataType::INT:
-      case QueryDataType::INT64:
-      case QueryDataType::UINT:
-      case QueryDataType::UINT64: {
-        auto val = depResult.second.getVal<int>();
-        RUNTIME_EX_ASSERT(std::isfinite(val),
-                          ": The result of evaluating depenency \"" + depResult.first + "\" is " +
-                              (std::isinf(val) ? "infinite" : "not a number") + ".");
-        expParser.DefineConst(depResult.first, val);
-      } break;
-      case QueryDataType::FLOAT: {
-        auto val = depResult.second.getVal<float>();
-        RUNTIME_EX_ASSERT(std::isfinite(val),
-                          ": The result of evaluating depenency \"" + depResult.first + "\" is " +
-                              (std::isinf(val) ? "infinite" : "not a number") + ".");
-        expParser.DefineConst(depResult.first, val);
-      } break;
-      case QueryDataType::DOUBLE: {
-        auto val = depResult.second.getVal<double>();
-        RUNTIME_EX_ASSERT(std::isfinite(val),
-                          ": The result of evaluating depenency \"" + depResult.first + "\" is " +
-                              (std::isinf(val) ? "infinite" : "not a number") + ".");
-        expParser.DefineConst(depResult.first, val);
-      } break;
-      default:
-        THROW_RUNTIME_EX(std::string(*this) + ": Cannot evaluate formula expression. Unsupported data type " +
-                         to_string(depResult.second.getType()));
-    }
-  }
-
-  AnyDataType rtn;
   try {
-    expParser.SetExpr(_formulaStr);
-    auto& result = expParser.Eval();
-
-    auto chartype = result.GetType();
-    switch (chartype) {
-      case 'i': {
-        auto val = result.GetInteger();
-        RUNTIME_EX_ASSERT(std::isfinite(val),
-                          std::string(*this) + ": The result of evaluating expression is " +
-                              (std::isinf(val) ? "infinite" : "not a number") + ".");
-        rtn.set(QueryDataType::INT, val);
-      } break;
-      case 'f': {
-        auto val = result.GetFloat();
-        RUNTIME_EX_ASSERT(std::isfinite(val),
-                          std::string(*this) + ": The result of evaluating expression is " +
-                              (std::isinf(val) ? "infinite" : "not a number") + ".");
-        rtn.set(QueryDataType::DOUBLE, val);
-      } break;
-      default:
-        THROW_RUNTIME_EX(std::string(*this) + ": Cannot convert muparserx type to valid data type. '" +
-                         std::string(&chartype, 1) + "' is not supported.");
-    }
-  } catch (::mup::ParserError& err) {
-    THROW_RUNTIME_EX(std::string(*this) + ": Could not properly execute the expression expression \"" + _formulaStr +
-                     "\". Error: " + err.GetMsg());
-  } catch (::Rendering::RenderError& err) {
-    throw err;
-  } catch (std::exception& err) {
-    CHECK(false) << err.what();
+    return {true, FormulaOpEvaluator::createEvaluator(dependencyResults, _formulaStr)};
+  } catch (std::runtime_error& err) {
+    THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
-
-  return {true, rtn};
 }
 
 }  // namespace QueryRenderer

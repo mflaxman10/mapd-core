@@ -712,6 +712,38 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
                                      << " operations on TDatumType " << op_item.second.type << " is not supported.";
                     }
                     break;
+                  case ::QueryRenderer::OpType::DISTINCT: {
+                    CHECK(op_item.second.is_array);
+                    std::vector<TDatum> arrayunion;
+                    switch (op_item.second.type) {
+                      case TDatumType::SMALLINT:
+                      case TDatumType::INT:
+                      case TDatumType::BIGINT:
+                        std::set_union(
+                            currval.value.arr_val.begin(),
+                            currval.value.arr_val.end(),
+                            op_item.second.value.arr_val.begin(),
+                            op_item.second.value.arr_val.end(),
+                            std::back_inserter(arrayunion),
+                            [](const auto& aval, const auto& bval) { return aval.val.int_val < bval.val.int_val; });
+                        currval.value.arr_val = std::move(arrayunion);
+                        break;
+                      case TDatumType::FLOAT:
+                      case TDatumType::DOUBLE:
+                        std::set_union(
+                            currval.value.arr_val.begin(),
+                            currval.value.arr_val.end(),
+                            op_item.second.value.arr_val.begin(),
+                            op_item.second.value.arr_val.end(),
+                            std::back_inserter(arrayunion),
+                            [](const auto& aval, const auto& bval) { return aval.val.real_val < bval.val.real_val; });
+                        currval.value.arr_val = std::move(arrayunion);
+                        break;
+                      default:
+                        CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
+                                     << " operations on TDatumType " << op_item.second.type << " is not supported.";
+                    }
+                  } break;
                   default:
                     CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
                                  << " operations is not supported.";

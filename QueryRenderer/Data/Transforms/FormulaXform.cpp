@@ -9,95 +9,6 @@ using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 
-namespace {
-
-GLBufferAttrType getGLTypeFromValueType(const ::mup::Value& val) {
-  auto chartype = val.GetType();
-  switch (chartype) {
-    case 'i':
-      return GLBufferAttrType::INT;
-    case 'f':
-      return GLBufferAttrType::DOUBLE;
-    default:
-      THROW_RUNTIME_EX("Cannot convert muparserx type to gl type. '" + std::string(&chartype, 1) +
-                       "' is not supported.");
-  }
-  return GLBufferAttrType::INT;
-}
-
-GLBufferAttrType getHigherPriorityGLDataType(const GLBufferAttrType baseDataType,
-                                             const GLBufferAttrType checkDataType) {
-  if (baseDataType == checkDataType) {
-    return baseDataType;
-  }
-
-  if (baseDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
-    return checkDataType;
-  } else if (checkDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
-    return baseDataType;
-  }
-
-  switch (baseDataType) {
-    case GLBufferAttrType::FLOAT:
-      if (checkDataType == GLBufferAttrType::INT || checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::FLOAT;
-      } else {
-        return GLBufferAttrType::DOUBLE;
-      }
-    case GLBufferAttrType::DOUBLE:
-      return GLBufferAttrType::DOUBLE;
-    case GLBufferAttrType::INT:
-      if (checkDataType == GLBufferAttrType::UINT) {
-        // if int < 0, so int64 will hold both
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::UINT64) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::INT64 ||
-                 checkDataType == GLBufferAttrType::DOUBLE) {
-        return checkDataType;
-      }
-      break;
-    case GLBufferAttrType::UINT:
-      if (checkDataType == GLBufferAttrType::INT) {
-        // if the int < 0, so int64 will hold both
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::INT64 ||
-                 checkDataType == GLBufferAttrType::UINT64 || checkDataType == GLBufferAttrType::DOUBLE) {
-        return checkDataType;
-      }
-      break;
-    case GLBufferAttrType::INT64:
-      if (checkDataType == GLBufferAttrType::INT || checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::DOUBLE) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::UINT64) {
-        return GLBufferAttrType::DOUBLE;
-      }
-      break;
-    case GLBufferAttrType::UINT64:
-      if (checkDataType == GLBufferAttrType::INT) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::UINT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT || checkDataType == GLBufferAttrType::DOUBLE) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::INT64) {
-        return GLBufferAttrType::DOUBLE;
-      }
-      break;
-
-    default:
-      break;
-  }
-
-  THROW_RUNTIME_EX("Determining the higher priority type between " + to_string(baseDataType) + " and " +
-                   to_string(checkDataType) + " is unsupported");
-  return baseDataType;
-}
-
-}  // namespace
-
 FormulaXform::FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr)
     : BaseXform(ctx, dataPtr) {}
 
@@ -205,11 +116,10 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
                             to_string(prnt->getAllOutputNames())));
 
   ::mup::ParserX p(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
-  ::mup::var_maptype vmap, cmap;
+  ::mup::var_maptype vmap;
   try {
     p.SetExpr(exprStr);
     vmap = p.GetExprVar();
-    cmap = p.GetConst();
   } catch (::mup::ParserError& err) {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         _ctx->getUserWidgetIds(),
@@ -219,18 +129,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
     CHECK(false) << err.what();
   }
 
-  // TODO(croot): iterating through the types used in the expressions to get a guess
-  // of what the output type would be, but this is not accurate.
-  // For instance, an int / int should probably be a float, unless we require for
-  // casting in the expression, which muparserx can do.
-  // Nevertheless, without a way to have a callback called with the arguments used for each
-  // function, we can't make determinations like this, so getting the types from the
-  // variables and constants in the expression is currently the best way without
-  // fully evaluating the expression. We don't want to do that tho because
-  // we want evaluation to be lazy
-  auto starttype = GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE;
   XformOp::DepOpMap depops;
-  std::for_each(vmap.begin(), vmap.end(), [this, &exprProp, &prnt, &obj, &starttype, &depops](const auto& item) {
+  std::for_each(vmap.begin(), vmap.end(), [this, &exprProp, &prnt, &obj, &depops](const auto& item) {
     RUNTIME_EX_ASSERT(
         prnt->hasOutput(item.first),
         RapidJSONUtils::getJsonParseErrorStr(
@@ -239,25 +139,30 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
             "The expression variable \"" + item.first + "\" cannot be found. The \"" + exprProp +
                 "\" property is invalid. The available variable names are " + to_string(prnt->getAllOutputNames())));
 
-    starttype = getHigherPriorityGLDataType(starttype, prnt->getAttributeGLType(item.first));
+    auto outputOp = prnt->getOutputOp(item.first);
+    CHECK(outputOp) << "Issue with op: " << item.first;
+
+    RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          obj,
+                          "The expression variable \"" + item.first +
+                              "\" results in an array. Arrays cannot be used in expressions. The \"" + exprProp +
+                              "\" property is invalid."));
+
     depops.insert({item.first, prnt->getOutputOp(item.first)});
   });
 
-  std::for_each(cmap.begin(), cmap.end(), [this, &starttype](const auto& item) {
-    auto val = (::mup::Value&)(*(item.second));
-    starttype = getHigherPriorityGLDataType(starttype, getGLTypeFromValueType(val));
-  });
+  _myoutput = asStr;
+  _myop.reset(new FormulaXformOp(ptr, exprStr, depops));
 
   // TODO(croot): have a setting to switch between interleaved/sequential buffer
   // layouts?
-  auto prntlayout = prnt->getOutputsGLDataLayout();
-  auto interleavelayout = dynamic_cast<const GLInterleavedBufferLayout*>(prntlayout.get());
-  GLInterleavedBufferLayoutShPtr dataLayoutPtr(new GLInterleavedBufferLayout(*interleavelayout));
-  dataLayoutPtr->addAttribute(asStr, starttype);
-  _dataLayoutPtr = dataLayoutPtr;
+  auto prntlayout = prnt->getOutputsDataLayout();
+  auto attrinfo = prntlayout->getAllAttrInfo();
+  attrinfo.emplace_back(asStr, _myop->getOutputType());
+  _dataLayoutPtr.reset(new QueryDataLayout(std::move(attrinfo)));
 
-  _myoutput = asStr;
-  _myop.reset(new FormulaOp(ptr, exprStr, depops));
   for (auto& depitem : depops) {
     depitem.second->setDependent(_myop);
   }

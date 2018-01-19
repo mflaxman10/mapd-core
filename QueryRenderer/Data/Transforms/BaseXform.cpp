@@ -1,4 +1,5 @@
 #include "BaseXform.h"
+#include "../../QueryDataLayout.h"
 
 namespace QueryRenderer {
 
@@ -15,11 +16,8 @@ bool BaseXform::hasAttribute(const std::string& attrName) const {
 
 std::set<std::string> BaseXform::getAllAttrNames() const {
   CHECK(_dataLayoutPtr);
-  std::set<std::string> rtn;
-  for (int i = 0; i < _dataLayoutPtr->numAttributes(); ++i) {
-    rtn.insert((*_dataLayoutPtr)[i].name);
-  }
-  return rtn;
+  auto attrvec = _dataLayoutPtr->getAllAttrNames();
+  return std::set<std::string>(attrvec.begin(), attrvec.end());
 }
 
 QueryBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
@@ -34,12 +32,12 @@ std::map<GpuId, QueryBufferWkPtr> BaseXform::getAttributeDataBuffers(const std::
 
 QueryDataType BaseXform::getAttributeType(const std::string& attrName) {
   CHECK(_dataLayoutPtr);
-  return convertToQueryDataType(_dataLayoutPtr->getAttributeType(attrName));
+  return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfo(attrName));
 }
 
 ::Rendering::GL::Resources::GLBufferAttrType BaseXform::getAttributeGLType(const std::string& attrName) {
   CHECK(_dataLayoutPtr);
-  return _dataLayoutPtr->getAttributeType(attrName);
+  return _dataLayoutPtr->getBufferLayout()->getAttributeType(attrName);
 }
 
 ::Rendering::GL::Resources::GLBufferLayoutShPtr BaseXform::getAttributeGLDataLayout(const std::string& attrName) {
@@ -51,7 +49,7 @@ QueryDataType BaseXform::getAttributeType(const std::string& attrName) {
                     std::string(*this) + ": The attribute \"" + attrName +
                         "\" does not exist in the xform data table. Cannot get a layout.");
 
-  return _dataLayoutPtr;
+  return _dataLayoutPtr->getBufferLayout();
 }
 
 std::set<GpuId> BaseXform::getUsedGpuIds() const {
@@ -97,6 +95,7 @@ void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName
 
     currDataPtr = xformJSONPtr->_dataPtr.get();
   }
+
   _markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
 }
 

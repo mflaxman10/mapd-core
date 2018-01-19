@@ -468,11 +468,11 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
   return true;
 }
 
-AnyDataType QueryRendererContext::getAggData(const std::string& evaluatorName,
-                                             const std::string& tableName,
-                                             const std::string& attrName,
-                                             const OpType opType,
-                                             const bool isPreAgg) {
+const std::shared_ptr<AnyDataType> QueryRendererContext::getAggData(const std::string& evaluatorName,
+                                                                    const std::string& tableName,
+                                                                    const std::string& attrName,
+                                                                    const OpType opType,
+                                                                    const bool isPreAgg) {
   const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   try {
     auto& tablemap = aggData.at(evaluatorName);
@@ -500,7 +500,7 @@ AnyDataType QueryRendererContext::getAggData(const std::string& evaluatorName,
                      evaluatorName + "\".");
   }
 
-  return AnyDataType();
+  return nullptr;
 }
 
 void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg) {
@@ -530,7 +530,7 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const std::string& tableName,
                                       const std::string& attrName,
                                       const OpType opType,
-                                      const AnyDataType& value,
+                                      const std::shared_ptr<AnyDataType>& value,
                                       const bool isPreAgg) {
   auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   aggData[evaluatorName][tableName][attrName][static_cast<int>(opType)] = value;

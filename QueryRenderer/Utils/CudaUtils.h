@@ -101,7 +101,9 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       const BufferData _bufData;
     };
 
-    std::map<GpuId, BufferData> bufferDataMap;
+    using BufferDataMap = std::map<GpuId, BufferData>;
+
+    BufferDataMap bufferDataMap;
 
     BufferInfo(const std::string& attr, const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
         : attrName(attr), dataLayout(layout) {}

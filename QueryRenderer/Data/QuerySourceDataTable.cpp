@@ -87,6 +87,26 @@ std::string QuerySourceDataTable::getSourceTableName() const {
   return jsonDataPtr->getName();
 }
 
+OpType QuerySourceDataTable::getAttributeOpType(const std::string& attrName) const {
+  CHECK(_xformPtr);
+  RUNTIME_EX_ASSERT(hasAttribute(attrName),
+                    std::string(*this) + ": output \"" + attrName + "\" does not exist. Cannot get op type.");
+
+  auto op = _xformPtr->getOutputOp(attrName);
+  CHECK(op);
+  return op->getOpType();
+}
+
+bool QuerySourceDataTable::isVectorAttribute(const std::string& attrName) const {
+  CHECK(_xformPtr);
+  RUNTIME_EX_ASSERT(
+      hasAttribute(attrName),
+      std::string(*this) + ": output \"" + attrName + "\" does not exist. Cannot check whether output is an array.");
+  auto op = _xformPtr->getOutputOp(attrName);
+  CHECK(op);
+  return op->isVectorOp();
+}
+
 QuerySourceDataTable::operator std::string() const {
   auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(_dataPtr.get());
   CHECK(jsonDataPtr);
@@ -198,6 +218,29 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
 
 bool QuerySourceDataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
   return false;  // noop. No additional gpu resources needed here
+}
+
+// specializations
+template <>
+std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(const std::string& attr) const {
+  CHECK(_xformPtr);
+  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+
+  RUNTIME_EX_ASSERT(
+      _xformPtr->hasOutput(attr),
+      std::string(*this) + ": Cannot evaluate operator for output \"" + attr + "\". The output does not exist.");
+
+  auto opPtr = _xformPtr->getOutputOp(attr);
+  CHECK(opPtr);
+  RUNTIME_EX_ASSERT(
+      opPtr->isVectorOp(),
+      std::string(*this) + ": Cannot evaluate operator for output \"" + attr +
+          "\". The output is not an array. Only array outputs are currently supported for evaluating to string.");
+
+  auto evalResult = opPtr->evaluateVector<std::string>(_name, &mappedBuffers);
+  LOG_IF(INFO, !evalResult.eval_finished)
+      << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+  return evalResult.vector;
 }
 
 }  // namespace QueryRenderer

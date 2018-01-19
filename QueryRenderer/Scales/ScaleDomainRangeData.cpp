@@ -198,11 +198,26 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rap
 }
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<std::string>::_updateDataFromDataRef(const ScaleType type,
-                                                                                const rapidjson::Value& dataObj,
-                                                                                const QueryDataTableShPtr& tablePtr) {
-  THROW_RUNTIME_EX(
-      RapidJSONUtils::getJsonParseErrorStr("String domain/ranges currently do not support data references"));
+std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromEmbeddedDataRef(
+    const std::vector<std::string>& columnNames,
+    BaseQueryDataTable* dataRefPtr) {
+  throw std::runtime_error("String domain/ranges do not support embedded data references");
+  return {};
+}
+
+template <>
+std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromSourcedDataRef(
+    const std::vector<std::string>& columnNames,
+    BaseQueryDataTable* dataRefPtr) {
+  auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(dataRefPtr);
+  CHECK(sourcedDataPtr);
+  const auto arraycol = BaseScaleDomainRangeData::validateArrayColsFromDataRef(columnNames, sourcedDataPtr);
+  if (!arraycol.size()) {
+    throw std::runtime_error(
+        "The output \"" + columnNames[0] + "\" from source data table \"" + sourcedDataPtr->getName() +
+        "\" is not an array output. String domain/ranges can only reference outputs that result in string arrays.");
+  }
+  return sourcedDataPtr->getTypedVectorData<std::string>(arraycol);
 }
 
 template <>

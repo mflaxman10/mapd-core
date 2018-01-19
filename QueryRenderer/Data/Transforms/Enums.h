@@ -26,7 +26,10 @@ enum class OpType {
   STDDEV,
   STDDEVP,
   FORMULA,
-  NON_CLIENT_FACING_SEPARATOR,
+  DISTINCT,
+  COUNTDISTINCT,
+  NON_CLIENT_FACING_SEPARATOR,  // All items prior to this are client facing (and can be referenced in vega), all items
+                                // after are only operators available internally, and can't be referenced in vega
   SQDIFFSUM,
   MAX_OP_TYPE  // Always keep an MAX_OP_TYPE as last item
 };
@@ -39,6 +42,7 @@ std::string to_string(const OpType value);
 int convertStringToOpTypeEnum(const std::string& val);
 
 bool isAggOpType(const OpType opType);
+bool isClientFacingOpType(const OpType opType);
 std::string getAggOpsAsStr();
 
 }  // namespace QueryRenderer

@@ -1586,7 +1586,9 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
     // Threshold scales require N + 1 range elements where domain is of size N
     RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
-                      "Range length must be exactly 1 greater than domain length for threshold scale.");
+                      "Range length must be exactly 1 greater than domain length for threshold scale. Num domains: " +
+                          std::to_string(this->_domainPtr.size()) +
+                          ", Num Ranges: " + std::to_string(this->_rangePtr.size()) + ".");
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate

@@ -13,21 +13,6 @@ using ::Rendering::GL::Resources::GLBufferAttrType;
 
 namespace {
 
-GLBufferAttrType getFloatingPtEquivType(const GLBufferAttrType intype) {
-  switch (intype) {
-    case GLBufferAttrType::INT:
-    case GLBufferAttrType::UINT:
-    case GLBufferAttrType::FLOAT:
-      return GLBufferAttrType::FLOAT;
-    case GLBufferAttrType::INT64:
-    case GLBufferAttrType::UINT64:
-    case GLBufferAttrType::DOUBLE:
-      return GLBufferAttrType::DOUBLE;
-    default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) + " to a floating point type is not supported.");
-  }
-}
-
 void buildAggDependencyGraph(AggXform::OperatorMap_by_NameAndType& opNameTypeMap,
                              AggXform::OperatorMap_by_NameAndType& tmpOpNameTypeMap,
                              const AggOpShPtr& op) {
@@ -132,28 +117,12 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
 
   // TODO(croot): have a setting to switch between interleaved/sequential buffer
   // layouts?
-  GLInterleavedBufferLayoutShPtr dataLayoutPtr(
-      new GLInterleavedBufferLayout(_ctx->getRootGpuCache()->supportedExtensions));
-
-  auto floatptcheck = [this, &fieldItr, &fieldProp](
-      const std::string& colName, const int colIndex, const GLBufferAttrType attrType) {
-    try {
-      return getFloatingPtEquivType(attrType);
-    } catch (::Rendering::RenderError& err) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
-          fieldItr->value,
-          "The column \"" + colName + "\" specified at index " + std::to_string(colIndex) + " in the \"" + fieldProp +
-              "\" array is of type " + ::Rendering::GL::Resources::to_string(attrType) +
-              " which cannot be converted to a floating-point type for calculating averages."));
-    }
-    return GLBufferAttrType::FLOAT;
-  };
-
   // clear out existing outputs
   _ops.clear();
   _tmpops.clear();
   _outputs.clear();
+
+  std::vector<QueryDataLayout::AliasInfo> attrInfo;
   std::shared_ptr<std::unordered_set<std::string>> visitedInputs(new std::unordered_set<std::string>());
   for (int i = 0; i < static_cast<int>(fieldArray.Size()); ++i) {
     RUNTIME_EX_ASSERT(
@@ -167,32 +136,19 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
                 "\" property array must be strings referencing columns in the data source. The available columns are " +
                 to_string(_dataPtr->getAllAttrNames())));
 
-    auto colName = std::string(fieldArray[i].GetString());
-    bool attrExistsInData = _dataPtr->hasAttribute(colName);
-    QueryDataLayoutShPtr aggLayout = (!attrExistsInData && (_ctx->isAggregatorRender() || _ctx->isLeafRender())
-                                          ? getDataLayoutForAttribute(_dataPtr, colName)
-                                          : nullptr);
+    const auto colName = std::string(fieldArray[i].GetString());
+    const bool attrExistsInData = _dataPtr->hasAttribute(colName);
+    QueryDataLayoutShPtr distribAggLayout = (!attrExistsInData && (_ctx->isAggregatorRender() || _ctx->isLeafRender())
+                                                 ? getDataLayoutForAttribute(_dataPtr, colName)
+                                                 : nullptr);
     RUNTIME_EX_ASSERT(
-        _dataPtr->hasAttribute(colName) || aggLayout,
+        attrExistsInData || distribAggLayout,
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             fieldItr->value,
             "The column \"" + colName + "\" specified at index " + std::to_string(i) + " in the \"" + fieldProp +
                 "\" property array does not exist in the data source. The available columns are " +
                 to_string(_dataPtr->getAllAttrNames())));
-
-    auto attrType = (attrExistsInData ? _dataPtr->getAttributeGLType(colName)
-                                      : aggLayout->getBufferLayout()->getAttributeType(colName));
-    RUNTIME_EX_ASSERT(
-        attrType == GLBufferAttrType::UINT || attrType == GLBufferAttrType::INT ||
-            attrType == GLBufferAttrType::FLOAT || attrType == GLBufferAttrType::DOUBLE ||
-            attrType == GLBufferAttrType::UINT64 || attrType == GLBufferAttrType::INT64,
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                             fieldItr->value,
-                                             "The column \"" + colName + "\" specified at index " + std::to_string(i) +
-                                                 " in the \"" + fieldProp + "\" property array is of type " +
-                                                 ::Rendering::GL::Resources::to_string(attrType) +
-                                                 ". Only single-value types are currently supported in transforms."));
 
     RUNTIME_EX_ASSERT(
         opsArray[i].IsString(),
@@ -269,25 +225,26 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
             opinsert = operatorNameTypeMap.emplace(new AggSumOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
           case OpType::AVG: {
-            attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggAvgOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
           case OpType::VARIANCE: {
-            attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
           case OpType::VARIANCEP: {
-            attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggVariancePOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
           case OpType::STDDEV: {
-            attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
           case OpType::STDDEVP: {
-            attrType = floatptcheck(colName, i, attrType);
             opinsert = operatorNameTypeMap.emplace(new AggStdDevPOp(ptr, colName, attrDataLayout, visitedInputs));
           } break;
+          case OpType::DISTINCT:
+            opinsert = operatorNameTypeMap.emplace(new AggDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
+            break;
+          case OpType::COUNTDISTINCT:
+            opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
+            break;
           case OpType::NON_CLIENT_FACING_SEPARATOR:
           case OpType::SQDIFFSUM:
           case OpType::FORMULA:
@@ -306,7 +263,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
     }
     auto insert = _outputs.insert(std::make_pair(std::string(asArray[i].GetString()), std::make_pair(i, *opmapItr)));
     CHECK(insert.second);
-    dataLayoutPtr->addAttribute(insert.first->first, attrType);
+
+    attrInfo.emplace_back(insert.first->first, (*opmapItr)->getOutputType());
   }
 
   // update ops with dependencies that are being asked to be evaluated by the user
@@ -317,7 +275,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
     buildAggDependencyGraph(opNameTypeMap, tmpOpNameTypeMap, item);
   }
 
-  _dataLayoutPtr = dataLayoutPtr;
+  _dataLayoutPtr.reset(new QueryDataLayout(std::move(attrInfo)));
 }
 
 void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {

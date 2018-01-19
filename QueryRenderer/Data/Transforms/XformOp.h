@@ -25,13 +25,18 @@ class XformOp {
   };
   typedef std::unordered_set<OpType, OpTypeHash> OpTypeContainer;
   typedef std::unordered_map<std::string, OpTypeContainer> DepOpInfoMap;
-  typedef std::unordered_map<std::string, AnyDataType> EvaluatedDepOpMap;
+  typedef std::unordered_map<std::string, OpEvaluatorShPtr> EvaluatedDepOpMap;
   typedef std::unordered_map<std::string, XformOpShPtr> DepOpMap;
   typedef std::unordered_map<OpType, std::string, OpTypeHash> DepOpDefsMap;
 
   struct EvalResult {
-    const bool eval_finished;
-    const AnyDataType value;
+    bool eval_finished;
+    OpEvaluatorShPtr op_eval_ptr;
+
+    inline const std::shared_ptr<AnyDataType> getDataResult() const {
+      CHECK(op_eval_ptr);
+      return op_eval_ptr->getResult();
+    }
   };
 
   template <typename T>
@@ -40,10 +45,19 @@ class XformOp {
     const T value;
   };
 
+  template <typename T>
+  struct TypedArrayResult {
+    const bool eval_finished;
+    const std::vector<T> vector;
+  };
+
   std::unordered_set<std::string> getInputAttrNames() const;
 
   virtual OpType getOpType() const = 0;
   virtual std::string getOpTypeAsStr() const { return to_string(getOpType()); }
+  bool isVectorOp() const { return _isVector; }
+  virtual SQLTypeInfo getOutputType() const = 0;
+  virtual ::Rendering::GL::Resources::GLBufferAttrType getOutputGLType() const = 0;
   virtual bool isDependentOp() const { return false; }
   virtual DepOpInfoMap getRequiredDependencyInfo() const { return {{}}; }
 
@@ -58,38 +72,64 @@ class XformOp {
   virtual operator std::string() const;
 
   template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
-  TypedEvalResult<T> evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
+  TypedEvalResult<T> evaluateValue(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
+    RUNTIME_EX_ASSERT(!_isVector,
+                      std::string(*this) + ": Cannot evaluate to a singular value. This op results in an vector.");
     auto evalResult = evaluate(evaluatorName, mappedBuffers);
-    return {evalResult.eval_finished, evalResult.value.getVal<T>()};
+    auto dataResult = evalResult.getDataResult();
+    CHECK(!dataResult->isVector());
+    return {evalResult.eval_finished, dataResult->getVal<T>()};
   }
 
-  EvalResult evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr);
+  template <typename T,
+            typename std::enable_if<std::integral_constant<
+                bool,
+                std::is_arithmetic<T>::value ||
+                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::value>::type* = nullptr>
+  TypedArrayResult<T> evaluateVector(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
+    RUNTIME_EX_ASSERT(_isVector,
+                      std::string(*this) + ": Cannot evaluate to an vector. This op results in singular value.");
+    auto evalResult = evaluate(evaluatorName, mappedBuffers);
+    auto dataResult = evalResult.getDataResult();
+    CHECK(dataResult->isVector());
+    return {evalResult.eval_finished, dataResult->getVectorVal<T>()};
+  }
+
+  const EvalResult evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr);
 
   void setDirty();
 
+  static void validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
+                                    const CudaMappedBuffers::InputMap& inputs,
+                                    const XformOp* currop);
+
  protected:
-  XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs);
+  XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
           const std::string& inputAttrName,
-          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout);
+          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+          const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
           const std::vector<std::string>& inputAttrNames,
-          const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts);
+          const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+          const bool isArrayOp);
 
   const XformShPtr _prntXform;
   CudaMappedBuffers::InputMap _inputs;
-  AnyDataType _cachedResult;
+  EvalResult _cachedResult;
   std::unordered_map<XformOp*, XformOpWkPtr> _dependents;
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
+
+  const QueryRendererContext* getRenderContext() const;
   QueryRendererContext* getRenderContext();
 
-  EvalResult evaluateInternal(const std::string& evavluatorName, CudaMappedBuffers* mappedBuffers);
-  virtual EvalResult _evaluate(const std::string& evaluatorName,
-                               CudaMappedBuffers* mappedBuffers,
-                               const EvaluatedDepOpMap& dependencyResults) = 0;
+  const EvalResult evaluateInternal(const std::string& evavluatorName, CudaMappedBuffers* mappedBuffers);
+  virtual const EvalResult _evaluate(const std::string& evaluatorName,
+                                     CudaMappedBuffers* mappedBuffers,
+                                     const EvaluatedDepOpMap& dependencyResults) = 0;
 
   DepOpMap* _getDependencyOps(const OpType* opType = nullptr) {
     return const_cast<DepOpMap*>(static_cast<const XformOp&>(*this)._getDependencyOps(opType));
@@ -100,12 +140,21 @@ class XformOp {
     return _inputs.find(depInputAttr) != _inputs.end();
   }
 
+  virtual void _validateInputs() const;
+
  private:
   bool _dirty;
-  bool _eval_finished;
+  const bool _isVector;
+
   bool isDirty() const;
   void _cleanupDependents();
 };
+
+/***** specializations *****/
+template <>
+XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(const std::string& evaluatorName,
+                                                                            CudaMappedBuffers* mappedBuffers);
+/*** specializations done **/
 
 class XformDepOp : public XformOp {
  public:
@@ -113,17 +162,20 @@ class XformDepOp : public XformOp {
   bool isDependentOp() const final { return true; }
 
  protected:
-  XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs) : XformOp(prntXform, inputs) {}
+  XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp)
+      : XformOp(prntXform, inputs, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,
              const std::string& inputAttrName,
-             const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout)
-      : XformOp(prntXform, inputAttrName, dataLayout) {}
+             const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+             const bool isArrayOp)
+      : XformOp(prntXform, inputAttrName, dataLayout, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,
              const std::vector<std::string>& inputAttrNames,
-             const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts)
-      : XformOp(prntXform, inputAttrNames, dataLayouts) {}
+             const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+             const bool isArrayOp)
+      : XformOp(prntXform, inputAttrNames, dataLayouts, isArrayOp) {}
 
   mutable DepOpMap _dependentOps;
 };

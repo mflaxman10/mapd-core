@@ -196,6 +196,8 @@ struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64> {
   static const int numComponents = 4;
 };
 
+GLBufferAttrType getFltEquivType(const GLBufferAttrType intype);
+
 // see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
 // for a description of the different layout types
 enum class ShaderBlockLayoutType { PACKED = 0, SHARED, STD140, STD430 };

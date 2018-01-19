@@ -112,17 +112,17 @@ class QueryRendererContext {
                   const std::string& attrName,
                   const OpType opType,
                   const bool isPreAgg) const;
-  AnyDataType getAggData(const std::string& evaluatorName,
-                         const std::string& tableName,
-                         const std::string& attrName,
-                         const OpType opType,
-                         const bool isPreAgg);
+  const std::shared_ptr<AnyDataType> getAggData(const std::string& evaluatorName,
+                                                const std::string& tableName,
+                                                const std::string& attrName,
+                                                const OpType opType,
+                                                const bool isPreAgg);
   void setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg);
   void setAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
                   const OpType opType,
-                  const AnyDataType& value,
+                  const std::shared_ptr<AnyDataType>& value,
                   const bool isPreAgg);
 
   std::string getVegaMetaData() const;

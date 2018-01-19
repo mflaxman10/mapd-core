@@ -69,12 +69,35 @@ class BaseScaleDomainRangeData {
   void _subscribeToDataEvent(const QueryDataTableShPtr& dataRefPtr);
   void _unsubscribeFromDataEvent();
 
+  static std::string validateArrayColsFromDataRef(const std::vector<std::string>& columnNames,
+                                                  const QuerySourceDataTable* sourcedDataPtr) {
+    std::vector<std::string> arraycols;
+    for (const auto& columnName : columnNames) {
+      if (sourcedDataPtr->isVectorAttribute(columnName)) {
+        arraycols.push_back(columnName);
+      }
+    }
+    const auto arraycnt = arraycols.size();
+    if (arraycnt > 1 || (arraycnt == 1 && columnNames.size() != 1)) {
+      throw std::runtime_error((arraycnt == 1
+                                    ? "Data column " + arraycols[0] + " is an array column, but there are " +
+                                          std::to_string(columnNames.size()) +
+                                          " columns attempted to be retrieved from the " + sourcedDataPtr->getName() +
+                                          " data table."
+                                    : to_string(arraycols) + " are all array columns.") +
+                               " When an array column is being referenced, it must be the only column.");
+    }
+
+    return (arraycnt ? arraycols[0] : "");
+  }
+
  private:
   QueryDataTableShPtr _dataRefPtr;
   RefCallbackId _dataRefSubscriptionId;
   bool _justUpdated;
 
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+
   virtual std::pair<bool, bool> _updateDataFromDataRef(const ScaleType type,
                                                        const rapidjson::Value& dataObj,
                                                        const QueryDataTableShPtr& dataRefPtr) {
@@ -266,6 +289,49 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
 
+  std::vector<T> _getDataFromEmbeddedDataRef(const std::vector<std::string>& columnNames,
+                                             BaseQueryDataTable* dataRefPtr) {
+    CHECK(columnNames.size() == 1);
+    const auto& columnName = columnNames[0];
+
+    DataColumnShPtr columnPtr;
+    auto dataTablePtr = dynamic_cast<DataTable*>(dataRefPtr);
+    CHECK(dataTablePtr);
+    if (dataTablePtr) {
+      columnPtr = dataTablePtr->getColumn(columnName);
+    } else {
+      auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(dataRefPtr);
+
+      if (polyDataTablePtr == nullptr) {
+        throw std::runtime_error(
+            "Unsupported data reference table type. Data reference "
+            "is not a vertex or poly buffer-based data table.");
+      }
+
+      columnPtr = polyDataTablePtr->getColumn(columnName);
+    }
+
+    auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());
+
+    if (dataColumnPtr != nullptr) {
+      throw std::runtime_error("Data column " + columnName + " is of type " + to_string(columnPtr->getColumnType()) +
+                               " is not compatible with domain/range data of type " + to_string(getType()));
+    }
+
+    _vectorPtr = dataColumnPtr->getColumnData();
+    std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
+    return {minmaxDomain.first, minmaxDomain.second};
+  }
+
+  std::vector<T> _getDataFromSourcedDataRef(const std::vector<std::string>& columnNames,
+                                            BaseQueryDataTable* dataRefPtr) {
+    auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(dataRefPtr);
+    CHECK(sourcedDataPtr);
+    const auto arraycol = BaseScaleDomainRangeData::validateArrayColsFromDataRef(columnNames, sourcedDataPtr);
+    return (arraycol.size() ? sourcedDataPtr->getTypedVectorData<T>(arraycol)
+                            : sourcedDataPtr->getTypedVectorData<T>(columnNames));
+  }
+
   virtual std::pair<bool, bool> _updateDataFromDataRef(const ScaleType type,
                                                        const rapidjson::Value& dataObj,
                                                        const QueryDataTableShPtr& dataRefPtr) final {
@@ -280,45 +346,23 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     CHECK(columnNames.size());
 
     const auto prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
+    if (!_vectorPtr) {
+      _vectorPtr.reset(new std::vector<T>());
+    }
     if (tableType == QueryDataTableType::EMBEDDED) {
-      CHECK(columnNames.size() == 1);
-      const auto& columnName = columnNames[0];
-
-      DataColumnShPtr columnPtr;
-      auto dataTablePtr = dynamic_cast<DataTable*>(dataRefPtr.get());
-      if (dataTablePtr) {
-        columnPtr = dataTablePtr->getColumn(columnName);
-      } else {
-        auto polyDataTablePtr = dynamic_cast<PolyDataTable*>(dataRefPtr.get());
-
-        RUNTIME_EX_ASSERT(polyDataTablePtr != nullptr,
-                          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                               dataObj,
-                                                               "Unsupported data reference table type. Data reference "
-                                                               "is not a vertex or poly buffer-based data table."));
-
-        columnPtr = polyDataTablePtr->getColumn(columnName);
-      }
-
-      auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());
-
-      RUNTIME_EX_ASSERT(dataColumnPtr != nullptr,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
-                            dataObj,
-                            "Data column " + columnName + " is of type " + to_string(columnPtr->getColumnType()) +
-                                " is not compatible with domain/range data of type " + to_string(getType())));
-
-      _vectorPtr = dataColumnPtr->getColumnData();
       if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
-        std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
-        _vectorPtr.reset(new std::vector<T>({minmaxDomain.first, minmaxDomain.second}));
+        try {
+          (*_vectorPtr) = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
+        } catch (std::exception& e) {
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), dataObj, e.what()));
+        }
       }
     } else {
-      auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(dataRefPtr.get());
-      CHECK(sourcedDataPtr);
-      auto newData = sourcedDataPtr->getTypedVectorData<T>(columnNames);
-      _vectorPtr.reset(new std::vector<T>(std::move(newData)));
+      try {
+        (*_vectorPtr) = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
+      } catch (std::exception& e) {
+        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), dataObj, e.what()));
+      }
     }
     const auto newSz = (_vectorPtr ? _vectorPtr->size() : 0);
     return std::make_pair(newSz != prevSz, true);
@@ -464,9 +508,14 @@ template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(const rapidjson::Value& obj);
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<std::string>::_updateDataFromDataRef(const ScaleType type,
-                                                                                const rapidjson::Value& dataObj,
-                                                                                const QueryDataTableShPtr& tablePtr);
+std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromEmbeddedDataRef(
+    const std::vector<std::string>& columnNames,
+    BaseQueryDataTable* dataRefPtr);
+
+template <>
+std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromSourcedDataRef(
+    const std::vector<std::string>& columnNames,
+    BaseQueryDataTable* dataRefPtr);
 
 template <>
 void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal, const ScaleType type);

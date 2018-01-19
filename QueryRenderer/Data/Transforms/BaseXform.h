@@ -29,7 +29,7 @@ class BaseXform : public BaseQueryDataTable {
   std::string getSourceDataTableName() const;
   const QueryDataTableShPtr getInputDataTable() const { return _dataPtr; }
 
-  const ::Rendering::GL::Resources::GLBufferLayoutShPtr getOutputsGLDataLayout() const {
+  const QueryDataLayoutShPtr getOutputsDataLayout() const {
     CHECK(_dataLayoutPtr);
     return _dataLayoutPtr;
   }
@@ -42,7 +42,7 @@ class BaseXform : public BaseQueryDataTable {
         _initialized(false) {}
   QueryRendererContextShPtr _ctx;
   QueryDataTableShPtr _dataPtr;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr _dataLayoutPtr;
+  QueryDataLayoutShPtr _dataLayoutPtr;
   bool _initialized;
 
  private:

@@ -364,7 +364,8 @@ typedef std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
 typedef std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)> QueryRenderCB;
 typedef std::unordered_map<
     std::string,
-    std::unordered_map<std::string, std::unordered_map<std::string, std::unordered_map<int, AnyDataType>>>>
+    std::unordered_map<std::string,
+                       std::unordered_map<std::string, std::unordered_map<int, std::shared_ptr<AnyDataType>>>>>
     AggDataMap;
 
 std::string to_string(const RefEventType eventType);

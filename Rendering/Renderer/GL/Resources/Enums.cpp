@@ -7,6 +7,21 @@ namespace Rendering {
 namespace GL {
 namespace Resources {
 
+GLBufferAttrType getFltEquivType(const GLBufferAttrType intype) {
+  switch (intype) {
+    case GLBufferAttrType::INT:
+    case GLBufferAttrType::UINT:
+    case GLBufferAttrType::FLOAT:
+      return GLBufferAttrType::FLOAT;
+    case GLBufferAttrType::INT64:
+    case GLBufferAttrType::UINT64:
+    case GLBufferAttrType::DOUBLE:
+      return GLBufferAttrType::DOUBLE;
+    default:
+      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) + " to a floating point type is not supported.");
+  }
+}
+
 std::string to_string(const GLResourceType value) {
   switch (value) {
     case GLResourceType::SHADER:

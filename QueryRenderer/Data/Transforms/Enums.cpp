@@ -60,6 +60,10 @@ std::string to_string(const OpType value) {
       return "STDDEVP";
     case OpType::FORMULA:
       return "FORMULA";
+    case OpType::DISTINCT:
+      return "DISTINCT";
+    case OpType::COUNTDISTINCT:
+      return "COUNTDISTINCT";
     case OpType::SQDIFFSUM:
       return "SQDIFFSUM";
     case OpType::NON_CLIENT_FACING_SEPARATOR:
@@ -101,6 +105,10 @@ int convertStringToOpTypeEnum(const std::string& val) {
     return static_cast<int>(OpType::STDDEVP);
   } else if (uppercase == to_string(OpType::FORMULA)) {
     return static_cast<int>(OpType::FORMULA);
+  } else if (uppercase == to_string(OpType::DISTINCT)) {
+    return static_cast<int>(OpType::DISTINCT);
+  } else if (uppercase == to_string(OpType::COUNTDISTINCT)) {
+    return static_cast<int>(OpType::COUNTDISTINCT);
   }
 
   return -1;
@@ -119,21 +127,27 @@ bool isAggOpType(const OpType opType) {
     case OpType::VARIANCEP:
     case OpType::STDDEV:
     case OpType::STDDEVP:
+    case OpType::DISTINCT:
+    case OpType::COUNTDISTINCT:
     case OpType::SQDIFFSUM:
       return true;
-    case OpType::FORMULA:
     case OpType::NON_CLIENT_FACING_SEPARATOR:
+    case OpType::FORMULA:
     case OpType::MAX_OP_TYPE:
       return false;
   }
   return false;
 }
 
+bool isClientFacingOpType(const OpType opType) {
+  return opType < OpType::NON_CLIENT_FACING_SEPARATOR;
+}
+
 std::string getAggOpsAsStr() {
   return enum_to_string<OpType>(static_cast<OpType>(0),
                                 OpType::MAX_OP_TYPE,
                                 static_cast<std::string (*)(OpType)>(&to_string),
-                                [](const OpType val) { return isAggOpType(val); });
+                                [](const OpType val) { return isClientFacingOpType(val) && isAggOpType(val); });
 }
 
 }  // namespace QueryRenderer

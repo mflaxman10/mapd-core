@@ -101,6 +101,7 @@ struct QueryDataLayout {
 
   bool hasAttribute(const std::string& attr) const;
 
+  const SQLTypeInfo& getAttrSQLTypeInfo(const std::string& attr) const;
   bool isDecimalAttr(const std::string& attr) const;
   uint64_t getDecimalExp(const std::string& attr) const;
 
@@ -108,7 +109,7 @@ struct QueryDataLayout {
   const AliasInfo& getAliasInfo(const std::string& alias) const;
 
   std::vector<std::string> getAllAttrNames() const;
-  std::vector<SQLTypeInfo> getAllAttrTypes() const;
+  std::vector<AliasInfo> getAllAttrInfo() const;
 
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }

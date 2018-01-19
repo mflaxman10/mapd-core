@@ -31,21 +31,62 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   QueryDataTableShPtr getSourceDataRef() const { return _dataPtr; }
   std::string getSourceTableName() const;
 
+  OpType getAttributeOpType(const std::string& attrName) const;
+  bool isVectorAttribute(const std::string& attrName) const;
+
+  template <typename T,
+            typename std::enable_if<std::integral_constant<
+                bool,
+                std::is_arithmetic<T>::value ||
+                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::value>::type* = nullptr>
+  std::vector<T> getTypedVectorData(const std::string& attr) const {
+    CHECK(_xformPtr);
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+
+    RUNTIME_EX_ASSERT(
+        _xformPtr->hasOutput(attr),
+        std::string(*this) + ": Cannot evaluate operator for output \"" + attr + "\". The output does not exist.");
+
+    auto opPtr = _xformPtr->getOutputOp(attr);
+    CHECK(opPtr);
+    if (opPtr->isVectorOp()) {
+      auto evalResult = opPtr->evaluateVector<T>(_name, &mappedBuffers);
+      LOG_IF(INFO, !evalResult.eval_finished)
+          << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+      return evalResult.vector;
+    }
+    auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
+    LOG_IF(INFO, !evalResult.eval_finished)
+        << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+    return {evalResult.value};
+  }
+
   template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::vector<std::string>& attrs) const {
     CHECK(_xformPtr);
-    auto aggXform = dynamic_cast<AggXform*>(_xformPtr.get());
-    if (aggXform) {
-      return aggXform->getTypedVectorData<T>(_name, attrs);
+    std::vector<T> rtnvals;
+
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+    for (const auto& attr : attrs) {
+      RUNTIME_EX_ASSERT(
+          _xformPtr->hasOutput(attr),
+          std::string(*this) + ": Cannot evaluate operator for output \"" + attr + "\". The output does not exist.");
+
+      auto opPtr = _xformPtr->getOutputOp(attr);
+      CHECK(opPtr);
+      RUNTIME_EX_ASSERT(
+          !opPtr->isVectorOp(),
+          std::string(*this) +
+              ": Cannot evaluate operator. It is an operator resulting in a array, which is not supported.");
+
+      auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
+      LOG_IF(INFO, !evalResult.eval_finished)
+          << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+
+      rtnvals.push_back(evalResult.value);
     }
 
-    auto formulaXform = dynamic_cast<FormulaXform*>(_xformPtr.get());
-    if (formulaXform) {
-      return formulaXform->getTypedVectorData<T>(_name, attrs);
-    }
-
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Getting typed vector data for sourced data is only supported for aggregate operation types.");
+    return rtnvals;
   }
 
   operator std::string() const final;
@@ -81,6 +122,10 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
   friend class QueryRendererContext;
 };
+
+// specializations
+template <>
+std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(const std::string& attr) const;
 
 }  // namespace QueryRenderer
 

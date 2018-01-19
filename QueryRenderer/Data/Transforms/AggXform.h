@@ -44,30 +44,6 @@ class AggXform : public BaseXform {
   operator std::string() const final;
   std::set<std::string> getAllOutputNames() const final;
 
-  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
-  std::vector<T> getTypedVectorData(const std::string& evaluatorName, const std::vector<std::string>& attrs) const {
-    std::vector<T> rtnvals;
-    CHECK(_dataPtr);
-
-    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
-    std::transform(attrs.begin(),
-                   attrs.end(),
-                   std::back_inserter(rtnvals),
-                   [this, &evaluatorName, &mappedBuffers](const std::string& attr) {
-                     RUNTIME_EX_ASSERT(hasOutput(attr),
-                                       std::string(*this) + ": Cannot evaluate operator for output \"" + attr +
-                                           "\". The output does not exist.");
-
-                     auto opPtr = getOutputOp(attr);
-                     auto evalResult = opPtr->evaluate<T>(evaluatorName, &mappedBuffers);
-                     LOG_IF(INFO, evalResult.eval_finished) << "Leaf evaluation for aggregate transform output \""
-                                                            << attr << "\" will be completed on the aggregator.";
-                     return evalResult.value;
-                   });
-
-    return rtnvals;
-  }
-
  private:
   AggXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
 

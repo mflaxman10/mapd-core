@@ -1,32 +1,53 @@
 #include "XformOp.h"
 #include "BaseXform.h"
+#include "../Utils.h"
 #include "../../QueryRendererContext.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
 #endif  // HAVE_CUDA
 
+#include <QueryEngine/Execute.h>
 #include <boost/algorithm/string/join.hpp>
 
 namespace QueryRenderer {
 
+using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
 using ::Rendering::GL::Resources::GLLayoutManagerBuffer;
 
-XformOp::XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs)
-    : _prntXform(prntXform), _inputs(inputs), _dirty(true) {}
+void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
+                                    const CudaMappedBuffers::InputMap& inputs,
+                                    const XformOp* currop) {
+  for (const auto& inputinfo : inputs) {
+    const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attrName);
+    RUNTIME_EX_ASSERT(attrType == GLBufferAttrType::UINT || attrType == GLBufferAttrType::INT ||
+                          attrType == GLBufferAttrType::FLOAT || attrType == GLBufferAttrType::DOUBLE ||
+                          attrType == GLBufferAttrType::UINT64 || attrType == GLBufferAttrType::INT64,
+                      "Input \"" + inputinfo.attrName + "\" is of type " +
+                          ::Rendering::GL::Resources::to_string(attrType) +
+                          ". Only numeric types are currently supported as generic gl inputs for "
+                          "transform operator " +
+                          to_string(currop->getOpType()) + ".");
+  }
+}
+
+XformOp::XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isVectorOp)
+    : _prntXform(prntXform), _inputs(inputs), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {}
 
 XformOp::XformOp(const XformShPtr& prntXform,
                  const std::string& inputAttrName,
-                 const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout)
-    : _prntXform(prntXform), _dirty(true) {
+                 const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                 const bool isVectorOp)
+    : _prntXform(prntXform), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {
   _inputs.emplace(inputAttrName, dataLayout);
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
                  const std::vector<std::string>& inputAttrNames,
-                 const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts)
-    : _prntXform(prntXform), _dirty(true) {
+                 const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+                 const bool isVectorOp)
+    : _prntXform(prntXform), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {
   CHECK_EQ(inputAttrNames.size(), dataLayouts.size());
   for (size_t i = 0; i < inputAttrNames.size(); ++i) {
     _inputs.emplace(inputAttrNames[i], dataLayouts[i]);
@@ -46,7 +67,69 @@ XformOp::operator std::string() const {
          boost::algorithm::join(getInputAttrNames(), ", ") + "], operator: " + getOpTypeAsStr() + "}";
 }
 
-XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers) {
+void XformOp::_validateInputs() const {
+  // Defaults to checking basic numeric input types
+  CHECK(_prntXform);
+  auto inDataPtr = _prntXform->getInputDataTable();
+  CHECK(inDataPtr);
+  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
+  if (dataPtr) {
+    for (const auto& inputinfo : _inputs) {
+      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attrName);
+      CHECK(querydatalayout);
+      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfo(inputinfo.attrName);
+      RUNTIME_EX_ASSERT(typeinfo.is_number(),
+                        "Input \"" + inputinfo.attrName + "\" is of type " + typeinfo.get_type_name() +
+                            ". Only numeric types are currently supported as inputs for aggregate transform operator " +
+                            to_string(getOpType()) + ".");
+    }
+  } else {
+    validateNumericGLType(inDataPtr, _inputs, this);
+  }
+}
+
+template <>
+XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(const std::string& evaluatorName,
+                                                                            CudaMappedBuffers* mappedBuffers) {
+  RUNTIME_EX_ASSERT(_isVector,
+                    std::string(*this) + ": Cannot evaluate to a vector. This op results in singular value.");
+
+  const auto typeinfo = getOutputType();
+  RUNTIME_EX_ASSERT(
+      typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT,
+      std::string(*this) +
+          ": Cannot evaluate operator to a vector of strings. The output is not a dict-encoded string. It is a " +
+          typeinfo.get_type_name() + ". Only dict-encoded strings are supported for evaluating to string.");
+
+  CHECK(_prntXform);
+  auto inDataPtr = _prntXform->getInputDataTable();
+  CHECK(inDataPtr);
+  auto sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(inDataPtr.get());
+  CHECK(sqlDataTable) << std::string(*this) << ": invalid input table";
+  RUNTIME_EX_ASSERT(_inputs.size() == 1,
+                    std::string(*this) +
+                        ": Cannot evaluate operator to a vector of strings. The output has multiple inputs. Only "
+                        "outputs with a single input can currently be evaluated to a vector of strings.");
+
+  const auto itr = _inputs.begin();
+  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
+  CHECK(layout) << std::string(*this) << ": Layout can't be found for: " << itr->attrName << " in table "
+                << sqlDataTable->getName();
+
+  auto evalResult = evaluate(evaluatorName, mappedBuffers);
+  auto dataResult = evalResult.getDataResult();
+  CHECK(dataResult->isVector());
+  auto ids = dataResult->getVectorVal<int>();
+
+  const auto executor = _prntXform->_ctx->getExecutor();
+  CHECK(executor);
+
+  return {evalResult.eval_finished,
+          executor->getStringsFromIds(
+              itr->attrName, ids, layout.get(), sqlDataTable->getResultRows(), sqlDataTable->getRowSetMemoryOwner())};
+}
+
+const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers) {
   CHECK(_prntXform);
 
   std::shared_ptr<CudaMappedBuffers> myMappedBuffers;
@@ -65,40 +148,45 @@ const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
   return _prntXform->_ctx->getCudaMgr();
 }
 
-QueryRendererContext* XformOp::getRenderContext() {
+const QueryRendererContext* XformOp::getRenderContext() const {
   CHECK(_prntXform && _prntXform->_ctx);
   return _prntXform->_ctx.get();
 }
 
-XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName, CudaMappedBuffers* mapped_buffers) {
+QueryRendererContext* XformOp::getRenderContext() {
+  return const_cast<QueryRendererContext*>(static_cast<const XformOp&>(*this).getRenderContext());
+}
+
+const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName,
+                                                    CudaMappedBuffers* mapped_buffers) {
   if (_dirty) {
     EvaluatedDepOpMap dependentVals;
     auto depInfoPtr = _getDependencyOps();
 
     _dirty = false;
-    _eval_finished = true;
+
+    auto& eval_finished = _cachedResult.eval_finished;
+    eval_finished = true;
     if (depInfoPtr) {
       for (auto& item : *depInfoPtr) {
         auto evalInfo = item.second->evaluateInternal(evaluatorName, mapped_buffers);
-        _eval_finished = _eval_finished && evalInfo.eval_finished;
+        eval_finished = eval_finished && evalInfo.eval_finished;
 
-        if (_eval_finished) {
-          auto insert = dependentVals.insert({item.first, evalInfo.value});
+        if (eval_finished) {
+          auto insert = dependentVals.insert({item.first, evalInfo.op_eval_ptr});
           CHECK(insert.second);
         }
       }
     }
 
-    if (!_eval_finished) {
-      return {_eval_finished, _cachedResult};
+    if (!eval_finished) {
+      return {eval_finished, nullptr};
     }
 
-    auto evalResult = _evaluate(evaluatorName, mapped_buffers, dependentVals);
-    _eval_finished = evalResult.eval_finished;
-    _cachedResult = evalResult.value;
+    _cachedResult = _evaluate(evaluatorName, mapped_buffers, dependentVals);
   }
 
-  return {_eval_finished, _cachedResult};
+  return _cachedResult;
 }
 
 XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const OpType depOpType) const {

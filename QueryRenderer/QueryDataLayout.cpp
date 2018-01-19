@@ -288,6 +288,13 @@ bool QueryDataLayout::hasAttribute(const std::string& attr) const {
   return aliasLookup.find(attr) != aliasLookup.end();
 }
 
+const SQLTypeInfo& QueryDataLayout::getAttrSQLTypeInfo(const std::string& attr) const {
+  const auto& aliasLookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
+  const auto itr = aliasLookup.find(attr);
+  RUNTIME_EX_ASSERT(itr != aliasLookup.end(), "The attr \"" + attr + "\" is not in the QueryDataLayout.");
+  return itr->typeInfo;
+}
+
 bool QueryDataLayout::isDecimalAttr(const std::string& attr) const {
   const auto& aliasLookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
   const auto itr = aliasLookup.find(attr);
@@ -336,11 +343,10 @@ std::vector<std::string> QueryDataLayout::getAllAttrNames() const {
   return rtn;
 }
 
-std::vector<SQLTypeInfo> QueryDataLayout::getAllAttrTypes() const {
-  std::vector<SQLTypeInfo> rtn;
-  std::transform(_aliasInfoMap.begin(), _aliasInfoMap.end(), std::back_inserter(rtn), [](const auto& item) {
-    return item.typeInfo;
-  });
+std::vector<QueryDataLayout::AliasInfo> QueryDataLayout::getAllAttrInfo() const {
+  std::vector<AliasInfo> rtn;
+  std::transform(
+      _aliasInfoMap.begin(), _aliasInfoMap.end(), std::back_inserter(rtn), [](const auto& item) { return item; });
   return rtn;
 }
 

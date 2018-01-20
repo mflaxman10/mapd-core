@@ -10,14 +10,6 @@ DistributedLoader::DistributedLoader(const Catalog_Namespace::SessionInfo& paren
       aggregator_(aggregator),
       load_call_count_(rand() % 100) {}  // Introduce a random start leaf so single loads don't all go to same leaf
 
-bool DistributedLoader::loadNoCheckpoint(
-    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-    size_t row_count) {
-  // actually it does do commit as it is off on leaf and we are kind of stuck with that for now as we have no uncommit
-  // operation
-  return loadDistImpl(import_buffers, row_count);
-}
-
 // only called from bulk load
 void DistributedLoader::checkpoint() {
   LOG(INFO) << "Executing checkpoint for distributed loader";
@@ -52,6 +44,14 @@ int32_t DistributedLoader::getTableEpoch() {
 
 bool DistributedLoader::load(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
                              size_t row_count) {
+  bool ret = loadDistImpl(import_buffers, row_count);
+  checkpoint();
+  return ret;
+}
+
+bool DistributedLoader::loadNoCheckpoint(
+    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    size_t row_count) {
   return loadDistImpl(import_buffers, row_count);
 }
 

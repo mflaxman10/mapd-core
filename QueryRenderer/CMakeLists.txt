@@ -2,7 +2,6 @@ find_package(Boost COMPONENTS filesystem system regex REQUIRED QUIET)
 find_package(OpenGL REQUIRED)
 find_package(PNG REQUIRED)
 find_package(Glog REQUIRED)
-find_package(CUDA REQUIRED)
 
 set(QUERY_RENDERER_LIBS ${Boost_LIBRARIES} ${OPENGL_gl_LIBRARY} ${PNG_LIBRARIES} ${CUDA_LIBRARIES} ${Glog_LIBRARIES} CudaMgr poly2tri muparserx)
 
@@ -14,6 +13,7 @@ list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTab
 
 set(QUERY_CUDA_LIBS "")
 if(ENABLE_CUDA)
+  find_package(CUDA REQUIRED)
   set(NVCC_BUILD_TYPE_ARGS)
 
   if(CMAKE_BUILD_TYPE MATCHES DEBUG)

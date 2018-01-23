@@ -752,6 +752,8 @@ class Scale : public BaseScale {
       } else {
         subroutineMap["isNullValFunc_" + this->_name + extraSuffix] = "isNullValPassThru_" + this->_name + extraSuffix;
       }
+    } else if (activeShader->hasSubroutine("isNullValFunc_" + this->_name + extraSuffix)) {
+      subroutineMap["isNullValFunc_" + this->_name + extraSuffix] = "isNullValPassThru_" + this->_name + extraSuffix;
     }
 
     BaseScale::_bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);

@@ -46,7 +46,7 @@ subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name
 
 #if doAccum_QuantitativeScale_<name> == 1
 flat out int accumIdx;   // the ordinal domain index for accumulations
-#endif
+#else
 
 subroutine domainType_<name> QuantTransformFunc_<name>(in domainType_<name>);
 subroutine uniform QuantTransformFunc_<name> quantTransform_<name>;
@@ -144,6 +144,8 @@ subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHclLong_<name>
 #endif
   return defaultInterp_<name>(v1, v2, t);
 }
+
+#endif // doAccum_QuantitativeScale_<name>
 
 rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
   domainType_<name> val1;

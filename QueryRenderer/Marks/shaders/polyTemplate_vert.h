@@ -58,6 +58,32 @@ in inTfillColor fillColor;
 #endif
 uniform EXP_TYPE fillColor_ExpScale;
 
+#define usePerVertOpacity <usePerVertOpacity>
+#define useUopacity <useUopacity>
+#define inTopacity <inTopacityType>
+#define inTopacityEnum <inTopacityEnum>
+#define outTopacity <outTopacityType>
+#define outTopacityEnum <outTopacityEnum>
+#if useUopacity == 1
+    uniform inTopacity opacity;
+#elif usePerVertOpacity == 1 || useSSBO == 0
+    in inTopacity opacity;
+#endif
+uniform EXP_TYPE opacity_ExpScale;
+
+#define usePerVertFillOpacity <usePerVertFillOpacity>
+#define useUfillOpacity <useUfillOpacity>
+#define inTfillOpacity <inTfillOpacityType>
+#define inTfillOpacityEnum <inTfillOpacityEnum>
+#define outTfillOpacity <outTfillOpacityType>
+#define outTfillOpacityEnum <outTfillOpacityEnum>
+#if useUfillOpacity == 1
+    uniform inTfillOpacity fillOpacity;
+#elif usePerVertOpacity == 1 || useSSBO == 0
+    in inTfillOpacity fillOpacity;
+#endif
+uniform EXP_TYPE fillOpacity_ExpScale;
+    
 #define useSSBO <useSSBO>
 #if useSSBO == 1
 <polyData>
@@ -190,7 +216,23 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
     return fillColor;
 #endif
 }
-
+    
+outTopacity getopacity(in inTopacity opacity) {
+#if inTopacityEnum == outTopacityEnum
+    return opacity;
+#else
+    return outTopacity(opacity);
+#endif
+}
+    
+outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
+#if inTfillOpacityEnum == outTfillOpacityEnum
+    return fillOpacity;
+#else
+    return outTfillOpacity(fillOpacity);
+#endif
+}
+    
 ////////////////////////////////////////////////////////////////
 /**
  * Non-interpolated shader outputs.
@@ -202,6 +244,18 @@ flat out inTid fPrimitiveId;  // the id of the primitive
 out vec4 fColor;
 #else
 flat out vec4 fColor;
+#endif
+    
+#if usePerVertOpacity == 1
+out float fOpacity;
+#else
+flat out float fOpacity;
+#endif
+    
+#if usePerVertFillOpacity == 1
+out float fFillOpacity;
+#else
+flat out float fFillOpacity;
 #endif
 
 void main() {
@@ -215,6 +269,18 @@ void main() {
   fColor = transformColorToRGB(getfillColor(polyData[gl_DrawIDARB].<fillColor>));
   #endif
 
+  #if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
+  fOpacity = float(getopacity(polyData[gl_DrawIDARB].<opacity>));
+  #else
+  fOpacity = float(getopacity(opacity));
+  #endif
+  
+  #if useSSBO == 1 && usePerVertFillOpacity == 0 && useUfillOpacity == 0
+  fFillOpacity = float(getfillOpacity(polyData[gl_DrawIDARB].<fillOpacity>));
+  #else
+  fFillOpacity = float(getfillOpacity(fillOpacity));
+  #endif
+    
   // ids from queries go from 0 to numrows-1, but since we're storing
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that

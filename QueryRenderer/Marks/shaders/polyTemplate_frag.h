@@ -31,10 +31,24 @@ in vec4 fColor;
 #else
 flat in vec4 fColor;
 #endif
+    
+#define usePerVertOpacity <usePerVertOpacity>
+#if usePerVertOpacity == 1
+in float fOpacity;
+#else
+flat in float fOpacity;
+#endif
+
+#define usePerVertFillOpacity <usePerVertFillOpacity>
+#if usePerVertFillOpacity == 1
+in float fFillOpacity;
+#else
+flat in float fFillOpacity;
+#endif
 
 void main() {
     // TODO(croot): do some kind of temporary anti-aliasing?
-    color = fColor;
+    color = vec4(fColor.rgb, fColor.a * fOpacity * fFillOpacity);
     // make sure the color is premultipled
     color.rgb *= color.a;
 #if inTidEnum == UNSIGNED_INT64_NV

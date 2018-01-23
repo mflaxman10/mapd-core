@@ -26,6 +26,20 @@ in vec4 fColor;
 #else
 flat in vec4 fColor;
 #endif
+    
+#define usePerVertOpacity <usePerVertOpacity>
+#if usePerVertOpacity == 1
+in float fOpacity;
+#else
+flat in float fOpacity;
+#endif
+
+#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
+#if usePerVertStrokeOpacity == 1
+in float fStrokeOpacity;
+#else
+flat in float fStrokeOpacity;
+#endif
 
 // start input data
 flat in int fLineJoin;
@@ -34,7 +48,8 @@ flat in int fIsCorner;
 // end input data
 
 void main() {
-  finalColor = fColor;
+  finalColor = vec4(fColor.rgb, fColor.a * fOpacity * fStrokeOpacity);
+    
   if (fIsCorner == 1) {
     if ((fLineJoin == 1 && length(fNormDistCoords) > 1) ||
         (fLineJoin != 1 && fNormDistCoords[0] > 1)) {

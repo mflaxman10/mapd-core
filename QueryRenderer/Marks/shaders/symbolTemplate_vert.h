@@ -68,6 +68,12 @@ const std::string SymbolTemplate_Vert::source =
 #define outTheight <outTheightType>
 #define outTheightEnum <outTheightEnum>
 
+#define useUopacity <useUopacity>
+#define inTopacity <inTopacityType>
+#define inTopacityEnum <inTopacityEnum>
+#define outTopacity <outTopacityType>
+#define outTopacityEnum <outTopacityEnum>
+    
 #define useUid <useUid>
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
@@ -156,59 +162,92 @@ in inTheight height;
 #endif
 uniform EXP_TYPE height_ExpScale;
 
+#if useUopacity == 1
+uniform inTopacity opacity;
+#else
+in inTopacity opacity;
+#endif
+uniform EXP_TYPE opacity_ExpScale;
+    
 #define isFillPass <isFillPass>
 #if isFillPass == 1
-#define useUfillColor <useUfillColor>
-#define inTfillColor <inTfillColorType>
-#define inTfillColorEnum <inTfillColorEnum>
-#define outTfillColor <outTfillColorType>
-#define outTfillColorEnum <outTfillColorEnum>
-#if useUfillColor == 1
-uniform inTfillColor fillColor;
-#else
-in inTfillColor fillColor;
-#endif
-uniform EXP_TYPE fillColor_ExpScale;
+  #define useUfillColor <useUfillColor>
+  #define inTfillColor <inTfillColorType>
+  #define inTfillColorEnum <inTfillColorEnum>
+  #define outTfillColor <outTfillColorType>
+  #define outTfillColorEnum <outTfillColorEnum>
+  #if useUfillColor == 1
+    uniform inTfillColor fillColor;
+  #else
+    in inTfillColor fillColor;
+  #endif
+  uniform EXP_TYPE fillColor_ExpScale;
+    
+  #define useUfillOpacity <useUfillOpacity>
+  #define inTfillOpacity <inTfillOpacityType>
+  #define inTfillOpacityEnum <inTfillOpacityEnum>
+  #define outTfillOpacity <outTfillOpacityType>
+  #define outTfillOpacityEnum <outTfillOpacityEnum> 
+    
+  #if useUfillOpacity == 1
+  uniform inTfillOpacity fillOpacity;
+  #else
+  in inTfillOpacity fillOpacity;
+  #endif
+  uniform EXP_TYPE fillOpacity_ExpScale;
 #else // isFillPass
-#define useUstrokeColor <useUstrokeColor>
-#define inTstrokeColor <inTstrokeColorType>
-#define inTstrokeColorEnum <inTstrokeColorEnum>
-#define outTstrokeColor <outTstrokeColorType>
-#define outTstrokeColorEnum <outTstrokeColorEnum>
-#if useUstrokeColor == 1
-uniform inTstrokeColor strokeColor;
-#else
-in inTstrokeColor strokeColor;
-#endif
-uniform EXP_TYPE strokeColor_ExpScale;
+  #define useUstrokeColor <useUstrokeColor>
+  #define inTstrokeColor <inTstrokeColorType>
+  #define inTstrokeColorEnum <inTstrokeColorEnum>
+  #define outTstrokeColor <outTstrokeColorType>
+  #define outTstrokeColorEnum <outTstrokeColorEnum>
+  #if useUstrokeColor == 1
+    uniform inTstrokeColor strokeColor;
+  #else
+    in inTstrokeColor strokeColor;
+  #endif
+  uniform EXP_TYPE strokeColor_ExpScale;
 
-#define useUstrokeWidth <useUstrokeWidth>
-#define inTstrokeWidth <inTstrokeWidthType>
-#define inTstrokeWidthEnum <inTstrokeWidthEnum>
-#define outTstrokeWidth <outTstrokeWidthType>
-#define outTstrokeWidthEnum <outTstrokeWidthEnum>
-#if useUstrokeWidth == 1
-uniform inTstrokeWidth strokeWidth;
-#else
-in inTstrokeWidth strokeWidth;
-#endif
-uniform EXP_TYPE strokeWidth_ExpScale;
+  #define useUstrokeWidth <useUstrokeWidth>
+  #define inTstrokeWidth <inTstrokeWidthType>
+  #define inTstrokeWidthEnum <inTstrokeWidthEnum>
+  #define outTstrokeWidth <outTstrokeWidthType>
+  #define outTstrokeWidthEnum <outTstrokeWidthEnum>
+  #if useUstrokeWidth == 1
+    uniform inTstrokeWidth strokeWidth;
+  #else
+    in inTstrokeWidth strokeWidth;
+  #endif
+  uniform EXP_TYPE strokeWidth_ExpScale;
 
-#define useUlineJoin <useUlineJoin>
-#if useUlineJoin == 1
-uniform int lineJoin;
-#else
-in int lineJoin;
-#endif
-#define useUmiterLimit <useUmiterLimit>
-#define inTmiterLimit <inTmiterLimitType>
-#define outTmiterLimit <outTmiterLimitType>
-#if useUmiterLimit == 1
-uniform inTmiterLimit miterLimit;
-#else
-in inTmiterLimit miterLimit;
-#endif
-uniform EXP_TYPE miterLimit_ExpScale;
+  #define useUstrokeOpacity <useUstrokeOpacity>
+  #define inTstrokeOpacity <inTstrokeOpacityType>
+  #define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
+  #define outTstrokeOpacity <outTstrokeOpacityType>
+  #define outTstrokeOpacityEnum <outTstrokeOpacityEnum> 
+      
+  #if useUstrokeOpacity == 1
+  uniform inTstrokeOpacity strokeOpacity;
+  #else
+  in inTstrokeOpacity strokeOpacity;
+  #endif
+  uniform EXP_TYPE strokeOpacity_ExpScale;
+    
+  #define useUlineJoin <useUlineJoin>
+  #if useUlineJoin == 1
+    uniform int lineJoin;
+  #else
+    in int lineJoin;
+  #endif
+  #define useUmiterLimit <useUmiterLimit>
+  #define inTmiterLimit <inTmiterLimitType>
+  #define outTmiterLimit <outTmiterLimitType>
+  #if useUmiterLimit == 1
+    uniform inTmiterLimit miterLimit;
+  #else
+    in inTmiterLimit miterLimit;
+  #endif
+  uniform EXP_TYPE miterLimit_ExpScale;
 #endif // isFillPass
 
 #if useUid == 1
@@ -304,6 +343,14 @@ outTheight getheight(in inTheight height) {
 #endif
 }
 
+outTopacity getopacity(in inTopacity opacity) {
+#if inTopacityEnum == outTopacityEnum
+  return opacity;
+#else
+  return outTopacity(opacity);
+#endif
+}
+    
 // TODO(croot): create a set of color utility functions that
 // can be added #include -- need to create the utility functions
 // and create an ability to #include utilities
@@ -410,7 +457,14 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
     return fillColor;
 #endif
 }
+outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
+#if inTfillOpacityEnum == outTfillOpacityEnum
+    return fillOpacity;
 #else
+    return outTfillOpacity(fillOpacity);
+#endif
+}   
+#else // isFillPass
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 #if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && outTstrokeColorEnum == FLOAT_VEC4
     return unpackColor(strokeColor);
@@ -422,13 +476,29 @@ outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 }
 
 outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth)  {
-  return strokeWidth;
+#if inTstrokeWidthEnum == outTstrokeWidthEnum
+    return strokeWidth;
+#else
+    return outTstrokeWidthEnum(strokeWidth);
+#endif
 }
 
 outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
-  return miterLimit;
+#if inTmiterLimitEnum == outTmiterLimitEnum
+    return miterLimit;
+#else
+    return outTmiterLimitEnum(miterLimit)
+#endif
 }
 
+outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
+#if inTstrokeOpacityEnum == outTstrokeOpacityEnum
+    return strokeOpacity;
+#else
+    return outTstrokeOpacity(strokeOpacity);
+#endif
+}   
+    
 // viewport data
 struct Viewport
 {
@@ -465,8 +535,10 @@ flat out float fStrokeWidth;
 #endif // isCircle == 1
 #else
 out inTid gId;
+out float gOpacity;
 out vec4 gColor;
 out float gStrokeWidth;
+out float gStrokeOpacity;
 out int gLineJoin;
 out float gMiterLimit;
 #endif // isFillPass
@@ -489,8 +561,10 @@ void processEmptyVertex() {
 #endif
 #endif
 #else
-  gColor = vec4(0, 0, 0, 0);
+  gOpacity = 0.0;
+  gColor = vec4(0, 0, 0, 0);    
   gStrokeWidth = 0;
+  gStrokeOpacity = 0;
   gLineJoin = 0;
   gMiterLimit = 0;
 #endif // isFillPass == 1
@@ -558,25 +632,33 @@ uViewProjMatrix[2][1]);
 #if isFillPass == 1 || isCircle == 1
     gl_Position = vec4((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) * mvp[1][1] +
 mvp[2][1], max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)), 1.0);
+    
 #if isCircle == 1
     fWidth = widthToUse;
     fHeight = heightToUse;
     fouterUVCoord = vec2(shapeu, shapev);
 #if isFillPass == 1
     fColor = transformColorToRGB(getfillColor(fillColor));
+    fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
 #else
     fColor = transformColorToRGB(getstrokeColor(strokeColor));
+    fColor.a *= float(getopacity(opacity)) * float(getstrokeOpacity(strokeOpacity));
     fStrokeWidth = finalStrokeWidth;
 #endif
 #else
     fColor = transformColorToRGB(getfillColor(fillColor));
+    fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
 #endif
 #else
     // start stroke output data
     gl_Position = vec4(NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) *
 mvp[1][1] + mvp[2][1]), max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)), 1.0);
+    
+    gOpacity = float(getopacity(opacity));
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
+    
     gStrokeWidth = finalStrokeWidth;
+    gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));
     gLineJoin = lineJoin;
     if (gLineJoin == 2) {
       gMiterLimit = float(getmiterLimit(miterLimit));

@@ -4,9 +4,9 @@
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
-#include "../Shared/scope.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 
 using namespace gl;
@@ -150,9 +150,12 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
       // hit testing is asked for, but the input sql data doesn't
       // have an id.
       id(this, "id", ctx, false),
+      opacity(this, "opacity", ctx),
       fillColor(this, "fillColor", ctx),
+      fillOpacity(this, "fillOpacity", ctx),
       strokeColor(this, "strokeColor", ctx, true, false),
       strokeWidth(this, "strokeWidth", ctx),
+      strokeOpacity(this, "strokeOpacity", ctx),
       lineJoin(this,
                "lineJoin",
                QueryDataType::LINE_JOIN_ENUM,
@@ -163,9 +166,9 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
                convertStringToLineJoinEnum),  // lineJoin, do not support scales at first
       miterLimit(this, "miterLimit", ctx, false),
       _posDimTypes({CoordinateType::PRIMARY, CoordinateType::PRIMARY, DimensionType::VALUE, DimensionType::VALUE}),
-      _fillProps({&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &fillColor}),
+      _fillProps({&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &fillColor, &fillOpacity}),
       _strokeProps(
-          {&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &strokeColor, &strokeWidth, &lineJoin, &miterLimit}) {
+          {&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit}) {
   if (_ctx->doHitTest()) {
     _fillProps.insert(&id);
     _strokeProps.insert(&id);
@@ -189,9 +192,12 @@ std::set<const BaseRenderProperty*> SymbolMark::_getUsedProps() const {
                                              &yc,
                                              &width,
                                              &height,
+                                             &opacity,
                                              &fillColor,
+                                             &fillOpacity,
                                              &strokeColor,
                                              &strokeWidth,
+                                             &strokeOpacity,
                                              &lineJoin,
                                              &miterLimit};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
@@ -387,15 +393,26 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
     }
 
     const bool preDoFill = _doFill();
+    const bool preDoStroke = _doStroke();
+    
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+        opacity.initializeValue(1.0f);
+        });
+
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
+
+    initPropFunc(
+        propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          fillOpacity.initializeValue(1.0f);
+        });
+    
     if (_doFill() != preDoFill) {
       setShaderDirty();
     }
 
-    const bool preDoStroke = _doStroke();
     initPropFunc(
         propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
@@ -404,6 +421,11 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
     initPropFunc(
         propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeWidth.initializeValue(0);
+        });
+
+    initPropFunc(
+        propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          strokeOpacity.initializeValue(1.0f);
         });
 
     initPropFunc(propObj, &lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
@@ -415,6 +437,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
           // set default miterLimit to 10.0
           miterLimit.initializeValue(10.0);
         });
+    
     if (_doStroke() != preDoStroke) {
       setShaderDirty();
     }
@@ -428,15 +451,16 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 }
 
 bool SymbolMark::_doFill() {
-  return (fillColor.hasVboPtr() || fillColor.hasSsboPtr() || fillColor.usesScaleConfig() ||
-          fillColor.getUniformValue().opacity() > 0);
+  return (fillColor.isDataDriven() || fillColor.getUniformValue().opacity() > 0) &&
+         (fillOpacity.isDataDriven() || fillOpacity.getUniformValue() > 0) &&
+         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
 }
 
 bool SymbolMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasSsboPtr() || strokeWidth.usesScaleConfig() ||
-           strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasSsboPtr() || strokeColor.usesScaleConfig() ||
-           strokeColor.getUniformValue().opacity() > 0));
+  return (strokeWidth.isDataDriven() || strokeWidth.getUniformValue() > 0) &&
+         (strokeColor.isDataDriven() || strokeColor.getUniformValue().opacity() > 0) &&
+         (strokeOpacity.isDataDriven() || strokeOpacity.getUniformValue() > 0) &&
+         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
 }
 
 void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
@@ -456,10 +480,22 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertColor>", std::to_string(usePerVertColor));
   }
 
+  // TODO(scb): support per vertex opacity?
+  bool usePerVertOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
+  }
+  
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
+  }
+  
+  // TODO(scb): support per vertex stroke opacity?
+  bool usePerVertStrokeOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
   }
 
   bool useSSBO = (_ssboProps.size() > 0);
@@ -645,7 +681,7 @@ void SymbolMark::_updateShader() {
     }
 
     std::vector<BaseRenderProperty*> fillProps = {
-        &shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &fillColor};  // TODO(croot): add z
+        &shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &fillColor, &fillOpacity};
     _buildShaderSrc(fillShaders, fillProps);
 
     BaseMark::_updateShader(fillShaders[0], fillShaders[1]);
@@ -699,11 +735,14 @@ void SymbolMark::_updateShader() {
                                                     &yc,
                                                     &width,
                                                     &height,
+                                                    &opacity,
                                                     &strokeColor,
                                                     &strokeWidth,
+                                                    &strokeOpacity,
                                                     &lineJoin,
                                                     &miterLimit};  // TODO(croot) : add z
     _buildShaderSrc(strokeShaders, strokeProps);
+    
     BaseMark::_updateShader(strokeShaders[0], strokeShaders[1]);
     if (doCircleStroke && doPolyStroke) {
       BaseMark::_updateShader(strokeShaders[3], strokeShaders[4]);
@@ -1041,11 +1080,14 @@ void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext* c
   width.initGpuResources(ctx, usedGpus, unusedGpus);
   height.initGpuResources(ctx, usedGpus, unusedGpus);
   id.initGpuResources(ctx, usedGpus, unusedGpus);
+  opacity.initGpuResources(ctx, usedGpus, unusedGpus);
   fillColor.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeColor.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeWidth.initGpuResources(ctx, usedGpus, unusedGpus);
   lineJoin.initGpuResources(ctx, usedGpus, unusedGpus);
   miterLimit.initGpuResources(ctx, usedGpus, unusedGpus);
+  fillOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
+  strokeOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
 }
 
 bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
@@ -1069,7 +1111,7 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
   const auto currDepthFunc = renderer->getAttr<GLenum>(GL_DEPTH_FUNC);
 
-  ScopeGuard const depthtestScopeGuard = [=] {
+  ScopeGuard const depthtestScopeGuard = [renderer, currEnableDepth, currDepthFunc, currClearDepth] {
     renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
     renderer->setDepthFunc(currDepthFunc);
     renderer->setClearDepth(currClearDepth);
@@ -1140,7 +1182,8 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       }
     }
   }
-
+  
+  
   // now draw outlines
   if (itr->second.strokeShaderPtr) {
     CHECK(itr->second.strokeVaoPtr);

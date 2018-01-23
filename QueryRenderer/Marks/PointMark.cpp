@@ -26,12 +26,14 @@ PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const 
       y(this, "y", ctx),
       z(this, "z", ctx),
       size(this, "size", ctx),
+      opacity(this, "opacity", ctx),
 
       // TODO(croot): let's log a warning and continue onwards if
       // hit testing is asked for, but the input sql data doesn't
       // have an id.
       id(this, "id", ctx, false),
-      fillColor(this, "fillColor", ctx) {
+      fillColor(this, "fillColor", ctx),
+      fillOpacity(this, "fillOpacity", ctx) {
   _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
@@ -41,7 +43,7 @@ PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const 
 PointMark::~PointMark() {}
 
 std::set<const BaseRenderProperty*> PointMark::_getUsedProps() const {
-  std::set<const BaseRenderProperty*> rtn = {&x, &y, &size, &fillColor};  // TODO(croot) add z
+  std::set<const BaseRenderProperty*> rtn = {&x, &y, &size, &opacity, &fillColor, &fillOpacity};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }
@@ -88,13 +90,13 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_8);
 
     initPropFunc(
-        propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+        propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), propObj, "\"" + x.getName() + "\" mark property must exist for point marks."));
         });
 
     initPropFunc(
-        propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+        propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for point marks."));
         });
@@ -102,11 +104,19 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
     initPropFunc(propObj, &z, _zJsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
 
     initPropFunc(
-        propObj, &size, _sizeJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+        propObj, &size, _sizeJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(),
               propObj,
               "\"" + size.getName() + "\" mark property must exist for point marks."));
+        });
+
+    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing them in fColor.a which
+    // is necessary to allow scales to be bound. Shader code could be simplified in cases where opacities are
+    // uniform, since we could just premultiply all the values and feed the final opacity in fillColor.a.
+    // I'm not sure if this optimization is worth worrying about.
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+        opacity.initializeValue(1.0f);
         });
 
     initPropFunc(propObj,
@@ -122,6 +132,11 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                        propObj,
                        "\"" + fillColor.getName() + "\" mark property must exist for point marks."));
                  });
+
+    initPropFunc(propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr,
+        [this](const Value&) {
+           fillOpacity.initializeValue(1.0f);
+        });
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
@@ -145,7 +160,7 @@ void PointMark::_updateShader() {
   std::string vertSrc(PointTemplate_Vert::source);
   std::string fragSrc(PointTemplate_Frag::source);
 
-  std::vector<BaseRenderProperty*> props = {&x, &y, &size, &fillColor};  // TODO(croot): add z
+  std::vector<BaseRenderProperty*> props = {&x, &y, &size, &opacity, &fillColor, &fillOpacity};
 
   BaseMark::_setKeyInShaderSrc(vertSrc);
 
@@ -258,24 +273,6 @@ void PointMark::_updateShader() {
     currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
 
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
-
-    // vertSrc = BaseMark::_addShaderExtensionAndPreprocessorInfo(vertSrc);
-    // fragSrc = BaseMark::_addShaderExtensionAndPreprocessorInfo(fragSrc);
-
-    // static int CROOTcnt = 0;
-    // CROOTcnt++;
-    // if (CROOTcnt == 1) {
-    //   std::ofstream shadersrcstream;
-    //   shadersrcstream.open("shadersource.vert");
-    //   shadersrcstream << vertSrc;
-    //   shadersrcstream.close();
-
-    //   shadersrcstream.open("shadersource.frag");
-    //   shadersrcstream << fragSrc;
-    //   shadersrcstream.close();
-    // }
-
-    // itr.second.shaderPtr = rsrcMgr->createShader(vertSrc, fragSrc);
 
     itr.second.shaderPtr = rsrcMgr->createShader(ShaderUtils::addShaderExtensionAndPreprocessorInfo(vertSrc),
                                                  ShaderUtils::addShaderExtensionAndPreprocessorInfo(fragSrc));
@@ -442,8 +439,10 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ct
   y.initGpuResources(ctx, usedGpus, unusedGpus);
   z.initGpuResources(ctx, usedGpus, unusedGpus);
   size.initGpuResources(ctx, usedGpus, unusedGpus);
+  opacity.initGpuResources(ctx, usedGpus, unusedGpus);
   id.initGpuResources(ctx, usedGpus, unusedGpus);
   fillColor.initGpuResources(ctx, usedGpus, unusedGpus);
+  fillOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
 }
 
 bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {

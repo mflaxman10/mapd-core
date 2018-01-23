@@ -35,11 +35,23 @@ const std::string PointTemplate_Vert::source = R"glsl(
 #define outTsize <outTsizeType>
 #define outTsizeEnum <outTsizeEnum>
 
+#define useUopacity <useUopacity>
+#define inTopacity <inTopacityType>
+#define inTopacityEnum <inTopacityEnum>
+#define outTopacity <outTopacityType>
+#define outTopacityEnum <outTopacityEnum>
+
 #define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
+
+#define useUfillOpacity <useUfillOpacity>
+#define inTfillOpacity <inTfillOpacityType>
+#define inTfillOpacityEnum <inTfillOpacityEnum>
+#define outTfillOpacity <outTfillOpacityType>
+#define outTfillOpacityEnum <outTfillOpacityEnum>
 
 #define useUid <useUid>
 #define inTid <inTidType>
@@ -85,12 +97,26 @@ in inTsize size;
 #endif
 uniform EXP_TYPE size_ExpScale;
 
+#if useUopacity == 1
+uniform inTopacity opacity;
+#else
+in inTopacity opacity;
+#endif
+uniform EXP_TYPE opacity_ExpScale;
+
 #if useUfillColor == 1
 uniform inTfillColor fillColor;
 #else
 in inTfillColor fillColor;
 #endif
 uniform EXP_TYPE fillColor_ExpScale;
+
+#if useUfillOpacity == 1
+uniform inTfillOpacity fillOpacity;
+#else
+in inTfillOpacity fillOpacity;
+#endif
+uniform EXP_TYPE fillOpacity_ExpScale;
 
 #if useUid == 1
 uniform inTid id;
@@ -138,6 +164,22 @@ outTsize getsize(in inTsize size) {
   return size;
 #else
   return outTsize(size);
+#endif
+}
+
+outTopacity getopacity(in inTopacity opacity) {
+#if inTopacityEnum == outTopacityEnum
+  return opacity;
+#else
+  return outTopacity(opacity);
+#endif
+}
+
+outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
+#if inTfillOpacityEnum == outTfillOpacityEnum
+  return fillOpacity;
+#else
+  return outTfillOpacity(fillOpacity);
 #endif
 }
 
@@ -280,6 +322,8 @@ void main() {
 
   fColor = transformColorToRGB(getfillColor(fillColor));
 #endif
+
+  fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
 
 // ids from queries go from 0 to numrows-1, but since we're storing
 // the ids as unsigned ints, and there isn't a way to specify the

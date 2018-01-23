@@ -28,9 +28,12 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
       y(this, "y", ctx),
       // z(this, "z", ctx),
 
+      opacity(this, "opacity", ctx),
       fillColor(this, "fillColor", ctx, true, false),
+      fillOpacity(this, "fillOpacity", ctx),
       strokeColor(this, "strokeColor", ctx, true, false),
       strokeWidth(this, "strokeWidth", ctx),
+      strokeOpacity(this, "strokeOpacity", ctx),
       lineJoin(this,
                "lineJoin",
                QueryDataType::LINE_JOIN_ENUM,
@@ -45,8 +48,8 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
       // hit testing is asked for, but the input sql data doesn't
       // have an id.
       id(this, "id", ctx, false),
-      _usedProps({&x, &y, &fillColor}),
-      _usedStrokeProps({&x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit}) {
+      _usedProps({&x, &y, &opacity, &fillColor, &fillOpacity}),
+      _usedStrokeProps({&x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit}) {
   if (_ctx->doHitTest()) {
     _usedProps.insert(&id);
     _usedStrokeProps.insert(&id);
@@ -62,8 +65,8 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
 PolyMark::~PolyMark() {}
 
 std::set<const BaseRenderProperty*> PolyMark::_getUsedProps() const {
-  std::set<const BaseRenderProperty*> rtn = {
-      &x, &y, &fillColor, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot) add z
+  std::set<const BaseRenderProperty*> rtn = {   // TODO(croot) add z
+      &x, &y, &opacity, &fillColor, &fillOpacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }
@@ -124,17 +127,28 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         });
 
     // TODO(croot): support "z"
-
+    
     const bool preDoFill = _doFill();
+    const bool preDoStroke = _doStroke();
+    
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          opacity.initializeValue(1.0f);
+        });
+
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
+    
+    initPropFunc(
+        propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          fillOpacity.initializeValue(1.0f);
+        });  
+    
     if (_doFill() != preDoFill) {
       setShaderDirty();
     }
 
-    const bool preDoStroke = _doStroke();
     initPropFunc(
         propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeWidth.initializeValue(0);
@@ -154,6 +168,12 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
+    
+    initPropFunc(
+        propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          strokeOpacity.initializeValue(1.0f);
+        });
+        
     if (_doStroke() != preDoStroke) {
       setShaderDirty();
     }
@@ -182,13 +202,31 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertColor>", std::to_string(usePerVertColor));
   }
+  
+  // TODO(scb): support per vertex opacity?
+  bool usePerVertOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
+  }
 
+  // TODO(scb): support per vertex fill opacity?
+  bool usePerVertFillOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertFillOpacity>", std::to_string(usePerVertFillOpacity));
+  }
+  
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
   }
 
+  // TODO(scb): support per vertex stroke opacity?
+  bool usePerVertStrokeOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
+  }
+  
   bool useSSBO = (_ssboProps.size() > 0);
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
@@ -331,15 +369,16 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 bool PolyMark::_doFill() {
-  return (fillColor.hasVboPtr() || fillColor.hasSsboPtr() || fillColor.usesScaleConfig() ||
-          fillColor.getUniformValue().opacity() > 0);
+  return (fillColor.isDataDriven() || fillColor.getUniformValue().opacity() > 0) &&
+         (fillOpacity.isDataDriven() || fillOpacity.getUniformValue() > 0) &&
+         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
 }
 
 bool PolyMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasSsboPtr() || strokeWidth.usesScaleConfig() ||
-           strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasSsboPtr() || strokeColor.usesScaleConfig() ||
-           strokeColor.getUniformValue().opacity() > 0));
+  return (strokeWidth.isDataDriven() || strokeWidth.getUniformValue() > 0) &&
+         (strokeColor.isDataDriven() || strokeColor.getUniformValue().opacity() > 0) &&
+         (strokeOpacity.isDataDriven() || strokeOpacity.getUniformValue() > 0) &&
+         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
 }
 
 void PolyMark::_updateShader() {
@@ -353,7 +392,7 @@ void PolyMark::_updateShader() {
   if (doFill) {
     polyShaders = {PolyTemplate_Vert::source, PolyTemplate_Frag::source};
 
-    std::vector<BaseRenderProperty*> fillProps = {&x, &y, &fillColor};  // TODO(croot): add z
+    std::vector<BaseRenderProperty*> fillProps = {&x, &y, &opacity, &fillColor, &fillOpacity};
     _buildShaderSrc(polyShaders, fillProps, "PolyData", "polyData");
   }
 
@@ -362,7 +401,7 @@ void PolyMark::_updateShader() {
     lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
 
     std::vector<BaseRenderProperty*> strokeProps = {
-        &x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot): add z
+        &x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};
     _buildShaderSrc(lineShaders, strokeProps, "LineData", "lineData");
   }
 
@@ -583,9 +622,12 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   y.initGpuResources(ctx, usedGpus, unusedGpus);
   // z.initGpuResources(ctx, usedGpus, unusedGpus);
   id.initGpuResources(ctx, usedGpus, unusedGpus);
+  opacity.initGpuResources(ctx, usedGpus, unusedGpus);
   fillColor.initGpuResources(ctx, usedGpus, unusedGpus);
+  fillOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeColor.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeWidth.initGpuResources(ctx, usedGpus, unusedGpus);
+  strokeOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
   lineJoin.initGpuResources(ctx, usedGpus, unusedGpus);
   miterLimit.initGpuResources(ctx, usedGpus, unusedGpus);
 }

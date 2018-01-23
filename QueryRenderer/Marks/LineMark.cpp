@@ -23,8 +23,10 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
       y(this, "y", ctx),
 
       // fillColor(this, "fillColor", ctx, true, false),
+      opacity(this, "opacity", ctx),
       strokeColor(this, "strokeColor", ctx, true, false),
       strokeWidth(this, "strokeWidth", ctx),
+      strokeOpacity(this, "strokeOpacity", ctx),
       lineJoin(this,
                "lineJoin",
                QueryDataType::LINE_JOIN_ENUM,
@@ -40,7 +42,7 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
       // have an id.
       id(this, "id", ctx, false),
       _usedProps({&x, &y}),
-      _usedStrokeProps({&x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit}) {
+      _usedStrokeProps({&x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit}) {
   if (_ctx->doHitTest()) {
     _usedProps.insert(&id);
     _usedStrokeProps.insert(&id);
@@ -56,7 +58,7 @@ LineMark::~LineMark() {}
 
 std::set<const BaseRenderProperty*> LineMark::_getUsedProps() const {
   std::set<const BaseRenderProperty*> rtn = {
-      &x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot) add z
+      &x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};  // TODO(croot) add z
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }
@@ -115,10 +117,19 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for line marks."));
         });
+    
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          opacity.initializeValue(1.0f);
+        });
 
     initPropFunc(
         propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeWidth.initializeValue(0);
+        });
+
+    initPropFunc(
+        propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          strokeOpacity.initializeValue(1.0f);
         });
 
     initPropFunc(propObj, &lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
@@ -161,10 +172,22 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertColor>", std::to_string(usePerVertColor));
   }
 
+  // TODO(scb): support per vertex opacity?
+  bool usePerVertOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
+  }
+  
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
+  }
+  
+  // TODO(scb): support per vertex stroke opacity?
+  bool usePerVertStrokeOpacity = false;
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
   }
 
   bool useSSBO = (_ssboProps.size() > 0);
@@ -309,8 +332,10 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 bool LineMark::_doStroke() {
-  return ((strokeWidth.hasVboPtr() || strokeWidth.hasSsboPtr() || strokeWidth.getUniformValue() > 0) &&
-          (strokeColor.hasVboPtr() || strokeColor.hasSsboPtr() || strokeColor.getUniformValue().opacity() > 0));
+  return (strokeWidth.isDataDriven() || strokeWidth.getUniformValue() > 0) &&
+         (strokeColor.isDataDriven() || strokeColor.getUniformValue().opacity() > 0) &&
+         (strokeOpacity.isDataDriven() || strokeOpacity.getUniformValue() > 0) &&
+         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
 }
 
 void LineMark::_updateShader() {
@@ -326,30 +351,9 @@ void LineMark::_updateShader() {
     lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
 
     std::vector<BaseRenderProperty*> strokeProps = {
-        &x, &y, &strokeColor, &strokeWidth, &lineJoin, &miterLimit};  // TODO(croot): add z
+        &x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};
     _buildShaderSrc(lineShaders, strokeProps, "LineData", "lineData");
   }
-
-  // static int CROOTcnt = 0;
-  // CROOTcnt++;
-  // if (CROOTcnt == 1) {
-  //   std::ofstream shadersrcstream;
-  //   shadersrcstream.open("shadersource.vert");
-  //   shadersrcstream << polyShaders[0];
-  //   shadersrcstream.close();
-
-  //   // shadersrcstream.open("shadersource.geom");
-  //   // shadersrcstream << lineShaders[2];
-  //   // shadersrcstream.close();
-
-  //   shadersrcstream.open("shadersource.frag");
-  //   shadersrcstream << polyShaders[1];
-  //   shadersrcstream.close();
-  // }
-
-  // now build the shader object
-  // TODO(croot): How would we share shaders across different
-  // query renderers?
 
   // TODO(croot): Make thread safe?
   GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
@@ -544,8 +548,10 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   y.initGpuResources(ctx, usedGpus, unusedGpus);
   // z
   id.initGpuResources(ctx, usedGpus, unusedGpus);
+  opacity.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeColor.initGpuResources(ctx, usedGpus, unusedGpus);
   strokeWidth.initGpuResources(ctx, usedGpus, unusedGpus);
+  strokeOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
   lineJoin.initGpuResources(ctx, usedGpus, unusedGpus);
   miterLimit.initGpuResources(ctx, usedGpus, unusedGpus);
 }

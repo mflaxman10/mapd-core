@@ -83,6 +83,8 @@ class BaseRenderProperty {
 
   bool isDecimal() const { return _decimalExpScale != 0; }
   bool isUndefined() const { return !_inType && !_outType; }
+  
+  bool isDataDriven() const { return hasVboPtr() || hasSsboPtr() || usesScaleConfig(); }
 
   virtual void clearReferences() = 0;
 

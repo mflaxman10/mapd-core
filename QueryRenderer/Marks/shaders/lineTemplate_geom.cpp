@@ -30,11 +30,15 @@ uniform Viewport viewport;
 #define inTidEnum <inTidEnum>
 
 #define usePerVertColor <usePerVertColor>
+#define usePerVertOpacity <usePerVertOpacity>
+#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 
 // start input data
 in inTid gId[];
 in vec4 gColor[];
+in float gOpacity[];
 in float gStrokeWidth[];
+in float gStrokeOpacity[];
 in int gLineJoin[];
 in float gMiterLimit[];
 // end input data
@@ -53,6 +57,16 @@ flat out inTid fPrimitiveId;  // the id of the primitive
 out vec4 fColor;
 #else
 flat out vec4 fColor;
+#endif
+#if usePerVertOpacity == 1
+out float fOpacity;
+#else
+flat out float fOpacity;
+#endif
+#if usePerVertStrokeOpacity == 1
+out float fStrokeOpacity;
+#else
+flat out float fStrokeOpacity;
 #endif
 // end output data
 
@@ -76,6 +90,8 @@ void emitBevelVertexData(
       in float fullThickness1,
       in inTid id1,
       in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
       in vec2 pos2,
       in vec2 zw2,
       in vec2 miter2,
@@ -88,6 +104,12 @@ void emitBevelVertexData(
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
 #endif
       in vec2 lineNorm,
       bool swap)
@@ -107,6 +129,8 @@ void emitBevelVertexData(
 
   fPrimitiveId = id1;
   fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
   fIsCorner = 1;
   fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
   emitVertex(miterPt1, zw1);
@@ -135,6 +159,14 @@ void emitBevelVertexData(
 
 #if usePerVertColor == 1
   fColor = color2;
+#endif
+    
+#if usePerVertOpacity == 1
+  fOpacity = opacity2;
+#endif
+  
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity = strokeOpacity2;
 #endif
 
   fIsCorner = 1;
@@ -167,6 +199,8 @@ void emitRoundVertexData(
       in float fullThickness1,
       in inTid id1,
       in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
       in vec2 pos2,
       in vec2 zw2,
       in vec2 miter2,
@@ -179,6 +213,12 @@ void emitRoundVertexData(
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
 #endif
       in vec2 lineNorm,
       bool swap)
@@ -200,6 +240,8 @@ void emitRoundVertexData(
 
   fPrimitiveId = id1;
   fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
   fIsCorner = 1;
   fNormDistCoords = halfMiter1 / halfThickness1;
   emitVertex(miterPt1, zw1);
@@ -230,7 +272,15 @@ void emitRoundVertexData(
 #if usePerVertColor == 1
   fColor = color2;
 #endif
-
+    
+#if usePerVertOpacity == 1
+  fOpacity = opacity2;
+#endif
+    
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity = strokeOpacity2;
+#endif
+    
   fIsCorner = 1;
   emitVertex(pos2, zw2);
 
@@ -262,6 +312,8 @@ void emitMiterVertexData(
       in float fullThickness1,
       in inTid id1,
       in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
       in vec2 pos2,
       in vec2 zw2,
       in vec2 miter2,
@@ -274,6 +326,12 @@ void emitMiterVertexData(
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
 #endif
       in vec2 lineNorm,
       bool swap)
@@ -294,6 +352,8 @@ void emitMiterVertexData(
 
   fPrimitiveId = id1;
   fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
   fIsCorner = 1;
   if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {
     fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
@@ -329,6 +389,14 @@ void emitMiterVertexData(
 
 #if usePerVertColor == 1
   fColor = color2;
+#endif
+    
+#if usePerVertOpacity == 1
+  fOpacity == opacity2;
+#endif
+    
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity == strokeOpacity2;
 #endif
 
   fIsCorner = 1;
@@ -368,6 +436,14 @@ void renderStroke(
   in vec4 color1,
 #if usePerVertColor == 1
   in vec4 color2,
+#endif
+  in float opacity1,
+#if usePerVertOpacity == 1
+  in float opacity2,
+#endif
+  in float strokeOpacity1,
+#if usePerVertStrokeOpacity == 1
+  in float strokeOpacity2,
 #endif
   in vec2 zw1, in vec2 zw2,
   in float strokeWidth1, in float strokeWidth2,
@@ -446,6 +522,8 @@ void renderStroke(
         prevHalfThickness, prevThickness,
         id1,
         color1,
+        opacity1,
+        strokeOpacity1,
         pos2, zw2,
         nextMiter, nextMiterHalf, nextMiterHalfLength,
         nextHalfThickness, nextThickness,
@@ -454,6 +532,12 @@ void renderStroke(
 #endif
 #if usePerVertColor == 1
         color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
 #endif
         prevLineNorm, swap);
     } else if (fLineJoin == 1) {
@@ -463,6 +547,8 @@ void renderStroke(
         prevHalfThickness, prevThickness,
         id1,
         color1,
+        opacity1,
+        strokeOpacity1,
         pos2, zw2,
         nextMiter, nextMiterHalf, nextMiterHalfLength,
         nextHalfThickness, nextThickness,
@@ -471,6 +557,12 @@ void renderStroke(
 #endif
 #if usePerVertColor == 1
         color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
 #endif
         prevLineNorm, swap);
     } else {
@@ -480,6 +572,8 @@ void renderStroke(
         prevHalfThickness, prevThickness,
         id1,
         color1,
+        opacity1,
+        strokeOpacity1,
         pos2, zw2,
         nextMiter, nextMiterHalf, nextMiterHalfLength,
         nextHalfThickness, nextThickness,
@@ -488,6 +582,12 @@ void renderStroke(
 #endif
 #if usePerVertColor == 1
         color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
 #endif
         prevLineNorm, swap);
     }
@@ -510,6 +610,14 @@ void main() {
       gColor[1],
 #if usePerVertColor == 1
       gColor[2],
+#endif
+      gOpacity[1],
+#if usePerVertOpacity == 1
+      gOpacity[2],
+#endif
+      gStrokeOpacity[1],
+#if usePerVertStrokeOpacity == 1
+      gStrokeOpacity[2],
 #endif
       gl_in[1].gl_Position.zw, gl_in[2].gl_Position.zw,
       gStrokeWidth[1], gStrokeWidth[2],

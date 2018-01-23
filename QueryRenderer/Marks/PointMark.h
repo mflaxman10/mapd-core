@@ -27,11 +27,17 @@ class PointMark : public BaseMark {
   RenderProperty<float> size;
   rapidjson::Pointer _sizeJsonPath;
 
+  RenderProperty<float> opacity;
+  rapidjson::Pointer _opacityJsonPath;
+
   RenderProperty<uint64_t> id;
   rapidjson::Pointer _idJsonPath;
 
   ColorRenderProperty fillColor;
   rapidjson::Pointer _fillColorJsonPath;
+
+  RenderProperty<float> fillOpacity;
+  rapidjson::Pointer _fillOpacityJsonPath;
 
   std::set<const BaseRenderProperty*> _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,

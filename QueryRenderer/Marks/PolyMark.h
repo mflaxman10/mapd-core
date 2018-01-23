@@ -24,14 +24,23 @@ class PolyMark : public BaseMark {
   // RenderProperty<float> z;
   // rapidjson::Pointer _zJsonPath;
 
+  RenderProperty<float> opacity;
+  rapidjson::Pointer _opacityJsonPath;
+  
   ColorRenderProperty fillColor;
   rapidjson::Pointer _fillColorJsonPath;
+  
+  RenderProperty<float> fillOpacity;
+  rapidjson::Pointer _fillOpacityJsonPath;
 
   ColorRenderProperty strokeColor;
   rapidjson::Pointer _strokeColorJsonPath;
 
   RenderProperty<float> strokeWidth;
   rapidjson::Pointer _strokeWidthJsonPath;
+  
+  RenderProperty<float> strokeOpacity;
+  rapidjson::Pointer _strokeOpacityJsonPath;
 
   EnumRenderProperty lineJoin;
   rapidjson::Pointer _lineJoinJsonPath;

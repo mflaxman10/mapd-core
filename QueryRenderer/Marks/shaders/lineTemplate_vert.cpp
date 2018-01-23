@@ -55,6 +55,19 @@ uniform inTstrokeColor strokeColor;
 in inTstrokeColor strokeColor;
 #endif
 uniform EXP_TYPE strokeColor_ExpScale;
+    
+#define usePerVertOpacity <usePerVertOpacity>
+#define useUopacity <useUopacity>
+#define inTopacity <inTopacityType>
+#define inTopacityEnum <inTopacityEnum>
+#define outTopacity <outTopacityType>
+#define outTopacityEnum <outTopacityEnum>
+#if useUopacity == 1
+    uniform inTopacity opacity;
+#elif usePerVertOpacity == 1 || useSSBO == 0
+    in inTopacity opacity;
+#endif
+uniform EXP_TYPE opacity_ExpScale;
 
 #define usePerVertWidth <usePerVertWidth>
 #define useUstrokeWidth <useUstrokeWidth>
@@ -68,6 +81,20 @@ uniform EXP_TYPE strokeColor_ExpScale;
     in inTstrokeWidth strokeWidth;
 #endif
 uniform EXP_TYPE strokeWidth_ExpScale;
+
+#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
+#define useUstrokeOpacity <useUstrokeOpacity>
+#define inTstrokeOpacity <inTstrokeOpacityType>
+#define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
+#define outTstrokeOpacity <outTstrokeOpacityType>
+#define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
+#if useUstrokeOpacity == 1
+    uniform inTstrokeOpacity strokeOpacity;
+#elif usePerVertStrokeOpacity == 1 || useSSBO == 0
+    in inTstrokeOpacity strokeOpacity;
+#endif
+uniform EXP_TYPE strokeOpacity_ExpScale;
+    
 
 #define useUlineJoin <useUlineJoin>
 #if useUlineJoin == 1
@@ -217,12 +244,36 @@ outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 #endif
 }
 
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth)  {
+outTopacity getopacity(in inTopacity opacity) {
+#if inTopacityEnum == outTopacityEnum
+    return opacity;
+#else
+    return outTopacity(opacity);
+#endif
+}
+    
+outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
+#if inTstrokeWidthEnum == outTstrokeWidthEnum
     return strokeWidth;
+#else
+    return outTstrokeWidth(strokeWidth);
+#endif
 }
 
+outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
+#if inTstrokeOpacityEnum == outTstrokeOpacityEnum
+    return strokeOpacity;
+#else
+    return outTstrokeOpacity(strokeOpacity);
+#endif
+}
+    
 outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
+#if inTmiterLimitEnum == outTmiterLimitEnum
     return miterLimit;
+#else
+    return outTmiterLimit(miterLimit);
+#endif
 }
 
 // viewport data
@@ -239,9 +290,13 @@ vec2 NDCtoScreen(in float x, in float y) {
     return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x, (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
 }
 
+// TODO(scb): can I merge opacity and stroke opacity?
+    
 out inTid gId;
+out float gOpacity;
 out vec4 gColor;
 out float gStrokeWidth;
+out float gStrokeOpacity;
 out int gLineJoin;
 out float gMiterLimit;
 
@@ -261,11 +316,23 @@ void main() {
 #else
     gColor = transformColorToRGB(getstrokeColor(strokeColor));
 #endif
+    
+#if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
+    gOpacity = float(getopacity(lineData[gl_DrawIDARB].<opacity>));
+#else
+    gOpacity = float(getopacity(opacity));
+#endif
 
 #if useSSBO == 1 && usePerVertWidth == 0 && useUstrokeWidth == 0
-    gStrokeWidth = getstrokeWidth(lineData[gl_DrawIDARB].<strokeWidth>);
+    gStrokeWidth = float(getstrokeWidth(lineData[gl_DrawIDARB].<strokeWidth>));
 #else
-    gStrokeWidth = getstrokeWidth(strokeWidth);
+    gStrokeWidth = float(getstrokeWidth(strokeWidth));
+#endif
+    
+#if useSSBO == 1 && usePerVertStrokeOpacity == 0 && useUstrokeOpacity == 0
+    gStrokeOpacity = float(getstrokeOpacity(lineData[gl_DrawIDARB].<strokeOpacity>));
+#else
+    gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));
 #endif
 
 #if useSSBO == 1 && useUlineJoin == 0
@@ -275,9 +342,9 @@ void main() {
 #endif
     if (gLineJoin == 2) {
 #if useSSBO == 1 && useUmiterLimit == 0
-    gMiterLimit = getmiterLimit(lineData[gl_DrawIDARB].<miterLimit>);
+    gMiterLimit = float(getmiterLimit(lineData[gl_DrawIDARB].<miterLimit>));
 #else
-    gMiterLimit = getmiterLimit(miterLimit);
+    gMiterLimit = float(getmiterLimit(miterLimit));
 #endif
     }
 }

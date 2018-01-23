@@ -54,7 +54,7 @@ void main() {
   idB = 0;
 #endif
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
-};
+}
 
 )glsl";
 }  // namespace QueryRenderer

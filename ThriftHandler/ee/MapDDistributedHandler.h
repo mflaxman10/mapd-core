@@ -26,6 +26,9 @@
 
 #include "../MapDHandler.h"
 
+#include "DataMgr/LockMgr.h"
+using namespace Lock_Namespace;
+
 class MapDAggHandler {
  public:
   ~MapDAggHandler() {}
@@ -68,6 +71,9 @@ class MapDLeafHandler {
                                  const TQueryId query_id);
 
   void flush_queue();
+
+  std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> executeReadLock;
+  std::unique_ptr<std::vector<std::shared_ptr<mapd_shared_lock<mapd_shared_mutex>>>> readUpdateDeleteLocks;
 
   MapDHandler* mapd_handler_;
   friend class MapDHandler;

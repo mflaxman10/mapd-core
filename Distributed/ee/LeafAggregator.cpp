@@ -932,7 +932,6 @@ void LeafAggregator::set_table_epochLeaf(const Catalog_Namespace::SessionInfo& p
 std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
                                                               const std::string& query_ra,
                                                               const bool just_explain) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());

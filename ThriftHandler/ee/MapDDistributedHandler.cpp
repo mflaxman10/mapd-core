@@ -106,6 +106,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;
     }
+
+    // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
+    mapd_shared_lock<mapd_shared_mutex> executeReadLock(
+        *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
+    std::vector<std::shared_ptr<mapd_shared_lock<mapd_shared_mutex>>> readUpdateDeleteLocks;
+    getTableReadLocks<mapd_shared_mutex>(
+        session_info.get_catalog(), query_ra, readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+
     ExecutionOptions eo = {false,
                            mapd_handler_->allow_multifrag_,
                            pw.is_select_explain,
@@ -183,6 +191,17 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 #ifdef MAPD_EDITION_EE
   const auto session_info = mapd_handler_->get_session(session);
   const auto& cat = session_info.get_catalog();
+
+  // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
+  //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
+  // multiple Thrift requests between aggregator and leaf, so we need these locks
+  // span over multi phases till query result is released in execute_first_step!
+  executeReadLock.reset(
+      new mapd_shared_lock<mapd_shared_mutex>(*LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
+  readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<mapd_shared_lock<mapd_shared_mutex>>>);
+  getTableReadLocks<mapd_shared_mutex>(
+      session_info.get_catalog(), query_ra, *readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+
   CompilationOptions co = {
       session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
   ExecutionOptions eo = {false,
@@ -214,6 +233,11 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 
 void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE
+  // move the semi-persistent locks to make them become auto scoped so that
+  // they will be released but won't be until first_step_result is destructed.
+  auto executeReadLock2 = std::move(executeReadLock);
+  auto readUpdateDeleteLocks2 = std::move(readUpdateDeleteLocks);
+
   const auto first_step_result = PendingExecutionClosure::executeNextStep(
       pending_query.id,
       column_ranges_from_thrift(pending_query.column_ranges),
@@ -221,6 +245,7 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQue
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
   _return.serialized_rows = result_set->serialize();
+
   if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
     throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) + " bytes");
   }

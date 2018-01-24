@@ -226,10 +226,6 @@ std::vector<TargetValue> ResultSet::getRowAtNoTranslations(const size_t logical_
   return getRowAt(entry_idx, false, false, false);
 }
 
-bool ResultSet::isRowAtTruncated(const size_t logical_index) const {
-  return logical_index < drop_first_ || (keep_first_ && logical_index >= drop_first_ + keep_first_);
-}
-
 bool ResultSet::isRowAtEmpty(const size_t logical_index) const {
   if (logical_index >= entryCount()) {
     return true;

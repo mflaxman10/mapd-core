@@ -783,16 +783,13 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                        lineVertexQueryTargets.secondary_vertex_query_indices.size());
     size_t row_idx = 0;
     size_t vertex_ctr = 0;
-    for (size_t i = 0; i < entry_count; ++i) {
-      if (rows->isRowAtTruncated(i)) {
-        continue;
-      }
-
-      const auto crt_row = rows->getRowAtNoTranslations(i);
+    rows->moveToBegin();
+    while (true) {
+      const auto crt_row = rows->getNextRow(false, false);
       if (crt_row.empty()) {
-        continue;
+        break;
       }
-      do_work(crt_row, row_idx, i, vertex_ctr, lineDrawBufferData);
+      do_work(crt_row, row_idx, rows->getCurrentRowBufferIndex(), vertex_ctr, lineDrawBufferData);
       indvboData[row_idx].firstIndex = vertex_ctr - indvboData[row_idx].count;
 
       row_idx++;
@@ -1051,16 +1048,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       }
     } else {
       size_t row_idx = 0;
-      for (size_t i = 0; i < entry_count; ++i) {
-        if (rows->isRowAtTruncated(i)) {
-          continue;
-        }
-
-        const auto crt_row = rows->getRowAtNoTranslations(i);
+      rows->moveToBegin();
+      while (true) {
+        const auto crt_row = rows->getNextRow(false, false);
         if (crt_row.empty()) {
-          continue;
+          break;
         }
-        do_work(crt_row, row_idx, i);
+        do_work(crt_row, row_idx, rows->getCurrentRowBufferIndex());
         row_idx++;
       }
     }
@@ -1283,16 +1277,13 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
     }
   } else {
     size_t row_idx = 0;
-    for (size_t i = 0; i < entry_count; ++i) {
-      if (rows->isRowAtTruncated(i)) {
-        continue;
-      }
-
-      const auto crt_row = rows->getRowAtNoTranslations(i);
+    rows->moveToBegin();
+    while (true) {
+      const auto crt_row = rows->getNextRow(false, false);
       if (crt_row.empty()) {
-        continue;
+        break;
       }
-      do_work(crt_row, row_idx, i);
+      do_work(crt_row, row_idx, rows->getCurrentRowBufferIndex());
       row_idx++;
     }
   }

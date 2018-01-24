@@ -50,7 +50,9 @@ void QueryAccumTxPool::_createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMg
                                  size_t idx,
                                  size_t numTextures) {
   RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures, "Max number of accumulation textures in pool reached!");
-  auto txPtr = rsrcMgr->createTexture2d(width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1);
+  auto samplingParams =
+      ::Rendering::GL::Resources::GLTexture2dSampleProps(GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+  auto txPtr = rsrcMgr->createTexture2d(width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
 
@@ -348,7 +350,9 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources
 
   if (_inactiveExtentTxQueue.size() == 0) {
     auto rsrcMgr = renderer->getResourceManager();
-    rtn = rsrcMgr->createTexture2d(5, 1, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1);
+    auto samplingParams =
+        ::Rendering::GL::Resources::GLTexture2dSampleProps(GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+    rtn = rsrcMgr->createTexture2d(5, 1, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
     _extentTxMap.emplace(new TxContainer(rtn));
   } else {
     rtn = _inactiveExtentTxQueue.front();

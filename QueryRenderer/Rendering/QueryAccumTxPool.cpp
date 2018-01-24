@@ -242,11 +242,9 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
   if (tx) {
     extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
     extentsShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
-    extentsShaderPtr->setSubroutine("getAccumulatedCnt", "getTxAccumulatedCnt");
   } else if (txArray) {
     extentsShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
     extentsShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
-    extentsShaderPtr->setSubroutine("getAccumulatedCnt", "getTxArrayAccumulatedCnt");
   }
 
   // TODO(croot): binding the vao here should still work as it has the
@@ -270,11 +268,9 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
     if (tx) {
       stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
       stdDevShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
-      stdDevShaderPtr->setSubroutine("getAccumulatedCnt", "getTxAccumulatedCnt");
     } else if (txArray) {
       stdDevShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
       stdDevShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
-      stdDevShaderPtr->setSubroutine("getAccumulatedCnt", "getTxArrayAccumulatedCnt");
     }
 
     // TODO(croot): binding the vao here should still work as it has the
@@ -317,12 +313,24 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources
         {std::numeric_limits<uint32_t>::max(), std::numeric_limits<uint32_t>::min(), 0, 0, 0, 0});
 
     clearExtentsPboPtr = rsrcMgr->createPixelBuffer2d(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &initExtents[0]);
-    extentsShaderPtr = rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::source);
+    if (tx) {
+      extentsShaderPtr =
+          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(false));
+    } else if (txArray) {
+      extentsShaderPtr =
+          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(true));
+    }
   }
 
   if (calcStdDev && !stdDevShaderPtr) {
     auto rsrcMgr = renderer->getResourceManager();
-    stdDevShaderPtr = rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::source);
+    if (tx) {
+      stdDevShaderPtr =
+          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(false));
+    } else if (txArray) {
+      stdDevShaderPtr =
+          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(true));
+    }
   }
 
   if (!rectvbo) {

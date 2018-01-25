@@ -687,9 +687,6 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     }
     renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     STOP_RENDERER_TIMER(lines_timer, renderer, INFO, "draw(lines)");
-
-    // reset state
-    renderer->setLineWidth(1.0);
   }
 
   STOP_RENDERER_TIMER(draw_timer, renderer, INFO, "draw");

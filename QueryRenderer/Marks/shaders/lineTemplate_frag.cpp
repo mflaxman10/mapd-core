@@ -56,7 +56,6 @@ void main() {
 
   // make sure the output color is premultiplied
   finalColor.rgb *= finalColor.a;
-  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 5) | (uDataId + 1));
   finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }
 )glsl";

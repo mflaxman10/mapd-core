@@ -614,9 +614,6 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
         itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
       renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
-
-    // reset state
-    renderer->setLineWidth(1.0);
   }
 
   return true;

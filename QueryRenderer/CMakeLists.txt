@@ -1,9 +1,16 @@
 find_package(Boost COMPONENTS filesystem system regex REQUIRED QUIET)
 find_package(OpenGL REQUIRED)
+find_package(OpenGL_GLVND)
 find_package(PNG REQUIRED)
 find_package(Glog REQUIRED)
 
-set(QUERY_RENDERER_LIBS ${Boost_LIBRARIES} ${OPENGL_gl_LIBRARY} ${PNG_LIBRARIES} ${CUDA_LIBRARIES} ${Glog_LIBRARIES} CudaMgr poly2tri muparserx)
+if(ENABLE_CUDA AND OpenGL_GLVND_FOUND)
+  set(MAPD_OPENGL_LIBRARY ${OpenGL_GLVND_LIBRARY})
+else()
+  set(MAPD_OPENGL_LIBRARY ${OpenGL_GL_LIBRARY})
+endif()
+
+set(QUERY_RENDERER_LIBS ${Boost_LIBRARIES} ${MAPD_OPENGL_LIBRARY} ${PNG_LIBRARIES} ${CUDA_LIBRARIES} ${Glog_LIBRARIES} CudaMgr poly2tri muparserx)
 
 set(QUERY_RENDERER_INCLUDE_DIRS ${Boost_INCLUDE_DIR} ${GL_INCLUDE_DIR} ${PNG_INCLUDE_DIR} ${CUDA_INCLUDE_DIR} ${Glog_INCLUDE_DIR} ThirdParty/rapidjson)
 

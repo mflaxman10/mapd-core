@@ -526,8 +526,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                  const Catalog_Namespace::SessionInfo& session,
                                                  const int render_widget_id,
                                                  const rapidjson::Value& data_desc,
-                                                 RenderInfo* render_query_data,
-                                                 const bool is_projection_query) {
+                                                 RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
 #ifdef HAVE_CUDA
   CHECK(render_query_data);
@@ -600,6 +599,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       vertexDataTemplate{{lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType},
                          {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType}};
 
+  const bool is_projection_query = render_query_data->hasInSituData();
   auto data_query_result = getRenderDataTemplate(catalog_,
                                                  render_manager_,
                                                  resultTargets,
@@ -885,7 +885,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                                     const rapidjson::Value& data_desc,
                                                     RenderInfo* render_query_data,
                                                     const std::string* render_config_json,
-                                                    const bool is_projection_query,
                                                     const std::string& poly_table_name) {
 #ifdef HAVE_RENDERING
 #ifdef HAVE_CUDA
@@ -957,6 +956,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
+    const bool is_projection_query = render_query_data->hasInSituData();
     auto data_query_result = getRenderDataTemplate(catalog_,
                                                    render_manager_,
                                                    resultTargets,

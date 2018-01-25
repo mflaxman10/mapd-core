@@ -62,6 +62,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
+    const bool force_non_in_situ,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type = QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
@@ -96,7 +97,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
-  if (!render_info->hasInSituData()) {
+  if (force_non_in_situ || !render_info->hasInSituData()) {
     if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
       int polyTableIdx = -1;
       for (size_t i = 0; i < referenced_tables.size(); ++i) {
@@ -127,20 +128,12 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
         referenced_tables[polyTableIdx] = swapitem;
       }
 
-      auto rendered_results = executor->renderPolygons(query_str,
-                                                       exe_result,
-                                                       session_info,
-                                                       1,
-                                                       *data_desc,
-                                                       render_info,
-                                                       nullptr,
-                                                       render_info->table_names.size() == 1,
-                                                       referenced_tables[0].second);
+      auto rendered_results = executor->renderPolygons(
+          query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr, referenced_tables[0].second);
       render_timer.render_time_ms += rendered_results->getRenderTime();
       render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-      auto rendered_results = executor->renderLines(
-          query_str, exe_result, session_info, 1, *data_desc, render_info, render_info->table_names.size() == 1);
+      auto rendered_results = executor->renderLines(query_str, exe_result, session_info, 1, *data_desc, render_info);
       render_timer.render_time_ms += rendered_results->getRenderTime();
       render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else {
@@ -262,11 +255,11 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
-  CHECK(!render_info->hasInSituData());
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
     throw std::runtime_error("Distributed rendering on line queries or poly queries is not yet supported.");
   } else {
+    CHECK(!render_info->hasInSituData());
     auto rendered_results =
         executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
     render_timer.render_time_ms += rendered_results->getRenderTime();
@@ -341,18 +334,27 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                                  render_info->row_set_mem_owner);
   }
 
+  bool force_non_insitu = false;
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-    render_info->setInSituDataIfUnset(false);  // do not perform the render post query
-                                               // so force the data to be non-insitu
-                                               // For polys, we call an explicit executor->renderPolygons()
-                                               // For lines, we call an explicit executor->renderLines()
+    force_non_insitu = true;  // do not perform the render post query
+                              // so force the data to be non-insitu
+                              // For polys, we call an explicit executor->renderPolygons()
+                              // For lines, we call an explicit executor->renderLines()
   } else {
     init_render_allocator(*render_info, render_manager, session_info, mapd_handler->mapd_parameters_);
   }
 
-  auto rtnData = execute_render_query(
-      mapd_handler, render_timer, query_ra, query_str, session_info, executor, dataObj, render_info, render_query_type);
+  auto rtnData = execute_render_query(mapd_handler,
+                                      render_timer,
+                                      query_ra,
+                                      query_str,
+                                      session_info,
+                                      executor,
+                                      dataObj,
+                                      render_info,
+                                      force_non_insitu,
+                                      render_query_type);
 
   CHECK(rtnData.referenced_tables.size() > 0);
 
@@ -516,9 +518,6 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                                          render_info->row_set_mem_owner);
           }
 
-          // all distributed renders are non in-situ renders when rendered on the aggregator
-          render_info->setInSituDataIfUnset(false);
-
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
             init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_handler_->mapd_parameters_);
           }
@@ -567,12 +566,13 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // reset any layouts from prior executions
           render_info->reset();
 
+          bool force_non_in_situ = false;
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            render_info->setInSituDataIfUnset(false);  // do not perform the render post query
-                                                       // so force the data to be non-insitu
-                                                       // For polys, we call an explicit executor->renderPolygons()
-                                                       // For lines, we call an explicit executor->renderLines()
+            force_non_in_situ = true;  // do not perform the render post query
+                                       // so force the data to be non-insitu
+                                       // For polys, we call an explicit executor->renderPolygons()
+                                       // For lines, we call an explicit executor->renderLines()
           } else {
             init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_handler_->mapd_parameters_);
           }
@@ -585,6 +585,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                               executor,
                                               dataObj,
                                               render_info.get(),
+                                              force_non_in_situ,
                                               render_query_type);
 
           CHECK(rtnData.referenced_tables.size() > 0);
@@ -857,6 +858,12 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
                 ret.row_set.columns.resize(itr->second.size());
               }
               const auto crt_row = resultRowPtr->getRowAt(row_id);
+              if (crt_row.empty()) {
+                throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
+                                         std::to_string(row_id) + " for query \"" +
+                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
+              }
               TColumn tcol;
               mapd_handler_->value_to_thrift_column(crt_row[i], (*resultRowShapePtr)[i].get_type_info(), tcol);
               ret.row_set.columns[idx] = tcol;
@@ -865,6 +872,12 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
                 trow.cols.resize(itr->second.size());
               }
               const auto crt_row = resultRowPtr->getRowAt(row_id);
+              if (crt_row.empty()) {
+                throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
+                                         std::to_string(row_id) + " for query \"" +
+                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
+              }
               trow.cols[idx] = mapd_handler_->value_to_thrift(crt_row[i], (*resultRowShapePtr)[i].get_type_info());
             }
           } else if (isPolyCache) {
@@ -902,6 +915,13 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
               // get the true row id of the primary table
               const auto crt_row = resultRowPtr->getRowAt(row_id);
+              if (crt_row.empty()) {
+                throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
+                                         std::to_string(row_id) + " for poly render query \"" +
+                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
+              }
+
               const auto scalar_val = boost::get<ScalarTargetValue>(&crt_row[backref_rowid_idx]);
               CHECK(scalar_val) << "\"rowid\" is not a scalar column";
               const auto int_val = boost::get<int64_t>(scalar_val);

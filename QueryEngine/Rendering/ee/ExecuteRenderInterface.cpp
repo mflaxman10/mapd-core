@@ -58,27 +58,6 @@ struct ChunkWithMetaInfo {
   const ChunkMetadata meta;
 };
 
-ChunkWithMetaInfo get_poly_shapes_chunk(const Catalog_Namespace::Catalog& cat,
-                                        const TableDescriptor* td,
-                                        const std::string& col_name) {
-  const auto cd = cat.getMetadataForColumn(td->tableId, col_name);
-  CHECK(cd);  // TODO(alex): throw exception instead
-  const auto table_info = td->fragmenter->getFragmentsForQuery();
-  CHECK_EQ(size_t(1), table_info.fragments.size());  // TODO(alex): throw exception instead
-  const auto& fragment = table_info.fragments.front();
-  ChunkKey chunk_key{cat.get_currentDB().dbId, td->tableId, cd->columnId, fragment.fragmentId};
-  auto chunk_meta_it = fragment.getChunkMetadataMap().find(cd->columnId);
-  CHECK(chunk_meta_it != fragment.getChunkMetadataMap().end());
-  return {Chunk_NS::Chunk::getChunk(cd,
-                                    &cat.get_dataMgr(),
-                                    chunk_key,
-                                    Data_Namespace::CPU_LEVEL,
-                                    0,
-                                    chunk_meta_it->second.numBytes,
-                                    chunk_meta_it->second.numElements),
-          chunk_meta_it->second};
-}
-
 size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets,
                          const std::vector<unsigned int>& target_column_indices) {
   size_t sz = 0;
@@ -108,89 +87,104 @@ std::vector<T> getPolyArrayData(const Catalog_Namespace::SessionInfo& session,
                                 const TableDescriptor* td,
                                 const std::string& col_name) {
   const auto& cat = session.get_catalog();
-  const auto chunk_with_meta = get_poly_shapes_chunk(cat, td, col_name);
-  CHECK(chunk_with_meta.chunk);
-  auto chunk_iter = chunk_with_meta.chunk->begin_iterator(chunk_with_meta.meta);
-  const auto row_count = chunk_with_meta.meta.numElements;
-  const auto num_threads = std::min(static_cast<uint64_t>(cpu_threads()), row_count);
+  const auto cd = cat.getMetadataForColumn(td->tableId, col_name);
+  CHECK(cd);  // TODO(alex): throw exception instead
+  const auto table_info = td->fragmenter->getFragmentsForQuery();
 
   std::vector<T> geo_data;
-  if (num_threads == 1 || row_count < parallel_rowcnt_cutoff) {
-    for (size_t row_pos = 0; row_pos < row_count; ++row_pos) {
-      ArrayDatum ad;
-      bool is_end;
-      ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
-      CHECK(!is_end);
-      CHECK(ad.pointer);
-      const auto num_elems = ad.length / sizeof(T);
-      const auto data_buf = reinterpret_cast<const T*>(ad.pointer);
-      for (size_t i = 0; i < num_elems; ++i) {
-        geo_data.push_back(data_buf[i]);
-      }
-    }
-  } else {
-    const auto rows_thread = row_count / num_threads;
-    const auto remainder_rows = row_count % num_threads;
-    std::vector<std::future<size_t>> prefix_sum_threads;
-    for (size_t i = 0; i < num_threads; ++i) {
-      const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
-      const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
-      prefix_sum_threads.emplace_back(std::async(std::launch::async,
-                                                 [&chunk_iter](const size_t start_row, const size_t end_row) {
-                                                   size_t total_num_elems(0);
-                                                   for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
-                                                     ArrayDatum ad;
-                                                     bool is_end;
-                                                     ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
-                                                     CHECK(!is_end);
-                                                     CHECK(ad.pointer);
-                                                     total_num_elems += ad.length / sizeof(T);
-                                                   }
-                                                   return total_num_elems;
-                                                 },
-                                                 start_row,
-                                                 end_row));
-    }
-    std::vector<size_t> start_indices;
-    for (auto& prefix_sum_thread : prefix_sum_threads) {
-      prefix_sum_thread.wait();
-    }
-    for (auto& prefix_sum_thread : prefix_sum_threads) {
-      start_indices.push_back(prefix_sum_thread.get());
-    }
-    size_t sum(0);
-    for (size_t i = 0; i < start_indices.size(); ++i) {
-      const auto tmp = start_indices[i];
-      start_indices[i] = sum;
-      sum += tmp;
-    }
+  for (const auto& fragment : table_info.fragments) {
+    ChunkKey chunk_key{cat.get_currentDB().dbId, td->tableId, cd->columnId, fragment.fragmentId};
+    auto chunk_meta_it = fragment.getChunkMetadataMap().find(cd->columnId);
+    CHECK(chunk_meta_it != fragment.getChunkMetadataMap().end());
+    ChunkWithMetaInfo chunk_with_meta{Chunk_NS::Chunk::getChunk(cd,
+                                                                &cat.get_dataMgr(),
+                                                                chunk_key,
+                                                                Data_Namespace::CPU_LEVEL,
+                                                                0,
+                                                                chunk_meta_it->second.numBytes,
+                                                                chunk_meta_it->second.numElements),
+                                      chunk_meta_it->second};
 
-    geo_data.resize(sum);
-    auto geo_data_ptr = &geo_data[0];
-    std::vector<std::thread> buffer_fill_threads;
-    for (size_t i = 0; i < num_threads; ++i) {
-      const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
-      const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
-      const auto start_idx = start_indices[i];
-      buffer_fill_threads.emplace_back(
-          [&chunk_iter, &geo_data_ptr](const size_t start_row, const size_t end_row, const size_t start_idx) {
-            auto curr_idx = start_idx;
-            for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
-              ArrayDatum ad;
-              bool is_end;
-              ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
-              CHECK(!is_end);
-              CHECK(ad.pointer);
-              std::memcpy(&(geo_data_ptr[curr_idx]), ad.pointer, ad.length);
-              curr_idx += ad.length / sizeof(T);  // TODO(alex): support float as well
-            }
-          },
-          start_row,
-          end_row,
-          start_idx);
-    }
-    for (auto& buffer_fill_thread : buffer_fill_threads) {
-      buffer_fill_thread.join();
+    CHECK(chunk_with_meta.chunk);
+    auto chunk_iter = chunk_with_meta.chunk->begin_iterator(chunk_with_meta.meta);
+    const auto row_count = chunk_with_meta.meta.numElements;
+    const auto num_threads = std::min(static_cast<uint64_t>(cpu_threads()), row_count);
+
+    if (num_threads == 1 || row_count < parallel_rowcnt_cutoff) {
+      for (size_t row_pos = 0; row_pos < row_count; ++row_pos) {
+        ArrayDatum ad;
+        bool is_end;
+        ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+        CHECK(!is_end);
+        CHECK(ad.pointer);
+        const auto num_elems = ad.length / sizeof(T);
+        const auto data_buf = reinterpret_cast<const T*>(ad.pointer);
+        for (size_t i = 0; i < num_elems; ++i) {
+          geo_data.push_back(data_buf[i]);
+        }
+      }
+    } else {
+      const auto rows_thread = row_count / num_threads;
+      const auto remainder_rows = row_count % num_threads;
+      std::vector<std::future<size_t>> prefix_sum_threads;
+      for (size_t i = 0; i < num_threads; ++i) {
+        const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
+        const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
+        prefix_sum_threads.emplace_back(std::async(std::launch::async,
+                                                   [&chunk_iter](const size_t start_row, const size_t end_row) {
+                                                     size_t total_num_elems(0);
+                                                     for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
+                                                       ArrayDatum ad;
+                                                       bool is_end;
+                                                       ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+                                                       CHECK(!is_end);
+                                                       CHECK(ad.pointer);
+                                                       total_num_elems += ad.length / sizeof(T);
+                                                     }
+                                                     return total_num_elems;
+                                                   },
+                                                   start_row,
+                                                   end_row));
+      }
+      std::vector<size_t> start_indices;
+      for (auto& prefix_sum_thread : prefix_sum_threads) {
+        prefix_sum_thread.wait();
+      }
+      size_t sum(0);
+      for (auto& prefix_sum_thread : prefix_sum_threads) {
+        start_indices.push_back(sum);
+        sum += prefix_sum_thread.get();
+      }
+
+      const auto geo_start_idx = geo_data.size();
+      geo_data.resize(geo_data.size() + sum);
+      auto geo_data_ptr = &geo_data[0];
+      std::vector<std::thread> buffer_fill_threads;
+      for (size_t i = 0; i < num_threads; ++i) {
+        const auto start_row = i * rows_thread + (i < remainder_rows ? i : remainder_rows);
+        const auto end_row = start_row + rows_thread + (i < remainder_rows ? 1 : 0);
+        const auto start_idx = start_indices[i];
+        buffer_fill_threads.emplace_back(
+            [&chunk_iter, &geo_data_ptr, geo_start_idx](
+                const size_t start_row, const size_t end_row, const size_t start_idx) {
+              auto curr_idx = start_idx;
+              for (size_t row_pos = start_row; row_pos < end_row; ++row_pos) {
+                ArrayDatum ad;
+                bool is_end;
+                ChunkIter_get_nth(&chunk_iter, row_pos, &ad, &is_end);
+                CHECK(!is_end);
+                CHECK(ad.pointer);
+                std::memcpy(&(geo_data_ptr[geo_start_idx + curr_idx]), ad.pointer, ad.length);
+                curr_idx += ad.length / sizeof(T);  // TODO(alex): support float as well
+              }
+            },
+            start_row,
+            end_row,
+            start_idx);
+      }
+      for (auto& buffer_fill_thread : buffer_fill_threads) {
+        buffer_fill_thread.join();
+      }
     }
   }
 
@@ -882,22 +876,49 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto entry_count = rows->entryCount();
     const auto row_count = rows->rowCount(entry_count > parallel_rowcnt_cutoff);
 
-    const auto lineloop_chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_linedrawinfo");
-    CHECK(lineloop_chunk_with_meta.chunk);
-    auto lineloop_chunk_iter = lineloop_chunk_with_meta.chunk->begin_iterator(lineloop_chunk_with_meta.meta);
-    const auto lineloop_count = lineloop_chunk_with_meta.meta.numElements;
+    std::vector<std::tuple<size_t, ChunkWithMetaInfo, ChunkWithMetaInfo>> poly_frag_chunks;
 
-    CHECK(row_count <= lineloop_count);
+    // build up the poly fragment chunks
+    const std::string lineloop_col_name = shape_col_group + "_geo_linedrawinfo";
+    const std::string polydraw_col_name = shape_col_group + "_geo_polydrawinfo";
+    const auto lineloop_cd = cat.getMetadataForColumn(td->tableId, lineloop_col_name);
+    CHECK(lineloop_cd);  // TODO(alex): throw exception instead
+    const auto polydraw_cd = cat.getMetadataForColumn(td->tableId, polydraw_col_name);
+    const auto table_info = td->fragmenter->getFragmentsForQuery();
+    size_t start_idx = 0;
+    for (const auto& fragment : table_info.fragments) {
+      ChunkKey lineloop_chunk_key{cat.get_currentDB().dbId, td->tableId, lineloop_cd->columnId, fragment.fragmentId};
+      ChunkKey polydraw_chunk_key{cat.get_currentDB().dbId, td->tableId, polydraw_cd->columnId, fragment.fragmentId};
+      auto lineloop_chunk_meta_it = fragment.getChunkMetadataMap().find(lineloop_cd->columnId);
+      CHECK(lineloop_chunk_meta_it != fragment.getChunkMetadataMap().end());
+      auto polydraw_chunk_meta_it = fragment.getChunkMetadataMap().find(polydraw_cd->columnId);
+      CHECK(polydraw_chunk_meta_it != fragment.getChunkMetadataMap().end());
+      ChunkWithMetaInfo lineloop_chunkwithmeta = {Chunk_NS::Chunk::getChunk(lineloop_cd,
+                                                                            &cat.get_dataMgr(),
+                                                                            lineloop_chunk_key,
+                                                                            Data_Namespace::CPU_LEVEL,
+                                                                            0,
+                                                                            lineloop_chunk_meta_it->second.numBytes,
+                                                                            lineloop_chunk_meta_it->second.numElements),
+                                                  lineloop_chunk_meta_it->second};
+      ChunkWithMetaInfo polydraw_chunkwithmeta = {Chunk_NS::Chunk::getChunk(polydraw_cd,
+                                                                            &cat.get_dataMgr(),
+                                                                            polydraw_chunk_key,
+                                                                            Data_Namespace::CPU_LEVEL,
+                                                                            0,
+                                                                            polydraw_chunk_meta_it->second.numBytes,
+                                                                            polydraw_chunk_meta_it->second.numElements),
+                                                  polydraw_chunk_meta_it->second};
+      CHECK_EQ(lineloop_chunkwithmeta.meta.numElements, polydraw_chunkwithmeta.meta.numElements);
+      start_idx += lineloop_chunkwithmeta.meta.numElements;
+      poly_frag_chunks.push_back(std::make_tuple(start_idx, lineloop_chunkwithmeta, polydraw_chunkwithmeta));
+    }
+
+    CHECK(poly_frag_chunks.size());
+    CHECK_LE(row_count, std::get<0>(poly_frag_chunks.back()));
 
     std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData(row_count);
     std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> polyDrawData(row_count);
-
-    const auto polydraw_chunk_with_meta = get_poly_shapes_chunk(cat, td, shape_col_group + "_geo_polydrawinfo");
-    CHECK(polydraw_chunk_with_meta.chunk);
-    auto polydata_chunk_iter = polydraw_chunk_with_meta.chunk->begin_iterator(polydraw_chunk_with_meta.meta);
-    const auto polydata_count = polydraw_chunk_with_meta.meta.numElements;
-
-    CHECK(polydata_count == lineloop_count);
 
     const auto& resultTargets = results.getTargetsMeta();
     const auto rowid_idx = get_rowid_idx(resultTargets);
@@ -920,9 +941,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     const auto do_work = [&poly_table_name,
                           rowid_idx,
-                          &lineloop_chunk_iter,
+                          &poly_frag_chunks,
                           &lineDrawData,
-                          &polydata_chunk_iter,
                           &polyDrawData,
                           &data_query_result,
                           &resultTargets,
@@ -933,9 +953,29 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
       CHECK(rowid_ptr);
 
+      ChunkIter lineloop_chunk_iter, polydata_chunk_iter;
+      size_t start_row = 0;
+
+      // TODO(croot): find a better way to find the fragment the data is in here
+      // (try to find an O(nlogn) or O(1) algorithm/datastructure)?
+      // We're assuming very few fragments here, just a handful tops, so iterating
+      // over the fragments here should be sufficient.
+      for (auto& item : poly_frag_chunks) {
+        const auto numrows = std::get<0>(item);
+        if (static_cast<size_t>(*rowid_ptr) < numrows) {
+          const auto& lineloop_chunk_with_meta = std::get<1>(item);
+          const auto& polydraw_chunk_with_meta = std::get<2>(item);
+          lineloop_chunk_iter = lineloop_chunk_with_meta.chunk->begin_iterator(lineloop_chunk_with_meta.meta);
+          polydata_chunk_iter = polydraw_chunk_with_meta.chunk->begin_iterator(polydraw_chunk_with_meta.meta);
+          break;
+        }
+        start_row = numrows;
+      }
+      CHECK_NE(start_row, std::get<0>(poly_frag_chunks.back()));
+
       ArrayDatum ad;
       bool is_end;
-      ChunkIter_get_nth(&lineloop_chunk_iter, *rowid_ptr, &ad, &is_end);
+      ChunkIter_get_nth(&lineloop_chunk_iter, *rowid_ptr - start_row, &ad, &is_end);
       CHECK(!is_end);
       CHECK(ad.pointer);
       auto num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well
@@ -951,7 +991,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
         lineDrawData[row_idx].set(ui32_buff[0], ui32_buff[2], 1);
       }
 
-      ChunkIter_get_nth(&polydata_chunk_iter, *rowid_ptr, &ad, &is_end);
+      ChunkIter_get_nth(&polydata_chunk_iter, *rowid_ptr - start_row, &ad, &is_end);
       CHECK(!is_end);
       CHECK(ad.pointer);
       num_elems = ad.length / sizeof(uint32_t);  // TODO(alex): support other integer sizes as well

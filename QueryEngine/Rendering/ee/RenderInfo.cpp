@@ -23,10 +23,19 @@ RenderInfo::RenderInfo(const std::string& session_id,
     : session_id(session_id),
       render_widget_id(render_widget_id),
       render_vega(render_vega),
-      in_situ_data(force_non_in_situ_data ? InSituState::IS_NOT_IN_SITU : InSituState::UNSET) {}
+      in_situ_data(InSituState::UNSET),
+      force_non_in_situ_data(force_non_in_situ_data) {}
+
+void RenderInfo::setForceNonInSituData() {
+  force_non_in_situ_data = true;
+}
+
+bool RenderInfo::queryRanWithInSituData() const {
+  return in_situ_data == InSituState::IS_IN_SITU;
+}
 
 bool RenderInfo::hasInSituData() const {
-  return in_situ_data == InSituState::IS_IN_SITU;
+  return in_situ_data == InSituState::IS_IN_SITU && !force_non_in_situ_data;
 }
 
 bool RenderInfo::isInSituDataFlagUnset() const {
@@ -34,7 +43,7 @@ bool RenderInfo::isInSituDataFlagUnset() const {
 }
 
 bool RenderInfo::isPotentialInSituRender() const {
-  return in_situ_data != InSituState::IS_NOT_IN_SITU;
+  return in_situ_data != InSituState::IS_NOT_IN_SITU && !force_non_in_situ_data;
 }
 
 bool RenderInfo::hasVega() const {
@@ -68,6 +77,7 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
 }
 
 void RenderInfo::reset() {
+  force_non_in_situ_data = false;
   in_situ_data = InSituState::UNSET;
   query_vbo_layout = nullptr;
   query_ssbo_layout = nullptr;

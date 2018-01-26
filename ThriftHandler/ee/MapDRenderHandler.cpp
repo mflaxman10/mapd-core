@@ -62,7 +62,6 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
-    const bool force_non_in_situ,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type = QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
@@ -97,7 +96,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
-  if (force_non_in_situ || !render_info->hasInSituData()) {
+  if (!render_info->hasInSituData()) {
     if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
       int polyTableIdx = -1;
       for (size_t i = 0; i < referenced_tables.size(); ++i) {
@@ -255,11 +254,11 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
     referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
   }
 
+  CHECK(!render_info->hasInSituData());
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
     throw std::runtime_error("Distributed rendering on line queries or poly queries is not yet supported.");
   } else {
-    CHECK(!render_info->hasInSituData());
     auto rendered_results =
         executor->renderNonInSituData(query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr);
     render_timer.render_time_ms += rendered_results->getRenderTime();
@@ -334,27 +333,18 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                                  render_info->row_set_mem_owner);
   }
 
-  bool force_non_insitu = false;
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-    force_non_insitu = true;  // do not perform the render post query
-                              // so force the data to be non-insitu
-                              // For polys, we call an explicit executor->renderPolygons()
-                              // For lines, we call an explicit executor->renderLines()
+    render_info->setForceNonInSituData();  // do not perform the render post query
+                                           // so force the data to be non-insitu
+                                           // For polys, we call an explicit executor->renderPolygons()
+                                           // For lines, we call an explicit executor->renderLines()
   } else {
     init_render_allocator(*render_info, render_manager, session_info, mapd_handler->mapd_parameters_);
   }
 
-  auto rtnData = execute_render_query(mapd_handler,
-                                      render_timer,
-                                      query_ra,
-                                      query_str,
-                                      session_info,
-                                      executor,
-                                      dataObj,
-                                      render_info,
-                                      force_non_insitu,
-                                      render_query_type);
+  auto rtnData = execute_render_query(
+      mapd_handler, render_timer, query_ra, query_str, session_info, executor, dataObj, render_info, render_query_type);
 
   CHECK(rtnData.referenced_tables.size() > 0);
 
@@ -518,6 +508,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                                          render_info->row_set_mem_owner);
           }
 
+          render_info->setForceNonInSituData();
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
             init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_handler_->mapd_parameters_);
           }
@@ -566,13 +557,12 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // reset any layouts from prior executions
           render_info->reset();
 
-          bool force_non_in_situ = false;
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            force_non_in_situ = true;  // do not perform the render post query
-                                       // so force the data to be non-insitu
-                                       // For polys, we call an explicit executor->renderPolygons()
-                                       // For lines, we call an explicit executor->renderLines()
+            render_info->setForceNonInSituData();  // do not perform the render post query
+                                                   // so force the data to be non-insitu
+                                                   // For polys, we call an explicit executor->renderPolygons()
+                                                   // For lines, we call an explicit executor->renderLines()
           } else {
             init_render_allocator(*render_info, render_manager_.get(), session_info, mapd_handler_->mapd_parameters_);
           }
@@ -585,7 +575,6 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                               executor,
                                               dataObj,
                                               render_info.get(),
-                                              force_non_in_situ,
                                               render_query_type);
 
           CHECK(rtnData.referenced_tables.size() > 0);

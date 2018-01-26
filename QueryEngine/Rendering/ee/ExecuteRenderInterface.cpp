@@ -599,7 +599,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       vertexDataTemplate{{lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType},
                          {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType}};
 
-  const bool is_projection_query = render_query_data->hasInSituData();
+  const bool is_projection_query = render_query_data->queryRanWithInSituData();
   auto data_query_result = getRenderDataTemplate(catalog_,
                                                  render_manager_,
                                                  resultTargets,
@@ -956,7 +956,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
-    const bool is_projection_query = render_query_data->hasInSituData();
+    const bool is_projection_query = render_query_data->queryRanWithInSituData();
     auto data_query_result = getRenderDataTemplate(catalog_,
                                                    render_manager_,
                                                    resultTargets,

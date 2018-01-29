@@ -155,7 +155,7 @@ BaseMark::BaseMark(GeomType geomType,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
     : _type(geomType),
-      key(this, "key", ctx, false, false, false, false, true),
+      key(this, "key", ctx, true),
       _invalidKey(std::numeric_limits<int64_t>::max()),
       _dataPtr(nullptr),
       _perGpuData(),

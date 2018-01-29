@@ -86,7 +86,7 @@ class BaseMark {
 
   // all query-based shaders should have a "key"
 
-  RenderProperty<int64_t> key;
+  KeyRenderProperty key;
   int64_t _invalidKey;
 
   QueryDataTableShPtr _dataPtr;

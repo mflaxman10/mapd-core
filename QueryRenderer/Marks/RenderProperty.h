@@ -310,6 +310,11 @@ class RenderProperty : public BaseRenderProperty {
  protected:
   AnyDataType _uniformVal;
 
+  ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const final {
+    return ::Rendering::GL::TypeGLShPtr(
+        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+  }
+
  private:
   T _mult;
   T _offset;
@@ -442,11 +447,6 @@ class RenderProperty : public BaseRenderProperty {
     // if ((mitr = obj.FindMember("offset")) != obj.MemberEnd()) {
     //   _offset = RapidJSONUtils::getNumValFromJSONObj<T>(mitr->value);
     // }
-  }
-
-  ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const final {
-    return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
   }
 
   bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) {
@@ -691,6 +691,26 @@ class ColorRenderProperty : public RenderProperty<::Rendering::Colors::ColorUnio
 
   void _initFromJSONObj(const rapidjson::Value& obj) final;
   void _validateValue(const bool hasScale) final;
+};
+
+class KeyRenderProperty : public RenderProperty<int64_t> {
+ public:
+  KeyRenderProperty(BaseMark* prntMark,
+                    const std::string& name,
+                    const QueryRendererContextShPtr& ctx,
+                    const bool resetOnEmptyDataUpdate = true)
+      : RenderProperty<int64_t>(prntMark, name, ctx, false, false, false, false, resetOnEmptyDataUpdate) {}
+
+ private:
+  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) final {
+    // NOTE(adb): The key property can be either int64_t or int32_t depending on whether the underlying graphics
+    // hardware supports 64-bit integers as vertex buffer attributes. Here, we simply ensure that the glsl types match,
+    // as an int64_t key will automatically be converted to int32_t when the vertex buffer layout is converted (if the
+    // underlying hardware does not support int64_t vertex attributes).
+    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
+
+    return (type->glslGLType() == typeToUse->glslGLType());
+  }
 };
 
 class EnumRenderProperty : public RenderProperty<int> {

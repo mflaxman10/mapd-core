@@ -4,6 +4,7 @@
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Shared/scope.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <boost/algorithm/string/find.hpp>
@@ -521,8 +522,9 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 
       for (auto& shaderSrc : shaderSrcs) {
         boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
-        boost::replace_all(
-            shaderSrc, ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">", ssboInstanceName + "[gl_DrawIDARB]." + colName);
+        boost::replace_all(shaderSrc,
+                           ssboInstanceName + "[gl_DrawIDARB].<" + propName + ">",
+                           ssboInstanceName + "[gl_DrawIDARB]." + colName);
       }
     }
   }
@@ -1049,23 +1051,29 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
   CHECK(rndr == renderer);
 
-  // TODO(croot): if the stroke/fill color has transparency in it,
-  // we should probably reverse the order of rendering so transparency
-  // is propely built up (to a degree). That or have proper depth
-  // sorting (at a pixel level?). If we reverse the order, be sure
-  // to set the depth clear value to 0.0 as it's 1.0 by default:
-  // renderer->setClearDepth(0.0f);
+  // TODO(scb): when rendering with transparency combining strokes
+  // and fill, we need to properly depth sort in order to correctly composite
+  // the strokes with the fill
 
   const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
   const auto currDepthFunc = renderer->getAttr<GLenum>(GL_DEPTH_FUNC);
+
+  ScopeGuard const depthtestScopeGuard = [=] {
+    renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
+    renderer->setDepthFunc(currDepthFunc);
+    renderer->setClearDepth(currClearDepth);
+  };
+
   renderer->enable(GL_DEPTH_TEST);
-  renderer->setDepthFunc(GL_LEQUAL);
+  renderer->setClearDepth(0.0f);
+  renderer->setDepthFunc(GL_GEQUAL);
   renderer->clearDepth();
 
-  // now draw symbols
+  // now draw symbols, starting with fill
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
+
     if (isEnumExplicitlyDefined(shape, gpuId)) {
       renderer->bindShader(itr->second.shaderPtr);
       renderer->bindVertexArray(itr->second.vaoPtr);
@@ -1197,12 +1205,6 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       }
     }
   }
-
-  // restore state
-  // TODO(croot): have a push/pop state
-  renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
-  renderer->setDepthFunc(currDepthFunc);
-  renderer->setClearDepth(currClearDepth);
 
   return true;
 }

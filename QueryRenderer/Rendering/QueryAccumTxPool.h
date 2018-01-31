@@ -108,7 +108,9 @@ class QueryAccumTxPool {
   ::Rendering::GL::Resources::GLPixelBuffer2dShPtr clearExtentsPboPtr;
   ::Rendering::GL::Resources::GLTexture2dShPtr extentsTexturePtr;
   ::Rendering::GL::Resources::GLShaderShPtr extentsShaderPtr;
+  ::Rendering::GL::Resources::GLShaderShPtr extentsArrShaderPtr;
   ::Rendering::GL::Resources::GLShaderShPtr stdDevShaderPtr;
+  ::Rendering::GL::Resources::GLShaderShPtr stdDevArrShaderPtr;
 
   ::Rendering::GL::Resources::GLPixelBuffer2dShPtr clearPboPtr;
   ::Rendering::GL::Resources::GLVertexBufferShPtr rectvbo;

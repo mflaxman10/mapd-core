@@ -230,7 +230,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
                                                    const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
                                                    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
                                                    bool calcStdDev) {
-  CHECK(clearExtentsPboPtr && extentsShaderPtr);
+  CHECK(clearExtentsPboPtr);
 
   // flushing to make sure all commands from the previous passes are complete
   // to ensure that the accumulation buffers are updated properly
@@ -238,15 +238,24 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
 
   extentTx->copyPixelsFromPixelBuffer(clearExtentsPboPtr);
 
-  renderer->bindShader(extentsShaderPtr);
-  extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-
   if (tx) {
+    RUNTIME_EX_ASSERT(extentsShaderPtr,
+                      "Extents shader must be defined for computing the extents of a non-composited buffer.");
+
+    renderer->bindShader(extentsShaderPtr);
+    extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+
     extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
     extentsShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
   } else if (txArray) {
-    extentsShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
-    extentsShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+    RUNTIME_EX_ASSERT(extentsArrShaderPtr,
+                      "Extents Array shader must be defined for computing the extents of a composited buffer.");
+
+    renderer->bindShader(extentsArrShaderPtr);
+    extentsArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+
+    extentsArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
+    extentsArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
   // TODO(croot): binding the vao here should still work as it has the
@@ -263,16 +272,24 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLRendererShPtr& renderer,
     // here. Does that guarantee a sync here? Tests indicate so, but not 100%
     glFlush();
 
-    CHECK(stdDevShaderPtr);
-    renderer->bindShader(stdDevShaderPtr);
-    stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-
     if (tx) {
+      RUNTIME_EX_ASSERT(stdDevShaderPtr,
+                        "StdDev shader must be defined for computing the extents of a non-composited buffer.");
+
+      renderer->bindShader(stdDevShaderPtr);
+      stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+
       stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
       stdDevShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
-      stdDevShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
-      stdDevShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+      RUNTIME_EX_ASSERT(stdDevArrShaderPtr,
+                        "Extents Array shader must be defined for computing the extents of a composited buffer.");
+
+      renderer->bindShader(stdDevArrShaderPtr);
+      stdDevArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+
+      stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
+      stdDevArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 
     // TODO(croot): binding the vao here should still work as it has the
@@ -307,36 +324,33 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources
   GLTexture2dShPtr rtn;
 
   if (!clearExtentsPboPtr) {
-    CHECK(!extentsShaderPtr);
-
     auto rsrcMgr = renderer->getResourceManager();
 
     static std::vector<uint32_t> initExtents(
         {std::numeric_limits<uint32_t>::max(), std::numeric_limits<uint32_t>::min(), 0, 0, 0, 0});
 
     clearExtentsPboPtr = rsrcMgr->createPixelBuffer2d(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &initExtents[0]);
-    if (tx) {
-      extentsShaderPtr =
-          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(false));
-    } else if (txArray) {
-      extentsShaderPtr =
-          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(true));
-    }
   }
 
-  if (calcStdDev && !stdDevShaderPtr) {
-    auto rsrcMgr = renderer->getResourceManager();
-    if (tx) {
+  auto rsrcMgr = renderer->getResourceManager();
+  if (tx && !extentsShaderPtr) {
+    extentsShaderPtr =
+        rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(false));
+    if (calcStdDev && !stdDevShaderPtr) {
       stdDevShaderPtr =
           rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(false));
-    } else if (txArray) {
-      stdDevShaderPtr =
+    }
+  } else if (txArray && !extentsArrShaderPtr) {
+    extentsArrShaderPtr =
+        rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(true));
+    if (calcStdDev && !stdDevArrShaderPtr) {
+      stdDevArrShaderPtr =
           rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(true));
     }
   }
 
   if (!rectvbo) {
-    CHECK(!vao && extentsShaderPtr);
+    CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
     auto rsrcMgr = renderer->getResourceManager();
 
     ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr bufferLayout(
@@ -344,7 +358,11 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources
     bufferLayout->addAttribute<float, 2>("pos");
 
     rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-    renderer->bindShader(extentsShaderPtr);
+    if (tx) {
+      renderer->bindShader(extentsShaderPtr);
+    } else if (txArray) {
+      renderer->bindShader(extentsArrShaderPtr);
+    }
     vao = rsrcMgr->createVertexArray({{rectvbo, {}}});
   }
 

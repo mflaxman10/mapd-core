@@ -51,7 +51,7 @@ std::shared_ptr<::QueryRenderer::QueryDataLayout> SimplePointRow::getQueryDataLa
                                                            ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE,
                                                            ::QueryRenderer::QueryDataLayout::AttrType::INT64,
                                                            ::QueryRenderer::QueryDataLayout::AttrType::INT64},
-                                                           {{}},
+                                                           {},
                                                            {{}}));
   return rtn;
 }

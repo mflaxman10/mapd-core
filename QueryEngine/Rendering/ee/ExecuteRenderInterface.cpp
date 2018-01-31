@@ -286,6 +286,55 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   CHECK(offset - startoffset <= align_bytes);
 }
 
+StringDictionaryProxy* getStringDictProxyForRendering(
+    const std::string& dict_enc_str_col,
+    const Executor* executor,
+    const std::shared_ptr<RowSetMemoryOwner>& exec_row_set_mem_owner,
+    const ::QueryRenderer::QueryDataLayout* query_data_layout,
+    const ResultSet* results,
+    const std::shared_ptr<RowSetMemoryOwner>& input_row_set_mem_owner) {
+  CHECK(query_data_layout);
+  if (!query_data_layout->isKnownAlias(dict_enc_str_col)) {
+    throw std::runtime_error("Cannot find the column alias \"" + dict_enc_str_col +
+                             "\" in the render data layout map. Cannot get string ids.");
+  }
+
+  const auto& aliasInfo = query_data_layout->getAliasInfo(dict_enc_str_col);
+  if (!aliasInfo.typeInfo.is_string() || aliasInfo.typeInfo.get_compression() != kENCODING_DICT) {
+    throw std::runtime_error("The column alias \"" + dict_enc_str_col +
+                             "\" is not a dictionary-encoded string column. Cannot get string ids.");
+  }
+  const int dict_id = aliasInfo.typeInfo.get_comp_param();
+
+  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
+  if (results) {
+    row_set_mem_owner_to_use = results->getRowSetMemOwner();
+  }
+
+  if (!row_set_mem_owner_to_use) {
+    row_set_mem_owner_to_use = exec_row_set_mem_owner;
+  }
+
+  if (!row_set_mem_owner_to_use) {
+    row_set_mem_owner_to_use = input_row_set_mem_owner;
+  }
+
+  if (!row_set_mem_owner_to_use) {
+    throw std::runtime_error(
+        "A RowSetMemoryOwner object is not defined which is required to retrieve the string dictionary proxy. Cannot "
+        "get string ids for column alias \"" +
+        dict_enc_str_col + "\".");
+  }
+
+  auto sdp = executor->getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
+  if (!sdp) {
+    throw std::runtime_error("The string dictionary for dictionary id " + std::to_string(dict_id) +
+                             " is undefined. Cannot get string ids for column alias \"" + dict_enc_str_col + "\".");
+  }
+
+  return sdp;
+}
+
 }  // namespace
 
 #endif  // HAVE_RENDERING
@@ -1636,44 +1685,8 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
     return {};
   }
 
-  CHECK(query_data_layout);
-  if (!query_data_layout->isKnownAlias(col_name)) {
-    throw std::runtime_error("Cannot find the column alias \"" + col_name +
-                             "\" in the render data layout map. Cannot get string ids.");
-  }
-
-  const auto& aliasInfo = query_data_layout->getAliasInfo(col_name);
-  if (!aliasInfo.typeInfo.is_string() || aliasInfo.typeInfo.get_compression() != kENCODING_DICT) {
-    throw std::runtime_error("The column alias \"" + col_name +
-                             "\" is not a dictionary-encoded string column. Cannot get string ids.");
-  }
-  const int dict_id = aliasInfo.typeInfo.get_comp_param();
-
-  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
-  if (results) {
-    row_set_mem_owner_to_use = results->getRowSetMemOwner();
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    row_set_mem_owner_to_use = row_set_mem_owner_;
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    row_set_mem_owner_to_use = row_set_mem_owner;
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    throw std::runtime_error(
-        "A RowSetMemoryOwner object is not defined which is required to retrieve the string dictionary proxy. Cannot "
-        "get string ids for column alias \"" +
-        col_name + ".");
-  }
-
-  auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
-  if (!sdp) {
-    throw std::runtime_error("The string dictionary for dictionary id " + std::to_string(dict_id) +
-                             " is undefined. Cannot get string ids for column alias \"" + col_name + "\".");
-  }
+  auto sdp = getStringDictProxyForRendering(
+      col_name, this, this->row_set_mem_owner_, query_data_layout, results, row_set_mem_owner);
 
   int32_t stringId;
   std::vector<int32_t> stringIds;
@@ -1692,6 +1705,30 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
     stringIds.push_back(stringId);
   }
   return stringIds;
+#else
+  CHECK(false);
+  return {};
+#endif
+}
+
+std::vector<std::string> Executor::getStringsFromIds(const std::string& col_name,
+                                                     const std::vector<int32_t>& ids,
+                                                     const ::QueryRenderer::QueryDataLayout* query_data_layout,
+                                                     const ResultSet* results,
+                                                     const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const {
+#ifdef HAVE_RENDERING
+  if (!ids.size()) {
+    return {};
+  }
+
+  auto sdp = getStringDictProxyForRendering(
+      col_name, this, this->row_set_mem_owner_, query_data_layout, results, row_set_mem_owner);
+
+  std::vector<std::string> stringvals;
+  for (const auto& id : ids) {
+    stringvals.push_back(sdp->getString(id));
+  }
+  return stringvals;
 #else
   CHECK(false);
   return {};

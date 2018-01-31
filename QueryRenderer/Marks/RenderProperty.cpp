@@ -175,14 +175,16 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
   bool inchanged, outchanged;
   std::tie(inchanged, outchanged) = _initTypeFromBuffer(hasScale);
 
-  std::string realColName = "", realTableName;
+  int realColId = -1, realTableId = -1;
   auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
   if (layout && layout->isKnownAlias(_vboAttrName)) {
-    std::tie(realTableName, realColName) = layout->getTableAndColumnFromAlias(_vboAttrName);
+    const auto& aliasinfo = layout->getAliasInfo(_vboAttrName);
+    realTableId = aliasinfo.tableid;
+    realColId = aliasinfo.colid;
   }
-  bool realcolchanged = (realColName != _realColName || realTableName != _realTableName);
-  _realColName = realColName;
-  _realTableName = realTableName;
+  bool realcolchanged = (realColId != _realColId || realTableId != _realTableId);
+  _realColId = realColId;
+  _realTableId = realTableId;
 
   if (inchanged || outchanged) {
     if (inchanged && hasScale && !updatingScale && _scalePtr) {

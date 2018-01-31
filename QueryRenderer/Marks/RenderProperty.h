@@ -39,8 +39,8 @@ class BaseRenderProperty {
         _allowsNonColorStrings(allowsNonColorStrings),
         _decimalExpScale(0),
         _vboAttrName(""),
-        _realColName(""),
-        _realTableName(""),
+        _realColId(-1),
+        _realTableId(-1),
         _perGpuData(),
         _vboInitType(VboInitType::UNDEFINED),
         _dataPtr(nullptr),
@@ -128,8 +128,8 @@ class BaseRenderProperty {
   uint64_t _decimalExpScale;
 
   std::string _vboAttrName;
-  std::string _realColName;
-  std::string _realTableName;
+  int _realColId;
+  int _realTableId;
 
   struct PerGpuData : BasePerGpuData {
     QueryVertexBufferWkPtr vbo;

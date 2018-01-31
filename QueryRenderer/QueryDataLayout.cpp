@@ -31,7 +31,7 @@ const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
 QueryDataLayout::QueryDataLayout(const std::vector<std::string>& attrNames,
                                  const std::vector<AttrType>& attrTypes,
-                                 const AttrAliasToNameMap& attrAliasToName,
+                                 const AttrAliasInfoMap& attrAliasToName,
                                  const std::unordered_map<std::string, uint64_t>& decimalAttrToExpScale,
                                  const LayoutType layoutType,
                                  const int64_t invalidKey,
@@ -157,7 +157,8 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToShaderBlockBufferLayout(
   if (!_convertedLayout) {
     int dummyCnt = 0;
     bool supportsInt64 = supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") != supportedExtensions.end();
-    _convertedLayout.reset(new GLShaderBlockLayout(supportedExtensions, Rendering::GL::Resources::ShaderBlockLayoutType::STD430));
+    _convertedLayout.reset(
+        new GLShaderBlockLayout(supportedExtensions, Rendering::GL::Resources::ShaderBlockLayoutType::STD430));
     GLShaderBlockLayout* layout = dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
     layout->beginAddingAttrs();
     for (size_t i = 0; i < attrNames.size(); ++i) {
@@ -232,7 +233,7 @@ bool QueryDataLayout::isKnownAlias(const std::string& alias) const {
   return attrAliasToName.find(alias) != attrAliasToName.end();
 }
 
-std::pair<std::string, std::string> QueryDataLayout::getTableAndColumnFromAlias(const std::string& alias) const {
+const QueryDataLayout::AliasInfo& QueryDataLayout::getAliasInfo(const std::string& alias) const {
   const auto itr = attrAliasToName.find(alias);
   if (itr == attrAliasToName.end()) {
     std::string aliases = "[";

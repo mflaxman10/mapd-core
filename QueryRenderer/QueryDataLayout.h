@@ -14,8 +14,13 @@ class SQLTypeInfo;
 namespace QueryRenderer {
 
 struct QueryDataLayout {
-  typedef std::pair<std::string, std::string> TableNameColNamePair;
-  typedef std::unordered_map<std::string, TableNameColNamePair> AttrAliasToNameMap;
+  struct AliasInfo {
+    int tableid;
+    int colid;
+    int dictid;      // comp_param from SQLTypeInfo
+    bool isdictstr;  // is dict-encoded str
+  };
+  typedef std::unordered_map<std::string, AliasInfo> AttrAliasInfoMap;
 
   enum class AttrType { UINT = 0, INT, FLOAT, DOUBLE, UINT64, INT64 };
   enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
@@ -29,14 +34,14 @@ struct QueryDataLayout {
   int64_t invalidKey;
   std::vector<std::string> attrNames;
   std::vector<AttrType> attrTypes;
-  AttrAliasToNameMap attrAliasToName;
+  AttrAliasInfoMap attrAliasToName;
   std::unordered_map<std::string, uint64_t> decimalAttrToExpScale;
   LayoutType layoutType;
 
   QueryDataLayout(
       const std::vector<std::string>& attrNames,
       const std::vector<AttrType>& attrTypes,
-      const AttrAliasToNameMap& attrAliasToName,
+      const AttrAliasInfoMap& attrAliasToName,
       const std::unordered_map<std::string, uint64_t>& decimalAttrToExpScale,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
@@ -62,7 +67,7 @@ struct QueryDataLayout {
   uint64_t getDecimalExp(const std::string& attr) const;
 
   bool isKnownAlias(const std::string& alias) const;
-  std::pair<std::string, std::string> getTableAndColumnFromAlias(const std::string& alias) const;
+  const AliasInfo& getAliasInfo(const std::string& alias) const;
 
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }

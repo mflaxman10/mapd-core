@@ -224,7 +224,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
 
   std::vector<std::string> attr_names;
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
-  std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
+  std::unordered_map<std::string, ::QueryRenderer::QueryDataLayout::AliasInfo> alias_info_map;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
 
   for (auto i : target_column_indices) {
@@ -255,17 +255,12 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
       const auto target_expr = te->get_expr();
       const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
       if (col_var) {
-        const int col_id = col_var->get_column_id();
-        const int table_id = col_var->get_table_id();
-        const auto td = catalog->getMetadataForTable(table_id);
-        if (td) {
-          const auto cd = catalog->getMetadataForColumn(table_id, col_id);
-          if (cd) {
-            const auto it_ok =
-                alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
-            CHECK(it_ok.second);
-          }
-        }
+        const auto type_info = target_expr->get_type_info();
+        const bool is_dict_enc_str = type_info.is_string() && type_info.get_compression() == kENCODING_DICT;
+        alias_info_map.insert(std::make_pair(
+            alias,
+            ::QueryRenderer::QueryDataLayout::AliasInfo(
+                {col_var->get_table_id(), col_var->get_column_id(), col_var->get_comp_param(), is_dict_enc_str})));
       }
     }
   }
@@ -297,7 +292,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
   std::memset(raw_data, 0, num_data_bytes);
 
   auto query_data_layout =
-      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_to_name, decimal_to_scale);
+      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_info_map, decimal_to_scale);
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
           target_column_indices,
@@ -429,7 +424,7 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
 
   std::vector<std::string> attr_names{"key"};
   std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types{::QueryRenderer::QueryDataLayout::AttrType::INT64};
-  std::unordered_map<std::string, std::pair<std::string, std::string>> alias_to_name;
+  std::unordered_map<std::string, ::QueryRenderer::QueryDataLayout::AliasInfo> alias_info_map;
   std::unordered_map<std::string, uint64_t> decimal_to_scale;
   for (const auto te : render_query_data->targets) {
     const auto alias = te->get_resname();
@@ -442,16 +437,12 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
     }
     const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
     if (col_var) {
-      const int col_id = col_var->get_column_id();
-      const int table_id = col_var->get_table_id();
-      const auto td = catalog_->getMetadataForTable(table_id);
-      if (td) {
-        const auto cd = catalog_->getMetadataForColumn(table_id, col_id);
-        if (cd) {
-          const auto it_ok = alias_to_name.insert(std::make_pair(alias, std::make_pair(td->tableName, cd->columnName)));
-          CHECK(it_ok.second);
-        }
-      }
+      const bool is_dict_enc_str = type_info.is_string() && type_info.get_compression() == kENCODING_DICT;
+      const auto it_ok = alias_info_map.insert(std::make_pair(
+          alias,
+          ::QueryRenderer::QueryDataLayout::AliasInfo(
+              {col_var->get_table_id(), col_var->get_column_id(), col_var->get_comp_param(), is_dict_enc_str})));
+      CHECK(it_ok.second);
     }
   }
 
@@ -459,7 +450,7 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
   std::shared_ptr<::QueryRenderer::QueryDataLayout> query_data_layout(
       new ::QueryRenderer::QueryDataLayout(attr_names,
                                            attr_types,
-                                           alias_to_name,
+                                           alias_info_map,
                                            decimal_to_scale,
                                            ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
                                            EMPTY_KEY_64,
@@ -1361,28 +1352,11 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
                              ". Cannot get string ids.");
   }
 
-  const auto table_name = col_real_name_it->second.first;
-  const auto td = catalog_->getMetadataForTable(table_name);
-  if (!td) {
-    throw std::runtime_error("The column alias \"" + col_name + "\" maps to the column \"" +
-                             col_real_name_it->second.second + "\" in table, \"" + table_name +
-                             "\", but the table does not exist. Cannot get string ids.");
+  if (!col_real_name_it->second.isdictstr) {
+    throw std::runtime_error("The column alias \"" + col_name +
+                             "\" is not a dictionary-encoded string column. Cannot get string ids.");
   }
 
-  const auto cd = catalog_->getMetadataForColumn(td->tableId, col_real_name_it->second.second);
-  if (!cd) {
-    throw std::runtime_error("The column alias \"" + col_name + "\" maps to the column \"" +
-                             col_real_name_it->second.second + "\" in table, \"" + table_name +
-                             "\", but the column does not exist in the table. Cannot get string ids.");
-  }
-
-  if (!cd->columnType.is_string() || cd->columnType.get_compression() != kENCODING_DICT) {
-    throw std::runtime_error("The column alias \"" + col_name + "\" mapping to the column \"" +
-                             col_real_name_it->second.second + "\" in table, \"" + table_name +
-                             "\", is not a dictionary-encoded string column. Cannot get string ids.");
-  }
-
-  const int dict_id = cd->columnType.get_comp_param();
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
   if (results) {
     row_set_mem_owner_to_use = results->getRowSetMemOwner();
@@ -1400,12 +1374,15 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
     throw std::runtime_error(
         "A RowSetMemoryOwner object is not defined which is required to retrieve the string dictionary proxy. Cannot "
         "get string ids for column alias \"" +
-        col_name + "\" which maps to column \"" + col_real_name_it->second.second + "\" in table \"" + table_name +
-        "\".");
+        col_name + ".");
   }
 
-  auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
-  CHECK(sdp);
+  auto sdp = getStringDictionaryProxy(col_real_name_it->second.dictid, row_set_mem_owner_to_use, false);
+  if (!sdp) {
+    throw std::runtime_error("The string dictionary for dictionary id " +
+                             std::to_string(col_real_name_it->second.dictid) +
+                             " is undefined. Cannot get string ids for column alias \"" + col_name + "\".");
+  }
 
   int32_t stringId;
   std::vector<int32_t> stringIds;
@@ -1413,9 +1390,8 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
     stringId = sdp->getIdOfStringNoGeneration(col_val);
     if (stringId == StringDictionary::INVALID_STR_ID) {
       const auto errStr = "The string \"" + col_val +
-                          "\" does not have a valid id in the dictionary-encoded string column \"" +
-                          col_real_name_it->second.second + "\" (aliased by \"" + col_name + "\") for table " +
-                          col_real_name_it->second.first;
+                          "\" does not have a valid id in the dictionary-encoded string column aliased by \"" +
+                          col_name + "\".";
 
       if (warn) {
         LOG(WARNING) << errStr;

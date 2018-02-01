@@ -17,6 +17,8 @@ namespace Resources {
 
 class GLLayoutManagerBuffer : public GLBaseBuffer {
  public:
+  virtual ~GLLayoutManagerBuffer() {}
+
   size_t getNumUsedBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   size_t numItems(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   size_t getOffsetBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
@@ -153,7 +155,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
 
     // now do the buffering
     GLBaseBuffer::bufferSubData(data, numBytes, offsetBytes);
-    
+
     if (layoutPtr) {
       _updateBufferLayouts(layoutPtr, numBytes, offsetBytes);
     }

@@ -31,9 +31,8 @@ struct AttrInfo {
 
 struct UniformAttrInfo : AttrInfo {
   UniformAttrInfo(const gl::GLenum t, const gl::GLint s, const gl::GLuint l) : AttrInfo(t, s, l) {}
-  virtual void setAttr(const void* data, const gl::GLint dataSize) = 0;
-
   virtual ~UniformAttrInfo() {}
+  virtual void setAttr(const void* data, const gl::GLint dataSize) = 0;
 };
 
 struct UniformMatrixfAttr : UniformAttrInfo {

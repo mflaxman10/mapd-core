@@ -1029,13 +1029,21 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
 void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
                                                    const std::set<GpuId>& usedGpus,
                                                    const std::set<GpuId>& unusedGpus) {
+  shape.initGpuResources(ctx, usedGpus, unusedGpus);
   x.initGpuResources(ctx, usedGpus, unusedGpus);
+  x2.initGpuResources(ctx, usedGpus, unusedGpus);
+  xc.initGpuResources(ctx, usedGpus, unusedGpus);
   y.initGpuResources(ctx, usedGpus, unusedGpus);
-  // TODO(croot): handle z
+  y2.initGpuResources(ctx, usedGpus, unusedGpus);
+  yc.initGpuResources(ctx, usedGpus, unusedGpus);
   width.initGpuResources(ctx, usedGpus, unusedGpus);
   height.initGpuResources(ctx, usedGpus, unusedGpus);
   id.initGpuResources(ctx, usedGpus, unusedGpus);
   fillColor.initGpuResources(ctx, usedGpus, unusedGpus);
+  strokeColor.initGpuResources(ctx, usedGpus, unusedGpus);
+  strokeWidth.initGpuResources(ctx, usedGpus, unusedGpus);
+  lineJoin.initGpuResources(ctx, usedGpus, unusedGpus);
+  miterLimit.initGpuResources(ctx, usedGpus, unusedGpus);
 }
 
 bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {

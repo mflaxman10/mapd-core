@@ -334,6 +334,7 @@ void BaseRenderProperty::addToVboAttrMap(const GpuId& gpuId,
                                          ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const {
   auto itr = _perGpuData.find(gpuId);
 
+  CHECK(itr != _perGpuData.end()) << std::string(*this);
   RUNTIME_EX_ASSERT(!itr->second.vbo.expired(),
                     std::string(*this) +
                         " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "

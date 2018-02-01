@@ -25,16 +25,36 @@ XformOp::CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* 
 
 XformOp::CudaMappedBuffers::~CudaMappedBuffers() {
 #ifdef HAVE_CUDA
+  auto prevrenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+  ScopeGuard atexit = [this, &prevrenderer] {
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
+    if (prevrenderer) {
+      prevrenderer->makeActiveOnCurrentThread();
+    } else {
+      auto currrenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+      if (currrenderer) {
+        currrenderer->makeInactive();
+      }
+    }
+  };
+
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& item : mapped_buffers) {
+    bool rendereractive = false;
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[item.first]), item.first);
     for (auto& bufitem : item.second) {
       if (bufitem.second.mapped) {
+        if (!rendereractive) {
+          auto buf = bufitem.first->getGLBufferPtr();
+          auto renderer = buf->getGLRenderer();
+          CHECK(renderer);
+          renderer->makeActiveOnCurrentThread();
+          rendereractive = true;
+        }
         bufitem.first->unsetCudaHandleForRenderUse();
       }
     }
   }
-  CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
 #endif  // HAVE_CUDA
 }
 

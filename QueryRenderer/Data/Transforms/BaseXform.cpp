@@ -88,7 +88,7 @@ void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName
   while (currDataPtr) {
     auto dataJSONPtr = dynamic_cast<BaseQueryDataTableJSON*>(currDataPtr);
     if (dataJSONPtr) {
-      return;
+      break;
     }
 
     auto xformJSONPtr = dynamic_cast<BaseXform*>(currDataPtr);
@@ -97,6 +97,7 @@ void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName
 
     currDataPtr = xformJSONPtr->_dataPtr.get();
   }
+  _markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
 }
 
 }  // namespace QueryRenderer

@@ -124,7 +124,7 @@ XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName,
         if (itr->bufferDataMap.size()) {
           auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
           auto elemitr = itr->bufferDataMap.begin();
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = thrust::getColumnCount(elemitr->second.thrustDataPtr,
                                        elemitr->second.numbytes,
                                        elemitr->second.buf,
@@ -132,7 +132,7 @@ XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName,
                                        itr->attrName,
                                        itr->dataLayout);
           while (++elemitr != itr->bufferDataMap.end()) {
-            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
             val += thrust::getColumnCount(elemitr->second.thrustDataPtr,
                                           elemitr->second.numbytes,
                                           elemitr->second.buf,
@@ -189,7 +189,7 @@ XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName,
         if (itr->bufferDataMap.size()) {
           auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
           auto elemitr = itr->bufferDataMap.begin();
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
                                             elemitr->second.numbytes,
                                             elemitr->second.buf,
@@ -197,7 +197,7 @@ XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName,
                                             itr->attrName,
                                             itr->dataLayout);
           while (++elemitr != itr->bufferDataMap.end()) {
-            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
             val += thrust::getColumnValidCount(elemitr->second.thrustDataPtr,
                                                elemitr->second.numbytes,
                                                elemitr->second.buf,
@@ -255,7 +255,7 @@ XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorName,
         if (itr->bufferDataMap.size()) {
           auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
           auto elemitr = itr->bufferDataMap.begin();
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
                                               elemitr->second.numbytes,
                                               elemitr->second.buf,
@@ -263,7 +263,7 @@ XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorName,
                                               itr->attrName,
                                               itr->dataLayout);
           while (++elemitr != itr->bufferDataMap.end()) {
-            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
             val += thrust::getColumnMissingCount(elemitr->second.thrustDataPtr,
                                                  elemitr->second.numbytes,
                                                  elemitr->second.buf,
@@ -321,7 +321,7 @@ XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
                           std::string(*this) + ": There is no data from which to calculate the minimum.");
         auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
         auto elemitr = itr->bufferDataMap.begin();
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
         val = thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
                                        elemitr->second.numbytes,
                                        elemitr->second.buf,
@@ -330,7 +330,7 @@ XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
                                        itr->dataLayout);
 
         while (++elemitr != itr->bufferDataMap.end()) {
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = std::min(val,
                          thrust::getColumnMinimum(elemitr->second.thrustDataPtr,
                                                   elemitr->second.numbytes,
@@ -386,7 +386,7 @@ XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
                           std::string(*this) + ": There is no data from which to calculate the maximum.");
         auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
         auto elemitr = itr->bufferDataMap.begin();
-        checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
         val = thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
                                        elemitr->second.numbytes,
                                        elemitr->second.buf,
@@ -394,7 +394,7 @@ XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
                                        itr->attrName,
                                        itr->dataLayout);
         while (++elemitr != itr->bufferDataMap.end()) {
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = std::max(val,
                          thrust::getColumnMaximum(elemitr->second.thrustDataPtr,
                                                   elemitr->second.numbytes,
@@ -449,7 +449,7 @@ XformOp::EvalResult AggSumOp::_evaluate(const std::string& evaluatorName,
         if (itr->bufferDataMap.size()) {
           auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
           auto elemitr = itr->bufferDataMap.begin();
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = thrust::getColumnSum(elemitr->second.thrustDataPtr,
                                      elemitr->second.numbytes,
                                      elemitr->second.buf,
@@ -457,7 +457,7 @@ XformOp::EvalResult AggSumOp::_evaluate(const std::string& evaluatorName,
                                      itr->attrName,
                                      itr->dataLayout);
           while (++elemitr != itr->bufferDataMap.end()) {
-            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
             val += thrust::getColumnSum(elemitr->second.thrustDataPtr,
                                         elemitr->second.numbytes,
                                         elemitr->second.buf,
@@ -550,7 +550,7 @@ XformOp::EvalResult AggSqDiffSumOp::_evaluate(const std::string& evaluatorName,
         if (itr->bufferDataMap.size()) {
           auto& cudaCtxVector = getCudaMgr()->getDeviceContexts();
           auto elemitr = itr->bufferDataMap.begin();
-          checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
           val = thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
                                            elemitr->second.numbytes,
                                            elemitr->second.buf,
@@ -559,7 +559,7 @@ XformOp::EvalResult AggSqDiffSumOp::_evaluate(const std::string& evaluatorName,
                                            itr->dataLayout,
                                            avgitr->second);
           while (++elemitr != itr->bufferDataMap.end()) {
-            checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), __FILE__, __LINE__, elemitr->first);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[elemitr->first]), elemitr->first);
             val += thrust::getColumnSqDiffSum(elemitr->second.thrustDataPtr,
                                               elemitr->second.numbytes,
                                               elemitr->second.buf,

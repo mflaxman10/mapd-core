@@ -6,11 +6,7 @@
 
 namespace QueryRenderer {
 
-void checkCudaErrors(CUresult result,
-                     const char* filename,
-                     int lineno,
-                     const GpuId gpuId,
-                     const std::string& outOfMemDuringStr) {
+void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char* filename, const int lineno) {
   if (result == CUDA_ERROR_INVALID_GRAPHICS_CONTEXT) {
     auto renderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
     if (!renderer) {
@@ -21,10 +17,7 @@ void checkCudaErrors(CUresult result,
                    << ", but expecting it to be on " << gpuId << ". " << filename << ":" << lineno;
     }
   } else if (result == CUDA_ERROR_OUT_OF_MEMORY) {
-    LOG(ERROR) << "CUDA out of memory error on gpu: " << gpuId << " during " << outOfMemDuringStr << ". " << filename
-               << ":" << lineno;
-    throw Rendering::OutOfGpuMemoryError("Cuda out of memory error on gpu: " + std::to_string(gpuId) +
-                                         " - CUDA error code =" + std::to_string(result));
+    throw Rendering::OutOfGpuMemoryError("Cuda out of memory error on gpu: " + std::to_string(gpuId));
   } else {
     CHECK(result == CUDA_SUCCESS) << "CUDA error code=" << result << ": " << filename << ":" << lineno;
   }

@@ -59,16 +59,13 @@ void copyTextureToTextureArray(EglQueryRenderCompositorImpl::CudaStateGuard& cud
                                const size_t numElemBytes,
                                const bool doAsync = true) {
   CUarray dstTexPtr;
-  checkCudaErrors(cuGraphicsSubResourceGetMappedArray(&dstTexPtr, dstTexArrayRsrc, dstTexArrayIdx, 0),
-                  __FILE__,
-                  __LINE__,
-                  dstGpuId,
-                  errAppendStr);
+  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+      cuGraphicsSubResourceGetMappedArray(&dstTexPtr, dstTexArrayRsrc, dstTexArrayIdx, 0), dstGpuId, errAppendStr);
 
   CUarray srcTexPtr;
   cudaStateGuard.mapCudaRsrc(srcTexRsrc);
-  checkCudaErrors(
-      cuGraphicsSubResourceGetMappedArray(&srcTexPtr, srcTexRsrc, 0, 0), __FILE__, __LINE__, srcGpuId, errAppendStr);
+  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+      cuGraphicsSubResourceGetMappedArray(&srcTexPtr, srcTexRsrc, 0, 0), srcGpuId, errAppendStr);
 
   // TODO(croot):
   // Using cuArrayGetDescriptor(), should I verify that the width/height
@@ -102,9 +99,9 @@ void copyTextureToTextureArray(EglQueryRenderCompositorImpl::CudaStateGuard& cud
   copyParams.srcZ = 0;
 
   if (doAsync) {
-    checkCudaErrors(cuMemcpy3DPeerAsync(&copyParams, 0), __FILE__, __LINE__, srcGpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuMemcpy3DPeerAsync(&copyParams, 0), srcGpuId, errAppendStr);
   } else {
-    checkCudaErrors(cuMemcpy3DPeer(&copyParams), __FILE__, __LINE__, srcGpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuMemcpy3DPeer(&copyParams), srcGpuId, errAppendStr);
   }
 }
 
@@ -114,7 +111,7 @@ CUgraphicsResource initCudaGraphicsResource(const GpuId gpuId,
                                             unsigned int usageFlags = CU_GRAPHICS_REGISTER_FLAGS_NONE) {
   CUdevice ctxDevice;
 
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
                     "Invalid cuda context when registering a texture for egl compositing. GL resource gpu id: " +
@@ -130,7 +127,7 @@ CUgraphicsResource initCudaGraphicsResource(const GpuId gpuId,
                                            std::to_string(glTexId) + ".");
   }
 
-  checkCudaErrors(result, __FILE__, __LINE__, gpuId, errAppendStr);
+  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, errAppendStr);
   return rsrc;
 }
 
@@ -139,14 +136,14 @@ void destroyCudaGraphicsResource(const GpuId gpuId, CUgraphicsResource& cudaRsrc
 
   auto result = cuCtxGetDevice(&ctxDevice);
   if (result != CUDA_ERROR_DEINITIALIZED) {
-    checkCudaErrors(result, __FILE__, __LINE__, gpuId);
+    CHECK_RENDER_CUDA_ERRORS(result, gpuId);
 
     RUNTIME_EX_ASSERT(
         ctxDevice == static_cast<int>(gpuId),
         "Invalid cuda context when unregistering a texture used for egl compositing. GL resource gpu id: " +
             std::to_string(gpuId) + " does not match cuda device id: " + std::to_string(ctxDevice) + ".");
 
-    checkCudaErrors(cuGraphicsUnregisterResource(cudaRsrc), __FILE__, __LINE__, gpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnregisterResource(cudaRsrc), gpuId, errAppendStr);
   }
 }
 }  // namespace
@@ -158,21 +155,21 @@ EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(EglQueryRenderCompo
   auto gpuIdx = gpuId - currCompositor->_startGpuId;
   auto& cudaCtxVector = currCompositor->_cudaMgr->getDeviceContexts();
   ctx = cudaCtxVector[gpuIdx];
-  checkCudaErrors(cuCtxPushCurrent(ctx), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), gpuId);
 #endif
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(const CUcontext& ctx, const GpuId gpuId)
     : gpuId(gpuId), ctx(ctx) {
 #ifdef HAVE_CUDA
-  checkCudaErrors(cuCtxPushCurrent(ctx), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), gpuId);
 #endif
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::~CudaStateGuard() {
 #ifdef HAVE_CUDA
   unmapAllCudaRsrcs();
-  checkCudaErrors(cuCtxPopCurrent(0), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), gpuId);
 #endif
 }
 
@@ -181,12 +178,12 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrc(CUgraphicsResourc
   if (mappedCudaRsrcs.find(cudaRsrc) == mappedCudaRsrcs.end()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
-    checkCudaErrors(cuCtxGetDevice(&currDev), __FILE__, __LINE__, gpuId);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
       newGuard.reset(new CudaStateGuard(ctx, gpuId));
     }
 
-    checkCudaErrors(cuGraphicsMapResources(1, &cudaRsrc, 0), __FILE__, __LINE__, gpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsMapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
     mappedCudaRsrcs.insert(cudaRsrc);
   }
 #endif
@@ -197,14 +194,14 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrcs(std::vector<CUgr
   if (cudaRsrcs.size()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
-    checkCudaErrors(cuCtxGetDevice(&currDev), __FILE__, __LINE__, gpuId);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
       newGuard.reset(new CudaStateGuard(ctx, gpuId));
     }
 
     for (auto& cudaRsrc : cudaRsrcs) {
       if (mappedCudaRsrcs.find(cudaRsrc) == mappedCudaRsrcs.end()) {
-        checkCudaErrors(cuGraphicsMapResources(1, &cudaRsrc, 0), __FILE__, __LINE__, gpuId, errAppendStr);
+        CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsMapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
         mappedCudaRsrcs.insert(cudaRsrc);
       }
     }
@@ -218,12 +215,12 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(CUgraphicsResou
   if (itr != mappedCudaRsrcs.end()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
-    checkCudaErrors(cuCtxGetDevice(&currDev), __FILE__, __LINE__, gpuId);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
       newGuard.reset(new CudaStateGuard(ctx, gpuId));
     }
 
-    checkCudaErrors(cuGraphicsUnmapResources(1, &cudaRsrc, 0), __FILE__, __LINE__, gpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
     mappedCudaRsrcs.erase(itr);
   }
 #endif
@@ -232,7 +229,7 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(CUgraphicsResou
 void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 #ifdef HAVE_CUDA
   for (auto rsrc : mappedCudaRsrcs) {
-    checkCudaErrors(cuGraphicsUnmapResources(1, &rsrc, 0), __FILE__, __LINE__, gpuId, errAppendStr);
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &rsrc, 0), gpuId, errAppendStr);
   }
   mappedCudaRsrcs.clear();
 #endif

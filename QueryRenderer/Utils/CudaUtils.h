@@ -8,11 +8,17 @@
 
 namespace QueryRenderer {
 
-void checkCudaErrors(CUresult result,
-                     const char* filename,
-                     int lineno,
-                     const GpuId gpuId,
-                     const std::string& outOfMemDuringStr = "rendering");
+void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char* filename, const int lineno);
+
+#define CHECK_RENDER_CUDA_ERRORS(result, gpuid) checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);
+
+#define CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuid, outofmem_errstr)                             \
+  try {                                                                                               \
+    checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);                                         \
+  } catch (::Rendering::OutOfGpuMemoryError & err) {                                                  \
+    LOG(ERROR) << err.what() << " during " << outofmem_errstr << ". " << __FILE__ << ":" << __LINE__; \
+    throw err;                                                                                        \
+  }
 
 }  // namespace QueryRenderer
 

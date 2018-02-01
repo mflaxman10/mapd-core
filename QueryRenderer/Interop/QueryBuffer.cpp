@@ -54,12 +54,12 @@ QueryBuffer::~QueryBuffer() {
           // by a program exit, therefore cuda could
           // be in shutdown mode before we get here.
 
-          checkCudaErrors(result, __FILE__, __LINE__, gpuId);
+          CHECK_RENDER_CUDA_ERRORS(result, gpuId);
           for (const auto& item : _cudaResourceMap) {
-            checkCudaErrors(cuCtxSetCurrent(item.first), __FILE__, __LINE__, gpuId);
-            checkCudaErrors(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__, gpuId);
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(item.first), gpuId);
+            CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(item.second), gpuId);
           }
-          checkCudaErrors(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__, gpuId);
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(currCudaCtx), gpuId);
         }
       } else {
         LOG(WARNING) << "QueryBuffer of type: " << _type
@@ -100,11 +100,9 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes)
     CHECK(_bufRsrc);
     size_t numBufBytes = _bufRsrc->getNumBytes();
 
-    checkCudaErrors(cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
-                    __FILE__,
-                    __LINE__,
-                    gpuId,
-                    "mapping cuda buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
+                                      gpuId,
+                                      "mapping cuda buffer " + std::string(*this));
 
     if (useAllAllocatedBytes) {
       LOG_IF(ERROR, _activeUsedBytes != numBufBytes)
@@ -226,8 +224,8 @@ void QueryBuffer::_initCudaGraphicsResource() {
   CHECK(!_isActive);
 
   auto gpuId = _getGpuId();
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__, gpuId);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&currCudaCtx), gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
                     "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
@@ -251,7 +249,7 @@ void QueryBuffer::_initCudaGraphicsResource() {
           std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
     }
 
-    checkCudaErrors(result, __FILE__, __LINE__, gpuId, "registering query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, "registering query buffer " + std::string(*this));
     _cudaResourceMap.insert(std::make_pair(currCudaCtx, rsrc));
   }
 }
@@ -263,8 +261,8 @@ void QueryBuffer::_removeCudaGraphicsResource() {
   CHECK(_type == BufType::QUERY_RESULT_BUFFER && !_isActive);
 
   auto gpuId = _getGpuId();
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__, gpuId);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&currCudaCtx), gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
                     "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
@@ -278,11 +276,8 @@ void QueryBuffer::_removeCudaGraphicsResource() {
 
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr != _cudaResourceMap.end()) {
-    checkCudaErrors(cuGraphicsUnregisterResource(itr->second),
-                    __FILE__,
-                    __LINE__,
-                    gpuId,
-                    "unregistering query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsUnregisterResource(itr->second), gpuId, "unregistering query buffer " + std::string(*this));
 
     _cudaResourceMap.erase(itr);
   }
@@ -293,8 +288,8 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
   CUdevice ctxDevice;
 
   auto gpuId = _getGpuId();
-  checkCudaErrors(cuCtxGetCurrent(&currCudaCtx), __FILE__, __LINE__, gpuId);
-  checkCudaErrors(cuCtxGetDevice(&ctxDevice), __FILE__, __LINE__, gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&currCudaCtx), gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
                     "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
@@ -317,11 +312,8 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
 void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   if (_mappedCudaResources.find(rsrc) == _mappedCudaResources.end()) {
-    checkCudaErrors(cuGraphicsMapResources(1, &rsrc, 0),
-                    __FILE__,
-                    __LINE__,
-                    _getGpuId(),
-                    "mapping query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsMapResources(1, &rsrc, 0), _getGpuId(), "mapping query buffer " + std::string(*this));
     _mappedCudaResources.insert(rsrc);
   }  // already mapped otherwise
 }
@@ -329,11 +321,8 @@ void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
 void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   const auto itr = _mappedCudaResources.find(rsrc);
   if (itr != _mappedCudaResources.end()) {
-    checkCudaErrors(cuGraphicsUnmapResources(1, &rsrc, 0),
-                    __FILE__,
-                    __LINE__,
-                    _getGpuId(),
-                    "unmapping query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsUnmapResources(1, &rsrc, 0), _getGpuId(), "unmapping query buffer " + std::string(*this));
     _mappedCudaResources.erase(itr);
   }
   // TODO(croot): throw an error if nothing to unmap?

@@ -19,7 +19,7 @@ XformOp::CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* 
   CHECK(cudaMgr);
   CHECK(rootCache);
 #ifdef HAVE_CUDA
-  checkCudaErrors(cuCtxGetCurrent(&_currCudaCtx), __FILE__, __LINE__, 0);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&_currCudaCtx), 0);
 #endif  // HAVE_CUDA
 }
 
@@ -27,14 +27,14 @@ XformOp::CudaMappedBuffers::~CudaMappedBuffers() {
 #ifdef HAVE_CUDA
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& item : mapped_buffers) {
-    checkCudaErrors(cuCtxSetCurrent(cudaCtxVector[item.first]), __FILE__, __LINE__, item.first);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[item.first]), item.first);
     for (auto& bufitem : item.second) {
       if (bufitem.second.mapped) {
         bufitem.first->unsetCudaHandleForRenderUse();
       }
     }
   }
-  checkCudaErrors(cuCtxSetCurrent(_currCudaCtx), __FILE__, __LINE__, 0);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
 #endif  // HAVE_CUDA
 }
 
@@ -71,7 +71,7 @@ XformOp::BufferInfoMap XformOp::CudaMappedBuffers::getCudaBuffersForInputs(const
         auto gpuIdx = gpuId - startGpuId;
         CudaMappedBuffers::CudaBufMap::iterator itr;
         auto cudaCtx = cudaCtxVector[gpuIdx];
-        checkCudaErrors(cuCtxSetCurrent(cudaCtx), __FILE__, __LINE__, gpuId);
+        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtx), gpuId);
         if ((itr = mapped_buffers.find(gpuIdx)) == mapped_buffers.end()) {
           auto insert = mapped_buffers.insert({gpuIdx, {{}}});
           CHECK(insert.second);

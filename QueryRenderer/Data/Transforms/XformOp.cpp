@@ -92,6 +92,7 @@ XformOp::BufferInfoMap XformOp::CudaMappedBuffers::getCudaBuffersForInputs(const
         auto devptr = reinterpret_cast<int8_t*>(bitr->second.handle);
         ::thrust::device_ptr<int8_t> thrustDataPtr = ::thrust::device_pointer_cast(devptr);
         auto glbuffer = bitr->first->getGLBufferPtr();
+        CHECK(glbuffer);
         auto gllayoutbuffer = dynamic_cast<GLLayoutManagerBuffer*>(glbuffer.get());
         CHECK(gllayoutbuffer);
 

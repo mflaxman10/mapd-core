@@ -115,7 +115,10 @@ class QueryBuffer {
     return _bufRsrc->getResourceType();
   }
 
-  ::Rendering::GL::Resources::GLBaseBufferShPtr getGLBufferPtr() const { return _bufRsrc; }
+  ::Rendering::GL::Resources::GLBaseBufferShPtr getGLBufferPtr() const {
+    CHECK(_bufRsrc);
+    return _bufRsrc;
+  }
 
   virtual ::Rendering::GL::Resources::GLBufferAttrType getAttributeType(
       const std::string& attrName,
@@ -262,7 +265,10 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
   void deleteAllQueryDataLayouts() { _getGLResource()->deleteAllBufferLayouts(); }
 
  protected:
-  std::shared_ptr<GLBufferType> _getGLResource() const { return std::dynamic_pointer_cast<GLBufferType>(_bufRsrc); }
+  std::shared_ptr<GLBufferType> _getGLResource() const {
+    CHECK(_bufRsrc);
+    return std::dynamic_pointer_cast<GLBufferType>(_bufRsrc);
+  }
 };
 
 class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer> {
@@ -353,6 +359,7 @@ class QueryIndexBuffer : public QueryBuffer {
   ~QueryIndexBuffer();
 
   ::Rendering::GL::Resources::GLIndexBufferShPtr getGLIndexBufferPtr() const {
+    CHECK(_bufRsrc);
     return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLIndexBuffer>(_bufRsrc);
   }
 
@@ -405,6 +412,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer<::Rendering::GL::Resou
   ~QueryShaderStorageBuffer();
 
   ::Rendering::GL::Resources::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
+    CHECK(_bufRsrc);
     return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLShaderStorageBuffer>(_bufRsrc);
   }
 
@@ -449,6 +457,7 @@ class QueryIndirectVbo : public QueryBuffer {
   ~QueryIndirectVbo();
 
   ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr() const {
+    CHECK(_bufRsrc);
     return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLIndirectDrawVertexBuffer>(_bufRsrc);
   }
 
@@ -498,6 +507,7 @@ class QueryIndirectIbo : public QueryBuffer {
   ~QueryIndirectIbo();
 
   ::Rendering::GL::Resources::GLIndirectDrawIndexBufferShPtr getGLIndirectIboPtr() const {
+    CHECK(_bufRsrc);
     return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLIndirectDrawIndexBuffer>(_bufRsrc);
   }
 

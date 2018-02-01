@@ -40,30 +40,33 @@ QueryBuffer::~QueryBuffer() {
   // for each context
   if (_cudaResourceMap.size()) {
     auto gpuId = _getGpuId();
-    if (_bufRsrc->isUsable()) {
-      CUcontext currCudaCtx;
-      CUresult result = cuCtxGetCurrent(&currCudaCtx);
+    if (_bufRsrc) {
+      if (_bufRsrc->isUsable()) {
+        CUcontext currCudaCtx;
+        CUresult result = cuCtxGetCurrent(&currCudaCtx);
 
-      // NOTE: We're not checking for CUDA_ERROR_NOT_INITIALIZED
-      // since CUDA should have been initialized if there's something in
-      // _cudaResourceMap.
-      if (result != CUDA_ERROR_DEINITIALIZED) {
-        // verify that cuda's not being shut down.
-        // This destructor may have been triggered
-        // by a program exit, therefore cuda could
-        // be in shutdown mode before we get here.
+        // NOTE: We're not checking for CUDA_ERROR_NOT_INITIALIZED
+        // since CUDA should have been initialized if there's something in
+        // _cudaResourceMap.
+        if (result != CUDA_ERROR_DEINITIALIZED) {
+          // verify that cuda's not being shut down.
+          // This destructor may have been triggered
+          // by a program exit, therefore cuda could
+          // be in shutdown mode before we get here.
 
-        checkCudaErrors(result, __FILE__, __LINE__, gpuId);
-        for (const auto& item : _cudaResourceMap) {
-          checkCudaErrors(cuCtxSetCurrent(item.first), __FILE__, __LINE__, gpuId);
-          checkCudaErrors(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__, gpuId);
+          checkCudaErrors(result, __FILE__, __LINE__, gpuId);
+          for (const auto& item : _cudaResourceMap) {
+            checkCudaErrors(cuCtxSetCurrent(item.first), __FILE__, __LINE__, gpuId);
+            checkCudaErrors(cuGraphicsUnregisterResource(item.second), __FILE__, __LINE__, gpuId);
+          }
+          checkCudaErrors(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__, gpuId);
         }
-        checkCudaErrors(cuCtxSetCurrent(currCudaCtx), __FILE__, __LINE__, gpuId);
+      } else {
+        LOG(WARNING) << "QueryBuffer of type: " << _type
+                     << " has a gl resource of type: " << _bufRsrc->getResourceType()
+                     << " that is partially destroyed (unusable). There are " << _cudaResourceMap.size()
+                     << " cuda resources possibly left dangling on gpu " << gpuId << ".";
       }
-    } else {
-      LOG(WARNING) << "QueryBuffer of type: " << _type << " has a gl resource of type: " << _bufRsrc->getResourceType()
-                   << " that is partially destroyed (unusable). There are " << _cudaResourceMap.size()
-                   << " cuda resources possibly left dangling on gpu " << gpuId << ".";
     }
   }
 #endif  // HAVE_CUDA
@@ -94,6 +97,7 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes)
     CUgraphicsResource cudaRsrc = _getCudaGraphicsResource();
     _mapCudaGraphicsResource(cudaRsrc);
 
+    CHECK(_bufRsrc);
     size_t numBufBytes = _bufRsrc->getNumBytes();
 
     checkCudaErrors(cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
@@ -465,8 +469,8 @@ QueryResultIndexBuffer::QueryResultIndexBuffer(Rendering::GL::GLRenderer* render
 QueryResultIndexBuffer::~QueryResultIndexBuffer() {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
-          type) {}
+    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                        ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
                                                    Rendering::GL::Resources::BufferAccessType accessType,
@@ -481,8 +485,8 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* re
                                                    ::Rendering::GL::Resources::BufferAccessType accessType,
                                                    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer, ::Rendering::GL::Resources::GLShaderBlockLayout>(
-          type) {
+    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                        ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
 }
 

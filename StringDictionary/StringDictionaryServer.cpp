@@ -81,7 +81,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                    const std::string& comp_operator,
                    const int64_t generation,
                    const int32_t dict_id) override {
-    CHECK_LE(size_t(2), comp_operator.size());
+    CHECK_LE(comp_operator.size(), size_t(2));
     _return = getStringDictionary(dict_id)->getCompare(pattern, comp_operator, generation);
   }
 

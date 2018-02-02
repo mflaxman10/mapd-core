@@ -333,7 +333,6 @@ void setLineVertexBufferDataEntry(
     const auto tv = row[col_idx];
     const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
     if (scalar_tv) {
-      // vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv));
       vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv, targets[col_idx]));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
@@ -346,7 +345,6 @@ void setLineVertexBufferDataEntry(
     const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
     CHECK(scalar_tv_vector);
     for (const ScalarTargetValue scalar_tv : *scalar_tv_vector) {
-      // vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
       vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv, targets[col_idx]));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
@@ -819,7 +817,9 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                  &(*lineDrawBufferData.primary_vertices_ptr)[0],
                  lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType);
     cuVertexByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * DefaultNumBytesPerColumnType;
-    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+  }
+  if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(lineDataCudaHandles.verts.handle) + cuVertexByteOffset,
                    &(*lineDrawBufferData.secondary_vertices_ptr)[0],
                    lineDrawBufferData.secondary_vertices_ptr->size() * DefaultNumBytesPerColumnType);

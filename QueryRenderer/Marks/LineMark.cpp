@@ -243,7 +243,7 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto prop : props) {
     propName = prop->getName();
     propFuncName = prop->getGLSLFunc();
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
+    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
       // NOTE: Because the domains of scales can be coerced into

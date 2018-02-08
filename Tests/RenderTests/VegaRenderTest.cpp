@@ -507,7 +507,7 @@ int main(int argc, char* argv[]) {
         }
         auto tmpresults = std::make_shared<ResultSet>("", 0, 0, nullptr);
         std::vector<TargetMetaInfo> tmpmetainfo;
-        std::vector<TableIdNamePair> tableinfo = {{0, "empty_table"}};
+        std::vector<DBTableInfo> tableinfo = {{0, "empty_table"}};
         return RenderQueryExecuteData(tmpresults, tmpmetainfo, tableinfo, 0, true, vbolayout, ubolayout, nullptr);
       };
 

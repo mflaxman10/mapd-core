@@ -81,24 +81,30 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
 class BaseQueryDataTableSQL {
  public:
-  BaseQueryDataTableSQL(const std::string& tableName = "", const std::string& sqlQueryStr = "");
+  BaseQueryDataTableSQL() : _allTableInfo(new std::vector<DBTableInfo>()) {}
   virtual ~BaseQueryDataTableSQL() {}
 
   int32_t getPrimaryTableId() const;
-  std::string getPrimaryTableName() const { return (_tableNames.size() ? _tableNames[0] : ""); }
-  const std::vector<std::string>& getTablesRef() const { return _tableNames; }
+  std::string getPrimaryTableName() const {
+    CHECK(_allTableInfo);
+    return (_allTableInfo->size() ? (*_allTableInfo)[0].tableName : "");
+  }
+  const std::vector<DBTableInfo>& getAllTableInfoRef() const {
+    CHECK(_allTableInfo);
+    return *_allTableInfo;
+  }
   std::string getSqlQueryStr() const { return _sqlQueryStr; }
 
  protected:
   NPRQueryCacheShPtr _queryCachePtr;
-  std::vector<TableId> _tableIds;
-  std::vector<std::string> _tableNames;
+  std::shared_ptr<std::vector<DBTableInfo>> _allTableInfo;
   std::string _sqlQueryStr;
 
   std::string _printInfo() const {
-    std::string tableStr = (_tableNames.size() ? _tableNames[0] : "");
-    for (size_t i = 1; i < _tableNames.size(); ++i) {
-      tableStr += ", " + _tableNames[i];
+    CHECK(_allTableInfo);
+    std::string tableStr = (_allTableInfo->size() ? (*_allTableInfo)[0].tableName : "");
+    for (const auto& table_info : *_allTableInfo) {
+      tableStr += ", " + table_info.tableName;
     }
     return "sqlQuery: " + _sqlQueryStr + ", tables: " + tableStr;
   }

@@ -1770,8 +1770,8 @@ std::string QueryRenderManager::getQueryForQueryCache(const TableId tableId) con
   return _gpuCache->renderQueryCacheMap.getQueryForCache(tableId);
 }
 
-std::pair<TableId, std::string> QueryRenderManager::getPrimaryQueryCacheTableInfo(const TableId tableId) const {
-  return _gpuCache->renderQueryCacheMap.getQueryCachePrimaryTableInfo(tableId);
+const DBTableInfo& QueryRenderManager::getPrimaryQueryCacheTableInfoRef(const TableId tableId) const {
+  return _gpuCache->renderQueryCacheMap.getQueryCachePrimaryTableInfoRef(tableId);
 }
 
 std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> QueryRenderManager::getQueryCacheResults(

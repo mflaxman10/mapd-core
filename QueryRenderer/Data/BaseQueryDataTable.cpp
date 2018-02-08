@@ -26,14 +26,11 @@ std::string BaseQueryDataTableJSON::_printInfo() const {
          RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 
-BaseQueryDataTableSQL::BaseQueryDataTableSQL(const std::string& tableName, const std::string& sqlQueryStr)
-    : _tableIds({NonProjectionRenderQueryCacheMap::emptyTableId}),
-      _tableNames({tableName}),
-      _sqlQueryStr(sqlQueryStr) {}
-
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
-  return (_queryCachePtr ? _queryCachePtr->tableId
-                         : (_tableIds.size() ? _tableIds[0] : NonProjectionRenderQueryCacheMap::emptyTableId));
+  CHECK(_allTableInfo);
+  return (_queryCachePtr
+              ? _queryCachePtr->tableId
+              : (_allTableInfo->size() ? (*_allTableInfo)[0].tableId : NonProjectionRenderQueryCacheMap::emptyTableId));
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(const QueryRendererContextShPtr& ctx,
@@ -75,15 +72,15 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const rapidjson::Value& obj,
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
+  _allTableInfo.reset(new std::vector<DBTableInfo>());
   if ((itr = obj.FindMember("dbTableName")) != obj.MemberEnd()) {
     RUNTIME_EX_ASSERT(itr->value.IsString(),
                       RapidJSONUtils::getJsonParseErrorStr(
                           itr->value, "SQL data object \"" + _name + "\" \"dbTableName\" property must be a string"));
 
-    _tableNames = {itr->value.GetString()};
-  } else {
-    _tableNames.clear();
+    _allTableInfo->push_back({NonProjectionRenderQueryCacheMap::emptyTableId, itr->value.GetString()});
   }
+  // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
   _jsonPath = objPath;
 }
@@ -93,7 +90,8 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
 }
 
 void BaseQueryDataTableSQLJSON::_clear() {
-  _tableIds = {NonProjectionRenderQueryCacheMap::emptyTableId};
+  CHECK(_allTableInfo);
+  _allTableInfo->clear();
   _queryCachePtr = nullptr;
   _resultRows = nullptr;
   _rowSetMemOwner = nullptr;
@@ -125,21 +123,15 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
       _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
       if (render_execute_info.result_rows) {
-        auto& tables = render_execute_info.referenced_tables;
-        CHECK(tables.size() > 0);
-
-        LOG_IF(WARNING, !_tableNames.empty() && _tableNames[0] != tables[0].second)
-            << "The primary table to render \"" << tables[0].second
-            << "\" does not match the dbTableName json attribute: " << _tableNames[0]
+        auto& table_info = render_execute_info.referenced_tables;
+        CHECK(table_info.size() > 0);
+        CHECK(_allTableInfo);
+        LOG_IF(WARNING, !_allTableInfo->empty() && (*_allTableInfo)[0].tableName != table_info[0].tableName)
+            << "The primary table to render \"" << table_info[0].tableName
+            << "\" does not match the dbTableName json attribute: " << (*_allTableInfo)[0].tableName
             << ". Using the table referenced in the query.";
 
-        _tableNames.clear();
-        _tableIds.clear();
-
-        for (auto& tableItr : tables) {
-          _tableNames.push_back(tableItr.second);
-          _tableIds.push_back(tableItr.first);
-        }
+        _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(table_info)));
 
         _resultRows = render_execute_info.result_rows;
         _rowSetMemOwner = render_execute_info.row_set_mem_owner;
@@ -160,13 +152,13 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
             _queryCachePtr = nullptr;
             if (queryCacheMap.canFitResults(_resultRows)) {
               _queryCachePtr = queryCacheMap.addQueryResultToCache(
-                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), std::move(tables));
+                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), _allTableInfo);
             } else {
               LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
                            << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
                            << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
                            << " bytes available.";
-              _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, std::move(tables));
+              _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, _allTableInfo);
             }
           } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
             _queryCachePtr = queryCacheMap.updateQueryResultsInCache(

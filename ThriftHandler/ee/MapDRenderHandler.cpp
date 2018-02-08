@@ -92,18 +92,16 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
 
   QueryRenderer::RenderQueryExecuteData rndrExecuteData;
   auto& referenced_tables = rndrExecuteData.referenced_tables;
-  referenced_tables.resize(render_info->table_names.size());
 
-  size_t cnt = 0;
   for (auto& tableName : render_info->table_names) {
-    referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
+    referenced_tables.push_back({cat.getMetadataForTable(tableName)->tableId, std::move(tableName)});
   }
 
   if (!render_info->hasInSituData()) {
     if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
       int polyTableIdx = -1;
       for (size_t i = 0; i < referenced_tables.size(); ++i) {
-        if (is_poly_table(referenced_tables[i].first, cat)) {
+        if (is_poly_table(referenced_tables[i].tableId, cat)) {
           // NOTE: throwing std::runtime_erros, as this will be caught further up the
           // call stack and a TMapDException thrown instead
           if (polyTableIdx >= 0) {
@@ -131,7 +129,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
       }
 
       auto rendered_results = executor->renderPolygons(
-          query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr, referenced_tables[0].second);
+          query_str, exe_result, session_info, 1, *data_desc, render_info, nullptr, referenced_tables[0].tableName);
       render_timer.render_time_ms += rendered_results->getRenderTime();
       render_timer.queue_time_ms += rendered_results->getQueueTime();
     } else if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
@@ -259,11 +257,9 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
 
   QueryRenderer::RenderQueryExecuteData rndrExecuteData;
   auto& referenced_tables = rndrExecuteData.referenced_tables;
-  referenced_tables.resize(render_info->table_names.size());
 
-  size_t cnt = 0;
   for (auto& tableName : render_info->table_names) {
-    referenced_tables[cnt++] = std::make_pair(cat.getMetadataForTable(tableName)->tableId, std::move(tableName));
+    referenced_tables.push_back({cat.getMetadataForTable(tableName)->tableId, std::move(tableName)});
   }
 
   CHECK(!render_info->hasInSituData());
@@ -327,12 +323,12 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
       render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
     });
 
-    std::vector<::QueryRenderer::TableIdNamePair> referenced_tables;
+    std::vector<::QueryRenderer::DBTableInfo> referenced_tables;
     std::transform(render_info->table_names.begin(),
                    render_info->table_names.end(),
                    std::back_inserter(referenced_tables),
                    [&cat](const auto& table_name) {
-                     return std::make_pair(cat.getMetadataForTable(table_name)->tableId, table_name);
+                     return ::QueryRenderer::DBTableInfo({cat.getMetadataForTable(table_name)->tableId, table_name});
                    });
 
     // TODO(croot): Improve the logic here to determine what's determined an agg query and what's not.
@@ -508,13 +504,14 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
             });
             render_timer.execution_time_ms += execution_time;
 
-            std::vector<::QueryRenderer::TableIdNamePair> referenced_tables;
-            std::transform(render_info->table_names.begin(),
-                           render_info->table_names.end(),
-                           std::back_inserter(referenced_tables),
-                           [&cat](const auto& table_name) {
-                             return std::make_pair(cat.getMetadataForTable(table_name)->tableId, table_name);
-                           });
+            std::vector<::QueryRenderer::DBTableInfo> referenced_tables;
+            std::transform(
+                render_info->table_names.begin(),
+                render_info->table_names.end(),
+                std::back_inserter(referenced_tables),
+                [&cat](const auto& table_name) {
+                  return ::QueryRenderer::DBTableInfo({cat.getMetadataForTable(table_name)->tableId, table_name});
+                });
 
             // TODO(croot): Improve the logic here to determine what's determined an agg query and what's not.
             return QueryRenderer::RenderQueryExecuteData(nullptr,  // need the result rows to be set to nullptr in order
@@ -775,7 +772,6 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     ret.row_set.is_columnar = column_format;
 
     auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-    std::string table_name;
     bool isCache = (table_id < 0);  // Table ids < -1 indicate rendered non-projection queries.
                                     // The results of these queries may be cached, and if not
                                     // cached, then the queries will be re-run here.
@@ -783,10 +779,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     if (isCache) {
       // Query is a non-projection query and may be cached.
       auto total_time = measure<>::execution([&]() {
-        auto cache_table_id = table_id;
-
-        // retrieve the table_id and table_name of the primary table from the query
-        std::tie(table_id, table_name) = render_manager_->getPrimaryQueryCacheTableInfo(cache_table_id);
+        // retrieve the tableinfo of the primary table from the query
+        const auto& table_info = render_manager_->getPrimaryQueryCacheTableInfoRef(table_id);
 
         auto itr = table_col_names.find(vega_table_name);
         if (itr == table_col_names.end() || itr->second.empty()) {
@@ -799,13 +793,13 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
             {}};
         const ResultSet* resultRowPtr;
         const std::vector<TargetMetaInfo>* resultRowShapePtr;
-        std::tie(resultRowPtr, resultRowShapePtr) = render_manager_->getQueryCacheResults(cache_table_id);
+        std::tie(resultRowPtr, resultRowShapePtr) = render_manager_->getQueryCacheResults(table_id);
 
         if (!resultRowPtr || !resultRowShapePtr->size()) {
           // cached results don't exist for the query. The cache may have been cleared or the query itself
           // may be fast enough to run per-hit-test.
           // Rerun query here.
-          std::string query_str = render_manager_->getQueryForQueryCache(cache_table_id);
+          std::string query_str = render_manager_->getQueryForQueryCache(table_id);
           throw std::runtime_error("Cannot retrieve results for query \"" + query_str +
                                    "\". The results have not been cached for hit-testing.");
         }
@@ -821,7 +815,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
         TColumnType col_info;
         TRow trow;
         std::vector<std::pair<std::string, size_t>> unusedProjIdx;
-        bool isPolyCache = render_manager_->isPolyQueryCache(cache_table_id);
+        bool isPolyCache = render_manager_->isPolyQueryCache(table_id);
 
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated
@@ -885,7 +879,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               if (crt_row.empty()) {
                 throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
                                          std::to_string(row_id) + " for query \"" +
-                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
                                          std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
               }
               TColumn tcol;
@@ -899,7 +893,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               if (crt_row.empty()) {
                 throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
                                          std::to_string(row_id) + " for query \"" +
-                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
                                          std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
               }
               trow.cols[idx] = mapd_handler_->value_to_thrift(crt_row[i], (*resultRowShapePtr)[i].get_type_info());
@@ -917,7 +911,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
         // TODO(croot): only support poly tables right now, but extend to anything else
         // as long as the original table is back-referencable.
         if (isPolyCache) {
-          CHECK(is_poly_table(table_id, cat)) << "Table: " << table_id << " is not a poly table";
+          CHECK(is_poly_table(table_info.tableId, cat)) << "Table: " << table_info.tableId << " is not a poly table";
 
           if (unusedProjIdx.size()) {
             auto poly_row_id = row_id;
@@ -942,7 +936,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
               if (crt_row.empty()) {
                 throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
                                          std::to_string(row_id) + " for poly render query \"" +
-                                         render_manager_->getQueryForQueryCache(cache_table_id) + "\" at pixel [" +
+                                         render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
                                          std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
               }
 
@@ -966,8 +960,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
             // TODO(croot): what about non-projection queries?
             // TODO(croot): what about poly tables?
-            const auto query_str =
-                "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " + std::to_string(poly_row_id) + ";";
+            const auto query_str = "SELECT " + projection + " FROM " + table_info.tableName +
+                                   " WHERE rowid = " + std::to_string(poly_row_id) + ";";
 
             TQueryResult tmpResult;
             if (leaf_aggregator.leafCount() > 0) {
@@ -1016,12 +1010,6 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     } else {
       auto td = cat.getMetadataForTable(table_id);
       CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-      CHECK(!isCache || td->tableName == table_name)
-          << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
-
-      if (!table_name.size()) {
-        table_name = td->tableName;
-      }
 
       auto itr = table_col_names.find(vega_table_name);
       if (itr == table_col_names.end()) {
@@ -1034,7 +1022,7 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
       // TODO(croot): what about non-projection queries?
       // TODO(croot): what about poly tables?
       const auto query_str =
-          "SELECT " + projection + " FROM " + table_name + " WHERE rowid = " + std::to_string(row_id) + ";";
+          "SELECT " + projection + " FROM " + td->tableName + " WHERE rowid = " + std::to_string(row_id) + ";";
 
       if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE

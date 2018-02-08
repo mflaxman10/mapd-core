@@ -240,7 +240,7 @@ struct NonProjectionRenderQueryCache {
   size_t cachedBytes;
   std::shared_ptr<ResultSet> results;
   std::vector<TargetMetaInfo> resultsRowShape;
-  std::vector<std::pair<TableId, std::string>> usedTablesInQuery;
+  std::shared_ptr<std::vector<DBTableInfo>> usedTablesInQuery;
   std::chrono::milliseconds lastUsedTime;
 
   explicit NonProjectionRenderQueryCache(const TableId tableId,
@@ -248,7 +248,7 @@ struct NonProjectionRenderQueryCache {
                                          const size_t numBytes,
                                          const std::shared_ptr<ResultSet>& results,
                                          const std::vector<TargetMetaInfo>&& resultsRowShape,
-                                         const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery)
+                                         const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery)
       : tableId(tableId),
         sqlStr(sqlStr),
         cachedBytes(numBytes),
@@ -257,10 +257,11 @@ struct NonProjectionRenderQueryCache {
         usedTablesInQuery(usedTablesInQuery),
         lastUsedTime(getCurrentTimeMS()) {}
 
-  std::pair<TableId, std::string> getPrimaryTableInfo() const {
-    RUNTIME_EX_ASSERT(usedTablesInQuery.size() > 0,
+  const DBTableInfo& getPrimaryTableInfoRef() const {
+    CHECK(usedTablesInQuery);
+    RUNTIME_EX_ASSERT(usedTablesInQuery->size() > 0,
                       "Cannot get primary table info for query \"" + sqlStr + "\". There is no table info supplied.");
-    return usedTablesInQuery[0];
+    return (*usedTablesInQuery)[0];
   }
 };
 
@@ -278,10 +279,10 @@ class NonProjectionRenderQueryCacheMap {
   NPRQueryCacheShPtr addQueryResultToCache(const std::string& sqlStr,
                                            const std::shared_ptr<ResultSet>& results,
                                            const std::vector<TargetMetaInfo>&& resultRowShape,
-                                           const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery);
+                                           const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery);
 
   NPRQueryCacheShPtr addQueryOnlyToCache(const std::string& sqlStr,
-                                         const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery);
+                                         const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery);
 
   NPRQueryCacheShPtr updateQueryResultsInCache(const std::string& sqlStr,
                                                const std::shared_ptr<ResultSet>& results,
@@ -297,7 +298,7 @@ class NonProjectionRenderQueryCacheMap {
   bool hasQueryCache(const TableId tableId);
 
   std::string getQueryForCache(const TableId tableId) const;
-  std::pair<TableId, std::string> getQueryCachePrimaryTableInfo(const TableId tableId) const;
+  const DBTableInfo& getQueryCachePrimaryTableInfoRef(const TableId tableId) const;
 
   bool canFitResults(const std::shared_ptr<ResultSet>& newResults);
   bool canFitUpdatedResults(const std::string& sqlStr, const std::shared_ptr<ResultSet>& updatedResults);

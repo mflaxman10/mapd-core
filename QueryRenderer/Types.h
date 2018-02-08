@@ -47,8 +47,6 @@ class JSONRefObject {
   }
 
  protected:
-  // JSONRefObject(const RefType refType, const std::string& name) : _name(name), _refType(refType) {}
-
   JSONRefObject(const RefType refType, const std::string& name, const rapidjson::Pointer& jsonPath)
       : _name(name), _jsonPath(jsonPath), _refType(refType) {}
 
@@ -241,7 +239,15 @@ struct HitInfo {
   HitInfo(const TableId tableId, const uint64_t rowId, const uint8_t vegaDataId, const int16_t nodeIdx = -1)
       : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId), nodeIdx(nodeIdx) {}
 };
-typedef std::pair<TableId, decltype(TableDescriptor::tableName)> TableIdNamePair;
+
+struct DBTableInfo {
+  TableId tableId;
+  std::string tableName;
+
+  inline bool operator==(const DBTableInfo& other) const {
+    return tableId == other.tableId && tableName == other.tableName;
+  }
+};
 
 struct RenderRequestInfo {
   typedef boost::variant<std::string, RawRenderData> RenderOutput;
@@ -274,7 +280,7 @@ struct RenderRequestInfo {
 struct RenderQueryExecuteData {
   std::shared_ptr<ResultSet> result_rows;
   std::vector<TargetMetaInfo> target_meta_info;
-  std::vector<TableIdNamePair> referenced_tables;
+  std::vector<DBTableInfo> referenced_tables;
   int64_t execute_time_ms;
   bool in_situ_data;  // true if query results are written directly to gl buffers.
   std::shared_ptr<QueryDataLayout> vbo_data_layout;
@@ -285,7 +291,7 @@ struct RenderQueryExecuteData {
 
   RenderQueryExecuteData(const std::shared_ptr<ResultSet> result_rows,
                          const std::vector<TargetMetaInfo>& target_meta_info,
-                         const std::vector<TableIdNamePair>& referenced_tables,
+                         const std::vector<DBTableInfo>& referenced_tables,
                          const int64_t execute_time_ms,
                          const bool in_situ_data,
                          const QueryDataLayoutShPtr vbo_data_layout,

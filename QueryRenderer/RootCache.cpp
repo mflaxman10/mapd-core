@@ -916,7 +916,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultRowShape,
-    const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery) {
+    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery) {
   // TODO(croot): make thread safe?
 
   _purgeUnusedCaches();
@@ -942,7 +942,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
 
   auto rtnpair = _queryResultMap.emplace(new NonProjectionRenderQueryCache(
-      tableId, sqlStr, numBytes, results, std::move(resultRowShape), std::move(usedTablesInQuery)));
+      tableId, sqlStr, numBytes, results, std::move(resultRowShape), usedTablesInQuery));
   CHECK(rtnpair.second);
 
   _totalCachedBytes += numBytes;
@@ -952,7 +952,7 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
 
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
     const std::string& sqlStr,
-    const std::vector<std::pair<TableId, std::string>>&& usedTablesInQuery) {
+    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery) {
   // TODO(croot): make thread safe?
 
   _purgeUnusedCaches();
@@ -967,8 +967,8 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
   auto tableId = _getNextUnusedTableId();
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
 
-  auto rtnpair = _queryResultMap.emplace(new NonProjectionRenderQueryCache(
-      tableId, sqlStr, 0, nullptr, std::vector<TargetMetaInfo>(), std::move(usedTablesInQuery)));
+  auto rtnpair = _queryResultMap.emplace(
+      new NonProjectionRenderQueryCache(tableId, sqlStr, 0, nullptr, std::vector<TargetMetaInfo>(), usedTablesInQuery));
   CHECK(rtnpair.second);
 
   return *(rtnpair.first);
@@ -1081,12 +1081,11 @@ std::string NonProjectionRenderQueryCacheMap::getQueryForCache(const TableId tab
   return (*itr)->sqlStr;
 }
 
-std::pair<TableId, std::string> NonProjectionRenderQueryCacheMap::getQueryCachePrimaryTableInfo(
-    const TableId tableId) const {
+const DBTableInfo& NonProjectionRenderQueryCacheMap::getQueryCachePrimaryTableInfoRef(const TableId tableId) const {
   auto itr = _queryResultMap.find(tableId);
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
                     "A render query result cache for table id " + std::to_string(tableId) + " does not exist.");
-  return (*itr)->getPrimaryTableInfo();
+  return (*itr)->getPrimaryTableInfoRef();
 }
 
 bool NonProjectionRenderQueryCacheMap::canFitResults(const std::shared_ptr<ResultSet>& newResults) {

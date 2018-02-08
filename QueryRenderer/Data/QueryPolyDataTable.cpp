@@ -737,8 +737,9 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     }
     _polysKey = itr->value.GetString();
 
+    CHECK(_allTableInfo);
     RUNTIME_EX_ASSERT(
-        !_tableNames.empty() && !_tableNames[0].empty(),
+        !_allTableInfo->empty() && !(*_allTableInfo)[0].tableName.empty(),
         RapidJSONUtils::getJsonParseErrorStr(
             obj,
             "Poly data object \"" + _name +

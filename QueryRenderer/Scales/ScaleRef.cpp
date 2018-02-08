@@ -128,8 +128,8 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
                             _scalePtr->getName() +
                             "\" is being referenced, but its domain has dictionary-encoded strings and it's already "
                             "tied to table: " +
-                            _scalePtr->_getDomainOverrideTableName() + " whereas this reference is tied to table: " +
-                            dataTable->getPrimaryTableName() +
+                            _scalePtr->_getDomainOverrideTableName() +
+                            " whereas this reference is tied to table: " + dataTable->getPrimaryTableName() +
                             ". Any references to accumulation scales that have a dictionary-encoded string domain "
                             "must use the same "
                             "data table.");
@@ -152,9 +152,7 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
 }
 
 void BaseScaleRef::_deleteScalePtr() {
-  _rndrPropPtr->_unsubscribeFromScaleEvent(_scalePtr);
-  _rndrPropPtr->_clearAccumulatorFromScale(_scalePtr);
-  _rndrPropPtr->_setShaderDirty();
+  _rndrPropPtr->_clearScalePtrForReplacement(_scalePtr);
   _scalePtr = nullptr;
 }
 

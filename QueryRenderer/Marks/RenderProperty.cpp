@@ -568,8 +568,15 @@ void BaseRenderProperty::_clearScalePtr() {
   }
 
   _unsubscribeFromScaleEvent(_scalePtr);
+  _clearAccumulatorFromScale(_scalePtr);
   _scaleConfigPtr = nullptr;
   _scalePtr = nullptr;
+}
+
+void BaseRenderProperty::_clearScalePtrForReplacement(const ScaleShPtr& scalePtr) {
+  _unsubscribeFromScaleEvent(scalePtr);
+  _clearAccumulatorFromScale(scalePtr);
+  _setShaderDirty();
 }
 
 bool BaseRenderProperty::_checkAccumulator(const ScaleShPtr& scalePtr) {
@@ -910,7 +917,7 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const S
   }
 
   if (!isCurrentScale) {
-    _unsubscribeFromScaleEvent(_scalePtr);
+    _clearScalePtrForReplacement(_scalePtr);
   }
   BaseRenderProperty::_updateScalePtr(scalePtr);
   if (!isCurrentScale) {

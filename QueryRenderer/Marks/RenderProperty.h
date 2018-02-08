@@ -200,6 +200,7 @@ class BaseRenderProperty {
   void _clearFieldPath();
   void _clearDataPtr();
   void _clearScalePtr();
+  void _clearScalePtrForReplacement(const ScaleShPtr& scalePtr);
 
   bool _checkAccumulator(const ScaleShPtr& scalePtr);
   void _setAccumulatorFromScale(const ScaleShPtr& scalePtr);
@@ -422,7 +423,7 @@ class RenderProperty : public BaseRenderProperty {
     }
 
     if (!isCurrentScale) {
-      _unsubscribeFromScaleEvent(_scalePtr);
+      _clearScalePtrForReplacement(_scalePtr);
     }
     BaseRenderProperty::_updateScalePtr(scalePtr);
     if (!isCurrentScale) {

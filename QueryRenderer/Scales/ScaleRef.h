@@ -21,7 +21,7 @@ class BaseScaleRef {
  public:
   BaseScaleRef(const QueryRendererContextShPtr& ctx, const ScaleShPtr& scalePtr, BaseRenderProperty* rndrProp);
 
-  virtual ~BaseScaleRef() { _deleteScalePtr(); }
+  virtual ~BaseScaleRef() {}
 
   std::string getName() const;
   const std::string& getNameRef();
@@ -240,6 +240,11 @@ class ScaleRef : public BaseScaleRef {
 
   void updateScaleRef(const ScaleShPtr& scalePtr) {
     if (scalePtr != _scalePtr) {
+      // TODO(croot): does we ever reach this code? As of 02/09/2017 it seems this function is only called by a render
+      // property during a
+      // scale update event cb, which means the scale isn't being replaced, but updated. By that logic, scalePtr should
+      // always equal _scalePtr in the above if (). I don't recall why I put this in in the first place. There was a
+      // special case, but perhaps that special case is now treated differently? Need to investigate this.
       _deleteScalePtr();
       _scalePtr = scalePtr;
     }

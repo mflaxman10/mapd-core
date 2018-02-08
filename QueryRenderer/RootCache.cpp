@@ -408,6 +408,21 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions), initTableData.numVertBytes, 0);
     sqlPolyCache->setVboLayout(vertLayoutPtr);
   }
+  if (cachedBuffers->vbo && cachedBuffers->vbo != polyCache->vbo) {
+    // This is an edge case where a new vbo/ibo for a poly table is used. However, this could be problematic because any
+    // VAOs that are used for rendering that are using the old vbo/ibo are not notified of this switch and therefore not
+    // rebuilt. If a new VAO isn't rebuilt, you could either be using the old vbo/ibo in the render, or an error could
+    // be thrown when trying to render from the old vao. I don't think this case should ever happen since the ptrs
+    // in cachedBuffer should always be in sync with the polyCache ptrs. However, if this is indeed an edge-case that
+    // needs handling, it could be problematic because we have to somehow dirty the buffers in cachedBuffers, but when
+    // would that dirty flag be unset? Could not do it here. It would have to be after the buffers are used for
+    // rendering. Where to do that is not exactly straight forward. There are places we can do that (in
+    // QueryRenderManager.cpp), but it's not worth pursuing right now unless we find out that this is indeed an
+    // edge-case needing a resolution.
+    LOG(WARNING) << "A new vbo buffer: " << std::hex << polyCache->vbo.get()
+                 << " is replacing the vbo: " << cachedBuffers->vbo.get() << " for the poly table \"" << polyTableName
+                 << "\". This may not properly rebuild any VAOs referencing the vbo that is being replaced.";
+  }
   cachedBuffers->vbo = polyCache->vbo;
 
   if (initTableData.numIndexBytes > 0) {
@@ -420,6 +435,12 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     if (polyCache->ibo) {
       polyCache->ibo->resize(0);
     }
+  }
+  if (cachedBuffers->ibo && cachedBuffers->ibo != polyCache->ibo) {
+    // See the comment above regarding this edge-case.
+    LOG(WARNING) << "A new ibo buffer: " << std::hex << polyCache->ibo.get()
+                 << " is replacing the ibo: " << cachedBuffers->ibo.get() << " for the poly table \"" << polyTableName
+                 << "\". This may not properly rebuild any VAOs referencing the ibo that is being replaced.";
   }
   cachedBuffers->ibo = polyCache->ibo;
 

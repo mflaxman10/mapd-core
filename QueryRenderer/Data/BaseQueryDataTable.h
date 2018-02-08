@@ -140,9 +140,9 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;
+  RenderQuerySpecialtyType _renderQueryType;
 
  private:
-  RenderQuerySpecialtyType _renderQueryType;
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 

@@ -26,6 +26,15 @@ struct ExecuteStepResult {
 
 class PendingRenderClosure {
  public:
+  typedef std::function<RenderQueryParseData(const Catalog_Namespace::SessionInfo&,
+                                             RenderInfo*,
+                                             RenderQueryExecuteTimer&,
+                                             Executor*,
+                                             const std::string&,
+                                             const rapidjson::Value*,
+                                             const RenderQuerySpecialtyType)>
+      PendingQueryParseCB;
+
   typedef std::function<RenderQueryExecuteData(const Catalog_Namespace::SessionInfo&,
                                                RenderInfo*,
                                                RenderQueryExecuteTimer&,
@@ -33,7 +42,7 @@ class PendingRenderClosure {
                                                const std::string&,
                                                const rapidjson::Value*,
                                                const RenderQuerySpecialtyType)>
-      QueryExecCB;
+      PendingQueryExecCB;
 
   static PendingRenderClosure* create(const int64_t node_idx,
                                       std::unique_ptr<RelAlgExecutor>& ra_executor,
@@ -41,7 +50,8 @@ class PendingRenderClosure {
                                       QueryRenderManager* render_manager,
                                       const std::string& vega_json,
                                       std::unique_ptr<RenderInfo>& render_info,
-                                      QueryExecCB query_exec_cb);
+                                      PendingQueryParseCB query_parse_cb,
+                                      PendingQueryExecCB query_exec_cb);
 
   static ExecuteStepResult executeNextStep(const int64_t render_id, const AggDataMap& merged_data);
   int64_t getId() const;
@@ -55,7 +65,8 @@ class PendingRenderClosure {
                        QueryRenderManager* render_manager,
                        const std::string& vega_json,
                        std::unique_ptr<RenderInfo>& render_info,
-                       QueryExecCB query_exec_cb);
+                       PendingQueryParseCB query_parse_cb,
+                       PendingQueryExecCB query_exec_cb);
 
   ExecuteStepResult executeNextStep(const AggDataMap& merged_data);
 
@@ -68,7 +79,8 @@ class PendingRenderClosure {
   std::string vega_json_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
   std::unique_ptr<RenderInfo> render_info_;
-  QueryExecCB query_exec_cb_;
+  PendingQueryParseCB query_parse_cb_;
+  PendingQueryExecCB query_exec_cb_;
   std::unique_ptr<std::lock_guard<std::mutex>> render_lock_;
   std::unique_ptr<ScopeGuard> leaf_render_cleanup_;
   std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during executeNextRenderStep

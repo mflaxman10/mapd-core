@@ -45,6 +45,7 @@ class QueryRenderer {
 
   void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
+                               QueryParseCB parseFunc,
                                QueryExecCB execFunc,
                                std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
                                const int16_t node_idx = -1);

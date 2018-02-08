@@ -600,10 +600,12 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
 }
 
 void QueryRenderer::setQueryExecutionParams(Executor* executor,
+                                            QueryParseCB parseFunc,
                                             QueryExecCB execFunc,
                                             std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
                                             const int16_t nodeIdx) {
   _ctx->executor_ = executor;
+  _ctx->parseFunc_ = parseFunc;
   _ctx->execFunc_ = execFunc;
   _ctx->renderTimer_ = renderTimer;
   _ctx->nodeIdx_ = nodeIdx;

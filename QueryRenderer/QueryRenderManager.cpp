@@ -1410,7 +1410,7 @@ void QueryRenderManager::_executeVegaParse(const std::string& userId,
   }
 
   // Note: this time includes query queue time
-  renderTimerPtr->vega_parse_time_ms = timer_stop(clock_begin) - renderTimerPtr->execution_time_ms;
+  renderTimerPtr->vega_parse_time_ms = timer_stop(clock_begin) - renderTimerPtr->getFullExecutionTime();
 }
 
 RenderRequestInfo QueryRenderManager::_executeRender(const std::string& userId,
@@ -1437,7 +1437,7 @@ RenderRequestInfo QueryRenderManager::_executeRender(const std::string& userId,
   renderTimerPtr->render_time_ms = timer_stop(clock_begin);
 
   return RenderRequestInfo(
-      std::move(renderdata), renderTimerPtr->execution_time_ms, renderTimerPtr->getFullRenderTime());
+      std::move(renderdata), renderTimerPtr->getFullExecutionTime(), renderTimerPtr->getFullRenderTime());
 }
 
 void QueryRenderManager::_cleanupDistributedRender(const std::string& userId, const int widgetId) {
@@ -1454,6 +1454,7 @@ void QueryRenderManager::_setDistributedExecutionParamsInternal(
     const std::string& userId,
     const int widgetId,
     Executor* executor,
+    QueryParseCB queryParseFunc,
     QueryExecCB queryExecFunc,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
     const int16_t nodeIdx,
@@ -1464,7 +1465,7 @@ void QueryRenderManager::_setDistributedExecutionParamsInternal(
       _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
     }
     _setActiveUserWidgetInternal(userId, widgetId);
-    _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr, nodeIdx);
+    _activeItr->renderer->setQueryExecutionParams(executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
   });
 }
 
@@ -1559,6 +1560,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const std::string& 
                                                              const std::string& jsonStr,
                                                              Executor* executor,
                                                              RenderInfo* renderInfo,
+                                                             QueryParseCB queryParseFunc,
                                                              QueryExecCB queryExecFunc,
                                                              QueryRenderCB queryRenderFunc,
                                                              const bool doHitTest,
@@ -1575,7 +1577,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const std::string& 
         }
         _setActiveUserWidgetInternal(userId, widgetId);
 
-        _activeItr->renderer->setQueryExecutionParams(executor, queryExecFunc, renderTimerPtr, nodeIdx);
+        _activeItr->renderer->setQueryExecutionParams(executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
         _executeVegaParse(userId, widgetId, jsonStr, renderInfo, renderTimerPtr);
         rtn = _executeRender(userId, widgetId, renderTimerPtr, queryRenderFunc);
       },
@@ -1592,6 +1594,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const UserWidgetPai
                                                              const std::string& jsonStr,
                                                              Executor* executor,
                                                              RenderInfo* renderInfo,
+                                                             QueryParseCB queryParseFunc,
                                                              QueryExecCB queryExecFunc,
                                                              QueryRenderCB queryRenderFunc,
                                                              const bool doHitTest,
@@ -1602,6 +1605,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(const UserWidgetPai
                                 jsonStr,
                                 executor,
                                 renderInfo,
+                                queryParseFunc,
                                 queryExecFunc,
                                 queryRenderFunc,
                                 doHitTest,
@@ -1614,6 +1618,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(const UserWidget
                                                                 const std::string& jsonStr,
                                                                 Executor* executor,
                                                                 RenderInfo* renderInfo,
+                                                                QueryParseCB queryParseFunc,
                                                                 QueryExecCB queryExecFunc,
                                                                 const bool doHitTest,
                                                                 const bool doDepthTest) {
@@ -1623,6 +1628,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(const UserWidget
                                    jsonStr,
                                    executor,
                                    renderInfo,
+                                   queryParseFunc,
                                    queryExecFunc,
                                    doHitTest,
                                    doDepthTest);
@@ -1634,6 +1640,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(const std::strin
                                                                 const std::string& jsonStr,
                                                                 Executor* executor,
                                                                 RenderInfo* renderInfo,
+                                                                QueryParseCB queryParseFunc,
                                                                 QueryExecCB queryExecFunc,
                                                                 const bool doHitTest,
                                                                 const bool doDepthTest) {
@@ -1643,6 +1650,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(const std::strin
       jsonStr,
       executor,
       renderInfo,
+      queryParseFunc,
       queryExecFunc,
       [](const QueryRendererUqPtr& activeRenderer) { return activeRenderer->renderRawData(); },
       doHitTest,
@@ -1655,6 +1663,7 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& userId
                                                        const std::string& jsonStr,
                                                        Executor* executor,
                                                        RenderInfo* renderInfo,
+                                                       QueryParseCB queryParseFunc,
                                                        QueryExecCB queryExecFunc,
                                                        const int compressionLevel,
                                                        const bool doHitTest,
@@ -1664,6 +1673,7 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& userId
                                 jsonStr,
                                 executor,
                                 renderInfo,
+                                queryParseFunc,
                                 queryExecFunc,
                                 [this, &compressionLevel](const QueryRendererUqPtr& activeRenderer) {
                                   auto pngdata = activeRenderer->renderToPng(compressionLevel);

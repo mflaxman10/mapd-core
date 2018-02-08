@@ -120,10 +120,10 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       CHECK(obj);
       auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _renderQueryType);
 
-      _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
-      _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
+      _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
+      _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();
       if (render_execute_info.result_rows) {
-        auto& table_info = render_execute_info.referenced_tables;
+        auto& table_info = render_execute_info.getReferencedTables();
         CHECK(table_info.size() > 0);
         CHECK(_allTableInfo);
         LOG_IF(WARNING, !_allTableInfo->empty() && (*_allTableInfo)[0].tableName != table_info[0].tableName)
@@ -152,7 +152,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
             _queryCachePtr = nullptr;
             if (queryCacheMap.canFitResults(_resultRows)) {
               _queryCachePtr = queryCacheMap.addQueryResultToCache(
-                  sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info), _allTableInfo);
+                  sqlQueryToUse, _resultRows, std::move(render_execute_info.getTargetMetaInfo()), _allTableInfo);
             } else {
               LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
                            << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
@@ -162,7 +162,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
             }
           } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
             _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
-                sqlQueryToUse, _resultRows, std::move(render_execute_info.target_meta_info));
+                sqlQueryToUse, _resultRows, std::move(render_execute_info.getTargetMetaInfo()));
           } else {
             // cannot store the results in the cache, so we need to force
             // the query to run on hit-testing. That means removing the cached results

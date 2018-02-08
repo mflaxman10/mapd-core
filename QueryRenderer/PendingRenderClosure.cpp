@@ -10,7 +10,8 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
                                            QueryRenderManager* render_manager,
                                            const std::string& vega_json,
                                            std::unique_ptr<RenderInfo>& render_info,
-                                           QueryExecCB query_exec_cb)
+                                           PendingQueryParseCB query_parse_cb,
+                                           PendingQueryExecCB query_exec_cb)
     : parsed_(false),
       id_(id),
       node_idx_(node_idx),
@@ -20,6 +21,7 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
       vega_json_(vega_json),
       render_timer_(new RenderQueryExecuteTimer()),
       render_info_(std::move(render_info)),
+      query_parse_cb_(query_parse_cb),
       query_exec_cb_(query_exec_cb),
       render_lock_(new std::lock_guard<std::mutex>(render_manager->_renderMtx)) {
   CHECK(render_manager_ && render_info_);
@@ -27,19 +29,29 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
     render_manager_->_cleanupDistributedRender(render_info_->session_id, render_info_->render_widget_id);
   }));
 
-  auto my_cb = std::bind(query_exec_cb_,
-                         session_info_,
-                         render_info_.get(),
-                         std::placeholders::_1,
-                         std::placeholders::_2,
-                         std::placeholders::_3,
-                         std::placeholders::_4,
-                         std::placeholders::_5);
+  auto my_parse_cb = std::bind(query_parse_cb_,
+                               session_info_,
+                               render_info_.get(),
+                               std::placeholders::_1,
+                               std::placeholders::_2,
+                               std::placeholders::_3,
+                               std::placeholders::_4,
+                               std::placeholders::_5);
+
+  auto my_exec_cb = std::bind(query_exec_cb_,
+                              session_info_,
+                              render_info_.get(),
+                              std::placeholders::_1,
+                              std::placeholders::_2,
+                              std::placeholders::_3,
+                              std::placeholders::_4,
+                              std::placeholders::_5);
 
   render_manager_->_setDistributedExecutionParamsInternal(render_info_->session_id,
                                                           render_info_->render_widget_id,
                                                           ra_executor_->getExecutor(),
-                                                          my_cb,
+                                                          my_parse_cb,
+                                                          my_exec_cb,
                                                           render_timer_,
                                                           node_idx_,
                                                           true,
@@ -92,7 +104,8 @@ PendingRenderClosure* PendingRenderClosure::create(const int64_t node_idx,
                                                    QueryRenderManager* render_manager,
                                                    const std::string& vega_json,
                                                    std::unique_ptr<RenderInfo>& render_info,
-                                                   QueryExecCB query_exec_cb) {
+                                                   PendingQueryParseCB query_parse_cb,
+                                                   PendingQueryExecCB query_exec_cb) {
   CHECK(render_manager && render_info);
 
   std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
@@ -106,6 +119,7 @@ PendingRenderClosure* PendingRenderClosure::create(const int64_t node_idx,
                                                                                               render_manager,
                                                                                               vega_json,
                                                                                               render_info,
+                                                                                              query_parse_cb,
                                                                                               query_exec_cb)));
   ++pending_render_next_id_;
   CHECK(it_ok.second);

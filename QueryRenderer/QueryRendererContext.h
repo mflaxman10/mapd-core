@@ -47,6 +47,7 @@ class QueryRendererContext {
   }
 
   Executor* getExecutor() { return executor_; }
+  QueryParseCB getQueryParseFunc() { return parseFunc_; }
   QueryExecCB getQueryExecutionFunc() { return execFunc_; }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
   int16_t getNodeIdx() const { return nodeIdx_; }
@@ -182,6 +183,7 @@ class QueryRendererContext {
   std::unordered_set<std::string> _accumulatorScales;
 
   Executor* executor_;
+  QueryParseCB parseFunc_;
   QueryExecCB execFunc_;
   std::shared_ptr<RenderQueryExecuteTimer> renderTimer_;
   int16_t nodeIdx_;

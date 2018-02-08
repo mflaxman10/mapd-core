@@ -508,11 +508,11 @@ int main(int argc, char* argv[]) {
         auto tmpresults = std::make_shared<ResultSet>("", 0, 0, nullptr);
         std::vector<TargetMetaInfo> tmpmetainfo;
         std::vector<DBTableInfo> tableinfo = {{0, "empty_table"}};
-        return RenderQueryExecuteData(tmpresults, tmpmetainfo, tableinfo, 0, true, vbolayout, ubolayout, nullptr);
+        return RenderQueryExecuteData(tmpmetainfo, tableinfo, vbolayout, ubolayout, tmpresults, true, nullptr);
       };
 
-      auto renderInfo =
-          renderManager->runRenderRequest(userId, widgetId, configJSON, nullptr, &render_info, queryExecFunc, 5, true);
+      auto renderInfo = renderManager->runRenderRequest(
+          userId, widgetId, configJSON, nullptr, &render_info, nullptr, queryExecFunc, 5, true);
 
       auto image = boost::get<std::string>(renderInfo.renderData);
       std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png", std::ios::binary);

@@ -63,6 +63,7 @@ class LeafAggregator {
                                           Executor* executor,
                                           QueryRenderer::QueryRenderManager* render_manager,
                                           RenderInfo* render_info,
+                                          QueryRenderer::QueryParseCB query_parse_func,
                                           QueryRenderer::QueryExecCB query_exec_func,
                                           const int compress_level = -1,
                                           const bool do_hit_test = false,

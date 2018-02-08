@@ -321,34 +321,34 @@ void GLRenderer::setBlendEquationSeparate(const GLenum modeRGB, const GLenum mod
   }
 }
 
-void GLRenderer::setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass)
-{
-    MAPD_CHECK_GL_ERROR(glStencilOp(sfail, dpfail, dppass));
+void GLRenderer::setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass) {
+  MAPD_CHECK_GL_ERROR(glStencilOp(sfail, dpfail, dppass));
 }
 
-void GLRenderer::setStencilOpSeparate(const gl::GLenum face, const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass)
-{
-    MAPD_CHECK_GL_ERROR(glStencilOpSeparate(face, sfail, dpfail, dppass));
+void GLRenderer::setStencilOpSeparate(const gl::GLenum face,
+                                      const gl::GLenum sfail,
+                                      const gl::GLenum dpfail,
+                                      const gl::GLenum dppass) {
+  MAPD_CHECK_GL_ERROR(glStencilOpSeparate(face, sfail, dpfail, dppass));
 }
 
-void GLRenderer::setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask)
-{
-    MAPD_CHECK_GL_ERROR(glStencilFunc(func, ref, mask));
+void GLRenderer::setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask) {
+  MAPD_CHECK_GL_ERROR(glStencilFunc(func, ref, mask));
 }
 
-void GLRenderer::setStencilFuncSeparate(const gl::GLenum face, const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask)
-{
-    MAPD_CHECK_GL_ERROR(glStencilFuncSeparate(face, func, ref, mask));
+void GLRenderer::setStencilFuncSeparate(const gl::GLenum face,
+                                        const gl::GLenum func,
+                                        const gl::GLint ref,
+                                        const gl::GLuint mask) {
+  MAPD_CHECK_GL_ERROR(glStencilFuncSeparate(face, func, ref, mask));
 }
 
-void GLRenderer::setStencilMask(const gl::GLuint mask)
-{
-    MAPD_CHECK_GL_ERROR(glStencilMask(mask));
+void GLRenderer::setStencilMask(const gl::GLuint mask) {
+  MAPD_CHECK_GL_ERROR(glStencilMask(mask));
 }
 
-void GLRenderer::setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask)
-{
-    MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
+void GLRenderer::setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask) {
+  MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
 }
 
 void GLRenderer::setLineWidth(const float lineWidth) {
@@ -648,8 +648,9 @@ void GLRenderer::drawIndirectIndexBuffers(const GLenum primitiveMode, const size
     ibo = getBoundIndexBuffer();
   }
 
-  CHECK(indirectBuffer != nullptr && indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_INDEX_BUFFER &&
-        ibo != nullptr);
+  CHECK(indirectBuffer);
+  CHECK(indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_INDEX_BUFFER);
+  CHECK(ibo) << "has vao: " << (vao ? "true" : "false");
 
   if (numItemsToDraw < 0) {
     numItemsToDraw = indirectBuffer->numItems();
@@ -815,13 +816,11 @@ void GLRenderer::_cleanupResources() {
   }
 }
 
-void GLRenderer::finish()
-{
+void GLRenderer::finish() {
   MAPD_CHECK_GL_ERROR(glFinish());
 }
 
-void GLRenderer::enableDebugging(GLDEBUGPROC callback, void* userParam, bool synchronous)
-{
+void GLRenderer::enableDebugging(GLDEBUGPROC callback, void* userParam, bool synchronous) {
   MAPD_CHECK_GL_ERROR(glDebugMessageCallback(callback, userParam));
   MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT));
   if (synchronous)

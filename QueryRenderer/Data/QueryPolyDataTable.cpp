@@ -720,10 +720,19 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
                                                    const rapidjson::Pointer& objPath,
                                                    const bool force) {
   auto currSql = _sqlQueryStr;
-  auto currTable = getPrimaryTableName();
+  auto currTableInfo = _allTableInfo;  // copies the table info before they are changed in the following
+                                       // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
+                                       // Used for extra validation.
+                                       // NOTE: this is copying a shared ptr. The original shared_ptr is
+                                       // being reset in the following BaseQueryDataTableSQLJSON::_updateFromJSONObj()
+                                       // so this should still be ok.
+                                       // TODO(croot): remove this if we parse/validate the sql in
+                                       // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
+  CHECK(currTableInfo);
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(obj, objPath, force);
+  CHECK(_allTableInfo);
 
-  bool executeQuery = (currSql != _sqlQueryStr || currTable != getPrimaryTableName());
+  bool executeQuery = (currSql != _sqlQueryStr);
 
   auto itr = obj.FindMember("polysKey");
   if (itr != obj.MemberEnd()) {
@@ -737,7 +746,6 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     }
     _polysKey = itr->value.GetString();
 
-    CHECK(_allTableInfo);
     RUNTIME_EX_ASSERT(
         !_allTableInfo->empty() && !(*_allTableInfo)[0].tableName.empty(),
         RapidJSONUtils::getJsonParseErrorStr(
@@ -829,7 +837,11 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     _factsTableName = "";
   }
 
-  if (executeQuery || force || !_isInternalCacheUpToDate()) {
+  if (executeQuery) {
+    // TODO(croot): do we only need to build the override sql
+    // when executeQuery is true, or do we need to build it when
+    // (force || !_isInternalCacheUpToDate()) also?
+    // I think it only needs to be built only when executeQuery is true
     if (_hasExecutableSql() && !_polysKey.empty()) {
       if (!_factsKey.empty()) {
         _sqlQueryStrOverride = build_poly_render_query(
@@ -841,6 +853,39 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
       _sqlQueryStrOverride = "";
     }
 
+    // now parse the query to extract the table names. This is needed
+    // before the _runQueryAndInitResources() call below to check that
+    // the query and it's associated poly table is properly cached.
+
+    // TODO(croot): eventually move this up into BaseQueryDataTableSQLJSON::_updateFromJSONObj
+    // but polys are currently the only mark that needs to do this in order to
+    // verify the cache.
+    auto executor = _ctx->getExecutor();
+    auto parseCB = _ctx->getQueryParseFunc();
+    if (executor && parseCB) {
+      auto renderTimerPtr = _ctx->getRenderTimer();
+      auto sqlStrToUse = _getSqlStrToUse();
+      auto renderParseInfo = parseCB(*renderTimerPtr, executor, *sqlStrToUse, &obj, _renderQueryType);
+
+      auto& tableInfo = renderParseInfo.referenced_tables;
+      CHECK(tableInfo.size() > 0);
+      CHECK(_allTableInfo);
+      LOG_IF(WARNING, !_allTableInfo->empty() && (*_allTableInfo)[0].tableName != tableInfo[0].tableName)
+          << "The primary table to render \"" << tableInfo[0].tableName
+          << "\" does not match the dbTableName json attribute: " << (*_allTableInfo)[0].tableName
+          << ". Using the table referenced in the query.";
+
+      _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(tableInfo)));
+    }
+  } else {
+    LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
+        << "The primary poly table to render \"" << (*currTableInfo)[0].tableName
+        << "\" does not match the \"dbTableName\" json attribute: " << (*_allTableInfo)[0].tableName
+        << ". Using the table referenced in the query.";
+    _allTableInfo = currTableInfo;
+  }
+
+  if (executeQuery || force || !_isInternalCacheUpToDate()) {
     // TODO(croot): validate the query here?
     // sql changed, re-run the query
     _runQueryAndInitResources(true, &obj);
@@ -857,14 +902,6 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
     // first run the sql query, then initialize resources
     bool resetCache = false;
     auto sqlStrToUse = _getSqlStrToUse();
-    // TODO(croot): getPrimaryTableName() doesn't work in this context without a "dbTableName" property in the
-    // vega JSON. This is because the primary table name is determined in the _executeQuery call below.
-    // So, for the notifyCacheRelease to properly work here, we'll need to extract the table names from the
-    // query somehow, either via a regex, or perhaps via the MapDHandler::sql_validate (do we even have
-    // access to that call from here?)
-    //
-    // Or we need to do the cache-release notification inside renderPolygons, which would know the primary
-    // table by that point
     std::string currPrimaryTableName = (_sqlCache ? getPrimaryTableName() : "");
     if (!_sqlCache || (currPrimaryTableName.size() && _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
         (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse) ||

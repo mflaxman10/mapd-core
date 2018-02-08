@@ -21,12 +21,19 @@ enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
 
 struct RenderQueryExecuteTimer {
   int64_t queue_time_ms;
-  int64_t execution_time_ms;
+  int64_t query_parse_time_ms;
+  int64_t query_execution_time_ms;
   int64_t vega_parse_time_ms;
   int64_t render_time_ms;
 
-  RenderQueryExecuteTimer() : queue_time_ms(0), execution_time_ms(0), vega_parse_time_ms(0), render_time_ms(0) {}
+  RenderQueryExecuteTimer()
+      : queue_time_ms(0),
+        query_parse_time_ms(0),
+        query_execution_time_ms(0),
+        vega_parse_time_ms(0),
+        render_time_ms(0) {}
 
+  inline int64_t getFullExecutionTime() const { return query_parse_time_ms + query_execution_time_ms; }
   inline int64_t getFullRenderTime() const { return vega_parse_time_ms + render_time_ms; }
 };
 
@@ -277,35 +284,75 @@ struct RenderRequestInfo {
   }
 };
 
+struct RenderQueryParseData {
+  const std::vector<TargetMetaInfo> target_meta_info;
+  const std::vector<DBTableInfo> referenced_tables;
+  const QueryDataLayoutShPtr vbo_data_layout;
+  const QueryDataLayoutShPtr ssbo_data_layout;
+
+  RenderQueryParseData() {}
+
+  RenderQueryParseData(const std::vector<TargetMetaInfo>& target_meta_info,
+                       const std::vector<DBTableInfo>& referenced_tables,
+                       const QueryDataLayoutShPtr vbo_data_layout,
+                       const QueryDataLayoutShPtr ssbo_data_layout)
+      : target_meta_info(target_meta_info),
+        referenced_tables(referenced_tables),
+        vbo_data_layout(vbo_data_layout),
+        ssbo_data_layout(ssbo_data_layout) {}
+
+  RenderQueryParseData(const std::vector<TargetMetaInfo>&& target_meta_info,
+                       const std::vector<DBTableInfo>&& referenced_tables,
+                       const QueryDataLayoutShPtr vbo_data_layout,
+                       const QueryDataLayoutShPtr ssbo_data_layout)
+      : target_meta_info(std::move(target_meta_info)),
+        referenced_tables(std::move(referenced_tables)),
+        vbo_data_layout(vbo_data_layout),
+        ssbo_data_layout(ssbo_data_layout) {}
+};
+
 struct RenderQueryExecuteData {
-  std::shared_ptr<ResultSet> result_rows;
-  std::vector<TargetMetaInfo> target_meta_info;
-  std::vector<DBTableInfo> referenced_tables;
-  int64_t execute_time_ms;
-  bool in_situ_data;  // true if query results are written directly to gl buffers.
-  std::shared_ptr<QueryDataLayout> vbo_data_layout;
-  std::shared_ptr<QueryDataLayout> ssbo_data_layout;
-  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
+  const RenderQueryParseData query_parse_data;
+  const std::shared_ptr<ResultSet> result_rows;
+  const bool in_situ_data;  // true if query results are written directly to gl buffers.
+  const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
-  RenderQueryExecuteData() : execute_time_ms(0), in_situ_data(false) {}
-
-  RenderQueryExecuteData(const std::shared_ptr<ResultSet> result_rows,
-                         const std::vector<TargetMetaInfo>& target_meta_info,
+  RenderQueryExecuteData(const std::vector<TargetMetaInfo>& target_meta_info,
                          const std::vector<DBTableInfo>& referenced_tables,
-                         const int64_t execute_time_ms,
-                         const bool in_situ_data,
                          const QueryDataLayoutShPtr vbo_data_layout,
                          const QueryDataLayoutShPtr ssbo_data_layout,
+                         const std::shared_ptr<ResultSet> result_rows,
+                         const bool in_situ_data,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
-      : result_rows(result_rows),
-        target_meta_info(target_meta_info),
-        referenced_tables(referenced_tables),
-        execute_time_ms(execute_time_ms),
+      : query_parse_data(target_meta_info, referenced_tables, vbo_data_layout, ssbo_data_layout),
+        result_rows(result_rows),
         in_situ_data(in_situ_data),
-        vbo_data_layout(vbo_data_layout),
-        ssbo_data_layout(ssbo_data_layout),
         row_set_mem_owner(row_set_mem_owner) {}
+
+  RenderQueryExecuteData(const std::vector<TargetMetaInfo>&& target_meta_info,
+                         const std::vector<DBTableInfo>&& referenced_tables,
+                         const QueryDataLayoutShPtr vbo_data_layout,
+                         const QueryDataLayoutShPtr ssbo_data_layout,
+                         const std::shared_ptr<ResultSet> result_rows,
+                         const bool in_situ_data,
+                         const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
+      : query_parse_data(target_meta_info, referenced_tables, vbo_data_layout, ssbo_data_layout),
+        result_rows(result_rows),
+        in_situ_data(in_situ_data),
+        row_set_mem_owner(row_set_mem_owner) {}
+
+  QueryDataLayoutShPtr getVboDataLayout() const { return query_parse_data.vbo_data_layout; }
+  QueryDataLayoutShPtr getSsboDataLayout() const { return query_parse_data.ssbo_data_layout; }
+  const std::vector<TargetMetaInfo>& getTargetMetaInfo() const { return query_parse_data.target_meta_info; }
+  const std::vector<DBTableInfo>& getReferencedTables() const { return query_parse_data.referenced_tables; }
 };
+
+typedef std::function<RenderQueryParseData(RenderQueryExecuteTimer&,
+                                           Executor*,
+                                           const std::string&,
+                                           const rapidjson::Value*,
+                                           const RenderQuerySpecialtyType)>
+    QueryParseCB;
 
 typedef std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
                                              Executor*,

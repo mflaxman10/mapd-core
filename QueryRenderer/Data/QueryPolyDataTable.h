@@ -162,7 +162,6 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
   BaseQueryPolyDataTable::PerGpuDataMap& getAllQueryBuffers() { return _perGpuData; }
-  void reset();
   void clear();
   BaseQueryPolyDataTable::PerGpuData& setUsedGpu(const RootPerGpuDataShPtr& rootData);
 

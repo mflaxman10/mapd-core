@@ -472,33 +472,6 @@ BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::setUsedGpu(const
   return insertItr.first->second;
 }
 
-void SqlQueryPolyDataTableCache::reset() {
-  for (auto& itr : _perGpuData) {
-    if (itr.second.vbo) {
-      itr.second.vbo->reset();
-    }
-
-    if (itr.second.ssbo) {
-      itr.second.ssbo->reset();
-    }
-
-    if (itr.second.ibo) {
-      itr.second.ibo->reset();
-    }
-
-    if (itr.second.indvbo) {
-      itr.second.indvbo->reset();
-    }
-
-    if (itr.second.indibo) {
-      itr.second.indibo->reset();
-    }
-  }
-
-  _cachedVboQueryDataLayoutPtr.reset();
-  _cachedSsboQueryDataLayoutPtr.reset();
-}
-
 void SqlQueryPolyDataTableCache::clear() {
   _perGpuData.clear();
   _cachedVboQueryDataLayoutPtr.reset();
@@ -883,16 +856,22 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
     // first run the sql query, then initialize resources
     bool resetCache = false;
     auto sqlStrToUse = _getSqlStrToUse();
-    if (!_sqlCache || _sqlCache->getPolyTableNameRef() != getPrimaryTableName() ||
-        (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse)) {
+    // TODO(croot): getPrimaryTableName() doesn't work in this context without a "dbTableName" property in the
+    // vega JSON. This is because the primary table name is determined in the _executeQuery call below.
+    // So, for the notifyCacheRelease to properly work here, we'll need to extract the table names from the
+    // query somehow, either via a regex, or perhaps via the MapDHandler::sql_validate (do we even have
+    // access to that call from here?)
+    //
+    // Or we need to do the cache-release notification inside renderPolygons, which would know the primary
+    // table by that point
+    std::string currPrimaryTableName = (_sqlCache ? getPrimaryTableName() : "");
+    if (!_sqlCache || (currPrimaryTableName.size() && _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
+        (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse) ||
+        !_rootCachePtr->hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(), *sqlStrToUse)) {
       if (_sqlCache) {
         _rootCachePtr->polyCacheMap->notifyCacheRelease(_sqlCache, resetCache ? sqlStrToUse : nullptr);
       }
       resetCache = true;
-      CHECK(isInitializing) << "Can only reset the poly cache during init/update of json. "
-                            << (_sqlCache ? (getPrimaryTableName() + " " + _sqlCache->getPolyTableNameRef() + " " +
-                                             *sqlStrToUse + " " + _sqlCache->getSqlQueryStrRef())
-                                          : "nullptr");
     }
 
     query_execd = _executeQuery(dataObj, _sqlQueryStrOverride);

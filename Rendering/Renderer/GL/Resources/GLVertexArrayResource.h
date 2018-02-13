@@ -61,8 +61,20 @@ class GLVertexArrayResource {
 
  private:
   virtual bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao, Args... args) = 0;
+  virtual bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) = 0;
   virtual void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) = 0;
-  void _addVertexArray(GLVertexArrayShPtr& vao) { _vaoRefs.emplace(vao.get(), vao); }
+
+  void _addVertexArray(GLVertexArrayShPtr& vao) {
+    CHECK(vao);
+
+    // NOTE: the using the following call will handle the edge case where a vao
+    // was deleted, and therefore the wk ptr in the map is set to expired,
+    // but then a new vao was created using the same address, and uses the same
+    // vertex array resource, so we need to overwrite that wk ptr with a
+    // new wk ptr.
+    _vaoRefs[vao.get()] = vao;
+  }
+
   void _deleteVertexArray(GLVertexArray* vao) {
     _cleanupVaoRefs();
     _vaoRefs.erase(vao);
@@ -73,7 +85,17 @@ class GLVertexArrayResource {
 
     for (auto& vao : _vaoRefs) {
       vaoPtr = vao.second.lock();
-      if (vaoPtr) {
+
+      // set the vao to dirty if it is referencing this
+      // vao resource.
+      // Note, we're calling a _doesVaoReferenceThisResouce()
+      // instead of the _doesVaoUseThisResource() here because
+      // this function is called during destruction, whick means
+      // the weak_ptr the vao hangs onto is expired prior to the
+      // destructors being called, so _doesVaoUseThisResource()
+      // would return false. The _doesVaoReferenceThisResource()
+      // returns true whether or not a weak_ptr is expired or not.
+      if (vaoPtr && _doesVaoReferenceThisResource(vaoPtr)) {
         _setVaoDirtyFlag(vaoPtr, true);
       }
     }

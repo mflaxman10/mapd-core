@@ -87,6 +87,7 @@ GLIndexBuffer::~GLIndexBuffer() {
 
 void GLIndexBuffer::_makeEmpty() {
   _numItems = 0;
+  GLBaseBuffer::_makeEmpty();
   GLVertexArrayResource::_cleanupResource();
 }
 
@@ -143,10 +144,16 @@ void GLIndexBuffer::bufferData(const std::vector<unsigned int>& indices) {
 
 bool GLIndexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao) {
   CHECK(vao);
-  return vao->hasIbo(this);
+  return vao->usesIbo(this);
+}
+
+bool GLIndexBuffer::_doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) {
+  CHECK(vao);
+  return vao->hasIboReference(this);
 }
 
 void GLIndexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) {
+  CHECK(vao);
   vao->_setDirtyFlag(dirtyFlag);
 }
 

@@ -32,8 +32,9 @@ GLVertexBuffer::~GLVertexBuffer() {
 }
 
 void GLVertexBuffer::_makeEmpty() {
-  GLLayoutManagerBuffer::_makeEmpty();
+  // NOTE: be sure to clean the GLVertexArrayResource first
   GLVertexArrayResource::_cleanupResource();
+  GLLayoutManagerBuffer::_makeEmpty();
 }
 
 size_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const {
@@ -140,10 +141,17 @@ void GLVertexBuffer::debugPrintData(void* data, const GLBufferLayoutShPtr& layou
 }
 
 bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao, const GLBufferLayoutShPtr& layout) {
-  return vao->hasVbo(this, layout);
+  CHECK(vao);
+  return vao->usesVbo(this, layout);
+}
+
+bool GLVertexBuffer::_doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) {
+  CHECK(vao);
+  return vao->hasVboReference(this);
 }
 
 void GLVertexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) {
+  CHECK(vao);
   vao->_setDirtyFlag(dirtyFlag);
 }
 

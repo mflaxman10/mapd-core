@@ -11,7 +11,7 @@ namespace GL {
 namespace Resources {
 
 GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr)
-    : GLResource(rendererPtr, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false), _useIbo(false), _usedVbos() {
+    : GLResource(rendererPtr, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false) {
   _initResource();
 }
 
@@ -74,7 +74,6 @@ void GLVertexArray::_clearCaches() {
   _boundVboPtr.first.reset();
   _boundVboPtr.second.reset();
 
-  _useIbo = false;
   _boundIboPtr.reset();
 }
 
@@ -164,11 +163,10 @@ void GLVertexArray::validateBuffers() {
     }
   }
 
-  if (_useIbo && _boundIboPtr.expired()) {
+  if (_boundIboPtr.ibo_real_ptr && _boundIboPtr.ibo_wk_ptr.expired()) {
     THROW_RUNTIME_EX("The ibo used by vertex array " + std::to_string(getId()) +
                      " has been removed. The vertex array is now unusable. The vertex array will need to be "
                      "re-initialized to be usable.");
-
     setUnusable();
   }
 
@@ -179,15 +177,15 @@ void GLVertexArray::validateBuffers() {
   _setDirtyFlag(false);
 }
 
-bool GLVertexArray::hasVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const {
+bool GLVertexArray::usesVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const {
   if (!vbo) {
     return false;
   }
 
-  return hasVbo(vbo.get(), layout);
+  return usesVbo(vbo.get(), layout);
 }
 
-bool GLVertexArray::hasVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const {
+bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const {
   auto itr = _usedVbos.find(vbo);
   if (itr != _usedVbos.end() && !itr->second.vboPtr.expired()) {
     if (!layout) {
@@ -199,24 +197,46 @@ bool GLVertexArray::hasVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr&
   return false;
 }
 
-bool GLVertexArray::hasIbo(const GLIndexBufferShPtr& ibo) const {
+bool GLVertexArray::hasVboReference(const GLVertexBufferShPtr& vbo) const {
+  if (!vbo) {
+    return false;
+  }
+
+  return hasVboReference(vbo.get());
+}
+
+bool GLVertexArray::hasVboReference(const GLVertexBuffer* vbo) const {
+  return _usedVbos.find(vbo) != _usedVbos.end();
+}
+
+bool GLVertexArray::usesIbo(const GLIndexBufferShPtr& ibo) const {
   if (!ibo) {
     return false;
   }
 
-  return hasIbo(ibo.get());
+  return usesIbo(ibo.get());
 }
 
-bool GLVertexArray::hasIbo(const GLIndexBuffer* ibo) const {
-  if (_boundIboPtr.expired()) {
+bool GLVertexArray::usesIbo(const GLIndexBuffer* ibo) const {
+  if (_boundIboPtr.ibo_wk_ptr.expired()) {
     return false;
   }
-  auto iboPtr = _boundIboPtr.lock();
-  return iboPtr.get() == ibo;
+  return _boundIboPtr.ibo_real_ptr == ibo;
+}
+
+bool GLVertexArray::hasIboReference(const GLIndexBufferShPtr& ibo) const {
+  return hasIboReference(ibo.get());
+}
+
+bool GLVertexArray::hasIboReference(const GLIndexBuffer* ibo) const {
+  if (!ibo) {
+    return false;
+  }
+  return ibo == _boundIboPtr.ibo_real_ptr;
 }
 
 size_t GLVertexArray::numIndices() const {
-  auto ibo = _boundIboPtr.lock();
+  auto ibo = _boundIboPtr.getSharedPtr();
   return (ibo ? ibo->numItems() : 0);
 }
 
@@ -327,10 +347,9 @@ std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize(GLR
 
 void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr, GLint currVao, GLint currVbo, GLint currIbo) {
   if (iboPtr) {
-    _useIbo = true;
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboPtr->getId()));
   }
-  _boundIboPtr = iboPtr;
+  _boundIboPtr.set(iboPtr);
 
   if (currVao != static_cast<GLint>(_vao)) {
     MAPD_CHECK_GL_ERROR(glBindVertexArray(currVao));
@@ -430,9 +449,17 @@ void GLVertexArray::_deleteAllBufferRsrcs() {
     vboPtr = vboInfo.second.vboPtr.lock();
     if (vboPtr) {
       vboPtr->_deleteVertexArray(this);
+      _setDirtyFlag(true);
     }
   }
   _usedVbos.clear();
+
+  auto iboPtr = _boundIboPtr.getSharedPtr();
+  if (iboPtr) {
+    iboPtr->_deleteVertexArray(this);
+    _setDirtyFlag(true);
+  }
+  _boundIboPtr.reset();
 }
 
 void GLVertexArray::_syncWithVBOs() {

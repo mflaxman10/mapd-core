@@ -55,6 +55,7 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
   void _allLayoutsDeletedCB() final { _markVertexArraysDirty(nullptr); }
 
   bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao, const GLBufferLayoutShPtr& layout) final;
+  bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) final;
   void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) final;
 
   friend class ::Rendering::GL::GLResourceManager;

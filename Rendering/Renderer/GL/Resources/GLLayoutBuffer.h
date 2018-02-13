@@ -52,7 +52,10 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
                                  BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
       : GLBaseBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {}
 
-  virtual void _makeEmpty() override { deleteAllBufferLayouts(); }
+  virtual void _makeEmpty() override {
+    GLBaseBuffer::_makeEmpty();
+    deleteAllBufferLayouts();
+  }
 
   struct BoundLayoutData {
     GLBufferLayoutShPtr layoutPtr;

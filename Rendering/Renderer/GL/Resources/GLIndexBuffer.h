@@ -62,6 +62,7 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
   size_t _numItems;
 
   bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao) final;
+  bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) final;
   void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) final;
 
   friend class ::Rendering::GL::GLResourceManager;

@@ -48,12 +48,16 @@ class GLVertexArray : public GLResource {
 
   void validateBuffers();
 
-  bool hasVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const;
-  bool hasVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const;
-  bool hasIbo(const GLIndexBufferShPtr& ibo) const;
-  bool hasIbo(const GLIndexBuffer* ibo) const;
+  bool usesVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const;
+  bool usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const;
+  bool hasVboReference(const GLVertexBufferShPtr& vbo) const;
+  bool hasVboReference(const GLVertexBuffer* vbo) const;
+  bool usesIbo(const GLIndexBufferShPtr& ibo) const;
+  bool usesIbo(const GLIndexBuffer* ibo) const;
+  bool hasIboReference(const GLIndexBufferShPtr& ibo) const;
+  bool hasIboReference(const GLIndexBuffer* ibo) const;
   GLVertexBufferShPtr getLastBoundVbo() const { return _boundVboPtr.first.lock(); }
-  GLIndexBufferShPtr getLastBoundIbo() const { return _boundIboPtr.lock(); }
+  GLIndexBufferShPtr getLastBoundIbo() const { return _boundIboPtr.getSharedPtr(); }
 
   bool isDirty() const { return _dirty; }
 
@@ -110,8 +114,24 @@ class GLVertexArray : public GLResource {
 
   VboAndLayoutWkPair _boundVboPtr;
 
-  bool _useIbo;
-  GLIndexBufferWkPtr _boundIboPtr;
+  struct IboPtrs {
+    GLIndexBuffer const* ibo_real_ptr;
+    GLIndexBufferWkPtr ibo_wk_ptr;
+
+    IboPtrs() : ibo_real_ptr(nullptr) {}
+
+    void set(const GLIndexBufferShPtr& ibo) {
+      ibo_wk_ptr = ibo;
+      ibo_real_ptr = ibo.get();
+    }
+
+    void reset() {
+      ibo_real_ptr = nullptr;
+      ibo_wk_ptr.reset();
+    }
+    GLIndexBufferShPtr getSharedPtr() const { return ibo_wk_ptr.lock(); }
+  };
+  IboPtrs _boundIboPtr;
 
   void _initResource();
   void _cleanupResource() final;

@@ -20,6 +20,8 @@ namespace QueryRenderer {
 struct ExecuteStepResult {
   const AggDataMap merge_data;
   RenderRequestInfo render_request_info;
+
+  bool finished() const { return !merge_data.size(); }
 };
 
 class PendingRenderClosure {

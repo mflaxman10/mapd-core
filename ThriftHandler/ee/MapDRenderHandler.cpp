@@ -675,7 +675,7 @@ void MapDRenderHandler::execute_next_render_step(TRenderStepResult& _return,
   auto merged_agg_data = ::QueryRenderer::convertThriftAggDataMap(merged_data);
   const auto step_result = ::QueryRenderer::PendingRenderClosure::executeNextStep(pending_render.id, merged_agg_data);
 
-  if (step_result.merge_data.size()) {
+  if (!step_result.finished()) {
     CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
     convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
   } else {
@@ -981,8 +981,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
     } else {
       auto td = cat.getMetadataForTable(table_id);
       CHECK(td) << "Table doesn't exist for table_id: " << table_id;
-      CHECK(!isCache || td->tableName == table_name) << "Table names don't match for table_id " << table_id << ", "
-                                                     << table_name << " != " << td->tableName;
+      CHECK(!isCache || td->tableName == table_name)
+          << "Table names don't match for table_id " << table_id << ", " << table_name << " != " << td->tableName;
 
       if (!table_name.size()) {
         table_name = td->tableName;

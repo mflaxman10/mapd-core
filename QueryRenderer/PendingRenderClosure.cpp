@@ -115,7 +115,12 @@ PendingRenderClosure* PendingRenderClosure::create(const int64_t node_idx,
 ExecuteStepResult PendingRenderClosure::executeNextStep(const int64_t render_id, const AggDataMap& merged_data) {
   auto closure = getClosureById(render_id);
   try {
-    return closure->executeNextStep(merged_data);
+    auto result = closure->executeNextStep(merged_data);
+    if (result.finished()) {
+      std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
+      pending_renders_.erase(closure->id_);
+    }
+    return result;
   } catch (std::exception& err) {
     std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
     pending_renders_.erase(closure->id_);

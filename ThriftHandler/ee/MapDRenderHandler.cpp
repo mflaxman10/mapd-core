@@ -106,6 +106,48 @@ std::vector<::QueryRenderer::DBTableInfo> getReferencedTablesFromRenderInfo(
   return referenced_tables;
 }
 
+std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFromQuery(
+    MapDHandler* mapd_handler,
+    Executor* executor,
+    const Catalog_Namespace::Catalog& cat,
+    RenderInfo* render_info,
+    const std::string& query_ra) {
+  CompilationOptions co = {ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
+  ExecutionOptions eo = {false,
+                         mapd_handler->allow_multifrag_,
+                         false,  // TODO(croot): can we just do an explain-only here (set this to true?)
+                                 // that may be possible, but one caveat, as of 02/15/2018 is line 1205
+                                 // in RelAlgExecutor.cpp (inside RelAlgExecutor::executeSort), which
+                                 // when explain is turned on, the sort returns the result without
+                                 // the target meta info. I don't know why this is, but the render relys
+                                 // on that meta info. So, in order to not disturb the other places where
+                                 // not returning target meta info is required in the explain sort, we
+                                 // can change that line to only do that if there is no render_info, otherwise
+                                 // just return the source_result in that code. Then we can probably set this
+                                 // to true and do an explain only.
+                         true,
+                         g_enable_watchdog,
+                         mapd_handler->jit_debug_,
+                         true,
+                         g_enable_dynamic_watchdog,
+                         g_dynamic_watchdog_time_limit};
+
+  RelAlgExecutor ra_executor(executor, cat);
+  auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
+
+  std::vector<std::string> attr_names;
+  std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
+  for (auto& target_meta : result.getTargetsMeta()) {
+    attr_names.push_back(target_meta.get_resname());
+    const auto type_info = target_meta.get_type_info();
+    attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(attr_names.back(), type_info));
+  }
+
+  return std::make_pair(
+      result,
+      QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, {{}})));
+}
+
 QueryRenderer::RenderQueryExecuteData execute_render_query(
     MapDHandler* mapd_handler,
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
@@ -190,48 +232,6 @@ bool is_aggregate_query(const std::string& query_ra, const Catalog_Namespace::Se
     }
   }
   return false;
-}
-
-std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFromQuery(
-    MapDHandler* mapd_handler,
-    Executor* executor,
-    const Catalog_Namespace::Catalog& cat,
-    RenderInfo* render_info,
-    const std::string& query_ra) {
-  CompilationOptions co = {ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
-  ExecutionOptions eo = {false,
-                         mapd_handler->allow_multifrag_,
-                         false,  // TODO(croot): can we just do an explain-only here (set this to true?)
-                                 // that may be possible, but one caveat, as of 02/15/2018 is line 1205
-                                 // in RelAlgExecutor.cpp (inside RelAlgExecutor::executeSort), which
-                                 // when explain is turned on, the sort returns the result without
-                                 // the target meta info. I don't know why this is, but the render relys
-                                 // on that meta info. So, in order to not disturb the other places where
-                                 // not returning target meta info is required in the explain sort, we
-                                 // can change that line to only do that if there is no render_info, otherwise
-                                 // just return the source_result in that code. Then we can probably set this
-                                 // to true and do an explain only.
-                         true,
-                         g_enable_watchdog,
-                         mapd_handler->jit_debug_,
-                         true,
-                         g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit};
-
-  RelAlgExecutor ra_executor(executor, cat);
-  auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
-
-  std::vector<std::string> attr_names;
-  std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
-  for (auto& target_meta : result.getTargetsMeta()) {
-    attr_names.push_back(target_meta.get_resname());
-    const auto type_info = target_meta.get_type_info();
-    attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(attr_names.back(), type_info));
-  }
-
-  return std::make_pair(
-      result,
-      QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, {{}})));
 }
 
 QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
@@ -1017,8 +1017,8 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
             // TODO(croot): what about non-projection queries?
             // TODO(croot): what about poly tables?
-            const auto query_str = "SELECT " + projection + " FROM " + table_info.tableName +
-                                   " WHERE rowid = " + std::to_string(poly_row_id) + ";";
+            const auto query_str = "SELECT " + projection + " FROM " + table_info.tableName + " WHERE rowid = " +
+                                   std::to_string(poly_row_id) + ";";
 
             TQueryResult tmpResult;
             if (leaf_aggregator.leafCount() > 0) {

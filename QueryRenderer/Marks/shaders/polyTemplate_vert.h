@@ -33,6 +33,7 @@ const std::string PolyTemplate_Vert::source =
 #define EXP_TYPE uint
 #endif
 
+uniform uint totalNumPolys;
 uniform mat3x2 uViewProjMatrix;
 
 in inTx x;
@@ -204,8 +205,9 @@ flat out vec4 fColor;
 #endif
 
 void main() {
-  gl_Position = vec4(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(y)) *
-uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
+  gl_Position = vec4(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+    float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
+    max(-1.0, min(2.0 * float(gl_DrawIDARB) / float(totalNumPolys) - 1.0, 1.0)), 1.0);
 
   #if usePerVertColor == 1 || useUfillColor == 1
   fColor = transformColorToRGB(getfillColor(fillColor));

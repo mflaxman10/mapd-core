@@ -36,7 +36,8 @@ in inTid id;
 #endif
 
 uniform mat3x2 uViewProjMatrix;
-
+uniform uint totalNumItems;
+    
 in inTx x;
 uniform EXP_TYPE x_ExpScale;
 in inTy y;
@@ -245,7 +246,9 @@ out int gLineJoin;
 out float gMiterLimit;
 
 void main() {
-    gl_Position = vec4(NDCtoScreen(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 0.5, 1.0);
+    gl_Position = vec4(NDCtoScreen(float(getx(x)) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+                  float(gety(y)) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
+                  max(-1.0, min(2.0 * float(gl_DrawIDARB / float(totalNumItems)) - 1.0, 1.0)), 1.0);
 
 #if useSSBO == 1 && usePerVertId == 0 && useUid == 0
     gId = lineData[gl_DrawIDARB].<id> + 1;

@@ -9,6 +9,7 @@
 #include "../Data/QueryPolyDataTable.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Shared/scope.h>
 #include <regex>
 
 using namespace gl;
@@ -616,6 +617,21 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
   // PropMap_by_Name& uboPropLookup = _uboProps.get<BaseMark::PropertyName>();
 
+  const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
+  const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
+  const auto currDepthFunc = renderer->getAttr<GLenum>(GL_DEPTH_FUNC);
+
+  ScopeGuard const depthtestScopeGuard = [=] {
+    renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
+    renderer->setDepthFunc(currDepthFunc);
+    renderer->setClearDepth(currClearDepth);
+  };
+
+  renderer->enable(GL_DEPTH_TEST);
+  renderer->setClearDepth(0.0f);
+  renderer->setDepthFunc(GL_GEQUAL);
+  renderer->clearDepth();
+  
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
 
@@ -641,6 +657,10 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       renderer->bindShaderStorageBuffer(ssbo);
       itr->second.shaderPtr->bindShaderStorageBufferToBlock("PolyData", ssbo);
     }
+    
+    const auto numPolys = indibo->numItems();
+    itr->second.shaderPtr->setUniformAttribute("totalNumPolys", static_cast<int>(numPolys));
+    
     START_RENDERER_TIMER(polys_timer);
     renderer->drawIndirectIndexBuffers(GL_TRIANGLES);
     STOP_RENDERER_TIMER(polys_timer, renderer, INFO, "draw(polys)");
@@ -683,6 +703,9 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     renderer->bindIndirectDrawBuffer(indvbo);
 
+    auto numItems = indvbo->numItems();
+    itr->second.strokeShaderPtr->setUniformAttribute<int>("totalNumItems", static_cast<int>(numItems));
+    
     START_RENDERER_TIMER(lines_timer);
     if (ssbo) {
       itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);

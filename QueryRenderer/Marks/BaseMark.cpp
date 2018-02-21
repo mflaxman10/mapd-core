@@ -259,6 +259,13 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
       auto currDataPtr = _dataPtr;
       _dataPtr = _ctx->getDataTable(mitr->value.GetString());
 
+      RUNTIME_EX_ASSERT(
+          _dataPtr,
+          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                               fromObj,
+                                               "The vega data table \"" + std::string(mitr->value.GetString()) +
+                                                   "\" attempting to be referenced by a mark does not exist."));
+
       RUNTIME_EX_ASSERT(_dataPtr->getType() != QueryDataTableType::SOURCED,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getUserWidgetIds(),

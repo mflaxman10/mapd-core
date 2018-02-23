@@ -89,35 +89,22 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_7,
                                         std::placeholders::_8);
 
-    initPropFunc(
-        propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), propObj, "\"" + x.getName() + "\" mark property must exist for point marks."));
-        });
+    initPropFunc(propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(), propObj, "\"" + x.getName() + "\" mark property must exist for point marks."));
+    });
 
-    initPropFunc(
-        propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for point marks."));
-        });
+    initPropFunc(propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for point marks."));
+    });
 
     initPropFunc(propObj, &z, _zJsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
 
-    initPropFunc(
-        propObj, &size, _sizeJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
-              propObj,
-              "\"" + size.getName() + "\" mark property must exist for point marks."));
-        });
-
-    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing them in fColor.a which
-    // is necessary to allow scales to be bound. Shader code could be simplified in cases where opacities are
-    // uniform, since we could just premultiply all the values and feed the final opacity in fillColor.a.
-    // I'm not sure if this optimization is worth worrying about.
-    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-        opacity.initializeValue(1.0f);
-        });
+    initPropFunc(propObj, &size, _sizeJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(), propObj, "\"" + size.getName() + "\" mark property must exist for point marks."));
+    });
 
     initPropFunc(propObj,
                  &fillColor,
@@ -133,10 +120,34 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                        "\"" + fillColor.getName() + "\" mark property must exist for point marks."));
                  });
 
-    initPropFunc(propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr,
-        [this](const Value&) {
-           fillOpacity.initializeValue(1.0f);
+    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing them in fColor.a which
+    // is necessary to allow scales to be bound. Shader code could be simplified in cases where opacities are
+    // uniform, since we could just premultiply all the values and feed the final opacity in fillColor.a.
+    // I'm not sure if this optimization is worth worrying about.
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+      opacity.initializeValue(1.0f);
+    });
+
+    initPropFunc(
+        propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          fillOpacity.initializeValue(1.0f);
         });
+
+    // validate the opacities with accumulation rendering
+    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
+    // is activated on the fillColor
+    // TODO(croot): use opacity as a weight when accumulating
+    const auto& fillColorScale = fillColor.getScaleReference();
+    RUNTIME_EX_ASSERT(!fillColorScale || fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+                          (!opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f &&
+                           !fillOpacity.isDataDriven() && fillOpacity.getUniformValue() >= 1.0f),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "Color property \"" + fillColor.getName() + "\" is referencing an accumulator scale. The \"" +
+                              opacity.getName() + "\" and \"" + fillOpacity.getName() +
+                              "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
+                              "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
 
     BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
 
@@ -368,13 +379,11 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
 
   for (auto prop : _uniformProps) {
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    bool hasDensityAccumulator = false;
     if (scalePtr != nullptr) {
       scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
-      hasDensityAccumulator = (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY);
     }
 
-    if (!hasDensityAccumulator || activeShader->hasUniformAttribute(prop->getName())) {
+    if (activeShader->hasUniformAttribute(prop->getName())) {
       prop->bindUniformToRenderer(activeShader, prop->getName());
     }
   }

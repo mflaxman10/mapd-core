@@ -65,8 +65,17 @@ PolyMark::PolyMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
 PolyMark::~PolyMark() {}
 
 std::set<const BaseRenderProperty*> PolyMark::_getUsedProps() const {
-  std::set<const BaseRenderProperty*> rtn = {   // TODO(croot) add z
-      &x, &y, &opacity, &fillColor, &fillOpacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};
+  std::set<const BaseRenderProperty*> rtn = {// TODO(croot) add z
+                                             &x,
+                                             &y,
+                                             &opacity,
+                                             &fillColor,
+                                             &fillOpacity,
+                                             &strokeColor,
+                                             &strokeWidth,
+                                             &strokeOpacity,
+                                             &lineJoin,
+                                             &miterLimit};
   if (_ctx->doHitTest()) {
     rtn.insert(&id);
   }
@@ -127,24 +136,42 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         });
 
     // TODO(croot): support "z"
-    
+
     const bool preDoFill = _doFill();
     const bool preDoStroke = _doStroke();
-    
+
     initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          opacity.initializeValue(1.0f);
-        });
+      opacity.initializeValue(1.0f);
+    });
 
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
-    
+
     initPropFunc(
         propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillOpacity.initializeValue(1.0f);
-        });  
-    
+        });
+
+    // validate the opacities with accumulation rendering
+    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
+    // is activated on the fillColor
+    // TODO(croot): use opacity as a weight when accumulating
+    // NOTE: as of 02/22/2018, accumulation rendering has not been activated
+    // for polys, but leaving the following check preemptively.
+    const auto& fillColorScale = fillColor.getScaleReference();
+    RUNTIME_EX_ASSERT(!fillColorScale || fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+                          (!opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f &&
+                           !fillOpacity.isDataDriven() && fillOpacity.getUniformValue() >= 1.0f),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "Color property \"" + fillColor.getName() + "\" is referencing an accumulator scale. The \"" +
+                              opacity.getName() + "\" and \"" + fillOpacity.getName() +
+                              "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
+                              "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
+
     if (_doFill() != preDoFill) {
       setShaderDirty();
     }
@@ -168,12 +195,12 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
-    
+
     initPropFunc(
         propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeOpacity.initializeValue(1.0f);
         });
-        
+
     if (_doStroke() != preDoStroke) {
       setShaderDirty();
     }
@@ -202,7 +229,7 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertColor>", std::to_string(usePerVertColor));
   }
-  
+
   // TODO(scb): support per vertex opacity?
   bool usePerVertOpacity = false;
   for (auto& shaderSrc : shaderSrcs) {
@@ -214,7 +241,7 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertFillOpacity>", std::to_string(usePerVertFillOpacity));
   }
-  
+
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
@@ -226,7 +253,7 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
   }
-  
+
   bool useSSBO = (_ssboProps.size() > 0);
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
@@ -548,7 +575,9 @@ void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
         scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
       }
 
-      prop->bindUniformToRenderer(activeShader, prop->getName());
+      if (activeShader->hasUniformAttribute(prop->getName())) {
+        prop->bindUniformToRenderer(activeShader, prop->getName());
+      }
     }
   }
 
@@ -673,7 +702,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   renderer->setClearDepth(0.0f);
   renderer->setDepthFunc(GL_GEQUAL);
   renderer->clearDepth();
-  
+
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
 
@@ -699,10 +728,10 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       renderer->bindShaderStorageBuffer(ssbo);
       itr->second.shaderPtr->bindShaderStorageBufferToBlock("PolyData", ssbo);
     }
-    
+
     const auto numPolys = indibo->numItems();
     itr->second.shaderPtr->setUniformAttribute("totalNumPolys", static_cast<int>(numPolys));
-    
+
     START_RENDERER_TIMER(polys_timer);
     renderer->drawIndirectIndexBuffers(GL_TRIANGLES);
     STOP_RENDERER_TIMER(polys_timer, renderer, INFO, "draw(polys)");
@@ -747,7 +776,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     auto numItems = indvbo->numItems();
     itr->second.strokeShaderPtr->setUniformAttribute<int>("totalNumItems", static_cast<int>(numItems));
-    
+
     START_RENDERER_TIMER(lines_timer);
     if (ssbo) {
       itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);

@@ -167,8 +167,21 @@ SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, cons
       miterLimit(this, "miterLimit", ctx, false),
       _posDimTypes({CoordinateType::PRIMARY, CoordinateType::PRIMARY, DimensionType::VALUE, DimensionType::VALUE}),
       _fillProps({&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &fillColor, &fillOpacity}),
-      _strokeProps(
-          {&shape, &x, &x2, &xc, &y, &y2, &yc, &width, &height, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit}) {
+      _strokeProps({&shape,
+                    &x,
+                    &x2,
+                    &xc,
+                    &y,
+                    &y2,
+                    &yc,
+                    &width,
+                    &height,
+                    &opacity,
+                    &strokeColor,
+                    &strokeWidth,
+                    &strokeOpacity,
+                    &lineJoin,
+                    &miterLimit}) {
   if (_ctx->doHitTest()) {
     _fillProps.insert(&id);
     _strokeProps.insert(&id);
@@ -394,21 +407,37 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
 
     const bool preDoFill = _doFill();
     const bool preDoStroke = _doStroke();
-    
-    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-        opacity.initializeValue(1.0f);
-        });
 
     initPropFunc(
         propObj, &fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
 
+    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+      opacity.initializeValue(1.0f);
+    });
+
     initPropFunc(
         propObj, &fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           fillOpacity.initializeValue(1.0f);
         });
-    
+
+    // validate the opacities with accumulation rendering
+    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
+    // is activated on the fillColor
+    // TODO(croot): use opacity as a weight when accumulating
+    const auto& fillColorScale = fillColor.getScaleReference();
+    RUNTIME_EX_ASSERT(!fillColorScale || fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+                          (!opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f &&
+                           !fillOpacity.isDataDriven() && fillOpacity.getUniformValue() >= 1.0f),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "Color property \"" + fillColor.getName() + "\" is referencing an accumulator scale. The \"" +
+                              opacity.getName() + "\" and \"" + fillOpacity.getName() +
+                              "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
+                              "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
+
     if (_doFill() != preDoFill) {
       setShaderDirty();
     }
@@ -437,7 +466,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
           // set default miterLimit to 10.0
           miterLimit.initializeValue(10.0);
         });
-    
+
     if (_doStroke() != preDoStroke) {
       setShaderDirty();
     }
@@ -485,13 +514,13 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
   }
-  
+
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
   }
-  
+
   // TODO(scb): support per vertex stroke opacity?
   bool usePerVertStrokeOpacity = false;
   for (auto& shaderSrc : shaderSrcs) {
@@ -742,7 +771,7 @@ void SymbolMark::_updateShader() {
                                                     &lineJoin,
                                                     &miterLimit};  // TODO(croot) : add z
     _buildShaderSrc(strokeShaders, strokeProps);
-    
+
     BaseMark::_updateShader(strokeShaders[0], strokeShaders[1]);
     if (doCircleStroke && doPolyStroke) {
       BaseMark::_updateShader(strokeShaders[3], strokeShaders[4]);
@@ -990,13 +1019,11 @@ void SymbolMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* ac
         prop->hasAccumulatorScale()) {
       const ScaleRefShPtr& scalePtr = prop->getScaleReference();
 
-      bool hasDensityAccumulator = false;
       if (scalePtr != nullptr) {
         scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
-        hasDensityAccumulator = (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY);
       }
 
-      if (!hasDensityAccumulator || activeShader->hasUniformAttribute(prop->getName())) {
+      if (activeShader->hasUniformAttribute(prop->getName())) {
         prop->bindUniformToRenderer(activeShader, prop->getName());
       }
     }
@@ -1182,8 +1209,7 @@ bool SymbolMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
       }
     }
   }
-  
-  
+
   // now draw outlines
   if (itr->second.strokeShaderPtr) {
     CHECK(itr->second.strokeVaoPtr);

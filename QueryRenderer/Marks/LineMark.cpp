@@ -117,10 +117,10 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for line marks."));
         });
-    
+
     initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          opacity.initializeValue(1.0f);
-        });
+      opacity.initializeValue(1.0f);
+    });
 
     initPropFunc(
         propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
@@ -131,6 +131,25 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
         propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           strokeOpacity.initializeValue(1.0f);
         });
+
+    // validate the opacities with accumulation rendering
+    // opacity/strokeOpacity must be a uniform set to 1.0 if accumulation
+    // is activated on the strokeColor
+    // TODO(croot): use opacity as a weight when accumulating
+    // NOTE: as of 02/22/2018, accumulation rendering has not been activated
+    // for lines, but leaving the following check preemptively.
+    const auto& strokeColorScale = strokeColor.getScaleReference();
+    RUNTIME_EX_ASSERT(
+        !strokeColorScale || strokeColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            (!opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f && !strokeOpacity.isDataDriven() &&
+             strokeOpacity.getUniformValue() >= 1.0f),
+        RapidJSONUtils::getJsonParseErrorStr(
+            _ctx->getUserWidgetIds(),
+            propObj,
+            "Color property \"" + strokeColor.getName() + "\" is referencing an accumulator scale. The \"" +
+                opacity.getName() + "\" and \"" + strokeOpacity.getName() +
+                "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
+                "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
 
     initPropFunc(propObj, &lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
       lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
@@ -177,13 +196,13 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
   }
-  
+
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
   }
-  
+
   // TODO(scb): support per vertex stroke opacity?
   bool usePerVertStrokeOpacity = false;
   for (auto& shaderSrc : shaderSrcs) {

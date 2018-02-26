@@ -1017,15 +1017,17 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
             // TODO(croot): what about non-projection queries?
             // TODO(croot): what about poly tables?
-            const auto query_str = "SELECT " + projection + " FROM " + table_info.tableName + " WHERE rowid = " +
-                                   std::to_string(poly_row_id) + ";";
+            const auto query_str = "SELECT " + projection + " FROM " + table_info.tableName +
+                                   " WHERE rowid = " + std::to_string(poly_row_id) + ";";
 
             TQueryResult tmpResult;
             if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
               CHECK(node_idx >= 0 && static_cast<size_t>(node_idx) < leaf_aggregator.leafCount())
                   << "Attempting to hit test in a distributed network failed - leaf index: " << node_idx
-                  << ", number of leaves: " << leaf_aggregator.leafCount() << ", cached sql: " << query_str;
+                  << ", number of leaves: " << leaf_aggregator.leafCount() << ", cached sql: \"" << query_str
+                  << "\". Is aggregator node? "
+                  << (node_idx == QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX ? "true" : "false");
               tmpResult = leaf_aggregator.forwardQueryToLeaf(session_info, query_str, node_idx);
 #else
               throw_distributed_render_disabled();

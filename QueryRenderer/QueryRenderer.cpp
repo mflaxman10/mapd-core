@@ -608,6 +608,8 @@ void QueryRenderer::setQueryExecutionParams(Executor* executor,
   _ctx->parseFunc_ = parseFunc;
   _ctx->execFunc_ = execFunc;
   _ctx->renderTimer_ = renderTimer;
+
+  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX && nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
   _ctx->nodeIdx_ = nodeIdx;
 }
 

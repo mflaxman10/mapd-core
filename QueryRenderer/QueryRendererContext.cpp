@@ -394,7 +394,7 @@ void QueryRendererContext::removeAccumulatorScale(const std::string& scaleName) 
 }
 
 bool QueryRendererContext::isLeafRender() const {
-  return nodeIdx_ >= 0;
+  return nodeIdx_ >= 0 && nodeIdx_ < QueryRenderManager::AGGREGATOR_NODE_IDX;
 }
 
 bool QueryRendererContext::isAggregatorRender() const {

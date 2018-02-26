@@ -304,7 +304,10 @@ void setLineQueryReadyForRender(const LineBufferPtrs& lineBufferShPtrs,
 
 }  // namespace
 
-const int16_t QueryRenderManager::AGGREGATOR_NODE_IDX = -2;
+// NOTE: AGGREGATOR_NODE_IDX = 2^12 - 2. This is the max number for 12 bits that we reserver for the node ids when
+// rendering, but we need to support -1 (see NON_DISTRIBUTED_NODE_IDX below and we +1 the id in the shaders), so we
+// support [-1,4094], or [-1, 2^12-2])
+const int16_t QueryRenderManager::AGGREGATOR_NODE_IDX = 4094;
 const int64_t QueryRenderManager::NON_DISTRIBUTED_NODE_IDX = -1;
 
 const std::chrono::milliseconds QueryRenderManager::maxWidgetIdleTime =

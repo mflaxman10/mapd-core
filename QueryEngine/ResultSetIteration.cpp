@@ -22,13 +22,13 @@
  * Copyright (c) 2014 MapD Technologies, Inc.  All rights reserved.
  */
 
-#include "../Shared/likely.h"
 #include "Execute.h"
-#include "ResultRows.h"
 #include "ResultSet.h"
+#include "ResultRows.h"
 #include "RuntimeFunctions.h"
 #include "SqlTypesLayout.h"
 #include "TypePunning.h"
+#include "../Shared/likely.h"
 
 namespace {
 
@@ -880,15 +880,6 @@ TargetValue ResultSet::getTargetValueFromBufferRowwise(int8_t* rowwise_target_pt
                ? make_avg_target_value(ptr1, compact_sz1, ptr2, compact_sz2, target_info)
                : makeVarlenTargetValue(
                      ptr1, compact_sz1, ptr2, compact_sz2, target_info, target_logical_idx, entry_buff_idx);
-  }
-  if (is_str_dict(target_info) && !target_info.is_agg) {
-    return makeTargetValue(ptr1,
-                           target_info.sql_type.get_size(),
-                           target_info,
-                           target_logical_idx,
-                           translate_strings,
-                           decimal_to_double,
-                           entry_buff_idx);
   }
   if (query_mem_desc_.target_groupby_indices.empty()) {
     return makeTargetValue(

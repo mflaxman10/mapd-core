@@ -92,8 +92,8 @@ class MercatorProjection : public Projection {
   ProjectionShaderShPtr xProjectionShaderPtr;
   ProjectionShaderShPtr yProjectionShaderPtr;
 
-  std::array<double, 2> _xbounds = {-180., 180.};
-  std::array<double, 2> _ybounds = {-85., 85.};
+  std::array<double, 2> _xbounds = {{-180., 180.}};
+  std::array<double, 2> _ybounds = {{-85., 85.}};
 
   float _projectx(const double in) const;
   float _projecty(const double in) const;

@@ -244,7 +244,9 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQue
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-  _return.serialized_rows = result_set->serialize();
+  auto ms = measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
+  LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was " << ms << "ms, serialized to "
+            << _return.serialized_rows.size() << " bytes";
 
   if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
     throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) + " bytes");

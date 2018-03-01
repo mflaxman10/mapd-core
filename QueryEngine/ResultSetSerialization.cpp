@@ -443,7 +443,28 @@ std::string ResultSet::serializeProjection() const {
   return buffer->getBufferAsString();
 }
 
+#define TEST_BLOCK_SIZE 2000
+
+static const char testblock[TEST_BLOCK_SIZE]{};
+
+inline bool is_block_all_zeros(const int8_t* block, size_t block_size) {
+  size_t crt_offset = 0;
+
+  for (; crt_offset < block_size - TEST_BLOCK_SIZE; crt_offset += TEST_BLOCK_SIZE) {
+    if (memcmp(testblock, block + crt_offset, TEST_BLOCK_SIZE)) {
+      return false;
+    }
+  }
+  for (; crt_offset < block_size; crt_offset++) {
+    if (block[crt_offset] != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) const {
+  BufferSet count_distinct_active_buffer_set;
   // If the count distinct query ran on GPU, all bitmaps come from a single,
   // contiguous buffer which needs to be skipped since the beginning of the first
   // logical bitmap buffer is the same as this contiguous buffer.
@@ -453,15 +474,43 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
                     [](const RowSetMemoryOwner::CountDistinctBitmapBuffer& count_distinct_buffer) {
                       return !count_distinct_buffer.system_allocated;
                     });
+
+  // find and track active CountDistinctBuffers still in the current resultset
+  create_active_buffer_set(count_distinct_active_buffer_set);
+
+  size_t added_bitmaps = 0;
+  size_t reviewed_bitmaps = 0;
+  size_t zero_block_count = 0;
+
   for (const auto& bitmap : row_set_mem_owner_->count_distinct_bitmaps_) {
+    reviewed_bitmaps++;
     if (bitmap_pool_buffers && bitmap.system_allocated) {
       continue;
     }
+    // check bit map is in current active set
+    const auto it = count_distinct_active_buffer_set.find(reinterpret_cast<const int64_t>(bitmap.ptr));
+    if (it == count_distinct_active_buffer_set.end()) {
+      // not an active buffer
+      continue;
+    }
+
+    // check if bitmap is all zero, don't transport zero buffers rebuild on other side
+    if (is_block_all_zeros(bitmap.ptr, bitmap.size)) {
+      zero_block_count++;
+      continue;
+    }
+    added_bitmaps++;
+
     TCountDistinctSet thrift_bitmap;
     thrift_bitmap.type = TCountDistinctImplType::Bitmap;
     thrift_bitmap.storage.__set_bitmap(std::string(reinterpret_cast<const char*>(bitmap.ptr), bitmap.size));
     thrift_bitmap.remote_ptr = reinterpret_cast<const int64_t>(bitmap.ptr);
     serialized_rows.count_distinct_sets.emplace_back(thrift_bitmap);
+  }
+
+  if (reviewed_bitmaps) {
+    LOG(INFO) << "Serialization loop processed " << reviewed_bitmaps << " items"
+              << ". Total to be serialized " << added_bitmaps << ". Number of zero blocks " << zero_block_count;
   }
   for (const auto sparse_set : row_set_mem_owner_->count_distinct_sets_) {
     TCountDistinctSet thrift_sparse_set;
@@ -470,6 +519,52 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
     thrift_sparse_set.remote_ptr = reinterpret_cast<const int64_t>(sparse_set);
     serialized_rows.count_distinct_sets.emplace_back(thrift_sparse_set);
   }
+}
+
+void ResultSet::create_active_buffer_set(BufferSet& count_distinct_active_buffer_set) const {
+  if (query_mem_desc_.output_columnar) {
+    LOG(FATAL) << "Trying to serialize leaf results sets, columnar layout not supported currently";
+  }
+  for (size_t i = 0; i < query_mem_desc_.entry_count; ++i) {
+    const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
+    const auto storage = storage_lookup_result.storage_ptr;
+    const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
+
+    const auto buff = storage->buff_;
+    CHECK(buff);
+
+    size_t agg_col_idx = 0;
+    int8_t* rowwise_target_ptr{nullptr};
+    int8_t* keys_ptr{nullptr};
+
+    keys_ptr = row_ptr_rowwise(buff, query_mem_desc_, local_entry_idx);
+    const auto key_bytes_with_padding = align_to_int64(get_key_bytes_rowwise(query_mem_desc_));
+    rowwise_target_ptr = keys_ptr + key_bytes_with_padding;
+    for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
+      const auto& agg_info = storage_->targets_[target_idx];
+      auto ref_ptr = getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
+      if (ref_ptr != int64_t{-1}) {
+        count_distinct_active_buffer_set.emplace(ref_ptr);
+      }
+      rowwise_target_ptr =
+          advance_target_ptr(rowwise_target_ptr, agg_info, agg_col_idx, query_mem_desc_, none_encoded_strings_valid_);
+
+      agg_col_idx = advance_slot(agg_col_idx, agg_info, none_encoded_strings_valid_);
+    }
+  }
+}
+
+// return the count distinct ref ptr for rowise  ( return -1 if not a count distinct field)
+int64_t ResultSet::getDistinctBufferRefFromBufferRowwise(int8_t* rowwise_target_ptr,
+                                                         const TargetInfo& target_info) const {
+  if (is_distinct_target(target_info)) {
+    auto count_distinct_ptr_ptr = reinterpret_cast<int64_t*>(rowwise_target_ptr);
+    const auto remote_ptr = *count_distinct_ptr_ptr;
+    if (remote_ptr) {
+      return remote_ptr;
+    }
+  }
+  return int64_t{-1};
 }
 
 std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str, const Executor* executor) {
@@ -524,8 +619,15 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
         CHECK(false);
     }
   }
-  if (!serialized_rows.count_distinct_sets.empty()) {
-    fixupCountDistinctPointers();
+  // Just because set is empty doesnt mean there are not zero results to be recreated
+  // need to check for a column containg count distinct values
+  // look through the resultset to check if there are actualy any distinct columns before doing this
+  for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
+    const auto& target_info = storage_->targets_[target_idx];
+    if (is_distinct_target(target_info)) {
+      fixupCountDistinctPointers();
+      break;
+    }
   }
 }
 

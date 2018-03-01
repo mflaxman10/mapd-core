@@ -314,11 +314,13 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
           nameLookup.erase(itr);
         }
       } else {
-        // need to clear out the previous data
-        // TODO(croot): Need to invalidate any previous data references
-        // This should probably be handled by some data reference object.
-        // That or do an object validation check after everything's been rebuilt.
-        // The latter would be the easiest way.
+        for (auto kv : _ctx->_dataTableMap) {
+          auto dataPtr = _ctx->getDataTable(kv->getNameRef());
+          dataPtr->_markForDeletion();
+          auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
+          CHECK(dataTableJSONPtr);
+          dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(dataTableJSONPtr);
+        }
         _ctx->_dataTableMap.clear();
       }
     }
@@ -380,6 +382,10 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         }
 
       } else {
+        for (const auto& kv : _ctx->_projectionConfigMap) {
+          const auto projPtr = _ctx->getProjection(kv->getNameRef());
+          projectionEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(projPtr);
+        }
         _ctx->_projectionConfigMap.clear();
       }
     }
@@ -467,11 +473,12 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         }
 
       } else {
-        // need to clear out the previous data
-        // TODO(croot): Need to invalidate any previous data references
-        // This should probably be handled by some scale reference object.
-        // That or do an object validation check after everything's been rebuilt.
-        // The latter would be the easiest way.
+        for (auto& kv : _ctx->_scaleConfigMap) {
+          const auto scalePtr = _ctx->getScale(kv->getNameRef());
+          scalePtr->_markForDeletion();
+          _ctx->_accumulatorScales.erase(kv->getNameRef());
+          scaleEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(scalePtr);
+        }
         _ctx->_scaleConfigMap.clear();
       }
     }

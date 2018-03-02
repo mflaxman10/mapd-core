@@ -1,10 +1,10 @@
 #include "StringDictionaryClient.h"
+#include "Shared/mapd_shared_ptr.h"
 
 #include <glog/logging.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
-#include <boost/make_shared.hpp>
 
 using apache::thrift::TException;
 using apache::thrift::protocol::TBinaryProtocol;
@@ -222,14 +222,14 @@ bool StringDictionaryClient::checkpoint() {
 }
 
 void StringDictionaryClient::setupClient() {
-  const auto socket = boost::make_shared<TSocket>(server_host_.getHost(), server_host_.getPort());
+  const auto socket = mapd::make_shared<TSocket>(server_host_.getHost(), server_host_.getPort());
   if (with_timeout_) {
     socket->setConnTimeout(5000);
     socket->setRecvTimeout(10000);
     socket->setSendTimeout(10000);
   }
-  const auto transport = boost::make_shared<TBufferedTransport>(socket);
+  const auto transport = mapd::make_shared<TBufferedTransport>(socket);
   transport->open();
-  const auto protocol = boost::make_shared<TBinaryProtocol>(transport);
+  const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
   client_.reset(new RemoteStringDictionaryClient(protocol));
 }

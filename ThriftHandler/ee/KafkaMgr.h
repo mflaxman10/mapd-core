@@ -17,6 +17,7 @@
 #include <condition_variable>
 #include "rdkafkacpp.h"
 #include "../MapDHandler.h"
+#include "Shared/mapd_shared_ptr.h"
 
 static const int32_t MSG_EXECUTE_SQL{1};
 static const int32_t MSG_CREATE_FRONTEND_VIEW{2};
@@ -48,7 +49,7 @@ static const int32_t MSG_IMPORT_TABLE{9};
 
 class KafkaMgr {
  public:
-  KafkaMgr(std::string topic, std::string client_id, std::string broker, boost::shared_ptr<MapDHandler>& mapd_handler);
+  KafkaMgr(std::string topic, std::string client_id, std::string broker, mapd::shared_ptr<MapDHandler>& mapd_handler);
   virtual ~KafkaMgr();
   void start_consumer();
   bool send_message_confirm_local_receipt(const std::string uuid, const std::string msg);
@@ -84,7 +85,7 @@ class KafkaMgr {
   RdKafka::Producer* producer_;
   int32_t partition_ = 0;
 
-  boost::shared_ptr<MapDHandler>& mapd_handler_;
+  mapd::shared_ptr<MapDHandler>& mapd_handler_;
 };
 
 #endif /* KAFKA_H */

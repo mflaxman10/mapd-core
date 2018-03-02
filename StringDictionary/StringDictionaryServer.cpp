@@ -1,4 +1,5 @@
 #include "StringDictionary.h"
+#include "Shared/mapd_shared_ptr.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
 #include <glog/logging.h>
@@ -8,11 +9,10 @@
 #include <thrift/transport/TServerSocket.h>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/make_unique.hpp>
 #include <boost/program_options.hpp>
 #include <boost/range/iterator_range.hpp>
 #include <boost/regex.hpp>
-#include <boost/smart_ptr/make_shared_object.hpp>
-#include <boost/smart_ptr/make_unique.hpp>
 
 #include <fstream>
 #include <iostream>
@@ -198,9 +198,9 @@ int main(int argc, char** argv) {
     std::cerr << "Base path for dictionary storage does not exist: " << base_path << std::endl;
     exit(1);
   }
-  auto handler = boost::make_shared<RemoteStringDictionary>(base_path);
+  auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
 
-  auto processor = boost::make_shared<RemoteStringDictionaryProcessor>(handler);
+  auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
 
   using namespace ::apache::thrift;
   using namespace ::apache::thrift::concurrency;
@@ -208,9 +208,9 @@ int main(int argc, char** argv) {
   using namespace ::apache::thrift::server;
   using namespace ::apache::thrift::transport;
 
-  auto server_socket = boost::make_shared<TServerSocket>(port);
-  auto transport_factory = boost::make_shared<TBufferedTransportFactory>();
-  auto protocol_factory = boost::make_shared<TBinaryProtocolFactory>();
+  auto server_socket = mapd::make_shared<TServerSocket>(port);
+  auto transport_factory = mapd::make_shared<TBufferedTransportFactory>();
+  auto protocol_factory = mapd::make_shared<TBinaryProtocolFactory>();
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);
 
   server.serve();

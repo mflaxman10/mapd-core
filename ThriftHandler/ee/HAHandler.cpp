@@ -11,12 +11,13 @@
 #include "rapidjson/document.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
+#include "Shared/mapd_shared_ptr.h"
 
-HAHandler::HAHandler(MapDParameters& mapd_parameters, boost::shared_ptr<MapDHandler>& mapd_handler)
+HAHandler::HAHandler(MapDParameters& mapd_parameters, mapd::shared_ptr<MapDHandler>& mapd_handler)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
   LOG(INFO) << " HAHandler starting";
   // create kafka object and start kafka consumer thread
-  kafka_ = boost::make_shared<KafkaMgr>(
+  kafka_ = mapd::make_shared<KafkaMgr>(
       mapd_parameters.ha_group_id, mapd_parameters.ha_unique_server_id, mapd_parameters.ha_brokers, mapd_handler_);
   kafka_->start_consumer();
   LOG(INFO) << " HAHandler started";
@@ -35,8 +36,8 @@ template <typename T>
 inline rapidjson::Value serializeThrift(T obj, rapidjson::Document& d) {
   rapidjson::Value ret;
 
-  auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>();
-  auto proto = boost::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
+  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
+  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
 
   uint8_t** serialized_bytes = reinterpret_cast<uint8_t**>(malloc(sizeof(uint8_t*)));
   uint32_t num_bytes = 0;

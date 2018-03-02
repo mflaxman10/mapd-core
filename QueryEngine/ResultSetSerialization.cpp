@@ -3,7 +3,8 @@
 #include "GroupByAndAggregate.h"
 #include "gen-cpp/serialized_result_set_types.h"
 #include "../MapDServer.h"
-#include "../Shared/scope.h"
+#include "Shared/scope.h"
+#include "Shared/mapd_shared_ptr.h"
 
 #include <boost/smart_ptr/make_shared.hpp>
 #include <thrift/protocol/TBinaryProtocol.h>
@@ -278,8 +279,8 @@ std::string ResultSet::serialize() const {
   if (!just_explain_ && (query_mem_desc_.hash_type == GroupByColRangeType::Projection || !permutation_.empty())) {
     return serializeProjection();
   }
-  auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>();
-  auto proto = boost::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
+  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
+  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   TSerializedRows serialized_rows;
   if (!just_explain_) {
     if (storage_) {
@@ -443,8 +444,8 @@ std::string ResultSet::serializeProjection() const {
   serialized_rows.descriptor = query_mem_desc_to_thrift(proj_query_mem_desc);
   serialized_rows.targets = target_infos_to_thrift(targets_);
   serialized_rows.none_encoded_strings.swap(none_encoded_strings);
-  auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>();
-  auto proto = boost::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
+  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
+  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   serialized_rows.write(proto.get());
   return buffer->getBufferAsString();
 }
@@ -575,8 +576,8 @@ int64_t ResultSet::getDistinctBufferRefFromBufferRowwise(int8_t* rowwise_target_
 
 std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str, const Executor* executor) {
   auto buffer_bytes = reinterpret_cast<uint8_t*>(const_cast<char*>(str.data()));
-  auto buffer = boost::make_shared<apache::thrift::transport::TMemoryBuffer>(buffer_bytes, str.size());
-  auto proto = boost::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
+  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>(buffer_bytes, str.size());
+  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   TSerializedRows serialized_rows;
   serialized_rows.read(proto.get());
   if (!serialized_rows.explanation.empty()) {

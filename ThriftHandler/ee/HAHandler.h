@@ -26,6 +26,7 @@
 
 #include "gen-cpp/MapD.h"
 #include "Shared/MapDParameters.h"
+#include "Shared/mapd_shared_ptr.h"
 #include <boost/uuid/uuid.hpp>             // uuid class
 #include <boost/uuid/uuid_generators.hpp>  // generators
 #include <boost/uuid/uuid_io.hpp>          // streaming operators etc.
@@ -34,7 +35,7 @@
 
 class HAHandler : public MapDIf {
  public:
-  HAHandler(MapDParameters& mapd_parameters, boost::shared_ptr<MapDHandler>& mapd_handler);
+  HAHandler(MapDParameters& mapd_parameters, mapd::shared_ptr<MapDHandler>& mapd_handler);
 
   ~HAHandler();
 
@@ -213,8 +214,8 @@ class HAHandler : public MapDIf {
  private:
   std::string getUUID();
   rapidjson::Document getDocument(const int32_t msg_type, const std::string uuid, const TSessionId& session);
-  boost::shared_ptr<MapDHandler>& mapd_handler_;
-  boost::shared_ptr<KafkaMgr> kafka_;
+  mapd::shared_ptr<MapDHandler>& mapd_handler_;
+  mapd::shared_ptr<KafkaMgr> kafka_;
   boost::uuids::random_generator generator_;
   MapDParameters& mapd_parameters_;
 };

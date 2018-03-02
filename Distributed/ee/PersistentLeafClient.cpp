@@ -3,6 +3,7 @@
 #include "Catalog/Catalog.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
+#include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"
 #include <boost/make_shared.hpp>
@@ -181,15 +182,15 @@ void PersistentLeafClient::set_execution_mode(const TSessionId session, const TE
 }
 
 void PersistentLeafClient::setupClient() {
-  const auto socket = boost::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
+  const auto socket = mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
   if (with_timeout_) {
     socket->setConnTimeout(g_connect_timeout);
     socket->setRecvTimeout(g_recv_timeout);
     socket->setSendTimeout(g_send_timeout);
   }
-  const auto transport = boost::make_shared<TBufferedTransport>(socket);
+  const auto transport = mapd::make_shared<TBufferedTransport>(socket);
   transport->open();
-  const auto protocol = boost::make_shared<TBinaryProtocol>(transport);
+  const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
   client_.reset(new MapDClient(protocol));
 }
 

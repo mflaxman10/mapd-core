@@ -378,6 +378,12 @@ void serialize_projected_column(int8_t* col_ptr,
     case kARRAY: {
       throw std::runtime_error("Array in projection not supported yet for distributed queries");
     }
+    case kPOINT:
+    case kLINESTRING:
+    case kPOLYGON:
+    case kMULTIPOLYGON: {
+      throw std::runtime_error("Geometry projection not supported for distributed queries");
+    }
     default:
       CHECK(false);
   }

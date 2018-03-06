@@ -421,10 +421,18 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                                                   500,
                                                                   4));
   } else {
+#ifdef HAVE_CUDA
+    // TODO(adb): Right now the system will not revert to CUDA-disabled rendering on a CUDA enabled build. The reason
+    // for this is all of the methods that bypass CUDA integration are tagged with the `HAVE_CUDA` flag -- if the
+    // `HAVE_CUDA` flag is enabled and rendering is activated, we expect to have access to CUDA buffers, etc. See issue
+    // #1131
+    throw std::runtime_error("Backend rendering in CPU-only mode is currently unsupported.");
+#else
     // NOTE(adb): Currently forcing numgpus to be 1 if cuda is disabled. We won't know if EGL supports device
     // enumeration until after this point, and if device enumeration is not supported this value needs to be 1.
     render_manager_.reset(
         new ::QueryRenderer::QueryRenderManager(nullptr, 1, 0, render_mem_bytes, render_poly_cache_bytes, 500, 4));
+#endif  // HAVE_CUDA
   }
 #else
   throw_render_disabled();

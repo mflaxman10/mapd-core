@@ -4,7 +4,6 @@
 #include "../Types.h"
 #include "../Interop/Types.h"
 #include "../Data/Types.h"
-#include "../Interop/QueryBuffer.h"
 #include <string>
 
 #ifdef HAVE_CUDA
@@ -12,13 +11,30 @@
 #include <thrust/device_ptr.h>
 #endif
 
+#ifndef __CUDACC__
+// if we're doing an nvcc build, avoid going deep through the code base. QueryBuffer.h
+// would pull in a lot of query-engine-specific things that isn't necessary for the thrust
+// nvcc builds we're doing in render. It really just avoids some NVCC comile warnings
+#include "../Interop/QueryBuffer.h"
+#endif  // __CUDACC__
+
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/noncopyable.hpp>
 
+namespace CudaMgr_Namespace {
+class CudaMgr;
+}
+
 namespace QueryRenderer {
+
+#ifdef __CUDACC__
+// if we're doing an nvcc build, forward-declare the cuda handle to avoid
+// going deep through the code base
+struct CudaHandle;
+#endif  // __CUDA_CC__
 
 #ifdef HAVE_CUDA
 

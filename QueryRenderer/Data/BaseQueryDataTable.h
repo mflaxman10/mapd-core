@@ -3,6 +3,8 @@
 
 #include "Types.h"
 #include "../Types.h"
+#include "../RenderQueryExecuteTypes.h"
+#include "../JSONRefObject.h"
 #include "../Interop/Types.h"
 
 #include "rapidjson/document.h"

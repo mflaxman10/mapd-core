@@ -468,11 +468,11 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
   return true;
 }
 
-const std::shared_ptr<AnyDataType> QueryRendererContext::getAggData(const std::string& evaluatorName,
-                                                                    const std::string& tableName,
-                                                                    const std::string& attrName,
-                                                                    const OpType opType,
-                                                                    const bool isPreAgg) {
+const AggDataList& QueryRendererContext::getAggData(const std::string& evaluatorName,
+                                                    const std::string& tableName,
+                                                    const std::string& attrName,
+                                                    const OpType opType,
+                                                    const bool isPreAgg) {
   const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   try {
     auto& tablemap = aggData.at(evaluatorName);
@@ -500,7 +500,8 @@ const std::shared_ptr<AnyDataType> QueryRendererContext::getAggData(const std::s
                      evaluatorName + "\".");
   }
 
-  return nullptr;
+  CHECK(false);
+  return aggData.begin()->second.begin()->second.begin()->second.begin()->second;
 }
 
 void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg) {
@@ -530,7 +531,7 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const std::string& tableName,
                                       const std::string& attrName,
                                       const OpType opType,
-                                      const std::shared_ptr<AnyDataType>& value,
+                                      const AggDataList& value,
                                       const bool isPreAgg) {
   auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   aggData[evaluatorName][tableName][attrName][static_cast<int>(opType)] = value;

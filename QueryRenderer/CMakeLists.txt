@@ -3,9 +3,9 @@ find_package(PNG REQUIRED)
 set(QUERY_RENDERER_LIBS ${PNG_LIBRARIES} muparserx)
 set(QUERY_RENDERER_INCLUDE_DIRS)
 
-set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp PendingRenderClosure.cpp ThriftUtils.cpp)
+set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp PendingRenderClosure.cpp ThriftUtils.cpp RenderQueryExecuteTypes.cpp JSONRefObject.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/QueryLineDataTable.cpp Data/QuerySourceDataTable.cpp Data/Utils.cpp Data/Types.cpp Data/Transforms/Enums.cpp Data/Transforms/Utils.cpp Data/Transforms/BaseXform.cpp Data/Transforms/AggXform.cpp Data/Transforms/AggXformOp.cpp Data/Transforms/FormulaXform.cpp Data/Transforms/FormulaXformOp.cpp Data/Transforms/XformOp.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/QueryLineDataTable.cpp Data/QuerySourceDataTable.cpp Data/Utils.cpp Data/Types.cpp Data/Transforms/Enums.cpp Data/Transforms/Utils.cpp Data/Transforms/BaseXform.cpp Data/Transforms/AggXform.cpp Data/Transforms/AggXformOp.cpp Data/Transforms/FormulaXform.cpp Data/Transforms/FormulaXformOp.cpp Data/Transforms/XformOp.cpp Data/Transforms/Types.cpp)
 
 set(QUERY_CUDA_LIBS "")
 if(ENABLE_CUDA)

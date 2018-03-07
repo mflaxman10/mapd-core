@@ -16,6 +16,14 @@ class FormulaXformOp : public XformDepOp {
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
+  class Evaluator : public OpEvaluator {
+   public:
+    static OpEvaluatorShPtr create(const XformOp::EvaluatedDepOpMap& dependencyResults, const std::string& formulaStr);
+
+   protected:
+    Evaluator() : OpEvaluator() {}
+  };
+
  private:
   const std::string _formulaStr;
   DepOpMap _dependencies;

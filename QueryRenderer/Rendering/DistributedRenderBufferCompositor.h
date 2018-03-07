@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
 #define QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
 
-#include "../Types.h"
+#include "../RenderQueryExecuteTypes.h"
 #include "QueryFramebuffer.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <array>

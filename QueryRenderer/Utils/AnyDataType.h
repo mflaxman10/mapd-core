@@ -52,54 +52,55 @@ T convertType(const QueryDataType type, const boost::any& value) {
   return T();
 }
 
+namespace details {
 template <typename T>
 std::vector<T> convertVectorType(const QueryDataType type, const boost::any& value) {
   std::vector<T> rtn;
   switch (type) {
     case QueryDataType::UINT: {
-      std::vector<unsigned int> val = boost::any_cast<std::vector<unsigned int>>(value);
+      auto val = boost::any_cast<std::vector<unsigned int>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::INT: {
-      std::vector<int> val = boost::any_cast<std::vector<int>>(value);
+      auto val = boost::any_cast<std::vector<int>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::FLOAT: {
-      std::vector<float> val = boost::any_cast<std::vector<float>>(value);
+      auto val = boost::any_cast<std::vector<float>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::DOUBLE: {
-      std::vector<double> val = boost::any_cast<std::vector<double>>(value);
+      auto val = boost::any_cast<std::vector<double>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::UINT64: {
-      std::vector<uint64_t> val = boost::any_cast<std::vector<uint64_t>>(value);
+      auto val = boost::any_cast<std::vector<uint64_t>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::INT64: {
-      std::vector<int64_t> val = boost::any_cast<std::vector<int64_t>>(value);
+      auto val = boost::any_cast<std::vector<int64_t>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
       }
     } break;
     case QueryDataType::BOOL: {
-      std::vector<bool> val = boost::any_cast<std::vector<bool>>(value);
+      auto val = boost::any_cast<std::vector<bool>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
@@ -107,7 +108,7 @@ std::vector<T> convertVectorType(const QueryDataType type, const boost::any& val
     } break;
     case QueryDataType::LINE_JOIN_ENUM:
     case QueryDataType::SYMBOL_SHAPE_ENUM: {
-      std::vector<unsigned int> val = boost::any_cast<std::vector<unsigned int>>(value);
+      auto val = boost::any_cast<std::vector<unsigned int>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
         rtn[i] = static_cast<T>(val[i]);
@@ -123,6 +124,61 @@ std::vector<T> convertVectorType(const QueryDataType type, const boost::any& val
   return rtn;
 }
 
+template <typename T>
+T convertTypeAtIndex(const QueryDataType type, const boost::any& value, const size_t idx) {
+  switch (type) {
+    case QueryDataType::UINT: {
+      auto val = boost::any_cast<std::vector<unsigned int>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::INT: {
+      auto val = boost::any_cast<std::vector<int>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::FLOAT: {
+      auto val = boost::any_cast<std::vector<float>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::DOUBLE: {
+      auto val = boost::any_cast<std::vector<double>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::UINT64: {
+      auto val = boost::any_cast<std::vector<uint64_t>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::INT64: {
+      auto val = boost::any_cast<std::vector<int64_t>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::BOOL: {
+      auto val = boost::any_cast<std::vector<bool>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::LINE_JOIN_ENUM:
+    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+      auto val = boost::any_cast<std::vector<unsigned int>>(value);
+      CHECK_LE(idx, val.size());
+      return static_cast<T>(val[idx]);
+    } break;
+    case QueryDataType::STRING:
+    case QueryDataType::COLOR:
+    case QueryDataType::POLYGON_DOUBLE:
+    case QueryDataType::LINE_DOUBLE:
+      THROW_RUNTIME_EX("Converting an vector of type " + to_string(type) + " to " + typeid(T).name() +
+                       " is currently unsupported.");
+  }
+  return T();
+}
+}  // namespace details
+
 class AnyDataType {
  private:
   QueryDataType _type;
@@ -137,6 +193,10 @@ class AnyDataType {
   AnyDataType(const std::vector<T>& vals)
       : _type(TypeToQueryDataTypeSelector<T>::getQueryDataType()), _val(vals), _sz(vals.size()) {}
 
+  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  AnyDataType(const std::vector<T>&& vals)
+      : _type(TypeToQueryDataTypeSelector<T>::getQueryDataType()), _val(std::move(vals)), _sz(vals.size()) {}
+
   ~AnyDataType() {}
 
   void set(const QueryDataType type, const boost::any& val);
@@ -145,6 +205,13 @@ class AnyDataType {
   void set(const std::vector<T>& vals) {
     _type = TypeToQueryDataTypeSelector<T>::getQueryDataType();
     _val = vals;
+    _sz = vals.size();
+  }
+
+  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  void set(const std::vector<T>&& vals) {
+    _type = TypeToQueryDataTypeSelector<T>::getQueryDataType();
+    _val = std::move(vals);
     _sz = vals.size();
   }
 
@@ -158,7 +225,7 @@ class AnyDataType {
     if (_sz == -1) {
       _val = convertType<T>(_type, _val);
     } else {
-      _val = convertVectorType<T>(_type, _val);
+      _val = details::convertVectorType<T>(_type, _val);
     }
 
     _type = TypeToQueryDataTypeSelector<T>::getQueryDataType();
@@ -189,6 +256,27 @@ class AnyDataType {
   }
 
   template <typename T>
+  T getValAtIndex(const size_t idx) {
+    RUNTIME_EX_ASSERT(_sz != -1,
+                      "Can only call getValAtIndex() on a vector valued AnyDataType. This AnyDataType is a " +
+                          std::string(*this) + ".");
+    RUNTIME_EX_ASSERT(!_val.empty(), "The AnyDataType is empty. Cannot get vector data.");
+    RUNTIME_EX_ASSERT(
+        idx < static_cast<size_t>(_sz),
+        "Invalid index " + std::to_string(idx) + ". It exceeds the array size of " + std::to_string(_sz) + ".");
+
+    try {
+      return details::convertTypeAtIndex<T>(_type, _val, idx);
+    } catch (boost::bad_any_cast& err) {
+      THROW_RUNTIME_EX(
+          "Cannot get the value of the AnyDataType. Its internals have gotten out of sync. It's labeled as a " +
+          to_string(_type) + " but its value is not. The value is a " + _val.type().name());
+    }
+
+    return T();
+  }
+
+  template <typename T>
   std::vector<T> getVectorVal() const {
     RUNTIME_EX_ASSERT(_sz != -1,
                       "Can only call getVectorVal() on an vector value AnyDataType. This AnyDataType is a " +
@@ -199,7 +287,7 @@ class AnyDataType {
     }
 
     try {
-      return convertVectorType<T>(_type, _val);
+      return details::convertVectorType<T>(_type, _val);
     } catch (boost::bad_any_cast& err) {
       THROW_RUNTIME_EX(
           "Cannot get the value of the AnyDataType. Its internals have gotten out of sync. It's labeled as a vector of "
@@ -272,6 +360,9 @@ class AnyDataType {
 
   operator std::string() const;
 };
+
+typedef std::shared_ptr<AnyDataType> AnyDataTypeShPtr;
+typedef std::vector<AnyDataTypeShPtr> AggDataList;
 
 }  // namespace QueryRenderer
 

@@ -245,8 +245,12 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
           case OpType::COUNTDISTINCT:
             opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
+          case OpType::MEDIAN:
+            opinsert = operatorNameTypeMap.emplace(new AggMedianOp(ptr, colName, attrDataLayout, visitedInputs));
+            break;
           case OpType::NON_CLIENT_FACING_SEPARATOR:
           case OpType::SQDIFFSUM:
+          case OpType::DISTINCT_HISTOGRAM:
           case OpType::FORMULA:
           case OpType::MAX_OP_TYPE:
             CHECK(false);
@@ -299,6 +303,17 @@ void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evalua
     }
   } catch (std::out_of_range& err) {
     // pass thru
+  }
+}
+
+void AggXform::_clearNonPublicFacingOpDataAfterVegaUpdateInternal() {
+  // go thru all the temporary (on non-public facing) ops in the
+  // operator dependency graph and clear out their cached data
+  // This should be called after a successful JSON update to clear out
+  // unused data as that cached data isn't necessary anymore.
+  // But in doing so, don't propogate the dirty flag.
+  for (auto& tmpop : _tmpops) {
+    tmpop->clearCacheWithoutPropagatingDirtyFlag();
   }
 }
 

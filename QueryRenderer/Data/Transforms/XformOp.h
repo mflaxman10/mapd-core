@@ -5,7 +5,7 @@
 #include "Enums.h"
 #include "../../Utils/AnyDataType.h"
 #include "../../Interop/Types.h"
-#include "../../Interop/QueryBuffer.h"
+#include "../../Types.h"
 #include "../../Utils/CudaUtils.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <vector>
@@ -23,19 +23,24 @@ class XformOp {
   struct OpTypeHash {
     size_t operator()(const OpType t) const { return static_cast<size_t>(t); }
   };
-  typedef std::unordered_set<OpType, OpTypeHash> OpTypeContainer;
-  typedef std::unordered_map<std::string, OpTypeContainer> DepOpInfoMap;
-  typedef std::unordered_map<std::string, OpEvaluatorShPtr> EvaluatedDepOpMap;
-  typedef std::unordered_map<std::string, XformOpShPtr> DepOpMap;
-  typedef std::unordered_map<OpType, std::string, OpTypeHash> DepOpDefsMap;
+  using OpTypeContainer = std::unordered_set<OpType, OpTypeHash>;
+  using DepOpInfoMap = std::unordered_map<std::string, OpTypeContainer>;
+  using EvaluatedDepOpMap = std::unordered_map<std::string, OpEvaluatorShPtr>;
+  using DepOpMap = std::unordered_map<std::string, XformOpShPtr>;
+  using DepOpDefsMap = std::unordered_map<OpType, std::string, OpTypeHash>;
 
   struct EvalResult {
     bool eval_finished;
     OpEvaluatorShPtr op_eval_ptr;
 
-    inline const std::shared_ptr<AnyDataType> getDataResult() const {
+    inline const AggDataList& getDataResults() const {
       CHECK(op_eval_ptr);
-      return op_eval_ptr->getResult();
+      return op_eval_ptr->getResults();
+    }
+
+    void reset() {
+      op_eval_ptr.reset();
+      eval_finished = false;
     }
   };
 
@@ -51,6 +56,7 @@ class XformOp {
     const std::vector<T> vector;
   };
 
+  const CudaMappedBuffers::InputMap& getInputs() const { return _inputs; }
   std::unordered_set<std::string> getInputAttrNames() const;
 
   virtual OpType getOpType() const = 0;
@@ -76,9 +82,14 @@ class XformOp {
     RUNTIME_EX_ASSERT(!_isVector,
                       std::string(*this) + ": Cannot evaluate to a singular value. This op results in an vector.");
     auto evalResult = evaluate(evaluatorName, mappedBuffers);
-    auto dataResult = evalResult.getDataResult();
-    CHECK(!dataResult->isVector());
-    return {evalResult.eval_finished, dataResult->getVal<T>()};
+    if (!evalResult.eval_finished) {
+      return {false, T(0)};
+    }
+    auto dataResults = evalResult.getDataResults();
+    CHECK_EQ(dataResults.size(), 1);
+    CHECK(dataResults[0]);
+    CHECK(!dataResults[0]->isVector());
+    return {evalResult.eval_finished, dataResults[0]->getVal<T>()};
   }
 
   template <typename T,
@@ -90,14 +101,20 @@ class XformOp {
     RUNTIME_EX_ASSERT(_isVector,
                       std::string(*this) + ": Cannot evaluate to an vector. This op results in singular value.");
     auto evalResult = evaluate(evaluatorName, mappedBuffers);
-    auto dataResult = evalResult.getDataResult();
-    CHECK(dataResult->isVector());
-    return {evalResult.eval_finished, dataResult->getVectorVal<T>()};
+    if (!evalResult.eval_finished) {
+      return {false, std::vector<T>()};
+    }
+    auto dataResults = evalResult.getDataResults();
+    CHECK_EQ(dataResults.size(), 1);
+    CHECK(dataResults[0]);
+    CHECK(dataResults[0]->isVector());
+    return {evalResult.eval_finished, dataResults[0]->getVectorVal<T>()};
   }
 
   const EvalResult evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr);
 
   void setDirty();
+  void clearCacheWithoutPropagatingDirtyFlag();
 
   static void validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
                                     const CudaMappedBuffers::InputMap& inputs,
@@ -116,7 +133,7 @@ class XformOp {
           const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
           const bool isArrayOp);
 
-  const XformShPtr _prntXform;
+  const XformWkPtr _prntXform;
   CudaMappedBuffers::InputMap _inputs;
   EvalResult _cachedResult;
   std::unordered_map<XformOp*, XformOpWkPtr> _dependents;

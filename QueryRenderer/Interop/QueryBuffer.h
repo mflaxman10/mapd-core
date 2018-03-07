@@ -3,15 +3,10 @@
 
 #include "../Types.h"
 #include "../QueryDataLayout.h"
-#include <Rendering/Renderer/GL/Types.h>
-#include <Rendering/Renderer/GL/Resources/Enums.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndexBuffer.h>
-#include <Rendering/Renderer/GL/Resources/GLUniformBuffer.h>
-#include <Rendering/Renderer/GL/Resources/GLShaderStorageBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndirectDrawBuffer.h>
+#include <Rendering/Renderer/GL/Resources/GLShaderStorageBuffer.h>
 
 #ifdef HAVE_CUDA
 #include <cuda.h>

@@ -11,8 +11,9 @@
 
 #include <memory>
 #include <string>
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+#include <rapidjson/writer.h>
 
 namespace QueryRenderer {
 

@@ -172,8 +172,10 @@ GLBufferAttrType FormulaXformOp::getOutputGLType() const {
     // fully evaluating the expression. We don't want to do that tho because
     // we want evaluation to be lazy
     XformOp::DepOpMap depops;
-    std::for_each(vmap.begin(), vmap.end(), [this](const auto& item) {
-      const auto opPtr = _prntXform->getOutputOp(item.first);
+    const auto prntXform = _prntXform.lock();
+    CHECK(prntXform);
+    std::for_each(vmap.begin(), vmap.end(), [this, &prntXform](const auto& item) {
+      const auto opPtr = prntXform->getOutputOp(item.first);
       CHECK(opPtr) << "couldn't find op \"" << item.first << "\"";
       _cachedOutputType = getHigherPriorityGLDataType(_cachedOutputType, opPtr->getOutputGLType());
     });
@@ -187,96 +189,90 @@ GLBufferAttrType FormulaXformOp::getOutputGLType() const {
   return _cachedOutputType;
 }
 
-namespace {
-class FormulaOpEvaluator : public OpEvaluator {
- public:
-  static OpEvaluatorShPtr createEvaluator(const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                          const std::string& formulaStr) {
-    std::shared_ptr<FormulaOpEvaluator> evalop(new FormulaOpEvaluator());
-    ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
-    for (const auto& depResult : dependencyResults) {
-      auto depDataResult = depResult.second->getResult();
-      switch (depDataResult->getType()) {
-        case QueryDataType::INT:
-        case QueryDataType::INT64:
-        case QueryDataType::UINT:
-        case QueryDataType::UINT64: {
-          auto val = depDataResult->getVal<int>();
-          if (!std::isfinite(val)) {
-            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
-                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
-          }
-          expParser.DefineConst(depResult.first, val);
-        } break;
-        case QueryDataType::FLOAT: {
-          auto val = depDataResult->getVal<float>();
-          if (!std::isfinite(val)) {
-            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
-                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
-          }
-          expParser.DefineConst(depResult.first, val);
-        } break;
-        case QueryDataType::DOUBLE: {
-          auto val = depDataResult->getVal<double>();
-          if (!std::isfinite(val)) {
-            throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
-                                     (std::isinf(val) ? "infinite" : "not a number") + ".");
-          }
-          expParser.DefineConst(depResult.first, val);
-        } break;
-        default:
-          throw std::runtime_error("Cannot evaluate formula expression. Unsupported data type " +
-                                   to_string(depDataResult->getType()));
-      }
+OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const XformOp::EvaluatedDepOpMap& dependencyResults,
+                                                   const std::string& formulaStr) {
+  std::shared_ptr<Evaluator> evalop(new Evaluator());
+  ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
+  for (const auto& depResult : dependencyResults) {
+    auto depDataResults = depResult.second->getResults();
+    CHECK_EQ(depDataResults.size(), 1);
+    CHECK(depDataResults[0]);
+    switch (depDataResults[0]->getType()) {
+      case QueryDataType::INT:
+      case QueryDataType::INT64:
+      case QueryDataType::UINT:
+      case QueryDataType::UINT64: {
+        auto val = depDataResults[0]->getVal<int>();
+        if (!std::isfinite(val)) {
+          throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                   (std::isinf(val) ? "infinite" : "not a number") + ".");
+        }
+        expParser.DefineConst(depResult.first, val);
+      } break;
+      case QueryDataType::FLOAT: {
+        auto val = depDataResults[0]->getVal<float>();
+        if (!std::isfinite(val)) {
+          throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                   (std::isinf(val) ? "infinite" : "not a number") + ".");
+        }
+        expParser.DefineConst(depResult.first, val);
+      } break;
+      case QueryDataType::DOUBLE: {
+        auto val = depDataResults[0]->getVal<double>();
+        if (!std::isfinite(val)) {
+          throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
+                                   (std::isinf(val) ? "infinite" : "not a number") + ".");
+        }
+        expParser.DefineConst(depResult.first, val);
+      } break;
+      default:
+        throw std::runtime_error("Cannot evaluate formula expression. Unsupported data type " +
+                                 to_string(depDataResults[0]->getType()));
     }
-
-    try {
-      expParser.SetExpr(formulaStr);
-      auto& result = expParser.Eval();
-
-      auto chartype = result.GetType();
-      switch (chartype) {
-        case 'i': {
-          auto val = result.GetInteger();
-          if (!std::isfinite(val)) {
-            throw std::runtime_error("The result of evaluating expression is " +
-                                     std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
-          }
-          evalop->result_.reset(new AnyDataType(QueryDataType::INT, val));
-        } break;
-        case 'f': {
-          auto val = result.GetFloat();
-          if (!std::isfinite(val)) {
-            throw std::runtime_error("The result of evaluating expression is " +
-                                     std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
-          }
-          evalop->result_.reset(new AnyDataType(QueryDataType::DOUBLE, val));
-        } break;
-        default:
-          throw std::runtime_error("Cannot convert muparserx type to valid data type. '" + std::string(&chartype, 1) +
-                                   "' is not supported.");
-      }
-    } catch (::mup::ParserError& err) {
-      throw std::runtime_error("Could not properly execute the expression expression. Error: " + err.GetMsg());
-    } catch (std::runtime_error& err) {
-      throw err;
-    } catch (std::exception& err) {
-      CHECK(false) << err.what();
-    }
-    return evalop;
   }
 
- protected:
-  FormulaOpEvaluator() : OpEvaluator() {}
-};
-}  // namespace
+  try {
+    expParser.SetExpr(formulaStr);
+    auto& result = expParser.Eval();
+
+    auto chartype = result.GetType();
+    switch (chartype) {
+      case 'i': {
+        auto val = result.GetInteger();
+        if (!std::isfinite(val)) {
+          throw std::runtime_error("The result of evaluating expression is " +
+                                   std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
+        }
+        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, val)};
+      } break;
+      case 'f': {
+        auto val = result.GetFloat();
+        if (!std::isfinite(val)) {
+          throw std::runtime_error("The result of evaluating expression is " +
+                                   std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
+        }
+        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+      } break;
+      default:
+        throw std::runtime_error("Cannot convert muparserx type to valid data type. '" + std::string(&chartype, 1) +
+                                 "' is not supported.");
+    }
+  } catch (::mup::ParserError& err) {
+    throw std::runtime_error("Could not properly execute the expression expression. Error: " + err.GetMsg());
+  } catch (std::runtime_error& err) {
+    throw err;
+  } catch (std::exception& err) {
+    CHECK(false) << err.what();
+  }
+  return evalop;
+}
 
 const XformOp::EvalResult FormulaXformOp::_evaluate(const std::string& evaluatorName,
                                                     CudaMappedBuffers* mappedBuffers,
                                                     const EvaluatedDepOpMap& dependencyResults) {
   CHECK_EQ(dependencyResults.size(), _dependencies.size());
   try {
-    return {true, FormulaOpEvaluator::createEvaluator(dependencyResults, _formulaStr)};
+    return {true, Evaluator::create(dependencyResults, _formulaStr)};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }

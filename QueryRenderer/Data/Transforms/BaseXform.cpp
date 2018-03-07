@@ -62,41 +62,48 @@ bool BaseXform::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
   return false;
 }
 
-std::string BaseXform::getSourceDataTableName() const {
-  CHECK(_dataPtr);
-  auto currDataPtr = _dataPtr.get();
+void BaseXform::_iterateThruXformHierarchy(const QueryDataTableShPtr& dataPtr,
+                                           std::function<void(const BaseQueryDataTableJSON*)> reachedHeadNodeCB,
+                                           std::function<void(BaseXform*)> reachedXformNodeCB) {
+  CHECK(dataPtr);
+  auto currDataPtr = dataPtr.get();
 
   while (currDataPtr) {
     auto dataJSONPtr = dynamic_cast<const BaseQueryDataTableJSON*>(currDataPtr);
     if (dataJSONPtr) {
-      return dataJSONPtr->getName();
+      if (reachedHeadNodeCB) {
+        reachedHeadNodeCB(dataJSONPtr);
+      }
+      break;
     }
-    auto xformJSONPtr = dynamic_cast<const BaseXform*>(currDataPtr);
+    auto xformJSONPtr = dynamic_cast<BaseXform*>(currDataPtr);
     CHECK(xformJSONPtr);
+    if (reachedXformNodeCB) {
+      reachedXformNodeCB(xformJSONPtr);
+    }
     currDataPtr = xformJSONPtr->_dataPtr.get();
   }
-  CHECK(false);
-  return "";
+}
+
+std::string BaseXform::getSourceDataTableName() const {
+  std::string rtn;
+  _iterateThruXformHierarchy(_dataPtr, [&rtn](const auto dataJsonPtr) { rtn = dataJsonPtr->getName(); }, nullptr);
+  CHECK(rtn.size() != 0);
+  return rtn;
 }
 
 void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName) {
-  CHECK(_dataPtr);
-  auto currDataPtr = _dataPtr.get();
-
-  while (currDataPtr) {
-    auto dataJSONPtr = dynamic_cast<BaseQueryDataTableJSON*>(currDataPtr);
-    if (dataJSONPtr) {
-      break;
-    }
-
-    auto xformJSONPtr = dynamic_cast<BaseXform*>(currDataPtr);
-    CHECK(xformJSONPtr);
+  _iterateThruXformHierarchy(_dataPtr, nullptr, [&evaluatorName](const auto xformJSONPtr) {
     xformJSONPtr->_markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
-
-    currDataPtr = xformJSONPtr->_dataPtr.get();
-  }
-
+  });
   _markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
+}
+
+void BaseXform::_clearNonPublicFacingOpDataAfterVegaUpdate() {
+  _iterateThruXformHierarchy(_dataPtr, nullptr, [](const auto xformJSONPtr) {
+    xformJSONPtr->_clearNonPublicFacingOpDataAfterVegaUpdateInternal();
+  });
+  _clearNonPublicFacingOpDataAfterVegaUpdateInternal();
 }
 
 }  // namespace QueryRenderer

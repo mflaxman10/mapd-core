@@ -52,12 +52,14 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     if (opPtr->isVectorOp()) {
       auto evalResult = opPtr->evaluateVector<T>(_name, &mappedBuffers);
       LOG_IF(INFO, !evalResult.eval_finished)
-          << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+          << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+          << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
       return evalResult.vector;
     }
     auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
     LOG_IF(INFO, !evalResult.eval_finished)
-        << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+        << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+        << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
     return {evalResult.value};
   }
 
@@ -81,7 +83,8 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
       auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
       LOG_IF(INFO, !evalResult.eval_finished)
-          << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+          << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+          << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
 
       rtnvals.push_back(evalResult.value);
     }
@@ -116,7 +119,10 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     _xformPtr->_markAggOpsDirtyAfterRenderStep(_name);
   }
 
-  void _postJSONUpdate() final { _justUpdated = false; }
+  void _postJSONUpdate() final {
+    _xformPtr->_clearNonPublicFacingOpDataAfterVegaUpdate();
+    _justUpdated = false;
+  }
 
   static const std::string xformProp;
 

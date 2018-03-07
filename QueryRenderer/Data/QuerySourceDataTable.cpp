@@ -239,7 +239,8 @@ std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(c
 
   auto evalResult = opPtr->evaluateVector<std::string>(_name, &mappedBuffers);
   LOG_IF(INFO, !evalResult.eval_finished)
-      << "Leaf evaluation for aggregate transform output \"" << attr << "\" will be completed on the aggregator.";
+      << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+      << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
   return evalResult.vector;
 }
 

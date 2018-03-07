@@ -602,9 +602,9 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
   std::vector<int64_t> leaf_execute_times(leaves_.size());
   std::vector<int64_t> leaf_render_times(leaves_.size());
   std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
-  TRenderDataAggMap merged_data;
+  auto merged_data = std::make_unique<TRenderDataAggMap>();
   convertAggDataMapForThrift(
-      merged_data, render_manager->_getDistributedMergeData(render_info->session_id, render_info->render_widget_id));
+      *merged_data, render_manager->_getDistributedMergeData(render_info->session_id, render_info->render_widget_id));
   while (!render_finished) {
     std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -612,7 +612,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
           std::launch::async, [&render_finished, &leaves_mutex, &pending_renders, &merged_data, leaf_idx, this] {
             TRenderStepResult step_result;
             const auto& leaf = leaves_[leaf_idx];
-            leaf->execute_next_render_step(step_result, pending_renders[leaf_idx], merged_data);
+            leaf->execute_next_render_step(step_result, pending_renders[leaf_idx], *merged_data);
             std::lock_guard<std::mutex> lock(leaves_mutex);
             if (leaf_idx == 0) {
               if (!step_result.merge_data.size()) {
@@ -637,127 +637,17 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
         leaf_pixel_buffers.push_back(unserialize_raw_render_data(leaf_render_step_data.raw_pixel_data));
       }
     } else {
-      auto& first_leaf_future = leaf_parse_futures[0];
-      const auto& first_render_step_data = first_leaf_future.get();
-      leaf_execute_times[0] += first_render_step_data.execution_time_ms;
-      leaf_render_times[0] += first_render_step_data.render_time_ms;
-      merged_data = first_render_step_data.merge_data;
-
-      for (size_t leaf_idx = 1; leaf_idx < leaves_.size(); ++leaf_idx) {
-        const auto& leaf_render_step_data = leaf_parse_futures[leaf_idx].get();
-        leaf_execute_times[leaf_idx] += leaf_render_step_data.execution_time_ms;
-        leaf_render_times[leaf_idx] += leaf_render_step_data.render_time_ms;
-        for (auto& eval_item : leaf_render_step_data.merge_data) {
-          for (auto& table_item : eval_item.second) {
-            for (auto& attr_item : table_item.second) {
-              for (auto& op_item : attr_item.second) {
-                CHECK_EQ(merged_data[eval_item.first][table_item.first][attr_item.first][op_item.first].type,
-                         op_item.second.type)
-                    << "merged_data[" << eval_item.first << "][" << table_item.first << "][" << attr_item.first << "]["
-                    << op_item.first << "] mismatch";
-                auto& currval = merged_data[eval_item.first][table_item.first][attr_item.first][op_item.first];
-                switch (static_cast<::QueryRenderer::OpType>(op_item.first)) {
-                  case ::QueryRenderer::OpType::COUNT:
-                  case ::QueryRenderer::OpType::COUNT_MISSING:
-                  case ::QueryRenderer::OpType::COUNT_VALID:
-                  case ::QueryRenderer::OpType::SUM:
-                  case ::QueryRenderer::OpType::SQDIFFSUM:
-                    CHECK(!op_item.second.is_array);
-                    switch (op_item.second.type) {
-                      case TDatumType::SMALLINT:
-                      case TDatumType::INT:
-                      case TDatumType::BIGINT:
-                        currval.value.int_val += op_item.second.value.int_val;
-                        break;
-                      case TDatumType::FLOAT:
-                      case TDatumType::DOUBLE:
-                        currval.value.real_val += op_item.second.value.real_val;
-                        break;
-                      default:
-                        CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
-                                     << " operations on TDatumType " << op_item.second.type << " is not supported.";
-                    }
-                    break;
-                  case ::QueryRenderer::OpType::MIN:
-                    CHECK(!op_item.second.is_array);
-                    switch (op_item.second.type) {
-                      case TDatumType::SMALLINT:
-                      case TDatumType::INT:
-                      case TDatumType::BIGINT:
-                        currval.value.int_val = std::min(currval.value.int_val, op_item.second.value.int_val);
-                        break;
-                      case TDatumType::FLOAT:
-                      case TDatumType::DOUBLE:
-                        currval.value.real_val = std::min(currval.value.real_val, op_item.second.value.real_val);
-                        break;
-                      default:
-                        CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
-                                     << " operations on TDatumType " << op_item.second.type << " is not supported.";
-                    }
-                    break;
-                  case ::QueryRenderer::OpType::MAX:
-                    CHECK(!op_item.second.is_array);
-                    switch (op_item.second.type) {
-                      case TDatumType::SMALLINT:
-                      case TDatumType::INT:
-                      case TDatumType::BIGINT:
-                        currval.value.int_val = std::max(currval.value.int_val, op_item.second.value.int_val);
-                        break;
-                      case TDatumType::FLOAT:
-                      case TDatumType::DOUBLE:
-                        currval.value.real_val = std::max(currval.value.real_val, op_item.second.value.real_val);
-                        break;
-                      default:
-                        CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
-                                     << " operations on TDatumType " << op_item.second.type << " is not supported.";
-                    }
-                    break;
-                  case ::QueryRenderer::OpType::DISTINCT: {
-                    CHECK(op_item.second.is_array);
-                    std::vector<TDatum> arrayunion;
-                    switch (op_item.second.type) {
-                      case TDatumType::SMALLINT:
-                      case TDatumType::INT:
-                      case TDatumType::BIGINT:
-                        std::set_union(
-                            currval.value.arr_val.begin(),
-                            currval.value.arr_val.end(),
-                            op_item.second.value.arr_val.begin(),
-                            op_item.second.value.arr_val.end(),
-                            std::back_inserter(arrayunion),
-                            [](const auto& aval, const auto& bval) { return aval.val.int_val < bval.val.int_val; });
-                        currval.value.arr_val = std::move(arrayunion);
-                        break;
-                      case TDatumType::FLOAT:
-                      case TDatumType::DOUBLE:
-                        std::set_union(
-                            currval.value.arr_val.begin(),
-                            currval.value.arr_val.end(),
-                            op_item.second.value.arr_val.begin(),
-                            op_item.second.value.arr_val.end(),
-                            std::back_inserter(arrayunion),
-                            [](const auto& aval, const auto& bval) { return aval.val.real_val < bval.val.real_val; });
-                        currval.value.arr_val = std::move(arrayunion);
-                        break;
-                      default:
-                        CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
-                                     << " operations on TDatumType " << op_item.second.type << " is not supported.";
-                    }
-                  } break;
-                  default:
-                    CHECK(false) << static_cast<::QueryRenderer::OpType>(op_item.first)
-                                 << " operations is not supported.";
-                }
-              }
-            }
-          }
-        }
+      std::vector<TRenderStepResult> leaf_render_steps_data;
+      for (size_t leaf_idx = 0; leaf_idx < leaf_parse_futures.size(); ++leaf_idx) {
+        leaf_render_steps_data.push_back(leaf_parse_futures[leaf_idx].get());
+        leaf_execute_times[leaf_idx] += leaf_render_steps_data.back().execution_time_ms;
+        leaf_render_times[leaf_idx] += leaf_render_steps_data.back().render_time_ms;
       }
-
-      render_manager->_setDistributedMergeData(render_info->session_id,
-                                               render_info->render_widget_id,
-                                               ::QueryRenderer::convertThriftAggDataMap(merged_data));
+      merged_data = ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
     }
+
+    render_manager->_setDistributedMergeData(
+        render_info->session_id, render_info->render_widget_id, ::QueryRenderer::convertThriftAggDataMap(*merged_data));
   }
 
   auto max_render_time_itr = std::max_element(leaf_render_times.begin(), leaf_render_times.end());

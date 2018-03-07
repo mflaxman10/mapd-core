@@ -62,15 +62,17 @@ std::unordered_set<std::string> XformOp::getInputAttrNames() const {
 }
 
 XformOp::operator std::string() const {
-  CHECK(_prntXform);
-  return "{source: \"" + _prntXform->getSourceDataTableName() + "\", inputs: [" +
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform);
+  return "{source: \"" + prntXform->getSourceDataTableName() + "\", inputs: [" +
          boost::algorithm::join(getInputAttrNames(), ", ") + "], operator: " + getOpTypeAsStr() + "}";
 }
 
 void XformOp::_validateInputs() const {
   // Defaults to checking basic numeric input types
-  CHECK(_prntXform);
-  auto inDataPtr = _prntXform->getInputDataTable();
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform);
+  auto inDataPtr = prntXform->getInputDataTable();
   CHECK(inDataPtr);
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
   if (dataPtr) {
@@ -101,8 +103,9 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(cons
           ": Cannot evaluate operator to a vector of strings. The output is not a dict-encoded string. It is a " +
           typeinfo.get_type_name() + ". Only dict-encoded strings are supported for evaluating to string.");
 
-  CHECK(_prntXform);
-  auto inDataPtr = _prntXform->getInputDataTable();
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform);
+  auto inDataPtr = prntXform->getInputDataTable();
   CHECK(inDataPtr);
   auto sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(inDataPtr.get());
   CHECK(sqlDataTable) << std::string(*this) << ": invalid input table";
@@ -117,11 +120,16 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(cons
                 << sqlDataTable->getName();
 
   auto evalResult = evaluate(evaluatorName, mappedBuffers);
-  auto dataResult = evalResult.getDataResult();
-  CHECK(dataResult->isVector());
-  auto ids = dataResult->getVectorVal<int>();
+  if (!evalResult.eval_finished) {
+    return {false, std::vector<std::string>()};
+  }
+  auto dataResults = evalResult.getDataResults();
+  CHECK_EQ(dataResults.size(), 1);
+  CHECK(dataResults[0]);
+  CHECK(dataResults[0]->isVector());
+  auto ids = dataResults[0]->getVectorVal<int>();
 
-  const auto executor = _prntXform->_ctx->getExecutor();
+  const auto executor = prntXform->_ctx->getExecutor();
   CHECK(executor);
 
   return {evalResult.eval_finished,
@@ -130,13 +138,14 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(cons
 }
 
 const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers) {
-  CHECK(_prntXform);
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform);
 
   std::shared_ptr<CudaMappedBuffers> myMappedBuffers;
   CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
     myMappedBuffers.reset(
-        new CudaMappedBuffers(_prntXform->_ctx->getCudaMgr(), _prntXform->_ctx->getRootGpuCache().get()));
+        new CudaMappedBuffers(prntXform->_ctx->getCudaMgr(), prntXform->_ctx->getRootGpuCache().get()));
     myMappedBuffersPtr = myMappedBuffers.get();
   }
 
@@ -144,13 +153,15 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName, Cu
 }
 
 const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
-  CHECK(_prntXform && _prntXform->_ctx);
-  return _prntXform->_ctx->getCudaMgr();
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform && prntXform->_ctx);
+  return prntXform->_ctx->getCudaMgr();
 }
 
 const QueryRendererContext* XformOp::getRenderContext() const {
-  CHECK(_prntXform && _prntXform->_ctx);
-  return _prntXform->_ctx.get();
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform && prntXform->_ctx);
+  return prntXform->_ctx.get();
 }
 
 QueryRendererContext* XformOp::getRenderContext() {
@@ -222,6 +233,32 @@ void XformOp::setDirty() {
   if (cleanup) {
     _cleanupDependents();
   }
+}
+
+void XformOp::clearCacheWithoutPropagatingDirtyFlag() {
+  // NOTE: we're not propagating the dirty flag here to this op's dependents
+  // This needs to be called in the specific instance where this data isn't
+  // necessary anymore, but a dependent's data is.
+  // A node is deemed unnecessary if all it's dependent nodes are not dirty.
+  // This is used to clean up memory in cases where an op node is hanging onto a lot
+  // of data that a user isn't directly using (such as AggDistinctHistogramOp, which
+  // is a hidden op)
+  // TODO(croot): should we really be doing this? Or should we still hang onto the
+  // memory? There could be cases where haning onto it might be useful, but I've
+  // yet to see a compelling case, tho going to a proper reactive dataflow representation
+  // may change that.
+  if (!_cachedResult.eval_finished) {
+    return;
+  }
+
+  for (auto& item : _dependents) {
+    auto ptr = item.second.lock();
+    if (ptr && (ptr->_dirty || !ptr->_cachedResult.eval_finished)) {
+      return;
+    }
+  }
+  _cachedResult.reset();
+  _dirty = true;
 }
 
 void XformOp::setDependent(const XformOpWkPtr& op) {

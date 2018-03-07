@@ -2,6 +2,7 @@
 #define QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 
 #include "../Utils/TimeUtils.h"
+#include <Rendering/RenderError.h>
 #include <Rendering/Renderer/GL/Types.h>
 
 #include <boost/multi_index_container.hpp>

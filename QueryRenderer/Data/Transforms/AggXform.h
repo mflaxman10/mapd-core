@@ -50,6 +50,7 @@ class AggXform : public BaseXform {
   void _initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
   void _initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
   void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final;
+  void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;
 
   OperatorMap _ops;
   OperatorMap _tmpops;

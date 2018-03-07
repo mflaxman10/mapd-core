@@ -11,7 +11,7 @@
 
 #include "../QueryRenderCompositor.h"
 #include "../../Scales/Types.h"
-#include "../../RootCache.h"
+#include "../../PerGpuData.h"
 #include <memory>
 #include <map>
 #include <boost/multi_index_container.hpp>

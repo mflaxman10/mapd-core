@@ -10,7 +10,7 @@
 #ifndef QUERYRENDERER_PENDINGRENDERCLOSURE_H_
 #define QUERYRENDERER_PENDINGRENDERCLOSURE_H_
 
-#include "Types.h"
+#include "RenderQueryExecuteTypes.h"
 #include "Utils/AnyDataType.h"
 #include <QueryEngine/RelAlgExecutor.h>
 #include <QueryEngine/PendingExecutionClosure.h>

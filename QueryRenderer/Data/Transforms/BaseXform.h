@@ -52,6 +52,12 @@ class BaseXform : public BaseQueryDataTable {
   void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
   virtual void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) = 0;
 
+  void _clearNonPublicFacingOpDataAfterVegaUpdate();
+  virtual void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() {}
+
+  static void _iterateThruXformHierarchy(const QueryDataTableShPtr& dataPtr,
+                                         std::function<void(const BaseQueryDataTableJSON*)> reachedHeadNodeCB,
+                                         std::function<void(BaseXform*)> reachedXformNodeCB);
   friend class QuerySourceDataTable;
   friend class XformOp;
   friend XformShPtr createTransform(const QueryRendererContextShPtr&,

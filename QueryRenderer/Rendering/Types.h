@@ -3,6 +3,7 @@
 
 #include "../Scales/Types.h"
 #include "../Types.h"
+#include <set>
 #include <memory>
 #include <Rendering/Renderer/GL/Types.h>
 

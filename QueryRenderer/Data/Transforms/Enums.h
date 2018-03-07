@@ -28,9 +28,11 @@ enum class OpType {
   FORMULA,
   DISTINCT,
   COUNTDISTINCT,
+  MEDIAN,
   NON_CLIENT_FACING_SEPARATOR,  // All items prior to this are client facing (and can be referenced in vega), all items
                                 // after are only operators available internally, and can't be referenced in vega
   SQDIFFSUM,
+  DISTINCT_HISTOGRAM,
   MAX_OP_TYPE  // Always keep an MAX_OP_TYPE as last item
 };
 

@@ -1,14 +1,9 @@
 #ifndef QUERYRENDERER_QUERYDATALAYOUT_H_
 #define QUERYRENDERER_QUERYDATALAYOUT_H_
 
-#include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Shared/sqltypes.h>
-#include <map>
-#include <unordered_map>
 #include <string>
-#include <vector>
-#include <cstdint>
 
 #include "Projections/Types.h"
 

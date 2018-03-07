@@ -35,12 +35,12 @@ typedef std::vector<AccumulatorMap> AccumulatorArray;
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
-    GpuId gpuId;
+    ::Rendering::GL::GLRendererShPtr renderer;
     CUcontext ctx;
     std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
 
     CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const CUcontext& ctx, const GpuId gpuId);
+    CudaStateGuard(const ::Rendering::GL::GLRendererShPtr& rendererPtr, const CUcontext& ctx);
     ~CudaStateGuard();
 
     void mapCudaRsrc(CUgraphicsResource& cudaRsrc);

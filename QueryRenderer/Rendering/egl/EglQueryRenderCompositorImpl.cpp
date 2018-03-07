@@ -30,6 +30,7 @@ using ::Rendering::GL::EGL::EglGLRenderer;
 using ::Rendering::GL::EGL::EglDisplayShPtr;
 
 using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::GLRendererShPtr;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
 using ::Rendering::GL::Resources::GLRenderbufferShPtr;
@@ -128,6 +129,7 @@ CUgraphicsResource initCudaGraphicsResource(const GpuId gpuId,
   }
 
   CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, errAppendStr);
+
   return rsrc;
 }
 
@@ -150,8 +152,10 @@ void destroyCudaGraphicsResource(const GpuId gpuId, CUgraphicsResource& cudaRsrc
 #endif
 
 EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor)
-    : gpuId(currCompositor->_rendererPtr->getGpuId()) {
+    : renderer(currCompositor->_rendererPtr) {
+  CHECK(renderer);
 #ifdef HAVE_CUDA
+  const auto gpuId = renderer->getGpuId();
   auto gpuIdx = gpuId - currCompositor->_startGpuId;
   auto& cudaCtxVector = currCompositor->_cudaMgr->getDeviceContexts();
   ctx = cudaCtxVector[gpuIdx];
@@ -159,17 +163,31 @@ EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(EglQueryRenderCompo
 #endif
 }
 
-EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(const CUcontext& ctx, const GpuId gpuId)
-    : gpuId(gpuId), ctx(ctx) {
+EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(const GLRendererShPtr& rendererPtr, const CUcontext& ctx)
+    : renderer(rendererPtr), ctx(ctx) {
+  CHECK(renderer);
 #ifdef HAVE_CUDA
-  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), renderer->getGpuId());
 #endif
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::~CudaStateGuard() {
 #ifdef HAVE_CUDA
-  unmapAllCudaRsrcs();
-  CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), gpuId);
+  if (mappedCudaRsrcs.size()) {
+    auto currRenderer = GLRenderer::getCurrentThreadRenderer();
+    ScopeGuard rendererReset = [this, currRenderer] {
+      if (currRenderer != renderer.get()) {
+        if (currRenderer) {
+          currRenderer->makeActiveOnCurrentThread();
+        } else {
+          renderer->makeInactive();
+        }
+      }
+    };
+    renderer->makeActiveOnCurrentThread();
+    unmapAllCudaRsrcs();
+  }
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), renderer->getGpuId());
 #endif
 }
 
@@ -178,9 +196,10 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrc(CUgraphicsResourc
   if (mappedCudaRsrcs.find(cudaRsrc) == mappedCudaRsrcs.end()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
+    const auto gpuId = renderer->getGpuId();
     CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
-      newGuard.reset(new CudaStateGuard(ctx, gpuId));
+      newGuard.reset(new CudaStateGuard(renderer, ctx));
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsMapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
@@ -194,9 +213,10 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrcs(std::vector<CUgr
   if (cudaRsrcs.size()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
+    const auto gpuId = renderer->getGpuId();
     CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
-      newGuard.reset(new CudaStateGuard(ctx, gpuId));
+      newGuard.reset(new CudaStateGuard(renderer, ctx));
     }
 
     for (auto& cudaRsrc : cudaRsrcs) {
@@ -215,9 +235,10 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(CUgraphicsResou
   if (itr != mappedCudaRsrcs.end()) {
     std::unique_ptr<CudaStateGuard> newGuard;  // used if we need to reset the cuda context
     CUdevice currDev;
+    const auto gpuId = renderer->getGpuId();
     CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
     if (currDev != static_cast<int>(gpuId)) {
-      newGuard.reset(new CudaStateGuard(ctx, gpuId));
+      newGuard.reset(new CudaStateGuard(renderer, ctx));
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
@@ -228,6 +249,7 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(CUgraphicsResou
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 #ifdef HAVE_CUDA
+  const auto gpuId = renderer->getGpuId();
   for (auto rsrc : mappedCudaRsrcs) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &rsrc, 0), gpuId, errAppendStr);
   }
@@ -413,7 +435,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
       (*perGpuItem)->makeActiveOnCurrentThread();
 
       auto gpuIdx = itr.first - _startGpuId;
-      CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], itr.first);
+      CudaStateGuard cudaStateGuard((*perGpuItem)->getGLRendererShPtr(), cudaCtxVector[gpuIdx]);
 
       if (doMultiSample) {
         for (auto& rsrc : itr.second.rgbaSamplesRsrcs) {
@@ -525,7 +547,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     if ((resetRenderer = (currRenderer != _rendererPtr.get()))) {
       _rendererPtr->makeActiveOnCurrentThread();
     }
-    CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+    CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
 
     CHECK(!_accumulationTextureArray && !_accumulatorShader && !_clearPboPtr);
 
@@ -546,7 +568,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     if ((resetRenderer = (currRenderer != _rendererPtr.get()))) {
       _rendererPtr->makeActiveOnCurrentThread();
     }
-    CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+    CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
 
     destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
     _accumulationCpTextureArray->resize(depth);
@@ -598,7 +620,7 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
     auto gpuId = _rendererPtr->getGpuId();
     auto gpuIdx = gpuId - _startGpuId;
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-    CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+    CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
 
     destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
     _accumulationCpTextureArray = nullptr;
@@ -623,7 +645,7 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
 
       auto gpuId = _rendererPtr->getGpuId();
       auto gpuIdx = gpuId - _startGpuId;
-      CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], gpuId);
+      CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
       destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
       _accumulationCpTextureArray->resize(maxSize);
       _accumulationCpRsrc = initCudaGraphicsResource(gpuId,
@@ -744,7 +766,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     CHECK(textures.size() <= _accumulationCpTextureArray->getDepth() &&
           textures.size() <= rsrcItr->second.accumTextures.size());
 
-    localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
+    localCudaStateGuard.reset(new CudaStateGuard((*perGpuItem)->getGLRendererShPtr(), cudaCtxVector[srcGpuIdx]));
     for (size_t i = 0; i < textures.size(); ++i) {
       auto txWidth = textures[i]->getWidth();
       auto txHeight = textures[i]->getHeight();
@@ -833,7 +855,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     }
 
     renderer->makeActiveOnCurrentThread();
-    localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
+    localCudaStateGuard.reset(new CudaStateGuard((*perGpuItem)->getGLRendererShPtr(), cudaCtxVector[srcGpuIdx]));
     auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
     CHECK(rgbaTex);
     CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
@@ -884,7 +906,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     renderer->makeActiveOnCurrentThread();
     if (!localCudaStateGuard) {
-      localCudaStateGuard.reset(new CudaStateGuard(cudaCtxVector[srcGpuIdx], srcGpuId));
+      localCudaStateGuard.reset(new CudaStateGuard((*perGpuItem)->getGLRendererShPtr(), cudaCtxVector[srcGpuIdx]));
     }
 
     GLTexture2dShPtr id1ATex, id1BTex, id2Tex;
@@ -1089,7 +1111,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
       CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
       (*perGpuItem)->makeActiveOnCurrentThread();
       auto gpuIdx = itr.first - _startGpuId;
-      CudaStateGuard cudaStateGuard(cudaCtxVector[gpuIdx], itr.first);
+      CudaStateGuard cudaStateGuard((*perGpuItem)->getGLRendererShPtr(), cudaCtxVector[gpuIdx]);
 
       if (doMultiSample) {
         auto smaaPass = (*perGpuItem)->getSMAAPassPtr();

@@ -63,12 +63,25 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
   auto closure = getClosureById(query_id);
-  const auto result = closure->executeNextStep(col_ranges, string_dictionary_generations, table_generations);
-  if (result.is_outermost_query) {
+  try {
+    const auto result = closure->executeNextStep(col_ranges, string_dictionary_generations, table_generations);
+    if (result.is_outermost_query) {
+      std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
+      pending_queries_.erase(closure->id_);
+    }
+    return result;
+  } catch (std::exception& err) {
     std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
     pending_queries_.erase(closure->id_);
+    throw std::runtime_error(err.what());
   }
-  return result;
+  CHECK(false);
+  return {{std::make_shared<ResultSet>(
+               std::vector<TargetInfo>{}, ExecutorDeviceType::CPU, QueryMemoryDescriptor{}, nullptr, nullptr),
+           {}},
+          MergeType::Union,
+          0,
+          false};
 }
 
 void PendingExecutionClosure::setCurrentSubqueryResult(const int64_t query_id,

@@ -161,6 +161,17 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
   CHECK(render_info);
   const auto& cat = session_info.get_catalog();
 
+  // TODO(croot): have a utility function to execute queries, probably in MapDHandler somewhere
+  // so that we don't have two execution paths. Right now there are 2, the execution path for
+  // sql_execute, and the execution path for render_vega when there are sql queries.
+  // A single place would be preferred so that there is only one place to add new code and to keep the
+  // two paths in sync when executing queries (the flush in execute_leaf_render_query would've been caught
+  // immediately had that been done)
+  //
+  // The two code paths were split because MapDHandler::sql_query_impl was designed to work in the Thrift
+  // object space, where here we're not. So a proper utility function would act as another layer of
+  // abstraction that MapDHandler::sql_query_impl would call.
+
   RelAlgExecutor ra_executor(executor, cat);
   auto clock_begin = timer_start();
   CompilationOptions co = {
@@ -349,6 +360,21 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     init_render_allocator(*render_info, render_manager, session_info, mapd_handler->mapd_parameters_);
   }
 
+  // When we get to this point we know we're on a leaf, and we know we're about to
+  // execute a query, so we need to flush the leaf's pending executions to clear
+  // out any previously run queries that might have failed in the aggregator but
+  // haven't been flushed yet. Without doing this, if a sql query was run right before this
+  // and failed with an error in the aggregator, we could hang when attempting to acquire
+  // the execution lock when executing this query.
+  CHECK(mapd_handler->leaf_handler_);
+  CHECK(g_cluster);
+  CHECK(!mapd_handler->leaf_aggregator_.leafCount());
+  PendingExecutionClosure::flush();
+
+  // TODO(croot): could there ever be a case where after the above flush and before the executor
+  // locks the mutex execute_mutex_ in the following execute_render_query call where something
+  // slips in and grabs that lock first and doesn't clean it up? I believe all those cases should
+  // be fixed with the try/except in PendingExecutionClosure::executeNextStep, but not 100% sure.
   auto rtnData = execute_render_query(
       mapd_handler, render_timer, query_ra, query_str, session_info, executor, dataObj, render_info, render_query_type);
 

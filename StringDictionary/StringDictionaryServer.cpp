@@ -150,8 +150,6 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   void createDictionaryFromPath(const DictRef dict_ref, const boost::filesystem::path& dict_path, const bool is_temp) {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
     if (string_dictionaries_.count(dict_ref)) {
-      LOG(INFO) << "An attempt to re-load dictionary with database id:" << dict_ref.dbId
-                << "and dictionary ID:" << dict_ref.dictId << "is neglected since it was already there.";
       return;
     }
 

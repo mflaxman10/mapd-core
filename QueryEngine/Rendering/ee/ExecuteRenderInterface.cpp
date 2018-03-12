@@ -786,11 +786,11 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   }
 
   ::QueryRenderer::LineTableByteData lineByteData(
-      {static_cast<int>(num_vertex_bytes),
-       -1,
-       static_cast<int>(data_query_result.num_data_bytes),
-       static_cast<int>(row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-       static_cast<int>(use_index_buffer ? row_count * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData) : 0)});
+      {num_vertex_bytes,
+       0,
+       data_query_result.num_data_bytes,
+       row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData),
+       use_index_buffer ? row_count * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData) : 0});
 
   std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(new ::QueryRenderer::QueryDataLayout(
       {"x", "y"},

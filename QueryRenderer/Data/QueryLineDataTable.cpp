@@ -87,11 +87,11 @@ LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(const GpuId& gpu
                     _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
 
   return {
-      (itr->second.vbo ? static_cast<int>(itr->second.vbo->getNumBytes()) : 0),
-      (itr->second.ibo ? static_cast<int>(itr->second.ibo->getNumBytes()) : 0),
-      (itr->second.indvbo ? static_cast<int>(itr->second.indvbo->getNumBytes()) : 0),
-      (itr->second.indibo ? static_cast<int>(itr->second.indibo->getNumBytes()) : 0),
-      (itr->second.ssbo ? static_cast<int>(itr->second.ssbo->getNumBytes()) : 0),
+      (itr->second.vbo ? itr->second.vbo->getNumBytes() : 0),
+      (itr->second.ibo ? itr->second.ibo->getNumBytes() : 0),
+      (itr->second.indvbo ? itr->second.indvbo->getNumBytes() : 0),
+      (itr->second.indibo ? itr->second.indibo->getNumBytes() : 0),
+      (itr->second.ssbo ? itr->second.ssbo->getNumBytes() : 0),
   };
 }
 

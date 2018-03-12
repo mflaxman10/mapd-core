@@ -243,10 +243,11 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   auto& gpuData = gpuitr->second;
 
   auto itr = _polyTableMap.find(polyTableName);
-  auto uniqueNumBytes = std::max(initTableData.numDataBytes, 0) + std::max(initTableData.numLineLoopBytes, 0) +
-                        std::max(initTableData.numPolyBytes, 0);
-  auto totalNumBytes =
-      uniqueNumBytes + std::max(initTableData.numVertBytes, 0) + std::max(initTableData.numIndexBytes, 0);
+  auto uniqueNumBytes =
+      static_cast<size_t>(std::max(initTableData.numDataBytes, 0L) + std::max(initTableData.numLineLoopBytes, 0L) +
+                          std::max(initTableData.numPolyBytes, 0L));
+  auto totalNumBytes = static_cast<size_t>(uniqueNumBytes + std::max(initTableData.numVertBytes, 0L) +
+                                           std::max(initTableData.numIndexBytes, 0L));
 
   PolyVertCache* polyCache = nullptr;
   SqlQueryPolyDataTableCache* sqlPolyCache = nullptr;

@@ -33,11 +33,11 @@ struct CudaHandle {
 };
 
 struct PolyTableByteData {
-  int numVertBytes;
-  int numIndexBytes;
-  int numLineLoopBytes;
-  int numPolyBytes;
-  int numDataBytes;
+  ssize_t numVertBytes;
+  ssize_t numIndexBytes;
+  ssize_t numLineLoopBytes;
+  ssize_t numPolyBytes;
+  ssize_t numDataBytes;
 };
 
 struct PolyTableDataInfo {
@@ -71,11 +71,11 @@ struct PolyIndirectSsboCudaHandles {
 };
 
 struct LineTableByteData {
-  int numVertexBytes;
-  int numIndexBytes;
-  int numRowDataBytes;
-  int numIndirectVertexBytes;
-  int numIndirectIndexBytes;
+  size_t numVertexBytes;
+  size_t numIndexBytes;
+  size_t numRowDataBytes;
+  size_t numIndirectVertexBytes;
+  size_t numIndirectIndexBytes;
 };
 
 struct LineTableDataInfo {

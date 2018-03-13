@@ -42,18 +42,15 @@ uniform int passIdx;
 subroutine(compositeFunc) void compositeColor() {
   vec4 dstColor = vec4(0,0,0,0);
   vec4 srcColor = vec4(0,0,0,0);
-  float srcFactorRGB;
-  float dstFactorRGB;
-  float srcFactorA = 1.0;
-  float dstFactorA;
+  float dstFactor = 1.0;
 
   uint primitiveId1A = 0;
   uint primitiveId1B = 0;
   int primitiveTableId = 0;
-  int i = 0;
+  int i = rgbaArraySize - 1;
   int idIdx = -1;
 
-  while (i < rgbaArraySize) {
+  while (i >= 0) {
 
     // doing our own blend here to avoid mulitple texture lookups.
     // We're doing the same blend according to:
@@ -62,6 +59,8 @@ subroutine(compositeFunc) void compositeColor() {
     // This is what is beind done in the query rendering, but if that
     // were to ever change, we'd have to change that here as well.
     // We should look at ways of exposing all those options as subroutines.
+    // NOTE: the colors in rgbaArraySampler should be premultiplied
+    // so the above blend funcs/equations work appropriately
 
 #if doMultiSample == 1
     srcColor = texelFetch(rgbaArraySampler[gl_SampleID], ivec3(gl_FragCoord.xy, i), 0);
@@ -70,29 +69,18 @@ subroutine(compositeFunc) void compositeColor() {
 #endif
 
     if (srcColor.a > 0.0) {
-      idIdx = i;
-      if (srcColor.a < 1.0) {
-        if (dstColor.a > 0.0) {
-          srcFactorRGB = srcFactorA;
-          dstFactorRGB = 1 - srcColor.a;
-          dstFactorA = dstFactorRGB;
+      if (idIdx < 0) {
+        idIdx = i;
+      }
+      dstColor = vec4(dstFactor * srcColor.rgb + dstColor.rgb, dstFactor * srcColor.a + dstColor.a);
+      dstFactor *= 1.0 - srcColor.a;
 
-          dstColor = vec4(srcFactorRGB * srcColor.rgb + dstFactorRGB * dstColor.rgb, srcFactorA * srcColor.a +
-          dstFactorA * dstColor.a);
-
-          if (dstColor.a >= 1.0) {
-            break;
-          }
-        } else {
-          dstColor = srcColor;
-        }
-      } else {
-        dstColor = srcColor;
+      if (dstFactor <= 0.0) {
         break;
       }
     }
 
-    ++i;
+    --i;
   }
 
   if (passIdx > 0 && idIdx < 0) {

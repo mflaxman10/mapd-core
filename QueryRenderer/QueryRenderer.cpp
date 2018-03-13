@@ -908,7 +908,11 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 
       framebufferPtr->bindToRenderer(renderer);
 
-      if (i == 0) {
+      if (i == 0 || usedGpus.size() > 1) {
+        // clear framebuffer on first pass thru or on every pass if
+        // there are more than 1 gpus (the compositor will handle the
+        // composite after every pass, and therefore the render framebuffer
+        // should be cleared every pass)
         renderer->clearAll();
       }
 

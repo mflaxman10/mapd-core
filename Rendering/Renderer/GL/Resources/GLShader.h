@@ -35,15 +35,15 @@ struct UniformAttrInfo : AttrInfo {
   virtual void setAttr(const void* data, const gl::GLint dataSize) = 0;
 };
 
-struct UniformMatrixfAttr : UniformAttrInfo {
+struct UniformMatrixAttr : UniformAttrInfo {
   uint8_t numElems;
   bool transpose;
 
-  UniformMatrixfAttr(const gl::GLenum t,
-                     const gl::GLint s,
-                     const gl::GLuint l,
-                     const gl::GLuint numCols,
-                     const gl::GLuint numRows)
+  UniformMatrixAttr(const gl::GLenum t,
+                    const gl::GLint s,
+                    const gl::GLuint l,
+                    const gl::GLuint numCols,
+                    const gl::GLuint numRows)
       : UniformAttrInfo(t, s, l), numElems(numCols * numRows), transpose(false) {}
 };
 
@@ -220,7 +220,7 @@ class GLShader : public GLResource {
 
     gl::GLuint attrSz = 0;
 
-    auto matrixPtr = dynamic_cast<detail::UniformMatrixfAttr*>(info);
+    auto matrixPtr = dynamic_cast<detail::UniformMatrixAttr*>(info);
     if (matrixPtr) {
       attrSz = static_cast<gl::GLuint>(matrixPtr->numElems);
     } else {

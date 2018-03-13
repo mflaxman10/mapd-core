@@ -94,10 +94,10 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGp
                                                      const std::chrono::milliseconds& cutoffTime,
                                                      const std::string* polyTableNameToKeep,
                                                      const bool force) {
-  if (!force && gpuData->totalUsedBytes + requiredNumBytes <= maxNumBytes) {
+  if (!force && gpuData->totalCachedUsedBytes + requiredNumBytes <= maxNumBytes) {
     return true;
   }
-  auto diff = gpuData->totalUsedBytes + requiredNumBytes - maxNumBytes;
+  auto diff = gpuData->totalCachedUsedBytes + requiredNumBytes - maxNumBytes;
 
   size_t numBytes(0);
   std::vector<PolyCacheMap::iterator> polyCaches;
@@ -166,7 +166,9 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGp
           numBytes += sqlNumBytes;
         }
       }
-      CHECK(numBytes <= gpuData->totalUsedBytes);
+      CHECK_LE(numBytes, gpuData->totalCachedUsedBytes);
+      CHECK_LE(gpuData->totalCachedUsedBytes, gpuData->totalUsedBytes);
+      gpuData->totalCachedUsedBytes -= numBytes;
       gpuData->totalUsedBytes -= numBytes;
       gpuData->makeInactive();
     }
@@ -177,10 +179,11 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGp
 
 void SqlPolyQueryCacheMap::_clearOverflowBuffers(SqlPolyQueryCacheMap::PerGpuData* gpuData,
                                                  PolyCacheMap& polyTableMap) {
+  size_t numbytes = 0;
   for (auto& item : gpuData->overflowPolyMap) {
     auto ptr = item;
     gpuData->makeActiveOnCurrentThread();
-    _inactivatePolyVertCache(gpuData, ptr, false);
+    numbytes += _inactivatePolyVertCache(gpuData, ptr, false);
     PolyCache_by_ptr& polyLookup = polyTableMap.get<CachePolyPtrTag>();
     if (polyLookup.erase(item)) {
       auto itr = gpuData->polyCacheMap.find(item->polyTableName);
@@ -191,6 +194,8 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(SqlPolyQueryCacheMap::PerGpuDat
     gpuData->makeInactive();
   }
   gpuData->overflowPolyMap.clear();
+  CHECK_LE(numbytes, gpuData->totalUsedBytes);
+  gpuData->totalUsedBytes -= numbytes;
 }
 
 SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache* prntGpuCache, const size_t maxCacheBytes)
@@ -259,11 +264,11 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     RUNTIME_EX_ASSERT(vertLayoutPtr,
                       "Cannot create a poly query cache for table " + polyTableName + " without a vertex layout ptr");
 
-    if (gpuData.totalUsedBytes + totalNumBytes > _maxCacheBytes) {
+    if (gpuData.totalCachedUsedBytes + totalNumBytes > _maxCacheBytes) {
       useCacheBuffers = false;
       LOG(INFO) << "Cannot cache " << totalNumBytes << " bytes (" << (totalNumBytes - uniqueNumBytes)
                 << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId << ". There is currently "
-                << gpuData.totalUsedBytes << " of " << _maxCacheBytes << " total bytes used in the poly cache.";
+                << gpuData.totalCachedUsedBytes << " of " << _maxCacheBytes << " total bytes used in the poly cache.";
     }
 
     PolyCacheMap* polyCacheMapToUse;
@@ -306,7 +311,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     SqlCache_by_sql* sqlLookup = &(sqlmap->get<CacheSqlTag>());
     auto sqlcacheitr = sqlLookup->find(queryStr);
     if (sqlcacheitr == sqlLookup->end()) {
-      if (useCacheBuffers && gpuData.totalUsedBytes + uniqueNumBytes > _maxCacheBytes) {
+      if (useCacheBuffers && gpuData.totalCachedUsedBytes + uniqueNumBytes > _maxCacheBytes) {
         useCacheBuffers = false;
 
         if (overflowitr == overflowPolyLookup.end()) {
@@ -323,7 +328,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         CHECK(sqlLookup->find(queryStr) == sqlLookup->end());
 
         LOG(INFO) << "Cannot cache an additional " << uniqueNumBytes << " bytes for query " << queryStr << " on gpu "
-                  << gpuId << ". There is currently " << gpuData.totalUsedBytes << " of " << _maxCacheBytes
+                  << gpuId << ". There is currently " << gpuData.totalCachedUsedBytes << " of " << _maxCacheBytes
                   << " total bytes used in the poly cache. (NOTE: the entire cache for the query requires "
                   << totalNumBytes << " bytes)";
       }
@@ -379,7 +384,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   int64_t uniqueByteDiff = static_cast<int64_t>(uniqueNumBytes) - static_cast<int64_t>(currUniqueNumBytes);
   int64_t totalByteDiff = static_cast<int64_t>(totalNumBytes) - static_cast<int64_t>(currNumBytes);
 
-  if (useCacheBuffers && gpuData.totalUsedBytes + totalByteDiff > _maxCacheBytes) {
+  if (useCacheBuffers && gpuData.totalCachedUsedBytes + totalByteDiff > _maxCacheBytes) {
     // If we reach here it means that the poly table and query are found in the cache,
     // but its buffers are being resized for some reason (i.e. the verts changed or something)
     // causing a resize event, and the buffer resize exceeds the cache limit.
@@ -492,8 +497,11 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   // in the code that does this other than here, but if it does happen
   // at some point, then this can get out of sync quick.
   polyCache->sqlCacheMap.modify(sqlitr, ChangeTotalUsedBytes(uniqueByteDiff));
+  gpuData.totalUsedBytes += totalByteDiff;
   if (useCacheBuffers) {
-    gpuData.totalUsedBytes += totalByteDiff;
+    gpuData.totalCachedUsedBytes += totalByteDiff;
+    LOG_IF(INFO, totalByteDiff) << "Poly cache on gpu " << gpuId << " now using " << gpuData.totalCachedUsedBytes
+                                << " of " << _maxCacheBytes << " bytes.";
     polyCache->totalUsedBytes += totalByteDiff;
   }
 
@@ -542,7 +550,9 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName, const s
     gpuPtr->polyCacheMap.erase(polyTableName);
   }
 
-  CHECK(numBytes <= gpuPtr->totalUsedBytes);
+  CHECK_LE(numBytes, gpuPtr->totalCachedUsedBytes);
+  CHECK_LE(gpuPtr->totalCachedUsedBytes, gpuPtr->totalUsedBytes);
+  gpuPtr->totalCachedUsedBytes -= numBytes;
   gpuPtr->totalUsedBytes -= numBytes;
 
   gpuPtr->makeInactive();
@@ -798,7 +808,9 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(const SqlQueryPolyDataTableCacheSh
       (*itr)->totalUsedBytes -= numBytes;
     }
 
-    CHECK(numBytes <= gpuPtr->totalUsedBytes);
+    CHECK_LE(numBytes, gpuPtr->totalCachedUsedBytes);
+    CHECK_LE(gpuPtr->totalCachedUsedBytes, gpuPtr->totalUsedBytes);
+    gpuPtr->totalCachedUsedBytes -= numBytes;
     gpuPtr->totalUsedBytes -= numBytes;
 
     gpuPtr->makeInactive();

@@ -178,9 +178,11 @@ class SqlPolyQueryCacheMap {
     std::shared_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboPool;
     std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboPool;
+    size_t totalCachedUsedBytes;
     size_t totalUsedBytes;
 
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData) : BasePerGpuData(rootData), totalUsedBytes(0) {
+    explicit PerGpuData(const RootPerGpuDataShPtr& rootData)
+        : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
       auto renderer = getGLRendererShPtr();
       vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
       iboPool.reset(new QueryBufferPool<QueryResultIndexBuffer>(renderer));

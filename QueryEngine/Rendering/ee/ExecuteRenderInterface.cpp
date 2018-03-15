@@ -867,14 +867,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     clock_begin = timer_start();
 
     // how many entries and rows in the result?
+    // it is tolerable for row_count to be zero
+    // in that case, we just build an empty cache entry
+    // this is the same behaviour as before
     const auto entry_count = rows->entryCount();
     const bool force_parallel = entry_count > kMinRowCountWorthMultiThreading;
     const auto row_count = rows->rowCount(force_parallel);
-
-    // safely validate row_count
-    if (entry_count < 1 || row_count < 1) {
-      throw std::runtime_error("No rows returned from query; cannot build poly render cache");
-    }
 
     // get accessor table
     auto chunkAccessorTable = getChunkAccessorTable(cat, td, { poly_column_prefix + "_coords",

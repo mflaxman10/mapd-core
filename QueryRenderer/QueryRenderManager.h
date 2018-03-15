@@ -136,8 +136,7 @@ class QueryRenderManager {
                           const PolyTableByteData& polyByteData,
                           const size_t gpuIdx);
 
-  const FirstVertPerRow& getFirstVertPerRow(const std::string& polyTableName,
-                                            const size_t gpuIdx) const;
+  const FirstVertPerRow& getFirstVertPerRow(const std::string& polyTableName, const size_t gpuIdx) const;
 
   void setPolyQueryReadyForRender(const std::string& polyTableName,
                                   const std::string& queryStr,

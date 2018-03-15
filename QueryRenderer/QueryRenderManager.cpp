@@ -391,8 +391,8 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
   if (_cudaMgr) {
     RUNTIME_EX_ASSERT(numGpus <= static_cast<int>(_cudaMgr->deviceProperties.size()),
                       "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-                          std::to_string(_cudaMgr->deviceProperties.size()) + ", num GL devices: " +
-                          std::to_string(numGpus));
+                          std::to_string(_cudaMgr->deviceProperties.size()) +
+                          ", num GL devices: " + std::to_string(numGpus));
   }
 
   int defaultWidth = 1024, defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
@@ -943,7 +943,8 @@ int QueryRenderManager::getPolyTableCacheGpuIdx(const std::string& polyTableName
   return gpuId - inOrder[0]->gpuId;
 }
 
-const FirstVertPerRow& QueryRenderManager::getFirstVertPerRow(const std::string& polyTableName, const size_t gpuIdx) const {
+const FirstVertPerRow& QueryRenderManager::getFirstVertPerRow(const std::string& polyTableName,
+                                                              const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
   RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
@@ -1003,8 +1004,15 @@ void QueryRenderManager::createPolyTableCache(const std::string& polyTableName,
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
 
     try {
-      _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
+      _gpuCache->polyCacheMap->updateCache(_gpuCache,
+                                           inOrder[gpuIdx]->gpuId,
+                                           polyTableName,
+                                           queryStr,
+                                           initTableData,
+                                           vertLayoutPtr,
+                                           nullptr,
+                                           rowsAndPolysPerRenderGroup,
+                                           firstVertPerRow);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1032,8 +1040,15 @@ void QueryRenderManager::updatePolyTableCache(const std::string& polyTableName,
     inOrder[gpuIdx]->makeActiveOnCurrentThread();
 
     try {
-      _gpuCache->polyCacheMap->updateCache(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr, initTableData, vertLayoutPtr, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
+      _gpuCache->polyCacheMap->updateCache(_gpuCache,
+                                           inOrder[gpuIdx]->gpuId,
+                                           polyTableName,
+                                           queryStr,
+                                           initTableData,
+                                           vertLayoutPtr,
+                                           nullptr,
+                                           rowsAndPolysPerRenderGroup,
+                                           firstVertPerRow);
     } catch (const ::Rendering::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;

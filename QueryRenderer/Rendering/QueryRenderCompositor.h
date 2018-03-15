@@ -134,7 +134,8 @@ class QueryRenderCompositorImpl {
     CHECK(rendererPtr);
     ::Rendering::GL::GLRenderer* renderer = dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get());
     CHECK(renderer);
-    _framebufferPtr.reset(new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, /* doStencil */ false, numSamples));
+    _framebufferPtr.reset(
+        new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, /* doStencil */ false, numSamples));
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -182,9 +183,8 @@ class QueryRenderCompositor {
   ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(::Rendering::GL::GLRenderer* renderer,
                                                                   FboColorBuffer texType);
 
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLRenderer* renderer,
-      FboRenderBuffer rboType);
+  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(::Rendering::GL::GLRenderer* renderer,
+                                                                        FboRenderBuffer rboType);
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,

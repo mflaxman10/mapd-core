@@ -718,7 +718,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   renderer->setClearDepth(0.0f);
   renderer->setDepthFunc(GL_GEQUAL);
   renderer->clearDepth();
-  
+
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
 
@@ -749,7 +749,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       renderer->bindShaderStorageBuffer(ssbo);
       itr->second.shaderPtr->bindShaderStorageBufferToBlock("PolyData", ssbo);
     }
-    
+
     const auto numPolys = indvbo_bounds->numItems();
     itr->second.shaderPtr->setUniformAttribute("totalNumPolys", static_cast<int>(numPolys));
 
@@ -758,7 +758,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     // start stencil-then-cover
     _configureRendererForStencilThenCoverStage(renderer, kStencilThenCoverStage_Start);
 
-    // do we have any render groups?
+// do we have any render groups?
 #if DISABLE_RENDER_GROUPS
     if (false) {
 #else
@@ -869,7 +869,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     renderer->enable(GL_DEPTH_TEST);
 
     renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
-    
+
     STOP_RENDERER_TIMER(lines_timer, renderer, INFO, "draw(lines)");
   }
 
@@ -882,37 +882,28 @@ PolyMark::operator std::string() const {
   return "PolyMark " + to_string(_ctx->getUserWidgetIds());
 }
 
-void PolyMark::_configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer, StencilThenCoverStage eStencilThenCoverStage)
-{
-  switch (eStencilThenCoverStage)
-  {
-  case kStencilThenCoverStage_Start:
-    {
+void PolyMark::_configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer,
+                                                          StencilThenCoverStage eStencilThenCoverStage) {
+  switch (eStencilThenCoverStage) {
+    case kStencilThenCoverStage_Start: {
       renderer->enable(GL_STENCIL_TEST);
       renderer->clearStencilAttachment(0);
-    }
-    break;
-  case kStencilThenCoverStage_Stencil:
-    {
+    } break;
+    case kStencilThenCoverStage_Stencil: {
       renderer->disable(GL_DEPTH_TEST);
       renderer->setStencilFunc(GL_ALWAYS, 1, 1);
       renderer->setStencilOp(GL_INVERT, GL_INVERT, GL_INVERT);
       renderer->setColorMask(false, false, false, false);
-    }
-    break;
-  case kStencilThenCoverStage_Cover:
-    {
+    } break;
+    case kStencilThenCoverStage_Cover: {
       renderer->enable(GL_DEPTH_TEST);
       renderer->setStencilFunc(GL_EQUAL, 1, 1);
       renderer->setStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
       renderer->setColorMask(true, true, true, true);
-    }
-    break;
-  case kStencilThenCoverStage_Finish:
-    {
+    } break;
+    case kStencilThenCoverStage_Finish: {
       renderer->disable(GL_STENCIL_TEST);
-    }
-    break;
+    } break;
   }
 }
 

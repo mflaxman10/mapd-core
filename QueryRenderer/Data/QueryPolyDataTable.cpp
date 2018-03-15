@@ -447,7 +447,8 @@ int SqlQueryPolyDataTableCache::numRows(const GpuId& gpuId) {
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0); // @TODO does this need to be numPolys or numBounds?
+  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems()
+                                 : 0);  // @TODO does this need to be numPolys or numBounds?
 }
 
 BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::getQueryBuffers(const GpuId& gpuId) {
@@ -980,9 +981,7 @@ static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson:
 }
 
 template <typename T>
-static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
-                                    const rapidjson::Value& yarray,
-                                    T& polyData) {
+static void buildPolygonFromJSONObj(const rapidjson::Value& xarray, const rapidjson::Value& yarray, T& polyData) {
   typename T::datatype x, y;
   double x_d, y_d;
 
@@ -1075,8 +1074,7 @@ QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
 }
 
 template <typename T, bool INTERLEAVED>
-static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
-                            TDataColumn<T>* polyDataCol) {
+static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr, TDataColumn<T>* polyDataCol) {
   // data size
   int dataSz = sizeof(typename T::datatype);
 
@@ -1160,14 +1158,14 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
         startVert += rs;
       }
       // bounds
-      typename T::datatype bounds[8] = { pd.bounds.getMinPoint()[0], // LL
-                                         pd.bounds.getMinPoint()[1],
-                                         pd.bounds.getMinPoint()[0], // UL
-                                         pd.bounds.getMaxPoint()[1],
-                                         pd.bounds.getMaxPoint()[0], // UR
-                                         pd.bounds.getMaxPoint()[1],
-                                         pd.bounds.getMaxPoint()[0], // LR
-                                         pd.bounds.getMinPoint()[1] };
+      typename T::datatype bounds[8] = {pd.bounds.getMinPoint()[0],  // LL
+                                        pd.bounds.getMinPoint()[1],
+                                        pd.bounds.getMinPoint()[0],  // UL
+                                        pd.bounds.getMaxPoint()[1],
+                                        pd.bounds.getMaxPoint()[0],  // UR
+                                        pd.bounds.getMaxPoint()[1],
+                                        pd.bounds.getMaxPoint()[0],  // LR
+                                        pd.bounds.getMinPoint()[1]};
       CHECK_LT(startBytes, numTotalBytes);
       memcpy(byteData + startBytes, &bounds, dataSz * 8);
       startBytes += dataSz * 8;
@@ -1219,14 +1217,14 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
         startVert += rs;
       }
       // bounds
-      typename T::datatype boundsX[4] = { pd.bounds.getMinPoint()[0],   // LLX
-                                          pd.bounds.getMinPoint()[0],   // ULX
-                                          pd.bounds.getMaxPoint()[0],   // URX
-                                          pd.bounds.getMaxPoint()[0] }; // LRX
-      typename T::datatype boundsY[4] = { pd.bounds.getMinPoint()[1],   // LLY
-                                          pd.bounds.getMaxPoint()[1],   // ULY
-                                          pd.bounds.getMaxPoint()[1],   // URY
-                                          pd.bounds.getMinPoint()[1] }; // LRY
+      typename T::datatype boundsX[4] = {pd.bounds.getMinPoint()[0],   // LLX
+                                         pd.bounds.getMinPoint()[0],   // ULX
+                                         pd.bounds.getMaxPoint()[0],   // URX
+                                         pd.bounds.getMaxPoint()[0]};  // LRX
+      typename T::datatype boundsY[4] = {pd.bounds.getMinPoint()[1],   // LLY
+                                         pd.bounds.getMaxPoint()[1],   // ULY
+                                         pd.bounds.getMaxPoint()[1],   // URY
+                                         pd.bounds.getMinPoint()[1]};  // LRY
       CHECK_LT(startBytesX, numTotalBytes);
       CHECK_LT(startBytesY, numTotalBytes);
       memcpy(byteData + startBytesX, &boundsX, dataSz * 4);
@@ -1255,11 +1253,10 @@ static const rapidjson::Value& getCoordStartItem(const rapidjson::Value::ConstMe
   return (*array)[0];
 }
 
-DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
-    const std::string& columnName,
-    const rapidjson::Value::ConstMemberIterator& x_coord,
-    const rapidjson::Value::ConstMemberIterator& y_coord,
-    const rapidjson::Value& dataArray) {
+DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnName,
+                                                    const rapidjson::Value::ConstMemberIterator& x_coord,
+                                                    const rapidjson::Value::ConstMemberIterator& y_coord,
+                                                    const rapidjson::Value& dataArray) {
   const rapidjson::Value& xitem = getCoordStartItem(x_coord);
   const rapidjson::Value& yitem = getCoordStartItem(y_coord);
   // if (xitem.IsInt()) {
@@ -1280,8 +1277,7 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
         yitem.IsDouble(),
         RapidJSONUtils::getJsonParseErrorStr(dataArray, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
-    polyDataColumnPtr.reset(
-        new TDataColumn<PolyData2dDS>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
+    polyDataColumnPtr.reset(new TDataColumn<PolyData2dDS>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
     auto polyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumnPtr.get());
     CHECK(polyDataColumn != nullptr);
     return polyDataColumnPtr;
@@ -1791,7 +1787,6 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() {
 
   switch (polyDataColumn->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-
       auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
       std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
 
@@ -1829,7 +1824,6 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() {
 
   switch (polyDataColumn->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-
       auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
       std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
 
@@ -1868,7 +1862,6 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() {
 
   switch (polyDataColumn->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-
       auto tPolyDataColumn = dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
       std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
 

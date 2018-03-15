@@ -26,10 +26,10 @@ class PolyMark : public BaseMark {
 
   RenderProperty<float> opacity;
   rapidjson::Pointer _opacityJsonPath;
-  
+
   ColorRenderProperty fillColor;
   rapidjson::Pointer _fillColorJsonPath;
-  
+
   RenderProperty<float> fillOpacity;
   rapidjson::Pointer _fillOpacityJsonPath;
 
@@ -38,7 +38,7 @@ class PolyMark : public BaseMark {
 
   RenderProperty<float> strokeWidth;
   rapidjson::Pointer _strokeWidthJsonPath;
-  
+
   RenderProperty<float> strokeOpacity;
   rapidjson::Pointer _strokeOpacityJsonPath;
 
@@ -91,15 +91,15 @@ class PolyMark : public BaseMark {
                             ::Rendering::GL::Resources::GLShader* activeShader,
                             ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap);
 
-  enum StencilThenCoverStage
-  {
-      kStencilThenCoverStage_Start,
-      kStencilThenCoverStage_Stencil,
-      kStencilThenCoverStage_Cover,
-      kStencilThenCoverStage_Finish
+  enum StencilThenCoverStage {
+    kStencilThenCoverStage_Start,
+    kStencilThenCoverStage_Stencil,
+    kStencilThenCoverStage_Cover,
+    kStencilThenCoverStage_Finish
   };
 
-  void _configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer, StencilThenCoverStage eStencilThenCoverStage);
+  void _configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer,
+                                                  StencilThenCoverStage eStencilThenCoverStage);
 };
 
 }  // namespace QueryRenderer

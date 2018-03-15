@@ -279,13 +279,14 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
       polyCacheMapToUse = &(gpuData.overflowPolyMap);
     }
 
-    auto polyemplaceitr = polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers, firstVertPerRow));
+    auto polyemplaceitr =
+        polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers, firstVertPerRow));
     CHECK(polyemplaceitr.second);
     auto insertrtn = _polyTableMap.insert(*(polyemplaceitr.first));
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
-    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(
-        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
+    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(
+        new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -316,7 +317,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
         useCacheBuffers = false;
 
         if (overflowitr == overflowPolyLookup.end()) {
-          auto polyemplaceitr = gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true, firstVertPerRow));
+          auto polyemplaceitr =
+              gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true, firstVertPerRow));
           CHECK(polyemplaceitr.second);
           (*polyemplaceitr.first)->vbo = polyCache->vbo;
           (*polyemplaceitr.first)->ibo = polyCache->ibo;
@@ -334,8 +336,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                   << totalNumBytes << " bytes)";
       }
 
-      auto sqlemplaceitr = sqlmap->emplace(
-          SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
+      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
+          new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 
@@ -589,7 +591,7 @@ PolyTableByteData SqlPolyQueryCacheMap::getPolyBufferByteData(GpuId gpuId,
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferByteData(gpuId);
 }
 
-const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(const GpuId gpuId, const std::string &polyTableName) {
+const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(const GpuId gpuId, const std::string& polyTableName) {
   // find gpu data
   auto gpuitr = _polyCaches.find(gpuId);
   CHECK(gpuitr != _polyCaches.end());

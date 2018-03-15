@@ -25,11 +25,11 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id, const Cata
   for (auto it = columnDescriptorList.begin(); it != columnDescriptorList.end(); ++it) {
     SQLTypes ct = (*it)->columnType.get_type();
     switch (ct) {
-    case kPOLYGON:
-    case kMULTIPOLYGON:
-      numPolyColumns++;
-    default:
-      break;
+      case kPOLYGON:
+      case kMULTIPOLYGON:
+        numPolyColumns++;
+      default:
+        break;
     }
   }
 

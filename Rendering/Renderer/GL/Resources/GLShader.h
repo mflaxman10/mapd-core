@@ -123,7 +123,6 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
-
 };
 
 // subclass for SSBOs
@@ -143,7 +142,6 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
                             bufferSize,
                             bufferBindingIndex,
                             layoutType) {}
-
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {

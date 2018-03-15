@@ -65,7 +65,12 @@ QueryFramebuffer::QueryFramebuffer(GLRenderer* renderer,
                                    bool doStencil,
                                    size_t numSamples,
                                    const bool useInt64Id)
-    : _defaultDoHitTest(doHitTest), _defaultDoDepthTest(doDepthTest), _defaultDoStencil(doStencil), _doHitTest(doHitTest), _doDepthTest(doDepthTest), _doStencil(doStencil) {
+    : _defaultDoHitTest(doHitTest),
+      _defaultDoDepthTest(doDepthTest),
+      _defaultDoStencil(doStencil),
+      _doHitTest(doHitTest),
+      _doDepthTest(doDepthTest),
+      _doStencil(doStencil) {
   _init(renderer, width, height, numSamples, useInt64Id);
 }
 
@@ -119,11 +124,10 @@ void QueryFramebuffer::_init(::Rendering::GL::GLRenderer* renderer,
   }
 
   if (_defaultDoDepthTest && _defaultDoStencil) {
-      _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, width, height, numSamples);
-      attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
-      attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
-  }
-  else if (_defaultDoDepthTest) {
+    _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, width, height, numSamples);
+    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
+    attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
+  } else if (_defaultDoDepthTest) {
     _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_BUFFER, width, height, numSamples);
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
   }

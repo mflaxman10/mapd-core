@@ -392,12 +392,13 @@ int64_t Executor::getRowidForPixel(const int64_t x,
 #else
   CHECK(false);
   return 0;
-#endif // HAVE_RENDERING
+#endif  // HAVE_RENDERING
 }
 
 #ifdef HAVE_RENDERING
-void ExecutorProcessResultRows(const std::shared_ptr<ResultSet>& rows,
-                               std::function<void(const std::vector<TargetValue>&, const size_t, const size_t)> do_work) {
+void ExecutorProcessResultRows(
+    const std::shared_ptr<ResultSet>& rows,
+    std::function<void(const std::vector<TargetValue>&, const size_t, const size_t)> do_work) {
   size_t entry_count = rows->entryCount();
   if (!DISABLE_MULTI_THREADING && !rows->isTruncated() && entry_count > kMinRowCountWorthMultiThreading) {
     const size_t worker_count = cpu_threads();
@@ -438,11 +439,10 @@ void ExecutorProcessResultRows(const std::shared_ptr<ResultSet>& rows,
     }
   }
 }
-#endif // HAVE_RENDERING
+#endif  // HAVE_RENDERING
 
 #ifdef HAVE_RENDERING
-void ExecutorProcessAllRows(size_t row_count,
-                            std::function<void(const size_t)> do_work) {
+void ExecutorProcessAllRows(size_t row_count, std::function<void(const size_t)> do_work) {
   if (!DISABLE_MULTI_THREADING && row_count > kMinRowCountWorthMultiThreading) {
     const size_t worker_count = cpu_threads();
     std::vector<std::future<void>> threads;
@@ -471,7 +471,7 @@ void ExecutorProcessAllRows(size_t row_count,
     }
   }
 }
-#endif // HAVE_RENDERING
+#endif  // HAVE_RENDERING
 
 std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                  const ExecutionResult& results,
@@ -832,7 +832,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
   bool changed = false;
   bool update = !render_manager_->hasPolyTableGpuCache(polyTableName, queryStr);
   if (update || changed) {
-
     // which GPU are we rendering on?
     const int gpuId = render_manager_->getPolyTableCacheGpuIdx(polyTableName);
 
@@ -854,13 +853,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     // check that we have the specified geo column
     const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
     if (!cd_geo) {
-      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix + "' in table '" + polyTableName + "'");
+      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "'");
     }
 
     // ...and that it's of a poly type
     SQLTypes cd_geo_type = cd_geo->columnType.get_type();
     if (cd_geo_type != kPOLYGON && cd_geo_type != kMULTIPOLYGON) {
-      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName + "' is not of type POLYGON or MULTIPOLYGON");
+      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "' is not of type POLYGON or MULTIPOLYGON");
     }
 
     // start the timer
@@ -875,9 +876,10 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto row_count = rows->rowCount(force_parallel);
 
     // get accessor table
-    auto chunkAccessorTable = getChunkAccessorTable(cat, td, { poly_column_prefix + "_coords",
-                                                               poly_column_prefix + "_ring_sizes",
-                                                               poly_column_prefix + "_render_group" });
+    auto chunkAccessorTable = getChunkAccessorTable(
+        cat,
+        td,
+        {poly_column_prefix + "_coords", poly_column_prefix + "_ring_sizes", poly_column_prefix + "_render_group"});
     const auto table_count = std::get<0>(chunkAccessorTable.back());
 
     // validate counts
@@ -902,7 +904,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     bool bHaveNewVertexData = false;
 
     if (!render_manager_->hasPolyTableGpuCache(polyTableName, gpuId)) {
-
       //
       // nothing for this table and GPU in the cache
       // do full build
@@ -910,13 +911,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       START_RENDERER_TIMER(vertex_build_timer);
 
-      //
-      // capture vertex info
-      //
+//
+// capture vertex info
+//
 
 #if DEBUG_RENDER_POLYGONS
-    std::vector<int> DEBUG_numVertsPerRow;
-    std::vector<int> DEBUG_numPolysPerRow;
+      std::vector<int> DEBUG_numVertsPerRow;
+      std::vector<int> DEBUG_numPolysPerRow;
 #endif
 
       // safely size this
@@ -931,14 +932,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       }
 
       // worker lambda
-      const auto do_work_capture_vertex_info =
-          [&chunkAccessorTable,
+      const auto do_work_capture_vertex_info = [&chunkAccessorTable,
 #if DEBUG_RENDER_POLYGONS
-           &firstVertPerRow,
-           &DEBUG_numVertsPerRow,
-           &DEBUG_numPolysPerRow](const size_t rowid) {
+                                                &firstVertPerRow,
+                                                &DEBUG_numVertsPerRow,
+                                                &DEBUG_numPolysPerRow](const size_t rowid) {
 #else
-          &firstVertPerRow](const size_t rowid) {
+                                                &firstVertPerRow](const size_t rowid) {
 #endif
         ArrayDatum ad;
         VarlenDatum vd;
@@ -986,9 +986,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 #if DEBUG_RENDER_POLYGONS
       int DEBUG_vertSum = 0, DEBUG_polySum = 0;
       for (size_t i = 0; i < table_count; i++) {
-        LOG(INFO) << "Table Row " << std::setfill(' ') << std::setw(2) << i
-                  << ": verts " << std::setw(5) << DEBUG_vertSum << " for " << std::setw(4) << DEBUG_numVertsPerRow[i]
-                  << ", polys " << std::setw(3) << DEBUG_polySum << " for " << std::setw(2) << DEBUG_numPolysPerRow[i];
+        LOG(INFO) << "Table Row " << std::setfill(' ') << std::setw(2) << i << ": verts " << std::setw(5)
+                  << DEBUG_vertSum << " for " << std::setw(4) << DEBUG_numVertsPerRow[i] << ", polys " << std::setw(3)
+                  << DEBUG_polySum << " for " << std::setw(2) << DEBUG_numPolysPerRow[i];
         DEBUG_vertSum += DEBUG_numVertsPerRow[i];
         DEBUG_polySum += DEBUG_numPolysPerRow[i];
       }
@@ -1021,79 +1021,76 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       // worker lambda
       const auto do_work_build_vertices_for_row =
-          [&chunkAccessorTable,
-           &firstVertPerRow,
-           &vertexData,
-           &vert_count](const size_t rowid) {
-        ArrayDatum ad;
-        VarlenDatum vd;
-        bool is_end;
+          [&chunkAccessorTable, &firstVertPerRow, &vertexData, &vert_count](const size_t rowid) {
+            ArrayDatum ad;
+            VarlenDatum vd;
+            bool is_end;
 
-        // get ChunkIters and fragment row offset
-        size_t rowOffset = 0;
-        auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
-        auto& coordsChunkIter = chunkIters[0];
-        auto& ringSizesChunkIter = chunkIters[1];
+            // get ChunkIters and fragment row offset
+            size_t rowOffset = 0;
+            auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
+            auto& coordsChunkIter = chunkIters[0];
+            auto& ringSizesChunkIter = chunkIters[1];
 
-        // get coords
-        ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
-        CHECK(!is_end);
-        CHECK(ad.pointer);
-        int numCoords = (int)(ad.length / sizeof(double));
-        CHECK_GT(numCoords, 0);
-        double* coords = reinterpret_cast<double*>(ad.pointer);
+            // get coords
+            ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
+            CHECK(!is_end);
+            CHECK(ad.pointer);
+            int numCoords = (int)(ad.length / sizeof(double));
+            CHECK_GT(numCoords, 0);
+            double* coords = reinterpret_cast<double*>(ad.pointer);
 
-        // get ring_sizes
-        ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
-        CHECK(!is_end);
-        CHECK(ad.pointer);
-        int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-        CHECK_GT(numRingSizes, 0);
-        uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+            // get ring_sizes
+            ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
+            CHECK(!is_end);
+            CHECK(ad.pointer);
+            int numRingSizes = (int)(ad.length / sizeof(uint32_t));
+            CHECK_GT(numRingSizes, 0);
+            uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
 
-        // copy coords to verts and capture bounds
-        size_t vertexDataIndex = firstVertPerRow[rowid] * 2;
-        int coordsRingStart = 0;
-        int lastRing = numRingSizes - 1;
-        double minX = DBL_MAX, minY = DBL_MAX, maxX = -DBL_MAX, maxY = -DBL_MAX;
-        for (int i = 0; i < numRingSizes; i++) {
-          // ring
-          for (int j = 0, k = coordsRingStart; j < (int)ringSizes[i]; j++) {
-            double x = coords[k++];
-            double y = coords[k++];
-            vertexData[vertexDataIndex++] = x;
-            vertexData[vertexDataIndex++] = y;
-            minX = std::min(minX, x);
-            minY = std::min(minY, y);
-            maxX = std::max(maxX, x);
-            maxY = std::max(maxY, y);
-          }
-          // repeats
-          for (int j = 0, k = coordsRingStart; j < 3; j++) {
-            double x = coords[k++];
-            double y = coords[k++];
-            vertexData[vertexDataIndex++] = x;
-            vertexData[vertexDataIndex++] = y;
-          }
-          // separator (between rings only)
-          if (i < lastRing) {
-            vertexData[vertexDataIndex++] = -DBL_MAX;
-            vertexData[vertexDataIndex++] = -DBL_MAX;
-          }
-          // next ring
-          coordsRingStart += ringSizes[i] * 2;
-        }
-        // bounds
-        vertexData[vertexDataIndex++] = minX; // LL
-        vertexData[vertexDataIndex++] = minY;
-        vertexData[vertexDataIndex++] = minX; // UL
-        vertexData[vertexDataIndex++] = maxY;
-        vertexData[vertexDataIndex++] = maxX; // UR
-        vertexData[vertexDataIndex++] = maxY;
-        vertexData[vertexDataIndex++] = maxX; // LR
-        vertexData[vertexDataIndex++] = minY;
-        CHECK_LE(vertexDataIndex, vert_count * 2);
-      };
+            // copy coords to verts and capture bounds
+            size_t vertexDataIndex = firstVertPerRow[rowid] * 2;
+            int coordsRingStart = 0;
+            int lastRing = numRingSizes - 1;
+            double minX = DBL_MAX, minY = DBL_MAX, maxX = -DBL_MAX, maxY = -DBL_MAX;
+            for (int i = 0; i < numRingSizes; i++) {
+              // ring
+              for (int j = 0, k = coordsRingStart; j < (int)ringSizes[i]; j++) {
+                double x = coords[k++];
+                double y = coords[k++];
+                vertexData[vertexDataIndex++] = x;
+                vertexData[vertexDataIndex++] = y;
+                minX = std::min(minX, x);
+                minY = std::min(minY, y);
+                maxX = std::max(maxX, x);
+                maxY = std::max(maxY, y);
+              }
+              // repeats
+              for (int j = 0, k = coordsRingStart; j < 3; j++) {
+                double x = coords[k++];
+                double y = coords[k++];
+                vertexData[vertexDataIndex++] = x;
+                vertexData[vertexDataIndex++] = y;
+              }
+              // separator (between rings only)
+              if (i < lastRing) {
+                vertexData[vertexDataIndex++] = -DBL_MAX;
+                vertexData[vertexDataIndex++] = -DBL_MAX;
+              }
+              // next ring
+              coordsRingStart += ringSizes[i] * 2;
+            }
+            // bounds
+            vertexData[vertexDataIndex++] = minX;  // LL
+            vertexData[vertexDataIndex++] = minY;
+            vertexData[vertexDataIndex++] = minX;  // UL
+            vertexData[vertexDataIndex++] = maxY;
+            vertexData[vertexDataIndex++] = maxX;  // UR
+            vertexData[vertexDataIndex++] = maxY;
+            vertexData[vertexDataIndex++] = maxX;  // LR
+            vertexData[vertexDataIndex++] = minY;
+            CHECK_LE(vertexDataIndex, vert_count * 2);
+          };
 
       // run it
       START_RENDERER_TIMER(build_vertices_timer);
@@ -1163,10 +1160,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     }
 
     // worker lambda
-    const auto do_work_capture_row_info =
-        [&rowid_idx,
-         &chunkAccessorTable,
-         &rowInfo](const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t entry_idx) {
+    const auto do_work_capture_row_info = [&rowid_idx, &chunkAccessorTable, &rowInfo](
+        const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t entry_idx) {
       const auto tv = crt_row[rowid_idx];
       const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
       const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
@@ -1183,7 +1178,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       auto& ringSizesChunkIter = chunkIters[1];
       auto& renderGroupChunkIter = chunkIters[2];
 
-      // get render_group (if valid, otherwise default to rowid)
+// get render_group (if valid, otherwise default to rowid)
 #if DISABLE_RENDER_GROUPS
       int renderGroup = 0;
 #else
@@ -1216,19 +1211,17 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     ExecutorProcessResultRows(rows, do_work_capture_row_info);
     STOP_RENDERER_TIMER(capture_row_info_timer, nullptr, INFO, "    capture row info");
 
-    //
-    // now sort row info by render group and rowid (which will be render order)
-    // this cannot easily be multi-threaded
-    //
+//
+// now sort row info by render group and rowid (which will be render order)
+// this cannot easily be multi-threaded
+//
 
 #if DEBUG_RENDER_POLYGONS
     LOG(INFO) << "BEFORE SORT";
     for (size_t i = 0; i < row_count; i++) {
       const RowInfo& ri = rowInfo[i];
-      LOG(INFO) << "  Row " << std::setfill(' ') << std::setw(2) << i
-                << ": rowid " << std::setw(2) << ri.rowid
-                << ", entry_idx " << std::setw(2) << ri.entry_idx
-                << ", firstPoly " << std::setw(3) << ri.firstPoly
+      LOG(INFO) << "  Row " << std::setfill(' ') << std::setw(2) << i << ": rowid " << std::setw(2) << ri.rowid
+                << ", entry_idx " << std::setw(2) << ri.entry_idx << ", firstPoly " << std::setw(3) << ri.firstPoly
                 << ", renderGroup " << std::setw(1) << ri.renderGroup;
     }
 #endif
@@ -1270,16 +1263,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     LOG(INFO) << "AFTER SORT";
     for (size_t i = 0; i < row_count; i++) {
       const RowInfo& ri = rowInfo[i];
-      LOG(INFO) << "  Row " << std::setfill(' ') << std::setw(2) << i
-                << ": rowid " << std::setw(2) << ri.rowid
-                << ", entry_idx " << std::setw(2) << ri.entry_idx
-                << ", firstPoly " << std::setw(3) << ri.firstPoly
+      LOG(INFO) << "  Row " << std::setfill(' ') << std::setw(2) << i << ": rowid " << std::setw(2) << ri.rowid
+                << ", entry_idx " << std::setw(2) << ri.entry_idx << ", firstPoly " << std::setw(3) << ri.firstPoly
                 << ", renderGroup " << std::setw(1) << ri.renderGroup;
     }
     LOG(INFO) << "MAPPING";
     for (size_t i = 0; i < entry_count; i++) {
-      LOG(INFO) << "  Entry " << std::setfill(' ') << std::setw(3) << i
-                << " maps to output " << entryIdxToOutputIdx[i];
+      LOG(INFO) << "  Entry " << std::setfill(' ') << std::setw(3) << i << " maps to output " << entryIdxToOutputIdx[i];
     }
 #endif
 
@@ -1304,7 +1294,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
         rowsAndPolysPerRenderGroup[ri.renderGroup] = {1, ri.numPolys};
       }
     }
-    STOP_RENDERER_TIMER(count_rows_polys_per_render_group_timer, nullptr, INFO, "    count rows/polys per render group");
+    STOP_RENDERER_TIMER(
+        count_rows_polys_per_render_group_timer, nullptr, INFO, "    count rows/polys per render group");
 
     // allocate rendering data
     std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData(row_count);
@@ -1343,20 +1334,20 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     CHECK(firstVertPerRowPtr->size() == table_count);
 
     // worker lambda
-    const auto do_work_build_render_data_for_row =
-        [&rowid_idx,
-         &rowInfo,
-         &chunkAccessorTable,
-         &firstVertPerRowPtr,
-         &lineDrawData,
-         &boundsDrawData,
-         &polyDrawData,
-         &data_query_result,
-         &resultTargets,
-         &is_projection_query,
-         &row_count,
-         &poly_count,
-         &entryIdxToOutputIdx](const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t entry_idx) {
+    const auto do_work_build_render_data_for_row = [&rowid_idx,
+                                                    &rowInfo,
+                                                    &chunkAccessorTable,
+                                                    &firstVertPerRowPtr,
+                                                    &lineDrawData,
+                                                    &boundsDrawData,
+                                                    &polyDrawData,
+                                                    &data_query_result,
+                                                    &resultTargets,
+                                                    &is_projection_query,
+                                                    &row_count,
+                                                    &poly_count,
+                                                    &entryIdxToOutputIdx](
+        const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t entry_idx) {
       const auto tv = crt_row[rowid_idx];
       const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
       const auto rowid_ptr = boost::get<int64_t>(scalar_tv);
@@ -1406,7 +1397,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
 #if DEBUG_RENDER_POLYGONS && DISABLE_MULTI_THREADING
       int rg = rowInfo[output_row_idx].renderGroup;
-      LOG(INFO) << "ridx " << row_idx << ", eidx " << entry_idx << ", rowid " << rowid << ", fvi " << first_vert_idx << ", nv " << numVerts << ", fpi " << first_poly_idx << ", np " << numRingSizes << ", rg " << rg;
+      LOG(INFO) << "ridx " << row_idx << ", eidx " << entry_idx << ", rowid " << rowid << ", fvi " << first_vert_idx
+                << ", nv " << numVerts << ", fpi " << first_poly_idx << ", np " << numRingSizes << ", rg " << rg;
 #endif
 
       // write line draw data (all but the bounds)
@@ -1456,14 +1448,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     // 4) bounds draw struct (for filled polys)
     // 5) extra rendering data / rowids
     ::QueryRenderer::PolyTableByteData polyByteData(
-        {-1, // default to keeping existing per-table cache
+        {-1,  // default to keeping existing per-table cache
          static_cast<int>(lineDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
          static_cast<int>(polyDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
          static_cast<int>(boundsDrawData.size() * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
          static_cast<int>(data_query_result.num_data_bytes)});
 
     if (bHaveNewVertexData) {
-
       //
       // all-new data
       //
@@ -1481,7 +1472,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
           {{}}));
 
       // create the cache
-      render_manager_->createPolyTableCache(polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowsAndPolysPerRenderGroup, firstVertPerRow);
+      render_manager_->createPolyTableCache(
+          polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowsAndPolysPerRenderGroup, firstVertPerRow);
 
       // set this
       render_query_data->setQueryVboLayout(vertLayout);
@@ -1493,13 +1485,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       STOP_RENDERER_TIMER(vertex_data_push_timer, nullptr, INFO, "    vertex data push");
 
     } else {
-
       if (update || changed) {
         START_RENDERER_TIMER(cache_update_timer);
-        render_manager_->updatePolyTableCache(polyTableName, queryStr, gpuId, polyByteData, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
+        render_manager_->updatePolyTableCache(
+            polyTableName, queryStr, gpuId, polyByteData, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
-
     }
 
     START_RENDERER_TIMER(rendering_data_push_timer);
@@ -1521,14 +1512,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     STOP_RENDERER_TIMER(cache_create_or_update_timer, nullptr, INFO, "  total cache create/update");
 
   } else {
-
     auto cachedLayoutInfo = render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
     CHECK(cachedLayoutInfo.ssboLayout);
     // TODO(croot): could there be a case where the ssboLayout is unset when we get here?
     // I can't think of a case. Perhaps, if the ssbo layout is undefined, we build it by calling
     // getRenderDataTemplate()
     render_query_data->setQuerySsboLayout(cachedLayoutInfo.ssboLayout);
-
   }
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");

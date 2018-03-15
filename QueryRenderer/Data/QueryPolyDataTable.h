@@ -20,9 +20,12 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
   ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_lines(
+      const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_polys(
+      const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_bounds(
+      const GpuId& gpuId) const;
 
   const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup() const { return _rowsAndPolysPerRenderGroup; }
 
@@ -43,7 +46,13 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryIndirectVboShPtr ivbo_polys;
     QueryIndirectVboShPtr ivbo_bounds;
 
-    PerGpuData() : BasePerGpuData(), vbo(nullptr), ssbo(nullptr), ivbo_lines(nullptr), ivbo_polys(nullptr), ivbo_bounds(nullptr) {}
+    PerGpuData()
+        : BasePerGpuData(),
+          vbo(nullptr),
+          ssbo(nullptr),
+          ivbo_lines(nullptr),
+          ivbo_polys(nullptr),
+          ivbo_bounds(nullptr) {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
@@ -62,7 +71,12 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
                         const QueryIndirectVboShPtr& ivbo_polys = nullptr,
                         const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
-        : BasePerGpuData(data), vbo(vbo), ssbo(ssbo), ivbo_lines(ivbo_lines), ivbo_polys(ivbo_polys), ivbo_bounds(ivbo_bounds) {}
+        : BasePerGpuData(data),
+          vbo(vbo),
+          ssbo(ssbo),
+          ivbo_lines(ivbo_lines),
+          ivbo_polys(ivbo_polys),
+          ivbo_bounds(ivbo_bounds) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data),
           vbo(data.vbo),

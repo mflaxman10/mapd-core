@@ -147,7 +147,10 @@ class SqlPolyQueryCacheMap {
     bool isOverflow;
     FirstVertPerRow firstVertPerRow;
 
-    explicit PolyVertCache(PerGpuData* perGpuDataPtr, const std::string& polyTableName, const bool isOverflow, FirstVertPerRow& firstVertPerRowIn)
+    explicit PolyVertCache(PerGpuData* perGpuDataPtr,
+                           const std::string& polyTableName,
+                           const bool isOverflow,
+                           FirstVertPerRow& firstVertPerRowIn)
         : perGpuDataPtr(perGpuDataPtr), polyTableName(polyTableName), totalUsedBytes(0), isOverflow(isOverflow) {
       // copy first vert per row info (which must be passed in)
       // use std::move for an in-place "copy" to avoid double memory

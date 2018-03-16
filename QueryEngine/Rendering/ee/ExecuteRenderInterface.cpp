@@ -22,6 +22,7 @@
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/QueryDataLayout.h>
 #include <QueryRenderer/Utils/ProfUtils.h>
+#include <QueryRenderer/Utils/CudaUtils.h>
 #include <Shared/scope.h>
 #include <Shared/thread_count.h>
 #include <Shared/measure.h>
@@ -29,10 +30,11 @@
 #include <numeric>
 #include <Utils/ChunkAccessorTable.h>
 
+#include "ThrustPolygons.h"
+
 namespace {
 
 #define DISABLE_MULTI_THREADING 0
-#define DISABLE_RENDER_GROUPS 0
 #define DEBUG_RENDER_POLYGONS 0
 
 static const int DefaultNumBytesPerColumnType = 8;
@@ -59,17 +61,6 @@ int get_rowid_idx(const std::vector<TargetMetaInfo>& targets) {
   return -1;
 }
 
-size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets,
-                         const std::vector<unsigned int>& target_column_indices) {
-  size_t sz = 0;
-  for (auto index : target_column_indices) {
-    const auto& target = targets[index];
-    const auto& target_ti = target.get_type_info();
-    sz += target_ti.get_logical_size();
-  }
-  return sz;
-}
-
 struct RenderDataQueryResult {
   std::shared_ptr<::QueryRenderer::QueryDataLayout> render_data_layout;
   std::vector<unsigned int> target_column_indices;
@@ -79,27 +70,21 @@ struct RenderDataQueryResult {
 };
 
 // TODO(alex): We can cache this template based on the row shape.
-RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* catalog,
-                                            ::QueryRenderer::QueryRenderManager* render_manager,
-                                            const std::vector<TargetMetaInfo>& targets_meta,
+RenderDataQueryResult getRenderDataTemplate(const std::vector<TargetMetaInfo>& targets_meta,
                                             const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
                                             const std::vector<unsigned int>& target_column_indices,
+                                            const std::unordered_set<unsigned int>& target_column_indices_to_ignore,
                                             const size_t entry_count,
-                                            const size_t gpuId,
                                             const int rowid_idx,
-                                            const ::QueryRenderer::RenderQuerySpecialtyType renderQueryType,
                                             const bool is_projection_query,
+                                            const bool allocate_local_row_data_buffer,
                                             const size_t additional_col_count = 0) {
-  auto row_size = get_data_row_size(targets_meta, target_column_indices);
-  auto align_bytes = target_column_indices.size() * DefaultNumBytesPerColumnType;
-  // TODO(croot): support smaller types. This is straight forward
-  // to do in a non in-situ data case, but in the in situ case, it appears
-  // that all data is encoded into 8-byte chunks. Keeping this consistent
-  // in both cases for now.
+  // the overall stride of the SSBO
+  size_t align_bytes = 0;
 
-  if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
-                        // adding the rowid column automatically if it doesn't exist
-    row_size += DefaultNumBytesPerColumnType;
+  // TODO(croot): optionally add the rowid column
+  // adding the rowid column automatically if it doesn't exist
+  if (rowid_idx < 0) {
     align_bytes += DefaultNumBytesPerColumnType;
   }
 
@@ -117,8 +102,17 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
     };
   }
 
+  std::vector<unsigned int> output_target_column_indices;
+
   for (auto i : target_column_indices) {
+    // ignore this one?
+    if (target_column_indices_to_ignore.find(i) != target_column_indices_to_ignore.end())
+      continue;
+
+    // name
     const auto alias = targets_meta[i].get_resname();
+
+    // type
     if (static_cast<int>(i) == rowid_idx && !is_projection_query) {
       // Adding the row index of the results as our rowid in these cases, not the rowid of
       // the primary table
@@ -128,18 +122,21 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
       std::tie(table_id, col_id) = getTableIdColIdFunc(i);
       attr_info.emplace_back(alias, targets_meta[i].get_type_info(), table_id, col_id);
     }
+
+    // keep this one
+    output_target_column_indices.push_back(i);
+
+    // add it to the stride
+    // TODO(croot): support smaller types. This is straight forward
+    // to do in a non in-situ data case, but in the in situ case, it appears
+    // that all data is encoded into 8-byte chunks. Keeping this consistent
+    // in both cases for now.
+    align_bytes += DefaultNumBytesPerColumnType;
   }
 
   if (rowid_idx < 0) {
     attr_info.emplace_back("rowid", SQLTypeInfo(kBIGINT, true), -1, -1);
   }
-
-  // here, we used to override align_bytes with the UBO alignment
-  // if we were rendering polys or lines, but now that we're using
-  // SSBOs for that, we no longer need to, as the data is tightly
-  // and consecutively packed
-
-  CHECK_LE(row_size, align_bytes);
 
   // For some rendering queries, we may want to pad the returned result with additional values (e.g. duplicate
   // vertices at the beginning and end of each line segment for line strip rendering). additional_col_count
@@ -152,15 +149,18 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
 
   // setting the rendering/rowid data. Tightly packed at the front of each row
   // with extra padding at end to align with alignBytes.
-  auto raw_data = new char[num_data_bytes];
-  std::memset(raw_data, 0, num_data_bytes);
+  std::unique_ptr<char[]> raw_data;
+  if (allocate_local_row_data_buffer) {
+    raw_data.reset(new char[num_data_bytes]);
+    std::memset(raw_data.get(), 0, num_data_bytes);
+  }
 
   return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(
               new ::QueryRenderer::QueryDataLayout(std::move(attr_info),
                                                    ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
                                                    ::QueryRenderer::QueryDataLayout::query_sql_type_to_render_type)),
-          target_column_indices,
-          std::unique_ptr<char[]>(raw_data),
+          output_target_column_indices,
+          std::move(raw_data),
           num_data_bytes,
           align_bytes};
 }
@@ -273,7 +273,14 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   for (auto col_idx : render_data.target_column_indices) {
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
-
+    if (!scalar_tv)
+    {
+      // array value, ignore, write zero to SSBO
+      const int64_t zero = 0L;
+      std::memcpy(dataptr, &zero, sizeof(int64_t));
+      dataptr += sizeof(int64_t);
+      continue;
+    }
     // TODO(croot): get attr offset per row from the layout
     // and use here
     bool use_resultrow_rowidx = static_cast<int>(col_idx) == rowid_idx && !is_projection_query;
@@ -342,10 +349,18 @@ StringDictionaryProxy* getStringDictProxyForRendering(
 
 #endif  // HAVE_RENDERING
 
-std::string Executor::renderRows(RenderInfo* render_query_data) {
+std::shared_ptr<ResultSet> Executor::renderPointsInSitu(RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
-  CHECK(render_query_data && (render_query_data->isInSituDataFlagUnset() || render_query_data->hasInSituData()));
-  render_query_data->setInSituDataIfUnset(true);  // this function is only called in in-situ rendering cases
+  // we should only get here if we have in-situ data ready
+  CHECK(render_query_data && render_query_data->hasInSituData());
+
+  // capture the lock acquistion time
+  auto clock_begin = timer_start();
+  std::lock_guard<std::mutex> lock(execute_mutex_);
+  ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
+  int64_t queue_time_ms = timer_stop(clock_begin);
+
+  clock_begin = timer_start();
 
   std::vector<::QueryRenderer::QueryDataLayout::AliasInfo> attr_info;
   attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
@@ -366,37 +381,13 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
                                            EMPTY_KEY_64,
                                            0));
 
-  if (!render_query_data->hasVega()) {
-    // NOTE: this is a new render call, but we need the
-    // query_data_layout for later use, so storing it here
-    // TODO(croot): refactor as part of render query validation
-    // effort
-    render_query_data->setQueryVboLayout(query_data_layout);
-    return "";
-  }
+  render_query_data->setQueryVboLayout(query_data_layout);
 
-  CHECK(render_query_data->render_allocator_map_ptr);
-
-  // the following function unmaps the gl buffers used by cuda
-  render_query_data->render_allocator_map_ptr->prepForRendering(query_data_layout);
-
-  set_render_widget(render_manager_, render_query_data->session_id, render_query_data->render_widget_id);
-
-  std::shared_ptr<rapidjson::Document> json_doc(new rapidjson::Document());
-  json_doc->Parse(render_query_data->render_vega.c_str());
-  CHECK(!json_doc->HasParseError());
-
-  render_manager_->configureRender(json_doc, this);
-
-  const auto png_data = render_manager_->renderToPng(3);
-
-  CHECK(png_data.pngDataPtr);
-  CHECK(png_data.pngSize);
-
-  return std::string(png_data.pngDataPtr.get(), png_data.pngSize);
+  int64_t render_time_ms = timer_stop(clock_begin);
+  return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   CHECK(false);
-  return "";
+  return nullptr;
 #endif  // HAVE_RENDERING
 }
 
@@ -500,12 +491,12 @@ void ExecutorProcessAllRows(size_t row_count, std::function<void(const size_t)> 
 }
 #endif  // HAVE_RENDERING
 
-std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
-                                                 const ExecutionResult& results,
-                                                 const Catalog_Namespace::SessionInfo& session,
-                                                 const int render_widget_id,
-                                                 const rapidjson::Value& data_desc,
-                                                 RenderInfo* render_query_data) {
+std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(const std::string& queryStr,
+                                                          const ExecutionResult& results,
+                                                          const Catalog_Namespace::SessionInfo& session,
+                                                          const int render_widget_id,
+                                                          const rapidjson::Value& data_desc,
+                                                          RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data);
   // capture the lock acquistion time
@@ -586,16 +577,14 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   // Since all polygon queries will be cached, we'll set is_projection_query to false so that the row index of the
   // resulting result set will be used as the hit-test index. So forcing all is_projection_query arguments to false
   const bool is_projection_query = false;
-  auto data_query_result = getRenderDataTemplate(catalog_,
-                                                 render_manager_,
-                                                 resultTargets,
+  auto data_query_result = getRenderDataTemplate(resultTargets,
                                                  render_query_data->targets,
                                                  data_query_indices,
+                                                 {},
                                                  row_count,
-                                                 gpu_idx,
                                                  rowid_idx,
-                                                 ::QueryRenderer::RenderQuerySpecialtyType::LINES,
-                                                 is_projection_query);
+                                                 is_projection_query,
+                                                 true); // allocate local row data buffer
 
   std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> indvboData(row_count);
   std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> indiboData;
@@ -820,21 +809,20 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
+  return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else   // !HAVE_RENDERING
   CHECK(false);
   return nullptr;
 #endif  // HAVE_RENDERING
 }
 
-std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
-                                                    const ExecutionResult& results,
-                                                    const Catalog_Namespace::SessionInfo& session,
-                                                    const int render_widget_id,
-                                                    const rapidjson::Value& data_desc,
-                                                    RenderInfo* render_query_data,
-                                                    const std::string* render_config_json,
-                                                    const std::string& poly_table_name) {
+std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(const std::string& queryStr,
+                                                             const ExecutionResult& results,
+                                                             const Catalog_Namespace::SessionInfo& session,
+                                                             const int render_widget_id,
+                                                             const rapidjson::Value& data_desc,
+                                                             RenderInfo* render_query_data,
+                                                             const std::string& poly_table_name) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data);
 
@@ -1286,17 +1274,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       auto& ringSizesChunkIter = chunkIters[kRING_SIZES_CHUNK_ITER_INDEX];
       auto& renderGroupChunkIter = chunkIters[kRENDER_GROUP_CHUNK_ITER_INDEX];
 
-// get render_group (if valid, otherwise default to rowid)
-#if DISABLE_RENDER_GROUPS
+      // get render_group (if valid, otherwise default to zero)
       int renderGroup = 0;
-#else
-      int renderGroup = (int)rowid;
       if (renderGroupChunkIter.num_elems > 0) {
         ChunkIter_get_nth(&renderGroupChunkIter, rowid - rowOffset, false, &vd, &is_end);
         CHECK(!is_end);
         renderGroup = *reinterpret_cast<int32_t*>(vd.pointer);
       }
-#endif
 
       // get ring_sizes
       ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
@@ -1414,21 +1398,34 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
+    // capture target column indices for any physical poly columns
+    // so we can tell getRenderDataTemplate() to ignore them
+    // this avoids a CHECK fail when switching between in-situ and
+    // non-in-situ polys with the same SQL (likely only during dev)
+    std::unordered_set<unsigned int> physical_column_target_indices_to_ignore;
+    for (unsigned int i = 0; i < resultTargets.size(); i++) {
+      const std::string& tn = resultTargets[i].get_resname();
+      if (tn == poly_column_prefix + "_coords" ||
+          tn == poly_column_prefix + "_ring_sizes" ||
+          tn == poly_column_prefix + "_render_group" ||
+          tn == poly_column_prefix + "_bounds") {
+        physical_column_target_indices_to_ignore.insert(i);
+      }
+    }
+
     // Since all polygon queries will be cached, we'll set is_projection_query to false so that the row index of the
     // resulting result set will be used as the hit-test index. So forcing all is_projection_query arguments to false
     const bool is_projection_query = false;
 
     // get destination for per-row shading data
-    auto data_query_result = getRenderDataTemplate(catalog_,
-                                                   render_manager_,
-                                                   resultTargets,
+    auto data_query_result = getRenderDataTemplate(resultTargets,
                                                    render_query_data->targets,
                                                    target_column_indices,
+                                                   physical_column_target_indices_to_ignore,
                                                    row_count,
-                                                   gpuId,
                                                    rowid_idx,
-                                                   ::QueryRenderer::RenderQuerySpecialtyType::POLYS,
-                                                   is_projection_query);
+                                                   is_projection_query,
+                                                   true); // allocate local row data buffer
 
     // which first vert per row info to use?
     const ::QueryRenderer::FirstVertPerRow* firstVertPerRowPtr = nullptr;
@@ -1437,7 +1434,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       firstVertPerRowPtr = &firstVertPerRow;
     } else {
       // use the one already cached for this table & GPU
-      firstVertPerRowPtr = &(render_manager_->getFirstVertPerRow(polyTableName, gpuId));
+      // @TODO this should be only per table, not per table/query
+      firstVertPerRowPtr = &(render_manager_->getPolyTableCacheFirstVertPerRow(polyTableName, gpuId));
     }
     CHECK(firstVertPerRowPtr);
     CHECK(firstVertPerRowPtr->size() == table_count);
@@ -1585,9 +1583,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                             render_query_data->row_set_mem_owner,
                                             gpuId,
                                             polyByteData,
-                                            vertLayout,
-                                            rowsAndPolysPerRenderGroup,
-                                            firstVertPerRow);
+                                            vertLayout);
+
+      // attach these also (separate API now to support in-situ mode where all this happens in a different order)
+      render_manager_->setPolyTableCacheRowsAndPolysPerRenderGroup(polyTableName, queryStr, gpuId, rowsAndPolysPerRenderGroup);
+      render_manager_->setPolyTableCacheFirstVertPerRow(polyTableName, gpuId, std::move(firstVertPerRow)); // firstVertPerRow emptied by this
 
       // set this
       render_query_data->setQueryVboLayout(vertLayout);
@@ -1595,7 +1595,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       STOP_RENDERER_TIMER(cache_create_timer, nullptr, INFO, "    cache create");
 
       START_RENDERER_TIMER(vertex_data_push_timer);
-      render_manager_->bufferPolyData(polyTableName, queryStr, vertexData, polyByteData, gpuId);
+      render_manager_->bufferPolyTableCacheVertexData(polyTableName, queryStr, gpuId, vertexData, polyByteData.numVertBytes);
       STOP_RENDERER_TIMER(vertex_data_push_timer, nullptr, INFO, "    vertex data push");
 
     } else {
@@ -1607,24 +1607,29 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                               render_query_data->row_set_mem_owner,
                                               gpuId,
                                               polyByteData,
-                                              nullptr,
-                                              rowsAndPolysPerRenderGroup,
-                                              firstVertPerRow);
+                                              nullptr);
+        render_manager_->setPolyTableCacheRowsAndPolysPerRenderGroup(polyTableName, queryStr, gpuId, rowsAndPolysPerRenderGroup);
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
     }
 
     START_RENDERER_TIMER(rendering_data_push_timer);
-    render_manager_->bufferPolyDrawData(polyTableName,
-                                        queryStr,
-                                        lineDrawData,
-                                        polyDrawData,
-                                        boundsDrawData,
-                                        data_query_result.data,
-                                        data_query_result.render_data_layout,
-                                        polyByteData,
-                                        gpuId);
+    render_manager_->bufferPolyTableCacheDrawData(polyTableName,
+                                                  queryStr,
+                                                  gpuId,
+                                                  lineDrawData,
+                                                  polyDrawData,
+                                                  boundsDrawData,
+                                                  polyByteData);
+    render_manager_->bufferPolyTableCachePerRowData(polyTableName,
+                                                    queryStr,
+                                                    gpuId,
+                                                    data_query_result.data,
+                                                    polyByteData.numDataBytes);
     STOP_RENDERER_TIMER(rendering_data_push_timer, nullptr, INFO, "    rendering data push");
+
+    // unmap any buffers that may have been mapped to CUDA
+    render_manager_->releasePolyTableCacheForRendering(polyTableName, queryStr, gpuId, data_query_result.render_data_layout);
 
     // update the render query data
     render_query_data->setInSituDataIfUnset(false);
@@ -1643,42 +1648,460 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
   LOG(INFO) << "renderPolygons: end";
 
-  if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
-    int64_t render_time_ms = timer_stop(clock_begin);
-    return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
-  }
-
-  // now configure the render like normal
-  std::shared_ptr<rapidjson::Document> json_doc(new rapidjson::Document());
-  json_doc->Parse(render_config_json->c_str());
-  CHECK(!json_doc->HasParseError());
-  CHECK(json_doc->IsObject());
-
-  // set the session, like normal
-  set_render_widget(render_manager_, session_id, render_widget_id);
-
-  render_manager_->configureRender(json_doc, this);
-
-  // now perform the render
-  const auto png_data = render_manager_->renderToPng(3);
-
   int64_t render_time_ms = timer_stop(clock_begin);
-
-  return std::make_shared<ResultSet>(
-      std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
+  return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else   // !HAVE_RENDERING
   CHECK(false);
   return nullptr;
 #endif  // HAVE_RENDERING
 }
 
-std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& queryStr,
-                                                         const ExecutionResult& results,
-                                                         const Catalog_Namespace::SessionInfo& session,
-                                                         const int render_widget_id,
-                                                         const rapidjson::Value& data_desc,
-                                                         RenderInfo* render_query_data,
-                                                         const std::string* render_config_json) {
+#ifdef HAVE_CUDA
+std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(const std::string& queryStr,
+                                                          const ExecutionResult& results,
+                                                          const Catalog_Namespace::SessionInfo& session,
+                                                          const int render_widget_id,
+                                                          const rapidjson::Value& data_desc,
+                                                          RenderInfo* render_query_data,
+                                                          const std::string& poly_table_name) {
+#ifdef HAVE_RENDERING
+  CHECK(render_query_data);
+  CHECK(render_query_data->hasInSituData());
+
+  // capture the lock acquistion time
+  auto clock_begin = timer_start();
+  std::lock_guard<std::mutex> lock(execute_mutex_);
+  ScopeGuard restore_metainfo_cache = [this] { clearMetaInfoCache(); };
+  int64_t queue_time_ms = timer_stop(clock_begin);
+
+  clock_begin = timer_start();
+
+  std::string polyTableName = poly_table_name;
+  if (data_desc.HasMember("dbTableName")) {
+    polyTableName = json_str(field(data_desc, "dbTableName"));
+  }
+  if (polyTableName.size() == 0) {
+    throw std::runtime_error("Invalid polyTableName");
+  }
+
+  std::string vega_data_table_name;
+  if (data_desc.HasMember("name")) {
+    vega_data_table_name = json_str(field(data_desc, "name"));
+  }
+  if (vega_data_table_name.size() == 0) {
+    throw std::runtime_error("Invalid vegaDataTableName");
+  }
+
+#ifndef NDEBUG
+  LOG(INFO) << "renderPolygons: start";
+#endif
+
+  START_RENDERER_TIMER(total_timer);
+
+  // TODO(croot): we need to reset the cache if the poly table has been modified in any way
+  // NOTE: we have to be careful here about appropriately locking for multi-threads.
+  // This function can be called thru two separate code paths, one is
+  // QueryRenderManager::runRenderRequest(), which uses an appropriate render lock,
+  // and the other is thru the old MapDHandler::render(), which also has a render lock
+  // which keeps this code safe, but if either of those locks are to be removed, it
+  // could leave this code vulnerable without the above lock
+  bool changed = false;
+  bool update = !render_manager_->hasPolyTableGpuCache(polyTableName, queryStr);
+  if (update || changed) {
+    // the poly column prefix
+    // default, but override from Vega
+    std::string poly_column_prefix = MAPD_GEO_PREFIX;
+    if (data_desc.HasMember("geocolumn")) {
+      poly_column_prefix = json_str(field(data_desc, "geocolumn"));
+    }
+    if (poly_column_prefix.size() == 0) {
+      throw std::runtime_error("Invalid poly_column_prefix");
+    }
+
+    // initialize the poly rendering data
+    const auto& cat = session.get_catalog();
+    const auto td = cat.getMetadataForTable(polyTableName);
+    if (!td) {
+      throw std::runtime_error("Failed to access table '" + polyTableName + "'");
+    }
+
+    // check that we have the specified geo column
+    const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
+    if (!cd_geo) {
+      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "'");
+    }
+
+    // ...and that it's of a poly type
+    SQLTypes cd_geo_type = cd_geo->columnType.get_type();
+    if (cd_geo_type != kPOLYGON && cd_geo_type != kMULTIPOLYGON) {
+      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "' is not of type POLYGON or MULTIPOLYGON");
+    }
+
+    // determine if the coords column is compressed
+    // we only support uncompressed and compressed(32) for now
+    // @TODO support more
+    EncodingType coords_encoding = cd_geo->columnType.get_compression();
+    int coords_comp_param = cd_geo->columnType.get_comp_param();
+    if (!(coords_encoding == kENCODING_NONE || (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
+      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
+    }
+
+    // start the timer
+    clock_begin = timer_start();
+
+    // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is empty
+    // @TODO (croot) the one in the ResultSet should not be empty, so fix that
+    std::vector<TargetMetaInfo> resultTargets;
+    for (const auto& t : render_query_data->targets) {
+      const std::string& name = t->get_resname();
+      const auto& ti = t->get_expr()->get_type_info();
+      resultTargets.emplace_back(name, ti);
+    }
+
+    // @TODO (simon) combine these sets of indices into a struct to be passed around
+
+    // get query buffer column indices for the
+    // mandatory columns, and all the others
+    uint32_t rowid_buffer_col_idx = 0;
+    uint32_t coords_ptr_buffer_col_idx = 0;
+    uint32_t ring_sizes_ptr_buffer_col_idx = 0;
+    uint32_t render_group_buffer_col_idx = 0;
+    uint32_t bounds_ptr_buffer_col_idx = 0;
+    std::map<uint32_t, std::string> other_buffer_col_idx_to_name;
+
+    // also capture target column indices for these
+    // needed by getRenderDataTemplate()
+    // the first one is mandatory
+    // the others are captured so we can tell getRenderDataTemplate() to ignore them
+    int rowid_target_col_idx = 0;
+    unsigned int coords_target_col_idx = 0;
+    unsigned int ring_sizes_target_col_idx = 0;
+    unsigned int render_group_target_col_idx = 0;
+    unsigned int bounds_target_col_idx = 0;
+
+    // first buffer column is 'key' which we skip
+    uint32_t buffer_col_idx = 1;
+    for (size_t i = 0; i < resultTargets.size(); i++) {
+      const auto& t = resultTargets[i];
+      const auto& ti = t.get_type_info();
+      if (t.get_resname() == "rowid") {
+        // capture rowid
+        CHECK(ti.get_type() == kBIGINT);
+        rowid_buffer_col_idx = buffer_col_idx++;
+        rowid_target_col_idx = (int)i;
+      } else if (t.get_resname() == poly_column_prefix + "_coords") {
+        // capture coords
+        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kTINYINT);
+        coords_ptr_buffer_col_idx = buffer_col_idx++;
+        buffer_col_idx++; // skip over coords_num
+        coords_target_col_idx = (int)i;
+      } else if (t.get_resname() == poly_column_prefix + "_ring_sizes") {
+        // capture ring sizes
+        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kINT);
+        ring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
+        buffer_col_idx++; // skip over ring_sizes_num
+        ring_sizes_target_col_idx = (int)i;
+      } else if (resultTargets[i].get_resname() == poly_column_prefix + "_render_group") {
+        // capture render group
+        CHECK(ti.get_type() == kINT);
+        render_group_buffer_col_idx = buffer_col_idx++;
+        render_group_target_col_idx = (int)i;
+      } else if (t.get_resname() == poly_column_prefix + "_bounds") {
+        // capture bounds
+        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kDOUBLE);
+        bounds_ptr_buffer_col_idx = buffer_col_idx++;
+        buffer_col_idx++; // skip over bounds_num
+        bounds_target_col_idx = (int)i;
+      } else {
+        // capture other column buffer col name and idx
+        CHECK(!ti.is_array());
+        other_buffer_col_idx_to_name[buffer_col_idx] = t.get_resname();
+        buffer_col_idx++;
+      }
+    }
+
+    // check we've got everything we need
+    if (rowid_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find 'rowid' in query result");
+    }
+    if (coords_ptr_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + poly_column_prefix + "_coords' in query result");
+    }
+    if (ring_sizes_ptr_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + poly_column_prefix + "_ring_sizes' in query result");
+    }
+    if (render_group_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + poly_column_prefix + "_render_group' in query result");
+    }
+    if (bounds_ptr_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + poly_column_prefix + "_bounds' in query result");
+    }
+
+    // now we know how many actual buffer columns, we can compute the overall stride
+    uint32_t query_output_buffer_stride = buffer_col_idx * DefaultNumBytesPerColumnType;
+
+    // the target column indices we need
+    std::vector<unsigned int> target_column_indices(resultTargets.size());
+    std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+
+    // in-situ render, so always handle as projection query
+    const bool is_projection_query = true;
+
+    // get destination for per-row shading data
+    // we need the QueryDataLayout, size, and alignment
+    // but we don't allocate a local buffer (as the SSBO is populated directly)
+    // we only need one of these even for multi-GPU if we don't let it allocate
+    // a buffer and compute the num_data_bytes ourselves
+
+    auto data_query_result = getRenderDataTemplate(resultTargets,
+                                                   render_query_data->targets,
+                                                   target_column_indices,
+                                                   {coords_target_col_idx,       // do not include
+                                                    ring_sizes_target_col_idx,   // these columns
+                                                    render_group_target_col_idx, // in the per-row
+                                                    bounds_target_col_idx},      // buffer
+                                                   0,                            // not allocating buffer so this can be zero
+                                                   rowid_target_col_idx,
+                                                   is_projection_query,
+                                                   false);                       // do NOT allocate local per-row buffer
+
+    // get the SSBO layout for the per-row buffer
+    CHECK(data_query_result.render_data_layout);
+    auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout(render_manager_->getSupportedExtensions());
+    CHECK(pSSBOLayout);
+
+    // the simple data we need to pass to Stage 2 to describe the SSBO
+    std::vector<uint32_t> per_row_data_buffer_col_idxs;
+    std::vector<uint32_t> per_row_data_ssbo_offsets;
+    std::vector<::Rendering::GL::Resources::GLBufferAttrType> per_row_data_buffer_col_types;
+
+    // add rowid
+    per_row_data_buffer_col_idxs.push_back(1);  // enforced to be 1
+    per_row_data_ssbo_offsets.push_back(0);     // enforced to be 0
+    per_row_data_buffer_col_types.push_back(::Rendering::GL::Resources::GLBufferAttrType::INT64);
+
+    // then the other attrs in buffer_col_idx order (implicit from being a std::set)
+    for (const auto& o : other_buffer_col_idx_to_name) {
+      const auto& buffer_col_idx = o.first;
+      const auto& name = o.second;
+      auto offset = pSSBOLayout->getAttributeByteOffset(name);
+      auto gl_buffer_attr_type = pSSBOLayout->getAttributeType(name);
+      per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
+      per_row_data_ssbo_offsets.push_back(offset);
+      switch (gl_buffer_attr_type) {
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::UINT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT64:
+      case ::Rendering::GL::Resources::GLBufferAttrType::UINT64:
+      case ::Rendering::GL::Resources::GLBufferAttrType::FLOAT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE:
+        per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
+        break;
+      default:
+        // @TODO simon.eves
+        // do we need to support any other types?
+        throw std::runtime_error("Internal Error: In-Situ Polys SSBO has unsupported attr '" + name + "' of type " + to_string(gl_buffer_attr_type));
+      }
+    }
+
+    // vertex data layout
+    std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(new ::QueryRenderer::QueryDataLayout(
+        {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+         ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))}));
+
+    // get the CUDA contexts
+    auto& cudaDeviceContexts = render_manager_->getCudaMgr()->getDeviceContexts();
+    int numGpus = (int)cudaDeviceContexts.size();
+
+    // start timer
+    START_RENDERER_TIMER(rendering_data_build_timer);
+
+    //
+    // per GPU from here on?
+    //
+
+    uint32_t total_query_output_buffer_row_count = 0;
+    uint32_t total_row_count = 0;
+    uint32_t total_vert_count = 0;
+    uint32_t total_poly_count = 0;
+
+    // GPU loop
+    for (int gpuId = 0; gpuId < numGpus; gpuId++) {
+
+      // get the actual query output buffer size and pointer
+      CHECK(render_query_data->render_allocator_map_ptr);
+      RenderAllocator* ra = render_query_data->render_allocator_map_ptr->getRenderAllocator(gpuId);
+      CHECK(ra);
+      size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
+      int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
+
+#ifndef NDEBUG
+      LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr << " AllocatedSize " << num_query_output_buffer_bytes;
+#endif
+
+      // now we can deduce the number of rows
+      // size should a whole multiple of the stride
+      // @TODO make this work for all query types
+      // currently only works for simple whole-table projections
+      // also breaks with multi-fragment tables
+      CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0) << "NQOBB=" << num_query_output_buffer_bytes << ", QOBS=" << query_output_buffer_stride;
+      uint32_t query_output_buffer_row_count = num_query_output_buffer_bytes / query_output_buffer_stride;
+
+      total_query_output_buffer_row_count += query_output_buffer_row_count;
+
+      // no query output rows from this GPU?
+      if (query_output_buffer_row_count == 0)
+        continue;
+
+      CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
+
+      // make a PolygonDataConverter
+      ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc;
+
+      // outputs of stage 1
+      uint32_t row_count = 0;   // number of non-empty rows
+      uint32_t vert_count = 0;  // total number of verts across all non-empty rows
+      uint32_t poly_count = 0;  // total number of polys (rings) across all non-empty rows
+
+      START_RENDERER_TIMER(thrust2a_timer);
+
+      // run stage 1
+      pdc.ConvertStage1(query_output_buffer_row_count,
+                        query_output_buffer_base_ptr,
+                        query_output_buffer_stride,
+                        ring_sizes_ptr_buffer_col_idx,
+                        render_group_buffer_col_idx,
+                        row_count,
+                        vert_count,
+                        poly_count);
+
+      STOP_RENDERER_TIMER(thrust2a_timer, nullptr, INFO, "    Thrust 2a: Thrustify! Stage 1");
+
+#ifndef NDEBUG
+      LOG(INFO) << "DEBUG: query: " << query_output_buffer_row_count << " rows, output: " << row_count << " rows, " << vert_count << " verts, " << poly_count << " polys";
+#endif
+
+      total_row_count += row_count;
+      total_poly_count += poly_count;
+      total_vert_count += vert_count;
+
+      // no non-empty rows from this GPU?
+      if (row_count == 0)
+        continue;
+
+      // anything to render from this GPU?
+      if (vert_count == 0 || poly_count == 0)
+        continue;
+
+      // allocate cache buffers now that we know what size they need to be
+      ::QueryRenderer::PolyTableByteData polyByteData(
+          { static_cast<ssize_t>(vert_count * sizeof(double) * 2),
+            static_cast<ssize_t>(row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+            static_cast<ssize_t>(poly_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+            static_cast<ssize_t>(row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+            static_cast<ssize_t>(data_query_result.align_bytes * row_count) });
+
+      // create the in-situ buffers
+      ::QueryRenderer::PolyBufferPtrs bufferPtrs = render_manager_->createPolyTableInSituBuffers(vega_data_table_name, gpuId, polyByteData);
+
+      // switch the buffers we just created to CUDA mode and get their handles
+      ::QueryRenderer::PolyCudaHandles cudaHandles = render_manager_->getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
+
+      // outputs of stage 2
+      std::vector<uint32_t> active_render_groups;
+      std::vector<uint32_t> num_rows_per_active_render_group;
+      std::vector<uint32_t> num_polys_per_active_render_group;
+
+      START_RENDERER_TIMER(thrust2b_timer);
+
+      // run stage 2
+      // @TODO simplify argument list with structs
+      pdc.ConvertStage2(row_count,
+                        query_output_buffer_base_ptr,
+                        query_output_buffer_stride,
+                        coords_ptr_buffer_col_idx,
+                        ring_sizes_ptr_buffer_col_idx,
+                        bounds_ptr_buffer_col_idx,
+                        ::QueryEngine::Rendering::thrust::PolygonDataConverter::TransformMode::kPassThrough,
+                        coords_encoding,
+                        per_row_data_buffer_col_idxs,
+                        per_row_data_ssbo_offsets,
+                        per_row_data_buffer_col_types,
+                        data_query_result.align_bytes,
+                        cudaHandles,
+                        active_render_groups,
+                        num_rows_per_active_render_group,
+                        num_polys_per_active_render_group);
+
+      STOP_RENDERER_TIMER(thrust2b_timer, nullptr, INFO, "    Thrust 2b: Thrustify! Stage 2");
+
+      START_RENDERER_TIMER(thrust4_timer);
+
+      // build map of rows and polys per render group
+      // PolyMark::draw needs this to break up the draw sequence
+      ::QueryRenderer::RowsAndPolysPerRenderGroup rowsAndPolysPerRenderGroup;
+      for (size_t i = 0; i < active_render_groups.size(); i++) {
+        uint32_t rg = active_render_groups[i];
+        uint32_t nr = num_rows_per_active_render_group[i];
+        uint32_t np = num_polys_per_active_render_group[i];
+        CHECK(nr > 0 && np > 0);
+        rowsAndPolysPerRenderGroup[rg] = std::make_pair(nr, np);
+      }
+
+      // attach this also
+      render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(vega_data_table_name, gpuId, rowsAndPolysPerRenderGroup);
+
+      STOP_RENDERER_TIMER(thrust4_timer, nullptr, INFO, "    Thrust 3: Build Rows & Polys per Render Group");
+
+      // map buffers back to GL for rendering
+      render_manager_->releasePolyTableInSituBuffersForRendering(bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
+
+    } // end of gpu loop
+
+    // @TODO (simon) some of these cases should be silent
+
+    if (total_query_output_buffer_row_count == 0)
+      throw std::runtime_error("Poly Render Query returned no result rows on any GPU");
+
+    if (total_row_count == 0)
+      throw std::runtime_error("Poly Render Query returned no non-empty rows");
+
+    if (total_vert_count == 0 || total_poly_count == 0)
+      throw std::runtime_error("Poly Render Query returned no renderable geometry");
+
+    // update the render query data
+    render_query_data->setInSituDataIfUnset(true);
+    render_query_data->setQueryVboLayout(vertLayout);
+    render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
+
+    // stop timer
+    STOP_RENDERER_TIMER(rendering_data_build_timer, nullptr, INFO, "  Total rendering data build");
+  }
+
+  STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
+
+#ifndef NDEBUG
+  LOG(INFO) << "renderPolygons: end";
+#endif
+
+  int64_t render_time_ms = timer_stop(clock_begin);
+  return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
+#else   // !HAVE_RENDERING
+  CHECK(false);
+  return nullptr;
+#endif  // HAVE_RENDERING
+}
+#endif // HAVE_CUDA
+
+std::shared_ptr<ResultSet> Executor::renderPointsNonInSitu(const std::string& queryStr,
+                                                           const ExecutionResult& results,
+                                                           const Catalog_Namespace::SessionInfo& session,
+                                                           const int render_widget_id,
+                                                           const rapidjson::Value& data_desc,
+                                                           RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data && render_query_data->render_allocator_map_ptr && !render_query_data->hasInSituData());
 
@@ -1704,16 +2127,14 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
 
   std::vector<unsigned int> target_column_indices(resultTargets.size());
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
-  auto data_query_result = getRenderDataTemplate(catalog_,
-                                                 render_manager_,
-                                                 resultTargets,
+  auto data_query_result = getRenderDataTemplate(resultTargets,
                                                  render_query_data->targets,
                                                  target_column_indices,
+                                                 {},
                                                  row_count,
-                                                 gpu_idx,
                                                  rowid_idx,
-                                                 ::QueryRenderer::RenderQuerySpecialtyType::NONE,
-                                                 false);
+                                                 false,
+                                                 true); // allocate local row data buffer
 
   const auto do_work = [&data_query_result, &resultTargets, rowid_idx](
       const std::vector<TargetValue>& crt_row, const size_t row_idx, const size_t resultrow_entry_idx) {
@@ -1738,29 +2159,8 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
   render_query_data->setInSituDataIfUnset(false);
   render_query_data->setQueryVboLayout(data_query_result.render_data_layout);
 
-  if (!render_config_json || !render_config_json->length() || *render_config_json == "NONE") {
-    int64_t render_time_ms = timer_stop(clock_begin);
-    return std::make_shared<ResultSet>("", queue_time_ms, render_time_ms, row_set_mem_owner_);
-  }
-
-  // now configure the render like normal
-  std::shared_ptr<rapidjson::Document> json_doc(new rapidjson::Document());
-  json_doc->Parse(render_config_json->c_str());
-  CHECK(!json_doc->HasParseError());
-  CHECK(json_doc->IsObject());
-
-  // set the session, like normal
-  set_render_widget(render_manager_, session_id, render_widget_id);
-
-  render_manager_->configureRender(json_doc, this);
-
-  // now perform the render
-  const auto png_data = render_manager_->renderToPng(3);
-
   int64_t render_time_ms = timer_stop(clock_begin);
-
-  return std::make_shared<ResultSet>(
-      std::string(png_data.pngDataPtr.get(), png_data.pngSize), queue_time_ms, render_time_ms, row_set_mem_owner_);
+  return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
   CHECK(false);
   return nullptr;

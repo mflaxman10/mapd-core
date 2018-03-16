@@ -148,6 +148,23 @@ GLIndirectDrawVertexBufferWkPtr BaseQueryPolyDataTable::getGLIndirectDrawVertexB
   return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->getGLIndirectVboPtr() : nullptr);
 }
 
+void BaseQueryPolyDataTable::setRowsAndPolysPerRenderGroup(
+    const GpuId& gpuId,
+    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+  itr->second.rows_and_polys_per_render_group = rowsAndPolysPerRenderGroup;
+}
+
+const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRenderGroup(
+    const GpuId& gpuId) const {
+  auto itr = _perGpuData.find(gpuId);
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+  return itr->second.rows_and_polys_per_render_group;
+}
+
 std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
   std::set<GpuId> rtn;
 
@@ -213,6 +230,95 @@ std::string BaseQueryPolyDataTable::_printInfo(bool useClassSuffix) const {
   }
 
   return rtn;
+}
+
+void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+                                                          const std::string& vega_data_table_name) {
+  // TODO(croot/simon): collapse this function into BQDT
+
+  std::vector<GpuId> unusedGpus;
+  switch (getType()) {
+    case QueryDataTableType::EMBEDDED:
+    case QueryDataTableType::URL: {
+      // forcing these tables to always be on the first gpu
+      auto itr = qrmGpuCache->perGpuData->begin();
+      if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
+        _perGpuData.emplace(
+            std::piecewise_construct, std::forward_as_tuple((*itr)->gpuId), std::forward_as_tuple(*itr));
+      }
+
+      for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
+        unusedGpus.push_back((*itr)->gpuId);
+      }
+
+    } break;
+    case QueryDataTableType::SQLQUERY: {
+      RUNTIME_EX_ASSERT(
+          vega_data_table_name.size() > 0,
+          _printInfo(true) + "Unable to find name for poly data table when attempting to initialize from buffers.");
+      for (const auto& item : *(qrmGpuCache->perGpuData)) {
+        auto itr = item->_tmpPolyBufferWkPtrMap.find(vega_data_table_name);
+        if (itr != item->_tmpPolyBufferWkPtrMap.end()) {
+          auto rtn = _perGpuData.emplace(
+              std::piecewise_construct, std::forward_as_tuple(item->gpuId), std::forward_as_tuple(item));
+
+          auto tmpDataPtrs = itr->second;
+
+          auto queryResultVertexBufferShPtr = tmpDataPtrs.verts.lock();
+          if (queryResultVertexBufferShPtr) {
+            rtn.first->second.vbo = queryResultVertexBufferShPtr;
+          }
+
+          auto queryResultLineDrawStructShPtr = tmpDataPtrs.lineDrawStruct.lock();
+          if (queryResultLineDrawStructShPtr) {
+            rtn.first->second.ivbo_lines = queryResultLineDrawStructShPtr;
+          }
+
+          auto queryResultPolyDrawStructShPtr = tmpDataPtrs.polyDrawStruct.lock();
+          if (queryResultPolyDrawStructShPtr) {
+            rtn.first->second.ivbo_polys = queryResultPolyDrawStructShPtr;
+          }
+
+          auto queryResultBoundsDrawStructShPtr = tmpDataPtrs.boundsDrawStruct.lock();
+          if (queryResultBoundsDrawStructShPtr) {
+            rtn.first->second.ivbo_bounds = queryResultBoundsDrawStructShPtr;
+          }
+
+          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs.perRowData.lock();
+          if (queryResultShaderStorageBufferShPtr) {
+            rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
+          }
+
+          // also find the matching temp RowsAndPolysPerRenderGroup for this data table
+          auto itr2 = item->_tmpRowsAndPolysPerRenderGroupMap.find(vega_data_table_name);
+          if (itr2 != item->_tmpRowsAndPolysPerRenderGroupMap.end()) {
+            // and move it over (avoid copy)
+            rtn.first->second.rows_and_polys_per_render_group = std::move(itr2->second);
+          }
+        } else {
+          unusedGpus.push_back(item->gpuId);
+        }
+      }
+    } break;
+    default:
+      THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
+                       std::to_string(static_cast<int>(getType())));
+  }
+
+  for (auto gpuId : unusedGpus) {
+    _perGpuData.erase(gpuId);
+  }
+}
+
+void BaseQueryPolyDataTable::_cleanupGpuResources() {
+  for (auto& _perGpuDataItem : _perGpuData) {
+    _perGpuDataItem.second.vbo = nullptr;
+    _perGpuDataItem.second.ssbo = nullptr;
+    _perGpuDataItem.second.ivbo_lines = nullptr;
+    _perGpuDataItem.second.ivbo_polys = nullptr;
+    _perGpuDataItem.second.ivbo_bounds = nullptr;
+    _perGpuDataItem.second.rows_and_polys_per_render_group.clear();
+  }
 }
 
 std::set<GpuId> SqlQueryPolyDataTableCache::getUsedGpuIds() const {
@@ -450,26 +556,16 @@ void SqlQueryPolyDataTableCache::clear() {
 }
 
 #ifdef HAVE_CUDA
-PolyVboIboCudaHandles SqlQueryPolyDataTableCache::getVboIboCudaHandlesPreQuery(const GpuId& gpuId) {
+PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
 
-  PolyVboIboCudaHandles rtn;
+  PolyCudaHandles rtn;
 
   if (itr->second.vbo) {
     rtn.verts = itr->second.vbo->getCudaHandlePreQuery();
   }
-
-  return rtn;
-}
-
-PolyIndirectSsboCudaHandles SqlQueryPolyDataTableCache::getIndirectSsboCudaHandlesPreQuery(const GpuId& gpuId) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
-
-  PolyIndirectSsboCudaHandles rtn;
 
   if (itr->second.ssbo) {
     rtn.perRowData = itr->second.ssbo->getCudaHandlePreQuery();
@@ -491,20 +587,17 @@ PolyIndirectSsboCudaHandles SqlQueryPolyDataTableCache::getIndirectSsboCudaHandl
 }
 #endif  // HAVE_CUDA
 
-PolyVboIboBufferPtrs SqlQueryPolyDataTableCache::getVboIboBufferPtrsPreQuery(const GpuId& gpuId) {
+PolyBufferPtrs SqlQueryPolyDataTableCache::getBufferPtrsPreQuery(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
-
-  return {itr->second.vbo};
-}
-
-PolyIndirectSsboBufferPtrs SqlQueryPolyDataTableCache::getIndirectSsboBufferPtrsPreQuery(const GpuId& gpuId) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
-
-  return {itr->second.ssbo, itr->second.ivbo_lines, itr->second.ivbo_polys, itr->second.ivbo_bounds};
+  PolyBufferPtrs rtn;
+  rtn.verts = itr->second.vbo;
+  rtn.lineDrawStruct = itr->second.ivbo_lines;
+  rtn.polyDrawStruct = itr->second.ivbo_polys;
+  rtn.boundsDrawStruct = itr->second.ivbo_bounds;
+  rtn.perRowData = itr->second.ssbo;
+  return rtn;
 }
 void SqlQueryPolyDataTableCache::updatePostQuery(const GpuId& gpuId,
                                                  const QueryDataLayoutShPtr& vertLayoutPtr,
@@ -579,7 +672,7 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextS
                                                      const std::string& name,
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath)
-    : BaseQueryDataTable(QueryDataTableType::SQLQUERY, QueryDataTableBaseType::POLY),
+    : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY),
       BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::POLYS),
       _justInitialized(false),
       _rootCachePtr(ctx->getRootGpuCache()) {
@@ -593,26 +686,85 @@ SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
 }
 
 bool SqlQueryPolyDataTableJSON::hasData() const {
-  // NOTE: we only really need to check for the ssbo data here, since the vbo/ibo
-  // can be cached across different queries.
-  // If we move to a cache-less system, then we need to move to an or here as
-  // the vbo/ibo should then be built on the fly.
+  if (_query_was_in_situ) {
+    auto vbolayout = getVboQueryDataLayout();
+    CHECK(vbolayout);
+    for (auto& item : _perGpuData) {
+      if (item.second.vbo && item.second.vbo->numVertices(vbolayout)) {
+        return true;
+      }
+    }
+    return false;
+  }
   return (_sqlCache ? _sqlCache->hasData() : false);
 }
 
 bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.begin();
+    if (itr == _perGpuData.end()) {
+      return false;
+    }
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+    if (vbolayout->hasAttribute(attrName)) {
+      return true;
+    }
+    if (ssbolayout->hasAttribute(attrName)) {
+      return true;
+    }
+    return false;
+  }
   return (_sqlCache ? _sqlCache->hasAttribute(attrName) : false);
 }
 
 std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
+  if (_query_was_in_situ) {
+    std::set<std::string> rtn;
+    auto itr = _perGpuData.begin();
+    if (itr == _perGpuData.end()) {
+      return rtn;
+    }
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    auto attrs = vbolayout->getAllAttrNames();
+    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+    attrs = ssbolayout->getAllAttrNames();
+    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+    return rtn;
+  }
   if (!_sqlCache) {
     return {};
   }
-
   return _sqlCache->getAllAttrNames();
 }
 
 QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.find(gpuId);
+    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                      _printInfo(true) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout)) {
+      return itr->second.vbo;
+    } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
+      return itr->second.ssbo;
+    } else {
+      THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
+    }
+    return QueryBufferWkPtr();
+  }
   RUNTIME_EX_ASSERT(_sqlCache,
                     "Cannot get attribute data buffer for attr \"" + attrName + "\". The poly cache is undefined.");
 
@@ -622,6 +774,36 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(const GpuId& 
 }
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
+  if (_query_was_in_situ) {
+    std::map<GpuId, QueryBufferWkPtr> rtn;
+    std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+    if (hasData()) {
+      // Note: not checking that the data layout ptrs exist here because that would already be done in hasData()
+      const auto vbolayout = getVboQueryDataLayout();
+      const auto ssbolayout = getSsboQueryDataLayout();
+      CHECK(vbolayout);
+      CHECK(ssbolayout);
+      for (auto& itr : _perGpuData) {
+        if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout)) {
+          insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
+        } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(attrName, ssbolayout)) {
+          insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
+        } else {
+          RUNTIME_EX_ASSERT(!itr.second.ssbo,
+                            _printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
+                                "\" does not exist in the line data.");
+          // if we reach here, the data is empty, or in other words possible empty query
+          // Note: we're only checking for the existence of the uniform buffer above
+          // because the vbo may be populated due to a cache.
+          // If the ubo doesn't exist, that means the query returned 0 results.
+          continue;
+        }
+        CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
+              rtn.begin()->second.lock()->getGLResourceType() == insertedItr->second.lock()->getGLResourceType());
+      }
+    }
+    return rtn;
+  }
   RUNTIME_EX_ASSERT(_sqlCache,
                     "Cannot get attribute data buffers for attr \"" + attrName + "\". The poly cache is undefined.");
 
@@ -631,6 +813,27 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
 }
 
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(const std::string& attrName) const {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.begin();
+    // all buffers should have the same set of attributes, so only need to check the first one.
+    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                      _printInfo(true) + ": Cannot get attribute type info for attribute " + attrName +
+                          ". There is no line data defined.");
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    if (vbolayout->hasAttribute(attrName)) {
+      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+      return vbolayout->getAttrSQLTypeInfo(attrName);
+    }
+    if (ssbolayout->hasAttribute(attrName)) {
+      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+      return ssbolayout->getAttrSQLTypeInfo(attrName);
+    }
+    THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
+    return SQLTypeInfo();
+  }
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
   CHECK(!_vboQueryDataLayoutPtr || _vboQueryDataLayoutPtr == _sqlCache->_cachedVboQueryDataLayoutPtr);
   CHECK(_ssboQueryDataLayoutPtr == _sqlCache->_cachedSsboQueryDataLayoutPtr);
@@ -638,6 +841,9 @@ SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(const std::string& a
 }
 
 QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(const std::string& attrName) const {
+  if (_query_was_in_situ) {
+    return convertToQueryDataType(getAttributeGLType(attrName));
+  }
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
   CHECK(!_vboQueryDataLayoutPtr || _vboQueryDataLayoutPtr == _sqlCache->_cachedVboQueryDataLayoutPtr);
   CHECK(_ssboQueryDataLayoutPtr == _sqlCache->_cachedSsboQueryDataLayoutPtr);
@@ -645,6 +851,31 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(const std::string& att
 }
 
 GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(const std::string& attrName) const {
+  if (_query_was_in_situ) {
+    // all buffers should have the same set of attributes, so only need to check the first one.
+    auto itr = _perGpuData.begin();
+    RUNTIME_EX_ASSERT(
+        itr != _perGpuData.end(),
+        _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no poly data defined.");
+    bool invbo = false;
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
+                               ? vbolayout->getBufferLayout()
+                               : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+    if (gllayout) {
+      if (invbo) {
+        CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+      } else {
+        CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+      }
+      return gllayout->getAttributeType(attrName);
+    }
+    THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the poly data.");
+    return GLBufferAttrType::INT;
+  }
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
   CHECK(!_vboQueryDataLayoutPtr || _vboQueryDataLayoutPtr == _sqlCache->_cachedVboQueryDataLayoutPtr);
   CHECK(_ssboQueryDataLayoutPtr == _sqlCache->_cachedSsboQueryDataLayoutPtr);
@@ -652,6 +883,31 @@ GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(const std::string
 }
 
 GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
+  if (_query_was_in_situ) {
+    // all buffers should have the same set of attributes, so only need to check the first one.
+    auto itr = _perGpuData.begin();
+    RUNTIME_EX_ASSERT(
+        itr != _perGpuData.end(),
+        _printInfo(true) + ": Cannot get layout for attribute \"" + attrName + "\". There is no poly data defined.");
+    bool invbo = false;
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
+                               ? vbolayout->getBufferLayout()
+                               : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+    if (gllayout) {
+      if (invbo) {
+        CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+      } else {
+        CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+      }
+      return gllayout;
+    }
+    THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the poly data.");
+    return nullptr;
+  }
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get layout for attr \"" + attrName + "\". The poly cache is undefined.");
   CHECK(!_vboQueryDataLayoutPtr || _vboQueryDataLayoutPtr == _sqlCache->_cachedVboQueryDataLayoutPtr);
   CHECK(_ssboQueryDataLayoutPtr == _sqlCache->_cachedSsboQueryDataLayoutPtr);
@@ -659,14 +915,26 @@ GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(const st
 }
 
 int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.find(gpuId);
+    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                      _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+    return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->numItems() : 0);
+  }
   if (!_sqlCache) {
     return 0;
   }
-
   return _sqlCache->numRows(gpuId);
 }
 
 std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
+  if (_query_was_in_situ) {
+    std::set<GpuId> rtn;
+    for (auto& itr : _perGpuData) {
+      rtn.insert(itr.first);
+    }
+    return rtn;
+  }
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get used gpus. The poly cache is undefined.");
   return _sqlCache->getUsedGpuIds();
 }
@@ -675,7 +943,36 @@ SqlQueryPolyDataTableJSON::operator std::string() const {
   return _printInfo();
 }
 
+void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
+    const GpuId& gpuId,
+    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.find(gpuId);
+    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                      _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+    itr->second.rows_and_polys_per_render_group = rowsAndPolysPerRenderGroup;
+    return;
+  }
+  CHECK(_sqlCache);
+  _sqlCache->setRowsAndPolysPerRenderGroup(gpuId, rowsAndPolysPerRenderGroup);
+}
+
+const RowsAndPolysPerRenderGroup& SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(
+    const GpuId& gpuId) const {
+  if (_query_was_in_situ) {
+    auto itr = _perGpuData.find(gpuId);
+    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                      _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
+    return itr->second.rows_and_polys_per_render_group;
+  }
+  CHECK(_sqlCache);
+  return _sqlCache->getRowsAndPolysPerRenderGroup(gpuId);
+}
+
 std::string SqlQueryPolyDataTableJSON::_printInfo(bool useClassSuffix) const {
+  if (_query_was_in_situ) {
+    return BaseQueryPolyDataTable::_printInfo();
+  }
   std::string rtn = (_sqlCache ? _sqlCache->printInfo() + ", " : "") + BaseQueryDataTableSQLJSON::_printInfo();
 
   if (useClassSuffix) {
@@ -686,6 +983,9 @@ std::string SqlQueryPolyDataTableJSON::_printInfo(bool useClassSuffix) const {
 }
 
 bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
+  if (_query_was_in_situ) {
+    return false;
+  }
   const auto primaryTableName = getPrimaryTableName();
   const auto sqlStrToUsePtr = _getSqlStrToUse();
   const auto rtn = _rootCachePtr->hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
@@ -879,29 +1179,32 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
         const auto sqlStrToUse = _getSqlStrToUse();
         _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(getPrimaryTableName(), *sqlStrToUse);
         CHECK(_sqlCache);
-        _resultRows = _sqlCache->getResultSet();
-        CHECK(_resultRows);
-        _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
         const auto layouts = _sqlCache->getPolyBufferLayoutData();
         _vboQueryDataLayoutPtr = layouts.vboLayout;
         _ssboQueryDataLayoutPtr = layouts.ssboLayout;
 
         // now make sure the non-in-situ result set cache is up to date and we're pointing
         // to the right one.
-        // TODO(croot): as of 06/01/2018 all poly render queries are forced to be non-in situ
-        // but simon.eves is working on in-situ poly rendering, which would change this behavior
-        // here
-        _queryCachePtr =
-            BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(_ctx->getRootGpuCache(),
-                                                                          _resultRows,
-                                                                          *sqlStrToUse,
-                                                                          std::move(renderParseInfo.target_meta_info),
-                                                                          _allTableInfo);
+        _resultRows = _sqlCache->getResultSet();
+        _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
+        if (_resultRows) {
+          // non-in-situ data, update cache
+          _queryCachePtr =
+              BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(_ctx->getRootGpuCache(),
+                                                                            _resultRows,
+                                                                            *sqlStrToUse,
+                                                                            std::move(renderParseInfo.target_meta_info),
+                                                                            _allTableInfo);
+        } else {
+          // no ResultRows so probably in-situ data
+          // no cache
+          _queryCachePtr = nullptr;
+        }
       } else {
-        _runQueryAndInitResources(true, &obj);
+        _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
       }
     } else {
-      _runQueryAndInitResources(true, &obj);
+      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
     }
   } else {
     LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
@@ -913,7 +1216,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     if (force || !_isInternalCacheUpToDate()) {
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
-      _runQueryAndInitResources(true, &obj);
+      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
     }
   }
 }
@@ -922,7 +1225,9 @@ const std::string* SqlQueryPolyDataTableJSON::_getSqlStrToUse() const {
   return (_sqlQueryStrOverride.length() ? &_sqlQueryStrOverride : &_sqlQueryStr);
 }
 
-bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, const rapidjson::Value* dataObj) {
+bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+                                                          bool isInitializing,
+                                                          const rapidjson::Value* dataObj) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -938,10 +1243,13 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(bool isInitializing, c
       resetCache = true;
     }
 
+    _query_was_in_situ = false;
+
     query_execd = _executeQuery(dataObj, _sqlQueryStrOverride);
 
-    if (resetCache) {
-      // now initialize resources
+    if (_query_was_in_situ) {
+      BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, _name);
+    } else if (resetCache) {
       _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(getPrimaryTableName(), *sqlStrToUse);
     }
   }
@@ -957,7 +1265,7 @@ bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCa
   // here.
   bool data_updated = false;
   if (!_isInternalCacheUpToDate()) {
-    data_updated = _runQueryAndInitResources(false);
+    data_updated = _runQueryAndInitResources(qrmGpuCache, false);
   } else {
     _justInitialized = false;
   }
@@ -1320,7 +1628,7 @@ PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
                              QueryDataTableType type,
                              bool buildIdColumn,
                              DataTable::VboType vboType)
-    : BaseQueryPolyDataTable(ctx->getRootGpuCache(), type, {}),
+    : BaseQueryPolyDataTable(type),
       BaseQueryDataTableJSON(ctx, name, obj, objPath),
       _vboType(vboType),
       _numRows(0) {
@@ -1922,25 +2230,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const
 }
 
 bool PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
-  // TODO(croot): collapse this function into a parent class as it is nearly identical
-  // to BaseQueryDataTableVBO::_initGpuResources()
-
-  std::vector<GpuId> unusedGpus;
-
-  // forcing these tables to always be on the first gpu
-  auto itr = qrmGpuCache->perGpuData->begin();
-  if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
-    _perGpuData.emplace(std::piecewise_construct, std::forward_as_tuple((*itr)->gpuId), std::forward_as_tuple(*itr));
-  }
-
-  for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
-    unusedGpus.push_back((*itr)->gpuId);
-  }
-
-  for (auto gpuId : unusedGpus) {
-    _perGpuData.erase(gpuId);
-  }
-
+  BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache);
   return false;  // the actual data was not updated here, so returning false
 }
 

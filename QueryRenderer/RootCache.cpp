@@ -22,9 +22,18 @@ void inactivateBuffer(std::shared_ptr<QueryBufferPool<T1>>& bufferPool,
 }
 
 inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
-  return (results && !results->definitelyHasNoRows()
-              ? results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType())
-              : 0);
+  if (!results || results->definitelyHasNoRows()) {
+    return 0;
+  }
+  if (!results->getStorage()) {
+    // valid results but with no storage
+    // this only happens for in-situ polys
+    // must compute estimated size some other way
+    // @TODO simon.eves
+    // HOW TO ESTIMATE THE SIZE WITH NO ResultRows?
+    return 0;
+  }
+  return results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType());
 }
 }  // namespace
 
@@ -304,9 +313,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
-                                       const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                       const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
-                                       FirstVertPerRow& firstVertPerRow) {
+                                       const QueryDataLayoutShPtr& ssboLayoutPtr) {
   CHECK(qrmGpuCache.get() == prntGpuCache);
 
   auto gpuitr = _polyCaches.find(gpuId);
@@ -344,13 +351,13 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     }
 
     auto polyemplaceitr =
-        polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers, firstVertPerRow));
+        polyCacheMapToUse->emplace(new PolyVertCache(&gpuData, polyTableName, !useCacheBuffers));
     CHECK(polyemplaceitr.second);
     auto insertrtn = _polyTableMap.insert(*(polyemplaceitr.first));
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
-    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
-        qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr, rowsAndPolysPerRenderGroup)));
+    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(
+        new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -382,7 +389,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
 
         if (overflowitr == overflowPolyLookup.end()) {
           auto polyemplaceitr =
-              gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true, firstVertPerRow));
+              gpuData.overflowPolyMap.emplace(new PolyVertCache(&gpuData, polyTableName, true));
           CHECK(polyemplaceitr.second);
           (*polyemplaceitr.first)->vbo = polyCache->vbo;
           (*polyemplaceitr.first)->ibo = polyCache->ibo;
@@ -400,8 +407,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                   << totalNumBytes << " bytes)";
       }
 
-      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
-          qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr, rowsAndPolysPerRenderGroup)));
+      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
+          new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 
@@ -650,35 +657,6 @@ PolyTableByteData SqlPolyQueryCacheMap::getPolyBufferByteData(GpuId gpuId,
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferByteData(gpuId);
 }
 
-const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(const GpuId gpuId, const std::string& polyTableName) {
-  // find gpu data
-  auto gpuitr = _polyCaches.find(gpuId);
-  CHECK(gpuitr != _polyCaches.end());
-  auto& gpuData = gpuitr->second;
-
-  // find table data
-  auto itr = _polyTableMap.find(polyTableName);
-  CHECK(itr != _polyTableMap.end());
-  CHECK((*itr)->perGpuDataPtr == &gpuData);
-
-  // find poly vert cache
-  PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
-  auto cacheitr = cachePolyLookup.find(*itr);
-  decltype(cacheitr)* itrtouse = &cacheitr;
-  if (cacheitr == cachePolyLookup.end()) {
-    PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
-    auto overflowitr = overflowPolyLookup.find(*itr);
-    CHECK(overflowitr != overflowPolyLookup.end() && (*itr)->isOverflow);
-    itrtouse = &overflowitr;
-  }
-  CHECK(itrtouse);
-  PolyVertCache* polyCache = (*itrtouse)->get();
-  CHECK(polyCache);
-
-  // return data
-  return polyCache->firstVertPerRow;
-}
-
 PolyTableDataInfo SqlPolyQueryCacheMap::getPolyBufferData(GpuId gpuId,
                                                           const std::string& polyTableName,
                                                           const std::string& queryStr) {
@@ -709,10 +687,10 @@ PolyTableLayoutInfo SqlPolyQueryCacheMap::getPolyBufferLayoutData(const std::str
   return sqlitr->sqlPolyDataTablePtr->getPolyBufferLayoutData();
 }
 
-PolyVboIboCudaHandles SqlPolyQueryCacheMap::getVboIboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                                                         GpuId gpuId,
-                                                                         const std::string& polyTableName,
-                                                                         const std::string& queryStr) {
+PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                             GpuId gpuId,
+                                                             const std::string& polyTableName,
+                                                             const std::string& queryStr) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
 
@@ -724,16 +702,16 @@ PolyVboIboCudaHandles SqlPolyQueryCacheMap::getVboIboCudaHandlesPreQuery(const R
 
 // TODO(croot): update the last update time?
 #ifdef HAVE_CUDA
-  return sqlitr->sqlPolyDataTablePtr->getVboIboCudaHandlesPreQuery(gpuId);
+  return sqlitr->sqlPolyDataTablePtr->getCudaHandlesPreQuery(gpuId);
 #else
-  return PolyVboIboCudaHandles();
+  return PolyCudaHandles();
 #endif
 }
 
-PolyIndirectSsboCudaHandles SqlPolyQueryCacheMap::getIndirectSsboCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                                                                     GpuId gpuId,
-                                                                                     const std::string& polyTableName,
-                                                                                     const std::string& queryStr) {
+PolyBufferPtrs SqlPolyQueryCacheMap::getBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
+                                                           GpuId gpuId,
+                                                           const std::string& polyTableName,
+                                                           const std::string& queryStr) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
 
@@ -743,18 +721,14 @@ PolyIndirectSsboCudaHandles SqlPolyQueryCacheMap::getIndirectSsboCudaHandlesPreQ
   std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
   RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
 
-// TODO(croot): update the last update time?
-#ifdef HAVE_CUDA
-  return sqlitr->sqlPolyDataTablePtr->getIndirectSsboCudaHandlesPreQuery(gpuId);
-#else
-  return PolyIndirectSsboCudaHandles();
-#endif
+  return sqlitr->sqlPolyDataTablePtr->getBufferPtrsPreQuery(gpuId);
 }
 
-PolyVboIboBufferPtrs SqlPolyQueryCacheMap::getVboIboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                                                       GpuId gpuId,
-                                                                       const std::string& polyTableName,
-                                                                       const std::string& queryStr) {
+void SqlPolyQueryCacheMap::setRowsAndPolysPerRenderGroup(const RootCacheShPtr& qrmGpuCache,
+                                                         GpuId gpuId,
+                                                         const std::string& polyTableName,
+                                                         const std::string& queryStr,
+                                                         const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
 
@@ -764,27 +738,66 @@ PolyVboIboBufferPtrs SqlPolyQueryCacheMap::getVboIboBufferPtrsPreQuery(const Roo
   std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
   RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
 
-  // TODO(croot): update the last update time?
-
-  return sqlitr->sqlPolyDataTablePtr->getVboIboBufferPtrsPreQuery(gpuId);
+  sqlitr->sqlPolyDataTablePtr->setRowsAndPolysPerRenderGroup(gpuId, rowsAndPolysPerRenderGroup);
 }
 
-PolyIndirectSsboBufferPtrs SqlPolyQueryCacheMap::getIndirectSsboBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                                                                   GpuId gpuId,
-                                                                                   const std::string& polyTableName,
-                                                                                   const std::string& queryStr) {
-  auto itr = _polyCaches.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _polyCaches.end(), "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
+void SqlPolyQueryCacheMap::setFirstVertPerRow(GpuId gpuId,
+                                              const std::string& polyTableName,
+                                              FirstVertPerRow&& firstVertPerRowMoved) {
+  // find gpu data
+  auto gpuitr = _polyCaches.find(gpuId);
+  CHECK(gpuitr != _polyCaches.end());
+  auto& gpuData = gpuitr->second;
 
-  bool found;
-  PolyCacheMap::iterator polyitr;
-  SqlCache_by_sql::iterator sqlitr;
-  std::tie(found, polyitr, sqlitr) = _getSqlItr(&(itr->second), polyTableName, queryStr);
-  RUNTIME_EX_ASSERT(found, "Cannot find poly cached data for table " + polyTableName + " with sql " + queryStr);
+  // find table data
+  auto itr = _polyTableMap.find(polyTableName);
+  CHECK(itr != _polyTableMap.end());
+  CHECK((*itr)->perGpuDataPtr == &gpuData);
 
-  // TODO(croot): update the last update time?
+  // find poly vert cache
+  PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
+  auto cacheitr = cachePolyLookup.find(*itr);
+  decltype(cacheitr)* itrtouse = &cacheitr;
+  if (cacheitr == cachePolyLookup.end()) {
+    PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
+    auto overflowitr = overflowPolyLookup.find(*itr);
+    CHECK(overflowitr != overflowPolyLookup.end() && (*itr)->isOverflow);
+    itrtouse = &overflowitr;
+  }
+  CHECK(itrtouse);
+  PolyVertCache* polyCache = (*itrtouse)->get();
+  CHECK(polyCache);
 
-  return sqlitr->sqlPolyDataTablePtr->getIndirectSsboBufferPtrsPreQuery(gpuId);
+  polyCache->setFirstVertPerRow(std::move(firstVertPerRowMoved));
+}
+
+const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(const GpuId gpuId, const std::string& polyTableName) {
+  // find gpu data
+  auto gpuitr = _polyCaches.find(gpuId);
+  CHECK(gpuitr != _polyCaches.end());
+  auto& gpuData = gpuitr->second;
+
+  // find table data
+  auto itr = _polyTableMap.find(polyTableName);
+  CHECK(itr != _polyTableMap.end());
+  CHECK((*itr)->perGpuDataPtr == &gpuData);
+
+  // find poly vert cache
+  PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
+  auto cacheitr = cachePolyLookup.find(*itr);
+  decltype(cacheitr)* itrtouse = &cacheitr;
+  if (cacheitr == cachePolyLookup.end()) {
+    PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
+    auto overflowitr = overflowPolyLookup.find(*itr);
+    CHECK(overflowitr != overflowPolyLookup.end() && (*itr)->isOverflow);
+    itrtouse = &overflowitr;
+  }
+  CHECK(itrtouse);
+  PolyVertCache* polyCache = (*itrtouse)->get();
+  CHECK(polyCache);
+
+  // return data
+  return polyCache->firstVertPerRow;
 }
 
 void SqlPolyQueryCacheMap::updateCachePostQuery(GpuId gpuId,

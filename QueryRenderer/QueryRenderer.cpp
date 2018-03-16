@@ -96,7 +96,7 @@ void QueryRenderer::_clear(bool preserveDimensions) {
 
 void QueryRenderer::_clearGpuResources() {
   _releasePbo();
-  _releaseLineBuffers();
+  _releaseLineOrPolyBuffers();
 }
 
 void QueryRenderer::_clearAll(bool preserveDimensions) {
@@ -694,7 +694,7 @@ void QueryRenderer::unsetQueryExecutionParams() {
   _ctx->renderTimer_ = nullptr;
   _ctx->nodeIdx_ = -1;
 
-  _releaseLineBuffers();
+  _releaseLineOrPolyBuffers();
 
   // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
   // but the data needed for string dictionary proxies and clear out that data
@@ -802,23 +802,30 @@ void QueryRenderer::_updatePbo() {
   }
 }
 
-void QueryRenderer::_releaseLineBuffers() {
+void QueryRenderer::_releaseLineOrPolyBuffers() {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   if (qrmGpuCache) {
+    // first tell all the data tables to release their shared ptrs to any
+    // line/poly buffers, so that they are then ONLY owned by their pools
     for (auto dataPtr : _ctx->_dataTableMap) {
-      auto dtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
-      if (dtPtr) {
-        dtPtr->_cleanupGpuResources();
+      auto ldtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
+      if (ldtPtr) {
+        ldtPtr->_cleanupGpuResources();
+      } else {
+        auto pdtPtr = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(dataPtr);
+        if (pdtPtr) {
+          pdtPtr->_cleanupGpuResources();
+        }
       }
     }
 
-    auto qrmPerGpuData = _ctx->getRootGpuCache()->perGpuData;
-
+    // then actually inactivate the buffer resources via their pools
+    // and forget the buffer pointers completely
+    auto qrmPerGpuData = qrmGpuCache->perGpuData;
     if (qrmPerGpuData) {
       for (auto dataPtr : *qrmPerGpuData) {
         dataPtr->makeActiveOnCurrentThread();
-
-        dataPtr->_tmpBufferPoolPtrMap.clear();
+        dataPtr->releaseLineAndPolyBuffers();
       }
     }
   }

@@ -41,14 +41,26 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   return nullptr;
 }
 
-std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
-                                                    const ExecutionResult& results,
-                                                    const Catalog_Namespace::SessionInfo& session,
-                                                    const int render_widget_id,
-                                                    const rapidjson::Value& data_desc,
-                                                    RenderInfo* render_query_data,
-                                                    const std::string* render_config_json,
-                                                    const std::string& poly_table_name) {
+std::shared_ptr<ResultSet> Executor::renderPolygonsCached(const std::string& queryStr,
+                                                          const ExecutionResult& results,
+                                                          const Catalog_Namespace::SessionInfo& session,
+                                                          const int render_widget_id,
+                                                          const rapidjson::Value& data_desc,
+                                                          RenderInfo* render_query_data,
+                                                          const std::string* render_config_json,
+                                                          const std::string& poly_table_name) {
+  CHECK(false);
+  return nullptr;
+}
+
+std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(const std::string& queryStr,
+                                                          const ExecutionResult& results,
+                                                          const Catalog_Namespace::SessionInfo& session,
+                                                          const int render_widget_id,
+                                                          const rapidjson::Value& data_desc,
+                                                          RenderInfo* render_query_data,
+                                                          const std::string* render_config_json,
+                                                          const std::string& poly_table_name) {
   CHECK(false);
   return nullptr;
 }

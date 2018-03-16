@@ -38,7 +38,10 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(const QueryRendererContextS
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath,
                                                      const RenderQuerySpecialtyType renderQueryType)
-    : BaseQueryDataTableJSON(ctx, name, obj, objPath), BaseQueryDataTableSQL(), _renderQueryType(renderQueryType) {}
+    : BaseQueryDataTableJSON(ctx, name, obj, objPath),
+      BaseQueryDataTableSQL(),
+      _renderQueryType(renderQueryType),
+      _query_was_in_situ(false) {}
 
 ::Rendering::GL::Resources::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
   auto qlayout = getVboQueryDataLayout();
@@ -97,6 +100,7 @@ void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
   if (clear_row_set_mem_owner) {
     _rowSetMemOwner = nullptr;
   }
+  _query_was_in_situ = false;
 }
 
 NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
@@ -155,6 +159,9 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
       }
       CHECK(obj);
       auto render_execute_info = executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _renderQueryType);
+
+      // capture whether the render was in-situ
+      _query_was_in_situ = render_execute_info.in_situ_data;
 
       _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
       _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();

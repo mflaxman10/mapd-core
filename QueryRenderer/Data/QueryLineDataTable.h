@@ -10,7 +10,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   static const std::string xcoordName;
   static const std::string ycoordName;
 
-  BaseQueryLineDataTable(const RootCacheShPtr& qrmGpuCache, QueryDataTableType type)
+  BaseQueryLineDataTable(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
   virtual ~BaseQueryLineDataTable() {}
 
@@ -81,15 +81,13 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
 
-  RootCacheShPtr rootGpuCache;
   mutable PerGpuDataMap _perGpuData;
 
   std::string _printInfo(bool useClassSuffix = false) const;
 
   void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
-                                    const QueryDataLayoutShPtr& layoutPtr = nullptr,
                                     bool use_index_buffer = false,
-                                    const std::string& lineTableName = "");
+                                    const std::string& vega_data_table_name = "");
 
  private:
   friend class QueryRendererContext;
@@ -158,7 +156,6 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQuer
 
  private:
   bool _justInitialized;
-  bool _layoutChanged;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const rapidjson::Value& obj,

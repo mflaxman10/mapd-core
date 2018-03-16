@@ -18,6 +18,18 @@ using Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
 GLBufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti) {
+  if (ti.is_array()) {
+    // @TODO simon.eves
+    // only those array sub-types necessary for geo tables
+    if (ti.get_subtype() == SQLTypes::kINT) {
+      // ring sizes array is INT
+      return GLBufferAttrType::INT64;
+    } else if (ti.get_subtype() == SQLTypes::kTINYINT || ti.get_subtype() == SQLTypes::kDOUBLE) {
+      // coords arrays are TINYINT
+      // bounds arrays are DOUBLE
+      return GLBufferAttrType::DOUBLE;
+    }
+  }
   if (ti.is_fp()) {
     return GLBufferAttrType::DOUBLE;
   } else if (ti.is_integer() || ti.is_boolean() || ti.is_decimal()) {
@@ -36,7 +48,7 @@ GLBufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& att
     CHECK_EQ(kENCODING_DICT, ti.get_compression());
     return GLBufferAttrType::INT64;
   }
-
+  CHECK(!ti.is_array());
   switch (ti.get_type()) {
     case kBOOLEAN:
     case kSMALLINT:
@@ -126,7 +138,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>& attrInfo,
     : invalidKey(invalidKey), numKeys(numKeys), layoutType(layoutType), convfunc(conversionFunc) {
   for (const auto& attr : attrInfo) {
     // call the conversion func for validation
-    sql_type_to_render_type(attr.attrAlias, attr.typeInfo);
+    convfunc(attr.attrAlias, attr.typeInfo);
     auto insertitr = _aliasInfoMap.emplace_back(attr);
     RUNTIME_EX_ASSERT(
         insertitr.second,
@@ -143,7 +155,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>&& attrInfo,
   decltype(attrInfo) tmpvec(std::move(attrInfo));
   for (size_t i = 0; i < tmpvec.size(); ++i) {
     // call the conversion func for validation
-    sql_type_to_render_type(tmpvec[i].attrAlias, tmpvec[i].typeInfo);
+    convfunc(tmpvec[i].attrAlias, tmpvec[i].typeInfo);
     auto insertitr = _aliasInfoMap.emplace_back(std::move(tmpvec[i]));
     RUNTIME_EX_ASSERT(insertitr.second,
                       "Cannot create QueryDataLayout. There are duplicate entries of attribute alias \"" +
@@ -162,7 +174,7 @@ QueryDataLayout::QueryDataLayout(const std::vector<TargetMetaInfo>& targetsmeta,
     const auto& typeinfo = metainfo.get_type_info();
 
     // call the conversion func for validation
-    sql_type_to_render_type(attr, typeinfo);
+    convfunc(attr, typeinfo);
     auto insertitr = _aliasInfoMap.emplace_back(attr, typeinfo);
     CHECK(insertitr.second) << "There are possible duplicate entries of attribute \"" << attr << "\"";
   }
@@ -182,7 +194,8 @@ QueryDataLayout::QueryDataLayout(const Catalog_Namespace::Catalog* catalog,
     const auto& typeinfo = target_expr->get_type_info();
 
     // call the conversion func for validation
-    sql_type_to_render_type(attr, typeinfo);
+    convfunc(attr, typeinfo);
+
     std::tie(table_id, col_id) = get_tableid_colid_from_target_expr(target_expr);
     auto insertitr = _aliasInfoMap.emplace_back(attr, typeinfo, table_id, col_id);
     CHECK(insertitr.second) << "There are possible duplicate entries of attribute \"" << attr << "\"";
@@ -204,7 +217,12 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const std::set<std::s
         GLInterleavedBufferLayout* layout = dynamic_cast<GLInterleavedBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
-          if (gltype == GLBufferAttrType::INT64) {
+          if (attrinfo.typeInfo.is_array()) {
+            CHECK(gltype == GLBufferAttrType::INT64 || gltype == GLBufferAttrType::DOUBLE);
+            CHECK(supportsInt64);
+            layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
+            layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
+          } else if (gltype == GLBufferAttrType::INT64) {
             if (supportsInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
@@ -228,7 +246,12 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const std::set<std::s
         GLSequentialBufferLayout* layout = dynamic_cast<GLSequentialBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
-          if (gltype == GLBufferAttrType::INT64) {
+          if (attrinfo.typeInfo.is_array()) {
+            CHECK(gltype == GLBufferAttrType::INT64 || gltype == GLBufferAttrType::DOUBLE);
+            CHECK(supportsInt64);
+            layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
+            layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
+          } else if (gltype == GLBufferAttrType::INT64) {
             if (supportsInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
@@ -268,6 +291,7 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const std::set<std
     layout->beginAddingAttrs();
     for (const auto& attrinfo : _aliasInfoMap) {
       auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
+      CHECK(!attrinfo.typeInfo.is_array());
       if (gltype == GLBufferAttrType::INT64) {
         if (supportsInt64) {
           layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT64);

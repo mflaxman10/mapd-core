@@ -22,7 +22,6 @@ RenderInfo::RenderInfo(const std::string& session_id,
                        const bool force_non_in_situ_data)
     : session_id(session_id),
       render_widget_id(render_widget_id),
-      render_vega(render_vega),
       in_situ_data(InSituState::UNSET),
       force_non_in_situ_data(force_non_in_situ_data),
       buffer_mode_(RendererBufferMode::CUDA) {}
@@ -55,10 +54,6 @@ void RenderInfo::disableCudaBuffers() {
   buffer_mode_ = RendererBufferMode::GL;
 }
 
-bool RenderInfo::hasVega() const {
-  return render_vega.length() > 0 && render_vega != "NONE";
-}
-
 std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryVboLayout() const {
   return query_vbo_layout;
 }
@@ -79,7 +74,11 @@ void RenderInfo::setQuerySsboLayout(const std::shared_ptr<QueryRenderer::QueryDa
 
 bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
   if (in_situ_data == InSituState::UNSET || !is_in_situ_data) {
-    in_situ_data = (is_in_situ_data ? InSituState::IS_IN_SITU : InSituState::IS_NOT_IN_SITU);
+    if (is_in_situ_data) {
+      in_situ_data = InSituState::IS_IN_SITU;
+    } else {
+      in_situ_data = InSituState::IS_NOT_IN_SITU;
+    }
     return true;
   }
   return false;

@@ -130,6 +130,30 @@ QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(QueryRenderCompositorShPtr&
   return accumTxPoolPtr;
 }
 
+void RootPerGpuData::releaseLineAndPolyBuffers() {
+  // for each temp map, inactivate the buffer resources
+  // note that line indices are optional
+  for (auto& entry : _tmpLineBufferWkPtrMap) {
+    vboBufferPoolPtr->setRsrcInactive(entry.second.verts);
+    iboBufferPoolPtr->setRsrcInactive(entry.second.indices);
+    ssboBufferPoolPtr->setRsrcInactive(entry.second.perRowData);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.indirectVertexStruct);
+    indiboBufferPoolPtr->setRsrcInactive(entry.second.indirectIndexStruct);
+  }
+  for (auto& entry : _tmpPolyBufferWkPtrMap) {
+    vboBufferPoolPtr->setRsrcInactive(entry.second.verts);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.lineDrawStruct);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.polyDrawStruct);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.boundsDrawStruct);
+    ssboBufferPoolPtr->setRsrcInactive(entry.second.perRowData);
+  }
+
+  // empty the temp maps
+  _tmpLineBufferWkPtrMap.clear();
+  _tmpPolyBufferWkPtrMap.clear();
+  _tmpRowsAndPolysPerRenderGroupMap.clear();
+}
+
 GpuId BasePerGpuData::getGpuId() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
 

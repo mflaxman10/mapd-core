@@ -119,7 +119,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
                             const std::string& name,
                             const rapidjson::Value& obj,
                             const rapidjson::Pointer& objPath,
-                            const RenderQuerySpecialtyType renderQueryTyoe);
+                            const RenderQuerySpecialtyType renderQueryType);
 
   virtual ~BaseQueryDataTableSQLJSON() {}
 
@@ -153,6 +153,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
 
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
+
+  bool _query_was_in_situ;
 
  private:
   void _clear(const bool clear_row_set_mem_owner);

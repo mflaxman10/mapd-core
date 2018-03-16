@@ -92,6 +92,11 @@ class QueryRenderManager {
 
   int getUniformBufferAlignmentBytes(const size_t gpuIdx) const;
   int getShaderStorageBufferAlignmentBytes(const size_t gpuIdx) const;
+
+  //
+  // cached polys
+  //
+
   bool hasPolyTableGpuCache(const std::string& polyTableName, const size_t gpuIdx) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr) const;
   bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr, const size_t gpuIdx) const;
@@ -109,44 +114,86 @@ class QueryRenderManager {
                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr,
-                            const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
-                            FirstVertPerRow& firstVertPerRow);
+                            const QueryDataLayoutShPtr& vertLayoutPtr);
   void updatePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const std::shared_ptr<ResultSet>& queryResults,
                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr,
-                            const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
-                            FirstVertPerRow& firstVertPerRow);
+                            const QueryDataLayoutShPtr& vertLayoutPtr);
   void deletePolyTableCache(const std::string& polyTableName, const std::string& queryStr = "");
   void deleteAllPolyTableCaches();
 
-  void bufferPolyData(const std::string& polyTableName,
-                      const std::string& queryStr,
-                      const std::vector<double>& verts,
-                      const PolyTableByteData& polyByteData,
-                      const size_t gpuIdx);
+  // data for poly draw that is added to the cache after creation
+  void setPolyTableCacheRowsAndPolysPerRenderGroup(const std::string& polyTableName,
+                                                   const std::string& queryStr,
+                                                   const size_t gpuIdx,
+                                                   const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+  void setPolyTableCacheFirstVertPerRow(const std::string& polyTableName,
+                                        const size_t gpuIdx,
+                                        FirstVertPerRow&& firstVertPerRowMoved);
 
-  void bufferPolyDrawData(const std::string& polyTableName,
-                          const std::string& queryStr,
-                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
-                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
-                          const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& boundsDrawData,
-                          const std::unique_ptr<char[]>& perRowData,
-                          const QueryDataLayoutShPtr& ssboLayoutPtr,
-                          const PolyTableByteData& polyByteData,
-                          const size_t gpuIdx);
+  // accessor for some of that data (the other is pulled by the mark directly)
+  const FirstVertPerRow& getPolyTableCacheFirstVertPerRow(const std::string& polyTableName,
+                                                          const size_t gpuIdx) const;
 
-  const FirstVertPerRow& getFirstVertPerRow(const std::string& polyTableName, const size_t gpuIdx) const;
+  // switch poly cache to GL mode for rendering
+  void releasePolyTableCacheForRendering(const std::string& polyTableName,
+                                         const std::string& queryStr,
+                                         const size_t gpuIdx,
+                                         const QueryDataLayoutShPtr& ssboLayoutPtr);
 
-  void setPolyQueryReadyForRender(const std::string& polyTableName,
-                                  const std::string& queryStr,
-                                  size_t gpuIdx,
-                                  const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                  const QueryDataLayoutShPtr& vertLayoutPtr = nullptr);
+  // push the cached vertex buffer
+  void bufferPolyTableCacheVertexData(const std::string& polyTableName,
+                                      const std::string& queryStr,
+                                      const size_t gpuIdx,
+                                      const std::vector<double>& verts,
+                                      const ssize_t numVertexDataBytes);
+
+  // push the cached indirect draw buffers
+  void bufferPolyTableCacheDrawData(const std::string& polyTableName,
+                                    const std::string& queryStr,
+                                    const size_t gpuIdx,
+                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
+                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
+                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& boundsDrawData,
+                                    const PolyTableByteData& polyByteData);
+
+  // push the cached SSBO
+  void bufferPolyTableCachePerRowData(const std::string& polyTableName,
+                                      const std::string& queryStr,
+                                      const size_t gpuIdx,
+                                      const std::unique_ptr<char[]>& perRowData,
+                                      const ssize_t numPerRowDataBytes);
+
+  //
+  // in-situ polys
+  //
+
+  // create in-situ poly buffers
+  // @TODO does this still need the table name for per-table buffer pooling?
+  PolyBufferPtrs createPolyTableInSituBuffers(const std::string& polyTableName,
+                                              const size_t gpuIdx,
+                                              const PolyTableByteData& initTableData);
+
+  // switch buffers to CUDA mode for Thrust population
+  PolyCudaHandles getPolyTableInSituBuffersCudaHandles(const PolyBufferPtrs& buffers, const size_t gpuIdx);
+
+  // data for poly draw that is added after buffer creation
+  void setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(const std::string& polyTableName,
+                                                           const size_t gpuIdx,
+                                                           const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+
+  // release in-situ poly buffers for rendering (INCOMPLETE)
+  void releasePolyTableInSituBuffersForRendering(const PolyBufferPtrs& buffers,
+                                                 const size_t gpuIdx,
+                                                 const QueryDataLayoutShPtr& vertLayoutPtr,
+                                                 const QueryDataLayoutShPtr& ssboLayoutPtr);
+
+  //
+  // lines
+  //
 
   void bufferLineData(
       const std::string& vega_data_table_name,
@@ -244,6 +291,8 @@ class QueryRenderManager {
   std::string getQueryForQueryCache(const TableId tableId) const;
   const DBTableInfo& getPrimaryQueryCacheTableInfoRef(const TableId tableId) const;
   std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
+
+  const std::set<std::string>& getSupportedExtensions() const { CHECK(_gpuCache); return _gpuCache->supportedExtensions; }
 
  private:
   struct UserId {};

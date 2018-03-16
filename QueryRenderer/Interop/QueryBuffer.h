@@ -50,19 +50,14 @@ struct PolyTableLayoutInfo {
   QueryDataLayoutShPtr ssboLayout;
 };
 
-struct PolyVboIboCudaHandles {
+struct PolyCudaHandles {
   CudaHandle verts;
-
-  PolyVboIboCudaHandles() {}
-};
-
-struct PolyIndirectSsboCudaHandles {
   CudaHandle lineDrawStruct;
   CudaHandle polyDrawStruct;
   CudaHandle boundsDrawStruct;
   CudaHandle perRowData;
 
-  PolyIndirectSsboCudaHandles() {}
+  PolyCudaHandles() {}
 };
 
 struct LineTableByteData {
@@ -82,9 +77,9 @@ struct LineTableDataInfo {
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
 };
 
-// types for large arrays passed to poly cache
-typedef std::map<int, std::pair<int, int>> RowsAndPolysPerRenderGroup;
-typedef std::vector<size_t> FirstVertPerRow;
+// extra data passed to poly cache
+using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>> ;
+using FirstVertPerRow = std::vector<size_t>;
 
 class QueryBuffer {
  public:

@@ -505,7 +505,7 @@ int main(int argc, char* argv[]) {
 #endif  // HAVE_CUDA
             break;
         }
-        auto tmpresults = std::make_shared<ResultSet>("", 0, 0, nullptr);
+        auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
         std::vector<TargetMetaInfo> tmpmetainfo;
         std::vector<DBTableInfo> tableinfo = {{0, "empty_table"}};
         return RenderQueryExecuteData(tmpmetainfo, tableinfo, vbolayout, ubolayout, tmpresults, true, nullptr);

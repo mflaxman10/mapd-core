@@ -139,7 +139,6 @@ std::string BaseQueryLineDataTable::_printInfo(bool useClassSuffix) const {
 }
 
 void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
-                                                          const QueryDataLayoutShPtr& layoutPtr,
                                                           bool use_index_buffer,
                                                           const std::string& vega_data_table_name) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
@@ -166,35 +165,35 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& 
           vega_data_table_name.size() > 0,
           _printInfo(true) + "Unable to find name for line data table when attempting to initialize from buffers.");
       for (const auto& item : *(qrmGpuCache->perGpuData)) {
-        auto itr = item->_tmpBufferPoolPtrMap.find(vega_data_table_name);
-        if (itr != item->_tmpBufferPoolPtrMap.end()) {
+        auto itr = item->_tmpLineBufferWkPtrMap.find(vega_data_table_name);
+        if (itr != item->_tmpLineBufferWkPtrMap.end()) {
           auto rtn = _perGpuData.emplace(
               std::piecewise_construct, std::forward_as_tuple(item->gpuId), std::forward_as_tuple(item));
 
           auto tmpDataPtrs = itr->second;
 
-          auto queryResultVertexBufferShPtr = tmpDataPtrs.vboWkPtr.lock();
+          auto queryResultVertexBufferShPtr = tmpDataPtrs.verts.lock();
           if (queryResultVertexBufferShPtr) {
             rtn.first->second.vbo = queryResultVertexBufferShPtr;
           }
 
-          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs.ssboWkPtr.lock();
+          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs.perRowData.lock();
           if (queryResultShaderStorageBufferShPtr) {
             rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
           }
 
-          auto queryResultIndirectVboShPtr = tmpDataPtrs.indvboWkPtr.lock();
+          auto queryResultIndirectVboShPtr = tmpDataPtrs.indirectVertexStruct.lock();
           if (queryResultIndirectVboShPtr) {
             rtn.first->second.indvbo = queryResultIndirectVboShPtr;
           }
 
           if (use_index_buffer) {
-            auto queryResultIndexBufferShPtr = tmpDataPtrs.iboWkPtr.lock();
+            auto queryResultIndexBufferShPtr = tmpDataPtrs.indices.lock();
             if (queryResultIndexBufferShPtr) {
               rtn.first->second.ibo = queryResultIndexBufferShPtr;
             }
 
-            auto queryResultIndirectIboShPtr = tmpDataPtrs.indiboWkPtr.lock();
+            auto queryResultIndirectIboShPtr = tmpDataPtrs.indirectIndexStruct.lock();
             if (queryResultIndirectIboShPtr) {
               rtn.first->second.indibo = queryResultIndirectIboShPtr;
             }
@@ -205,7 +204,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& 
       }
     } break;
     default:
-      THROW_RUNTIME_EX("Unsupported data table type for mult-gpu configuration: " +
+      THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
                        std::to_string(static_cast<int>(getType())));
   }
 
@@ -331,10 +330,9 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(const QueryRendererContextS
                                                      const std::string& name,
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath)
-    : BaseQueryLineDataTable(ctx->getRootGpuCache(), QueryDataTableType::SQLQUERY),
+    : BaseQueryLineDataTable(QueryDataTableType::SQLQUERY),
       BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::LINES),
-      _justInitialized(false),
-      _layoutChanged(false) {
+      _justInitialized(false) {
   _updateFromJSONObj(obj, objPath);
 }
 
@@ -539,7 +537,7 @@ GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const st
     return gllayout;
   }
 
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the poly data.");
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
   return nullptr;
 }
 
@@ -685,8 +683,6 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
 
   if (executeQuery) {
     _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
-  } else {
-    _layoutChanged = false;
   }
 }
 
@@ -696,22 +692,12 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& 
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
-    auto origLayout = _vboQueryDataLayoutPtr;
     query_execd = _executeQuery(dataObj);
-
-    // TODO(adb): do we care if this layout changes? Maybe we want to check the ubo layout instead...
-    auto currLayout = _vboQueryDataLayoutPtr;
-
-    if (origLayout || currLayout) {
-      _layoutChanged = (!origLayout && currLayout) || (origLayout && !currLayout) || *origLayout != *currLayout;
-    } else {
-      _layoutChanged = false;
-    }
 
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 
     // now initialize resources
-    BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, currLayout, use_index_buffer, _name);
+    BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, use_index_buffer, _name);
   }
   _justInitialized = isInitializing;
   return query_execd;
@@ -1038,7 +1024,7 @@ LineDataTable::LineDataTable(const QueryRendererContextShPtr& ctx,
                              QueryDataTableType type,
                              bool buildIdColumn,
                              DataTable::VboType vboType)
-    : BaseQueryLineDataTable(ctx->getRootGpuCache(), type),
+    : BaseQueryLineDataTable(type),
       BaseQueryDataTableJSON(ctx, name, obj, objPath),
       _vboType(vboType),
       _numRows(0),
@@ -1578,7 +1564,7 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
 }
 
 bool LineDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
-  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, nullptr, /*use_index_buffer=*/true);
+  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false
 }
 

@@ -44,6 +44,10 @@ class BaseQueryRsrcPool {
   }
 
   void setRsrcInactive(std::weak_ptr<T>& rsrcPtr) {
+    // resource may never have been acquired in the first place
+    if (rsrcPtr.expired())
+      return;
+
     std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
     auto rsrcShPtr = rsrcPtr.lock();

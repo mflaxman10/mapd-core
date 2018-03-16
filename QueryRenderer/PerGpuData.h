@@ -17,15 +17,12 @@
 
 namespace QueryRenderer {
 
-struct PolyVboIboBufferPtrs {
+struct PolyBufferPtrs {
   QueryVertexBufferShPtr verts;
-};
-
-struct PolyIndirectSsboBufferPtrs {
-  QueryShaderStorageBufferShPtr perRowData;
   QueryIndirectVboShPtr lineDrawStruct;
   QueryIndirectVboShPtr polyDrawStruct;
   QueryIndirectVboShPtr boundsDrawStruct;
+  QueryShaderStorageBufferShPtr perRowData;
 };
 
 struct LineBufferPtrs {
@@ -36,14 +33,25 @@ struct LineBufferPtrs {
   QueryResultIndirectIboShPtr indirectIndexStruct;
 };
 
-struct TmpBufferPoolWkPtrs {
-  std::weak_ptr<QueryResultVertexBuffer> vboWkPtr;
-  std::weak_ptr<QueryResultIndexBuffer> iboWkPtr;
-  std::weak_ptr<QueryResultShaderStorageBuffer> ssboWkPtr;
-  std::weak_ptr<QueryResultIndirectVbo> indvboWkPtr;
-  std::weak_ptr<QueryResultIndirectIbo> indiboWkPtr;
+struct TmpPolyBufferWkPtrs {
+  std::weak_ptr<QueryResultVertexBuffer> verts;
+  std::weak_ptr<QueryResultIndirectVbo> lineDrawStruct;
+  std::weak_ptr<QueryResultIndirectVbo> polyDrawStruct;
+  std::weak_ptr<QueryResultIndirectVbo> boundsDrawStruct;
+  std::weak_ptr<QueryResultShaderStorageBuffer> perRowData;
 };
-typedef std::unordered_map<std::string, TmpBufferPoolWkPtrs> TmpBufferPoolPtrMap;
+
+struct TmpLineBufferWkPtrs {
+  std::weak_ptr<QueryResultVertexBuffer> verts;
+  std::weak_ptr<QueryResultIndexBuffer> indices;
+  std::weak_ptr<QueryResultShaderStorageBuffer> perRowData;
+  std::weak_ptr<QueryResultIndirectVbo> indirectVertexStruct;
+  std::weak_ptr<QueryResultIndirectIbo> indirectIndexStruct;
+};
+
+typedef std::unordered_map<std::string, TmpPolyBufferWkPtrs> TmpPolyBufferWkPtrMap;
+typedef std::unordered_map<std::string, TmpLineBufferWkPtrs> TmpLineBufferWkPtrMap;
+typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup> TmpRowsAndPolysPerRenderGroupMap;
 
 struct RootPerGpuData {
   GpuId gpuId;
@@ -67,9 +75,11 @@ struct RootPerGpuData {
   std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboBufferPoolPtr;
   std::shared_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboBufferPoolPtr;
 
-  // Support multi-layer rendering using buffer pool allocations by mapping the data table name to the temporary buffer
-  // pointers
-  TmpBufferPoolPtrMap _tmpBufferPoolPtrMap;
+  // Support multi-layer rendering using buffer pool allocations by mapping the
+  // data table name to the temporary buffer pointers and other data
+  TmpPolyBufferWkPtrMap _tmpPolyBufferWkPtrMap;
+  TmpLineBufferWkPtrMap _tmpLineBufferWkPtrMap;
+  TmpRowsAndPolysPerRenderGroupMap _tmpRowsAndPolysPerRenderGroupMap;
 
   QueryRenderSMAAPassShPtr smaaPassPtr;
   QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;
@@ -105,6 +115,8 @@ struct RootPerGpuData {
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
   QueryRenderUnpremultiplyPassShPtr getUnpremultPassPtr() const { return unpremultPassPtr; }
+
+  void releaseLineAndPolyBuffers();
 
  private:
   friend struct RootCache;

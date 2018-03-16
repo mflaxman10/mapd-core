@@ -14,8 +14,6 @@
 #include <Shared/scope.h>
 #include <regex>
 
-#define DISABLE_RENDER_GROUPS 0
-
 using namespace gl;
 
 namespace QueryRenderer {
@@ -600,11 +598,21 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   CHECK(rndr == renderer);
 
   CHECK(_dataPtr);
-  QueryPolyDataTableShPtr polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
-  if (!polyTable) {
-    auto sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
-    CHECK(sqlTable);
-    polyTable = sqlTable->getPolyCacheTable();
+  QueryPolyDataTableShPtr polyTable;
+  SqlQueryPolyDataTableShPtr sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
+  if (sqlTable) {
+    // it's an SQLQUERY poly data table, but is it cached or not
+    QueryPolyDataTableShPtr polyCacheTable = sqlTable->getPolyCacheTable();
+    if (polyCacheTable) {
+      // cached, use cache inside table
+      polyTable = polyCacheTable;
+    } else {
+      // uncached, use table directly
+      polyTable = sqlTable;
+    }
+  } else {
+    // some other poly data table?
+    polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
   }
   CHECK(polyTable);
 
@@ -643,7 +651,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId).lock();
     CHECK(indvbo_polys && indvbo_bounds);
 
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup = polyTable->getRowsAndPolysPerRenderGroup();
+    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup = polyTable->getRowsAndPolysPerRenderGroup(gpuId);
 
     if (_ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab
@@ -664,12 +672,8 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     // start stencil-then-cover
     _configureRendererForStencilThenCoverStage(renderer, kStencilThenCoverStage_Start);
 
-// do we have any render groups?
-#if DISABLE_RENDER_GROUPS
-    if (false) {
-#else
+    // do we have any render groups?
     if (rowsAndPolysPerRenderGroup.size()) {
-#endif
       //
       // stencil-then-cover each render group in turn
       //

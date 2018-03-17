@@ -41,7 +41,6 @@
 #include "../Catalog/Catalog.h"
 #include "../Fragmenter/Fragmenter.h"
 #include "../Shared/checked_alloc.h"
-#include "../Shared/PolyData2d.h"
 #include "../Chunk/Chunk.h"
 #include <boost/geometry/index/rtree.hpp>
 

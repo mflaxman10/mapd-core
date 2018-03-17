@@ -2,7 +2,7 @@
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
 
-#include "Shared/PolyData2d.h"
+#include "PolyData2d.h"
 
 #include <Rendering/Colors/ColorRGBA.h>
 #include <Rendering/Math/AABox.h>

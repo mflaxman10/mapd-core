@@ -30,7 +30,7 @@ void validateParserWithDeps(FormulaOp* op,
 }  // namespace
 
 FormulaOp::FormulaOp(const XformShPtr& prntXform, const std::string& formulaStr, const DepOpMap& dependencies)
-    : XformDepOp(prntXform, InputMap()), _formulaStr(formulaStr), _dependencies(dependencies) {
+    : XformDepOp(prntXform, CudaMappedBuffers::InputMap()), _formulaStr(formulaStr), _dependencies(dependencies) {
   ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   validateParserWithDeps(this, _formulaStr, _dependencies, expParser);
   std::transform(

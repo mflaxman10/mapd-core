@@ -1,5 +1,6 @@
 #include "QueryDataThrustAggregator.h"
 
+#include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
 #include "../../../Utils/NumericUtils.h"
 #include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
 
@@ -12,142 +13,6 @@ namespace QueryRenderer {
 namespace thrust {
 
 namespace {
-
-template <typename, int>
-class vbo_column_iterator;
-
-template <typename T, int numElems = 1>
-struct vbo_column_iterator_base {
-  typedef typename ::thrust::device_ptr<T> TypedIterator;
-  typedef typename ::thrust::iterator_value<TypedIterator>::type Value;
-  typedef typename ::thrust::iterator_system<TypedIterator>::type System;
-  typedef typename ::thrust::iterator_traversal<TypedIterator>::type traversal;
-  typedef typename ::thrust::iterator_reference<TypedIterator>::type reference;
-  typedef std::ptrdiff_t difference_type;
-
-  typedef ::thrust::
-      iterator_facade<vbo_column_iterator<T, numElems>, Value, System, traversal, reference, std::ptrdiff_t>
-          type;
-};  // end vbo_column_iterator_base
-
-template <typename T, int numElems = 1>
-class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
- public:
-  __host__ __device__ vbo_column_iterator() {}
-
-  __host__ __device__ explicit vbo_column_iterator(::thrust::device_ptr<T> const& iter) : m_iterator(iter) {}
-
-  vbo_column_iterator(const ::thrust::device_ptr<int8_t>& first,
-                      const std::ptrdiff_t offset,
-                      const std::ptrdiff_t stride)
-      : m_iterator(), m_stride(stride) {
-    int8_t* byteptr = ::thrust::raw_pointer_cast(first + offset);
-    m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(byteptr));
-  }
-
- protected:
-  typedef typename vbo_column_iterator_base<T, numElems>::type super_t;
-
- private:
-  // __thrust_exec_check_disable__
-  __host__ __device__ typename super_t::reference dereference() const { return *m_iterator; }
-
-  // __thrust_exec_check_disable__
-  template <typename TT, int NE>
-  __host__ __device__ bool equal(vbo_column_iterator<TT, NE> const& x) const {
-    return m_iterator == x.m_iterator && m_stride == x.m_stride;
-  }
-
-  // __thrust_exec_check_disable__
-  __host__ __device__ void increment() {
-    T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride;
-    int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
-    m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
-  }
-
-  // __thrust_exec_check_disable__
-  __host__ __device__ void decrement() {
-    T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) - m_stride;
-    int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
-    m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
-  }
-
-  // __thrust_exec_check_disable__
-  __host__ __device__ void advance(typename super_t::difference_type n) {
-    T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride * n;
-    int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
-    m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
-  }
-
-  // __thrust_exec_check_disable__
-  // template<typename TT, int NE>
-  __host__ __device__ typename super_t::difference_type distance_to(vbo_column_iterator<T, numElems> const& y) const {
-    T* theirtypeptr = ::thrust::raw_pointer_cast(y.m_iterator);
-    auto theirbyteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(theirtypeptr));
-
-    T* ourtypeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto ourbyteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(ourtypeptr));
-
-    return (theirbyteptr - ourbyteptr) / m_stride;
-  }
-
- private:
-  friend class ::thrust::iterator_core_access;
-
-  ::thrust::device_ptr<T> m_iterator;
-  typename super_t::difference_type m_stride;
-};  // end vbo_column_iterator
-
-template <typename T, int numElems = 1>
-class ThrustVboColumn {
- public:
-  typedef typename ::thrust::device_ptr<int8_t> Iterator;
-  typedef std::ptrdiff_t difference_type;
-  typedef vbo_column_iterator<T, numElems> VboColIterator;
-
-  ThrustVboColumn(const Iterator& first,
-                  const difference_type offset,
-                  const difference_type stride,
-                  const size_t numverts)
-      : first(first), offset(offset), stride(stride), numverts(numverts) {}
-
-  VboColIterator begin(void) const { return VboColIterator(first, offset, stride); }
-
-  VboColIterator end(void) const {
-    // TODO(croot): this is wrong, I should pass in number of vertices in vbo
-    return VboColIterator(first, offset, stride) + numverts;
-  }
-
- protected:
-  Iterator first;
-  difference_type offset;
-  difference_type stride;
-  const size_t numverts;
-};
-
-template <typename T, int numElems = 1>
-std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
-    const std::string& attrName,
-    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout) {
-  const auto& propInfo = dataLayout->getAttributeInfo(attrName);
-  int offset(0), stride(0);
-  switch (dataLayout->getLayoutType()) {
-    case ::Rendering::GL::Resources::GLBufferLayoutType::INTERLEAVED:
-      offset = propInfo.offset;
-      stride = dataLayout->getNumBytesPerItem();
-      break;
-    default:
-      throw std::runtime_error("Cannot build a thrust vbo column iterator from layout of type " +
-                               ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
-  }
-  const auto numverts = numbytes / dataLayout->getNumBytesPerItem();
-  return std::make_shared<ThrustVboColumn<T, numElems>>(thrustDataPtr, offset, stride, numverts);
-}
 
 struct ColCount {
   const int64_t invalidkey;
@@ -189,9 +54,7 @@ struct ColValid {
 
     is_key_valid(const int64_t invalidkey, const T nullval) : _invalidkey(invalidkey), _nullval(nullval) {}
 
-        __host__ __device__
-    bool operator()(const ::thrust::tuple<T, int64_t>& val) const
-    {
+    __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& val) const {
       return ::thrust::get<1>(val) != _invalidkey && ::thrust::get<0>(val) != _nullval;
     }
   };
@@ -216,9 +79,9 @@ struct ColValid {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::count_if(::thrust::device, zip_begin, zip_end,
-                               is_key_valid<T, numElems>(invalidkey, getNullValue<T>()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      val = ::thrust::count_if(
+          ::thrust::device, zip_begin, zip_end, is_key_valid<T, numElems>(invalidkey, getNullValue<T>()));
     } else {
       val = ::thrust::count_if(::thrust::device, col->begin(), col->end(), is_valid<T>(getNullValue<T>()));
     }
@@ -237,9 +100,7 @@ struct ColMissing {
 
     is_key_null(const int64_t invalidkey, const T nullval) : _invalidkey(invalidkey), _nullval(nullval) {}
 
-        __host__ __device__
-    bool operator()(const ::thrust::tuple<T, int64_t>& val) const
-    {
+    __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& val) const {
       return ::thrust::get<1>(val) != _invalidkey && ::thrust::get<0>(val) == _nullval;
     }
   };
@@ -264,9 +125,9 @@ struct ColMissing {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::count_if(::thrust::device, zip_begin, zip_end,
-                               is_key_null<T, numElems>(invalidkey, getNullValue<T>()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      val = ::thrust::count_if(
+          ::thrust::device, zip_begin, zip_end, is_key_null<T, numElems>(invalidkey, getNullValue<T>()));
     } else {
       val = ::thrust::count_if(::thrust::device, col->begin(), col->end(), is_null<T>(getNullValue<T>()));
     }
@@ -279,15 +140,13 @@ struct ColMinimum {
   ColMinimum(const int64_t invalidkey) : invalidkey(invalidkey) {}
 
   template <typename T, int numElems = 1>
-  struct tupleCompare
-  {
+  struct tupleCompare {
     const int64_t _invalidkey;
 
     tupleCompare(const int64_t invalidkey) : _invalidkey(invalidkey) {}
 
-    __host__ __device__
-    bool operator()(const ::thrust::tuple<T, int64_t>& a, const ::thrust::tuple<T, int64_t>& b) const
-    {
+    __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& a,
+                                        const ::thrust::tuple<T, int64_t>& b) const {
       if (::thrust::get<1>(b) == _invalidkey) {
         return true;
       } else if (::thrust::get<1>(a) == _invalidkey) {
@@ -309,7 +168,7 @@ struct ColMinimum {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       tupleCompare<T, numElems> binary_op(invalidkey);
       auto minelem = ::thrust::min_element(::thrust::device, zip_begin, zip_end, binary_op);
       val = ::thrust::get<0>(*minelem);
@@ -326,15 +185,13 @@ struct ColMaximum {
   ColMaximum(const int64_t invalidkey) : invalidkey(invalidkey) {}
 
   template <typename T, int numElems = 1>
-  struct tupleCompare
-  {
+  struct tupleCompare {
     const int64_t _invalidkey;
 
     tupleCompare(const int64_t invalidkey) : _invalidkey(invalidkey) {}
 
-    __host__ __device__
-    bool operator()(const ::thrust::tuple<T, int64_t>& a, const ::thrust::tuple<T, int64_t>& b) const
-    {
+    __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& a,
+                                        const ::thrust::tuple<T, int64_t>& b) const {
       if (::thrust::get<1>(b) == _invalidkey) {
         return false;
       } else if (::thrust::get<1>(a) == _invalidkey) {
@@ -356,7 +213,7 @@ struct ColMaximum {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       tupleCompare<T, numElems> binary_op(invalidkey);
       auto maxelem = ::thrust::max_element(::thrust::device, zip_begin, zip_end, binary_op);
       val = ::thrust::get<0>(*maxelem);
@@ -373,15 +230,12 @@ struct ColSum {
   ColSum(const int64_t invalidkey) : invalidkey(invalidkey) {}
 
   template <typename T, int numElems = 1>
-  struct keySum
-  {
+  struct keySum {
     const int64_t _invalidkey;
 
     keySum(const int64_t invalidkey) : _invalidkey(invalidkey) {}
 
-    __host__ __device__
-    T operator()(const ::thrust::tuple<T, int64_t>& val) const
-    {
+    __host__ __device__ T operator()(const ::thrust::tuple<T, int64_t>& val) const {
       if (::thrust::get<1>(val) == _invalidkey) {
         return T(0);
       }
@@ -400,7 +254,7 @@ struct ColSum {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       keySum<T, numElems> unary_op(invalidkey);
       ::thrust::plus<T> binary_op;
       T init(0);
@@ -417,16 +271,13 @@ struct ColSqDiffSum {
   ColSqDiffSum(const int64_t invalidkey) : invalidkey(invalidkey) {}
 
   template <typename T1, typename T2>
-  struct keysquareddiff
-  {
+  struct keysquareddiff {
     const int64_t _invalidkey;
     T1 _val;
 
     keysquareddiff(const int64_t invalidkey, const T1& val) : _invalidkey(invalidkey), _val(val) {}
 
-    __host__ __device__
-    T1 operator()(const ::thrust::tuple<T2, int64_t>& val) const
-    {
+    __host__ __device__ T1 operator()(const ::thrust::tuple<T2, int64_t>& val) const {
       if (::thrust::get<1>(val) == _invalidkey) {
         return T1(0);
       }
@@ -464,7 +315,7 @@ struct ColSqDiffSum {
     auto col = getThrustVboColumn<T, numElems>(thrustDataPtr, numbytes, columnName, dataLayout);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end  = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       keysquareddiff<OutType, T> unary_op(invalidkey, mean.getVal<OutType>());
       T init(0);
       val = ::thrust::transform_reduce(zip_begin, zip_end, unary_op, init, binary_op);

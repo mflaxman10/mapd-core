@@ -48,10 +48,9 @@ if(ENABLE_CUDA)
       )
 
   list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o)
-  list(APPEND QUERY_RENDERER_SOURCES Utils/CudaUtils.cpp)
-else()
-  list(APPEND QUERY_RENDERER_SOURCES Data/QuerySourceDataTable.cpp)
 endif()
+
+list(APPEND QUERY_RENDERER_SOURCES Utils/CudaUtils.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Interop/QueryBuffer.cpp)
 

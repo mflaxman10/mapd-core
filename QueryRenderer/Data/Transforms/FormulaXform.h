@@ -25,7 +25,7 @@ class FormulaXform : public BaseXform {
     CHECK(_dataPtr);
     CHECK(dynamic_cast<AggXform*>(_dataPtr.get()) || dynamic_cast<FormulaXform*>(_dataPtr.get()));
 
-    XformOp::CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
     std::transform(attrs.begin(),
                    attrs.end(),
                    std::back_inserter(rtnvals),

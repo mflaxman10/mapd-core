@@ -1,12 +1,26 @@
 #ifndef QUERYRENDERER_CUDAUTILS_H_
 #define QUERYRENDERER_CUDAUTILS_H_
 
-#ifdef HAVE_CUDA
 #include "../Types.h"
-#include <cuda.h>
+#include "../Interop/Types.h"
+#include "../Data/Types.h"
+#include "../Interop/QueryBuffer.h"
 #include <string>
 
+#ifdef HAVE_CUDA
+#include <cuda.h>
+#include <thrust/device_ptr.h>
+#endif
+
+#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <boost/multi_index_container.hpp>
+#include <boost/multi_index/hashed_index.hpp>
+#include <boost/multi_index/member.hpp>
+#include <boost/noncopyable.hpp>
+
 namespace QueryRenderer {
+
+#ifdef HAVE_CUDA
 
 void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char* filename, const int lineno);
 
@@ -20,8 +34,103 @@ void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char*
     throw err;                                                                                        \
   }
 
-}  // namespace QueryRenderer
-
 #endif  // HAVE_CUDA
+
+struct CudaMappedBuffers : ::boost::noncopyable {
+  struct InputInfo {
+    const std::string attrName;
+    const ::Rendering::GL::Resources::GLBufferLayoutShPtr dataLayout;
+
+    InputInfo(const std::string& attr, const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+        : attrName(attr), dataLayout(layout) {}
+  };
+
+  struct InputByAttr {};
+  struct InputByLayout {};
+  using InputMap = ::boost::multi_index_container<
+      InputInfo,
+      ::boost::multi_index::indexed_by<
+          ::boost::multi_index::hashed_unique<
+              ::boost::multi_index::tag<InputByAttr>,
+              ::boost::multi_index::member<InputInfo, const std::string, &InputInfo::attrName>>,
+          ::boost::multi_index::hashed_non_unique<
+              ::boost::multi_index::tag<InputByLayout>,
+              ::boost::multi_index::
+                  member<InputInfo, const ::Rendering::GL::Resources::GLBufferLayoutShPtr, &InputInfo::dataLayout>>>>;
+  using InputMap_by_Input = InputMap::index<InputByAttr>::type;
+  using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
+
+  struct BufferInfo {
+    const std::string attrName;
+    const ::Rendering::GL::Resources::GLBufferLayoutShPtr dataLayout;
+
+    struct BufferData {
+#ifdef HAVE_CUDA
+      ::thrust::device_ptr<int8_t> thrustDataPtr;
+#endif  // HAVE_CUDA
+      const size_t numbytes;
+      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf;
+      const std::shared_ptr<int64_t> invalidKey;
+    };
+
+    struct AddNewBufferData {
+      AddNewBufferData(const size_t gpuIdx,
+#ifdef HAVE_CUDA
+                       const ::thrust::device_ptr<int8_t>& thrustPtr,
+#endif
+                       const size_t bytes,
+                       const ::Rendering::GL::Resources::GLLayoutManagerBuffer* glbuf,
+                       const std::shared_ptr<int64_t>& invalidKeyVal)
+          : _gpuIdx(gpuIdx),
+            _bufData({
+#ifdef HAVE_CUDA
+                thrustPtr,
+#endif
+                bytes,
+                glbuf,
+                invalidKeyVal}) {
+      }
+
+      void operator()(BufferInfo& bufInfo) {
+        CHECK(bufInfo.bufferDataMap.find(_gpuIdx) == bufInfo.bufferDataMap.end());
+        bufInfo.bufferDataMap.insert({_gpuIdx, _bufData});
+      }
+
+     private:
+      const size_t _gpuIdx;
+      const BufferData _bufData;
+    };
+
+    std::map<GpuId, BufferData> bufferDataMap;
+
+    BufferInfo(const std::string& attr, const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+        : attrName(attr), dataLayout(layout) {}
+  };
+
+  struct BufferInfoByAttr {};
+  using BufferInfoMap = ::boost::multi_index_container<
+      BufferInfo,
+      ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
+          ::boost::multi_index::tag<BufferInfoByAttr>,
+          ::boost::multi_index::member<BufferInfo, const std::string, &BufferInfo::attrName>>>>;
+  using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
+
+  using CudaBufMap = std::map<size_t, std::unordered_map<QueryBufferShPtr, CudaHandle>>;
+  CudaBufMap mapped_buffers;
+
+  CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr, const RootCache* rootCache);
+  ~CudaMappedBuffers();
+
+  BufferInfoMap getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr, const InputMap& inputs);
+
+ private:
+#ifdef HAVE_CUDA
+  CUcontext _currCudaCtx;
+#endif  // HAVE_CUDA
+  const CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  const RootCache* _rootCache;
+};
+
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_CUDAUTILS_H_

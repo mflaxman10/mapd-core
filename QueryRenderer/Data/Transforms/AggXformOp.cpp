@@ -102,7 +102,7 @@ void AggOp::_validateInputs() {
 
 /*********************** COUNT evaluation ***********************/
 XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName,
-                                          XformOp::CudaMappedBuffers* mappedBuffers,
+                                          CudaMappedBuffers* mappedBuffers,
                                           const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -166,7 +166,7 @@ XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** VALID evaluation ***********************/
 XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName,
-                                          XformOp::CudaMappedBuffers* mappedBuffers,
+                                          CudaMappedBuffers* mappedBuffers,
                                           const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -231,7 +231,7 @@ XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** MISSING evaluation ***********************/
 XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorName,
-                                            XformOp::CudaMappedBuffers* mappedBuffers,
+                                            CudaMappedBuffers* mappedBuffers,
                                             const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -297,7 +297,7 @@ XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** MIN evaluation ***********************/
 XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
-                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        CudaMappedBuffers* mappedBuffers,
                                         const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -362,7 +362,7 @@ XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** MAX evaluation ***********************/
 XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
-                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        CudaMappedBuffers* mappedBuffers,
                                         const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -426,7 +426,7 @@ XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** SUM evaluation ***********************/
 XformOp::EvalResult AggSumOp::_evaluate(const std::string& evaluatorName,
-                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        CudaMappedBuffers* mappedBuffers,
                                         const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -491,7 +491,7 @@ XformOp::EvalResult AggSumOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** AVG evaluation ***********************/
 XformOp::EvalResult AggAvgOp::_evaluate(const std::string& evaluatorName,
-                                        XformOp::CudaMappedBuffers* mappedBuffers,
+                                        CudaMappedBuffers* mappedBuffers,
                                         const EvaluatedDepOpMap& dependencyResults) {
   auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
   auto sumitr = dependencyResults.find(depoutputs.at(OpType::SUM));
@@ -525,7 +525,7 @@ XformOp::EvalResult AggAvgOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** SQDIFFSUM evaluation (variance dependency only) ***********************/
 XformOp::EvalResult AggSqDiffSumOp::_evaluate(const std::string& evaluatorName,
-                                              XformOp::CudaMappedBuffers* mappedBuffers,
+                                              CudaMappedBuffers* mappedBuffers,
                                               const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   CHECK_EQ(_inputs.size(), 1);
@@ -592,7 +592,7 @@ XformOp::EvalResult AggSqDiffSumOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** VARIANCE evaluation ***********************/
 XformOp::EvalResult AggVarianceOp::_evaluate(const std::string& evaluatorName,
-                                             XformOp::CudaMappedBuffers* mappedBuffers,
+                                             CudaMappedBuffers* mappedBuffers,
                                              const EvaluatedDepOpMap& dependencyResults) {
   auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
   auto sqdiffsumitr = dependencyResults.find(depoutputs.at(OpType::SQDIFFSUM));
@@ -630,7 +630,7 @@ XformOp::EvalResult AggVarianceOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** VARIANCEP evaluation ***********************/
 XformOp::EvalResult AggVariancePOp::_evaluate(const std::string& evaluatorName,
-                                              XformOp::CudaMappedBuffers* mappedBuffers,
+                                              CudaMappedBuffers* mappedBuffers,
                                               const EvaluatedDepOpMap& dependencyResults) {
   auto cntitr = dependencyResults.find(depoutputs.at(OpType::COUNT));
   auto sqdiffsumitr = dependencyResults.find(depoutputs.at(OpType::SQDIFFSUM));
@@ -700,7 +700,7 @@ AnyDataType evaluateStdDev(const XformOp* op, const AnyDataType& variance) {
 }  // namespace
 
 XformOp::EvalResult AggStdDevOp::_evaluate(const std::string& evaluatorName,
-                                           XformOp::CudaMappedBuffers* mappedBuffers,
+                                           CudaMappedBuffers* mappedBuffers,
                                            const EvaluatedDepOpMap& dependencyResults) {
   auto varitr = dependencyResults.find(depoutputs.at(OpType::VARIANCE));
   CHECK(varitr != dependencyResults.end());
@@ -709,7 +709,7 @@ XformOp::EvalResult AggStdDevOp::_evaluate(const std::string& evaluatorName,
 
 /*********************** STDDEVP evaluation ***********************/
 XformOp::EvalResult AggStdDevPOp::_evaluate(const std::string& evaluatorName,
-                                            XformOp::CudaMappedBuffers* mappedBuffers,
+                                            CudaMappedBuffers* mappedBuffers,
                                             const EvaluatedDepOpMap& dependencyResults) {
   auto varitr = dependencyResults.find(depoutputs.at(OpType::VARIANCEP));
   CHECK(varitr != dependencyResults.end());

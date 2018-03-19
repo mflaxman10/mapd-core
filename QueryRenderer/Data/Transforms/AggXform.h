@@ -49,7 +49,7 @@ class AggXform : public BaseXform {
     std::vector<T> rtnvals;
     CHECK(_dataPtr);
 
-    XformOp::CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
     std::transform(attrs.begin(),
                    attrs.end(),
                    std::back_inserter(rtnvals),

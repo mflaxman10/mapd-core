@@ -137,14 +137,14 @@ struct SymbolMarkProjectionPolicy {
     auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
 
-    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
-    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
 
-    Projection::UpdateShaderFunction(markShaderSrc, "projectx2", "outTx2", xProjectionShaderSrcPtr);
-    Projection::UpdateShaderFunction(markShaderSrc, "projecty2", "outTy2", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectx2", "inTx2", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projecty2", "inTy2", yProjectionShaderSrcPtr);
 
-    Projection::UpdateShaderFunction(markShaderSrc, "projectxc", "outTxc", xProjectionShaderSrcPtr);
-    Projection::UpdateShaderFunction(markShaderSrc, "projectyc", "outTyc", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectxc", "inTxc", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectyc", "inTyc", yProjectionShaderSrcPtr);
   }
 
   static constexpr char DeclFuncNameStr[] = "projectx";
@@ -630,6 +630,9 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto prop : props) {
     propName = prop->getName();
     propFuncName = prop->getGLSLFunc();
+
+    addProjectionFuncToProp(propName, propFuncName);
+
     std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
@@ -645,7 +648,7 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       // do there as well, but it is likely rare that the same
       // scale be referenced many times at this point (11/9/15), so
       // it's probably not worth the effort to optimize at this point.
-      std::string suffix = "_" + propName;
+      std::string suffix = "_" + prop->getName();
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       funcName = scalePtr->getScaleGLSLFuncName(suffix);

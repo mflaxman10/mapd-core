@@ -29,8 +29,8 @@ struct LineMarkProjectionPolicy {
     auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
 
-    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
-    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
   }
 
   static constexpr char DeclFuncNameStr[] = "projectx";
@@ -312,6 +312,9 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   for (auto prop : props) {
     propName = prop->getName();
     propFuncName = prop->getGLSLFunc();
+
+    addProjectionFuncToProp(propName, propFuncName);
+
     std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
@@ -327,7 +330,7 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       // do there as well, but it is likely rare that the same
       // scale be referenced many times at this point (11/9/15), so
       // it's probably not worth the effort to optimize at this point.
-      std::string suffix = "_" + propName;
+      std::string suffix = "_" + prop->getName();
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       funcName = scalePtr->getScaleGLSLFuncName(suffix);

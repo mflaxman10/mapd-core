@@ -106,11 +106,11 @@ struct Viewport
 };
 uniform Viewport viewport;
 
-outTx projectx(in outTx x) {
+inTx projectx(in inTx x) {
   return x;
 }
 
-outTy projecty(in outTy y) {
+inTy projecty(in inTy y) {
   return y;
 }
 
@@ -280,12 +280,12 @@ flat out float fFillOpacity;
 void main() {
 #if useSSBO == 1
   int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
-  gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-    float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
+  gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+    float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 
     max(-1.0, min(2.0 * float(iSSBOIndex) / float(totalNumPolys) - 1.0, 1.0)), 1.0);
 #else
-  gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-    float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
+  gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+    float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
 #endif
 
   #if usePerVertColor == 1 || useUfillColor == 1

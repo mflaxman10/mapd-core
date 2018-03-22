@@ -47,7 +47,25 @@ if(ENABLE_CUDA)
         -c ${CMAKE_CURRENT_SOURCE_DIR}/Data/Transforms/thrust/QueryDataThrustAggregator.cu
       )
 
-  list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o)
+      add_custom_command(
+        DEPENDS Projections/Mercator/MercatorImpl.cu
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o
+        COMMAND nvcc
+        ARGS
+          -I ${CMAKE_SOURCE_DIR}
+          -I ${glbinding_INCLUDE_DIR}
+          ${MAPD_HOST_COMPILER_FLAG}
+          -Xcompiler -fPIC
+          -D_FORCE_INLINES
+          ${MAPD_DEFINITIONS}
+          -arch sm_30
+          -std=c++11
+          -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
+          ${NVCC_BUILD_TYPE_ARGS}
+          -c ${CMAKE_CURRENT_SOURCE_DIR}/Projections/Mercator/MercatorImpl.cu
+        )
+
+  list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
 endif()
 
 list(APPEND QUERY_RENDERER_SOURCES Utils/CudaUtils.cpp)

@@ -34,8 +34,8 @@ struct PointMarkProjectionPolicy {
     auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
 
-    Projection::UpdateShaderFunction(markShaderSrc, "projectx", "outTx", xProjectionShaderSrcPtr);
-    Projection::UpdateShaderFunction(markShaderSrc, "projecty", "outTy", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
   }
 
   static constexpr char DeclFuncNameStr[] = "projectx";
@@ -233,6 +233,8 @@ void PointMark::_updateShader() {
 
     propName = prop->getName();
     propFuncName = prop->getGLSLFunc();
+
+    addProjectionFuncToProp(propName, propFuncName);
 
     if (scalePtr != nullptr) {
       // NOTE: Because the domains of scales can be coerced into

@@ -149,11 +149,11 @@ struct Viewport
 };
 uniform Viewport viewport;
 
-outTx projectx(in outTx x) {
+inTx projectx(in inTx x) {
   return x;
 }
 
-outTy projecty(in outTy y) {
+inTy projecty(in inTy y) {
   return y;
 }
 
@@ -318,7 +318,7 @@ flat out float fPointSize;   // the point size of the vertex
 void main() {
 #if useKey == 1
   if (key != invalidKey) {
-    gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(projecty(gety(y))) *
+    gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(projecty(y))) *
     uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
     float sz = float(getsize(size));
     fPointSize = sz;
@@ -332,7 +332,7 @@ void main() {
     fColor = vec4(0, 0, 0, 0);
   }
 #else
-  gl_Position = vec4(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(projecty(gety(y))) *
+  gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(projecty(y))) *
   uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
   float sz = float(getsize(size));
   fPointSize = sz;

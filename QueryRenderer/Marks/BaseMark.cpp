@@ -255,6 +255,13 @@ void BaseMark::setProjection(const std::string& projectionName, ProjectionShPtr 
   setShaderDirty();
 }
 
+void BaseMark::addProjectionFuncToProp(std::string& propName, const std::string& propFuncName) {
+  std::regex projectionFuncRegex("get[\\w]+");
+  if (std::regex_match(propFuncName, projectionFuncRegex)) {
+    propName = "project" + propName + "(" + propName + ")";
+  }
+}
+
 bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
   bool rtn = false;
   RUNTIME_EX_ASSERT(

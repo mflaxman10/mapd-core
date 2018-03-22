@@ -1,10 +1,14 @@
 #include "Projection.h"
+#include "../Utils/CudaUtils.h"
 #include "../Utils/ShaderUtils.h"
+#include "../Data/Utils.h"
 #include <Rendering/Math/Matrix2d.h>
+
+#include "Mercator/MercatorPolicy.h"
 
 namespace QueryRenderer {
 
-void Projection::UpdateShaderFunction(std::string& markShaderSrc,
+void Projection::updateShaderFunction(std::string& markShaderSrc,
                                       const std::string& funcName,
                                       const std::string& funcType,
                                       const ProjectionShaderShPtr& projectionShaderSrcPtr) {
@@ -12,7 +16,7 @@ void Projection::UpdateShaderFunction(std::string& markShaderSrc,
   auto funcBody = projectionShaderSrcPtr->getFunctionBody();
 
   auto func = funcDeclaration + "{\n" + funcBody + "}";
-  boost::replace_all(func, "<outTType>", funcType);
+  boost::replace_all(func, "<inTType>", funcType);
 
   auto markFuncRange = ShaderUtils::getGLSLFunctionBounds(markShaderSrc, funcName);
   RUNTIME_EX_ASSERT(
@@ -76,6 +80,54 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj, const ra
   }
 }
 
+void MercatorProjection::applyProjectionTransformToData(const QueryDataTableShPtr data_ptr,
+                                                        const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+                                                        const RootCache* root_cache_ptr) const {
+#ifdef HAVE_CUDA
+  auto query_data_layout = getDataLayoutForAttribute(data_ptr, "x");
+  CHECK(query_data_layout == getDataLayoutForAttribute(data_ptr, "y"));
+
+  if (query_data_layout && !query_data_layout->hasSpatialProjection()) {
+    const auto gl_layout = data_ptr->getAttributeGLDataLayout("x");
+
+    CudaMappedBuffers::InputMap inputs;
+    inputs.emplace("x", gl_layout);
+
+    CudaMappedBuffers mappedBuffers(cuda_mgr_ptr, root_cache_ptr);
+    auto bufferInfo = mappedBuffers.getCudaBuffersForInputs(data_ptr, inputs);
+
+    auto perGpuWork = [cuda_mgr_ptr, &gl_layout](const size_t gpu_idx,
+                                                 const std::unordered_map<QueryBufferShPtr, CudaHandle>& buffer_map) {
+      cuda_mgr_ptr->setContext(gpu_idx);
+      for (const auto& buf_itr : buffer_map) {
+        Projection::applyProjectionTransform(
+            buf_itr.second.handle, buf_itr.second.numBytes, gl_layout, MercatorTransformationPolicy());
+      }
+    };
+
+    if (mappedBuffers.mapped_buffers.size() == 1) {
+      const auto gpu_itr = mappedBuffers.mapped_buffers.begin();
+      perGpuWork(gpu_itr->first, gpu_itr->second);
+    } else {
+      std::vector<std::future<void>> threads;
+      for (const auto& gpu_itr : mappedBuffers.mapped_buffers) {
+        threads.push_back(std::async(std::launch::async, perGpuWork, gpu_itr.first, gpu_itr.second));
+      }
+      for (auto& child : threads) {
+        child.wait();
+      }
+      for (auto& child : threads) {
+        child.get();
+      }
+    }
+
+    query_data_layout->setSpatialProjection(ProjectionType::MERCATOR);
+  }
+#else
+  CHECK(false);
+#endif  // HAVE_CUDA
+}
+
 ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
   CHECK(xProjectionShaderPtr);
   CHECK(yProjectionShaderPtr);
@@ -83,44 +135,38 @@ ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
 }
 
 void MercatorProjection::bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) {
-  auto xmin_bounds = _projectx(_xbounds[0]);
-  auto xmax_bounds = _projectx(_xbounds[1]);
-  float xscale = 1.0 / (xmax_bounds - xmin_bounds);
+#ifdef HAVE_CUDA
+  auto xmin_bounds = MercatorTransformationPolicy::transformX(_xbounds[0]);
+  auto xmax_bounds = MercatorTransformationPolicy::transformX(_xbounds[1]);
+  double xscale = 1.0 / (xmax_bounds - xmin_bounds);
 
-  auto ymin_bounds = _projecty(_ybounds[0]);
-  auto ymax_bounds = _projecty(_ybounds[1]);
-  float yscale = 1.0 / (ymax_bounds - ymin_bounds);
+  auto ymin_bounds = MercatorTransformationPolicy::transformY(_ybounds[0]);
+  auto ymax_bounds = MercatorTransformationPolicy::transformY(_ybounds[1]);
+  double yscale = 1.0 / (ymax_bounds - ymin_bounds);
 
-  ::Rendering::Math::Matrix2d<float> viewProjMatrix(
-      {xscale, 0, 0, yscale, -1.0f * xscale * xmin_bounds, -1.0f * yscale * ymin_bounds});
+  ::Rendering::Math::Matrix2d<double> viewProjMatrix({xscale, 0, 0, yscale, -1.0 * xmin_bounds, -1.0 * ymin_bounds});
+#else
+  // TODO(adb): If we don't have CUDA available, the projection will throw an error during the transform step.
+  // Therefore, we can just set an empty matrix uniform when building up the shaders.
+  ::Rendering::Math::Matrix2d<double> viewProjMatrix({0, 0, 0, 0, 0, 0});
+#endif  // HAVE_CUDA
   activeShader->setUniformAttribute("uProjectionViewProjMatrix", viewProjMatrix.getDataArrayRef());
 }
 
-float MercatorProjection::_projectx(const double in) const {
-  return (static_cast<float>(in) + 180.0f) / 360.0f;
-}
-
-float MercatorProjection::_projecty(const double in) const {
-  return log(tan((90.0f + static_cast<float>(in)) * M_PI / 360.0f)) / 180.0f;
-}
-
-void MercatorProjection::_initShaderSource() {
+void MercatorProjection::initShaderSource() {
   xProjectionShaderPtr = std::make_shared<ProjectionShader>("x");
 
-  xProjectionShaderPtr->addUniform("mat3x2", "uProjectionViewProjMatrix");
-  xProjectionShaderPtr->addFunctionArgument("<outTType>", "x");
+  xProjectionShaderPtr->addUniform("dmat3x2", "uProjectionViewProjMatrix");
+  xProjectionShaderPtr->addFunctionArgument("<inTType>", "x");
   xProjectionShaderPtr->setFunctionBody(R"glsl(
-    float xProjected = ( (float(x) + 180.0)/360.0 );
-    return <outTType>( (xProjected * uProjectionViewProjMatrix[0][0] + uProjectionViewProjMatrix[2][0]) *  viewport.width );
+    return <inTType>( (double(x) + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width) );
 )glsl");
 
   yProjectionShaderPtr = std::make_shared<ProjectionShader>("y");
 
-  yProjectionShaderPtr->addDefine("M_PI", "3.1415926535897932384626433832795");
-  yProjectionShaderPtr->addFunctionArgument("<outTType>", "y");
+  yProjectionShaderPtr->addFunctionArgument("<inTType>", "y");
   yProjectionShaderPtr->setFunctionBody(R"glsl(
-    float yProjected = log(tan((90.0 + float(y))*M_PI / 360.0)) / 180.0;
-    return <outTType>( (yProjected * uProjectionViewProjMatrix[1][1] + uProjectionViewProjMatrix[2][1]) *  viewport.height );
+    return <inTType>( (double(y) + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height) );
 )glsl");
 }
 

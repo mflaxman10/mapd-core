@@ -1726,6 +1726,29 @@ size_t QueryRenderer::getNumSoloAggRenderableMarks() const {
   return _ctx->getNumSoloAggRenderableMarks();
 }
 
+void QueryRenderer::applyProjectionTransforms() const {
+  // TODO(adb): for now, we will just apply a transform to each data table for each mark. In the future, we will need to
+  // be smarter about not applying the same transform twice. In the distant future, we will also need to be smarter
+  // about dealing with the case where two marks with different projections reference the same data (not allowed, for
+  // now)
+
+  for (const auto mark_ptr : _ctx->_geomConfigs) {
+    if (mark_ptr->hasProjection()) {
+      const auto data_ptr = mark_ptr->getDataPtr();
+      CHECK(data_ptr);
+      const auto proj_ptr = mark_ptr->getProjection();
+      CHECK(proj_ptr);
+// TODO(adb): support spatial projections w/ cuda. We error out here because we can easily catch the exception and
+// gracefully stop the Render request.
+#ifdef HAVE_CUDA
+      proj_ptr->applyProjectionTransformToData(data_ptr, _ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+#else
+      THROW_RUNTIME_EX("Spatial projection currently not supported in CUDA-disabled builds.");
+#endif  // HAVE_CUDA
+    }
+  }
+}
+
 AggDataMap QueryRenderer::getAggDataMapAndClearOpp(const bool isPreAgg) const {
   return _ctx->getAggDataMapAndClearOpp(isPreAgg);
 }

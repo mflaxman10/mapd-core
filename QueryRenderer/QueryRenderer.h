@@ -64,6 +64,8 @@ class QueryRenderer {
   size_t getNumAggRenderableMarks() const;
   size_t getNumSoloAggRenderableMarks() const;
 
+  void applyProjectionTransforms() const;
+
   QueryRendererContext* getContext() { return _ctx.get(); }
   AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg = false) const;
   void setAggDataMap(const AggDataMap& mergedData);

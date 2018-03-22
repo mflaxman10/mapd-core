@@ -88,6 +88,8 @@ class BaseMark {
   static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateEnumPropFunc(
       BaseMark& mark);
 
+  static void addProjectionFuncToProp(std::string& propName, const std::string& propFuncName);
+
   GeomType _type;
 
   // all query-based shaders should have a "key"

@@ -304,7 +304,6 @@ class QueryRenderManager {
   void _setCudaContext(const size_t gpuIdx) const;
 
   void _setActiveUserWidget(const std::string& userId, int widgetId) const;
-  QueryRenderer* _getRendererForUserWidget(const std::string& userId, int widgetId) const;
 
   static const std::chrono::milliseconds maxWidgetIdleTime;
   void _clearActiveUserWidget();
@@ -330,6 +329,8 @@ class QueryRenderManager {
                          const std::string& jsonStr,
                          RenderInfo* renderInfo,
                          std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+
+  void _applyProjectionTransform();
 
   RenderRequestInfo _executeRender(const std::string& userId,
                                    const int widgetId,

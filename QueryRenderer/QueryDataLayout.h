@@ -9,6 +9,8 @@
 #include <vector>
 #include <cstdint>
 
+#include "Projections/Types.h"
+
 class SQLTypeInfo;
 
 namespace QueryRenderer {
@@ -72,11 +74,16 @@ struct QueryDataLayout {
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
 
+  ProjectionType getSpatialProjectionState() const { return _projectedState; }
+  bool hasSpatialProjection() const { return _projectedState != ProjectionType::UNDEFINED; }
+  void setSpatialProjection(ProjectionType projectionType) { _projectedState = projectionType; }
+
   static AttrType sql_type_to_render_type(const std::string& attr, const SQLTypeInfo& ti);
 
  private:
   static const std::string dummyPrefix;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr _convertedLayout;
+  ProjectionType _projectedState = ProjectionType::UNDEFINED;
 };
 
 }  // namespace QueryRenderer

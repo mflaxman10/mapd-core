@@ -14,6 +14,8 @@
 
 namespace QueryRenderer {
 
+using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
+
 class Projection : public JSONRefObject {
  public:
   Projection(const rapidjson::Value& obj,
@@ -30,6 +32,10 @@ class Projection : public JSONRefObject {
   virtual void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
+  virtual void applyProjectionTransformToData(const QueryDataTableShPtr dataPtr,
+                                              const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+                                              const RootCache* root_cache_ptr) const = 0;
+
   template <class MARK_PROJECTION_POLICY>
   void updateShader(std::string& shaderSrc, MARK_PROJECTION_POLICY const& MarkPolicy) {
     auto projectionShaderSrc = getShaderSrc();
@@ -39,7 +45,7 @@ class Projection : public JSONRefObject {
   ProjectionType type() const { return _type; }
   virtual operator std::string() const = 0;
 
-  static void UpdateShaderFunction(std::string& markShaderSrc,
+  static void updateShaderFunction(std::string& markShaderSrc,
                                    const std::string& funcName,
                                    const std::string& funcType,
                                    const ProjectionShaderShPtr& projectionShaderSrcPtr);
@@ -53,6 +59,15 @@ class Projection : public JSONRefObject {
     return "VegaProjection(name: " + _name + ") " + to_string(_ctx->getUserWidgetIds());
   }
 
+  template <class PROJECTION_TRANSFORM_POLICY>
+  static void applyProjectionTransform(void* handle,
+                                       const unsigned int num_bytes,
+                                       const GLBufferLayoutShPtr& data_layout,
+                                       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
+    TransformPolicy.x(handle, num_bytes, data_layout);
+    TransformPolicy.y(handle, num_bytes, data_layout);
+  }
+
   virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
     // TODO(adb)
     THROW_RUNTIME_EX(std::string(*this) + ": Evaluate projection to JSON is not supported.");
@@ -62,8 +77,10 @@ class Projection : public JSONRefObject {
 };
 
 /**
- * The Mercator projection implements a transformation from WGS84 spherical longitude / lattitude coordinates to
- * WebMercator cartesian coordinates. The projection accepts a bounds argument, also in WGS84 coordinates, that
+ * The Mercator projection implements a transformation from WGS84 spherical longitude / lattitude coordinates (EPSG
+ * 4326) to
+ * WebMercator cartesian coordinates (EPSG 3857 / 900913). The projection accepts a bounds argument, also in latlon
+ * coordinates, that
  * determines both the translation and scaling of the resulting cartesian coordinates.
  */
 class MercatorProjection : public Projection {
@@ -75,10 +92,14 @@ class MercatorProjection : public Projection {
                      const ProjectionType type)
       : Projection(obj, objPath, ctx, name, type) {
     updateFromJSONObj(obj, objPath);
-    _initShaderSource();
+    initShaderSource();
   }
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+
+  void applyProjectionTransformToData(const QueryDataTableShPtr dataPtr,
+                                      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+                                      const RootCache* root_cache_ptr) const override;
 
   ProjectionShaderShPtrPair getShaderSrc() final;
 
@@ -93,12 +114,9 @@ class MercatorProjection : public Projection {
   ProjectionShaderShPtr yProjectionShaderPtr;
 
   std::array<double, 2> _xbounds = {{-180., 180.}};
-  std::array<double, 2> _ybounds = {{-85., 85.}};
+  std::array<double, 2> _ybounds = {{-85.06, 85.06}};
 
-  float _projectx(const double in) const;
-  float _projecty(const double in) const;
-
-  void _initShaderSource();
+  void initShaderSource();
 };
 
 }  // namespace QueryRenderer

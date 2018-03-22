@@ -288,11 +288,11 @@ struct Viewport
 uniform Viewport viewport;
 
 // Projection functions use the viewport data, so they need to be declared after the viewport uniform
-outTx projectx(in outTx x) {
+inTx projectx(in inTx x) {
   return x;
 }
 
-outTy projecty(in outTy y) {
+inTy projecty(in inTy y) {
   return y;
 }
 
@@ -313,12 +313,12 @@ out float gMiterLimit;
 void main() {
 #if useSSBO == 1
     int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
-    gl_Position = vec4(NDCtoScreen(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-                  float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
+    gl_Position = vec4(NDCtoScreen(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+                  float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 
                   max(-1.0, min(2.0 * float(iSSBOIndex / float(totalNumItems)) - 1.0, 1.0)), 1.0);
 #else
-    gl_Position = vec4(NDCtoScreen(float(projectx(getx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
-                  float(projecty(gety(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 0.5, 1.0);
+    gl_Position = vec4(NDCtoScreen(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], 
+                  float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]), 0.5, 1.0);
 #endif
 
 #if useSSBO == 1 && usePerVertId == 0 && useUid == 0

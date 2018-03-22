@@ -516,27 +516,27 @@ viewport.y);
 }
 #endif // isFillPass
 
-outTx projectx(in outTx x) {
+inTx projectx(in inTx x) {
     return x;
 }
 
-outTx2 projectx2(in outTx2 x) {
+inTx2 projectx2(in inTx2 x) {
     return x;
 }
 
-outTxc projectxc(in outTxc x) {
+inTxc projectxc(in inTxc x) {
     return x;
 }
 
-outTy projecty(in outTy y) {
+inTy projecty(in inTy y) {
   return y;
 }
 
-outTy2 projecty2(in outTy2 y) {
+inTy2 projecty2(in inTy2 y) {
     return y;
 }
 
-outTyc projectyc(in outTyc y) {
+inTyc projectyc(in inTyc y) {
     return y;
 }
 
@@ -600,28 +600,28 @@ void processVertex() {
     processEmptyVertex();
   } else {
 #if computeX == 0
-    float finalxPos = float(projectx(getx(x)));
+    float finalxPos = float(getx(projectx(x)));
 #elif computeX == 1
-    float finalxPos = float(projectx2(getx2(x2)));
+    float finalxPos = float(getx2(projectx2(x2)));
 #else
-    float finalxPos = float(projectxc(getxc(xc)));
+    float finalxPos = float(getxc(projectxc(xc)));
 #endif // computeX
 #if computeY == 0
-    float finalyPos = float(projecty(gety(y)));
+    float finalyPos = float(gety(projecty(y)));
 #elif computeY == 1
-    float finalyPos = float(projecty2(gety2(y2)));
+    float finalyPos = float(gety2(projecty2(y2)));
 #else
-    float finalyPos = float(projectyc(getyc(yc)));
+    float finalyPos = float(getyc(projectyc(yc)));
 #endif // computeY
 #if computeWidth == 0
     float widthToUse = float(getwidth(width));
 #else
-    float widthToUse = float(projectx2(getx2(x2))) - finalxPos;
+    float widthToUse = float(getx2(projectx2(x2))) - finalxPos;
 #endif // computeWidth
 #if computeHeight == 0
     float heightToUse = float(getheight(height));
 #else
-    float heightToUse = float(projecty2(gety2(y2))) - finalyPos;
+    float heightToUse = float(gety2(projecty2(y2))) - finalyPos;
 #endif // computeHeight
 #if isFillPass == 0
     float finalStrokeWidth = float(getstrokeWidth(strokeWidth));

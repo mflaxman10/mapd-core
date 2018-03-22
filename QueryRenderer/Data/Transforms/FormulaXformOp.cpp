@@ -189,9 +189,10 @@ GLBufferAttrType FormulaXformOp::getOutputGLType() const {
   return _cachedOutputType;
 }
 
-OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const XformOp::EvaluatedDepOpMap& dependencyResults,
+OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xform_op,
+                                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
                                                    const std::string& formulaStr) {
-  std::shared_ptr<Evaluator> evalop(new Evaluator());
+  std::shared_ptr<Evaluator> evalop(new Evaluator(prnt_xform_op));
   ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   for (const auto& depResult : dependencyResults) {
     auto depDataResults = depResult.second->getResults();
@@ -272,7 +273,7 @@ const XformOp::EvalResult FormulaXformOp::_evaluate(const std::string& evaluator
                                                     const EvaluatedDepOpMap& dependencyResults) {
   CHECK_EQ(dependencyResults.size(), _dependencies.size());
   try {
-    return {true, Evaluator::create(dependencyResults, _formulaStr)};
+    return {true, Evaluator::create(this, dependencyResults, _formulaStr)};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }

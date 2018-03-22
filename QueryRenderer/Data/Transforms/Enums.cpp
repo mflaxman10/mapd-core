@@ -70,6 +70,10 @@ std::string to_string(const OpType value) {
       return "SQDIFFSUM";
     case OpType::DISTINCT_HISTOGRAM:
       return "DISTINCT_HISTOGRAM";
+    case OpType::TOPK:
+      return "TOPK";
+    case OpType::BOTTOMK:
+      return "BOTTOMK";
     case OpType::NON_CLIENT_FACING_SEPARATOR:
     case OpType::MAX_OP_TYPE:
       CHECK(false);
@@ -115,6 +119,10 @@ int convertStringToOpTypeEnum(const std::string& val) {
     return static_cast<int>(OpType::COUNTDISTINCT);
   } else if (uppercase == to_string(OpType::MEDIAN)) {
     return static_cast<int>(OpType::MEDIAN);
+  } else if (uppercase == to_string(OpType::TOPK)) {
+    return static_cast<int>(OpType::TOPK);
+  } else if (uppercase == to_string(OpType::BOTTOMK)) {
+    return static_cast<int>(OpType::BOTTOMK);
   }
 
   return -1;
@@ -136,6 +144,8 @@ bool isAggOpType(const OpType opType) {
     case OpType::DISTINCT:
     case OpType::COUNTDISTINCT:
     case OpType::MEDIAN:
+    case OpType::TOPK:
+    case OpType::BOTTOMK:
     case OpType::SQDIFFSUM:
     case OpType::DISTINCT_HISTOGRAM:
       return true;

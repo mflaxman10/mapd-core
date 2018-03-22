@@ -248,6 +248,14 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
           case OpType::MEDIAN:
             opinsert = operatorNameTypeMap.emplace(new AggMedianOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
+          case OpType::TOPK:
+            opinsert =
+                operatorNameTypeMap.emplace(new AggTopBottomKOp(false, 5, ptr, colName, attrDataLayout, visitedInputs));
+            break;
+          case OpType::BOTTOMK:
+            opinsert =
+                operatorNameTypeMap.emplace(new AggTopBottomKOp(true, 5, ptr, colName, attrDataLayout, visitedInputs));
+            break;
           case OpType::NON_CLIENT_FACING_SEPARATOR:
           case OpType::SQDIFFSUM:
           case OpType::DISTINCT_HISTOGRAM:

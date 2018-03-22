@@ -97,6 +97,16 @@ struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
   using type = AggDistinctHistogramOp;
 };
 
+template <>
+struct OpSelector<OpType::TOPK> {
+  using type = AggTopBottomKOp;
+};
+
+template <>
+struct OpSelector<OpType::BOTTOMK> {
+  using type = AggTopBottomKOp;
+};
+
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_DATA_TRANSFORM_OPEVALUATORSELECTOR_H_

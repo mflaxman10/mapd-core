@@ -12,72 +12,36 @@ namespace thrust {
 template <typename T, int numElems>
 class ThrustVboColumn;
 
-class ThrustOpEvaluator : public OpEvaluator {
+class BaseThrustOpEvaluator : public OpEvaluator {
  public:
-  virtual ~ThrustOpEvaluator() {}
-
-  template <class EvaluatorClass, typename... Targs>
-  static OpEvaluatorShPtr createEvaluator(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                                          const size_t numbytes,
-                                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                          const std::shared_ptr<int64_t>& invalidkey,
-                                          const std::string& columnName,
-                                          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
-                                          Targs&&... Fargs) {
-    std::shared_ptr<ThrustOpEvaluator> op(new EvaluatorClass(invalidkey ? *invalidkey : 0, Fargs...));
-    runOp(op, thrustDataPtr, numbytes, buf, invalidkey, columnName, dataLayout);
-    return op;
-  }
+  virtual ~BaseThrustOpEvaluator() {}
 
  protected:
-  ThrustOpEvaluator(const int64_t invalid_key) : OpEvaluator(), invalid_key_(invalid_key) {}
-  const int64_t invalid_key_;
-
-  static void runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
-                    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                    const size_t numbytes,
-                    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                    const std::shared_ptr<int64_t>& invalidkey,
-                    const std::string& columnName,
-                    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout);
+  BaseThrustOpEvaluator(const XformOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
 
   template <template <typename, int> class Functor, typename... Targs>
-  void runMultiTypeOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                      const size_t numbytes,
-                      const std::string& columnName,
-                      const QueryDataType columnDataType,
-                      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
-                      const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol,
-                      Targs&&... Fargs) {
+  void runMultiTypeOp(const QueryDataType columnDataType, Targs&&... Fargs) {
     switch (columnDataType) {
       case QueryDataType::INT:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT>::type, 1>::eval(Fargs...);
         break;
       case QueryDataType::UINT:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT>::type, 1>::eval(Fargs...);
         break;
       case QueryDataType::FLOAT:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::FLOAT>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::FLOAT>::type, 1>::eval(Fargs...);
         break;
       case QueryDataType::DOUBLE:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::DOUBLE>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::DOUBLE>::type, 1>::eval(Fargs...);
         break;
       case QueryDataType::UINT64:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT64>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT64>::type, 1>::eval(Fargs...);
         break;
       case QueryDataType::INT64:
-        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT64>::type, 1>::eval(
-            thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, invalid_key_, Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT64>::type, 1>::eval(Fargs...);
         break;
       default:
-        throw std::runtime_error("Cannot run a valid thrust aggregation on attribute \"" + columnName + "\" of type " +
-                                 to_string(columnDataType));
+        throw std::runtime_error("Cannot run a valid thrust aggregation on data of type " + to_string(columnDataType));
     }
   }
 
@@ -94,6 +58,55 @@ class ThrustOpEvaluator : public OpEvaluator {
   }
 
  private:
+  virtual void initWithEmptyData() = 0;
+};
+
+class ThrustOpEvaluator : public BaseThrustOpEvaluator {
+ public:
+  virtual ~ThrustOpEvaluator() {}
+
+  template <class XformOpClass, typename... Targs>
+  static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,
+                                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                                          const size_t numbytes,
+                                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                                          const std::shared_ptr<int64_t>& invalidkey,
+                                          const std::string& columnName,
+                                          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                                          Targs&&... Fargs) {
+    std::shared_ptr<ThrustOpEvaluator> op(
+        new typename XformOpClass::Evaluator(prnt_xform_op, invalidkey ? *invalidkey : 0, Fargs...));
+    runOp(op, thrustDataPtr, numbytes, buf, invalidkey, columnName, dataLayout);
+    return op;
+  }
+
+ protected:
+  ThrustOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
+      : BaseThrustOpEvaluator(prnt_xform_op), invalid_key_(invalid_key) {}
+  const int64_t invalid_key_;
+
+  static void runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
+                    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                    const size_t numbytes,
+                    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                    const std::shared_ptr<int64_t>& invalidkey,
+                    const std::string& columnName,
+                    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout);
+
+  template <template <typename, int> class Functor, typename... Targs>
+  void runMultiTypeOp(const QueryDataType columnDataType,
+                      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                      const size_t numbytes,
+                      const std::string& columnName,
+                      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                      const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol,
+                      Targs&&... Fargs) {
+    BaseThrustOpEvaluator::runMultiTypeOp<Functor>(
+        columnDataType, invalid_key_, thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, Fargs...);
+  }
+
+ private:
   virtual void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                      const size_t numbytes,
                      const std::string& columnName,
@@ -101,10 +114,9 @@ class ThrustOpEvaluator : public OpEvaluator {
                      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
                      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                      const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
-    CHECK(false) << "Op evaluation is for column \"" << columnName << "\" is not supported.";
+    CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \"" << columnName
+                 << " is not supported.";
   }
-
-  virtual void initWithEmptyData() = 0;
 };
 
 class ThrustSumOpEvaluator : public ThrustOpEvaluator {
@@ -114,19 +126,55 @@ class ThrustSumOpEvaluator : public ThrustOpEvaluator {
     checkSingleValueResultsForMerge(results_, op_results);
     *(results_[0]) += *(op_results[0]);
   }
-
- protected:
-  ThrustSumOpEvaluator(const int64_t invalid_key) : ThrustOpEvaluator(invalid_key) {}
-
- private:
   static void validateData(const AggDataList& data) {
     checkSingleValueResults(data);
     CHECK(!data[0]->isVector());
   }
+
+ protected:
+  ThrustSumOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
+      : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
+
+ private:
   void initWithEmptyData() final { results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, 0)}; }
 
   friend class OpEvaluator;
   friend class ThrustOpEvaluator;
+};
+
+/*
+ * class: ThrustDepResultOpEvaluator:
+ * Used for running thrust operations against dependency results.
+ * Dependency results would've already been reduced from potentially multi-gpus.
+ * So this class would be used to run thrust operations against cpu-bound dependency
+ * results.
+ */
+class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
+ public:
+  virtual ~ThrustDepResultOpEvaluator() {}
+
+  template <class XformOpClass, typename... Targs>
+  static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,
+                                          const OpEvaluatorShPtr& dep_op,
+                                          Targs&&... Fargs) {
+    std::shared_ptr<ThrustDepResultOpEvaluator> op(new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
+    try {
+      op->runOpFromDepResults(dep_op);
+    } catch (::thrust::system_error& err) {
+      throw std::runtime_error(err.what());
+    }
+    return op;
+  }
+
+ protected:
+  ThrustDepResultOpEvaluator(const XformOp* prnt_xform_op) : BaseThrustOpEvaluator(prnt_xform_op) {}
+
+ private:
+  virtual void runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
+    CHECK(dep_op);
+    CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " with dependency " << dep_op->getOpType()
+                 << "is not supported.";
+  }
 };
 
 }  // namespace thrust

@@ -18,10 +18,13 @@ class FormulaXformOp : public XformDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
-    static OpEvaluatorShPtr create(const XformOp::EvaluatedDepOpMap& dependencyResults, const std::string& formulaStr);
+    OpType getOpType() const final { return OpType::FORMULA; }
+    static OpEvaluatorShPtr create(const FormulaXformOp* prnt_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
+                                   const std::string& formulaStr);
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const FormulaXformOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:

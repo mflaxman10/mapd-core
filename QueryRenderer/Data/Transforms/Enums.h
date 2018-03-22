@@ -32,8 +32,11 @@ enum class OpType {
   NON_CLIENT_FACING_SEPARATOR,  // All items prior to this are client facing (and can be referenced in vega), all items
                                 // after are only operators available internally, and can't be referenced in vega
   SQDIFFSUM,
-  DISTINCT_HISTOGRAM,
-  MAX_OP_TYPE  // Always keep an MAX_OP_TYPE as last item
+  DISTINCT_HISTOGRAM,  // TODO(croot): look for a way to generalize this into group-by, because ultimately a discrete
+                       // histogram is a group-by with a count aggregate
+  TOPK,                // Not exposing topk/bottomk yet. Ultimately they're group-by functions. So, keeping
+  BOTTOMK,             // them around for as they may have some properties useful for exposing group-by in the future
+  MAX_OP_TYPE          // Always keep an MAX_OP_TYPE as last item
 };
 
 std::string to_string(const XformType value);

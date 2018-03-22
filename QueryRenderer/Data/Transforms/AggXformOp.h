@@ -85,9 +85,13 @@ class AggCountOp : public AggOp {
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
+   public:
+    OpType getOpType() const final { return OpType::COUNT; }
+
    private:
-    Evaluator() : ThrustSumOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustSumOpEvaluator(invalid_key) {}
+    Evaluator(const AggCountOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggCountOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -126,9 +130,13 @@ class AggValidOp : public AggOp {
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
+   public:
+    OpType getOpType() const final { return OpType::COUNT_VALID; }
+
    private:
-    Evaluator() : ThrustSumOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustSumOpEvaluator(invalid_key) {}
+    Evaluator(const AggValidOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggValidOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -167,9 +175,13 @@ class AggMissingOp : public AggOp {
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
+   public:
+    OpType getOpType() const final { return OpType::COUNT_MISSING; }
+
    private:
-    Evaluator() : ThrustSumOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustSumOpEvaluator(invalid_key) {}
+    Evaluator(const AggMissingOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggMissingOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -205,11 +217,14 @@ class AggMinOp : public AggOp {
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
+    OpType getOpType() const final { return OpType::MIN; }
     void merge(const OpEvaluator& op) override final;
+    static void validateData(const AggDataList& data);
 
    private:
-    Evaluator() : ThrustOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustOpEvaluator(invalid_key) {}
+    Evaluator(const AggMinOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggMinOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -218,8 +233,6 @@ class AggMinOp : public AggOp {
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    static void validateData(const AggDataList& data);
 
     void initWithEmptyData() final;
 
@@ -248,11 +261,14 @@ class AggMaxOp : public AggOp {
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
+    OpType getOpType() const final { return OpType::MAX; }
     void merge(const OpEvaluator& op) override final;
+    static void validateData(const AggDataList& data);
 
    private:
-    Evaluator() : ThrustOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustOpEvaluator(invalid_key) {}
+    Evaluator(const AggMaxOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggMaxOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -261,8 +277,6 @@ class AggMaxOp : public AggOp {
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    static void validateData(const AggDataList& data);
 
     void initWithEmptyData() final;
 
@@ -290,9 +304,13 @@ class AggSumOp : public AggOp {
   OpType getOpType() const final { return OpType::SUM; }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
+   public:
+    OpType getOpType() const final { return OpType::SUM; }
+
    private:
-    Evaluator() : ThrustSumOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustSumOpEvaluator(invalid_key) {}
+    Evaluator(const AggSumOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggSumOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -333,12 +351,14 @@ class AggAvgOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
-    static OpEvaluatorShPtr create(const XformOp::EvaluatedDepOpMap& dependencyResults,
+    OpType getOpType() const final { return OpType::AVG; }
+    static OpEvaluatorShPtr create(const AggAvgOp* prnt_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& countattr,
                                    const std::string& sumattr);
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const AggAvgOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:
@@ -372,10 +392,14 @@ class AggSqDiffSumOp : public AggDepOp {
   void setDependency(const XformOpShPtr& op) final;
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
+   public:
+    OpType getOpType() const final { return OpType::SQDIFFSUM; }
+
    private:
-    Evaluator() : ThrustSumOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustSumOpEvaluator(invalid_key) {}
-    Evaluator(const int64_t invalid_key, const OpEvaluatorShPtr& avgOp);
+    Evaluator(const AggSqDiffSumOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+    Evaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key, const OpEvaluatorShPtr& avgOp);
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -422,14 +446,16 @@ class AggVarianceOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
+    OpType getOpType() const final { return OpType::VARIANCE; }
     static OpEvaluatorShPtr create(
+        const AggVarianceOp* prnt_xform_op,
         const XformOp::EvaluatedDepOpMap& dependencyResults,
         const std::string& countattr,
         const std::string& sqdiffsumattr,
         const bool is_pop);  // if true, calculate population variance, otherwise sample variance
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const AggVarianceOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  protected:
@@ -481,12 +507,13 @@ class AggStdDevOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
-    static OpEvaluatorShPtr create(const XformOp* op,
+    OpType getOpType() const final { return OpType::STDDEV; }
+    static OpEvaluatorShPtr create(const AggStdDevOp* op,
                                    const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& varianceattr);
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const AggStdDevOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:
@@ -541,11 +568,14 @@ class AggDistinctOp : public AggOp {
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
+    OpType getOpType() const final { return OpType::DISTINCT; }
     static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static void validateData(const AggDataList& data);
 
    private:
-    Evaluator() : ThrustOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustOpEvaluator(invalid_key) {}
+    Evaluator(const AggDistinctOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggDistinctOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -555,7 +585,6 @@ class AggDistinctOp : public AggOp {
                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    static void validateData(const AggDataList& data);
     void initWithEmptyData() final;
 
     friend class OpEvaluator;
@@ -590,11 +619,13 @@ class AggCountDistinctOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
-    static OpEvaluatorShPtr create(const XformOp::EvaluatedDepOpMap& dependencyResults,
+    OpType getOpType() const final { return OpType::COUNTDISTINCT; }
+    static OpEvaluatorShPtr create(const AggCountDistinctOp* prnt_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& distinctattr);
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const AggCountDistinctOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:
@@ -624,11 +655,14 @@ class AggDistinctHistogramOp : public AggOp {
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
+    OpType getOpType() const final { return OpType::DISTINCT_HISTOGRAM; }
     static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static void validateData(const AggDataList& data);
 
    private:
-    Evaluator() : ThrustOpEvaluator(0) {}
-    Evaluator(const int64_t invalid_key) : ThrustOpEvaluator(invalid_key) {}
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key)
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -638,7 +672,6 @@ class AggDistinctHistogramOp : public AggOp {
                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    static void validateData(const AggDataList& data);
     void initWithEmptyData() final;
 
     friend class OpEvaluator;
@@ -646,6 +679,7 @@ class AggDistinctHistogramOp : public AggOp {
   };
 
  private:
+  void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
@@ -676,15 +710,71 @@ class AggMedianOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
-    static OpEvaluatorShPtr create(const XformOp::EvaluatedDepOpMap& dependencyResults,
+    OpType getOpType() const final { return OpType::MEDIAN; }
+    static OpEvaluatorShPtr create(const AggMedianOp* prnt_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& distincthistogramattr);
 
    protected:
-    Evaluator() : OpEvaluator() {}
+    Evaluator(const AggMedianOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:
   static const DepOpDefsMap depoutputs;
+  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
+                                      CudaMappedBuffers* mappedBuffers,
+                                      const EvaluatedDepOpMap& dependencyResults) final;
+
+  const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final;
+  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+};
+
+class AggTopBottomKOp : public AggDepOp {
+ public:
+  AggTopBottomKOp(const bool ascending,
+                  const uint16_t k,
+                  const XformShPtr& prntXform,
+                  const std::string& inputAttrName,
+                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
+      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, true), asc_(ascending), k_(k) {
+    _validateInputs();
+    _validateInputBuffers();
+  }
+  ~AggTopBottomKOp() {}
+
+  OpType getOpType() const final { return (asc_ ? OpType::BOTTOMK : OpType::TOPK); }
+
+  DepOpInfoMap getRequiredDependencyInfo() const final;
+  void setDependency(const XformOpShPtr& op) final;
+
+  class Evaluator : public thrust::ThrustDepResultOpEvaluator {
+   public:
+    OpType getOpType() const final { return (asc_ ? OpType::BOTTOMK : OpType::TOPK); }
+    static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static void validateData(const AggDataList& data);
+
+   private:
+    Evaluator(const AggTopBottomKOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(false), k_(0) {}
+    Evaluator(const AggTopBottomKOp* prnt_xform_op, const bool ascending, const uint16_t k)
+        : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(ascending), k_(k) {}
+
+    void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;
+    void initWithEmptyData() final;
+
+    const bool asc_;
+    const uint16_t k_;
+
+    friend class OpEvaluator;
+    friend class ThrustDepResultOpEvaluator;
+  };
+
+ private:
+  static const DepOpDefsMap depoutputs;
+  const bool asc_;
+  const uint16_t k_;
+
+  void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;

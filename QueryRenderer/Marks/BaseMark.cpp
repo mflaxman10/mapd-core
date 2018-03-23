@@ -256,7 +256,7 @@ void BaseMark::setProjection(const std::string& projectionName, ProjectionShPtr 
 }
 
 void BaseMark::addProjectionFuncToProp(std::string& propName, const std::string& propFuncName) {
-  std::regex projectionFuncRegex("get[\\w]+");
+  std::regex projectionFuncRegex("get(?:x|y)(?:[\\w]+)?");
   if (std::regex_match(propFuncName, projectionFuncRegex)) {
     propName = "project" + propName + "(" + propName + ")";
   }

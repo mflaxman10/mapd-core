@@ -45,6 +45,15 @@ class Projection : public JSONRefObject {
   ProjectionType type() const { return _type; }
   virtual operator std::string() const = 0;
 
+  template <class PROJECTION_TRANSFORM_POLICY>
+  static void applyProjectionTransform(void* handle,
+                                       const unsigned int num_bytes,
+                                       const GLBufferLayoutShPtr& data_layout,
+                                       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
+    TransformPolicy.x(handle, num_bytes, data_layout);
+    TransformPolicy.y(handle, num_bytes, data_layout);
+  }
+
   static void updateShaderFunction(std::string& markShaderSrc,
                                    const std::string& funcName,
                                    const std::string& funcType,
@@ -57,15 +66,6 @@ class Projection : public JSONRefObject {
 
   std::string _printInfo() const {
     return "VegaProjection(name: " + _name + ") " + to_string(_ctx->getUserWidgetIds());
-  }
-
-  template <class PROJECTION_TRANSFORM_POLICY>
-  static void applyProjectionTransform(void* handle,
-                                       const unsigned int num_bytes,
-                                       const GLBufferLayoutShPtr& data_layout,
-                                       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
-    TransformPolicy.x(handle, num_bytes, data_layout);
-    TransformPolicy.y(handle, num_bytes, data_layout);
   }
 
   virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {

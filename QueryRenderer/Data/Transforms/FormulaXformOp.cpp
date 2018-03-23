@@ -128,14 +128,14 @@ FormulaXformOp::FormulaXformOp(const XformShPtr& prntXform, const std::string& f
   validateParserWithDeps(this, _formulaStr, _dependencies, expParser);
   std::transform(
       _dependencies.begin(), _dependencies.end(), std::inserter(_depDefs, _depDefs.end()), [](const auto& item) {
-        return std::make_pair(item.second->getOpType(), item.first);
+        return std::make_pair(XformOp::serializeOperatorProps(item.second.get()), item.first);
       });
 }
 
 XformOp::DepOpInfoMap FormulaXformOp::getRequiredDependencyInfo() const {
   XformOp::DepOpInfoMap rtn;
   std::transform(_dependencies.begin(), _dependencies.end(), std::inserter(rtn, rtn.end()), [](const auto& item) {
-    return std::make_pair(item.first, OpTypeContainer({item.second->getOpType()}));
+    return std::make_pair(item.first, OpTypeContainer({XformOp::serializeOperatorProps(item.second.get())}));
   });
   return rtn;
 }

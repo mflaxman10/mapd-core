@@ -224,7 +224,9 @@ bool QuerySourceDataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuData
 template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(const std::string& attr) const {
   CHECK(_xformPtr);
-  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+  auto rootCache = _ctx->getRootGpuCache();
+  CHECK(rootCache);
+  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), rootCache.get());
 
   RUNTIME_EX_ASSERT(
       _xformPtr->hasOutput(attr),

@@ -176,10 +176,10 @@ struct RawPassData {
   bool isEmpty() const { return pixels.size() == 0 && accumData.size() == 0; }
   bool isAccumulationLayer() const { return accumData.size() > 0; }
 
-  std::shared_ptr<unsigned char> getUncompressedPixels(const int width, const int height) const;
-  std::shared_ptr<uint32_t> getUncompressedRowIdsA(const int width, const int height) const;
-  std::shared_ptr<uint32_t> getUncompressedRowIdsB(const int width, const int height) const;
-  std::shared_ptr<int32_t> getUncompressedTableIds(const int width, const int height) const;
+  std::unique_ptr<unsigned char[]> getUncompressedPixels(const int width, const int height) const;
+  std::unique_ptr<uint32_t[]> getUncompressedRowIdsA(const int width, const int height) const;
+  std::unique_ptr<uint32_t[]> getUncompressedRowIdsB(const int width, const int height) const;
+  std::unique_ptr<int32_t[]> getUncompressedTableIds(const int width, const int height) const;
   std::vector<uint32_t> getUncompressedAccumData(const int width, const int height) const;
 
   size_t getCompressedBytes() const {
@@ -295,7 +295,7 @@ using QueryRenderCB = std::function<RenderRequestInfo::RenderOutput(const QueryR
 
 using AggDataMap = std::unordered_map<
     std::string,
-    std::unordered_map<std::string, std::unordered_map<std::string, std::unordered_map<int, AggDataList>>>>;
+    std::unordered_map<std::string, std::unordered_map<std::string, std::unordered_map<std::string, AggDataList>>>>;
 
 }  // namespace QueryRenderer
 

@@ -8,6 +8,7 @@
 #include "../../Types.h"
 #include "../../Utils/CudaUtils.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <rapidjson/document.h>
 #include <vector>
 #include <unordered_set>
 #ifdef HAVE_CUDA
@@ -20,14 +21,11 @@ class XformOp {
  public:
   virtual ~XformOp() {}
 
-  struct OpTypeHash {
-    size_t operator()(const OpType t) const { return static_cast<size_t>(t); }
-  };
-  using OpTypeContainer = std::unordered_set<OpType, OpTypeHash>;
+  using OpTypeContainer = std::unordered_set<std::string>;
   using DepOpInfoMap = std::unordered_map<std::string, OpTypeContainer>;
   using EvaluatedDepOpMap = std::unordered_map<std::string, OpEvaluatorShPtr>;
   using DepOpMap = std::unordered_map<std::string, XformOpShPtr>;
-  using DepOpDefsMap = std::unordered_map<OpType, std::string, OpTypeHash>;
+  using DepOpDefsMap = std::unordered_map<std::string, std::string>;
 
   struct EvalResult {
     bool eval_finished;
@@ -71,7 +69,7 @@ class XformOp {
     CHECK(false) << "Operator: " + std::string(*this) + " doesn't support dependencies";
   }
 
-  XformOpShPtr getDependency(const std::string& depInputAttr, const OpType depOpType) const;
+  XformOpShPtr getDependency(const std::string& depInputAttr, const std::string& depOpType) const;
 
   void setDependent(const XformOpWkPtr& op);
 
@@ -120,6 +118,12 @@ class XformOp {
                                     const CudaMappedBuffers::InputMap& inputs,
                                     const XformOp* currop);
 
+  static inline std::string serializeOpType(const OpType op) { return std::to_string(static_cast<int>(op)); }
+  static std::string serializeOperatorProps(const XformOp* op);
+  static std::string serializeOperatorProps(const XformOp& op);
+  static std::pair<OpType, std::string> getOpTypeAndSerializeOperatorFromJSONObj(const rapidjson::Value& json);
+  static std::pair<OpType, std::vector<AnyDataType>> deserializeOperatorAndProps(const std::string& serialized_str);
+
  protected:
   XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp);
 
@@ -148,10 +152,10 @@ class XformOp {
                                      CudaMappedBuffers* mappedBuffers,
                                      const EvaluatedDepOpMap& dependencyResults) = 0;
 
-  DepOpMap* _getDependencyOps(const OpType* opType = nullptr) {
+  DepOpMap* _getDependencyOps(const std::string* opType = nullptr) {
     return const_cast<DepOpMap*>(static_cast<const XformOp&>(*this)._getDependencyOps(opType));
   }
-  virtual const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const { return nullptr; }
+  virtual const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const { return nullptr; }
   virtual const DepOpDefsMap* _getDepOpDefsMap() const { return nullptr; }
   virtual bool _isValidDepInput(const std::string& depInputAttr) const {
     return _inputs.find(depInputAttr) != _inputs.end();
@@ -165,6 +169,13 @@ class XformOp {
 
   bool isDirty() const;
   void _cleanupDependents();
+
+  void _serialize(std::stringstream& ss) const;
+  virtual void _serializeProps(std::stringstream& ss) const {}
+  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return {}; }
+  static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json) {
+    // noop
+  }
 };
 
 /***** specializations *****/

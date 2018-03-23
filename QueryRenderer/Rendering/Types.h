@@ -5,6 +5,7 @@
 #include "../Types.h"
 #include <set>
 #include <memory>
+#include <functional>
 #include <Rendering/Renderer/GL/Types.h>
 
 namespace QueryRenderer {

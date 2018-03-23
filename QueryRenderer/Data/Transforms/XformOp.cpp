@@ -1,5 +1,7 @@
 #include "XformOp.h"
 #include "BaseXform.h"
+#include "AggXformOp.h"
+#include "FormulaXformOp.h"
 #include "../Utils.h"
 #include "../../QueryRendererContext.h"
 
@@ -30,6 +32,193 @@ void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
                           "transform operator " +
                           to_string(currop->getOpType()) + ".");
   }
+}
+
+namespace {}  // namespace
+
+std::pair<OpType, std::vector<AnyDataType>> XformOp::deserializeOperatorAndProps(const std::string& serialized_str) {
+  std::istringstream ss(serialized_str);
+  int i_op_type;
+  ss >> i_op_type;
+  auto op_type = static_cast<OpType>(i_op_type);
+  std::vector<AnyDataType> props;
+  switch (op_type) {
+    case OpType::COUNT:
+      props = OpSelector<OpType::COUNT>::type::deserializeProps(ss);
+      break;
+    case OpType::COUNT_VALID:
+      props = OpSelector<OpType::COUNT_VALID>::type::deserializeProps(ss);
+      break;
+    case OpType::COUNT_MISSING:
+      props = OpSelector<OpType::COUNT_MISSING>::type::deserializeProps(ss);
+      break;
+    case OpType::SUM:
+      props = OpSelector<OpType::SUM>::type::deserializeProps(ss);
+      break;
+    case OpType::SQDIFFSUM:
+      props = OpSelector<OpType::SQDIFFSUM>::type::deserializeProps(ss);
+      break;
+    case OpType::MIN:
+      props = OpSelector<OpType::MIN>::type::deserializeProps(ss);
+      break;
+    case OpType::MAX:
+      props = OpSelector<OpType::MAX>::type::deserializeProps(ss);
+      break;
+    case OpType::DISTINCT:
+      props = OpSelector<OpType::DISTINCT>::type::deserializeProps(ss);
+      break;
+    case OpType::DISTINCT_HISTOGRAM:
+      props = OpSelector<OpType::DISTINCT_HISTOGRAM>::type::deserializeProps(ss);
+      break;
+    case OpType::AVG:
+      props = OpSelector<OpType::AVG>::type::deserializeProps(ss);
+      break;
+    case OpType::VARIANCE:
+      props = OpSelector<OpType::VARIANCE>::type::deserializeProps(ss);
+      break;
+    case OpType::VARIANCEP:
+      props = OpSelector<OpType::VARIANCEP>::type::deserializeProps(ss);
+      break;
+    case OpType::STDDEV:
+      props = OpSelector<OpType::STDDEV>::type::deserializeProps(ss);
+      break;
+    case OpType::STDDEVP:
+      props = OpSelector<OpType::STDDEVP>::type::deserializeProps(ss);
+      break;
+    case OpType::COUNTDISTINCT:
+      props = OpSelector<OpType::COUNTDISTINCT>::type::deserializeProps(ss);
+      break;
+    case OpType::MEDIAN:
+      props = OpSelector<OpType::MEDIAN>::type::deserializeProps(ss);
+      break;
+    case OpType::QUANTILE:
+      props = OpSelector<OpType::QUANTILE>::type::deserializeProps(ss);
+      break;
+    case OpType::TOPK:
+      props = OpSelector<OpType::TOPK>::type::deserializeProps(ss);
+      break;
+    case OpType::BOTTOMK:
+      props = OpSelector<OpType::BOTTOMK>::type::deserializeProps(ss);
+      break;
+    case OpType::FORMULA:
+      props = OpSelector<OpType::FORMULA>::type::deserializeProps(ss);
+      break;
+    case OpType::NON_CLIENT_FACING_SEPARATOR:
+    case OpType::MAX_OP_TYPE:
+      CHECK(false);
+  }
+
+  return std::make_pair(op_type, std::move(props));
+}
+
+std::string XformOp::serializeOperatorProps(const XformOp* op) {
+  std::stringstream stream;
+  op->_serialize(stream);
+  return stream.str();
+}
+
+std::string XformOp::serializeOperatorProps(const XformOp& op) {
+  return serializeOperatorProps(&op);
+}
+
+std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj(const rapidjson::Value& json) {
+  std::string whichOpStr;
+  if (json.IsObject()) {
+    rapidjson::Value::ConstMemberIterator optypeitr;
+    if ((optypeitr = json.FindMember("type")) == json.MemberEnd() || !optypeitr->value.IsString()) {
+      throw std::runtime_error("Invalid transform operator: " + RapidJSONUtils::getObjAsString(json) +
+                               ". Transform operator objects must contain a \"type\" string property.");
+    }
+    whichOpStr = optypeitr->value.GetString();
+  } else if (json.IsString()) {
+    whichOpStr = json.GetString();
+  } else {
+    throw std::runtime_error("Invalid transform operator: " + RapidJSONUtils::getObjAsString(json) +
+                             ". Transform operator objects must be a string or an object.");
+  }
+
+  const auto whichOp = convertStringToOpTypeEnum(whichOpStr);
+  if (whichOp < 0) {
+    throw std::runtime_error("Invalid transform operator type: \"" + whichOpStr + "\" from json" +
+                             RapidJSONUtils::getObjAsString(json) + ".");
+  }
+
+  auto op_type = static_cast<OpType>(whichOp);
+  std::stringstream ss;
+  ss << serializeOpType(static_cast<OpType>(whichOp));
+  if (json.IsObject()) {
+    switch (op_type) {
+      case OpType::COUNT:
+        OpSelector<OpType::COUNT>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::COUNT_VALID:
+        OpSelector<OpType::COUNT_VALID>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::COUNT_MISSING:
+        OpSelector<OpType::COUNT_MISSING>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::SUM:
+        OpSelector<OpType::SUM>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::SQDIFFSUM:
+        OpSelector<OpType::SQDIFFSUM>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::MIN:
+        OpSelector<OpType::MIN>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::MAX:
+        OpSelector<OpType::MAX>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::DISTINCT:
+        OpSelector<OpType::DISTINCT>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::DISTINCT_HISTOGRAM:
+        OpSelector<OpType::DISTINCT_HISTOGRAM>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::AVG:
+        OpSelector<OpType::AVG>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::VARIANCE:
+        OpSelector<OpType::VARIANCE>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::VARIANCEP:
+        OpSelector<OpType::VARIANCEP>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::STDDEV:
+        OpSelector<OpType::STDDEV>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::STDDEVP:
+        OpSelector<OpType::STDDEVP>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::COUNTDISTINCT:
+        OpSelector<OpType::COUNTDISTINCT>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::MEDIAN:
+        OpSelector<OpType::MEDIAN>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::QUANTILE:
+        OpSelector<OpType::QUANTILE>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::TOPK:
+        OpSelector<OpType::TOPK>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::BOTTOMK:
+        OpSelector<OpType::BOTTOMK>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::FORMULA:
+        OpSelector<OpType::FORMULA>::type::serializePropsFromJSONObj(ss, json);
+        break;
+      case OpType::NON_CLIENT_FACING_SEPARATOR:
+      case OpType::MAX_OP_TYPE:
+        CHECK(false);
+    }
+  }
+  return std::make_pair(op_type, ss.str());
+}
+
+void XformOp::_serialize(std::stringstream& ss) const {
+  ss << serializeOpType(getOpType());
+  _serializeProps(ss);
 }
 
 XformOp::XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isVectorOp)
@@ -200,7 +389,7 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
   return _cachedResult;
 }
 
-XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const OpType depOpType) const {
+XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const std::string& depOpType) const {
   auto depoutputs = _getDepOpDefsMap();
   RUNTIME_EX_ASSERT(depoutputs, "The operator: " + std::string(*this) + " does not support a dependencies");
 
@@ -211,7 +400,7 @@ XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const OpTyp
   auto attritr = depoutputs->find(depOpType);
   RUNTIME_EX_ASSERT(
       attritr != depoutputs->end(),
-      "The operator: " + std::string(*this) + " does not support a dependency of type: " + to_string(depOpType) + ".");
+      "The operator: " + std::string(*this) + " does not support a dependency of type: \"" + depOpType + "\".");
 
   auto opmap = _getDependencyOps(&depOpType);
   CHECK(opmap) << "Ops with dependencies need this defined";

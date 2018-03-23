@@ -150,25 +150,18 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
                 "\" property array does not exist in the data source. The available columns are " +
                 to_string(_dataPtr->getAllAttrNames())));
 
-    RUNTIME_EX_ASSERT(
-        opsArray[i].IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
-            opsItr->value,
-            "The value of index " + std::to_string(i) + " in the \"" + opsProp + "\" array has the value " +
-                RapidJSONUtils::getObjAsString(opsArray[i]) + " which is not a string. All elements of the \"" +
-                opsProp + "\" property array must be one of the strings: " + getAggOpsAsStr() + "."));
+    bool isObjDefinedOp = opsArray[i].IsObject();
+    OpType opType;
+    std::string serializedOp;
+    try {
+      std::tie(opType, serializedOp) = XformOp::getOpTypeAndSerializeOperatorFromJSONObj(opsArray[i]);
+    } catch (std::runtime_error& err) {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                                            opsItr->value,
+                                                            "Error parsing the value of index " + std::to_string(i) +
+                                                                " in the \"" + opsProp + "\" array. " + err.what()));
+    }
 
-    auto whichOp = convertStringToOpTypeEnum(opsArray[i].GetString());
-    RUNTIME_EX_ASSERT(whichOp >= 0,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
-                          opsItr->value,
-                          "The value of index " + std::to_string(i) + " in the \"" + opsProp +
-                              "\" array has the value " + RapidJSONUtils::getObjAsString(opsArray[i]) +
-                              " but must be one of the strings: " + getAggOpsAsStr() + "."));
-
-    auto opType = static_cast<OpType>(whichOp);
     RUNTIME_EX_ASSERT(
         isAggOpType(opType),
         RapidJSONUtils::getJsonParseErrorStr(
@@ -201,7 +194,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
     CHECK(attrDataLayout);
 
     auto& operatorNameTypeMap = _ops.get<OpByNameAndType>();
-    auto opmapItr = operatorNameTypeMap.find(std::make_tuple(colName, opType));
+    auto opmapItr = operatorNameTypeMap.find(std::make_tuple(colName, serializedOp));
     if (opmapItr == operatorNameTypeMap.end()) {
       std::pair<OperatorMap_by_NameAndType::iterator, bool> opinsert;
       try {
@@ -224,21 +217,23 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
           case OpType::SUM:
             opinsert = operatorNameTypeMap.emplace(new AggSumOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
-          case OpType::AVG: {
+          case OpType::AVG:
             opinsert = operatorNameTypeMap.emplace(new AggAvgOp(ptr, colName, attrDataLayout, visitedInputs));
-          } break;
-          case OpType::VARIANCE: {
-            opinsert = operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs));
-          } break;
-          case OpType::VARIANCEP: {
-            opinsert = operatorNameTypeMap.emplace(new AggVariancePOp(ptr, colName, attrDataLayout, visitedInputs));
-          } break;
-          case OpType::STDDEV: {
-            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs));
-          } break;
-          case OpType::STDDEVP: {
-            opinsert = operatorNameTypeMap.emplace(new AggStdDevPOp(ptr, colName, attrDataLayout, visitedInputs));
-          } break;
+            break;
+          case OpType::VARIANCE:
+            opinsert =
+                operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs, false));
+            break;
+          case OpType::VARIANCEP:
+            opinsert =
+                operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs, true));
+            break;
+          case OpType::STDDEV:
+            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs, false));
+            break;
+          case OpType::STDDEVP:
+            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs, true));
+            break;
           case OpType::DISTINCT:
             opinsert = operatorNameTypeMap.emplace(new AggDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
@@ -246,20 +241,24 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
             opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
             break;
           case OpType::MEDIAN:
-            opinsert = operatorNameTypeMap.emplace(new AggMedianOp(ptr, colName, attrDataLayout, visitedInputs));
-            break;
-          case OpType::TOPK:
             opinsert =
-                operatorNameTypeMap.emplace(new AggTopBottomKOp(false, 5, ptr, colName, attrDataLayout, visitedInputs));
+                operatorNameTypeMap.emplace(new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, 2, false));
             break;
-          case OpType::BOTTOMK:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggTopBottomKOp(true, 5, ptr, colName, attrDataLayout, visitedInputs));
+          case OpType::QUANTILE:
+            if (isObjDefinedOp) {
+              opinsert = operatorNameTypeMap.emplace(
+                  new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, opsArray[i]));
+            } else {
+              opinsert =
+                  operatorNameTypeMap.emplace(new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, 4, false));
+            }
             break;
           case OpType::NON_CLIENT_FACING_SEPARATOR:
           case OpType::SQDIFFSUM:
           case OpType::DISTINCT_HISTOGRAM:
           case OpType::FORMULA:
+          case OpType::TOPK:
+          case OpType::BOTTOMK:
           case OpType::MAX_OP_TYPE:
             CHECK(false);
         }
@@ -300,7 +299,7 @@ void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evalua
     auto& attrmap = tablemap.at(getSourceDataTableName());
     for (auto& attr_item : attrmap) {
       for (auto& op_item : attr_item.second) {
-        auto key = std::make_tuple(attr_item.first, static_cast<OpType>(op_item.first));
+        auto key = std::make_tuple(attr_item.first, op_item.first);
         auto opitr = opNameTypeMap.find(key);
         if (opitr != opNameTypeMap.end()) {
           (*opitr)->setDirty();

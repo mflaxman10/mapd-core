@@ -110,18 +110,18 @@ class QueryRendererContext {
   bool hasAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
-                  const OpType opType,
+                  const std::string& opType,
                   const bool isPreAgg) const;
   const AggDataList& getAggData(const std::string& evaluatorName,
                                 const std::string& tableName,
                                 const std::string& attrName,
-                                const OpType opType,
+                                const std::string& opType,
                                 const bool isPreAgg);
   void setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg);
   void setAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
-                  const OpType opType,
+                  const std::string& opType,
                   const AggDataList& value,
                   const bool isPreAgg);
 

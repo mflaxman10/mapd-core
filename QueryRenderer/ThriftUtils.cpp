@@ -300,7 +300,7 @@ std::unique_ptr<TRenderDataAggMap> mergeDistributedRenderStepResults(
   std::unique_ptr<TRenderDataAggMap> merged_data;
 
   if (leaf_render_steps_data.size() > 1) {
-    merged_data = std::make_unique<TRenderDataAggMap>();
+    merged_data.reset(new TRenderDataAggMap());
 
     // TODO(croot): multi-thread this?
     for (auto& eval_item : leaf_render_steps_data[0].merge_data) {
@@ -308,18 +308,15 @@ std::unique_ptr<TRenderDataAggMap> mergeDistributedRenderStepResults(
         for (auto& attr_item : table_item.second) {
           for (auto& op_item : attr_item.second) {
             (*merged_data)[eval_item.first][table_item.first][attr_item.first][op_item.first] =
-                OpEvaluator::mergeDistributedRenderStepOp(eval_item.first,
-                                                          table_item.first,
-                                                          attr_item.first,
-                                                          static_cast<OpType>(op_item.first),
-                                                          leaf_render_steps_data);
+                OpEvaluator::mergeDistributedRenderStepOp(
+                    eval_item.first, table_item.first, attr_item.first, op_item.first, leaf_render_steps_data);
           }
         }
       }
     }
   } else {
     // make a copy of the first item of stepped results to start merging into
-    merged_data = std::make_unique<TRenderDataAggMap>(leaf_render_steps_data[0].merge_data);
+    merged_data.reset(new TRenderDataAggMap(leaf_render_steps_data[0].merge_data));
   }
 
   return merged_data;

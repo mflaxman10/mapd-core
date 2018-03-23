@@ -29,6 +29,7 @@ enum class OpType {
   DISTINCT,
   COUNTDISTINCT,
   MEDIAN,
+  QUANTILE,
   NON_CLIENT_FACING_SEPARATOR,  // All items prior to this are client facing (and can be referenced in vega), all items
                                 // after are only operators available internally, and can't be referenced in vega
   SQDIFFSUM,

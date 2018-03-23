@@ -7,6 +7,7 @@
 #include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
 #include <boost/multi_index_container.hpp>
 #include <boost/multi_index/mem_fun.hpp>
+#include <boost/multi_index/global_fun.hpp>
 #include <boost/multi_index/composite_key.hpp>
 
 namespace QueryRenderer {
@@ -28,7 +29,7 @@ class AggXform : public BaseXform {
               ::boost::multi_index::composite_key<
                   AggOp,
                   ::boost::multi_index::const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>,
-                  ::boost::multi_index::const_mem_fun<XformOp, OpType, &XformOp::getOpType>>>>>
+                  ::boost::multi_index::global_fun<const XformOp&, std::string, &XformOp::serializeOperatorProps>>>>>
       OperatorMap;
   typedef OperatorMap::index<OpByName>::type OperatorMap_by_Name;
   typedef OperatorMap::index<OpByNameAndType>::type OperatorMap_by_NameAndType;

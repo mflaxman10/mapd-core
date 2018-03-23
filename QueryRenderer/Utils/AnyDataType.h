@@ -256,7 +256,7 @@ class AnyDataType {
   }
 
   template <typename T>
-  T getValAtIndex(const size_t idx) {
+  T getValAtIndex(const size_t idx) const {
     RUNTIME_EX_ASSERT(_sz != -1,
                       "Can only call getValAtIndex() on a vector valued AnyDataType. This AnyDataType is a " +
                           std::string(*this) + ".");

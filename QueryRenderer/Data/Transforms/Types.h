@@ -30,6 +30,12 @@ typedef std::shared_ptr<AggOp> AggOpShPtr;
 class OpEvaluator;
 typedef std::shared_ptr<OpEvaluator> OpEvaluatorShPtr;
 
+// this needs to be specialized for every op that inherits from XformOp
+template <OpType opType>
+struct OpSelector {
+  using type = void;
+};
+
 class OpEvaluator {
  public:
   virtual ~OpEvaluator() {}
@@ -47,7 +53,7 @@ class OpEvaluator {
       const std::string& evaluator_name,
       const std::string& data_table_name,
       const std::string& attr_name,
-      const OpType op_type,
+      const std::string& op_type,
       const std::vector<TRenderStepResult>& leaf_render_steps_data);
 #endif  // __CUDACC__
 

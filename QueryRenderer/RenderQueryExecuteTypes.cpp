@@ -128,69 +128,76 @@ void RawPassData::_initIdData(const int width,
   }
 }
 
-std::shared_ptr<unsigned char> RawPassData::getUncompressedPixels(const int width, const int height) const {
-  std::shared_ptr<unsigned char> data;
+std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(const int width, const int height) const {
+  std::unique_ptr<unsigned char[]> data;
 
   if (!pixels.empty()) {
-    auto pxsz = width * height * numChannels * sizeof(unsigned char);
-    data.reset(new unsigned char[pxsz], std::default_delete<unsigned char[]>());
+    const auto pxsz = width * height * numChannels;
+    const auto px_bytesz = pxsz * sizeof(unsigned char);
+    data.reset(new unsigned char[pxsz]);
 
 #ifdef HAVE_BLOSC
     blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&pixels[0], data.get(), pxsz);
+    blosc_decompress(&pixels[0], data.get(), px_bytesz);
 #else
-    std::memcpy(data.get(), &pixels[0], pxsz);
+    std::memcpy(data.get(), &pixels[0], px_bytesz);
 #endif
   }
 
   return data;
 }
 
-std::shared_ptr<uint32_t> RawPassData::getUncompressedRowIdsA(const int width, const int height) const {
-  std::shared_ptr<uint32_t> data;
+std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsA(const int width, const int height) const {
+  std::unique_ptr<uint32_t[]> data;
 
   if (!rowIdsA.empty()) {
-    auto pxsz = width * height * sizeof(uint32_t);
-    data.reset(new uint32_t[pxsz], std::default_delete<uint32_t[]>());
+    const auto pxsz = width * height;
+    const auto px_bytesz = pxsz * sizeof(uint32_t);
+    data.reset(new uint32_t[pxsz]);
+
 #ifdef HAVE_BLOSC
     blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&rowIdsA[0], data.get(), pxsz);
+    blosc_decompress(&rowIdsA[0], data.get(), px_bytesz);
 #else
-    std::memcpy(data.get(), &rowIdsA[0], pxsz);
+    std::memcpy(data.get(), &rowIdsA[0], px_bytesz);
 #endif
   }
 
   return data;
 }
 
-std::shared_ptr<uint32_t> RawPassData::getUncompressedRowIdsB(const int width, const int height) const {
-  std::shared_ptr<uint32_t> data;
+std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsB(const int width, const int height) const {
+  std::unique_ptr<uint32_t[]> data;
 
   if (!rowIdsB.empty()) {
-    auto pxsz = width * height * sizeof(uint32_t);
-    data.reset(new uint32_t[pxsz], std::default_delete<uint32_t[]>());
+    const auto pxsz = width * height;
+    const auto px_bytesz = pxsz * sizeof(uint32_t);
+    data.reset(new uint32_t[pxsz]);
+
 #ifdef HAVE_BLOSC
     blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&rowIdsB[0], data.get(), pxsz);
+    blosc_decompress(&rowIdsB[0], data.get(), px_bytesz);
 #else
-    std::memcpy(data.get(), &rowIdsB[0], pxsz);
+    std::memcpy(data.get(), &rowIdsB[0], px_bytesz);
 #endif
   }
 
   return data;
 }
 
-std::shared_ptr<int32_t> RawPassData::getUncompressedTableIds(const int width, const int height) const {
-  std::shared_ptr<int32_t> data;
+std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width, const int height) const {
+  std::unique_ptr<int32_t[]> data;
 
   if (!tableIds.empty()) {
-    auto pxsz = width * height * sizeof(int32_t);
-    data.reset(new int32_t[pxsz], std::default_delete<int32_t[]>());
+    const auto pxsz = width * height;
+    const auto px_bytesz = pxsz * sizeof(int32_t);
+    data.reset(new int32_t[pxsz]);
+
 #ifdef HAVE_BLOSC
     blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&tableIds[0], data.get(), pxsz);
+    blosc_decompress(&tableIds[0], data.get(), px_bytesz);
 #else
-    std::memcpy(data.get(), &tableIds[0], pxsz);
+    std::memcpy(data.get(), &tableIds[0], px_bytesz);
 #endif
   }
 

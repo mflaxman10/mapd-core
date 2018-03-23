@@ -452,7 +452,7 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName, const bo
 bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
                                       const std::string& tableName,
                                       const std::string& attrName,
-                                      const OpType opType,
+                                      const std::string& opType,
                                       const bool isPreAgg) const {
   const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
 
@@ -460,7 +460,7 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
     auto& evalmap = aggData.at(evaluatorName);
     auto& attrmap = evalmap.at(tableName);
     auto& opmap = attrmap.at(attrName);
-    opmap.at(static_cast<int>(opType));
+    opmap.at(opType);
   } catch (std::out_of_range& err) {
     return false;
   }
@@ -471,7 +471,7 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
 const AggDataList& QueryRendererContext::getAggData(const std::string& evaluatorName,
                                                     const std::string& tableName,
                                                     const std::string& attrName,
-                                                    const OpType opType,
+                                                    const std::string& opType,
                                                     const bool isPreAgg) {
   const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
   try {
@@ -481,11 +481,11 @@ const AggDataList& QueryRendererContext::getAggData(const std::string& evaluator
       try {
         auto& opmap = attrmap.at(attrName);
         try {
-          return opmap.at(static_cast<int>(opType));
+          return opmap.at(opType);
         } catch (std::out_of_range& err) {
           THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for operator " +
-                           to_string(opType) + " for attr \"" + attrName + "\" in table \"" + tableName +
-                           "\" for evaluator \"" + evaluatorName + "\".");
+                           opType + " for attr \"" + attrName + "\" in table \"" + tableName + "\" for evaluator \"" +
+                           evaluatorName + "\".");
         }
       } catch (std::out_of_range& err) {
         THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for attr \"" +
@@ -530,11 +530,11 @@ void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap, const bool is
 void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const std::string& tableName,
                                       const std::string& attrName,
-                                      const OpType opType,
+                                      const std::string& opType,
                                       const AggDataList& value,
                                       const bool isPreAgg) {
   auto& aggData = (isPreAgg ? _preAggData : _postAggData);
-  aggData[evaluatorName][tableName][attrName][static_cast<int>(opType)] = value;
+  aggData[evaluatorName][tableName][attrName][opType] = value;
 }
 
 std::string QueryRendererContext::getVegaMetaData() const {

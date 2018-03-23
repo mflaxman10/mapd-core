@@ -36,8 +36,13 @@ class FormulaXformOp : public XformDepOp {
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
-  const DepOpMap* _getDependencyOps(const OpType* opType = nullptr) const final { return &_dependencies; }
+  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final { return &_dependencies; }
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &_depDefs; }
+};
+
+template <>
+struct OpSelector<OpType::FORMULA> {
+  using type = FormulaXformOp;
 };
 
 }  // namespace QueryRenderer

@@ -25,6 +25,7 @@ if(ENABLE_CUDA)
       ARGS
         -I ${CMAKE_SOURCE_DIR}
         -I ${glbinding_INCLUDE_DIR}
+        -I ${CMAKE_SOURCE_DIR}/ThirdParty/rapidjson
         ${MAPD_HOST_COMPILER_FLAG}
         -Xcompiler -fPIC
         -D_FORCE_INLINES

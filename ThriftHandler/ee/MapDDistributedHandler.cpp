@@ -110,7 +110,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
     const auto query_ra =
-        mapd_handler_->parse_to_ra(query_str, session_info, &tableNames);
+        mapd_handler_->parse_to_ra(query_str, {}, session_info, &tableNames);
     if (pw.is_select_calcite_explain) {
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);

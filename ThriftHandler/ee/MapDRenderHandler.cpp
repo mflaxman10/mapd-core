@@ -521,7 +521,14 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
            const std::string& query_str,
            const rapidjson::Value* dataObj,
            const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-          CHECK(false) << "Not supporting a pre-query parse step for distributed render queries yet.";
+          switch (render_query_type) {
+            case QueryRenderer::RenderQuerySpecialtyType::POLYS:
+              throw std::runtime_error("Distributed polygon rendering is not currently supported.");
+            case QueryRenderer::RenderQuerySpecialtyType::LINES:
+              throw std::runtime_error("Distributed line rendering is not currently supported.");
+            case QueryRenderer::RenderQuerySpecialtyType::NONE:
+              throw std::runtime_error("Not supporting a pre-query parse step for distributed render queries yet.");
+          }
           return ::QueryRenderer::RenderQueryParseData();
         },
         [this, &session_info, &cat, &render_info](QueryRenderer::RenderQueryExecuteTimer& render_timer,

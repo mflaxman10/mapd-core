@@ -30,75 +30,59 @@ class SymbolMark : public BaseMark {
   };
 
  private:
-  EnumRenderProperty shape;
+  EnumRenderProperty _shape;
   rapidjson::Pointer _shapeJsonPath;
 
-  RenderProperty<float> x;
-  rapidjson::Pointer _xJsonPath;
-
-  RenderProperty<float> x2;
+  RenderProperty<float> _x2;
   rapidjson::Pointer _x2JsonPath;
 
-  RenderProperty<float> xc;
+  RenderProperty<float> _xc;
   rapidjson::Pointer _xcJsonPath;
 
-  RenderProperty<float> y;
-  rapidjson::Pointer _yJsonPath;
-
-  RenderProperty<float> y2;
+  RenderProperty<float> _y2;
   rapidjson::Pointer _y2JsonPath;
 
-  RenderProperty<float> yc;
+  RenderProperty<float> _yc;
   rapidjson::Pointer _ycJsonPath;
 
-  // RenderProperty<float> z;
-  // rapidjson::Pointer _zJsonPath;
-
-  RenderProperty<float> width;
+  RenderProperty<float> _width;
   rapidjson::Pointer _widthJsonPath;
 
-  RenderProperty<float> height;
+  RenderProperty<float> _height;
   rapidjson::Pointer _heightJsonPath;
 
-  // RenderProperty<float> size;
-  // rapidjson::Pointer _sizeJsonPath;
-
-  RenderProperty<uint64_t> id;
-  rapidjson::Pointer _idJsonPath;
-
-  RenderProperty<float> opacity;
-  rapidjson::Pointer _opacityJsonPath;
-
-  ColorRenderProperty fillColor;
+  ColorRenderProperty _fillColor;
   rapidjson::Pointer _fillColorJsonPath;
 
-  RenderProperty<float> fillOpacity;
+  RenderProperty<float> _fillOpacity;
   rapidjson::Pointer _fillOpacityJsonPath;
 
-  ColorRenderProperty strokeColor;
+  ColorRenderProperty _strokeColor;
   rapidjson::Pointer _strokeColorJsonPath;
 
-  RenderProperty<float> strokeWidth;
+  RenderProperty<float> _strokeWidth;
   rapidjson::Pointer _strokeWidthJsonPath;
 
-  RenderProperty<float> strokeOpacity;
+  RenderProperty<float> _strokeOpacity;
   rapidjson::Pointer _strokeOpacityJsonPath;
 
-  EnumRenderProperty lineJoin;
+  EnumRenderProperty _lineJoin;
   rapidjson::Pointer _lineJoinJsonPath;
 
-  RenderProperty<float> miterLimit;
+  RenderProperty<float> _miterLimit;
   rapidjson::Pointer _miterLimitJsonPath;
 
   CoordDimensionTypes _posDimTypes;
 
-  std::set<const BaseRenderProperty*> _fillProps;
-  std::set<const BaseRenderProperty*> _strokeProps;
+  BaseRenderPropertySet _usedFillProps;
+  BaseRenderPropertySet _usedStrokeProps;
+  BaseRenderPropertyConstSet _usedFillPropsConst;
+  BaseRenderPropertyConstSet _usedStrokePropsConst;
 
   static std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> geomFillData;
   static std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> geomStrokeData;
 
-  std::set<const BaseRenderProperty*> _getUsedProps() const final;
+  BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool dataChanged,
@@ -107,7 +91,7 @@ class SymbolMark : public BaseMark {
   bool _doFill();
   bool _doStroke();
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                       std::vector<BaseRenderProperty*>& props,
+                       const BaseRenderPropertyConstSet& props,
                        const std::string& ssboName = "",
                        const std::string& ssboInstanceName = "");
 
@@ -123,7 +107,7 @@ class SymbolMark : public BaseMark {
                        PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                              const std::set<const BaseRenderProperty*>& props,
+                              const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

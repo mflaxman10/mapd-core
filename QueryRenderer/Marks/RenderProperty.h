@@ -84,7 +84,7 @@ class BaseRenderProperty {
 
   bool isDecimal() const { return _decimalExpScale != 0; }
   bool isUndefined() const { return !_inType && !_outType; }
-  
+
   bool isDataDriven() const { return hasVboPtr() || hasSsboPtr() || usesScaleConfig(); }
 
   virtual void clearReferences() = 0;
@@ -228,6 +228,9 @@ class BaseRenderProperty {
 
   friend class BaseScaleRef;
 };
+
+using BaseRenderPropertyConstSet = std::set<const BaseRenderProperty*>;
+using BaseRenderPropertySet = std::set<BaseRenderProperty*>;
 
 template <typename T, int numComponents = 1>
 class RenderProperty : public BaseRenderProperty {

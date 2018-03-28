@@ -2,6 +2,7 @@
 #include "shaders/lineTemplate_vert.h"
 #include "shaders/lineTemplate_geom.h"
 #include "shaders/lineTemplate_frag.h"
+#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 #include "../Data/QueryLineDataTable.h"
@@ -39,35 +40,25 @@ constexpr char LineMarkProjectionPolicy::DeclFuncNameStr[];
 
 LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::LINES, ctx, obj, objPath, QueryDataTableBaseType::LINE, true),
-      x(this, "x", ctx),
-      y(this, "y", ctx),
+      _strokeColor(this, "strokeColor", ctx, true, false),
+      _strokeWidth(this, "strokeWidth", ctx),
+      _strokeOpacity(this, "strokeOpacity", ctx),
+      _lineJoin(this,
+                "lineJoin",
+                QueryDataType::LINE_JOIN_ENUM,
+                ctx,
+                false,
+                true,
+                false,
+                convertStringToLineJoinEnum),  // lineJoin, do not support scales at first
+      _miterLimit(this, "miterLimit", ctx, false) {
+  _usedProps = {&_x, &_y, &_opacity, &_strokeColor, &_strokeWidth, &_strokeOpacity, &_lineJoin, &_miterLimit};
 
-      // fillColor(this, "fillColor", ctx, true, false),
-      opacity(this, "opacity", ctx),
-      strokeColor(this, "strokeColor", ctx, true, false),
-      strokeWidth(this, "strokeWidth", ctx),
-      strokeOpacity(this, "strokeOpacity", ctx),
-      lineJoin(this,
-               "lineJoin",
-               QueryDataType::LINE_JOIN_ENUM,
-               ctx,
-               false,
-               true,
-               false,
-               convertStringToLineJoinEnum),  // lineJoin, do not support scales at first
-      miterLimit(this, "miterLimit", ctx, false),
-
-      // TODO(croot): let's log a warning and continue onwards if
-      // hit testing is asked for, but the input sql data doesn't
-      // have an id.
-      id(this, "id", ctx, false),
-      _usedProps({&x, &y}),
-      _usedStrokeProps({&x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit}) {
+  // TODO(scb): move to id management to BaseMark
   if (_ctx->doHitTest()) {
-    _usedProps.insert(&id);
-    _usedStrokeProps.insert(&id);
+    _usedProps.insert(&_id);
   }
-
+  _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj, objPath, true, true);
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
@@ -76,13 +67,8 @@ LineMark::LineMark(const Value& obj, const rapidjson::Pointer& objPath, const Qu
 
 LineMark::~LineMark() {}
 
-std::set<const BaseRenderProperty*> LineMark::_getUsedProps() const {
-  std::set<const BaseRenderProperty*> rtn = {
-      &x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};  // TODO(croot) add z
-  if (_ctx->doHitTest()) {
-    rtn.insert(&id);
-  }
-  return rtn;
+BaseRenderPropertyConstSet LineMark::_getUsedProps() const {
+  return _usedPropsConst;
 }
 
 void LineMark::_initPropertiesFromJSONObj(const Value& obj,
@@ -128,28 +114,28 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_8);
 
     initPropFunc(
-        propObj, &x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+        propObj, &_x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), propObj, "\"" + x.getName() + "\" mark property must exist for line marks."));
+              _ctx->getUserWidgetIds(), propObj, "\"" + _x.getName() + "\" mark property must exist for line marks."));
         });
     initPropFunc(
-        propObj, &y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
+        propObj, &_y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), propObj, "\"" + y.getName() + "\" mark property must exist for line marks."));
+              _ctx->getUserWidgetIds(), propObj, "\"" + _y.getName() + "\" mark property must exist for line marks."));
         });
 
-    initPropFunc(propObj, &opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-      opacity.initializeValue(1.0f);
+    initPropFunc(propObj, &_opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+      _opacity.initializeValue(1.0f);
     });
 
     initPropFunc(
-        propObj, &strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          strokeWidth.initializeValue(0);
+        propObj, &_strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          _strokeWidth.initializeValue(0);
         });
 
     initPropFunc(
-        propObj, &strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          strokeOpacity.initializeValue(1.0f);
+        propObj, &_strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          _strokeOpacity.initializeValue(1.0f);
         });
 
     // validate the opacities with accumulation rendering
@@ -158,35 +144,35 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
     // TODO(croot): use opacity as a weight when accumulating
     // NOTE: as of 02/22/2018, accumulation rendering has not been activated
     // for lines, but leaving the following check preemptively.
-    const auto& strokeColorScale = strokeColor.getScaleReference();
+    const auto& strokeColorScale = _strokeColor.getScaleReference();
     RUNTIME_EX_ASSERT(
         !strokeColorScale || strokeColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
-            (!opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f && !strokeOpacity.isDataDriven() &&
-             strokeOpacity.getUniformValue() >= 1.0f),
+            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f && !_strokeOpacity.isDataDriven() &&
+             _strokeOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             propObj,
-            "Color property \"" + strokeColor.getName() + "\" is referencing an accumulator scale. The \"" +
-                opacity.getName() + "\" and \"" + strokeOpacity.getName() +
+            "Color property \"" + _strokeColor.getName() + "\" is referencing an accumulator scale. The \"" +
+                _opacity.getName() + "\" and \"" + _strokeOpacity.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
 
-    initPropFunc(propObj, &lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-      lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
+    initPropFunc(propObj, &_lineJoin, _lineJoinJsonPath, objEnumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+      _lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
     });
 
     initPropFunc(
-        propObj, &miterLimit, _miterLimitJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+        propObj, &_miterLimit, _miterLimitJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
           // set default miterLimit to 10.0
-          miterLimit.initializeValue(10.0);
+          _miterLimit.initializeValue(10.0);
         });
 
     initPropFunc(
-        propObj, &strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+        propObj, &_strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          _strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
 
-    BaseMark::initIdPropertyFromJSONObj(*this, id, _idJsonPath, dataChanged, propObj);
+    BaseMark::initIdPropertyFromJSONObj(*this, _id, _idJsonPath, dataChanged, propObj);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -195,11 +181,11 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 }
 
 void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                               std::vector<BaseRenderProperty*>& props,
+                               const BaseRenderPropertyConstSet& props,
                                const std::string& ssboName,
                                const std::string& ssboInstanceName) {
   // update all the types first
-  for (auto& prop : props) {
+  for (const auto& prop : props) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrc);
     }
@@ -251,12 +237,13 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
     }
   }
+  
+  boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
 
   bool useUniformId = true;
   bool usePerVertId = false;
 
   if (_ctx->doHitTest()) {
-    props.push_back(&id);
     useUniformId = false;
   }
 
@@ -267,8 +254,8 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   }
 
   for (auto& shaderSrc : shaderSrcs) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(id, shaderSrc);
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(id, shaderSrc, useUniformId);
+    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
+    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
   }
 
@@ -303,88 +290,17 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     }
   }
 
-  // now insert any additional functionality
-  std::unordered_map<std::string, BaseScale*>::iterator itr;
-
-  std::string funcName, propName, propFuncName;
-  ShaderUtils::str_itr_range funcRange;
-
-  for (auto prop : props) {
-    propName = prop->getName();
-    propFuncName = prop->getGLSLFunc();
-
-    addProjectionFuncToProp(propName, propFuncName);
-
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      // NOTE: Because the domains of scales can be coerced into
-      // the render property's type, we need to provide a new
-      // set of GLSL code for each scale reference, even tho
-      // it is possible to reference the same scale multiple times.
-
-      // TODO(croot): there are ways we can reduce the amount of
-      // shader code here. Domains of certain scales can be coerced,
-      // but not all scales, so we can find some optimizations there.
-      // Also, ranges can not be coerced, so optimizations can be
-      // do there as well, but it is likely rare that the same
-      // scale be referenced many times at this point (11/9/15), so
-      // it's probably not worth the effort to optimize at this point.
-      std::string suffix = "_" + prop->getName();
-      std::string scaleCode = scalePtr->getGLSLCode(suffix);
-      std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
-      funcName = scalePtr->getScaleGLSLFuncName(suffix);
-
-      bool found = false;
-      for (auto& shaderSrc : shaderSrcs) {
-        if (!shaderSrc.length()) {
-          continue;
-        }
-
-        funcRange = ShaderUtils::getGLSLFunctionBounds(shaderSrc, propFuncName);
-        if (!funcRange.empty()) {
-          found = true;
-
-          boost::replace_range(shaderSrc, funcRange, scaleCode);
-
-          if (prop->isDecimal()) {
-            if (*prop->getOutTypeGL() == *scalePtr->getDomainTypeGL()) {
-              shaderSrc = std::regex_replace(
-                  shaderSrc, funcRegex, funcName + "(convertDecimalToDouble($1, " + propName + "_ExpScale))");
-            } else {
-              shaderSrc = std::regex_replace(
-                  shaderSrc,
-                  funcRegex,
-                  funcName + "(" + domainType + "(convertDecimalToDouble($1, " + propName + "_ExpScale)))");
-            }
-          } else {
-            if (*prop->getInTypeGL() == *scalePtr->getDomainTypeGL()) {
-              boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
-            } else {
-              shaderSrc = std::regex_replace(shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
-            }
-          }
-        }
-      }
-
-      RUNTIME_EX_ASSERT(
-          found,
-          std::string(*this) + ": Cannot find a properly defined \"" + propFuncName + "\" function in the shader.");
-    } else if (prop->isDecimal()) {
-      for (auto& shaderSrc : shaderSrcs) {
-        shaderSrc = std::regex_replace(shaderSrc, funcRegex, "convertDecimalToDouble($1, " + propName + "_ExpScale)");
-      }
-    }
-  }
+  // Inject scale code as needed and handle projections
+  BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);
 
   // TODO(croot): Make thread safe?
 }
 
 bool LineMark::_doStroke() {
-  return (strokeWidth.isDataDriven() || strokeWidth.getUniformValue() > 0) &&
-         (strokeColor.isDataDriven() || strokeColor.getUniformValue().opacity() > 0) &&
-         (strokeOpacity.isDataDriven() || strokeOpacity.getUniformValue() > 0) &&
-         (opacity.isDataDriven() || opacity.getUniformValue() > 0);
+  return (_strokeWidth.isDataDriven() || _strokeWidth.getUniformValue() > 0) &&
+         (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
+         (_strokeOpacity.isDataDriven() || _strokeOpacity.getUniformValue() > 0) &&
+         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
 }
 
 void LineMark::_updateShader() {
@@ -398,10 +314,7 @@ void LineMark::_updateShader() {
   bool doStroke = _doStroke();
   if (doStroke) {
     lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
-
-    std::vector<BaseRenderProperty*> strokeProps = {
-        &x, &y, &opacity, &strokeColor, &strokeWidth, &strokeOpacity, &lineJoin, &miterLimit};
-    _buildShaderSrc(lineShaders, strokeProps, "LineData", "lineData");
+    _buildShaderSrc(lineShaders, _usedPropsConst, "LineData", "lineData");
   }
 
   // TODO(croot): Make thread safe?
@@ -481,14 +394,6 @@ void LineMark::_buildVAOData(const GpuId& gpuId,
   ibo = lineTable->getGLIndexBuffer(gpuId).lock();
 }
 
-void LineMark::_buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::GLRenderer* renderer,
-                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                             PerGpuData& gpuData) {
-  CHECK(false) << "Unsupported";
-  return;
-}
-
 void LineMark::_buildStrokeVAO(const GpuId& gpuId,
                                ::Rendering::GL::GLRenderer* renderer,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
@@ -500,11 +405,11 @@ void LineMark::_buildStrokeVAO(const GpuId& gpuId,
 }
 
 void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                                      const std::set<const BaseRenderProperty*>& props,
+                                      const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
-  std::unordered_map<std::string, std::string> subroutines;
+  GLShader::SubroutineMap subroutines;
 
-  for (auto prop : _vboProps) {
+  for (const auto prop : _vboProps) {
     if (props.find(prop) != props.end() && activeShader->hasVertexAttribute(prop->getName())) {
       const ScaleRefShPtr& scalePtr = prop->getScaleReference();
       if (scalePtr != nullptr) {
@@ -539,51 +444,9 @@ void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
     }
   }
 
-  // TODO(croot): fold this into the base class
-  if (_ctx->doHitTest() && _dataPtr) {
-    auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
-    auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-    if (sqlDataPtr && jsonDataPtr) {
-      auto tableId = sqlDataPtr->getPrimaryTableId();
-      auto idx = _ctx->getDataIndex(jsonDataPtr->getNameRef());
-      CHECK(idx >= 0 && idx < 31);
-      activeShader->setUniformAttribute("uTableId", tableId);
-      activeShader->setUniformAttribute("uDataId", idx);
-      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx->getNodeIdx()));
-    }
-  }
-
+  BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
-
-  ::Rendering::Colors::ColorType colorType;
-  colorType = strokeColor.getColorType();
-  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
-  // subroutine still exists in the shader.
-  auto unpackColor = strokeColor.isColorPacked() || activeShader->hasSubroutine("unpackColor");
-
-  switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
-      subroutines["transformColorToRGB"] = "transformRGBtoRGB";
-      if (unpackColor) {
-        subroutines["unpackColor"] = "unpackRGBAColor";
-      }
-      break;
-    case ::Rendering::Colors::ColorType::HSL:
-      subroutines["transformColorToRGB"] = "transformHSLtoRGB";
-      break;
-    case ::Rendering::Colors::ColorType::LAB:
-      subroutines["transformColorToRGB"] = "transformLABtoRGB";
-      if (unpackColor) {
-        subroutines["unpackColor"] = "unpackLABColor";
-      }
-      break;
-    case ::Rendering::Colors::ColorType::HCL:
-      subroutines["transformColorToRGB"] = "transformHCLtoRGB";
-      break;
-    default:
-      THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
-                       std::to_string(static_cast<int>(colorType)) + ". Cannot bind fill color uniform");
-  }
+  BaseMark::_setColorConvertSubroutines(activeShader, _strokeColor, subroutines);
 
   if (subroutines.size()) {
     activeShader->setSubroutines(subroutines);
@@ -595,16 +458,9 @@ void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* acti
 void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) {
-  x.initGpuResources(ctx, usedGpus, unusedGpus);
-  y.initGpuResources(ctx, usedGpus, unusedGpus);
-  // z
-  id.initGpuResources(ctx, usedGpus, unusedGpus);
-  opacity.initGpuResources(ctx, usedGpus, unusedGpus);
-  strokeColor.initGpuResources(ctx, usedGpus, unusedGpus);
-  strokeWidth.initGpuResources(ctx, usedGpus, unusedGpus);
-  strokeOpacity.initGpuResources(ctx, usedGpus, unusedGpus);
-  lineJoin.initGpuResources(ctx, usedGpus, unusedGpus);
-  miterLimit.initGpuResources(ctx, usedGpus, unusedGpus);
+  for (auto prop : _usedProps) {
+    prop->initGpuResources(ctx, usedGpus, unusedGpus);
+  }
 }
 
 bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
@@ -641,7 +497,7 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     // NOTE: the ibo will be bound with the vao object
     renderer->bindVertexArray(itr->second.strokeVaoPtr);
-    _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedStrokeProps, false);
+    _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedPropsConst, false);
 
     if (_ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab

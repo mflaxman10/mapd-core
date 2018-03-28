@@ -2,6 +2,9 @@
 #include "../Marks/RenderProperty.h"
 
 #include <sstream>
+#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
+#include <fstream>
+#endif
 
 namespace QueryRenderer {
 
@@ -128,5 +131,27 @@ void ShaderUtils::bindViewportToShader(const GLRenderer* renderer,
     shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
   }
 }
+
+#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
+void ShaderUtils::loadShaderSrcFromFile(const std::string& filenameStr, std::string& shaderSrc) {
+  std::string pathStr;
+  const char* env_path = std::getenv("MAPD_HOTLOAD_SHADER_PATH");
+  if (env_path != nullptr) {
+    pathStr.assign(env_path);
+  } else {
+    // TODO(scb): cwd and other search options (not sure how much effort I want to put into this)
+    pathStr.assign("/home/steve.blackmon/work/proc_symbol_rend/mapd-core-internal/QueryRenderer/Marks/shaders/");
+  }
+  std::string concatStr = pathStr + filenameStr;
+  std::ifstream t(concatStr);
+
+  t.seekg(0, std::ios::end);
+  int len = t.tellg();
+  shaderSrc.reserve(len);
+  t.seekg(0, std::ios::beg);
+
+  shaderSrc.assign((std::istreambuf_iterator<char>(t)), std::istreambuf_iterator<char>());
+}
+#endif
 
 }  // namespace QueryRenderer

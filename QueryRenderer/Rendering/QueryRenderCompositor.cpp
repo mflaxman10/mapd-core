@@ -5,7 +5,6 @@
 #include "egl/EglQueryRenderCompositorImpl.h"
 #endif  // MAPDGL_EGL
 #include <Rendering/RenderError.h>
-
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;

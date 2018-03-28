@@ -9,24 +9,28 @@ namespace Rendering {
 namespace GL {
 
 class GLRenderer;
-typedef std::unique_ptr<GLRenderer> GLRendererUqPtr;
-typedef std::shared_ptr<GLRenderer> GLRendererShPtr;
-typedef std::weak_ptr<GLRenderer> GLRendererWkPtr;
+using GLRendererUqPtr = std::unique_ptr<GLRenderer>;
+using GLRendererShPtr = std::shared_ptr<GLRenderer>;
+using GLRendererWkPtr = std::weak_ptr<GLRenderer>;
 
 class GLResourceManager;
-typedef std::weak_ptr<GLResourceManager> GLResourceManagerWkPtr;
-typedef std::shared_ptr<GLResourceManager> GLResourceManagerShPtr;
+using GLResourceManagerShPtr = std::shared_ptr<GLResourceManager>;
+using GLResourceManagerWkPtr = std::weak_ptr<GLResourceManager>;
 
 class GLWindow;
-typedef std::shared_ptr<GLWindow> GLWindowShPtr;
-typedef std::unique_ptr<GLWindow> GLWindowUqPtr;
+using GLWindowUqPtr = std::unique_ptr<GLWindow>;
+using GLWindowShPtr = std::shared_ptr<GLWindow>;
+
+class GLProfiler;
+using GLProfilerUqPtr = std::unique_ptr<GLProfiler>;
+using GLProfilerShPtr = std::shared_ptr<GLProfiler>;
 
 struct BaseTypeGL;
-typedef std::shared_ptr<BaseTypeGL> TypeGLShPtr;
-typedef std::unique_ptr<BaseTypeGL> TypeGLUqPtr;
+using TypeGLUqPtr = std::unique_ptr<BaseTypeGL>;
+using TypeGLShPtr = std::shared_ptr<BaseTypeGL>;
 
-typedef uint32_t ResourceId;
-typedef std::pair<RendererId, ResourceId> UniqueResourceId;
+using ResourceId = uint32_t;
+using UniqueResourceId = std::pair<RendererId, ResourceId>;
 
 std::string to_string(const UniqueResourceId& id);
 

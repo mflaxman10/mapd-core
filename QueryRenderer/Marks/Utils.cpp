@@ -4,6 +4,7 @@
 #include "PolyMark.h"
 #include "LineMark.h"
 #include "SymbolMark.h"
+#include "SymbolMark_Proc.h"
 
 namespace QueryRenderer {
 
@@ -22,6 +23,8 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
     return GeomType::LINES;
   } else if (strGeomType == "symbol") {
     return GeomType::SYMBOLS;
+  } else if (strGeomType == "fastsymbol") {
+    return GeomType::FAST_SYMBOLS;
   } else {
     THROW_RUNTIME_EX(
         RapidJSONUtils::getJsonParseErrorStr(obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
@@ -42,6 +45,8 @@ GeomConfigShPtr createMark(const rapidjson::Value& obj,
       return GeomConfigShPtr(new SymbolMark(obj, objPath, ctx));
     case GeomType::LINES:
       return GeomConfigShPtr(new LineMark(obj, objPath, ctx));
+    case GeomType::FAST_SYMBOLS:
+      return GeomConfigShPtr(new SymbolMark_Proc(obj, objPath, ctx));
   }
 
   return GeomConfigShPtr(nullptr);

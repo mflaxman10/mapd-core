@@ -1981,7 +1981,7 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName, const std::s
   MAPD_CHECK_GL_ERROR(glUniformSubroutinesuiv(shaderStage, itr->second.size(), &(itr->second[0])));
 }
 
-void GLShader::setSubroutines(const std::unordered_map<std::string, std::string>& subroutineVals) {
+void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
   auto renderer = getGLRenderer();
   auto boundShader = renderer->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,

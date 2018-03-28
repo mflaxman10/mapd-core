@@ -13,6 +13,7 @@
 
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
 
 #include <regex>
@@ -302,6 +303,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
                                   ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo,
                                   ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo,
                                   const bool clearOutputFbo) {
+  GLRENDERER_PROFILE_GL(renderer->getProfiler(), "QueryRenderSMAAPass::runPass");
+
   RUNTIME_EX_ASSERT(inputFbo->getNumSamples() == _numSamples || inputFbo->getNumSamples() == 1,
                     "SMAA Anti-aliasing is currently configured for " + std::to_string(_numSamples) +
                         " samples per-pixel, but the input framebuffer has " +

@@ -8,7 +8,7 @@ set(RENDERING_INCLUDE_DIRS "")
 set(RENDERING_LIBS "")
 
 if(${RENDERER_TYPE} STREQUAL "OpenGL")
-  list(APPEND RENDERING_SOURCES Renderer/GL/MapDGL.cpp Renderer/GL/GLWindow.cpp Renderer/GL/GLResourceManager.cpp Renderer/GL/GLUtility.cpp Renderer/GL/GLRenderer.cpp Renderer/GL/TypeGL.cpp Renderer/GL/Types.cpp)
+  list(APPEND RENDERING_SOURCES Renderer/GL/MapDGL.cpp Renderer/GL/GLWindow.cpp Renderer/GL/GLResourceManager.cpp Renderer/GL/GLUtility.cpp Renderer/GL/GLRenderer.cpp Renderer/GL/TypeGL.cpp Renderer/GL/Types.cpp Renderer/GL/GLProfiler.cpp)
   list(APPEND RENDERING_SOURCES Renderer/GL/State/GLBindState.cpp)
   list(APPEND RENDERING_SOURCES Renderer/GL/Resources/Enums.cpp Renderer/GL/Resources/GLResource.cpp Renderer/GL/Resources/GLBaseBuffer.cpp Renderer/GL/Resources/GLBufferLayout.cpp Renderer/GL/Resources/GLFramebuffer.cpp Renderer/GL/Resources/GLIndexBuffer.cpp Renderer/GL/Resources/GLIndirectDrawBuffer.cpp Renderer/GL/Resources/GLPixelBuffer2d.cpp Renderer/GL/Resources/GLRenderbuffer.cpp Renderer/GL/Resources/GLShader.cpp Renderer/GL/Resources/GLShaderBlockLayout.cpp Renderer/GL/Resources/GLTexture2d.cpp Renderer/GL/Resources/GLTexture2dArray.cpp Renderer/GL/Resources/GLBlockBuffer.cpp Renderer/GL/Resources/GLVertexArray.cpp Renderer/GL/Resources/GLVertexBuffer.cpp Renderer/GL/Resources/GLLayoutBuffer.cpp)
 

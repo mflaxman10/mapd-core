@@ -16,7 +16,6 @@
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include <Rendering/Window.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
-
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
 
 #include <png.h>
@@ -1096,7 +1095,6 @@ QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(const RootPerGpuDataSh
     // only need to blit the id buffers
     rndrFbo->blitToFramebuffer(*outputFbo, 0, 0, width, height, false, true, false);
   }
-
   return outputFbo;
 }
 

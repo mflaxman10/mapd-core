@@ -7,6 +7,8 @@
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 
+#define QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS 0
+
 namespace QueryRenderer {
 
 struct ShaderUtils {
@@ -26,6 +28,10 @@ struct ShaderUtils {
   static void bindViewportToShader(const Rendering::GL::GLRenderer* renderer,
                                    const Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
                                    const ViewportBindMode bindPosition);
+
+#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
+  static void loadShaderSrcFromFile(const std::string& filename, std::string& shaderSrc);
+#endif
 };
 
 }  // namespace QueryRenderer

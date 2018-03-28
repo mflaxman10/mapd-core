@@ -7,6 +7,7 @@
 #include "../../Colors/ColorRGBA.h"
 #include "Resources/GLFramebuffer.h"
 #include "GLWindow.h"
+#include "GLProfiler.h"
 #include <thread>
 #include <mutex>
 #include <array>
@@ -51,6 +52,8 @@ void GLRenderer::initialize() {
   // call the derived class's initialize
   initializeGL();
   _initExtensions();
+
+  enableProfiling();
 
   setInitialized();
 }
@@ -827,6 +830,18 @@ void GLRenderer::enableDebugging(GLDEBUGPROC callback, void* userParam, bool syn
     MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
   else
     MAPD_CHECK_GL_ERROR(glDisable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
+}
+
+void GLRenderer::enableProfiling() {
+#if GLRENDERER_PROFILE_MODE != GLRENDERER_PROFILE_NONE
+  if (!_glProfilerPtr) {
+    _glProfilerPtr = std::make_shared<Rendering::GL::GLProfiler>("GLRenderer");
+  }
+#endif
+}
+
+GLProfilerShPtr GLRenderer::getProfiler() {
+  return _glProfilerPtr;
 }
 
 /**

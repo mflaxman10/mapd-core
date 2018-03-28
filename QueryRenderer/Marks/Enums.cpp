@@ -100,6 +100,8 @@ std::string to_string(const GeomType value) {
       return "SYMBOLS";
     case GeomType::LINES:
       return "LINES";
+    case GeomType::FAST_SYMBOLS:
+      return "FAST_SYMBOLS";
   }
 
   return "";

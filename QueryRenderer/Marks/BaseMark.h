@@ -94,7 +94,7 @@ class BaseMark {
 
   // all query-based shaders should have a "key"
 
-  KeyRenderProperty key;
+  KeyRenderProperty _key;
   int64_t _invalidKey;
 
   QueryDataTableShPtr _dataPtr;
@@ -173,17 +173,38 @@ class BaseMark {
   PropMap _uniformProps;
   PropMap _decimalProps;
 
+  // common mark properties
+  RenderProperty<uint64_t> _id;
+  rapidjson::Pointer _idJsonPath;
+
+  RenderProperty<float> _x;
+  rapidjson::Pointer _xJsonPath;
+
+  RenderProperty<float> _y;
+  rapidjson::Pointer _yJsonPath;
+
+  RenderProperty<float> _opacity;
+  rapidjson::Pointer _opacityJsonPath;
+
   bool _initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
   void _postJSONUpdate() {}
 
-  virtual std::set<const BaseRenderProperty*> _getUsedProps() const = 0;
-  void _updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force = false);
+  virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
+
+  void _updateProps(const BaseRenderPropertyConstSet& usedProps, bool force = false);
   void _updateShader(std::string& vertSrc, std::string& fragSrc);
   void _setKeyInShaderSrc(std::string& shaderSrc);
 
   void _bindUniformProperties(GLShader* activeShader);
+  void _bindIDPropUniformAttributes(GLShader* activeShader);
+  void _bindKeyPropUniformAttributes(GLShader* activeShader);
+  void _setColorConvertSubroutines(GLShader* activeShader,
+                                   const ColorRenderProperty& colorProp,
+                                   GLShader::SubroutineMap& subroutineMap);
+
+  void _insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs, const BaseRenderPropertyConstSet props);
 
  private:
   void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
@@ -199,11 +220,11 @@ class BaseMark {
   virtual void _buildFillVAO(const GpuId& gpuId,
                              ::Rendering::GL::GLRenderer* renderer,
                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                             PerGpuData& gpuData) = 0;
+                             PerGpuData& gpuData);
   virtual void _buildStrokeVAO(const GpuId& gpuId,
                                ::Rendering::GL::GLRenderer* renderer,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData) = 0;
+                               PerGpuData& gpuData);
 
   std::set<GpuId> _initUnusedGpus() const;
 

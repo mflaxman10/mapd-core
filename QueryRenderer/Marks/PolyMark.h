@@ -15,44 +15,31 @@ class PolyMark : public BaseMark {
   operator std::string() const final;
 
  private:
-  RenderProperty<float> x;
-  rapidjson::Pointer _xJsonPath;
-
-  RenderProperty<float> y;
-  rapidjson::Pointer _yJsonPath;
-
-  // RenderProperty<float> z;
-  // rapidjson::Pointer _zJsonPath;
-
-  RenderProperty<float> opacity;
-  rapidjson::Pointer _opacityJsonPath;
-
-  ColorRenderProperty fillColor;
+  ColorRenderProperty _fillColor;
   rapidjson::Pointer _fillColorJsonPath;
 
-  RenderProperty<float> fillOpacity;
+  RenderProperty<float> _fillOpacity;
   rapidjson::Pointer _fillOpacityJsonPath;
 
-  ColorRenderProperty strokeColor;
+  ColorRenderProperty _strokeColor;
   rapidjson::Pointer _strokeColorJsonPath;
 
-  RenderProperty<float> strokeWidth;
+  RenderProperty<float> _strokeWidth;
   rapidjson::Pointer _strokeWidthJsonPath;
 
-  RenderProperty<float> strokeOpacity;
+  RenderProperty<float> _strokeOpacity;
   rapidjson::Pointer _strokeOpacityJsonPath;
 
-  EnumRenderProperty lineJoin;
+  EnumRenderProperty _lineJoin;
   rapidjson::Pointer _lineJoinJsonPath;
 
-  RenderProperty<float> miterLimit;
+  RenderProperty<float> _miterLimit;
   rapidjson::Pointer _miterLimitJsonPath;
 
-  RenderProperty<uint64_t> id;
-  rapidjson::Pointer _idJsonPath;
-
-  std::set<const BaseRenderProperty*> _usedProps;
-  std::set<const BaseRenderProperty*> _usedStrokeProps;
+  BaseRenderPropertySet _usedFillProps;
+  BaseRenderPropertySet _usedStrokeProps;
+  BaseRenderPropertyConstSet _usedFillPropsConst;
+  BaseRenderPropertyConstSet _usedStrokePropsConst;
 
   bool _doFill();
   bool _doStroke();
@@ -63,7 +50,7 @@ class PolyMark : public BaseMark {
                                   const bool init) final;
 
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                       std::vector<BaseRenderProperty*>& props,
+                       const BaseRenderPropertyConstSet& props,
                        const std::string& ssboName,
                        const std::string& ssboInstanceName);
 
@@ -79,7 +66,7 @@ class PolyMark : public BaseMark {
                        PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
-                              const std::set<const BaseRenderProperty*>& props,
+                              const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,

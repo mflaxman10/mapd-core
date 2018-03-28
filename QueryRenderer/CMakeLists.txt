@@ -3,6 +3,7 @@ find_package(PNG REQUIRED)
 set(QUERY_RENDERER_LIBS ${PNG_LIBRARIES} muparserx)
 set(QUERY_RENDERER_INCLUDE_DIRS)
 
+
 set(QUERY_RENDERER_SOURCES PngData.cpp QueryDataLayout.cpp QueryRenderManager.cpp QueryRenderer.cpp QueryRendererContext.cpp Types.cpp PerGpuData.cpp RootCache.cpp PendingRenderClosure.cpp ThriftUtils.cpp RenderQueryExecuteTypes.cpp JSONRefObject.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Data/BaseQueryDataTable.cpp Data/QueryDataTable.cpp Data/QueryPolyDataTable.cpp Data/QueryLineDataTable.cpp Data/QuerySourceDataTable.cpp Data/Utils.cpp Data/Types.cpp Data/Transforms/Enums.cpp Data/Transforms/Utils.cpp Data/Transforms/BaseXform.cpp Data/Transforms/AggXform.cpp Data/Transforms/AggXformOp.cpp Data/Transforms/FormulaXform.cpp Data/Transforms/FormulaXformOp.cpp Data/Transforms/XformOp.cpp Data/Transforms/Types.cpp)
@@ -59,7 +60,7 @@ if(ENABLE_CUDA)
   list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
 endif()
 
-list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/LineMark.cpp Marks/SymbolMark.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp Marks/shaders/lineTemplate_vert.cpp Marks/shaders/lineTemplate_geom.cpp Marks/shaders/lineTemplate_frag.cpp)
+list(APPEND QUERY_RENDERER_SOURCES Marks/BaseMark.cpp Marks/PointMark.cpp Marks/PolyMark.cpp Marks/LineMark.cpp Marks/SymbolMark.cpp Marks/SymbolMark_Proc.cpp Marks/RenderProperty.cpp Marks/Utils.cpp Marks/Enums.cpp Marks/shaders/colorConvertSubroutines.cpp Marks/shaders/lineTemplate_vert.cpp Marks/shaders/lineTemplate_geom.cpp Marks/shaders/lineTemplate_frag.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES Rendering/QueryAccumTxPool.cpp Rendering/QueryFramebuffer.cpp Rendering/QueryIdMapPixelBuffer.cpp Rendering/QueryRenderCompositor.cpp Rendering/QueryRenderSMAAPass.cpp Rendering/QueryRenderUnpremultiplyPass.cpp Rendering/DistributedRenderBufferCompositor.cpp Rendering/shaders/shaderSource.cpp)
 

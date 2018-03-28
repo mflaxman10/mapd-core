@@ -156,7 +156,7 @@ BaseMark::BaseMark(GeomType geomType,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
     : _type(geomType),
-      key(this, "key", ctx, true),
+      _key(this, "key", ctx, true),
       _invalidKey(std::numeric_limits<int64_t>::max()),
       _dataPtr(nullptr),
       _perGpuData(),
@@ -168,7 +168,14 @@ BaseMark::BaseMark(GeomType geomType,
       _vboProps(),
       _ssboProps(),
       _uniformProps(),
-      _decimalProps() {
+      _decimalProps(),
+      // TODO(croot): let's log a warning and continue onwards if
+      // hit testing is asked for, but the input sql data doesn't
+      // have an id.
+      _id(this, "id", ctx, false),
+      _x(this, "x", ctx),
+      _y(this, "y", ctx),
+      _opacity(this, "opacity", ctx) {
   _initFromJSONObj(obj, objPath, mustUseDataRef);
 }
 
@@ -409,14 +416,14 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
             << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
-          auto keyName = key.getName();
+          auto keyName = _key.getName();
           auto vboPtr = prop->getVboPtr();
           QueryDataLayoutShPtr vbolayout = nullptr;
 
           if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
               vboPtr->hasAttribute(keyName, vbolayout)) {
-            key.initializeFromData(keyName, _dataPtr);
-            _vboProps.insert(&key);
+            _key.initializeFromData(keyName, _dataPtr);
+            _vboProps.insert(&_key);
             keyAdded = true;
           }
         }
@@ -465,12 +472,12 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
           }
         }
         if (!keyAdded) {
-          auto keyName = key.getName();
+          auto keyName = _key.getName();
           auto vboPtr = prop->getVboPtr();
           if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
               vboPtr->hasAttribute(keyName, vbolayout)) {
-            key.initializeFromData(keyName, _dataPtr);
-            if (_vboProps.insert(&key).second) {
+            _key.initializeFromData(keyName, _dataPtr);
+            if (_vboProps.insert(&_key).second) {
               setShaderDirty();
             }
             keyAdded = true;
@@ -517,8 +524,8 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
   }
 
   if (!keyAdded) {
-    key.initializeValue(0);
-    if (_vboProps.erase(&key)) {
+    _key.initializeValue(0);
+    if (_vboProps.erase(&_key)) {
       setShaderDirty();
     }
   }
@@ -624,10 +631,10 @@ void BaseMark::_updateShader(std::string& vertSrc, std::string& fragSrc) {
 }
 
 void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
-  bool useKey = key.hasVboPtr();
+  bool useKey = _key.hasVboPtr();
   boost::replace_first(shaderSrc, "<useKey>", std::to_string(useKey));
 
-  ShaderUtils::setRenderPropertyTypeInShaderSrc(key, shaderSrc);
+  ShaderUtils::setRenderPropertyTypeInShaderSrc(_key, shaderSrc);
 }
 
 void BaseMark::_bindUniformProperties(GLShader* activeShader) {
@@ -636,6 +643,84 @@ void BaseMark::_bindUniformProperties(GLShader* activeShader) {
     const auto projectionPtr = getProjection();
     RUNTIME_EX_ASSERT(projectionPtr, "Mark references a projection but no projection object was found.");
     projectionPtr->bindUniformsToRenderer(activeShader);
+  }
+}
+
+void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
+  if (_ctx->doHitTest() && _dataPtr) {
+    auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
+    auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
+    if (sqlDataPtr && jsonDataPtr) {
+      auto tableId = sqlDataPtr->getPrimaryTableId();
+      auto idx = _ctx->getDataIndex(jsonDataPtr->getNameRef());
+      CHECK(idx >= 0 && idx < 31);
+      activeShader->setUniformAttribute("uTableId", tableId);
+      activeShader->setUniformAttribute("uDataId", idx);
+      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx->getNodeIdx()));
+    }
+  }
+}
+
+void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
+  // TODO(croot): create a static invalidKeyAttrName string on the class
+  static const std::string invalidKeyAttrName = "invalidKey";
+  if (_key.hasVboPtr()) {
+    if (activeShader->hasUniformAttribute(invalidKeyAttrName)) {
+      auto type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
+      auto vboPtr = _key.getVboPtr();
+      CHECK(vboPtr);
+      auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());
+      if (queryResultBuffer) {
+        auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
+        CHECK(queryDataLayoutPtr);
+        if (type == gl::GL_INT) {
+          activeShader->setUniformAttribute<int>(invalidKeyAttrName, static_cast<int>(queryDataLayoutPtr->invalidKey));
+        } else if (type == gl::GL_INT64_NV) {
+          activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName, queryDataLayoutPtr->invalidKey);
+        } else {
+          THROW_RUNTIME_EX("Unsupported invalid key gl type " + ::Rendering::GL::gl_type_to_string(type));
+        }
+      }
+    }
+  }
+}
+
+// TODO(scb): caller modifiable subroutine naming to allow multiple color conversion subs
+// eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap key name
+// "transform*ToRGB" and "unpack*". Alternatively this could be derived from the property name
+void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
+                                           const ColorRenderProperty& colorProp,
+                                           GLShader::SubroutineMap& subroutineMap) {
+  std::string unpackName("unpack" + colorProp.getName());
+  std::string transformName("transform" + colorProp.getName() + "ToRGB");
+
+  ::Rendering::Colors::ColorType colorType = colorProp.getColorType();
+  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
+  // subroutine still exists in the shader.
+  auto unpackColor = colorProp.isColorPacked() || activeShader->hasSubroutine(unpackName);
+
+  switch (colorType) {
+    case ::Rendering::Colors::ColorType::RGBA:
+      subroutineMap[transformName] = "transformRGBtoRGB";
+      if (unpackColor) {
+        subroutineMap[unpackName] = "unpackRGBAColor";
+      }
+      break;
+    case ::Rendering::Colors::ColorType::HSL:
+      subroutineMap[transformName] = "transformHSLtoRGB";
+      break;
+    case ::Rendering::Colors::ColorType::LAB:
+      subroutineMap[transformName] = "transformLABtoRGB";
+      if (unpackColor) {
+        subroutineMap[unpackName] = "unpackLABColor";
+      }
+      break;
+    case ::Rendering::Colors::ColorType::HCL:
+      subroutineMap[transformName] = "transformHCLtoRGB";
+      break;
+    default:
+      THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
+                       std::to_string(static_cast<int>(colorType)) + ". Cannot bind fill color uniform");
   }
 }
 
@@ -918,7 +1003,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
     setPropsDirty();
   }
 
-  key.initGpuResources(ctx, usedGpuIds, unusedGpus);
+  _key.initGpuResources(ctx, usedGpuIds, unusedGpus);
 
   if (!initializing) {
     _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
@@ -951,6 +1036,22 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
       }
     }
   }
+}
+
+void BaseMark::_buildFillVAO(const GpuId& gpuId,
+                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             PerGpuData& gpuData) {
+  CHECK(false) << "Unsupported";
+  return;
+}
+
+void BaseMark::_buildStrokeVAO(const GpuId& gpuId,
+                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               PerGpuData& gpuData) {
+  CHECK(false) << "Unsupported";
+  return;
 }
 
 void BaseMark::_unsubscribeFromProjectionEvent() {
@@ -988,6 +1089,77 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType, const RefObjShP
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " + std::to_string(static_cast<int>(refEventType)) +
                        " isn't currently supported for projection reference updates.");
+  }
+}
+
+void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs,
+                                              const BaseRenderPropertyConstSet props) {
+  std::string propName;
+  ShaderUtils::str_itr_range funcRange;
+
+  for (auto prop : props) {
+    propName = prop->getName();
+    const std::string propFuncName = prop->getGLSLFunc();
+    std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
+    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
+    if (scalePtr != nullptr) {
+      // NOTE: Because the domains of scales can be coerced into
+      // the render property's type, we need to provide a new
+      // set of GLSL code for each scale reference, even tho
+      // it is possible to reference the same scale multiple times.
+
+      // TODO(croot): there are ways we can reduce the amount of
+      // shader code here. Domains of certain scales can be coerced,
+      // but not all scales, so we can find some optimizations there.
+      // Also, ranges can not be coerced, so optimizations can be
+      // do there as well, but it is likely rare that the same
+      // scale be referenced many times at this point (11/9/15), so
+      // it's probably not worth the effort to optimize at this point.
+      std::string suffix = "_" + prop->getName();
+      std::string scaleCode = scalePtr->getGLSLCode(suffix);
+      std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
+      const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
+
+      bool found = false;
+      for (auto& shaderSrc : shaderSrcs) {
+        if (!shaderSrc.length()) {
+          continue;
+        }
+
+        funcRange = ShaderUtils::getGLSLFunctionBounds(shaderSrc, propFuncName);
+        if (!funcRange.empty()) {
+          found = true;
+
+          boost::replace_range(shaderSrc, funcRange, scaleCode);
+
+          if (prop->isDecimal()) {
+            if (*prop->getOutTypeGL() == *scalePtr->getDomainTypeGL()) {
+              shaderSrc = std::regex_replace(
+                  shaderSrc, funcRegex, funcName + "(convertDecimalToDouble($1, " + propName + "_ExpScale))");
+            } else {
+              shaderSrc = std::regex_replace(
+                  shaderSrc,
+                  funcRegex,
+                  funcName + "(" + domainType + "(convertDecimalToDouble($1, " + propName + "_ExpScale)))");
+            }
+          } else {
+            if (*prop->getInTypeGL() == *scalePtr->getDomainTypeGL()) {
+              boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
+            } else {
+              shaderSrc = std::regex_replace(shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
+            }
+          }
+        }
+      }
+
+      RUNTIME_EX_ASSERT(
+          found,
+          std::string(*this) + ": Cannot find a properly defined \"" + propFuncName + "\" function in the shader.");
+    } else if (prop->isDecimal()) {
+      for (auto& shaderSrc : shaderSrcs) {
+        shaderSrc = std::regex_replace(shaderSrc, funcRegex, "convertDecimalToDouble($1, " + propName + "_ExpScale)");
+      }
+    }
   }
 }
 

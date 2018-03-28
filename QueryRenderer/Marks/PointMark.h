@@ -15,31 +15,19 @@ class PointMark : public BaseMark {
   operator std::string() const final;
 
  private:
-  RenderProperty<float> x;
-  rapidjson::Pointer _xJsonPath;
-
-  RenderProperty<float> y;
-  rapidjson::Pointer _yJsonPath;
-
-  RenderProperty<float> z;
-  rapidjson::Pointer _zJsonPath;
-
-  RenderProperty<float> size;
+  RenderProperty<float> _size;
   rapidjson::Pointer _sizeJsonPath;
 
-  RenderProperty<float> opacity;
-  rapidjson::Pointer _opacityJsonPath;
-
-  RenderProperty<uint64_t> id;
-  rapidjson::Pointer _idJsonPath;
-
-  ColorRenderProperty fillColor;
+  ColorRenderProperty _fillColor;
   rapidjson::Pointer _fillColorJsonPath;
 
-  RenderProperty<float> fillOpacity;
+  RenderProperty<float> _fillOpacity;
   rapidjson::Pointer _fillOpacityJsonPath;
 
-  std::set<const BaseRenderProperty*> _getUsedProps() const final;
+  BaseRenderPropertySet _usedProps;
+  BaseRenderPropertyConstSet _usedPropsConst;
+
+  BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                   const rapidjson::Pointer& objPath,
                                   const bool dataChanged,
@@ -50,10 +38,6 @@ class PointMark : public BaseMark {
                      ::Rendering::GL::GLRenderer* renderer,
                      ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                      PerGpuData& gpuData) final;
-  void _buildStrokeVAO(const GpuId& gpuId,
-                       ::Rendering::GL::GLRenderer* renderer,
-                       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                       PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader);
 

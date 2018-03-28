@@ -251,8 +251,9 @@ class GLShader : public GLResource {
   // image unit. Should we do the same here?
   void setImageLoadStoreImageUnit(const std::string& attrName, const int startImgUnit);
 
+  using SubroutineMap = std::unordered_map<std::string, std::string>;
   void setSubroutine(const std::string& subroutineAttrName, const std::string& compatibleSubroutineName);
-  void setSubroutines(const std::unordered_map<std::string, std::string>& subroutineVals);
+  void setSubroutines(const SubroutineMap& subroutineVals);
 
   bool hasUniformBlockAttribute(const std::string& attrName);
   void bindUniformBufferToBlock(const std::string& blockName,
@@ -272,12 +273,12 @@ class GLShader : public GLResource {
  private:
   GLShader(const RendererWkPtr& rendererPtr);
 
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::AttrInfo>> AttrMap;
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformAttrInfo>> UniformAttrMap;
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformBlockAttrInfo>> UniformBlockAttrMap;
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::UniformSubroutineAttrInfo>> UniformSubroutineAttrMap;
-  typedef std::unordered_map<std::string, std::unique_ptr<detail::ShaderStorageBlockAttrInfo>>
-      ShaderStorageBlockAttrMap;
+  using AttrMap = std::unordered_map<std::string, std::unique_ptr<detail::AttrInfo>>;
+  using UniformAttrMap = std::unordered_map<std::string, std::unique_ptr<detail::UniformAttrInfo>>;
+  using UniformBlockAttrMap = std::unordered_map<std::string, std::unique_ptr<detail::UniformBlockAttrInfo>>;
+  using UniformSubroutineAttrMap = std::unordered_map<std::string, std::unique_ptr<detail::UniformSubroutineAttrInfo>>;
+  using ShaderStorageBlockAttrMap =
+      std::unordered_map<std::string, std::unique_ptr<detail::ShaderStorageBlockAttrInfo>>;
 
   gl::GLuint _vertShaderId;
   gl::GLuint _geomShaderId;

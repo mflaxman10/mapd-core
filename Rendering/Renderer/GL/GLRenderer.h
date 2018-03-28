@@ -240,6 +240,10 @@ class GLRenderer : public Renderer {
   // debugging
   void enableDebugging(gl::GLDEBUGPROC callback, void* userParam, bool synchronous);
 
+  // profiling
+  void enableProfiling();
+  GLProfilerShPtr getProfiler();
+
  protected:
   // GLRenderer(const WindowShPtr& parentWindowPtr);
   GLRenderer(const RendererSettings& settings) : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
@@ -251,6 +255,7 @@ class GLRenderer : public Renderer {
   void _cleanupResources();
 
   GLResourceManagerShPtr _glRsrcMgrPtr;
+  GLProfilerShPtr _glProfilerPtr;
 
  private:
   template <typename T>

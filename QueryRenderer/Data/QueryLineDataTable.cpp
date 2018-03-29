@@ -526,7 +526,7 @@ GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const st
 QueryDataType SqlQueryLineDataTableJSON::getAttributeTypeFromLayout(const std::string& attrName,
                                                                     const QueryDataLayoutShPtr& vboLayout,
                                                                     const QueryDataLayoutShPtr& ssboLayout) {
-  return getQueryDataTypeFromGLBufferAttrType(getAttributeTypeGLFromLayout(attrName, vboLayout, ssboLayout));
+  return convertToQueryDataType(getAttributeTypeGLFromLayout(attrName, vboLayout, ssboLayout));
 }
 
 GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeTypeGLFromLayout(const std::string& attrName,
@@ -1130,7 +1130,7 @@ std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(const s
 }
 
 QueryDataType LineDataTable::getAttributeType(const std::string& attrName) {
-  return getQueryDataTypeFromGLBufferAttrType(getAttributeGLType(attrName));
+  return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
 GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) {

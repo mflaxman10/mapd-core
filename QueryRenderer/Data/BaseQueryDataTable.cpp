@@ -22,8 +22,8 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj, cons
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name + ", json path: " +
-         RapidJSONUtils::getPointerPath(_jsonPath) + "}";
+  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
+         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
@@ -89,12 +89,14 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
   return (_sqlQueryStr.length() && _sqlQueryStr != "select x, y from tweets;");
 }
 
-void BaseQueryDataTableSQLJSON::_clear() {
+void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
   CHECK(_allTableInfo);
   _allTableInfo->clear();
   _queryCachePtr = nullptr;
   _resultRows = nullptr;
-  _rowSetMemOwner = nullptr;
+  if (clear_row_set_mem_owner) {
+    _rowSetMemOwner = nullptr;
+  }
 }
 
 bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, const std::string& sqlQueryOverride) {
@@ -122,6 +124,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
 
       _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
       _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();
+      _rowSetMemOwner = render_execute_info.row_set_mem_owner;
       if (render_execute_info.result_rows) {
         auto& table_info = render_execute_info.getReferencedTables();
         CHECK(table_info.size() > 0);
@@ -134,7 +137,6 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
         _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(table_info)));
 
         _resultRows = render_execute_info.result_rows;
-        _rowSetMemOwner = render_execute_info.row_set_mem_owner;
 
         if (!render_execute_info.in_situ_data) {
           // should only have results returned from the query execute callback when
@@ -178,11 +180,12 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
 
         return true;
       } else {
-        _clear();
+        _clear(false);  // don't clear row_set_mem_owner here. We could use it for string id lookups later on even if
+                        // there is not result_rows
       }
     }
   } else {
-    _clear();
+    _clear(true);  // clear the row_set_mem_owner here.
     _vboQueryDataLayoutPtr.reset();
     _ssboQueryDataLayoutPtr.reset();
   }

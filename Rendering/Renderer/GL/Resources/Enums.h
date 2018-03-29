@@ -70,6 +70,132 @@ enum class GLBufferAttrType {
   MAX_GL_BUFFER_ATTR_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
 };
 
+template <GLBufferAttrType dataType>
+struct GLBufferAttrTypeSelector {
+  using type = void;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::UINT> {
+  using type = unsigned int;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI> {
+  using type = unsigned int;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI> {
+  using type = unsigned int;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI> {
+  using type = unsigned int;
+  static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::INT> {
+  using type = int;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I> {
+  using type = int;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I> {
+  using type = int;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I> {
+  using type = int;
+  static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::FLOAT> {
+  using type = float;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2F> {
+  using type = float;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3F> {
+  using type = float;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4F> {
+  using type = float;
+  static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::DOUBLE> {
+  using type = double;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2D> {
+  using type = double;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3D> {
+  using type = double;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4D> {
+  using type = double;
+  static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::UINT64> {
+  using type = uint64_t;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI64> {
+  using type = uint64_t;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI64> {
+  using type = uint64_t;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI64> {
+  using type = uint64_t;
+  static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::INT64> {
+  using type = int64_t;
+  static const int numComponents = 1;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I64> {
+  using type = int64_t;
+  static const int numComponents = 2;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I64> {
+  using type = int64_t;
+  static const int numComponents = 3;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64> {
+  using type = int64_t;
+  static const int numComponents = 4;
+};
+
 // see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
 // for a description of the different layout types
 enum class ShaderBlockLayoutType { PACKED = 0, SHARED, STD140, STD430 };

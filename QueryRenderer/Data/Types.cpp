@@ -208,7 +208,7 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::DOUBLE || type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType getQueryDataTypeFromGLBufferAttrType(const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
+QueryDataType convertToQueryDataType(const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
   switch (attrType) {
     case GLBufferAttrType::UINT:
       return QueryDataType::UINT;
@@ -229,6 +229,31 @@ QueryDataType getQueryDataTypeFromGLBufferAttrType(const ::Rendering::GL::Resour
                        " cannot be converted into a query data type.");
   }
 
+  return QueryDataType::INT;
+}
+
+QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
+  if (typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT) {
+    return QueryDataType::STRING;
+  }
+
+  switch (typeinfo.get_type()) {
+    case kINT:
+      return QueryDataType::INT;
+    case kBIGINT:
+      return QueryDataType::INT64;
+    case kFLOAT:
+      return QueryDataType::FLOAT;
+    case kDOUBLE:
+      return QueryDataType::DOUBLE;
+    case kBOOLEAN:
+      return QueryDataType::BOOL;
+    default:
+      THROW_RUNTIME_EX("SQL type: " + typeinfo.get_type_name() + " with compression: " +
+                       typeinfo.get_compression_name() + " cannot be converted into a query data type.");
+  }
+
+  CHECK(false) << "SQL type: " << typeinfo.get_type_name() << ", compression: " << typeinfo.get_compression_name();
   return QueryDataType::INT;
 }
 

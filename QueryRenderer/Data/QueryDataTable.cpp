@@ -184,7 +184,7 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers
 }
 
 QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrName) {
-  return getQueryDataTypeFromGLBufferAttrType(getAttributeGLType(attrName));
+  return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
 GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& attrName) {

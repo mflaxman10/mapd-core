@@ -107,52 +107,42 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
     align_bytes += DefaultNumBytesPerColumnType;
   }
 
-  std::vector<std::string> attr_names;
-  std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
-  std::unordered_map<std::string, ::QueryRenderer::QueryDataLayout::AliasInfo> alias_info_map;
-  std::unordered_map<std::string, uint64_t> decimal_to_scale;
+  std::vector<::QueryRenderer::QueryDataLayout::AliasInfo> attr_info;
 
-  for (auto i : target_column_indices) {
-    const auto alias = targets_meta[i].get_resname();
-    attr_names.push_back(alias);
-
-    if (rowid_info.use_idx && static_cast<int>(i) == rowid_info.idx && !is_projection_query) {
-      // Adding the row index as our rowid in these cases, not the rowid of
-      // the primary table
-
-      // TODO(croot): can we ever have more than max(size_t) rows?
-      attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
-    } else {
-      const auto type_info = targets_meta[i].get_type_info();
-      attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(alias, type_info));
-      if (type_info.is_decimal()) {
-        decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
-      }
-    }
-  }
-
+  std::function<std::pair<int, int>(const int)> getTableIdColIdFunc = [](const int idx) {
+    return std::make_pair(-1, -1);
+  };
   if (targets.size()) {
-    CHECK_EQ(targets.size(), targets_meta.size());
-    for (int i = 0; i < static_cast<int>(targets_meta.size()); ++i) {
-      const auto& te = targets[i];
+    getTableIdColIdFunc = [&targets_meta, &targets](const int idx) {
+      const auto& te = targets[idx];
       const auto alias = te->get_resname();
-      CHECK_EQ(alias, targets_meta[i].get_resname());
+      CHECK_EQ(alias, targets_meta[idx].get_resname());
       const auto target_expr = te->get_expr();
       const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
       if (col_var) {
         const auto type_info = target_expr->get_type_info();
-        const bool is_dict_enc_str = type_info.is_string() && type_info.get_compression() == kENCODING_DICT;
-        alias_info_map.insert(std::make_pair(
-            alias,
-            ::QueryRenderer::QueryDataLayout::AliasInfo(
-                {col_var->get_table_id(), col_var->get_column_id(), col_var->get_comp_param(), is_dict_enc_str})));
+        CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param());
+        return std::make_pair(col_var->get_table_id(), col_var->get_column_id());
       }
+      return std::make_pair(-1, -1);
+    };
+  }
+
+  for (auto i : target_column_indices) {
+    const auto alias = targets_meta[i].get_resname();
+    if (rowid_info.use_idx && static_cast<int>(i) == rowid_info.idx && !is_projection_query) {
+      // Adding the row index of the results as our rowid in these cases, not the rowid of
+      // the primary table
+      attr_info.emplace_back(alias, SQLTypeInfo(kBIGINT, true), -1, -1);
+    } else {
+      int table_id, col_id;
+      std::tie(table_id, col_id) = getTableIdColIdFunc(i);
+      attr_info.emplace_back(alias, targets_meta[i].get_type_info(), table_id, col_id);
     }
   }
 
   if (rowid_info.use_idx && rowid_info.idx < 0) {
-    attr_names.push_back("rowid");
-    attr_types.push_back(::QueryRenderer::QueryDataLayout::AttrType::UINT64);
+    attr_info.emplace_back("rowid", SQLTypeInfo(kBIGINT, true), -1, -1);
   }
 
   // here, we used to override align_bytes with the UBO alignment
@@ -176,10 +166,10 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
   auto raw_data = new char[num_data_bytes];
   std::memset(raw_data, 0, num_data_bytes);
 
-  auto query_data_layout =
-      new ::QueryRenderer::QueryDataLayout(attr_names, attr_types, alias_info_map, decimal_to_scale);
-
-  return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(query_data_layout),
+  return {std::shared_ptr<::QueryRenderer::QueryDataLayout>(
+              new ::QueryRenderer::QueryDataLayout(std::move(attr_info),
+                                                   ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
+                                                   ::QueryRenderer::QueryDataLayout::query_sql_type_to_render_type)),
           target_column_indices,
           std::unique_ptr<char[]>(raw_data),
           num_data_bytes,
@@ -305,37 +295,27 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
   CHECK(render_query_data && (render_query_data->isInSituDataFlagUnset() || render_query_data->hasInSituData()));
   render_query_data->setInSituDataIfUnset(true);  // this function is only called in in-situ rendering cases
 
-  std::vector<std::string> attr_names{"key"};
-  std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types{::QueryRenderer::QueryDataLayout::AttrType::INT64};
-  std::unordered_map<std::string, ::QueryRenderer::QueryDataLayout::AliasInfo> alias_info_map;
-  std::unordered_map<std::string, uint64_t> decimal_to_scale;
+  std::vector<::QueryRenderer::QueryDataLayout::AliasInfo> attr_info;
+  attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
   for (const auto te : render_query_data->targets) {
     const auto alias = te->get_resname();
-    attr_names.push_back(alias);
+    int table_id = -1, col_id = -1;
     const auto target_expr = te->get_expr();
-    const auto type_info = target_expr->get_type_info();
-    attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(alias, type_info));
-    if (type_info.is_decimal()) {
-      decimal_to_scale.insert(std::make_pair(alias, exp_to_scale(type_info.get_scale())));
-    }
+    const auto& type_info = target_expr->get_type_info();
     const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
     if (col_var) {
-      const bool is_dict_enc_str = type_info.is_string() && type_info.get_compression() == kENCODING_DICT;
-      const auto it_ok = alias_info_map.insert(std::make_pair(
-          alias,
-          ::QueryRenderer::QueryDataLayout::AliasInfo(
-              {col_var->get_table_id(), col_var->get_column_id(), col_var->get_comp_param(), is_dict_enc_str})));
-      CHECK(it_ok.second);
+      CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param());
+      table_id = col_var->get_table_id();
+      col_id = col_var->get_column_id();
     }
+    attr_info.emplace_back(alias, type_info, table_id, col_id);
   }
 
   // TODO(alex): make it more general, only works for projection queries
   std::shared_ptr<::QueryRenderer::QueryDataLayout> query_data_layout(
-      new ::QueryRenderer::QueryDataLayout(attr_names,
-                                           attr_types,
-                                           alias_info_map,
-                                           decimal_to_scale,
+      new ::QueryRenderer::QueryDataLayout(std::move(attr_info),
                                            ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
+                                           ::QueryRenderer::QueryDataLayout::query_sql_type_to_render_type,
                                            EMPTY_KEY_64,
                                            0));
 
@@ -763,10 +743,8 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
        use_index_buffer ? row_count * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData) : 0});
 
   std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(new ::QueryRenderer::QueryDataLayout(
-      {"x", "y"},
-      {::QueryRenderer::QueryDataLayout::AttrType::DOUBLE, ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE},
-      {{}},
-      {{}},
+      {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+       ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))},
       vertex_layout));
 
   render_manager_->bufferLineData(vega_data_table_name,
@@ -1468,10 +1446,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       // vertex data layout
       std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(new ::QueryRenderer::QueryDataLayout(
-          {"x", "y"},
-          {::QueryRenderer::QueryDataLayout::AttrType::DOUBLE, ::QueryRenderer::QueryDataLayout::AttrType::DOUBLE},
-          {{}},
-          {{}}));
+          {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))}));
 
       // create the cache
       render_manager_->createPolyTableCache(
@@ -1661,27 +1637,17 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
   }
 
   CHECK(query_data_layout);
-  const auto col_real_name_it = query_data_layout->attrAliasToName.find(col_name);
-  if (col_real_name_it == query_data_layout->attrAliasToName.end()) {
-    std::string aliases = "[";
-    for (auto itr = query_data_layout->attrAliasToName.begin(); itr != query_data_layout->attrAliasToName.end();
-         ++itr) {
-      if (itr != query_data_layout->attrAliasToName.begin()) {
-        aliases += ", ";
-      }
-      aliases += itr->first;
-    }
-    aliases += "]";
-
+  if (!query_data_layout->isKnownAlias(col_name)) {
     throw std::runtime_error("Cannot find the column alias \"" + col_name +
-                             "\" in the render data layout map. The map knows of these aliases: " + aliases +
-                             ". Cannot get string ids.");
+                             "\" in the render data layout map. Cannot get string ids.");
   }
 
-  if (!col_real_name_it->second.isdictstr) {
+  const auto& aliasInfo = query_data_layout->getAliasInfo(col_name);
+  if (!aliasInfo.typeInfo.is_string() || aliasInfo.typeInfo.get_compression() != kENCODING_DICT) {
     throw std::runtime_error("The column alias \"" + col_name +
                              "\" is not a dictionary-encoded string column. Cannot get string ids.");
   }
+  const int dict_id = aliasInfo.typeInfo.get_comp_param();
 
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
   if (results) {
@@ -1703,10 +1669,9 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
         col_name + ".");
   }
 
-  auto sdp = getStringDictionaryProxy(col_real_name_it->second.dictid, row_set_mem_owner_to_use, false);
+  auto sdp = getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
   if (!sdp) {
-    throw std::runtime_error("The string dictionary for dictionary id " +
-                             std::to_string(col_real_name_it->second.dictid) +
+    throw std::runtime_error("The string dictionary for dictionary id " + std::to_string(dict_id) +
                              " is undefined. Cannot get string ids for column alias \"" + col_name + "\".");
   }
 
@@ -1718,7 +1683,6 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
       const auto errStr = "The string \"" + col_val +
                           "\" does not have a valid id in the dictionary-encoded string column aliased by \"" +
                           col_name + "\".";
-
       if (warn) {
         LOG(WARNING) << errStr;
       } else {

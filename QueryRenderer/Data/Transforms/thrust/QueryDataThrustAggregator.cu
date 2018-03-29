@@ -337,7 +337,7 @@ AnyDataType runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                   const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                   Targs... Fargs) {
   const auto& attrInfo = dataLayout->getAttributeInfo(columnName);
-  const auto dataType = getQueryDataTypeFromGLBufferAttrType(attrInfo.type);
+  const auto dataType = convertToQueryDataType(attrInfo.type);
   auto op = F(invalidkey ? *invalidkey : 0);
   auto offset = buf->getOffsetBytes(dataLayout);
   auto dataPtr = thrustDataPtr + offset;

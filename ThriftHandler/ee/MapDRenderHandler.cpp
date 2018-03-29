@@ -149,18 +149,12 @@ std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFro
 
   RelAlgExecutor ra_executor(executor, cat);
   auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
-
-  std::vector<std::string> attr_names;
-  std::vector<::QueryRenderer::QueryDataLayout::AttrType> attr_types;
-  for (auto& target_meta : result.getTargetsMeta()) {
-    attr_names.push_back(target_meta.get_resname());
-    const auto type_info = target_meta.get_type_info();
-    attr_types.push_back(::QueryRenderer::QueryDataLayout::sql_type_to_render_type(attr_names.back(), type_info));
-  }
-
-  return std::make_pair(
-      result,
-      QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(attr_names, attr_types, {{}}, {{}})));
+  return std::make_pair(result,
+                        QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(
+                            &cat,
+                            render_info->targets,
+                            QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
+                            QueryRenderer::QueryDataLayout::query_sql_type_to_render_type)));
 }
 
 QueryRenderer::RenderQueryExecuteData execute_render_query(

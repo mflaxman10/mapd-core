@@ -6,6 +6,7 @@
 #include <Rendering/Colors/ColorLAB.h>
 #include <Rendering/Colors/ColorHCL.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <Shared/sqltypes.h>
 
 #include <memory>
 
@@ -161,7 +162,8 @@ struct TypeToQueryDataTypeSelector<std::string> {
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);
-QueryDataType getQueryDataTypeFromGLBufferAttrType(const ::Rendering::GL::Resources::GLBufferAttrType attrType);
+QueryDataType convertToQueryDataType(const ::Rendering::GL::Resources::GLBufferAttrType gltype);
+QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo);
 
 template <QueryDataType dataType>
 struct QueryDataTypeSelector {

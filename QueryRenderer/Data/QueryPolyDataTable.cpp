@@ -386,7 +386,7 @@ GLBufferLayoutShPtr SqlQueryPolyDataTableCache::getAttributeGLDataLayout(const s
 QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::string& attrName,
                                                                      const QueryDataLayoutShPtr& vboLayout,
                                                                      const QueryDataLayoutShPtr& ssboLayout) {
-  return getQueryDataTypeFromGLBufferAttrType(getAttributeGLTypeFromLayout(attrName, vboLayout, ssboLayout));
+  return convertToQueryDataType(getAttributeGLTypeFromLayout(attrName, vboLayout, ssboLayout));
 }
 
 GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLTypeFromLayout(const std::string& attrName,
@@ -1378,7 +1378,7 @@ std::map<GpuId, QueryBufferWkPtr> PolyDataTable::getAttributeDataBuffers(const s
 }
 
 QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) {
-  return getQueryDataTypeFromGLBufferAttrType(getAttributeGLType(attrName));
+  return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
 GLBufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) {

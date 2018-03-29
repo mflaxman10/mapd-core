@@ -42,7 +42,6 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
                       "GLShaderBlockLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
 
-    int offset = 0;
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
     BaseTypeGL* typeGL = attrTypeInfo[enumVal].get();
@@ -52,34 +51,13 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     // Starting with the basics.
 
     int dataSz = sizeof(T);
-    switch (_layoutType) {
-      case ShaderBlockLayoutType::STD140:
-        // the rules for how memory is laid out for these types are defined
-        // in section 7.6.2.2. (page 137) of the latest opengl spec:
-        // https://www.opengl.org/registry/doc/glspec45.core.pdf#page=159
-
-        if (numComponents == 3) {
-          offset = dataSz * 4;
-        } else {
-          offset = dataSz * numComponents;
-        }
-        break;
-      case ShaderBlockLayoutType::STD430:
-        // allow std430 for now
-        // @TODO simon.eves verify packing! see above!
-        if (numComponents == 3) {
-          offset = dataSz * 4;
-        } else {
-          offset = dataSz * numComponents;
-        }
-        break;
-      default:
-        break;
-    }
+    const auto offset = _addDataFromSizeInternal(dataSz, numComponents);
 
     _attrMap.emplace_back(attrName, type, typeGL, -1, _itemByteSize);
     _itemByteSize += offset;
   }
+
+  void addAttribute(const std::string& attrName, const GLBufferAttrType type);
 
   // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix storage order, etc.)
   std::string buildShaderBlockCode(const std::string& blockName,
@@ -104,6 +82,8 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   static int maxUniformBlockSize;
   static int shaderStorageBufferOffsetAlignment;
   static int maxShaderStorageBlockSize;
+
+  int _addDataFromSizeInternal(const int datasz, const int numcomponents);
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {

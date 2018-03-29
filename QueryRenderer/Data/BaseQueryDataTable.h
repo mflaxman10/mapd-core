@@ -146,7 +146,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON, public BaseQuer
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 
-  void _clear();
+  void _clear(const bool clear_row_set_mem_owner);
 };
 
 }  // namespace QueryRenderer

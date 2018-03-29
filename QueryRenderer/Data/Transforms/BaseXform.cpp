@@ -34,7 +34,7 @@ std::map<GpuId, QueryBufferWkPtr> BaseXform::getAttributeDataBuffers(const std::
 
 QueryDataType BaseXform::getAttributeType(const std::string& attrName) {
   CHECK(_dataLayoutPtr);
-  return getQueryDataTypeFromGLBufferAttrType(_dataLayoutPtr->getAttributeType(attrName));
+  return convertToQueryDataType(_dataLayoutPtr->getAttributeType(attrName));
 }
 
 ::Rendering::GL::Resources::GLBufferAttrType BaseXform::getAttributeGLType(const std::string& attrName) {

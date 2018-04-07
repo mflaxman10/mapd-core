@@ -210,6 +210,10 @@ void HAHandler::get_views(std::vector<std::string>& _return, const TSessionId& s
   mapd_handler_->get_views(_return, session);
 };
 
+void HAHandler::get_tables_meta(std::vector<TTableMeta>& _return, const TSessionId& session) {
+  mapd_handler_->get_tables_meta(_return, session);
+}
+
 void HAHandler::get_users(std::vector<std::string>& _return, const TSessionId& session) {
   mapd_handler_->get_users(_return, session);
 };

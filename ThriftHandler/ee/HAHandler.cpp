@@ -596,6 +596,34 @@ void HAHandler::deallocate_df(const TSessionId& session,
                               const TDeviceType::type device_type,
                               const int32_t device_id) {}
 
+// dashboards
+void HAHandler::get_dashboard(TDashboard& _return, const TSessionId& session, const int32_t dashboard_id) {
+  mapd_handler_->get_dashboard(_return, session, dashboard_id);
+}
+void HAHandler::get_dashboards(std::vector<TDashboard>& _return, const TSessionId& session) {
+  mapd_handler_->get_dashboards(_return, session);
+}
+int32_t HAHandler::create_dashboard(const TSessionId& session,
+                                    const std::string& dashboard_name,
+                                    const std::string& dashboard_state,
+                                    const std::string& image_hash,
+                                    const std::string& dashboard_metadata) {
+  return mapd_handler_->create_dashboard(session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
+}
+void HAHandler::replace_dashboard(const TSessionId& session,
+                                  const int32_t dashboard_id,
+                                  const std::string& dashboard_name,
+                                  const std::string& dashboard_owner,
+                                  const std::string& dashboard_state,
+                                  const std::string& image_hash,
+                                  const std::string& dashboard_metadata) {
+  mapd_handler_->replace_dashboard(
+      session, dashboard_id, dashboard_name, dashboard_owner, dashboard_state, image_hash, dashboard_metadata);
+}
+void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashboard_id) {
+  mapd_handler_->delete_dashboard(session, dashboard_id);
+}
+
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,
                                            const std::vector<TColumn>& cols) {

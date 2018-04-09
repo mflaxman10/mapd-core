@@ -39,7 +39,12 @@ T convertType(const QueryDataType type, const boost::any& value) {
     }
     case QueryDataType::LINE_JOIN_ENUM:
     case QueryDataType::SYMBOL_SHAPE_ENUM: {
-      int val = boost::any_cast<int>(value);
+      int val;
+      try {
+        val = boost::any_cast<unsigned int>(value);
+      } catch (const boost::bad_any_cast&) {
+        val = boost::any_cast<int>(value);
+      }
       return static_cast<T>(val);
     }
     case QueryDataType::STRING:

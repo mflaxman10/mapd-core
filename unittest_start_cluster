@@ -1,0 +1,94 @@
+#!/bin/bash
+
+set -e
+
+OPTS=`getopt -o ihaz: --long init-db,help,aggregator,zummy: -n 'parse-options' -- "$@"`
+
+if [ $? != 0 ] ; then echo "Failed parsing options." >&2 ; exit 1 ; fi
+
+eval set -- "$OPTS"
+
+INITDB=false
+HELP=false
+AGGREGATOR=false
+
+while true; do
+  case "$1" in
+    -i | --init-db ) INITDB=true; shift ;;
+    -h | --help )    HELP=true; shift ;;
+    -a | --aggregator ) AGGREGATOR=true; shift ;;
+    -- ) shift; break ;;
+    * ) break ;;
+  esac
+done
+
+
+trap 'trap - SIGTERM && kill -- -$$' SIGINT SIGTERM EXIT
+
+if $HELP ; then
+  echo "Usage $0 "
+  echo "  "
+  echo "  -i/--init-db     - initialise DBs"
+  echo "  -a/--aggregatorb - also start an aggregator node (on port 9091)"
+  exit 0
+fi;
+
+if $INITDB ; then
+  echo "Initialising DBs...."
+  rm -rf Tests/tmp
+  mkdir Tests/tmp
+  ./bin/initdb -f --data Tests/tmp
+
+  rm -rf unittest_cluster_data
+
+  mkdir unittest_cluster_data
+  mkdir unittest_cluster_data/leaf1
+  ./bin/initdb -f --data unittest_cluster_data/leaf1
+
+  mkdir unittest_cluster_data/leaf2
+  ./bin/initdb -f --data unittest_cluster_data/leaf2
+
+  mkdir unittest_cluster_data/sds
+fi
+
+echo '[' > unittest_cluster_data/cluster.js
+echo '{"host": "localhost", "port": 9191, "role": "dbleaf"},' >> unittest_cluster_data/cluster.js
+echo '{"host": "localhost", "port": 9291, "role": "dbleaf"},' >> unittest_cluster_data/cluster.js 
+echo '{"host": "localhost", "port": 9041, "role": "string"}' >> unittest_cluster_data/cluster.js
+echo ']' >> unittest_cluster_data/cluster.js
+
+echo Using config
+cat unittest_cluster_data/cluster.js
+echo
+
+if  $AGGREGATOR ; then
+  echo "Also starting an aggregator node on port localhost:9091"
+else
+  echo "You can start ExecuteTest in aggregator mode in the following way:"
+  echo "./ExecuteTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"
+fi
+echo
+echo
+
+./bin/StringDictionaryServer --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
+MAPD_SDS1_PID=$!
+
+./bin/mapd_server unittest_cluster_data/leaf1 --port 9191 --http-port 9190 --calcite-port 9192 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
+MAPD_LEAD1_PID=$!
+
+./bin/mapd_server unittest_cluster_data/leaf2 --port 9291 --http-port 9290 --calcite-port 9292 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
+MAPD_LEAD2_PID=$!
+
+if $AGGREGATOR ; then
+  ./bin/mapd_server Tests/tmp --port 9091 --http-port 9090 --calcite-port 9092 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
+  MAPD_AGG_PID=$!
+else
+  MAPD_AGG_PID=$MAPD_LEAD2_PID
+fi
+
+
+wait $MAPD_LEAD1_PID
+wait $MAPD_LEAD2_PID
+wait $MAPD_SDS1_PID
+wait $MAPD_AGG_PID
+

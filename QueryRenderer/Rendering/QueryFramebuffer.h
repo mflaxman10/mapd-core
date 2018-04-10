@@ -40,7 +40,8 @@ class QueryFramebuffer {
   QueryFramebuffer(QueryRenderCompositor* compositor,
                    ::Rendering::GL::GLRenderer* renderer,
                    const bool useInt64Id = true,
-                   const bool* overrideDepth = nullptr);
+                   const bool* overrideDepth = nullptr,
+                   const bool* overrideStencil = nullptr);
   ~QueryFramebuffer();
 
   void resize(int width, int height);

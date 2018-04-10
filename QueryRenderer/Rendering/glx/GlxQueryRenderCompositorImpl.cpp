@@ -552,7 +552,10 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   _renderer->makeActiveOnCurrentThread();
 
   _framebufferPtr->setHitTest(accumulatorScalePtr ? false : doHitTest);
-  _framebufferPtr->setDepthTest(doDepthTest);
+
+  // TODO(croot): when full depth testing is supported, make sure to
+  // _framebufferPtr->setDepthTest(doDepthTest);
+  _framebufferPtr->setDepthTest(false);
   _framebufferPtr->bindToRenderer(_renderer);
 
   _renderer->setViewport(0, 0, width, height);
@@ -584,7 +587,10 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     }
 
     _framebufferPtr->setHitTest(doHitTest);
-    _framebufferPtr->setDepthTest(doDepthTest);
+
+    // TODO(croot): when full depth testing is supported, make sure to
+    // _framebufferPtr->setDepthTest(doDepthTest);
+    _framebufferPtr->setDepthTest(false);
     _framebufferPtr->bindToRenderer(_renderer);
   }
 

@@ -491,20 +491,17 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
     gpuDataPtr->makeActiveOnCurrentThread();
 
     if (i == startDevice && numGpus > 1) {
-      _gpuCache->compositorPtr.reset(new QueryRenderCompositor(this,
-                                                               gpuDataPtr->rendererPtr,
-                                                               defaultWidth,
-                                                               defaultHeight,
-                                                               numSamples,
-                                                               true,
-                                                               true,
-                                                               // TODO(croot): do depth testing.
-                                                               // NOTE: depth is turned on here in order that
-                                                               // poly rendering, which uses it for properly layering
-                                                               // stroke/fills, is turned on, but the compositing
-                                                               // currently doesn't use depth
-                                                               true,
-                                                               supportsInt64));
+      _gpuCache->compositorPtr.reset(
+          new QueryRenderCompositor(this,
+                                    gpuDataPtr->rendererPtr,
+                                    defaultWidth,
+                                    defaultHeight,
+                                    numSamples,
+                                    true,
+                                    // TODO(croot): do depth testing/stenciling in the compositor.
+                                    false,
+                                    false,
+                                    supportsInt64));
     }
 
     gpuDataPtr->queryResultBufferPtr.reset(new QueryResultVertexBuffer(renderer.get(), renderMemBytes));
@@ -530,8 +527,9 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
 
     if (_gpuCache->compositorPtr) {
       const bool overrideCompositorDepth = true;
-      gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(_gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth));
+      const bool overrideCompositorStencil = true;
+      gpuDataPtr->msFramebufferPtr.reset(new QueryFramebuffer(
+          _gpuCache->compositorPtr.get(), renderer.get(), true, &overrideCompositorDepth, &overrideCompositorStencil));
     } else {
       gpuDataPtr->msFramebufferPtr.reset(
           new QueryFramebuffer(renderer.get(), defaultWidth, defaultHeight, true, true, true, numSamples));

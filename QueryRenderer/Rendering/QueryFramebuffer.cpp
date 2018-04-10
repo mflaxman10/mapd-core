@@ -77,7 +77,8 @@ QueryFramebuffer::QueryFramebuffer(GLRenderer* renderer,
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
                                    ::Rendering::GL::GLRenderer* renderer,
                                    const bool useInt64Id,
-                                   const bool* overrideDepth)
+                                   const bool* overrideDepth,
+                                   const bool* overrideStencil)
     // TODO(croot): Temporarily creating a way to override whether depth
     // testing can be activated for the framebuffer. We're doing this
     // because we're currently only using depth testing for symbols/polys in
@@ -86,14 +87,12 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
     // When we get to a point that we need to composite using depth
     // too, then we can remove the overrideDepth argument.
 
-    // @TODO(simon.eves) make stencil work in compositor mode
-
     : _defaultDoHitTest(compositor->doHitTest()),
       _defaultDoDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
-      _defaultDoStencil(compositor->doStencil()),
+      _defaultDoStencil(overrideStencil ? *overrideStencil : compositor->doStencil()),
       _doHitTest(compositor->doHitTest()),
       _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
-      _doStencil(compositor->doStencil()) {
+      _doStencil(overrideStencil ? *overrideStencil : compositor->doStencil()) {
   _init(compositor, renderer, useInt64Id);
 }
 
@@ -165,11 +164,19 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
   //
   // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
   if (_defaultDoDepthTest && _defaultDoStencil) {
-    _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, compositor->getWidth(), compositor->getHeight(), compositor->getNumSamples());
+    _rbo = createFboRenderbuffer(rsrcMgr,
+                                 FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER,
+                                 compositor->getWidth(),
+                                 compositor->getHeight(),
+                                 compositor->getNumSamples());
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
     attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
   } else if (_defaultDoDepthTest) {
-    _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_BUFFER, compositor->getWidth(), compositor->getHeight(), compositor->getNumSamples());
+    _rbo = createFboRenderbuffer(rsrcMgr,
+                                 FboRenderBuffer::DEPTH_BUFFER,
+                                 compositor->getWidth(),
+                                 compositor->getHeight(),
+                                 compositor->getNumSamples());
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
   }
 

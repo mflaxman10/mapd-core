@@ -497,8 +497,13 @@ void QueryRenderManager::_initialize(Rendering::WindowManager& windowMgr,
                                                                defaultHeight,
                                                                numSamples,
                                                                true,
-                                                               // TODO(croot): do depth testing
-                                                               false,
+                                                               true,
+                                                               // TODO(croot): do depth testing.
+                                                               // NOTE: depth is turned on here in order that
+                                                               // poly rendering, which uses it for properly layering
+                                                               // stroke/fills, is turned on, but the compositing
+                                                               // currently doesn't use depth
+                                                               true,
                                                                supportsInt64));
     }
 

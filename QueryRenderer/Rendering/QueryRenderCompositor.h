@@ -24,29 +24,34 @@ class QueryRenderCompositorImpl {
  public:
   virtual ~QueryRenderCompositorImpl() {}
 
-  size_t getWidth() {
+  size_t getWidth() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->getWidth();
   }
 
-  size_t getHeight() {
+  size_t getHeight() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->getHeight();
   }
 
-  size_t getNumSamples() {
+  size_t getNumSamples() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->getNumSamples();
   }
 
-  bool doHitTest() {
+  bool doHitTest() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->doHitTest();
   }
 
-  bool doDepthTest() {
+  bool doDepthTest() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->doDepthTest();
+  }
+
+  bool doStencil() const {
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->doStencil();
   }
 
   ::Rendering::Renderer* getRenderer() {
@@ -128,14 +133,14 @@ class QueryRenderCompositorImpl {
                             const size_t height,
                             const size_t numSamples,
                             const bool doHitTest,
-                            const bool doDepthTest
-                            /* const bool doStencil */)
+                            const bool doDepthTest,
+                            const bool doStencil)
       : _renderManager(prnt), _framebufferPtr(nullptr) {
     CHECK(rendererPtr);
     ::Rendering::GL::GLRenderer* renderer = dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get());
     CHECK(renderer);
     _framebufferPtr.reset(
-        new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, /* doStencil */ false, numSamples));
+        new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, doStencil, numSamples));
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -151,11 +156,12 @@ class QueryRenderCompositor {
  public:
   ~QueryRenderCompositor();
 
-  size_t getWidth();
-  size_t getHeight();
-  size_t getNumSamples();
-  bool doHitTest();
-  bool doDepthTest();
+  size_t getWidth() const;
+  size_t getHeight() const;
+  size_t getNumSamples() const;
+  bool doHitTest() const;
+  bool doDepthTest() const;
+  bool doStencil() const;
   ::Rendering::Renderer* getRenderer();
   ::Rendering::GL::GLRenderer* getGLRenderer();
   QueryFramebufferShPtr getFramebuffer();
@@ -203,6 +209,7 @@ class QueryRenderCompositor {
                         const size_t numSamples,
                         const bool doHitTest,
                         const bool doDepthTest,
+                        const bool doStencil,
                         const bool supportsInt64);
 
   std::unique_ptr<Impl::QueryRenderCompositorImpl> _implPtr;

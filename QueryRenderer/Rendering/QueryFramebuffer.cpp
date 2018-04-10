@@ -90,10 +90,10 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
 
     : _defaultDoHitTest(compositor->doHitTest()),
       _defaultDoDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
-      _defaultDoStencil(false),
+      _defaultDoStencil(compositor->doStencil()),
       _doHitTest(compositor->doHitTest()),
       _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest()),
-      _doStencil(false) {
+      _doStencil(compositor->doStencil()) {
   _init(compositor, renderer, useInt64Id);
 }
 
@@ -156,23 +156,20 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
-  if (_defaultDoDepthTest) {
-    // TODO(croot): Temporarily creating a render buffer here that isn't
-    // registered with the compositor. This is because we're currently only
-    // using depth rendering for symbols/polys to properly layer filled
-    // and stroked geom and don't need to composite using depth across multi
-    // gpus. When we get to a point that we need to composite using depth
-    // too, replace the following createFboRenderbuffer(...) call with:
-    //
-    // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
-
-    // @TODO(simon.eves) stencil support
-
-    _rbo = createFboRenderbuffer(rsrcMgr,
-                                 FboRenderBuffer::DEPTH_BUFFER,
-                                 compositor->getWidth(),
-                                 compositor->getHeight(),
-                                 compositor->getNumSamples());
+  // TODO(croot): Temporarily creating a render buffer here that isn't
+  // registered with the compositor. This is because we're currently only
+  // using depth rendering for symbols/polys to properly layer filled
+  // and stroked geom and don't need to composite using depth across multi
+  // gpus. When we get to a point that we need to composite using depth
+  // too, replace the following createFboRenderbuffer(...) call with:
+  //
+  // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
+  if (_defaultDoDepthTest && _defaultDoStencil) {
+    _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, compositor->getWidth(), compositor->getHeight(), compositor->getNumSamples());
+    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
+    attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
+  } else if (_defaultDoDepthTest) {
+    _rbo = createFboRenderbuffer(rsrcMgr, FboRenderBuffer::DEPTH_BUFFER, compositor->getWidth(), compositor->getHeight(), compositor->getNumSamples());
     attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
   }
 

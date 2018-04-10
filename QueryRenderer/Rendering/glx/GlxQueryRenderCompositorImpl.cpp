@@ -49,8 +49,9 @@ GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(QueryRenderManager* p
                                                            const size_t numSamples,
                                                            const bool doHitTest,
                                                            const bool doDepthTest,
+                                                           const bool doStencil,
                                                            const bool supportsInt64)
-    : QueryRenderCompositorImpl(prnt, rendererPtr, width, height, numSamples, doHitTest, doDepthTest),
+    : QueryRenderCompositorImpl(prnt, rendererPtr, width, height, numSamples, doHitTest, doDepthTest, doStencil),
       _rendererPtr(rendererPtr) {
   CHECK(rendererPtr);
   _renderer = dynamic_cast<GlxGLRenderer*>(rendererPtr.get());

@@ -48,6 +48,7 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                const size_t numSamples,
                                const bool doHitTest,
                                const bool doDepthTest,
+                               const bool doStencil,
                                const bool supportsInt64);
 
   void _initAccumResources(size_t width, size_t height, size_t depth);

@@ -21,6 +21,7 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                              const size_t numSamples,
                                              const bool doHitTest,
                                              const bool doDepthTest,
+                                             const bool doStencil,
                                              const bool supportsInt64)
     :
 #ifdef MAPDGL_GLX
@@ -31,6 +32,7 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                                            numSamples,
                                                            doHitTest,
                                                            doDepthTest,
+                                                           doStencil,
                                                            supportsInt64))
 #elif MAPDGL_EGL
       _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
@@ -40,6 +42,7 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                                            numSamples,
                                                            doHitTest,
                                                            doDepthTest,
+                                                           doStencil,
                                                            supportsInt64))
 #else
       _implPtr(nullptr)
@@ -49,29 +52,34 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
 
-size_t QueryRenderCompositor::getWidth() {
+size_t QueryRenderCompositor::getWidth() const {
   CHECK(_implPtr);
   return _implPtr->getWidth();
 }
 
-size_t QueryRenderCompositor::getHeight() {
+size_t QueryRenderCompositor::getHeight() const {
   CHECK(_implPtr);
   return _implPtr->getHeight();
 }
 
-size_t QueryRenderCompositor::getNumSamples() {
+size_t QueryRenderCompositor::getNumSamples() const {
   CHECK(_implPtr);
   return _implPtr->getNumSamples();
 }
 
-bool QueryRenderCompositor::doHitTest() {
+bool QueryRenderCompositor::doHitTest() const {
   CHECK(_implPtr);
   return _implPtr->doHitTest();
 }
 
-bool QueryRenderCompositor::doDepthTest() {
+bool QueryRenderCompositor::doDepthTest() const {
   CHECK(_implPtr);
   return _implPtr->doDepthTest();
+}
+
+bool QueryRenderCompositor::doStencil() const {
+  CHECK(_implPtr);
+  return _implPtr->doStencil();
 }
 
 ::Rendering::Renderer* QueryRenderCompositor::getRenderer() {

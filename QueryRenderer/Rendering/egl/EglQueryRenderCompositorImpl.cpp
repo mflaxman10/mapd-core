@@ -267,8 +267,9 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(QueryRenderManager* p
                                                            const size_t numSamples,
                                                            const bool doHitTest,
                                                            const bool doDepthTest,
+                                                           const bool doStencil,
                                                            const bool supportsInt64)
-    : QueryRenderCompositorImpl(prnt, rendererPtr, width, height, numSamples, doHitTest, doDepthTest),
+    : QueryRenderCompositorImpl(prnt, rendererPtr, width, height, numSamples, doHitTest, doDepthTest, doStencil),
       _startGpuId(prnt->getStartGpuId()),
       _rebuildCudaConsumedRsrcs(false) {
 #ifdef HAVE_CUDA

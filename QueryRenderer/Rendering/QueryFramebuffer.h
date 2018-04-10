@@ -76,6 +76,7 @@ class QueryFramebuffer {
   size_t getNumSamples() const;
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
+  bool doStencil() const { return _doStencil; }
 
   void setHitTest(bool doHitTest);
   void setDepthTest(bool doDepthTest);

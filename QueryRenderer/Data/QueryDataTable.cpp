@@ -122,37 +122,17 @@ bool SqlQueryDataTableJSON::hasData() const {
 }
 
 bool SqlQueryDataTableJSON::hasAttribute(const std::string& attrName) const {
-  // all vbos should have the same set of columns, so only need to check the first one.
-  auto itr = _perGpuData.begin();
-
-  if (itr == _perGpuData.end()) {
-    return false;
-  }
-
-  // TODO(croot): throw a warning/error if the vbo isn't initialized?
-  return (itr->second.vbo ? itr->second.vbo->hasAttribute(attrName, getVboQueryDataLayout()) : false);
+  const auto layout = getVboQueryDataLayout();
+  return (layout ? layout->hasAttribute(attrName) : false);
 }
 
 std::set<std::string> SqlQueryDataTableJSON::getAllAttrNames() const {
-  // all vbos should have the same set of columns
-  std::set<std::string> rtn;
-  auto itr = _perGpuData.begin();
-
-  if (itr != _perGpuData.end() && itr->second.vbo) {
-    auto qlayout = getVboQueryDataLayout();
-    auto gllayout = (qlayout ? qlayout->getBufferLayout() : nullptr);
-    if (!gllayout) {
-      auto glvbo = itr->second.vbo->getGLVertexBufferPtr();
-      CHECK_EQ(glvbo->getNumBufferLayouts(), 1);
-      gllayout = glvbo->getBufferLayoutAtIndex(0);
-    }
-    CHECK(gllayout);
-    for (int i = 0; i < gllayout->numAttributes(); ++i) {
-      rtn.insert((*gllayout)[i].name);
-    }
+  const auto layout = getVboQueryDataLayout();
+  if (layout) {
+    const auto attrs = layout->getAllAttrNames();
+    return std::set<std::string>(attrs.begin(), attrs.end());
   }
-
-  return rtn;
+  return {};
 }
 
 QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
@@ -188,15 +168,12 @@ QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrNam
 }
 
 GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& attrName) {
-  // all vbos should have the same set of columns, so only need to check the first one.
-  auto itr = _perGpuData.begin();
-  CHECK(itr != _perGpuData.end());
-
-  RUNTIME_EX_ASSERT(itr->second.vbo,
+  const auto layout = getVboQueryDataLayout();
+  RUNTIME_EX_ASSERT(layout,
                     _printInfo(true) + ": Cannot get attribute type for attribute \"" + attrName +
-                        "\" in vega table \"" + getName() + "\". The table's vbo has not been initialized yet.");
+                        "\" in vega table \"" + getName() + "\". The table has not been initialized with data yet.");
 
-  return itr->second.vbo->getAttributeType(attrName, _vboQueryDataLayoutPtr);
+  return layout->getBufferLayout()->getAttributeType(attrName);
 }
 
 GLBufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {

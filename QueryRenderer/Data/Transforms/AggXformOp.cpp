@@ -176,8 +176,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(AggOpClass* agg_o
     } else if (!must_have_data) {
       op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
     } else {
-      throw std::runtime_error("There is no dependency data from which to calculate the " +
-                               to_string(agg_op->getOpType()) + " operator. Data is required.");
+      throw OpEmptyDataError("There is no data for operator " + to_string(agg_op->getOpType()) + ".");
     }
   }
   return {eval_finished, op_eval};
@@ -248,8 +247,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
       } else if (!must_have_data) {
         op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
       } else {
-        throw std::runtime_error("There is no data from which to calculate the " + to_string(agg_op->getOpType()) +
-                                 " operator. Data is required.");
+        throw OpEmptyDataError("There is no data for operator " + to_string(agg_op->getOpType()) + ".");
       }
 
       if (is_distrib_render) {
@@ -262,8 +260,13 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
         eval_finished = ctx->isAggregatorRender();
       }
     } else {
-      CHECK(is_distrib_render);
-      eval_finished = false;
+      if (is_distrib_render) {
+        eval_finished = false;
+      } else if (!must_have_data) {
+        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
+      } else {
+        throw OpEmptyDataError("There is no data for operator " + to_string(agg_op->getOpType()) + ".");
+      }
     }
   }
   return {eval_finished, op_eval};
@@ -466,6 +469,8 @@ const XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
   try {
     return evaluateThrustOperator(
         this, _prntXform.lock(), _inputs, getCudaMgr(), getRenderContext(), evaluatorName, mappedBuffers, true);
+  } catch (OpEmptyDataError& err) {
+    throw err;
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
@@ -511,6 +516,8 @@ const XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
   try {
     return evaluateThrustOperator(
         this, _prntXform.lock(), _inputs, getCudaMgr(), getRenderContext(), evaluatorName, mappedBuffers, true);
+  } catch (OpEmptyDataError& err) {
+    throw err;
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
   }
@@ -817,7 +824,7 @@ template <typename T>
 struct DistinctResultsUnion {
   static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data, AnyDataType& currval) {
     std::vector<T> tmpvec1, tmpvec2;
-    std::vector<T>*resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
+    std::vector<T> *resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
 
     CHECK(currval.isVector());
     auto& currresultvec = currval.getVectorRef<T>();
@@ -1058,8 +1065,8 @@ struct DistinctHistogramResultsUnion {
                                                                       AnyDataType& currcnt) {
     std::vector<T> tmpvec1, tmpvec2;
     std::vector<uint32_t> tmpcnt1, tmpcnt2;
-    std::vector<T>*result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
-    std::vector<uint32_t>*result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
+    std::vector<T> *result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
+    std::vector<uint32_t> *result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
 
     CHECK(currval.isVector());
     CHECK(currcnt.isVector());

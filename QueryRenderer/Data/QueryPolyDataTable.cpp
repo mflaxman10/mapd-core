@@ -367,10 +367,6 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
   return rtn;
 }
 
-QueryDataType getAttributeTypeFromLayout(const std::string& attrName,
-                                         const QueryDataLayoutShPtr& vertLayout = nullptr,
-                                         const QueryDataLayoutShPtr& uniformLayout = nullptr);
-
 QueryDataType SqlQueryPolyDataTableCache::getAttributeType(const std::string& attrName) {
   return getAttributeTypeFromLayout(attrName);
 }

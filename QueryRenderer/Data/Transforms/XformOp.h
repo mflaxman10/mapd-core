@@ -79,15 +79,21 @@ class XformOp {
   TypedEvalResult<T> evaluateValue(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
     RUNTIME_EX_ASSERT(!_isVector,
                       std::string(*this) + ": Cannot evaluate to a singular value. This op results in an vector.");
-    auto evalResult = evaluate(evaluatorName, mappedBuffers);
-    if (!evalResult.eval_finished) {
-      return {false, T(0)};
+
+    try {
+      auto evalResult = evaluate(evaluatorName, mappedBuffers);
+      if (!evalResult.eval_finished) {
+        return {false, T(0)};
+      }
+      const auto& dataResults = evalResult.getDataResults();
+      CHECK_EQ(dataResults.size(), 1);
+      CHECK(dataResults[0]);
+      CHECK(!dataResults[0]->isVector());
+      return {evalResult.eval_finished, dataResults[0]->getVal<T>()};
+    } catch (OpEmptyDataError& err) {
+      LOG(WARNING) << std::string(*this) << " " << err.what() << " Using a value of 0.";
     }
-    auto dataResults = evalResult.getDataResults();
-    CHECK_EQ(dataResults.size(), 1);
-    CHECK(dataResults[0]);
-    CHECK(!dataResults[0]->isVector());
-    return {evalResult.eval_finished, dataResults[0]->getVal<T>()};
+    return {true, T(0)};
   }
 
   template <typename T,
@@ -98,15 +104,20 @@ class XformOp {
   TypedArrayResult<T> evaluateVector(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
     RUNTIME_EX_ASSERT(_isVector,
                       std::string(*this) + ": Cannot evaluate to an vector. This op results in singular value.");
-    auto evalResult = evaluate(evaluatorName, mappedBuffers);
-    if (!evalResult.eval_finished) {
-      return {false, std::vector<T>()};
+    try {
+      auto evalResult = evaluate(evaluatorName, mappedBuffers);
+      if (!evalResult.eval_finished) {
+        return {false, std::vector<T>()};
+      }
+      const auto& dataResults = evalResult.getDataResults();
+      CHECK_EQ(dataResults.size(), 1);
+      CHECK(dataResults[0]);
+      CHECK(dataResults[0]->isVector());
+      return {evalResult.eval_finished, dataResults[0]->getVectorVal<T>()};
+    } catch (OpEmptyDataError& err) {
+      LOG(WARNING) << std::string(*this) << " " << err.what() << " Using an empty vector.";
     }
-    auto dataResults = evalResult.getDataResults();
-    CHECK_EQ(dataResults.size(), 1);
-    CHECK(dataResults[0]);
-    CHECK(dataResults[0]->isVector());
-    return {evalResult.eval_finished, dataResults[0]->getVectorVal<T>()};
+    return {true, std::vector<T>()};
   }
 
   const EvalResult evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr);

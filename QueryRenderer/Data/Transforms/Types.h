@@ -13,6 +13,11 @@
 
 namespace QueryRenderer {
 
+class OpEmptyDataError : public std::runtime_error {
+ public:
+  OpEmptyDataError(const std::string& details) : std::runtime_error(details) {}
+};
+
 class BaseXform;
 typedef std::shared_ptr<BaseXform> XformShPtr;
 typedef std::weak_ptr<BaseXform> XformWkPtr;

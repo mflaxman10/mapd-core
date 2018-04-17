@@ -176,6 +176,17 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
           align_bytes};
 }
 
+struct LineVertexBufferVisitor : public boost::static_visitor<double> {
+  double operator()(const float& f) const { return static_cast<double>(f); }
+  double operator()(const double& d) const { return d; }
+  double operator()(const int64_t& i) const { return static_cast<double>(i); }
+  double operator()(const NullableString& n) const {
+    throw std::runtime_error(
+        "Cannot convert NullableString to line vertex buffer data. Possibly column validation failure.");
+    return 0;
+  }
+};
+
 void setLineVertexBufferDataEntry(
     const std::shared_ptr<std::vector<double>>& vertexDataShPtr,
     const ::QueryRenderer::SqlQueryLineJSONParser::LineVertexDataTemplate& vertexDataTemplate,
@@ -184,22 +195,8 @@ void setLineVertexBufferDataEntry(
     const size_t num_duplicate_entries) {
   CHECK_EQ(row.size(), targets.size());
 
-  auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv, const TargetMetaInfo& target) {
-    const auto type_info = target.get_type_info();
-    if (type_info.is_fp() || type_info.is_array()) {
-      if (type_info.get_type() == kFLOAT || type_info.get_subtype() == kFLOAT) {
-        const auto float_ptr = boost::get<float>(scalar_tv);
-        return static_cast<double>(*float_ptr);
-      } else {
-        const auto double_ptr = boost::get<double>(scalar_tv);
-        CHECK(double_ptr);
-        return *double_ptr;
-      }
-    } else {
-      const auto i64_ptr = boost::get<int64_t>(scalar_tv);
-      CHECK(i64_ptr);
-      return static_cast<double>(*i64_ptr);
-    }
+  auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv) {
+    return boost::apply_visitor(LineVertexBufferVisitor{}, *scalar_tv);
   };
 
   int ctr = num_duplicate_entries - 1;
@@ -208,7 +205,7 @@ void setLineVertexBufferDataEntry(
     const auto tv = row[col_idx];
     const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
     if (scalar_tv) {
-      vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv, targets[col_idx]));
+      vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
           vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
@@ -220,7 +217,7 @@ void setLineVertexBufferDataEntry(
     const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
     CHECK(scalar_tv_vector);
     for (const ScalarTargetValue scalar_tv : *scalar_tv_vector) {
-      vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv, targets[col_idx]));
+      vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
       if (ctr == 0) {
         for (size_t i = 0; i < num_duplicate_entries; i++) {
           vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
@@ -234,6 +231,42 @@ void setLineVertexBufferDataEntry(
     vertexDataShPtr->push_back(*(vertexDataShPtr->end() - num_duplicate_entries));
   }
 }
+
+struct RenderDataEntryFunctor : public boost::static_visitor<char*> {
+  RenderDataEntryFunctor(bool use_executor_rowidx, const size_t& resultrow_entry_idx, char* dataptr)
+      : use_executor_rowidx_(use_executor_rowidx), resultrow_entry_idx_(resultrow_entry_idx), dataptr_(dataptr) {}
+
+  char* operator()(const int64_t& i) const {
+    if (use_executor_rowidx_) {
+      std::memcpy(dataptr_, &i, sizeof(int64_t));
+      return dataptr_ + sizeof(int64_t);
+    } else {
+      std::memcpy(dataptr_, &resultrow_entry_idx_, sizeof(decltype(resultrow_entry_idx_)));
+      return dataptr_ + sizeof(decltype(resultrow_entry_idx_));
+    }
+  }
+
+  char* operator()(const float& f) const {
+    double d = static_cast<double>(f);
+    std::memcpy(dataptr_, &d, sizeof(double));
+    return dataptr_ + sizeof(double);
+  }
+
+  char* operator()(const double& d) const {
+    std::memcpy(dataptr_, &d, sizeof(double));
+    return dataptr_ + sizeof(double);
+  }
+
+  char* operator()(const NullableString& n) const {
+    throw std::runtime_error(
+        "Unable to copy a NullableString into a vertex or uniform/ssbo buffer. Possible column type mismatch.");
+    return dataptr_;
+  }
+
+  bool use_executor_rowidx_;
+  const size_t resultrow_entry_idx_;
+  char* dataptr_;
+};
 
 void setRenderDataEntry(RenderDataQueryResult& render_data,
                         const std::vector<TargetValue>& row,
@@ -251,31 +284,12 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
   for (auto col_idx : render_data.target_column_indices) {
     const auto tv = row[col_idx];
     const auto scalar_tv = boost::get<ScalarTargetValue>(&tv);
-    const auto i64_ptr = boost::get<int64_t>(scalar_tv);
 
     // TODO(croot): get attr offset per row from the layout
     // and use here
-    if (i64_ptr) {
-      if (rowid_info.use_idx && static_cast<int>(col_idx) == rowid_info.idx && !is_projection_query) {
-        std::memcpy(dataptr, &resultrow_entry_idx, sizeof(decltype(resultrow_entry_idx)));
-        dataptr += sizeof(decltype(resultrow_entry_idx));
-      } else {
-        std::memcpy(dataptr, i64_ptr, sizeof(int64_t));
-        dataptr += sizeof(int64_t);
-      }
-      continue;
-    }
-    const auto float_ptr = boost::get<float>(scalar_tv);
-    if (float_ptr) {
-      const double dval = *float_ptr;  // TODO(alex): remove this conversion
-      std::memcpy(dataptr, &dval, sizeof(double));
-      dataptr += sizeof(double);
-      continue;
-    }
-    const auto double_ptr = boost::get<double>(scalar_tv);
-    CHECK(double_ptr);
-    std::memcpy(dataptr, double_ptr, sizeof(double));
-    dataptr += sizeof(double);
+    bool use_resultrow_rowidx = static_cast<int>(col_idx) == rowid_idx && !is_projection_query;
+    const auto renderDataEntryFunctor = RenderDataEntryFunctor(!use_resultrow_rowidx, resultrow_entry_idx, dataptr);
+    dataptr = boost::apply_visitor(renderDataEntryFunctor, *scalar_tv);
   }
 
   if (rowid_info.use_idx && rowid_info.idx < 0) {
@@ -543,8 +557,14 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   for (const auto& target : resultTargets) {
     const auto type_info = target.get_type_info();
     if (type_info.is_array() && !(type_info.get_subtype() == kFLOAT || type_info.get_subtype() == kDOUBLE)) {
-      std::string msg = std::string("Unable to complete line rendering request. Array column " + target.get_resname() +
-                                    " is not of type `float` or `double`.");
+      const auto msg = std::string("Unable to complete line rendering request. Array column " + target.get_resname() +
+                                   " is not of type `float` or `double`.");
+      LOG(ERROR) << msg;
+      throw std::runtime_error(msg);
+    }
+    if (type_info.is_geometry() && !(type_info.get_type() == kLINESTRING || type_info.get_type() == kPOINT)) {
+      const auto msg = std::string("Unable to complete line rendering request. Geo column " + target.get_resname() +
+                                   " (" + type_info.get_type_name() + ") is not of type `kLINESTIRNG` or `kPOINT`.");
       LOG(ERROR) << msg;
       throw std::runtime_error(msg);
     }

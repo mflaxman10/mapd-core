@@ -296,7 +296,6 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     DataColumnShPtr columnPtr;
     auto dataTablePtr = dynamic_cast<DataTable*>(dataRefPtr);
-    CHECK(dataTablePtr);
     if (dataTablePtr) {
       columnPtr = dataTablePtr->getColumn(columnName);
     } else {
@@ -313,7 +312,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     auto dataColumnPtr = dynamic_cast<TDataColumn<T>*>(columnPtr.get());
 
-    if (dataColumnPtr != nullptr) {
+    if (dataColumnPtr == nullptr) {
       throw std::runtime_error("Data column " + columnName + " is of type " + to_string(columnPtr->getColumnType()) +
                                " is not compatible with domain/range data of type " + to_string(getType()));
     }

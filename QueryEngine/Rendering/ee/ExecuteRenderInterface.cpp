@@ -69,11 +69,6 @@ size_t get_data_row_size(const std::vector<TargetMetaInfo>& targets,
   return sz;
 }
 
-struct RenderRowIdIndexInfo {
-  int idx;
-  bool use_idx;
-};
-
 struct RenderDataQueryResult {
   std::shared_ptr<::QueryRenderer::QueryDataLayout> render_data_layout;
   std::vector<unsigned int> target_column_indices;
@@ -90,7 +85,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
                                             const std::vector<unsigned int>& target_column_indices,
                                             const size_t entry_count,
                                             const size_t gpuId,
-                                            const RenderRowIdIndexInfo& rowid_info,
+                                            const int rowid_idx,
                                             const ::QueryRenderer::RenderQuerySpecialtyType renderQueryType,
                                             const bool is_projection_query,
                                             const size_t additional_col_count = 0) {
@@ -101,7 +96,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
   // that all data is encoded into 8-byte chunks. Keeping this consistent
   // in both cases for now.
 
-  if (rowid_info.use_idx && rowid_info.idx < 0) {  // TODO(croot): optionally add the rowid column
+  if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
                                                    // adding the rowid column automatically if it doesn't exist
     row_size += DefaultNumBytesPerColumnType;
     align_bytes += DefaultNumBytesPerColumnType;
@@ -130,7 +125,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
 
   for (auto i : target_column_indices) {
     const auto alias = targets_meta[i].get_resname();
-    if (rowid_info.use_idx && static_cast<int>(i) == rowid_info.idx && !is_projection_query) {
+    if (static_cast<int>(i) == rowid_idx && !is_projection_query) {
       // Adding the row index of the results as our rowid in these cases, not the rowid of
       // the primary table
       attr_info.emplace_back(alias, SQLTypeInfo(kBIGINT, true), -1, -1);
@@ -141,7 +136,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
     }
   }
 
-  if (rowid_info.use_idx && rowid_info.idx < 0) {
+  if (rowid_idx < 0) {
     attr_info.emplace_back("rowid", SQLTypeInfo(kBIGINT, true), -1, -1);
   }
 
@@ -273,7 +268,7 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
                         const std::vector<TargetMetaInfo>& targets,
                         const size_t rowidx,
                         const size_t resultrow_entry_idx,
-                        const RenderRowIdIndexInfo& rowid_info,
+                        const int rowid_idx,
                         const size_t align_bytes,
                         const bool is_projection_query) {
   CHECK_EQ(row.size(), targets.size());
@@ -292,7 +287,7 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
     dataptr = boost::apply_visitor(renderDataEntryFunctor, *scalar_tv);
   }
 
-  if (rowid_info.use_idx && rowid_info.idx < 0) {
+  if (rowid_idx < 0) {
     std::memcpy(dataptr, &resultrow_entry_idx, sizeof(decltype(resultrow_entry_idx)));
     dataptr += sizeof(decltype(resultrow_entry_idx));
   }
@@ -607,7 +602,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                                                  data_query_indices,
                                                  row_count,
                                                  gpu_idx,
-                                                 RenderRowIdIndexInfo({rowid_idx, true}),
+                                                 rowid_idx,
                                                  ::QueryRenderer::RenderQuerySpecialtyType::LINES,
                                                  is_projection_query);
 
@@ -657,7 +652,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
                        resultTargets,
                        row_idx,
                        resultrow_entry_idx,
-                       RenderRowIdIndexInfo({rowid_idx, true}),
+                       rowid_idx,
                        data_query_result.align_bytes,
                        is_projection_query);
 
@@ -1366,7 +1361,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                                    target_column_indices,
                                                    row_count,
                                                    gpuId,
-                                                   RenderRowIdIndexInfo({rowid_idx, true}),
+                                                   rowid_idx,
                                                    ::QueryRenderer::RenderQuerySpecialtyType::POLYS,
                                                    is_projection_query);
 
@@ -1473,7 +1468,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                          resultTargets,
                          output_row_idx,
                          entry_idx,
-                         RenderRowIdIndexInfo({rowid_idx, true}),
+                         rowid_idx,
                          data_query_result.align_bytes,
                          is_projection_query);
     };
@@ -1638,7 +1633,7 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                                                  target_column_indices,
                                                  row_count,
                                                  gpu_idx,
-                                                 RenderRowIdIndexInfo({rowid_idx, true}),
+                                                 rowid_idx,
                                                  ::QueryRenderer::RenderQuerySpecialtyType::NONE,
                                                  false);
 
@@ -1649,7 +1644,7 @@ std::shared_ptr<ResultSet> Executor::renderNonInSituData(const std::string& quer
                        resultTargets,
                        row_idx,
                        resultrow_entry_idx,
-                       RenderRowIdIndexInfo({rowid_idx, true}),
+                       rowid_idx,
                        data_query_result.align_bytes,
                        false);
   };

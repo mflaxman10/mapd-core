@@ -47,7 +47,7 @@ constexpr char PointMarkProjectionPolicy::DeclFuncNameStr[];
 PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::POINTS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
       _size(this, "size", ctx),
-      _fillColor(this, "fillColor", ctx, true, false),
+      _fillColor(this, "fillColor", ctx),
       _fillOpacity(this, "fillOpacity", ctx, true, false) {
   _usedProps = {&_x, &_y, &_size, &_opacity, &_fillColor, &_fillOpacity};
 

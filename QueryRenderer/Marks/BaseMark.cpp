@@ -1103,7 +1103,7 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
     
     addProjectionFuncToProp(propName, propFuncName);    
     
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
+    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
       // NOTE: Because the domains of scales can be coerced into

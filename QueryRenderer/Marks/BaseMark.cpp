@@ -1100,6 +1100,9 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
   for (auto prop : props) {
     propName = prop->getName();
     const std::string propFuncName = prop->getGLSLFunc();
+    
+    addProjectionFuncToProp(propName, propFuncName);    
+    
     std::regex funcRegex(propFuncName + "\\((\\s*[\\w.<>]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
@@ -1119,7 +1122,7 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
-
+     
       bool found = false;
       for (auto& shaderSrc : shaderSrcs) {
         if (!shaderSrc.length()) {

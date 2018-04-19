@@ -20,6 +20,9 @@ if(ENABLE_CUDA)
     list(APPEND NVCC_BUILD_TYPE_ARGS -O3)
   endif()
 
+  # TODO(croot): grab MAPD_DEFINITIONS from root CMakeLists.txt
+  set(MAPD_DEFINITIONS "-DHAVE_CUDA")
+
   add_custom_command(
       DEPENDS Data/Transforms/thrust/QueryDataThrustAggregator.cu
       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o

@@ -4,7 +4,15 @@
 #include "../../../Utils/AnyDataType.h"
 #include "../Types.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
+
+#ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>
+#else
+namespace thrust {
+template <typename T>
+struct device_ptr {};
+}  // namespace thrust
+#endif  // HAVE_CUDA
 
 namespace QueryRenderer {
 namespace thrust {
@@ -157,6 +165,7 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
   static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,
                                           const OpEvaluatorShPtr& dep_op,
                                           Targs&&... Fargs) {
+#ifdef HAVE_CUDA
     std::shared_ptr<ThrustDepResultOpEvaluator> op(new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
     try {
       op->runOpFromDepResults(dep_op);
@@ -164,6 +173,9 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
       throw std::runtime_error(err.what());
     }
     return op;
+#else
+    THROW_RUNTIME_EX("Thrust-dependendent transform operators are not supported without CUDA.");
+#endif  // HAVE_CUDA
   }
 
  protected:

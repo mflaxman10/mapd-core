@@ -5,7 +5,6 @@
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
-#include "thrust/QueryDataThrustAggregator.h"
 #endif  // HAVE_CUDA
 
 #include <CudaMgr/CudaMgr.h>

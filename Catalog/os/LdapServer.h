@@ -24,26 +24,14 @@
 #ifndef LDAPSERVER_H
 #define LDAPSERVER_H
 
-#include <string>
-#include <glog/logging.h>
+#include "Catalog/AuthMetadata.h"
 
-/*
- * @type LdapMetadata
- * @brief ldap data for using ldap server for authentication
- */
-struct LdapMetadata {
-  LdapMetadata(const std::string& uri, const std::string& dn) : uri(uri), distinguishedName(dn) {}
-  LdapMetadata() {}
-  int32_t port;
-  std::string uri;
-  std::string distinguishedName;
-  std::string domainComp;
-};
+#include <string>
 
 class LdapServer {
  public:
   LdapServer() {}
-  LdapServer(const LdapMetadata& ldapMetadata) {}
+  LdapServer(const AuthMetadata& authMetadata) {}
   bool authenticate_user(const std::string& userName, const std::string& passwd) { return false; }
   bool inUse() { return false; }
 };

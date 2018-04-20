@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
   bool read_only = false;
   bool allow_loop_joins = false;
   bool enable_legacy_syntax = true;
-  LdapMetadata ldapMetadata;
+  AuthMetadata authMetadata;
   MapDParameters mapd_parameters;
 #ifdef HAVE_RENDERING
   bool enable_rendering = true;
@@ -281,10 +281,10 @@ int main(int argc, char** argv) {
                      "Calcite port number");
 #ifdef MAPD_EDITION_EE
   desc.add_options()("ldap-uri",
-                     po::value<std::string>(&ldapMetadata.uri)->default_value(std::string("")),
+                     po::value<std::string>(&authMetadata.uri)->default_value(std::string("")),
                      "ldap server uri. Enterprise only.");
   desc.add_options()("ldap-dn",
-                     po::value<std::string>(&ldapMetadata.distinguishedName)
+                     po::value<std::string>(&authMetadata.distinguishedName)
                          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
                      "ldap DN Distinguished Name. Enterprise only.");
 #endif  // MAPD_EDITION_EE
@@ -686,8 +686,8 @@ int main(int argc, char** argv) {
   LOG(INFO) << " MapD Server Port  " << mapd_parameters.mapd_server_port;
   LOG(INFO) << " MapD Calcite Port  " << mapd_parameters.calcite_port;
 
-  boost::algorithm::trim_if(ldapMetadata.distinguishedName, boost::is_any_of("\"'"));
-  boost::algorithm::trim_if(ldapMetadata.uri, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.distinguishedName, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.uri, boost::is_any_of("\"'"));
 
   // rudimetary signal handling to try to guarantee the logging gets flushed to files
   // on shutdown
@@ -709,7 +709,7 @@ int main(int argc, char** argv) {
                                                         start_gpu,
                                                         reserved_gpu_mem,
                                                         num_reader_threads,
-                                                        ldapMetadata,
+                                                        authMetadata,
                                                         mapd_parameters,
                                                         db_convert_dir,
                                                         enable_legacy_syntax,

@@ -14,15 +14,15 @@ LdapServer::LdapServer() {
   ldapInUse = false;
 }
 
-LdapServer::LdapServer(const LdapMetadata& ldapMetadata) : ldapInUse(false) {
+LdapServer::LdapServer(const AuthMetadata& authMetadata) : ldapInUse(false) {
 #ifdef MAPD_EDITION_EE
-  if (ldapMetadata.uri.empty()) {
+  if (authMetadata.uri.empty()) {
     ldapInUse = false;
   } else {
-    LOG(INFO) << "LDAP being used for Authentication, uri: " << ldapMetadata.uri
-              << " DN: " << ldapMetadata.distinguishedName;
+    LOG(INFO) << "LDAP being used for Authentication, uri: " << authMetadata.uri
+              << " DN: " << authMetadata.distinguishedName;
     ldapInUse = true;
-    ldapMetadata_ = ldapMetadata;
+    authMetadata_ = authMetadata;
   }
 #endif  // MAPD_EDITION_EE
 }
@@ -36,15 +36,15 @@ bool LdapServer::authenticate_user(const std::string& userName, const std::strin
   LDAP* ldp;
   int rc, version;
   berval creds;
-  int maxLength = userName.length() + ldapMetadata_.distinguishedName.length() + 10;
+  int maxLength = userName.length() + authMetadata_.distinguishedName.length() + 10;
   char bind_dn[maxLength];
 
-  snprintf(bind_dn, maxLength, ldapMetadata_.distinguishedName.c_str(), userName.c_str());
+  snprintf(bind_dn, maxLength, authMetadata_.distinguishedName.c_str(), userName.c_str());
   LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
 
   /* Open LDAP Connection */
   /* Get a handle to an LDAP connection. */
-  rc = ldap_initialize(&ldp, ldapMetadata_.uri.c_str());
+  rc = ldap_initialize(&ldp, authMetadata_.uri.c_str());
   if (rc != LDAP_SUCCESS) {
     LOG(ERROR) << "ldap_initialize failed " << ldap_err2string(rc);
     return false;

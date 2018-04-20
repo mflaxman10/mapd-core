@@ -33,7 +33,7 @@ namespace UltraLight
         /// @brief Constructor.
         /// 
         /// @param in_restrictions      Restrictions that may be applied to the metadata table
-        ULTablesMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions, boost::shared_ptr<MapDClient>client, 
+        ULTablesMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions, boost::shared_ptr<MapDPersistentClient>client, 
 			TSessionId sessionId, simba_wstring catalog, simba_wstring schema);
 
         /// @brief Destructor.
@@ -69,7 +69,7 @@ namespace UltraLight
 
     // Private =====================================================================================
     private:
-		void InitializeData(boost::shared_ptr<MapDClient>client, TSessionId sessionId, simba_wstring 
+		void InitializeData(boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId, simba_wstring 
 			catalog, simba_wstring schema);
 
 		/// @brief struct describing a single SQL type.

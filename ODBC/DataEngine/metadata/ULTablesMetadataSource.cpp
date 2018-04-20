@@ -6,8 +6,7 @@
 ///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
 // =================================================================================================
 
-#include "gen-cpp/MapD.h"
-#include <thrift/Thrift.h>
+#include "MapDPersistentClient.h"
 #include "ULTablesMetadataSource.h"
 
 #include "BadColumnException.h"
@@ -21,7 +20,7 @@ using namespace Simba::DSI;
 
 // Public ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULTablesMetadataSource::ULTablesMetadataSource(DSIMetadataRestrictions& in_restrictions, boost::shared_ptr<MapDClient>client, 
+ULTablesMetadataSource::ULTablesMetadataSource(DSIMetadataRestrictions& in_restrictions, boost::shared_ptr<MapDPersistentClient>client, 
 	TSessionId sessionId, simba_wstring catalog, simba_wstring schema) :
     DSIMetadataSource(in_restrictions),
     m_hasStartedFetch(false)
@@ -131,7 +130,7 @@ bool ULTablesMetadataSource::Move(DSIDirection in_direction, simba_signed_native
 }
 // Private =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULTablesMetadataSource::InitializeData(boost::shared_ptr<MapDClient>client, TSessionId sessionId, 
+void ULTablesMetadataSource::InitializeData(boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId, 
 	simba_wstring catalog, simba_wstring schema)
 {
 	//	m_Tables.reserve(25);

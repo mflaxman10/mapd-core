@@ -10,10 +10,9 @@
 #define _SIMBA_ULTRALIGHT_ULCONNECTION_H_
 
 #include "gen-cpp/MapD.h"
+#include "MapDPersistentClient.h"
 #include "UltraLight.h"
-#include <thrift/transport/TSocket.h>
-#include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/transport/TBufferTransports.h>
+
 #include "DSIConnection.h"
 #include "DSIDriverProperties.h"
 
@@ -136,7 +135,7 @@ namespace UltraLight
 			Simba::DSI::DSIConnSettingResponseMap& out_connectionSettings,
 			bool in_allowEmpty = true);
 
-		boost::shared_ptr<MapDClient> m_client;
+		boost::shared_ptr<MapDPersistentClient> m_client;
 
 		// MapD session ID.
 		TSessionId m_SessionId;

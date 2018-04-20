@@ -23,7 +23,7 @@
     <ProjectGuid>{A5D5C427-B34E-4195-8673-9D248B5CCC49}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>MapDInstaller</RootNamespace>
-    <WindowsTargetPlatformVersion>10.0.14393.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0.15063.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -42,15 +42,15 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v141</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v141</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v141</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v141</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -98,6 +98,8 @@
       <SubSystem>Console</SubSystem>
       <AdditionalDependencies>legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACUIAccess>false</UACUIAccess>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -105,7 +107,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <AdditionalOptions />
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
@@ -113,10 +115,14 @@
       <SubSystem>Console</SubSystem>
       <AdditionalDependencies>legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACUIAccess>false</UACUIAccess>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y readme.md c:\mapd\odbc\installer\readme.txt
-C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\odbc\installer\*.xml c:\mapd\odbc\installer\*.dll c:\mapd\odbc\installer\*.exe c:\mapd\odbc\installer\*.txt -mem=AES256</Command>
+      <Command>xcopy /Y readme.md readme.txt
+      move readme.txt c:\mapd\odbc\installer\readme.txt
+xcopy /y c:\mapd\odbc\bin\*.dll c:\mapd\odbc\installer
+xcopy /y ..\DataAccessComponents\ErrorMessages\en-US\*.xml c:\mapd\odbc\installer
+      </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -133,6 +139,8 @@ C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\o
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <AdditionalDependencies>legacy_stdio_definitions.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACUIAccess>false</UACUIAccess>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -142,7 +150,7 @@ C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\o
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <PrecompiledHeaderFile />
     </ClCompile>
@@ -151,11 +159,15 @@ C:\Progra~1\7-Zip\7z  a -r c:\mapd\odbc\installer\mapdinstaller.zip -w c:\mapd\o
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <AdditionalDependencies>legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACUIAccess>false</UACUIAccess>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y readme.md c:\mapd\odbc\installer\readme.txt
+      <Command>xcopy /Y readme.md readme.txt
+      move readme.txt c:\mapd\odbc\installer
 xcopy /y c:\mapd\odbc\bin\*.dll c:\mapd\odbc\installer
-xcopy /y c:\MapD\ODBC\ErrorMessages\en-us\*.xml c:\mapd\odbc\installer</Command>
+xcopy /y ..\DataAccessComponents\ErrorMessages\en-US\*.xml c:\mapd\odbc\installer
+      </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -163,7 +175,6 @@ xcopy /y c:\MapD\ODBC\ErrorMessages\en-us\*.xml c:\mapd\odbc\installer</Command>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
-    <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="MapDInstaller.rc" />

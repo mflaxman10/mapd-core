@@ -6,8 +6,7 @@
 ///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
 // =================================================================================================
 
-#include <thrift/Thrift.h>
-#include "gen-cpp/MapD.h"
+#include "MapDPersistentClient.h"
 #include "ULConnection.h"
 #include "ULColumnsMetadataSource.h"
 
@@ -18,16 +17,13 @@
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
 
-using namespace ::apache::thrift;
-using namespace ::apache::thrift::protocol;
-using namespace ::apache::thrift::transport; 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 
 // Public ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULColumnsMetadataSource::ULColumnsMetadataSource(DSIMetadataRestrictions& in_restrictions, std::string table,
-	boost::shared_ptr<MapDClient>client, TSessionId sessionId, simba_wstring catalog, simba_wstring schema) :
+	boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId, simba_wstring catalog, simba_wstring schema) :
     DSIMetadataSource(in_restrictions),
     m_hasStartedFetch(false)
 {
@@ -129,7 +125,7 @@ bool ULColumnsMetadataSource::GetMetadata(
 
         case DSI_NUM_PREC_RADIX_COLUMN_TAG:
         {
-            if (m_rowItr->m_dataType == SQL_NUMERIC)
+            if (m_rowItr->m_dataType == SQL_NUMERIC || m_rowItr->m_dataType == SQL_DECIMAL)
             {
                 *reinterpret_cast<simba_int16*>(in_data->GetBuffer()) = NUMPREC_EXACT;
             }
@@ -265,7 +261,7 @@ bool ULColumnsMetadataSource::Move(DSIDirection in_direction, simba_signed_nativ
 
 // Private =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULColumnsMetadataSource::InitializeData(std::string table, boost::shared_ptr <MapDClient>client,
+void ULColumnsMetadataSource::InitializeData(std::string table, boost::shared_ptr <MapDPersistentClient>client,
 	TSessionId sessionId, simba_wstring catalog, simba_wstring schema)
 {
     m_columns.reserve(3);
@@ -281,34 +277,12 @@ void ULColumnsMetadataSource::InitializeData(std::string table, boost::shared_pt
 		thrift_tables.push_back(table);
 	else
 	{
-		try
-		{
-			client->get_tables(thrift_tables, sessionId);
-		}
-		catch (TMapDException& e)
-		{
-			ULTHROW1(DIAG_BASE_TABLE_OR_VIEW_MISSING, L"MDMapDException", e.error_msg);
-		}
-		catch (TException& te)
-		{
-			ULTHROW1(DIAG_BASE_TABLE_OR_VIEW_MISSING, L"MDThriftException", te.what());
-		}	
+		client->get_tables(thrift_tables, sessionId);
 	}
 	for (const auto& tname : thrift_tables)
 	{
-		try
-		{
-            client->get_table_details(table_details, sessionId, tname);
-			row_descriptor = table_details.row_desc;
-		}
-		catch (TMapDException& e)
-		{
-			ULTHROW1(DIAG_BASE_TABLE_OR_VIEW_MISSING, L"MDMapDException", e.error_msg);
-		}
-	    catch (TException& te)
-		{
-			ULTHROW1(DIAG_BASE_TABLE_OR_VIEW_MISSING, L"MDThriftException", te.what());
-		}
+        client->get_table_details(table_details, sessionId, tname);
+		row_descriptor = table_details.row_desc;
 
 		info.Reset();
 		int ordinal_position = 0;
@@ -339,75 +313,77 @@ void ULColumnsMetadataSource::InitializeData(std::string table, boost::shared_pt
 			case TDatumType::SMALLINT:
 			{
 				info.m_dataType = SQL_SMALLINT;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 5;
 				break;
 			}
 			case TDatumType::INT:
 			{
 				info.m_dataType = SQL_INTEGER;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 10;
 				break;
 			}
 			case TDatumType::BIGINT:
 			{
 				info.m_dataType = SQL_BIGINT;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 20;
 				break;
 			}
 			case TDatumType::FLOAT:
 			case TDatumType::DOUBLE:
 			{
 				info.m_dataType = SQL_FLOAT;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = 15;
+				info.m_bufferLength = 0;
+				info.m_columnSize = 15;
 				break;
 			}
 			case TDatumType::DECIMAL:
 			{
 				info.m_dataType = SQL_DECIMAL;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
-				info.m_decimalDigits = typeInfo.precision;
+				info.m_decimalDigits = typeInfo.scale;
+				info.m_bufferLength = typeInfo.precision + 2;
+				info.m_columnSize = typeInfo.precision;
 				break;
 			}
 			case TDatumType::TIME:
 			{
 				info.m_dataType = SQL_TYPE_TIME;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 8;
 				break;
 			}
 			case TDatumType::TIMESTAMP:
 			{
 				info.m_dataType = SQL_TYPE_TIMESTAMP;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 19;
 				break;
 			}
 			case TDatumType::DATE:
 			{
 				info.m_dataType = SQL_TYPE_DATE;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 10;
 				break;
 			}
 			case TDatumType::BOOL:
 			{
 				info.m_dataType = SQL_BIT;
-				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
+				info.m_decimalDigits = info.m_bufferLength = 0;
+				info.m_columnSize = 1;
 				break;
 			}
 			case TDatumType::INTERVAL_YEAR_MONTH:
 				info.m_dataType = SQL_INTERVAL_YEAR_TO_MONTH;
 				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-                                break;
+                break;
 			case TDatumType::INTERVAL_DAY_TIME:
 				info.m_dataType = SQL_INTERVAL_DAY_TO_SECOND;
 				info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
-                                break;
+                break;
 			}
 			info.m_tableCatalog = catalog;
 			info.m_tableSchema = schema;

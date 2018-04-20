@@ -28,9 +28,6 @@ namespace Simba
 {
 namespace UltraLight
 {
-    // Number of rows.
-    const simba_uint32 PERSON_ROW_COUNT = 7;
-
     /// @brief UltraLight sample data table "Person".
     ///
     /// This class hard-codes data for a result set, in a production driver this would return 

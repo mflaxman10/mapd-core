@@ -6,6 +6,7 @@
 ///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
 // =================================================================================================
 
+
 #include "gen-cpp/MapD.h"
 #include "ULDataEngine.h"
 #include "ULStatement.h"
@@ -21,7 +22,13 @@
 #include "ULQueryExecutor.h"
 #include "ULSchemaOnlyMetadataSource.h"
 #include "ULTablesMetadataSource.h"
+#include "ULTablePrivMetadataSource.h"
 #include "ULTypeInfoMetadataSource.h"
+
+#undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
+#include <boost/algorithm/string.hpp>
+
+#include <regex>
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -123,6 +130,67 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
             return new ULTypeInfoMetadataSource(in_restrictions, IsODBCVersion3());
         }
 
+		/// DSI_TABLE_PRIVILEGES_METADATA: Table containing metadata for the privileges tables
+		///     defined in the data source.
+		///
+		/// The metadata source representing this table will have the following output columns
+		///   defined by SimbaEngine:
+		///		
+		///		For ODBC: 
+		///			DSI_CATALOG_NAME_COLUMN_TAG 
+		///			DSI_SCHEMA_NAME_COLUMN_TAG
+		///			DSI_TABLE_NAME_COLUMN_TAG
+		///			DSI_GRANTOR_COLUMN_TAG
+		///			DSI_GRANTEE_COLUMN_TAG
+		///			DSI_PRIVILEGE_COLUMN_TAG
+		///			DSI_ISGRANTABLE_COLUMN_TAG
+		/// 
+		/// SimbaEngine will call GetMetadata() on the metadata source for each of the above
+		///   column tags, before moving on to retrieving the custom columns defined by the DSII.
+		///
+		/// SimbaEngine will pass in values for the following as part of the restrictions for 
+		///   the metadata source: 
+		///
+		///     DSI_CATALOG_NAME_COLUMN_TAG, if it is not a search pattern.
+		///     DSI_SCHEMA_NAME_COLUMN_TAG, if it is not a search pattern.
+		///     DSI_TABLE_NAME_COLUMN_TAG, if it is not a search pattern.
+		///
+		///    The ODBC result set returned by this table must be ordered by:
+		///
+		///     DSI_CATALOG_NAME_COLUMN_TAG 
+		///     DSI_SCHEMA_NAME_COLUMN_TAG
+		///     DSI_TABLE_NAME_COLUMN_TAG
+		///     DSI_PRIVILEGE_COLUMN_TAG
+		///     DSI_GRANTEE_COLUMN_TAG
+		///
+		case DSI_TABLE_PRIVILEGES_METADATA:
+		{
+			std::string catalogName;
+			std::string schemaName;
+			std::string tableName;
+
+			DSIMetadataRestrictions::iterator it = in_restrictions.find(DSI_CATALOG_NAME_COLUMN_TAG);
+			if (it != in_restrictions.end())
+				catalogName = it->second.GetAsPlatformString();
+			else
+				catalogName = "";
+
+			it = in_restrictions.find(DSI_SCHEMA_NAME_COLUMN_TAG);
+			if (it != in_restrictions.end())
+				schemaName = it->second.GetAsPlatformString();
+			else
+				schemaName = "";
+
+			it = in_restrictions.find(DSI_TABLE_NAME_COLUMN_TAG);
+			if (it != in_restrictions.end())
+				tableName = it->second.GetAsPlatformString();
+			else
+				tableName = "";
+
+			return new ULTablePrivMetadataSource(in_restrictions, tableName, conn->m_client,
+				conn->m_SessionId, catalogName, schemaName);
+				
+		}
         default:
         {
             return new DSIEmptyMetadataSource(in_restrictions);
@@ -133,9 +201,10 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery)
 {
+	std::regex qEx("([^'.*]\\?[^.*'])");
+	std::regex whiteEx("(\\s)");
     ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULDataEngine", "Prepare");
 
-	
     // This is the point where you will send the request to your SQL-enabled data source for query
     // preparation.  You will need to provide your own implementation of IQueryExecutor which 
     // should wrap your statement context to the prepared query.
@@ -153,16 +222,25 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery)
     simba_wstring sqlQuery(in_sqlQuery);
     sqlQuery.ToLower();
 
-    // Note that this detection is only for the purposes of stubbing in data, it should not be used
-    // in a production driver. Detecting an insert via simply looking for the string "select" or
-    // checking for parameters by the presence of a "?" will fail if either of those strings appear
-    // in string literals in something like an INSERT or an UPDATE. Your SQL-enabled should parse
-    // the query to determine the correct behaviour for your driver.
-    bool isSelect = (SIMBA_NPOS != sqlQuery.Find("select"));
-    bool isParameterized = (SIMBA_NPOS != sqlQuery.Find("?"));
+	std::vector<std::string> queryTok;
+	std::string query = sqlQuery.GetAsPlatformString();
+	query = std::regex_replace(query, whiteEx, " ");
+	boost::algorithm::split(queryTok, query, boost::algorithm::is_any_of(" "));
+	bool isSelect = false;
+	bool isInsert = false;
+	std::string insertTable = "";
+	if (queryTok.size() > 1)
+	{
+		isSelect = (queryTok[0] == "select");
+		isInsert = (queryTok[0] == "insert");
+	}
+	if (isInsert && queryTok.size() > 2)
+	    insertTable = queryTok[2];
+
+	bool isParameterized = std::regex_search(query, qEx);
 
 	ULConnection *conn = static_cast<ULConnection *>(m_statement->GetParentConnection());
 
-	return new ULQueryExecutor(GetLog(), isSelect, isParameterized, conn->m_client, conn->m_SessionId,
+	return new ULQueryExecutor(GetLog(), isSelect, isInsert, insertTable, isParameterized, conn->m_client, conn->m_SessionId,
 		in_sqlQuery.GetAsPlatformString(), conn->m_maxRows);
 }

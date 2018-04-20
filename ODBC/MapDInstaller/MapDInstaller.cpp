@@ -307,11 +307,8 @@ void InstallDriver(HWND hwndDlg, char *path)
 		ret = MessageBox(hwndDlg, "Microsoft components required to run the ODBC driver are missing.  Installing the "
 			"Microsoft Visual C++ 2016 Redistributable (x64)", "Runtime Library Installation Required", MB_OKCANCEL);
 
-	if (ret != IDCANCEL)
-	{
-		system((std::string(sourcePath) + std::string("vcredist_x64.exe")).c_str());
-	}
-
+	std::string dq = "\"";
+	
 	if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
 		strcpy_s(outPath, MAX_PATH, "C:\\Windows");
 
@@ -323,7 +320,7 @@ void InstallDriver(HWND hwndDlg, char *path)
 
 	if (ret != IDCANCEL)
 	{
-		system((std::string(sourcePath) + std::string("vcredist_x86.exe")).c_str());
+		system((dq + std::string(sourcePath) + std::string("vcredist_x86.exe") + dq).c_str());
 	}
 
 	MessageBox(hwndDlg, "SUCCESS!", "Installation Succeeded", MB_OK);

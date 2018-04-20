@@ -49,7 +49,7 @@ namespace UltraLight
         /// 
         /// @param in_restrictions      Restrictions that may be applied to the metadata table
 		ULColumnsMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions, std::string table,
-			boost::shared_ptr<MapDClient>client, TSessionId sessionId, simba_wstring catalog,
+			boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId, simba_wstring catalog,
 			simba_wstring schema);
 
         /// @brief Destructor.
@@ -142,7 +142,7 @@ namespace UltraLight
         ///
         /// This function is required because UltraLight does not retrieve data from an actual data
         /// source. This function hard-codes data that is to be returned when requested.
-        void InitializeData(std::string table, boost::shared_ptr<MapDClient>client, TSessionId sessionId,
+        void InitializeData(std::string table, boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId,
 			simba_wstring catalog, simba_wstring schema);
 
         // Indicates whether Move() has been called yet.

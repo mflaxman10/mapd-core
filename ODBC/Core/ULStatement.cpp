@@ -26,12 +26,15 @@ ULStatement::ULStatement(IConnection* in_connection) : DSIStatement(in_connectio
     // Additionally, custom statement properties can be added, see GetCustomProperty(), 
     // GetCustomPropertyType(), IsCustomProperty(), and SetCustomProperty() on DSIStatement.
 	
-/*	SetProperty(DSI_STMT_MAX_ROWS,
-		AttributeData::MakeNewUIntNativeAttributeData(10));
-	SetProperty(DSI_STMT_ROWSET_SIZE,
-		AttributeData::MakeNewUIntNativeAttributeData(10));
-		*/
+	ULConnection *conn = (ULConnection *)in_connection;
 
+	SetProperty(DSI_STMT_MAX_ROWS,
+		AttributeData::MakeNewUIntNativeAttributeData(conn->m_maxRows > 0 ? conn->m_maxRows : 0));
+/*	SetProperty(DSI_STMT_ROWSET_SIZE,
+		AttributeData::MakeNewUIntNativeAttributeData(0));
+	SetProperty(DSI_STMT_RETRIEVE_DATA,
+		AttributeData::MakeNewUIntNativeAttributeData(DSI_RD_OFF));
+		*/
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

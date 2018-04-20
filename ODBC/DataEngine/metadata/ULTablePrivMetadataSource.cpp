@@ -1,0 +1,205 @@
+// =================================================================================================
+///  @file ULTablePrivMetadataSource.cpp
+///
+///  Implementation of the class ULTablePrivMetadataSource
+///
+///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
+// =================================================================================================
+
+#include "MapDPersistentClient.h"
+#include "ULConnection.h"
+#include "ULTablePrivMetadataSource.h"
+
+#include "BadColumnException.h"
+#include "DSITypeUtilities.h"
+#include "IColumn.h"
+#include "SqlData.h"
+#include "SqlDataTypeUtilities.h"
+#include "TypeDefines.h"
+
+using namespace Simba::UltraLight;
+using namespace Simba::DSI;
+
+// Public ==========================================================================================
+////////////////////////////////////////////////////////////////////////////////////////////////////
+ULTablePrivMetadataSource::ULTablePrivMetadataSource(DSIMetadataRestrictions& in_restrictions, std::string table,
+	boost::shared_ptr<MapDPersistentClient>client, TSessionId sessionId, std::string catalog, std::string schema) :
+    DSIMetadataSource(in_restrictions),
+    m_hasStartedFetch(false)
+{
+    InitializeData(table, client, sessionId, catalog, schema);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+ULTablePrivMetadataSource::~ULTablePrivMetadataSource()
+{
+    ; // Do nothing.
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+void ULTablePrivMetadataSource::CloseCursor()
+{
+    m_hasStartedFetch = false;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+bool ULTablePrivMetadataSource::GetMetadata(
+    DSIOutputMetadataColumnTag in_columnTag, 
+    SqlData* in_data, 
+    simba_signed_native in_offset,
+    simba_signed_native in_maxSize)
+{
+    switch (in_columnTag)
+    {
+        case DSI_CATALOG_NAME_COLUMN_TAG:
+        {
+			return DSITypeUtilities::OutputWVarCharStringData(
+				&m_rowItr->m_tableCatalog,
+				in_data,
+				in_offset,
+				in_maxSize);
+        }
+        case DSI_SCHEMA_NAME_COLUMN_TAG:
+        {
+			return DSITypeUtilities::OutputWVarCharStringData(
+				&m_rowItr->m_tableSchema,
+				in_data,
+				in_offset,
+				in_maxSize);
+        }
+        case DSI_TABLE_NAME_COLUMN_TAG:
+        {
+            return DSITypeUtilities::OutputWVarCharStringData(
+                &m_rowItr->m_tableName, 
+                in_data, 
+                in_offset, 
+                in_maxSize);
+        }
+
+        case DSI_GRANTOR_COLUMN_TAG:
+        {
+            return DSITypeUtilities::OutputWVarCharStringData(
+                &m_rowItr->m_grantor, 
+                in_data, 
+                in_offset, 
+                in_maxSize);
+        }
+        case DSI_GRANTEE_COLUMN_TAG:
+        {
+			return DSITypeUtilities::OutputWVarCharStringData(
+				&m_rowItr->m_grantee,
+				in_data,
+				in_offset,
+				in_maxSize);
+        }
+        case DSI_PRIVILEGE_COLUMN_TAG:
+        {
+            return DSITypeUtilities::OutputWVarCharStringData(
+                &m_rowItr->m_privilege, 
+                in_data, 
+                in_offset, 
+                in_maxSize);
+        }
+		case DSI_ISGRANTABLE_COLUMN_TAG:
+		{
+			return DSITypeUtilities::OutputWVarCharStringData(
+				&m_rowItr->m_isGrantable,
+				in_data,
+				in_offset,
+				in_maxSize);
+		}        
+		default:
+        {
+            // This shouldn't happen as this will be caught in the ODBC layer, however for safety
+            // put an exception here.
+            DSITHROWEX1(
+                BadColumnException, 
+                L"InvalidColumnNum", 
+                NumberConverter::ConvertInt32ToWString(in_columnTag));
+        }
+    }
+}
+
+void ULTablePrivMetadataSource::PassdownFilters(std::vector<Simba::DSI::DSIMetadataFilter*>& in_filters)
+{
+	//for (auto filter : in_filters)
+		//std::cout << filter << std::endl;
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
+bool ULTablePrivMetadataSource::Move(DSIDirection in_direction, simba_signed_native in_offset)
+{
+    if (DSI_DIR_NEXT != in_direction)
+    {
+        ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
+    }
+
+    if (!m_hasStartedFetch)
+    {
+        m_hasStartedFetch = true;
+        m_rowItr = m_columns.begin();
+    }
+    else
+    {
+        ++m_rowItr;
+    }
+
+    return (m_rowItr < m_columns.end());
+}
+
+// Private =========================================================================================
+////////////////////////////////////////////////////////////////////////////////////////////////////
+void ULTablePrivMetadataSource::InitializeData(std::string table, boost::shared_ptr <MapDPersistentClient>client,
+	TSessionId sessionId, std::string catalog, std::string schema)
+{
+	m_columns.reserve(5);
+	ColumnInfo info;
+	std::vector<TDBObject> db_objects;
+	std::vector<std::string> users;
+	std::vector<std::string> roles;
+
+	simba_wstring privStr[4] = 
+	{
+		L"SELECT", L"INSERT", L"CREATE", L"TRUNCATE"
+	};
+
+	db_objects.reserve(4);
+
+
+
+	std::vector<std::string> tables = { table };
+
+	client->get_users(users, sessionId);
+	if (table.length() == 0)
+		client->get_tables(tables, sessionId);
+	
+	for (const auto& table_name : tables)
+	{
+		client->get_db_object_privs(db_objects, sessionId, table_name);
+		for (const auto &db_object : db_objects)
+		{
+			info.Reset();
+			if (table_name.length() > 0 && table_name != db_object.objectName && db_object.objectType == TDBObjectType::TableDBObjectType)
+				continue;
+			if (db_object.objectType != TDBObjectType::TableDBObjectType)
+				continue;
+			/*
+			** The grantor is currently not known.
+			*/
+			info.Reset();
+			info.m_tableCatalog = "";
+			info.m_tableSchema = catalog;  // Currently the schema is defined as the database.
+			info.m_tableName = simba_wstring(db_object.objectName);
+			info.m_grantee = simba_wstring(db_object.grantee);
+			info.m_grantor = "";
+			info.m_isGrantable = L"NO";
+			for (int i = 0; i < 4; i++)
+			{
+				if (db_object.privs[i] == true)
+				{
+					info.m_privilege = privStr[i];
+					m_columns.push_back(info);
+				}
+			}
+		}
+	}
+}

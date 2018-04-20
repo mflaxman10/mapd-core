@@ -25,6 +25,8 @@
 #include <iomanip>
 #include <fstream>
 #include <termios.h>
+#else
+#include "boost/date_time/posix_time/posix_time.hpp"
 #endif
 
 using namespace Simba::UltraLight;
@@ -57,7 +59,7 @@ simba_unsigned_native ULResultSet::GetRowCount()
     ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "GetRowCount");
 
     // Return ROW_COUNT_UNKNOWN if HasRowCount() returns false.
-    return PERSON_ROW_COUNT;
+    return m_mapd_rows.rows.size();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -71,7 +73,10 @@ IColumns* ULResultSet::GetSelectColumns()
 bool ULResultSet::HasRowCount()
 {
     ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "HasRowCount");
-    return true;
+	if (m_mapd_rows.rows.size() > 0)
+		return true;
+	else
+		return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -82,6 +87,10 @@ bool ULResultSet::RetrieveData(
     simba_signed_native in_maxSize)
 {
     DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "RetrieveData");
+
+#ifdef _WIN32
+	boost::posix_time::ptime pt;
+#endif
 
     // SqlData is a container class for the internal types that map to the SQL types. The type that
     // is contained is determined by the SQL type that was indicated for each column as defined
@@ -145,7 +154,8 @@ bool ULResultSet::RetrieveData(
 		std::tm tm_struct;
 		time_t t = datumVal.int_val;
 #ifdef _WIN32
-		gmtime_s(&tm_struct, &t);
+		pt = boost::posix_time::from_time_t(t);
+		tm_struct = boost::posix_time::to_tm(pt);
 #else
 		gmtime_r(&t, &tm_struct);
 #endif
@@ -159,13 +169,13 @@ bool ULResultSet::RetrieveData(
 	{
 		SQL_TIMESTAMP_STRUCT stmp;
 		std::tm tm_struct;
-		const time_t t = datumVal.int_val;
+		time_t t = datumVal.int_val;
 #ifdef _WIN32
-                gmtime_s(&tm_struct, &t);
+		pt = boost::posix_time::from_time_t(t);
+		tm_struct = boost::posix_time::to_tm(pt);
 #else
-                gmtime_r(&t, &tm_struct);
+        gmtime_r(&t, &tm_struct);
 #endif
-
 		stmp.year = tm_struct.tm_year + 1900;
 		stmp.month = tm_struct.tm_mon+1;
 		stmp.day = tm_struct.tm_mday;
@@ -182,11 +192,11 @@ bool ULResultSet::RetrieveData(
 		std::tm tm_struct;
 		time_t t = datumVal.int_val;
 #ifdef _WIN32
-                gmtime_s(&tm_struct, &t);
+        pt = boost::posix_time::from_time_t(t);
+        tm_struct = boost::posix_time::to_tm(pt);
 #else
-                gmtime_r(&t, &tm_struct);
+        gmtime_r(&t, &tm_struct);
 #endif
-
 		dts.year = tm_struct.tm_year+ 1900;
 		dts.month = tm_struct.tm_mon+1;
 		dts.day = tm_struct.tm_mday;
@@ -236,40 +246,45 @@ bool ULResultSet::MoveToNextRow()
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULResultSet::InitializeColumns()
 {
+	DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "InitializeColumns");
+
 	simba_int32 colNumber = 0;
-	for (const auto &column : m_mapd_rows.row_desc)
+	for (const auto &mapd_column : m_mapd_rows.row_desc)
 	{
 		++colNumber;
 		// Set up column metadata and type info and add a column
 		DSIColumnMetadata* colMetadata = new DSIColumnMetadata;
 		colMetadata->m_autoUnique = false;
 		colMetadata->m_caseSensitive = false;
-		colMetadata->m_name = column.col_name;
+		colMetadata->m_name = mapd_column.col_name;
 		colMetadata->m_tableName = "";
 		colMetadata->m_schemaName = "";
 		colMetadata->m_catalogName = "";
 		colMetadata->m_unnamed = false;
 		colMetadata->m_charOrBinarySize = 0;
-		colMetadata->m_nullable = column.col_type.nullable ? DSI_NULLABLE : DSI_NO_NULLS;
+		colMetadata->m_nullable = mapd_column.col_type.nullable ? DSI_NULLABLE : DSI_NO_NULLS;
 		colMetadata->m_searchable = DSI_SEARCHABLE;
 		colMetadata->m_updatable = DSI_READWRITE_UNKNOWN;
-	
+
 		simba_int16 dataType = 0;
 		simba_wstring labelName;
 
-		switch (column.col_type.type)
+		switch (mapd_column.col_type.type)
 		{
 		case TDatumType::SMALLINT:
 			dataType = SQL_SMALLINT;
 			labelName = L"SMALLINT";
+			colMetadata->m_charOrBinarySize = 5;
 			break;
 		case TDatumType::INT:
 			dataType = SQL_INTEGER;
 			labelName = L"INTEGER";
+			colMetadata->m_charOrBinarySize = 10;
 			break;
 		case TDatumType::BIGINT:
 			dataType = SQL_BIGINT;
 			labelName = L"BIGINT";
+			colMetadata->m_charOrBinarySize = 20;
 			break;
 		case TDatumType::FLOAT:
 			dataType = SQL_FLOAT;
@@ -285,8 +300,8 @@ void ULResultSet::InitializeColumns()
 			break;
 		case TDatumType::STR:
 			colMetadata->m_charOrBinarySize = MAX_VARCHAR_LEN;
-			dataType = SQL_WVARCHAR;
-			labelName = L"WVARCHAR";
+			dataType = SQL_VARCHAR;
+			labelName = L"VARCHAR";
 			break;
 		case TDatumType::TIME:
 			dataType = SQL_TYPE_TIME;
@@ -323,15 +338,78 @@ void ULResultSet::InitializeColumns()
 		}
 		colMetadata->m_label = labelName;
 		SqlTypeMetadata* sqlMeta = SqlTypeMetadataFactorySingleton::GetInstance()->CreateNewSqlTypeMetadata(dataType);
-		if (dataType == SQL_DECIMAL)
+		switch (dataType)
 		{
-			sqlMeta->SetScale(column.col_type.scale);
-			sqlMeta->SetPrecision(column.col_type.precision);
+		case SQL_SMALLINT:
+		{
+			sqlMeta->SetColumnSize(5);
+			break;
 		}
-
-		DSIResultSetColumn* rcolumn = new DSIResultSetColumn(sqlMeta,
-			colMetadata);
-		rcolumn->GetMetadata()->SetLengthOrIntervalPrecision(colMetadata->m_charOrBinarySize);
+		case SQL_INTEGER:
+		{
+			sqlMeta->SetColumnSize(10);
+			break;
+		}
+		case SQL_BIGINT:
+		{
+			sqlMeta->SetColumnSize(20);
+			break;
+		}
+		case SQL_VARCHAR:
+		{
+			sqlMeta->SetColumnSize(MAX_VARCHAR_LEN);
+			sqlMeta->SetLengthOrIntervalPrecision(MAX_VARCHAR_LEN);
+			break;
+		}
+		case SQL_DECIMAL:
+		{
+			sqlMeta->SetColumnSize(mapd_column.col_type.precision);
+			sqlMeta->SetScale(mapd_column.col_type.scale);
+			sqlMeta->SetPrecision(mapd_column.col_type.precision);
+			/*
+					std::cout << "col precision is " << mapd_column.col_type.precision;
+					std::cout << " col scale is " << mapd_column.col_type.scale;
+					std::cout << " display size is " << sqlMeta->GetDisplaySize(0);
+					std::cout << " columnSize " << sqlMeta->GetColumnSize(0) << std::endl;
+					*/
+			break;
+		}
+		case SQL_FLOAT:
+		case SQL_DOUBLE:
+		{
+			if (mapd_column.col_type.type == TDatumType::DECIMAL)
+			{
+				sqlMeta->SetColumnSize(mapd_column.col_type.precision);
+				sqlMeta->SetScale(mapd_column.col_type.scale);
+				sqlMeta->SetPrecision(mapd_column.col_type.precision);
+			}
+			else
+			{
+				sqlMeta->SetColumnSize(15);
+				sqlMeta->SetPrecision(15);
+			}
+			break;
+		}
+		case SQL_DATE:
+		{
+			sqlMeta->SetColumnSize(10);
+			break;
+		}
+		case SQL_TYPE_TIME:
+		{
+			sqlMeta->SetColumnSize(8);
+			break;
+		}
+		case SQL_TYPE_TIMESTAMP:
+		{
+			sqlMeta->SetPrecision(0);
+			sqlMeta->SetColumnSize(19);
+			sqlMeta->SetScale(0);
+			break;
+		}
+		}
+		DSIResultSetColumn* rcolumn = new DSIResultSetColumn(sqlMeta,colMetadata);
+		
 		m_columns.AddColumn(rcolumn);
 	}
 }

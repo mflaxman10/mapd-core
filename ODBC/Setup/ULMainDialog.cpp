@@ -332,7 +332,7 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam)
 	SetEditText(in_dialogHandle, IDC_EDIT_DATABASE, settings->GetDatabase());
 	simba_wstring maxRows = settings->GetMaxRows();
 	if (!maxRows.GetLength())
-		maxRows = L"-1";
+		maxRows = L"10000";
 	SetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS, maxRows);
 
     if (CT_EXISTING_DSN == settings->GetConfigType())
@@ -371,13 +371,6 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam)
 
         // Set the password in the dialog since it may have been specified.
         SetEditText(in_dialogHandle, IDC_EDIT_PWD, settings->GetPassword());
-
-   /*     if (dialogSettings->m_onlyRequired)
-        {
-            // Disable the optional fields.
-            EnableWindow(GetDlgItem(in_dialogHandle, IDC_EDIT_LNG), FALSE);
-        }
-	*/
     }
 
     // Check to make sure that the required fields are filled.
@@ -388,6 +381,10 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam)
 void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog)
 {
     CString string;
+	SQLWCHAR driver[MAX_PATH];
+	DWORD cbData;
+	DWORD type;
+	CString version("v");
 
     if (in_isConnDialog)
     {
@@ -420,15 +417,26 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog)
 	ULResourceHelper::LoadStringResource(IDS_STATIC_MAX_ROWS, string);
 	SetDlgItemText(in_dialogHandle, IDC_STATIC_MAX_ROWS, string);
 
-    CString version("v");
-    version += VER_PRODUCTVERSION_STR;
-#if (1 == PLATFORM_IS_64_BIT)
-    ULResourceHelper::LoadStringResource(IDS_STATIC_VERSION_64, string);
+	version += VER_PRODUCTVERSION_STR;
+	
+#ifdef PLATFORM_IS_64_BIT
+	ULResourceHelper::LoadStringResource(IDS_STATIC_VERSION_64, string);
 #else
-    ULResourceHelper::LoadStringResource(IDS_STATIC_VERSION_32, string);
+	ULResourceHelper::LoadStringResource(IDS_STATIC_VERSION_32, string);
 #endif
-    version += string;
-    SetDlgItemText(in_dialogHandle, IDC_STATIC_VERSION, version);
+	version += string;
+	long regRet;
+	cbData = sizeof(driver);
+#if defined(_WIN64)
+	regRet = RegGetValue(HKEY_LOCAL_MACHINE, L"SOFTWARE\\ODBC\\ODBCINST.INI\\MapDDriver",
+		L"Driver", RRF_RT_ANY, &type, driver, &cbData);
+#elif defined (_WIN32)
+	regRet = RegGetValue(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\ODBC\\ODBCINST.INI\\MapDDriver",
+		L"Driver", RRF_RT_ANY, &type, driver, &cbData);
+#endif
+	CString driverVersion("v");
+	driverVersion += MAPD_DRIVER_VERSION;
+    SetDlgItemText(in_dialogHandle, IDC_STATIC_VERSION, driverVersion);
 
     ULResourceHelper::LoadStringResource(IDS_BUTTON_TEST, string);
     SetDlgItemText(in_dialogHandle, IDC_BUTTON_TEST, string);

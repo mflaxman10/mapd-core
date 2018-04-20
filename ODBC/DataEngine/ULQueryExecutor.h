@@ -10,10 +10,11 @@
 #ifndef _SIMBA_ULTRALIGHT_ULQUERYEXECUTOR_H_
 #define _SIMBA_ULTRALIGHT_ULQUERYEXECUTOR_H_
 
-#include "gen-cpp/MapD.h"
+#include "MapDPersistentClient.h"
 #include "UltraLight.h"
 #include "IQueryExecutor.h"
 #include "AutoPtr.h"
+#include <queue>
 
 namespace Simba
 {
@@ -45,10 +46,15 @@ namespace UltraLight
         /// @param in_isSelect          True if doing a SELECT query; false otherwise.
         /// @param in_isParameterized   True if a parameter exists in the query; false otherwise.
 		ULQueryExecutor(
-			Simba::Support::ILogger* in_log,
+			ILogger* in_log,
 			bool in_isSelect,
-			bool in_isParameterized, boost::shared_ptr<MapDClient>client, const TSessionId sessionId,
-			std::string query, simba_int32 maxRows);
+			bool in_isInsert,
+			std::string in_insertTable,
+			bool in_isParameterized,
+			boost::shared_ptr<MapDPersistentClient>client,
+			const TSessionId sessionId,
+			std::string query,
+			simba_int32 maxRows);
 
         /// @brief Destructor.
         virtual ~ULQueryExecutor();
@@ -341,6 +347,8 @@ namespace UltraLight
         /// @return The number of parameters in the query.
         virtual simba_uint16 GetNumParams();
 
+		
+
     // Private =====================================================================================
     private:
         // The connection ILogger. (NOT OWN)
@@ -348,6 +356,47 @@ namespace UltraLight
 
         // A flag indicating if parameters should be reported.
         bool m_isParameterized;
+
+		// Number of dynamic parameters
+		simba_uint16 m_paramCount;
+
+		// Whether or not the statement is prepared.
+		bool m_isPrepared;
+
+		// The executed query.
+		std::string m_query;
+
+		typedef struct
+		{
+			std::string value;
+			std::string stringValue;
+		} MAPD_PARAM;
+
+		typedef struct
+		{
+			boost::shared_ptr<std::string>(value);
+			std::string stringValue;
+		} MAPD_PUSHED_PARAM;
+
+		std::queue<MAPD_PUSHED_PARAM> m_pushedParams;
+
+		// Max rows in a select.
+		simba_int32 m_maxRows;
+
+		// A flag indicating if a select statement.
+		bool m_isSelect;
+
+		// A flag indicating if an insert statement.
+		bool m_isInsert;
+
+		// Target table for inserts.
+		simba_string m_insertTable;
+
+		// MapD Thrift Client.
+		boost::shared_ptr<MapDPersistentClient>m_client;
+		
+		// MapDClient session ID.
+		TSessionId m_sessionId;
 
         // The results managed by the executor. (OWN)
         AutoPtr<Simba::DSI::DSIResults> m_results;

@@ -13,21 +13,24 @@ find_path(BOOST_LINK_DIR
   PATH_SUFFIXES stage/lib
   NO_DEFAULT_PATH)
 
-set (CMAKE_SOURCE_DIR C:/Users/Ralphl~1/Documents/Github/mapd2/ODBC)
+set (CMAKE_SOURCE_DIR C:/Users/Ralphl~1/Documents/Github/odbc_development/mapd-core-internal/ODBC)
 
 set(odbc_source_files
     ${CMAKE_SOURCE_DIR}/../gen-cpp/MapD.cpp 
     ${CMAKE_SOURCE_DIR}/../gen-cpp/mapd_constants.cpp 
     ${CMAKE_SOURCE_DIR}/../gen-cpp/mapd_types.cpp 
+    ${CMAKE_SOURCE_DIR}/../gen-cpp/completion_hints_types.cpp
     ${CMAKE_SOURCE_DIR}/Core/ULConnection.cpp 
     ${CMAKE_SOURCE_DIR}/Core/ULConnectionDialog.cpp 
     ${CMAKE_SOURCE_DIR}/Core/ULDriver.cpp 
     ${CMAKE_SOURCE_DIR}/Core/ULEnvironment.cpp 
     ${CMAKE_SOURCE_DIR}/Core/ULStatement.cpp 
+    ${CMAKE_SOURCE_DIR}/Core/MapDPersistentClient.cpp
     ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULCatalogOnlyMetadataSource.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULColumnsMetadataSource.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULSchemaOnlyMetadataSource.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULTablesMetadataSource.cpp 
+    ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULTablePrivMetadataSource.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/metadata/ULTypeInfoMetadataSource.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/ULDataEngine.cpp 
     ${CMAKE_SOURCE_DIR}/DataEngine/ULQueryExecutor.cpp 
@@ -96,10 +99,12 @@ set(odbc_source_files
     Core/ULDriver.cpp
     Core/ULEnvironment.cpp
     Core/ULStatement.cpp
+    Core/MapDPersistentClient.cpp
     DataEngine/metadata/ULCatalogOnlyMetadataSource.cpp
     DataEngine/metadata/ULColumnsMetadataSource.cpp
     DataEngine/metadata/ULSchemaOnlyMetadataSource.cpp
     DataEngine/metadata/ULTablesMetadataSource.cpp
+    DataEngine/metadata/ULTablePrivMetadataSource.cpp 
     DataEngine/metadata/ULTypeInfoMetadataSource.cpp
     DataEngine/ULDataEngine.cpp
     DataEngine/ULQueryExecutor.cpp
@@ -129,5 +134,5 @@ include_directories(
 
 add_library(ODBC SHARED ${odbc_source_files})
 
-target_link_libraries(ODBC mapd_thrift "-shared  -Wl,--no-undefined -Wl,--whole-archive $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaDSI.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaSupport.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libAEProcessor.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libCore.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libDSIExt.a $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libExecutor.a $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libParser.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaODBC.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicudata_sb64.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicui18n_sb64.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicuuc_sb64.a -Wl,--no-whole-archive  -lboost_regex -ldl -lcrypto")
+target_link_libraries(ODBC mapd_thrift "-shared  -Wl,--no-undefined -Wl,--whole-archive $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaDSI.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaSupport.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libAEProcessor.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libCore.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libDSIExt.a $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libExecutor.a $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libParser.a  $ENV{SIMBAENGINE_DIR}/Lib/Linux_x86_gcc/release64/libSimbaODBC.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicudata_sb64.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicui18n_sb64.a $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/Linux_x86_gcc/release64/lib/libsicuuc_sb64.a -Wl,--no-whole-archive -ldl -lcrypto")
 ENDIF(WIN32)

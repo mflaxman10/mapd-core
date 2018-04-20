@@ -50,18 +50,22 @@ bool ULTypeInfoMetadataSource::GetMetadata(
     switch (in_columnTag)
     {
         case DSI_DATA_TYPE_NAME_COLUMN_TAG:
-        {
-            // Remove the "SQL_" part of the type name when retrieving it.
-            SqlDataTypeUtilities* typeUtilities = SqlDataTypeUtilitiesSingleton::GetInstance();
-            simba_wstring typeName(
-                typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(4));
+		{
+			simba_wstring typeName;
+			// Remove the "SQL_" part of the type name when retrieving it.
+			SqlDataTypeUtilities* typeUtilities = SqlDataTypeUtilitiesSingleton::GetInstance();
+			if (m_rowItr->m_dataType == SQL_TYPE_DATE || m_rowItr->m_dataType == SQL_TYPE_TIME ||
+				m_rowItr->m_dataType == SQL_TYPE_TIMESTAMP)
+				typeName = typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(9);
+			else
+				typeName = typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(4);
 
-            return DSITypeUtilities::OutputWVarCharStringData(
-                &typeName, 
-                in_data, 
-                in_offset, 
-                in_maxSize);
-        }
+			return DSITypeUtilities::OutputWVarCharStringData(
+				&typeName,
+				in_data,
+				in_offset,
+				in_maxSize);
+		}
 
         case DSI_DATA_TYPE_COLUMN_TAG:
         {
@@ -166,10 +170,14 @@ bool ULTypeInfoMetadataSource::GetMetadata(
 
         case DSI_LOCAL_TYPE_NAME_COLUMN_TAG:
         {
+			simba_wstring typeName;
             // Remove the "SQL_" part of the type name when retrieving it.
-            SqlDataTypeUtilities* typeUtilities = SqlDataTypeUtilitiesSingleton::GetInstance();
-            simba_wstring typeName(
-                typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(4));
+			SqlDataTypeUtilities* typeUtilities = SqlDataTypeUtilitiesSingleton::GetInstance();
+			if (m_rowItr->m_dataType == SQL_TYPE_DATE || m_rowItr->m_dataType == SQL_TYPE_TIME ||
+				m_rowItr->m_dataType == SQL_TYPE_TIMESTAMP)
+                typeName = typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(9);
+			else
+				typeName = typeUtilities->GetStringForSqlType(m_rowItr->m_dataType).Substr(4);
 
             return DSITypeUtilities::OutputWVarCharStringData(
                 &typeName, 
@@ -341,7 +349,7 @@ bool ULTypeInfoMetadataSource::Move(DSIDirection in_direction, simba_signed_nati
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULTypeInfoMetadataSource::InitializeData(bool in_isODBCV3)
 {
-    m_dataTypes.reserve(25);
+    m_dataTypes.reserve(10);
     SQLTypeInfo typeInfo;
 
  /*   typeInfo.Reset();
@@ -370,13 +378,13 @@ void ULTypeInfoMetadataSource::InitializeData(bool in_isODBCV3)
     typeInfo.m_createParams = L"LENGTH";
     typeInfo.m_caseSensitive = SQL_TRUE;
     m_dataTypes.push_back(typeInfo);
-	*/
+	
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_BIT;
     typeInfo.m_columnSize = BIT_COLUMN_SIZE;
     typeInfo.m_searchable = SQL_PRED_BASIC;
     m_dataTypes.push_back(typeInfo);
-	/*
+	
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_TINYINT;
     typeInfo.m_columnSize = TINYINT_COLUMN_SIZE;
@@ -441,21 +449,22 @@ void ULTypeInfoMetadataSource::InitializeData(bool in_isODBCV3)
     typeInfo.m_createParams = L"LENGTH";
     typeInfo.m_caseSensitive = SQL_TRUE;
     m_dataTypes.push_back(typeInfo);
-	*/
+	
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_NUMERIC;
-    typeInfo.m_columnSize = 38;
+    typeInfo.m_columnSize = 19;
     typeInfo.m_createParams = L"precision,scale";
     typeInfo.m_searchable = SQL_PRED_BASIC;
-    typeInfo.m_maxScale = 38;
+    typeInfo.m_maxScale = 19;
     m_dataTypes.push_back(typeInfo);
+	*/
 
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_DECIMAL;
-    typeInfo.m_columnSize = 38;
+    typeInfo.m_columnSize = 19;
     typeInfo.m_createParams = L"precision,scale";
     typeInfo.m_searchable = SQL_PRED_BASIC;
-    typeInfo.m_maxScale = 38;
+    typeInfo.m_maxScale = 19;
     m_dataTypes.push_back(typeInfo);
 
     typeInfo.Reset();
@@ -463,13 +472,13 @@ void ULTypeInfoMetadataSource::InitializeData(bool in_isODBCV3)
     typeInfo.m_columnSize = DOUBLE_FLOAT_COLUMN_SIZE;
     typeInfo.m_searchable = SQL_PRED_BASIC;
     m_dataTypes.push_back(typeInfo);
-
+/*
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_REAL;
     typeInfo.m_columnSize = REAL_COLUMN_SIZE;
     typeInfo.m_searchable = SQL_PRED_BASIC;
     m_dataTypes.push_back(typeInfo);
-
+*/
     typeInfo.Reset();
     typeInfo.m_dataType = SQL_DOUBLE;
     typeInfo.m_columnSize = DOUBLE_FLOAT_COLUMN_SIZE;

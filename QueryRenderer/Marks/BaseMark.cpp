@@ -1100,10 +1100,12 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
   for (auto prop : props) {
     propName = prop->getName();
     const std::string propFuncName = prop->getGLSLFunc();
-    
-    addProjectionFuncToProp(propName, propFuncName);    
-    
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>]*\\s*)\\)");
+
+    addProjectionFuncToProp(propName, propFuncName);
+
+    // NOTE(adb): This will NOT match a function that has whitespace or more than one argument. If such functions are
+    // added in the future, we will need to revisit this expression.
+    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>\\(\\)]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
       // NOTE: Because the domains of scales can be coerced into
@@ -1122,7 +1124,7 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
-     
+
       bool found = false;
       for (auto& shaderSrc : shaderSrcs) {
         if (!shaderSrc.length()) {

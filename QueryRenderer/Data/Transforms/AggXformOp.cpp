@@ -824,7 +824,7 @@ template <typename T>
 struct DistinctResultsUnion {
   static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data, AnyDataType& currval) {
     std::vector<T> tmpvec1, tmpvec2;
-    std::vector<T> *resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
+    std::vector<T>*resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
 
     CHECK(currval.isVector());
     auto& currresultvec = currval.getVectorRef<T>();
@@ -1065,8 +1065,8 @@ struct DistinctHistogramResultsUnion {
                                                                       AnyDataType& currcnt) {
     std::vector<T> tmpvec1, tmpvec2;
     std::vector<uint32_t> tmpcnt1, tmpcnt2;
-    std::vector<T> *result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
-    std::vector<uint32_t> *result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
+    std::vector<T>*result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
+    std::vector<uint32_t>*result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
 
     CHECK(currval.isVector());
     CHECK(currcnt.isVector());
@@ -1287,7 +1287,7 @@ std::vector<T> getQuantilesFromDistinctHistogram(const AnyDataType& distinct_val
         }
 
         curr_quantile += quantile_diff;
-        if (curr_quantile >= population_size_d - 1) {
+        if (std::abs(curr_quantile - population_size_d + 1) <= 0.00001) {
           finished = true;
           break;
         }

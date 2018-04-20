@@ -81,6 +81,7 @@ void SysCatalog::init(const std::string& basePath,
   basePath_ = basePath;
   dataMgr_ = dataMgr;
   ldap_server_.reset(new LdapServer(authMetadata));
+  rest_server_.reset(new RestServer(authMetadata));
   calciteMgr_ = calcite;
   check_privileges_ = check_privileges;
   sqliteConnector_.reset(new SqliteConnector(MAPD_SYSTEM_DB, basePath + "/mapd_catalogs/"));
@@ -529,6 +530,13 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd, UserMetadata& u
 #ifdef MAPD_EDITION_EE
   if (ldap_server_->inUse()) {
     return ldap_server_->authenticate_user(user.userName, passwd);
+  } else if (rest_server_->inUse()) {
+    try {
+      return rest_server_->authenticate_user(user.userName, passwd);
+    } catch (const std::exception& e) {
+      LOG(ERROR) << "REST authentication failure: " << e.what();
+      return false;
+    }
   } else {
 #else
   {
@@ -1046,6 +1054,7 @@ Catalog::Catalog(const string& basePath,
       nextTempTableId_(MAPD_TEMP_TABLE_START_ID),
       nextTempDictId_(MAPD_TEMP_DICT_START_ID) {
   ldap_server_.reset(new LdapServer(authMetadata));
+  rest_server_.reset(new RestServer(authMetadata));
   if (!is_initdb)
     buildMaps();
 }
@@ -1063,6 +1072,7 @@ Catalog::Catalog(const string& basePath,
       nextTempTableId_(MAPD_TEMP_TABLE_START_ID),
       nextTempDictId_(MAPD_TEMP_DICT_START_ID) {
   ldap_server_.reset(new LdapServer(authMetadata));
+  rest_server_.reset(new RestServer(authMetadata));
   buildMaps();
 }
 

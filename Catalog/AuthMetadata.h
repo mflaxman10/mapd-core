@@ -25,6 +25,8 @@ struct AuthMetadata {
   std::string uri;
   std::string distinguishedName;
   std::string domainComp;
+  std::string restUrl;
+  std::string restToken;
 };
 
 #endif /* AUTHMETADATA_H */

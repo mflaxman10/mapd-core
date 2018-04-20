@@ -445,6 +445,12 @@ int main(int argc, char** argv) {
       "leaf-send-timeout",
       po::value<unsigned>(&g_send_timeout)->default_value(g_send_timeout)->implicit_value(g_send_timeout),
       "Leaf send timeout, in milliseconds. Enterprise only.");
+  desc_adv.add_options()("auth-rest-token",
+                         po::value<std::string>(&authMetadata.restToken)->default_value(std::string("")),
+                         "tokan for REST-based authentication. Enterprise only.");
+  desc_adv.add_options()("auth-rest-url",
+                         po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
+                         "URL for REST-based authentication. Enterprise only.");
 #endif  // MAPD_EDITION_EE
 
   po::positional_options_description positionalOptions;
@@ -688,6 +694,8 @@ int main(int argc, char** argv) {
 
   boost::algorithm::trim_if(authMetadata.distinguishedName, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.uri, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.restToken, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.restUrl, boost::is_any_of("\"'"));
 
   // rudimetary signal handling to try to guarantee the logging gets flushed to files
   // on shutdown

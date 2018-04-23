@@ -136,15 +136,12 @@ void main(void) {
   uvec2 vals = unpackUint2x32(fId);
   idA = vals[0];
   idB = vals[1];
-#elif inTidEnum == INV64_NV
+#elif inTidEnum == INT64_NV
   ivec2 vals = unpackInt2x32(fId);
   idA = uint(vals[0]);
   idB = uint(vals[1]);
 #else
-  // TODO(scb): without the uint cast we get a GLSL compile failure due to assigning a int64_t to a uint,
-  // which is odd since the processed shader code puts us in the elif block above this comment so the GLSL
-  // compiler should never see the following line in the first place!
-  idA = uint(fId);
+  idA = fId;
   idB = 0;
 #endif
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));

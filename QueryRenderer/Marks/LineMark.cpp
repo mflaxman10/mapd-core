@@ -237,7 +237,7 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
     }
   }
-  
+
   boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
 
   bool useUniformId = true;
@@ -304,7 +304,7 @@ bool LineMark::_doStroke() {
 }
 
 void LineMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
   }

@@ -1534,7 +1534,7 @@ AggDataMap QueryRenderManager::_getDistributedMergeData(const std::string& userI
   CHECK(_activeItr != _rendererMap.end());
   CHECK_EQ(_activeItr->userId, userId);
   CHECK_EQ(_activeItr->widgetId, widgetId);
-  return _activeItr->renderer->getAggDataMapAndClearOpp(true);
+  return _activeItr->renderer->getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::_setDistributedMergeData(const std::string& userId,

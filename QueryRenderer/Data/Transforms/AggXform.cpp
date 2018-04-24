@@ -290,7 +290,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
 }
 
 void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {
-  const auto& aggMap = _ctx->getAggDataMapRef(false);
+  const auto& aggMap = _ctx->getAggDataMapRef(QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
 
   auto& opNameTypeMap = _ops.get<OpByNameAndType>();
   auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();

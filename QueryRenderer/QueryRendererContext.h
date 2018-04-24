@@ -18,6 +18,13 @@ typedef std::vector<GeomConfigShPtr> GeomConfigVector;
 
 class QueryRendererContext {
  public:
+  // different write-modes for storing distributed aggregation data
+  // PRE_AGGREGATION refers to the mode where the leaves are generating
+  // aggregated data per-leaf, but hasn't been fully merged with the
+  // other leaves' data.
+  // POST_AGGREGATION refers to leaf-merging has been performed, and
+  // the aggregated data has been set by the aggregator.
+  enum class DistribDataAggMode { PRE_AGGREGATION = 0, POST_AGGREGATION };
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const std::string& userId,
                                 int widgetId,
@@ -102,28 +109,35 @@ class QueryRendererContext {
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
+  bool isReadyForRender() const {
+    return (!isLeafRender() && !isAggregatorRender()) ||
+           getCurrentAggWriteMode() == DistribDataAggMode::POST_AGGREGATION;
+  }
+  void setAggWriteMode(const DistribDataAggMode aggMode) { _currWriteMode = aggMode; }
 
-  const AggDataMap& getAggDataMapRef(const bool isPreAgg) const;
-  AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg);
-  bool hasAggData(const bool isPreAgg) const;
-  bool hasAggData(const std::string& evaluatorName, const bool isPreAgg) const;
+  const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
+  AggDataMap getAggDataMapAndClearOpp();
+
+  DistribDataAggMode getCurrentAggWriteMode() const { return _currWriteMode; }
+  bool hasAggData(const DistribDataAggMode aggMode) const;
+  bool hasAggData(const std::string& evaluatorName, const DistribDataAggMode aggMode) const;
   bool hasAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
                   const std::string& opType,
-                  const bool isPreAgg) const;
+                  const DistribDataAggMode aggMode) const;
   const AggDataList& getAggData(const std::string& evaluatorName,
                                 const std::string& tableName,
                                 const std::string& attrName,
                                 const std::string& opType,
-                                const bool isPreAgg);
-  void setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg);
+                                const DistribDataAggMode aggMode);
+  void setAggDataMap(const AggDataMap& aggMap, const DistribDataAggMode aggMode);
   void setAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
                   const std::string& opType,
                   const AggDataList& value,
-                  const bool isPreAgg);
+                  const DistribDataAggMode aggMode);
 
   std::string getVegaMetaData() const;
 
@@ -220,8 +234,31 @@ class QueryRendererContext {
 
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 
+  DistribDataAggMode _currWriteMode;
   AggDataMap _preAggData;
   AggDataMap _postAggData;
+
+  inline const AggDataMap* const _getAggMapFromMode(const DistribDataAggMode aggMode) const {
+    switch (aggMode) {
+      case DistribDataAggMode::PRE_AGGREGATION:
+        return &_preAggData;
+      case DistribDataAggMode::POST_AGGREGATION:
+        return &_postAggData;
+    }
+    CHECK(false);
+    return &_preAggData;
+  }
+
+  inline std::pair<AggDataMap*, AggDataMap*> _getAggMapAndOppositeFromMode(const DistribDataAggMode aggMode) {
+    switch (aggMode) {
+      case DistribDataAggMode::PRE_AGGREGATION:
+        return std::make_pair(&_preAggData, &_postAggData);
+      case DistribDataAggMode::POST_AGGREGATION:
+        return std::make_pair(&_postAggData, &_preAggData);
+    }
+    CHECK(false);
+    return std::make_pair(&_preAggData, &_postAggData);
+  }
 
   void _clear(bool preserveDimensions = false);
   void _updateConfigGpuResources();

@@ -1747,12 +1747,12 @@ void QueryRenderer::applyProjectionTransforms() const {
   }
 }
 
-AggDataMap QueryRenderer::getAggDataMapAndClearOpp(const bool isPreAgg) const {
-  return _ctx->getAggDataMapAndClearOpp(isPreAgg);
+AggDataMap QueryRenderer::getAggDataMapAndClearOpp() const {
+  return _ctx->getAggDataMapAndClearOpp();
 }
 
 void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
-  _ctx->setAggDataMap(mergedData, false);
+  _ctx->setAggDataMap(mergedData, QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
 }
 
 std::string QueryRenderer::getVegaMetaData() const {

@@ -67,7 +67,7 @@ class QueryRenderer {
   void applyProjectionTransforms() const;
 
   QueryRendererContext* getContext() { return _ctx.get(); }
-  AggDataMap getAggDataMapAndClearOpp(const bool isPreAgg = false) const;
+  AggDataMap getAggDataMapAndClearOpp() const;
   void setAggDataMap(const AggDataMap& mergedData);
   std::string getVegaMetaData() const;
 

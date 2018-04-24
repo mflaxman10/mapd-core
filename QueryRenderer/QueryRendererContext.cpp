@@ -44,6 +44,7 @@ QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
       _jsonCache(nullptr),
       _currCbId(0),
       _currPropCbId(0),
+      _currWriteMode(DistribDataAggMode::POST_AGGREGATION),
       _width(0),
       _height(0) {}
 
@@ -426,25 +427,29 @@ bool QueryRendererContext::isAggregatorRender() const {
   return nodeIdx_ == QueryRenderManager::AGGREGATOR_NODE_IDX;
 }
 
-const AggDataMap& QueryRendererContext::getAggDataMapRef(const bool isPreAgg) const {
-  return (isPreAgg ? _preAggData : _postAggData);
+const AggDataMap& QueryRendererContext::getAggDataMapRef(const DistribDataAggMode aggMode) const {
+  const auto used_agg_data = _getAggMapFromMode(aggMode);
+  return *used_agg_data;
 }
 
-AggDataMap QueryRendererContext::getAggDataMapAndClearOpp(const bool isPreAgg) {
-  auto& oppAggData = (isPreAgg ? _postAggData : _preAggData);
-  oppAggData.clear();
-  return (isPreAgg ? _preAggData : _postAggData);
+AggDataMap QueryRendererContext::getAggDataMapAndClearOpp() {
+  AggDataMap *currAggData, *oppAggData;
+  std::tie(currAggData, oppAggData) = _getAggMapAndOppositeFromMode(
+      isAggregatorRender() ? DistribDataAggMode::POST_AGGREGATION : DistribDataAggMode::PRE_AGGREGATION);
+  oppAggData->clear();
+  return *currAggData;
 }
 
-bool QueryRendererContext::hasAggData(const bool isPreAgg) const {
-  return (isPreAgg ? _preAggData.size() : _postAggData.size());
+bool QueryRendererContext::hasAggData(const DistribDataAggMode aggMode) const {
+  const auto used_agg_data = _getAggMapFromMode(aggMode);
+  return used_agg_data->size();
 }
 
-bool QueryRendererContext::hasAggData(const std::string& evaluatorName, const bool isPreAgg) const {
-  auto& aggData = (isPreAgg ? _preAggData : _postAggData);
-  if (aggData.size()) {
-    auto itr = aggData.find(evaluatorName);
-    return (itr != aggData.end() && itr->second.size());
+bool QueryRendererContext::hasAggData(const std::string& evaluatorName, const DistribDataAggMode aggMode) const {
+  const auto used_agg_data = _getAggMapFromMode(aggMode);
+  if (used_agg_data->size()) {
+    auto itr = used_agg_data->find(evaluatorName);
+    return (itr != used_agg_data->end() && itr->second.size());
   }
   return false;
 }
@@ -453,11 +458,11 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
                                       const std::string& tableName,
                                       const std::string& attrName,
                                       const std::string& opType,
-                                      const bool isPreAgg) const {
-  const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
+                                      const DistribDataAggMode aggMode) const {
+  const auto used_agg_data = _getAggMapFromMode(aggMode);
 
   try {
-    auto& evalmap = aggData.at(evaluatorName);
+    auto& evalmap = used_agg_data->at(evaluatorName);
     auto& attrmap = evalmap.at(tableName);
     auto& opmap = attrmap.at(attrName);
     opmap.at(opType);
@@ -468,14 +473,27 @@ bool QueryRendererContext::hasAggData(const std::string& evaluatorName,
   return true;
 }
 
+namespace {
+std::string to_string(const QueryRendererContext::DistribDataAggMode mode) {
+  switch (mode) {
+    case QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION:
+      return "pre";
+    case QueryRendererContext::DistribDataAggMode::POST_AGGREGATION:
+      return "post";
+  }
+  CHECK(false);
+  return "";
+}
+}  // namespace
+
 const AggDataList& QueryRendererContext::getAggData(const std::string& evaluatorName,
                                                     const std::string& tableName,
                                                     const std::string& attrName,
                                                     const std::string& opType,
-                                                    const bool isPreAgg) {
-  const auto& aggData = (isPreAgg ? _preAggData : _postAggData);
+                                                    const DistribDataAggMode aggMode) {
+  const auto used_agg_data = _getAggMapFromMode(aggMode);
   try {
-    auto& tablemap = aggData.at(evaluatorName);
+    auto& tablemap = used_agg_data->at(evaluatorName);
     try {
       auto& attrmap = tablemap.at(tableName);
       try {
@@ -483,34 +501,34 @@ const AggDataList& QueryRendererContext::getAggData(const std::string& evaluator
         try {
           return opmap.at(opType);
         } catch (std::out_of_range& err) {
-          THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for operator " +
-                           opType + " for attr \"" + attrName + "\" in table \"" + tableName + "\" for evaluator \"" +
+          THROW_RUNTIME_EX("Cannot get " + to_string(aggMode) + " aggregate data for operator " + opType +
+                           " for attr \"" + attrName + "\" in table \"" + tableName + "\" for evaluator \"" +
                            evaluatorName + "\".");
         }
       } catch (std::out_of_range& err) {
-        THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for attr \"" +
-                         attrName + "\" in table \"" + tableName + "\" for evaluator \"" + evaluatorName + "\".");
+        THROW_RUNTIME_EX("Cannot get " + to_string(aggMode) + " aggregate data for attr \"" + attrName +
+                         "\" in table \"" + tableName + "\" for evaluator \"" + evaluatorName + "\".");
       }
     } catch (std::out_of_range& err) {
-      THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for table \"" +
-                       tableName + "\" for evaluator \"" + evaluatorName + "\".");
+      THROW_RUNTIME_EX("Cannot get " + to_string(aggMode) + " aggregate data for table \"" + tableName +
+                       "\" for evaluator \"" + evaluatorName + "\".");
     }
   } catch (std::out_of_range& err) {
-    THROW_RUNTIME_EX("Cannot get " + std::string(isPreAgg ? "pre" : "post") + " aggregate data for evaluator \"" +
-                     evaluatorName + "\".");
+    THROW_RUNTIME_EX("Cannot get " + to_string(aggMode) + " aggregate data for evaluator \"" + evaluatorName + "\".");
   }
 
   CHECK(false);
-  return aggData.begin()->second.begin()->second.begin()->second.begin()->second;
+  return used_agg_data->begin()->second.begin()->second.begin()->second.begin()->second;
 }
 
-void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap, const bool isPreAgg) {
-  auto& aggData = (isPreAgg ? _preAggData : _postAggData);
-  auto& oppAggData = (isPreAgg ? _postAggData : _preAggData);
-  oppAggData.clear();  // clear out the other map
-  aggData = aggMap;
+void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap, const DistribDataAggMode aggMode) {
+  AggDataMap *currAggData, *oppAggData;
+  std::tie(currAggData, oppAggData) = _getAggMapAndOppositeFromMode(aggMode);
+  oppAggData->clear();  // clear out the other map
+  *currAggData = aggMap;
+  _currWriteMode = aggMode;
 
-  if (!isPreAgg) {
+  if (aggMode == DistribDataAggMode::POST_AGGREGATION) {
     // force an update of any marks/scales that reference the data tables in the agg map.
     auto& dataLookup = _dataTableMap.get<DataTableName>();
     for (auto& eval_item : aggMap) {
@@ -532,9 +550,18 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const std::string& attrName,
                                       const std::string& opType,
                                       const AggDataList& value,
-                                      const bool isPreAgg) {
-  auto& aggData = (isPreAgg ? _preAggData : _postAggData);
-  aggData[evaluatorName][tableName][attrName][opType] = value;
+                                      const DistribDataAggMode aggMode) {
+  AggDataMap* used_agg_data;
+  switch (aggMode) {
+    case DistribDataAggMode::PRE_AGGREGATION:
+      used_agg_data = &_preAggData;
+      break;
+    case DistribDataAggMode::POST_AGGREGATION:
+      used_agg_data = &_postAggData;
+      break;
+  }
+  (*used_agg_data)[evaluatorName][tableName][attrName][opType] = value;
+  _currWriteMode = aggMode;
 }
 
 std::string QueryRendererContext::getVegaMetaData() const {

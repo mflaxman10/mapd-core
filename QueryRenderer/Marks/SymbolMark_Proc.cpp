@@ -115,7 +115,6 @@ SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
       _strokeOpacity(this, "strokeOpacity", ctx),
 
       _posDimTypes({CoordinateType::PRIMARY, CoordinateType::PRIMARY, DimensionType::VALUE, DimensionType::VALUE}) {
-  
   _usedProps = {&_shape,
                 &_x,
                 &_x2,
@@ -413,7 +412,7 @@ bool SymbolMark_Proc::_doStroke() {
 }
 
 void SymbolMark_Proc::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
   }
@@ -448,7 +447,7 @@ void SymbolMark_Proc::_updateShader() {
 
   // not using ssbo
   CHECK(_ssboProps.size() == 0);
-  
+
   for (auto& prop : _vboProps) {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], false);
   }
@@ -465,7 +464,7 @@ void SymbolMark_Proc::_updateShader() {
     ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
   }
-  
+
   boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
 
   // Inject scale code as needed and handle projections
@@ -474,7 +473,7 @@ void SymbolMark_Proc::_updateShader() {
   UpdateShaderWithProjection(shaderSrcs[0]);
 
   BaseMark::_updateShader(shaderSrcs[0], shaderSrcs[1]);
-  
+
   GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
   GLRenderer* currRenderer = nullptr;
   RootPerGpuDataShPtr qrmGpuData;
@@ -484,8 +483,8 @@ void SymbolMark_Proc::_updateShader() {
     currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
 
     itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
+        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
 
     // TODO(croot): for marks requiring uniform buffers,
     // should check the shader block layout attached
@@ -494,7 +493,7 @@ void SymbolMark_Proc::_updateShader() {
     // attrs in the order they're defined in the shader because there
     // doesn't seem to be an opengl api to get those in order.
   }
-  
+
   if (currRenderer && prevRenderer != currRenderer) {
     if (prevRenderer) {
       prevRenderer->makeActiveOnCurrentThread();

@@ -606,7 +606,7 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 void SymbolMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
   }

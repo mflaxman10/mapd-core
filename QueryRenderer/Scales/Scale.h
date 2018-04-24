@@ -1584,11 +1584,18 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
     this->_updateState(objPath, cacheUpdated);
 
-    // Threshold scales require N + 1 range elements where domain is of size N
-    RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
-                      "Range length must be exactly 1 greater than domain length for threshold scale. Num domains: " +
-                          std::to_string(this->_domainPtr.size()) +
-                          ", Num Ranges: " + std::to_string(this->_rangePtr.size()) + ".");
+    if (this->_ctx->isReadyForRender()) {
+      // Only doing this validation in the case where we're not distributed or we're not in post-vega transform
+      // aggregation mode
+      // TODO(croot): Find a better way to control when validation and evaulation is performed.
+      // This would be better controlled by a proper dataflow DAG representation
+
+      // Threshold scales require N + 1 range elements where domain is of size N
+      RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
+                        "Range length must be exactly 1 greater than domain length for threshold scale. Num domains: " +
+                            std::to_string(this->_domainPtr.size()) +
+                            ", Num Ranges: " + std::to_string(this->_rangePtr.size()) + ".");
+    }
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate

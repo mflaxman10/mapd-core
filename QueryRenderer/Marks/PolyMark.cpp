@@ -351,7 +351,7 @@ bool PolyMark::_doStroke() {
 }
 
 void PolyMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
   }

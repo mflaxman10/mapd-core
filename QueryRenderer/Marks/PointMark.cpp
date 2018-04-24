@@ -183,7 +183,7 @@ void PointMark::_updateShader() {
   // script that converts all shaders into their own header
   // files with static strings of the shader's source to access.
 
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
   }
@@ -205,9 +205,9 @@ void PointMark::_updateShader() {
   for (auto& prop : _uniformProps) {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], true);
   }
-  
+
   boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
-  
+
   bool idUniform = true;
   if (_ctx->doHitTest()) {
     idUniform = !_id.hasVboPtr();
@@ -243,8 +243,8 @@ void PointMark::_updateShader() {
     currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
 
     itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]), 
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
+        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
 
     // TODO(croot): should I make make the current thread
     // have an inactive renderer?
@@ -320,7 +320,7 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   for (auto prop : _decimalProps) {
     prop->bindUniformScaleToRenderer(activeShader);
   }
-  
+
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
   BaseMark::_setColorConvertSubroutines(activeShader, _fillColor, subroutines);

@@ -147,7 +147,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                              const ScaleType type,
                              bool& sizeChanged,
                              bool& valsChanged,
-                             std::function<void(const T&)> validateValFunc) {
+                             std::function<void(const T&)> validateValFunc)  // NOTE: we're storing this validate func
+                                                                             // for later use. Need to be careful when
+                                                                             // using lambdas
+  {
     sizeChanged = false;
     valsChanged = false;
 
@@ -182,6 +185,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       const rapidjson::Value& jsonObj = mitr->value;
 
       int prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
+      _validateValFunc = validateValFunc;
       if (isObject) {
         RUNTIME_EX_ASSERT(_isDomain,
                           RapidJSONUtils::getJsonParseErrorStr(
@@ -214,6 +218,13 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
             _setItem(idx, *vitr);
           }
         }
+
+        if (validateValFunc) {
+          CHECK(_vectorPtr);
+          for (const auto& val : (*_vectorPtr)) {
+            validateValFunc(val);
+          }
+        }
       }
 
       int newSz = (_vectorPtr ? _vectorPtr->size() : 0);
@@ -227,13 +238,6 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       sizeChanged = (prevSz != newSz);
     } else {
       updateJSONPath(objPath, false);
-    }
-
-    if (validateValFunc) {
-      CHECK(_vectorPtr);
-      for (const auto& val : (*_vectorPtr)) {
-        validateValFunc(val);
-      }
     }
   }
 
@@ -288,6 +292,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   std::shared_ptr<std::vector<T>> _vectorPtr;
   ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
+  std::function<void(const T&)> _validateValFunc;
 
   std::vector<T> _getDataFromEmbeddedDataRef(const std::vector<std::string>& columnNames,
                                              BaseQueryDataTable* dataRefPtr) {
@@ -363,11 +368,15 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), dataObj, e.what()));
       }
     }
+    if (_validateValFunc) {
+      CHECK(_vectorPtr);
+      for (const auto& val : (*_vectorPtr)) {
+        _validateValFunc(val);
+      }
+    }
     const auto newSz = (_vectorPtr ? _vectorPtr->size() : 0);
     return std::make_pair(newSz != prevSz, true);
   }
-
-  void _pushItem(const rapidjson::Value& obj) { _vectorPtr->push_back(getDataValueFromJSONObj(obj)); }
 
   void _setItem(size_t idx, const rapidjson::Value& obj) { (*_vectorPtr)[idx] = getDataValueFromJSONObj(obj); }
 
@@ -375,6 +384,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     CHECK(_vectorPtr && _vectorPtr->size() == 2);
     (*_vectorPtr)[0] = T(0);
     (*_vectorPtr)[1] = static_cast<T>(newval);
+    if (_validateValFunc) {
+      _validateValFunc((*_vectorPtr)[0]);
+      _validateValFunc((*_vectorPtr)[1]);
+    }
   }
 
   void _setupWidthHeightPropCB(const std::string& propName) {

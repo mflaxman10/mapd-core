@@ -55,6 +55,8 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType, const
         } else {
           _prntScale->setRangeSizeChanged();
         }
+        // validate the change in the domain/range sizes
+        _prntScale->validateDomainRangeSizes();
       }
       if (valsChanged) {
         if (isDomain()) {
@@ -62,6 +64,9 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType, const
         } else {
           _prntScale->setRangeValsChanged();
         }
+
+        // NOTE: not doing a vals changed validation here as that is currently being done
+        // in the above _updateDataFromDataRef() call
       }
       _ctx->fireRefEvent(RefEventType::UPDATE, _prntScale);
     } break;

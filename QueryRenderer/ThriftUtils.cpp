@@ -48,37 +48,57 @@ std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(const TRe
     case TDatumType::SMALLINT:
     case TDatumType::INT: {
       std::vector<int> vals(data.cnt);
+      const auto bytesz = data.cnt * sizeof(int);
 #ifdef HAVE_BLOSC
-      blosc_decompress(data.value.data(), &vals[0], data.cnt * sizeof(int));
+      if (data.value.size() < bytesz) {
+        blosc_decompress(data.value.data(), &vals[0], bytesz);
+      } else {
+        std::memcpy(&vals[0], data.value.data(), bytesz);
+      }
 #else
-      std::memcpy(&vals[0], data.value.data(), data.cnt * sizeof(int));
+      std::memcpy(&vals[0], data.value.data(), bytesz);
 #endif
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::BIGINT: {
       std::vector<int64_t> vals(data.cnt);
+      const auto bytesz = data.cnt * sizeof(int64_t);
 #ifdef HAVE_BLOSC
-      blosc_decompress(data.value.data(), &vals[0], data.cnt * sizeof(int64_t));
+      if (data.value.size() < bytesz) {
+        blosc_decompress(data.value.data(), &vals[0], bytesz);
+      } else {
+        std::memcpy(&vals[0], data.value.data(), bytesz);
+      }
 #else
-      std::memcpy(&vals[0], data.value.data(), data.cnt * sizeof(int64_t));
+      std::memcpy(&vals[0], data.value.data(), bytesz);
 #endif
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::FLOAT: {
       std::vector<float> vals(data.cnt);
+      const auto bytesz = data.cnt * sizeof(float);
 #ifdef HAVE_BLOSC
-      blosc_decompress(data.value.data(), &vals[0], data.cnt * sizeof(float));
+      if (data.value.size() < bytesz) {
+        blosc_decompress(data.value.data(), &vals[0], bytesz);
+      } else {
+        std::memcpy(&vals[0], data.value.data(), bytesz);
+      }
 #else
-      std::memcpy(&vals[0], data.value.data(), data.cnt * sizeof(float));
+      std::memcpy(&vals[0], data.value.data(), bytesz);
 #endif
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::DOUBLE: {
       std::vector<double> vals(data.cnt);
+      const auto bytesz = data.cnt * sizeof(double);
 #ifdef HAVE_BLOSC
-      blosc_decompress(data.value.data(), &vals[0], data.cnt * sizeof(double));
+      if (data.value.size() < bytesz) {
+        blosc_decompress(data.value.data(), &vals[0], bytesz);
+      } else {
+        std::memcpy(&vals[0], data.value.data(), bytesz);
+      }
 #else
-      std::memcpy(&vals[0], data.value.data(), data.cnt * sizeof(double));
+      std::memcpy(&vals[0], data.value.data(), bytesz);
 #endif
       return std::make_shared<AnyDataType>(std::move(vals));
     }
@@ -229,7 +249,11 @@ TRenderDatum convert_vector_anydatatype_to_thrift(const std::shared_ptr<AnyDataT
   RUNTIME_EX_ASSERT(newsz >= 0,
                     "Error compressing vector anydatatype of type " + to_string(value->getType()) +
                         " to thrift with blosc. Error code: " + std::to_string(newsz));
-  rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), newsz);
+  if (newsz) {
+    rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), newsz);
+  } else {
+    rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
+  }
 #else
   rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
 #endif  // HAVE_BLOSC

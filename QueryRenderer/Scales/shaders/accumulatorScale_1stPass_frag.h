@@ -40,7 +40,10 @@ subroutine(AccumulatorFunc) void densityAccumulate() {
     imageAtomicAdd(inTxPixelCounter[0], ivec2(gl_FragCoord.xy), 1);
 }
 
-vec4 getFragColor() {
+vec4 getFragColor(in vec4 originalColor) {
+    // NOTE: originalColor allows implementing getFragColor as a passthrough for
+    // complex fragment shaders like the procedural symbols, after they perform
+    // color computation but before writing the final fragment color.
     accumulate();
     return vec4(0,0,0,0);
 }

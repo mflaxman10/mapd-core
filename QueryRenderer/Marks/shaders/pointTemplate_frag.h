@@ -28,8 +28,8 @@ flat in vec4 fColor;
 in float fPointSize;
 const vec2 halfvec = vec2(0.5);
 
-vec4 getFragColor() {
-  return fColor;
+vec4 getFragColor(in vec4 originalColor) {
+  return originalColor;
 }
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
   if (distance(coord, halfvec) > 0.5) {
     discard;
   }
-  vec4 fragColor = getFragColor();
+  vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
 #if inTidEnum == UNSIGNED_INT64_NV

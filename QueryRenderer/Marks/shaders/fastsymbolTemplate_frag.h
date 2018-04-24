@@ -85,8 +85,8 @@ bool isOutsideLine(vec2 p, vec2 a, vec2 b) {
   return (s > 0.0) ? true : false;
 }
 
-vec4 getFragColor() {
-  return fFillColor;
+vec4 getFragColor(in vec4 tempColor) {
+  return tempColor;
 }
 
 void main(void) {
@@ -128,9 +128,9 @@ void main(void) {
     dpix = sqrt(dist) * dP;
   }
 
-  // TODO: everything squared
-  // float dpix = sqrt(dist) * dP;
-  color = mapDistanceToColor(dpix, isOutside);
+  // TODO(scb): convert everything to squared distances
+  vec4 tempColor = mapDistanceToColor(dpix, isOutside);
+  color = getFragColor(tempColor);
 
 #if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fId);

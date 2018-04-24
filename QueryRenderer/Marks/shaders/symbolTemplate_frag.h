@@ -41,8 +41,8 @@ const vec2 halfvec = vec2(0.5);
 #endif
 // end input data
 
-vec4 getFragColor() {
-  return fColor;
+vec4 getFragColor(in vec4 origColor) {
+  return origColor;
 }
 
 void main() {
@@ -75,7 +75,7 @@ void main() {
   }
 #endif
 #endif
-  vec4 fragColor = getFragColor();
+  vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
 #if inTidEnum == UNSIGNED_INT64_NV

@@ -5,7 +5,7 @@
 
 namespace QueryRenderer {
 
-enum class GeomType { POINTS = 0, POLYS, SYMBOLS, LINES, FAST_SYMBOLS };
+enum class GeomType { POINTS = 0, POLYS, SYMBOLS, LINES, LEGACY_SYMBOLS };
 enum class LineJoinType { BEVEL = 0, ROUND, MITER };
 enum class SymbolShapeType {
   CIRCLE = 0,

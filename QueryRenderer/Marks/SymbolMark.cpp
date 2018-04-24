@@ -157,7 +157,7 @@ std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> SymbolMark::geomF
 std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
 
 SymbolMark::SymbolMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
-    : BaseMark(GeomType::SYMBOLS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
+    : BaseMark(GeomType::LEGACY_SYMBOLS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
       _shape(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,

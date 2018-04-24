@@ -37,7 +37,7 @@ flat in inTid fId;
 flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 flat in int fSegmentCount;
 flat in int fSymbolFlags;
-flat in float dP;
+flat in float fPointSize;
 
 flat in vec4 fFillColor;
 flat in vec4 fStrokeColor;
@@ -104,7 +104,7 @@ void main(void) {
       isOutside = false;
 
     vec2 stroke_center = normalize(p) * fSymbolVerts[1];
-    dpix = distance(p, stroke_center) * dP;
+    dpix = distance(p, stroke_center) * fPointSize;
 
   } else {
     float dist = 2.0;
@@ -125,7 +125,7 @@ void main(void) {
     } else {
       isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
     }
-    dpix = sqrt(dist) * dP;
+    dpix = sqrt(dist) * fPointSize;
   }
 
   // TODO(scb): convert everything to squared distances
@@ -170,7 +170,12 @@ subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorBoth(in float dp
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
   if (isOutside) {
-    discard;
+    if (dpix > 1.0) {
+      discard;
+    }
+    dpix = min(0.5 - dpix, 0.0);
+  } else {
+    dpix += 0.5;  
   }
   return fFillColor * (smoothstep(0.0, max(dpix, 1.0), dpix));
 }

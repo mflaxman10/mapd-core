@@ -439,14 +439,13 @@ flat out float fStrokeWidth;
 flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 flat out int fSegmentCount;
 flat out int fSymbolFlags;
-
-flat out float dP;
+flat out float fPointSize;
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);
   fSegmentCount = 0;
   fSymbolFlags = 0;
-  dP = 0.0;
+  fPointSize = 0.0;
 }
 
 void processVertex() {
@@ -466,43 +465,42 @@ void processVertex() {
   float finalyPos = float(getyc(projectyc(yc)));
 #endif  // computeY
 #if computeWidth == 0
-  float size_x = float(getwidth(width));
+  float size_x = float(getwidth(width)) + 0.5;
 #else
-  float size_x = float(getx2(projectx2(x2))) - finalxPos;
+  float size_x = float(getx2(projectx2(x2))) - finalxPos + 0.5;
 #endif  // computeWidth
 #if computeHeight == 0
-  float size_y = float(getheight(height));
+  float size_y = float(getheight(height)) + 0.5;
 #else
-  float size_y = float(gety2(projecty2(y2))) - finalyPos;
+  float size_y = float(gety2(projecty2(y2))) - finalyPos + 0.5;
 #endif  // computeHeight
 
   vec2 screenPt = vec2(finalxPos, finalyPos);
 
-  mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x,
-                      0,
-                      0,
+  mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x, 0, 0,
                       uViewProjMatrix[1][1] * size_y,
                       uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
                       uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
   gl_Position = vec4(uPivotx * mvp[0][0] + mvp[2][0], uPivoty * mvp[1][1] + mvp[2][1], 0.0, 1.0);
 
-  float maxSize = max(size_x, size_y) + 2.0;
+  //float maxSize = max(size_x, size_y) + 2.0;
+  float maxSize = max(size_x, size_y);
+    
   float useStrokeWidth = float(getstrokeWidth(strokeWidth));
-  float pointSize = maxSize + useStrokeWidth;
+  fPointSize = maxSize + useStrokeWidth;
 
-  float d = 1.0 / pointSize;
+  float d = 1.0 / fPointSize;
   vec2 scale = vec2(size_x * d, size_y * d);
 
   switch (shapeType) {
     case CIRCLE:
       fSymbolFlags = FLAG_CIRCLE;
       fSegmentCount = 0;
-      fSymbolVerts[0].x = pointSize / size_x;
-      fSymbolVerts[0].y = pointSize / size_y;
-      fSymbolVerts[1].x = size_x / pointSize;
-      fSymbolVerts[1].y = size_y / pointSize;
-
+      fSymbolVerts[0].x = fPointSize / size_x;
+      fSymbolVerts[0].y = fPointSize / size_y;
+      fSymbolVerts[1].x = size_x / fPointSize;
+      fSymbolVerts[1].y = size_y / fPointSize;
       break;
 
     case SQUARE:
@@ -583,8 +581,7 @@ void processVertex() {
       break;
   }
 
-  gl_PointSize = pointSize;
-  dP = pointSize;
+  gl_PointSize = fPointSize;
 
   fStrokeWidth = useStrokeWidth;
   fFillColor = transformfillColorToRGB(getfillColor(fillColor));

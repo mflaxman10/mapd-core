@@ -92,7 +92,7 @@ constexpr char SymbolMark_Proc_ProjectionPolicy::DeclFuncNameStr[];
 SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
                                  const rapidjson::Pointer& objPath,
                                  const QueryRendererContextShPtr& ctx)
-    : BaseMark(GeomType::FAST_SYMBOLS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
+    : BaseMark(GeomType::SYMBOLS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
       _shape(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,

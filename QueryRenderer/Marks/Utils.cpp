@@ -23,8 +23,8 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
     return GeomType::LINES;
   } else if (strGeomType == "symbol") {
     return GeomType::SYMBOLS;
-  } else if (strGeomType == "fastsymbol") {
-    return GeomType::FAST_SYMBOLS;
+  } else if (strGeomType == "legacysymbol") {
+    return GeomType::LEGACY_SYMBOLS;
   } else {
     THROW_RUNTIME_EX(
         RapidJSONUtils::getJsonParseErrorStr(obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
@@ -42,11 +42,11 @@ GeomConfigShPtr createMark(const rapidjson::Value& obj,
     case GeomType::POLYS:
       return GeomConfigShPtr(new PolyMark(obj, objPath, ctx));
     case GeomType::SYMBOLS:
-      return GeomConfigShPtr(new SymbolMark(obj, objPath, ctx));
+      return GeomConfigShPtr(new SymbolMark_Proc(obj, objPath, ctx));
     case GeomType::LINES:
       return GeomConfigShPtr(new LineMark(obj, objPath, ctx));
-    case GeomType::FAST_SYMBOLS:
-      return GeomConfigShPtr(new SymbolMark_Proc(obj, objPath, ctx));
+    case GeomType::LEGACY_SYMBOLS:
+      return GeomConfigShPtr(new SymbolMark(obj, objPath, ctx));
   }
 
   return GeomConfigShPtr(nullptr);

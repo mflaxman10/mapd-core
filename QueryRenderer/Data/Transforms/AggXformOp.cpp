@@ -1312,6 +1312,52 @@ std::vector<T> getQuantilesFromDistinctHistogram(const AnyDataType& distinct_val
   }
   return quantiles;
 }
+
+std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogramResults(
+    const std::vector<std::shared_ptr<AnyDataType>>& distinctresult,
+    const AggQuantileOp::Props& props) {
+  const std::vector<uint32_t>* cntvec;
+  if (distinctresult[1]->getType() == QueryDataType::UINT) {
+    cntvec = &distinctresult[1]->getVectorRef<uint32_t>();
+  } else {
+    // TODO(croot): we should be assured that all values in the int case (which is created due to
+    // sql_types not having an unsigned int version, so can't convert to unsigned int during distributed)
+    // are > 0. But should we check? And should we check that they're all < min<int>?
+    cntvec = reinterpret_cast<const std::vector<uint32_t>*>(&distinctresult[1]->getVectorRef<int32_t>());
+  }
+  uint64_t sum(0);
+  for (const auto& itemcnt : *cntvec) {
+    CHECK_GT(itemcnt, 0) << itemcnt;
+    CHECK_LE(itemcnt, std::numeric_limits<int>::max()) << itemcnt;
+    sum += itemcnt;
+  }
+
+  if (!sum) {
+    // TODO(croot): how should we appropriately handle the case where we're trying to
+    // calculate the median/quantile on empty data
+    return {std::make_shared<AnyDataType>(std::vector<int>())};
+  } else {
+    switch (distinctresult[0]->getType()) {
+      case QueryDataType::INT:
+      case QueryDataType::UINT:
+      case QueryDataType::FLOAT:
+        return {std::make_shared<AnyDataType>(
+            getQuantilesFromDistinctHistogram<float>(*distinctresult[0], *cntvec, sum, props))};
+        break;
+      case QueryDataType::INT64:
+      case QueryDataType::UINT64:
+      case QueryDataType::DOUBLE:
+        return {std::make_shared<AnyDataType>(
+            getQuantilesFromDistinctHistogram<double>(*distinctresult[0], *cntvec, sum, props))};
+        break;
+      default:
+        throw std::runtime_error("Data of type " + to_string(distinctresult[0]->getType()) +
+                                 ". Only single-value types are currently supported for calculating median.");
+    }
+  }
+  CHECK(false);
+  return {};
+}
 }  // namespace
 
 OpEvaluatorShPtr AggQuantileOp::Evaluator::create(const AggQuantileOp* prnt_xform_op,
@@ -1335,52 +1381,42 @@ OpEvaluatorShPtr AggQuantileOp::Evaluator::create(const AggQuantileOp* prnt_xfor
   CHECK(distinctresult[1]->getType() == QueryDataType::UINT || distinctresult[1]->getType() == QueryDataType::INT)
       << distinctresult[1]->getType();
 
-  // TODO(croot): find ways to make this histogram lookup faster.
-  // 1 approach, build up a prefix-sum during this first loop
-  // and use a binary-search lookup using those
-  // Could also possibly build up the prefix sum as part of the
-  // distinct_histogram thrift stuff
-  const std::vector<uint32_t>* cntvec;
-  if (distinctresult[1]->getType() == QueryDataType::UINT) {
-    cntvec = &distinctresult[1]->getVectorRef<uint32_t>();
-  } else {
-    // TODO(croot): we should be assured that all values in the int case (which is created due to
-    // sql_types not having an unsigned int version, so can't convert to unsigned int during distributed)
-    // are > 0. But should we check? And should we check that they're all < min<int>?
-    cntvec = reinterpret_cast<const std::vector<uint32_t>*>(&distinctresult[1]->getVectorRef<int32_t>());
-  }
-  uint64_t sum(0);
-  for (const auto& itemcnt : *cntvec) {
-    CHECK_GT(itemcnt, 0) << itemcnt;
-    CHECK_LE(itemcnt, std::numeric_limits<int>::max()) << itemcnt;
-    sum += itemcnt;
-  }
+#ifdef HAVE_CUDA
+  const size_t min_size_for_thrust = 50000;  // 50K seems like a good middleground # to determine when to
+                                             // use thrust. On my machine, thrust started winning with about 200K
+                                             // values, but my machine has Intel Xeon E5-1650 w/ 3.5GHz and 6 cores.
+                                             // 50K seemed like a good middle-ground value to handle slower processors.
+                                             // TODO(croot): make this dynamic or system-dependent?
+  if (distinctresult[0]->size() > min_size_for_thrust) {
+    // NOTE: we're not running this through the evaluateThrustOperatorFromDepResults() call
+    // because that evaluator is intended to be run for operators that are merge-able in
+    // distributed mode.
+    // Quantiles are not merge-able as they require all the merged histogram results up
+    // front, so no merging is necessary.
+    // That means, when we get to this point, all the data required should be available.
 
-  if (!sum) {
-    // TODO(croot): how should we appropriately handle the case where we're trying to
-    // calculate the median/quantile on empty data
-    evalop->results_ = {std::make_shared<AnyDataType>(std::vector<int>())};
+    auto cuda_mgr = prnt_xform_op->getCudaMgr();
+    auto& cudaCtxVector = cuda_mgr->getDeviceContexts();
+    // TODO(croot): have a better metric for which gpu to use here
+    // Use the one with less gpu memory?
+    // Defaulting to the first for now.
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+    evalop->runOpFromHistogramResults(distinctresult);
   } else {
-    switch (distinctresult[0]->getType()) {
-      case QueryDataType::INT:
-      case QueryDataType::UINT:
-      case QueryDataType::FLOAT:
-        evalop->results_ = {std::make_shared<AnyDataType>(
-            getQuantilesFromDistinctHistogram<float>(*distinctresult[0], *cntvec, sum, props))};
-        break;
-      case QueryDataType::INT64:
-      case QueryDataType::UINT64:
-      case QueryDataType::DOUBLE:
-        evalop->results_ = {std::make_shared<AnyDataType>(
-            getQuantilesFromDistinctHistogram<double>(*distinctresult[0], *cntvec, sum, props))};
-        break;
-      default:
-        throw std::runtime_error("Data of type " + to_string(distinctresult[0]->getType()) +
-                                 ". Only single-value types are currently supported for calculating median.");
-    }
+    evalop->results_ = buildQuantileResultFromDistinctHistogramResults(distinctresult, props);
   }
+#else
+  evalop->results_ = buildQuantileResultFromDistinctHistogramResults(distinctresult, props);
+#endif
   return evalop;
 }
+
+#ifndef HAVE_CUDA
+void AggQuantileOp::Evaluator::runOpFromHistogramResults(
+    const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
+  THROW_RUNTIME_EX("Quantile op parallel execution is not implemented yet without CUDA.");
+}
+#endif  // HAVE_CUDA
 
 SQLTypeInfo AggQuantileOp::getOutputType() const {
   // NOTE: median is a floating-pt value to properly handle the case

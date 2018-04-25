@@ -8,6 +8,7 @@
 #include <thrust/execution_policy.h>
 #include <thrust/reduce.h>
 #include <thrust/unique.h>
+#include <thrust/binary_search.h>
 
 namespace QueryRenderer {
 
@@ -572,6 +573,86 @@ void AggDistinctHistogramOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>
                                               const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
       columnDataType, thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol);
+}
+
+/******************** QUANTILE evaluation **********************/
+namespace {
+
+template <typename T, typename TT>
+void findQuantiles(std::vector<T>& quantiles,
+                   const AggQuantileOp::Props& props,
+                   const std::vector<T>& vals,
+                   const ::thrust::device_vector<T>& thrust_vals,
+                   const AnyDataType& distinct_cnts) {
+  const auto& cnts = distinct_cnts.getVectorRef<TT>();
+  ::thrust::device_vector<TT> thrust_cnts(distinct_cnts.size());
+  cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()), &cnts[0], cnts.size() * sizeof(TT));
+  ::thrust::inclusive_scan(::thrust::device, thrust_cnts.begin(), thrust_cnts.end(), thrust_cnts.begin());
+  const uint32_t population_size = thrust_cnts[thrust_cnts.size() - 1];
+  if (population_size == 1) {
+    quantiles.resize(quantiles.size() + props.num_quantiles - 1, vals[0]);
+  } else {
+    const auto population_size_d = static_cast<double>(population_size);
+    const double quantile_diff = (population_size_d - 1) / std::max(static_cast<double>(props.num_quantiles), 1.0);
+    double curr_quantile = quantile_diff;
+    for (size_t i = 0; i < props.num_quantiles - 1; ++i, curr_quantile += quantile_diff) {
+      const auto quantile_idx = static_cast<TT>(std::ceil(curr_quantile));
+      const auto range = ::thrust::equal_range(::thrust::device, thrust_cnts.begin(), thrust_cnts.end(), quantile_idx);
+      const auto idx1 = range.first - thrust_cnts.begin();
+      const auto value0 = vals[idx1];
+      if (range.first != range.second) {
+        CHECK(range.second != thrust_cnts.end());
+        const auto value1 = vals[idx1 + 1];
+        quantiles.push_back(value0 + (value1 - value0) * (curr_quantile - static_cast<double>(quantile_idx) + 1));
+      } else {
+        quantiles.push_back(value0);
+      }
+    }
+  }
+}
+
+template <typename T, int numElems = 1>
+struct QuantileEval {
+  static AggDataList eval(const AggQuantileOp::Props& props,
+                          const AnyDataType& distinct_vals,
+                          const AnyDataType& distinct_cnts) {
+    const auto& vals = distinct_vals.getVectorRef<T>();
+    if (!vals.size()) {
+      return {};
+    }
+
+    std::vector<T> quantiles;
+    if (props.num_quantiles == 1) {
+      quantiles = {distinct_vals.getValAtIndex<T>(0)};
+    } else {
+      if (props.include_extrema) {
+        quantiles.push_back(distinct_vals.getValAtIndex<T>(0));
+      }
+
+      ::thrust::device_vector<T> thrust_vals(vals.size());
+      cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()), &vals[0], vals.size() * sizeof(T));
+      if (distinct_cnts.getType() == QueryDataType::UINT) {
+        findQuantiles<T, uint32_t>(quantiles, props, vals, thrust_vals, distinct_cnts);
+      } else {
+        findQuantiles<T, int>(quantiles, props, vals, thrust_vals, distinct_cnts);
+      }
+
+      if (props.include_extrema) {
+        quantiles.push_back(distinct_vals.getValAtIndex<T>(distinct_vals.size() - 1));
+        CHECK_EQ(quantiles.size(), props.num_quantiles + 1);
+      } else {
+        CHECK_EQ(quantiles.size(), props.num_quantiles - 1);
+      }
+    }
+
+    return {std::make_shared<AnyDataType>(quantiles)};
+  }
+};
+}  // namespace
+void AggQuantileOp::Evaluator::runOpFromHistogramResults(
+    const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
+  ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
+      distinct_histogram_results[0]->getType(), props_, *distinct_histogram_results[0], *distinct_histogram_results[1]);
 }
 
 /****************** TOPK/BOTTOMK evaluation ********************/

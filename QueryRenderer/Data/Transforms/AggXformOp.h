@@ -827,7 +827,7 @@ class AggQuantileOp : public AggDepOp {
     }
   };
 
-  class Evaluator : public OpEvaluator {
+  class Evaluator : public thrust::ThrustDepResultOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(props_.num_quantiles); }
     static OpEvaluatorShPtr create(const AggQuantileOp* prnt_xform_op,
@@ -836,11 +836,18 @@ class AggQuantileOp : public AggDepOp {
                                    const Props& props);
 
    protected:
-    Evaluator(const AggQuantileOp* prnt_xform_op) : OpEvaluator(prnt_xform_op), props_(2, false) {}
-    Evaluator(const AggQuantileOp* prnt_xform_op, const Props& props) : OpEvaluator(prnt_xform_op), props_(props) {}
+    Evaluator(const AggQuantileOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), props_(2, false) {}
+    Evaluator(const AggQuantileOp* prnt_xform_op, const Props& props)
+        : ThrustDepResultOpEvaluator(prnt_xform_op), props_(props) {}
 
    private:
     const Props props_;
+
+    void runOpFromHistogramResults(const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
+    void initWithEmptyData() final {
+      // this should not be called
+      CHECK(false);
+    }
   };
 
  private:

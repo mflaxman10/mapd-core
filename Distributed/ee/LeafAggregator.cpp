@@ -344,6 +344,10 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
                                    string_dictionary_generations_from_thrift(string_dictionary_generations),
                                    {});
   const auto ra = deserialize_ra_dag(query_ra, cat, &ra_executor);
+
+  executor->catalog_ = &cat;
+  executor->table_generations_ = ra_executor.computeTableGenerations(ra.get());
+
   std::mutex leaves_mutex;
   ssize_t crt_subquery_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();

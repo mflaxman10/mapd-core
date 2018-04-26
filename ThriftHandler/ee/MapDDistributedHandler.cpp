@@ -99,7 +99,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 #ifdef MAPD_EDITION_EE
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-  if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
+  if (is_calcite_path_permissable(pw)) {
     const auto query_ra = mapd_handler_->parse_to_ra(query_str, session_info);
     if (pw.is_select_calcite_explain) {
       // return the ra as the result

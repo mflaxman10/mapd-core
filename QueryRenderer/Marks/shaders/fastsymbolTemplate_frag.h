@@ -73,6 +73,8 @@ float pdot(vec2 a, vec2 b, vec2 c) {
 
 bool isOutsideTriangle(vec2 p) {
   // handles CW and CCW winding
+  // TODO(scb): early outs are possible at each step if winding
+  // order is non-variable
   bool b1 = (pdot(p, fSymbolVerts[0], fSymbolVerts[1]) < 0.0);
   bool b2 = (pdot(p, fSymbolVerts[1], fSymbolVerts[2]) < 0.0);
   bool b3 = (pdot(p, fSymbolVerts[2], fSymbolVerts[0]) < 0.0);
@@ -81,6 +83,9 @@ bool isOutsideTriangle(vec2 p) {
 }
 
 bool isOutsideLine(vec2 p, vec2 a, vec2 b) {
+  // TODO(scb): this could be merged with squaredDistPtToLine to save some
+  // flops, but the current separation provides a bit more clarity. Would need
+  // implementation and measuring to make sure it's a net win
   float s = sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
   return (s > 0.0) ? true : false;
 }
@@ -95,6 +100,11 @@ void main(void) {
   bool isOutside = true;
   int closestSegment = 0;
 
+  // TODO(scb): This is still too branchy. We really have 3 classes
+  // of shapes: circle, symmetric line segments with no acute angles, and
+  // triangles. We should be able to switch on that class and fold the
+  // inside/outside determination into the distance calculation. For now
+  // performance is sufficient but this is worth exploring in the future
   float dpix;
   if ((fSymbolFlags & FLAG_CIRCLE) == FLAG_CIRCLE) {
     float d = length(p * fSymbolVerts[0]);
@@ -128,7 +138,7 @@ void main(void) {
     dpix = sqrt(dist) * fPointSize;
   }
 
-  // TODO(scb): convert everything to squared distances
+  // TODO(scb): switch to using squared distances
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
   color = getFragColor(tempColor);
 
@@ -148,24 +158,12 @@ void main(void) {
 }
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorBoth(in float dpix, in bool isOutside) {
-  float stroke_edge = fStrokeWidth + 1.0;
-  if (isOutside) {
-    if (dpix > stroke_edge) {
+  const vec4 black = vec4(0,0,0,0);
+  if (isOutside && (dpix > fStrokeWidth + 1.0)) {
       discard;
-    } else if (dpix > fStrokeWidth) {
-      float blend = 1.0 - smoothstep(fStrokeWidth, stroke_edge, dpix);
-      return fStrokeColor * blend;
-    } else {
-      return fStrokeColor;
-    }
-  } else {
-    if (dpix > stroke_edge) {
-      return fFillColor;
-    } else {
-      float blend = 1.0 - smoothstep(fStrokeWidth, stroke_edge, dpix);
-      return mix(fFillColor, fStrokeColor, blend);
-    }
   }
+  float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
+  return mix(isOutside ? black:fFillColor, fStrokeColor, blend);
 }
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
@@ -173,23 +171,20 @@ subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorFill(in float dp
     if (dpix > 1.0) {
       discard;
     }
-    dpix = min(0.5 - dpix, 0.0);
-  } else {
-    dpix += 0.5;  
+    dpix = -dpix;
   }
-  return fFillColor * (smoothstep(0.0, max(dpix, 1.0), dpix));
+  dpix += 0.5;
+  return fFillColor * smoothstep(0.0, 1.0, dpix);
 }
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorStroke(in float dpix, in bool isOutside) {
   if (dpix > fStrokeWidth + 1.0) {
     discard;
   }
-  float stroke_interior_dist = fStrokeWidth - 1.0;
-  if (dpix < stroke_interior_dist) {
-    return fStrokeColor;
-  }
-  return fStrokeColor * (1.0 - smoothstep(stroke_interior_dist, fStrokeWidth, dpix));
-})glsl";
+  float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
+  return fStrokeColor * blend;
+}
+)glsl";
 
 }  // namespace QueryRenderer
 

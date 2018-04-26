@@ -9,6 +9,7 @@
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
+#include <regex>
 
 using namespace gl;
 
@@ -631,12 +632,45 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
 
   _bindUniformProperties(itr->second.shaderPtr.get());
 
+  // TODO(scb): this is a (temporary) fix for visible symbol boundaries
+  // when rendering binned heatmap queries. We switch to using GL_MAX for the blend
+  // equation, which prevents the alpha channel from becoming too opaque and the
+  // color channel from becoming too bright.
+  
+  // NOTES: 
+  // 1/ There is the possibility that a user want to overlap the symbols in the binned
+  // map, though this would be very unusual (and it would be good to know what they are trying to
+  // achieve visually in that case.) In that situation this workaround will most certainly not achieve
+  // the desired results once symbols overlap beyond their antialiased edges. We could detect this by
+  // comparing the width/height specified in the query with the symbol width/height, but how to handle
+  // the case where they differ is an open question.
+  // 2/ IF this persists as a permanent fix, we should discuss introducing more formal API for
+  // supporting mark rendering customizations based on query type, as this is quite ad hoc.
+  bool is_pixel_bin_query = false;
+  auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
+  if (sqlDataPtr) {
+    std::regex pixel_bin_regex("(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y)?");
+    if (std::regex_search(sqlDataPtr->getSqlQueryStr(), pixel_bin_regex)) {
+        is_pixel_bin_query = true;
+    }
+  }
+
+  const auto currBlendEqRGB = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
+  const auto currBlendEqAlpha = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
+  ScopeGuard const blendScopeGuard = [renderer, is_pixel_bin_query, currBlendEqRGB, currBlendEqAlpha] {
+    renderer->disable(GL_PROGRAM_POINT_SIZE);
+    if (is_pixel_bin_query) {
+      renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+    }
+  };
+
+  if (is_pixel_bin_query) {
+    renderer->setBlendEquation(GL_MAX);
+  }
   renderer->enable(GL_PROGRAM_POINT_SIZE);
+
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
-
   renderer->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
-
-  renderer->disable(GL_PROGRAM_POINT_SIZE);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();

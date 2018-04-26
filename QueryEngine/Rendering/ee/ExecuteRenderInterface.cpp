@@ -97,7 +97,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
   // in both cases for now.
 
   if (rowid_idx < 0) {  // TODO(croot): optionally add the rowid column
-                                                   // adding the rowid column automatically if it doesn't exist
+                        // adding the rowid column automatically if it doesn't exist
     row_size += DefaultNumBytesPerColumnType;
     align_bytes += DefaultNumBytesPerColumnType;
   }
@@ -929,11 +929,17 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     const auto row_count = rows->rowCount(force_parallel);
 
     // get accessor table
-    auto chunkAccessorTable = getChunkAccessorTable(
-        cat,
-        td,
-        {poly_column_prefix + "_coords", poly_column_prefix + "_ring_sizes", poly_column_prefix + "_render_group"});
+    auto chunkAccessorTable = getChunkAccessorTable(cat,
+                                                    td,
+                                                    {poly_column_prefix + "_coords",
+                                                     poly_column_prefix + "_bounds",
+                                                     poly_column_prefix + "_ring_sizes",
+                                                     poly_column_prefix + "_render_group"});
     const auto table_count = std::get<0>(chunkAccessorTable.back());
+    static const int kCOORDS_CHUNK_ITER_INDEX = 0;
+    static const int kBOUNDS_CHUNK_ITER_INDEX = 1;
+    static const int kRING_SIZES_CHUNK_ITER_INDEX = 2;
+    static const int kRENDER_GROUP_CHUNK_ITER_INDEX = 3;
 
     // validate counts
     CHECK_GE(table_count, 1);
@@ -1000,7 +1006,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
         // get ChunkIters and fragment row offset
         size_t rowOffset = 0;
         auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
-        auto& ringSizesChunkIter = chunkIters[1];
+        auto& ringSizesChunkIter = chunkIters[kRING_SIZES_CHUNK_ITER_INDEX];
 
         // get ring_sizes
         ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
@@ -1074,11 +1080,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       // worker lambda
       const auto do_work_build_vertices_for_row =
-          [&chunkAccessorTable,
-           &firstVertPerRow,
-           &vertexData,
-           &vert_count,
-           coords_encoding](const size_t rowid) {
+          [&chunkAccessorTable, &firstVertPerRow, &vertexData, &vert_count, coords_encoding](const size_t rowid) {
             ArrayDatum ad;
             VarlenDatum vd;
             bool is_end;
@@ -1086,8 +1088,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
             // get ChunkIters and fragment row offset
             size_t rowOffset = 0;
             auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
-            auto& coordsChunkIter = chunkIters[0];
-            auto& ringSizesChunkIter = chunkIters[1];
+            auto& coordsChunkIter = chunkIters[kCOORDS_CHUNK_ITER_INDEX];
+            auto& boundsChunkIter = chunkIters[kBOUNDS_CHUNK_ITER_INDEX];
+            auto& ringSizesChunkIter = chunkIters[kRING_SIZES_CHUNK_ITER_INDEX];
 
             // get coords
             ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
@@ -1105,6 +1108,14 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
               coords_uncompressed = reinterpret_cast<double*>(ad.pointer);
             }
 
+            // get bounds
+            ChunkIter_get_nth(&boundsChunkIter, rowid - rowOffset, &ad, &is_end);
+            CHECK(!is_end);
+            CHECK(ad.pointer);
+            int numBounds = (int)(ad.length / sizeof(double));
+            CHECK_EQ(numBounds, 4);
+            double* bounds = reinterpret_cast<double*>(ad.pointer);
+
             // get ring_sizes
             ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
             CHECK(!is_end);
@@ -1113,11 +1124,10 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
             CHECK_GT(numRingSizes, 0);
             uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
 
-            // copy coords to verts and capture bounds
+            // copy coords and bounds to verts
             size_t vertexDataIndex = firstVertPerRow[rowid] * 2;
             int coordsRingStart = 0;
             int lastRing = numRingSizes - 1;
-            double minX = DBL_MAX, minY = DBL_MAX, maxX = -DBL_MAX, maxY = -DBL_MAX;
             if (coords_encoding == kENCODING_GEOINT) {
               // unpack compressed coords
               for (int i = 0; i < numRingSizes; i++) {
@@ -1129,10 +1139,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                   double y = (90.0 / double(INT32_MAX)) * double(yc);
                   vertexData[vertexDataIndex++] = x;
                   vertexData[vertexDataIndex++] = y;
-                  minX = std::min(minX, x);
-                  minY = std::min(minY, y);
-                  maxX = std::max(maxX, x);
-                  maxY = std::max(maxY, y);
                 }
                 // repeats
                 for (int j = 0, k = coordsRingStart; j < 3; j++) {
@@ -1160,10 +1166,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                   double y = coords_uncompressed[k++];
                   vertexData[vertexDataIndex++] = x;
                   vertexData[vertexDataIndex++] = y;
-                  minX = std::min(minX, x);
-                  minY = std::min(minY, y);
-                  maxX = std::max(maxX, x);
-                  maxY = std::max(maxY, y);
                 }
                 // repeats
                 for (int j = 0, k = coordsRingStart; j < 3; j++) {
@@ -1182,6 +1184,10 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
               }
             }
             // bounds
+            double minX = bounds[0];
+            double minY = bounds[1];
+            double maxX = bounds[2];
+            double maxY = bounds[3];
             vertexData[vertexDataIndex++] = minX;  // LL
             vertexData[vertexDataIndex++] = minY;
             vertexData[vertexDataIndex++] = minX;  // UL
@@ -1276,8 +1282,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       // get ChunkIters and fragment row offset
       size_t rowOffset = 0;
       auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
-      auto& ringSizesChunkIter = chunkIters[1];
-      auto& renderGroupChunkIter = chunkIters[2];
+      auto& ringSizesChunkIter = chunkIters[kRING_SIZES_CHUNK_ITER_INDEX];
+      auto& renderGroupChunkIter = chunkIters[kRENDER_GROUP_CHUNK_ITER_INDEX];
 
 // get render_group (if valid, otherwise default to rowid)
 #if DISABLE_RENDER_GROUPS
@@ -1463,7 +1469,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       // get ChunkIters and fragment row offset
       size_t rowOffset = 0;
       auto& chunkIters = getChunkItersAndRowOffset(chunkAccessorTable, rowid, rowOffset);
-      auto& ringSizesChunkIter = chunkIters[1];
+      auto& ringSizesChunkIter = chunkIters[kRING_SIZES_CHUNK_ITER_INDEX];
 
       // get ring_sizes
       ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);

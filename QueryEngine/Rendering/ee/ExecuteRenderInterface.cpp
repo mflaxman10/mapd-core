@@ -907,6 +907,16 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
                                "' is not of type POLYGON or MULTIPOLYGON");
     }
 
+    // determine if the coords column is compressed
+    // we only support uncompressed and compressed(32) for now
+    // @TODO support more
+    EncodingType coords_encoding = cd_geo->columnType.get_compression();
+    int coords_comp_param = cd_geo->columnType.get_comp_param();
+    if (!(coords_encoding == kENCODING_NONE || (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
+      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+                               "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
+    }
+
     // start the timer
     clock_begin = timer_start();
 
@@ -1064,7 +1074,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       // worker lambda
       const auto do_work_build_vertices_for_row =
-          [&chunkAccessorTable, &firstVertPerRow, &vertexData, &vert_count](const size_t rowid) {
+          [&chunkAccessorTable,
+           &firstVertPerRow,
+           &vertexData,
+           &vert_count,
+           coords_encoding](const size_t rowid) {
             ArrayDatum ad;
             VarlenDatum vd;
             bool is_end;
@@ -1079,9 +1093,17 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
             ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
             CHECK(!is_end);
             CHECK(ad.pointer);
-            int numCoords = (int)(ad.length / sizeof(double));
-            CHECK_GT(numCoords, 0);
-            double* coords = reinterpret_cast<double*>(ad.pointer);
+            int32_t* coords_compressed = nullptr;
+            double* coords_uncompressed = nullptr;
+            if (coords_encoding == kENCODING_GEOINT) {
+              int numCoords = (int)(ad.length / sizeof(int32_t));
+              CHECK_GT(numCoords, 0);
+              coords_compressed = reinterpret_cast<int32_t*>(ad.pointer);
+            } else {
+              int numCoords = (int)(ad.length / sizeof(double));
+              CHECK_GT(numCoords, 0);
+              coords_uncompressed = reinterpret_cast<double*>(ad.pointer);
+            }
 
             // get ring_sizes
             ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
@@ -1096,32 +1118,68 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
             int coordsRingStart = 0;
             int lastRing = numRingSizes - 1;
             double minX = DBL_MAX, minY = DBL_MAX, maxX = -DBL_MAX, maxY = -DBL_MAX;
-            for (int i = 0; i < numRingSizes; i++) {
-              // ring
-              for (int j = 0, k = coordsRingStart; j < (int)ringSizes[i]; j++) {
-                double x = coords[k++];
-                double y = coords[k++];
-                vertexData[vertexDataIndex++] = x;
-                vertexData[vertexDataIndex++] = y;
-                minX = std::min(minX, x);
-                minY = std::min(minY, y);
-                maxX = std::max(maxX, x);
-                maxY = std::max(maxY, y);
+            if (coords_encoding == kENCODING_GEOINT) {
+              // unpack compressed coords
+              for (int i = 0; i < numRingSizes; i++) {
+                // ring
+                for (int j = 0, k = coordsRingStart; j < (int)ringSizes[i]; j++) {
+                  int32_t xc = coords_compressed[k++];
+                  int32_t yc = coords_compressed[k++];
+                  double x = (180.0 / double(INT32_MAX)) * double(xc);
+                  double y = (90.0 / double(INT32_MAX)) * double(yc);
+                  vertexData[vertexDataIndex++] = x;
+                  vertexData[vertexDataIndex++] = y;
+                  minX = std::min(minX, x);
+                  minY = std::min(minY, y);
+                  maxX = std::max(maxX, x);
+                  maxY = std::max(maxY, y);
+                }
+                // repeats
+                for (int j = 0, k = coordsRingStart; j < 3; j++) {
+                  int32_t xc = coords_compressed[k++];
+                  int32_t yc = coords_compressed[k++];
+                  double x = (180.0 / double(INT32_MAX)) * double(xc);
+                  double y = (90.0 / double(INT32_MAX)) * double(yc);
+                  vertexData[vertexDataIndex++] = x;
+                  vertexData[vertexDataIndex++] = y;
+                }
+                // separator (between rings only)
+                if (i < lastRing) {
+                  vertexData[vertexDataIndex++] = -DBL_MAX;
+                  vertexData[vertexDataIndex++] = -DBL_MAX;
+                }
+                // next ring
+                coordsRingStart += ringSizes[i] * 2;
               }
-              // repeats
-              for (int j = 0, k = coordsRingStart; j < 3; j++) {
-                double x = coords[k++];
-                double y = coords[k++];
-                vertexData[vertexDataIndex++] = x;
-                vertexData[vertexDataIndex++] = y;
+            } else {
+              // unpack uncompressed coords
+              for (int i = 0; i < numRingSizes; i++) {
+                // ring
+                for (int j = 0, k = coordsRingStart; j < (int)ringSizes[i]; j++) {
+                  double x = coords_uncompressed[k++];
+                  double y = coords_uncompressed[k++];
+                  vertexData[vertexDataIndex++] = x;
+                  vertexData[vertexDataIndex++] = y;
+                  minX = std::min(minX, x);
+                  minY = std::min(minY, y);
+                  maxX = std::max(maxX, x);
+                  maxY = std::max(maxY, y);
+                }
+                // repeats
+                for (int j = 0, k = coordsRingStart; j < 3; j++) {
+                  double x = coords_uncompressed[k++];
+                  double y = coords_uncompressed[k++];
+                  vertexData[vertexDataIndex++] = x;
+                  vertexData[vertexDataIndex++] = y;
+                }
+                // separator (between rings only)
+                if (i < lastRing) {
+                  vertexData[vertexDataIndex++] = -DBL_MAX;
+                  vertexData[vertexDataIndex++] = -DBL_MAX;
+                }
+                // next ring
+                coordsRingStart += ringSizes[i] * 2;
               }
-              // separator (between rings only)
-              if (i < lastRing) {
-                vertexData[vertexDataIndex++] = -DBL_MAX;
-                vertexData[vertexDataIndex++] = -DBL_MAX;
-              }
-              // next ring
-              coordsRingStart += ringSizes[i] * 2;
             }
             // bounds
             vertexData[vertexDataIndex++] = minX;  // LL

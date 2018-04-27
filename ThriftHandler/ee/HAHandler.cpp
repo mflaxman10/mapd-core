@@ -630,6 +630,13 @@ void HAHandler::share_dashboard(const TSessionId& session,
                                 const TDashboardPermissions& permissions) {
   mapd_handler_->share_dashboard(session, dashboard_id, groups, objects, permissions);
 }
+void HAHandler::unshare_dashboard(const TSessionId& session,
+                                  const int32_t dashboard_id,
+                                  const std::vector<std::string>& groups,
+                                  const std::vector<std::string>& objects,
+                                  const TDashboardPermissions& permissions) {
+  mapd_handler_->unshare_dashboard(session, dashboard_id, groups, objects, permissions);
+}
 
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,

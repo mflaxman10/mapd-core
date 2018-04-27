@@ -638,6 +638,12 @@ void HAHandler::unshare_dashboard(const TSessionId& session,
   mapd_handler_->unshare_dashboard(session, dashboard_id, groups, objects, permissions);
 }
 
+void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,
+                                       const TSessionId& session,
+                                       const int32_t dashboard_id) {
+  mapd_handler_->get_dashboard_grantees(_return, session, dashboard_id);
+}
+
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,
                                            const std::vector<TColumn>& cols) {

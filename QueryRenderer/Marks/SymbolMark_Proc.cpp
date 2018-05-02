@@ -411,6 +411,67 @@ bool SymbolMark_Proc::_doStroke() {
          (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
 }
 
+bool SymbolMark_Proc::_doStandardBlend() {
+  if (_width.isDataDriven() || _height.isDataDriven()) {
+    return true;
+  }
+  auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
+  if (sqlDataPtr) {
+    std::string sql_str = sqlDataPtr->getSqlQueryStr();
+    // check if we're doing any type of pixel bin query
+    std::regex pixel_bin_regex("(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y)?");
+    if (std::regex_search(sql_str, pixel_bin_regex)) {
+
+      // verify that width in query matches mark width
+      std::regex val_regex("(?:\\d|\\.)+");
+      std::smatch fn_match;
+      std::smatch val_match;
+      std::string search_str = sql_str;
+      // hex bins
+      std::regex fn_regex("reg_hex_(?:horiz_|vert_)pixel_bin(?:_x|_y)\\s*\\({1}(.*?,){6}");
+      while (regex_search(search_str, fn_match, fn_regex)) {
+        search_str = fn_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+            return true;
+          }
+        }
+        search_str = val_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+              return true;
+          }
+        }
+      }    
+      // rect bin x
+      search_str = sql_str;     
+      fn_regex = "rect_pixel_bin_x\\s*\\({1}(.*?,){3}";
+      while (regex_search(search_str, fn_match, fn_regex)) {
+        search_str = fn_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+            return true;
+          }
+        }  
+      }
+      // rect bin y
+      search_str = sql_str;
+      fn_regex = "rect_pixel_bin_y\\s*\\({1}(.*?,){3}";
+      while (regex_search(search_str, fn_match, fn_regex)) {
+        search_str = fn_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+            return true;
+          }
+        }  
+      }
+    }
+    // Doing a standard uni-variate pixel bin query so use GL_MAX blending
+    return false;
+  }
+  return true;
+}
+
 void SymbolMark_Proc::_updateShader() {
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
@@ -631,39 +692,35 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
 
   _bindUniformProperties(itr->second.shaderPtr.get());
 
-  // TODO(scb): this is a (temporary) fix for visible symbol boundaries
-  // when rendering binned heatmap queries. We switch to using GL_MAX for the blend
+  // TODO(scb): this is a fix for visible symbol boundaries when rendering
+  // binned queries (for heatmaps). We switch to using GL_MAX for the blend
   // equation, which prevents the alpha channel from becoming too opaque and the
-  // color channel from becoming too bright.
+  // color channel from becoming too bright on the edges of symbols. This is
+  // actually only a problem when the symbol is not 100% opaque OR if stroke is
+  // being used and not accounted for by the query parameters (stroke grows the
+  // symbol beyond its width and height by a factor of strokeWidth*0.5)
   
   // NOTES: 
-  // 1/ There is the possibility that a user want to overlap the symbols in the binned
-  // map, though this would be very unusual (and it would be good to know what they are trying to
-  // achieve visually in that case.) In that situation this workaround will most certainly not achieve
-  // the desired results once symbols overlap beyond their antialiased edges. We could detect this by
-  // comparing the width/height specified in the query with the symbol width/height, but how to handle
-  // the case where they differ is an open question.
-  // 2/ IF this persists as a permanent fix, we should discuss introducing more formal API for
-  // supporting mark rendering customizations based on query type, as this is quite ad hoc.
-  bool is_pixel_bin_query = false;
-  auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
-  if (sqlDataPtr) {
-    std::regex pixel_bin_regex("(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y)?");
-    if (std::regex_search(sqlDataPtr->getSqlQueryStr(), pixel_bin_regex)) {
-        is_pixel_bin_query = true;
-    }
-  }
-
+  // 1/ In the case of bi- or multi-variate queries, where symbol size is also driven
+  // by a data field, we need to use standard compositing, since visible overlap of the
+  // symbols is expected, and should be captured properly. We also need to check if
+  // width and height are constant values, but greater than the step factor specified
+  // in the original query. This latter case would be very odd, but is also a case
+  // where symbol overlap is expected.
+  // 2/ TODO(scb): Having rendering method vary based on query type/parameters is quite
+  // reasonable, but this feels very ad hoc. We should define a more explicit API
+  // for this going forward.
+  bool do_std_blend = _doStandardBlend();
   const auto currBlendEqRGB = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
   const auto currBlendEqAlpha = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  ScopeGuard const blendScopeGuard = [renderer, is_pixel_bin_query, currBlendEqRGB, currBlendEqAlpha] {
+  ScopeGuard const blendScopeGuard = [renderer, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
     renderer->disable(GL_PROGRAM_POINT_SIZE);
-    if (is_pixel_bin_query) {
+    if (!do_std_blend) {
       renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
     }
   };
 
-  if (is_pixel_bin_query) {
+  if (!do_std_blend) {
     renderer->setBlendEquation(GL_MAX);
   }
   renderer->enable(GL_PROGRAM_POINT_SIZE);

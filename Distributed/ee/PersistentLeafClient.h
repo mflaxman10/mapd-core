@@ -66,7 +66,7 @@ class PersistentLeafClient {
                           const std::string& vega_json);
   void execute_next_render_step(TRenderStepResult& _return,
                                 const TPendingRenderQuery& pending_render,
-                                const TRenderDataAggMap& merged_data);
+                                const TRenderAggDataMap& merged_data);
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const TSessionId session,
                                 const int64_t widget_id,

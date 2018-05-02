@@ -691,16 +691,51 @@ struct OpSelector<OpType::COUNTDISTINCT> {
 /***************** DISTINCT_HISTOGRAM operator ****************/
 class AggDistinctHistogramOp : public AggOp {
  public:
+  struct Props {
+    const bool approximate;
+    const size_t num_bins;
+
+    Props(const bool in_approximate = defaultApproximate(), const size_t in_num_bins = defaultNumBins())
+        : approximate(in_approximate), num_bins(in_num_bins) {
+      _validate();
+    }
+    Props(const rapidjson::Value& json) : Props(getApproximateFromJSONObj(json), getNumBinsFromJSONObj(json)) {}
+    Props(const std::vector<AnyDataType>& deserializedProps);
+
+    void serialize(std::stringstream& ss) const;
+    static std::vector<AnyDataType> deserialize(std::istringstream& ss);
+
+    static decltype(approximate) getApproximateFromJSONObj(const rapidjson::Value& json);
+    static decltype(num_bins) getNumBinsFromJSONObj(const rapidjson::Value& json);
+
+    static inline decltype(approximate) defaultApproximate() { return true; }
+    static inline decltype(num_bins) defaultNumBins() { return 1000; }
+
+   private:
+    void _validate() {
+      if (num_bins == 0 || num_bins > 10000) {
+        throw std::runtime_error("num quantiles must be in the range 1-10000");
+      }
+    }
+  };
+
   AggDistinctHistogramOp(const XformShPtr& prntXform,
                          const CudaMappedBuffers::InputInfo& inputInfo,
-                         std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, true) {
+                         std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+                         const bool approximate = Props::defaultApproximate(),
+                         const size_t num_bins = Props::defaultNumBins())
+      : AggOp(prntXform, inputInfo, visitedInputs, true), props_(approximate, num_bins) {
     _validateInputs();
     _validateInputBuffers();
   }
   ~AggDistinctHistogramOp() {}
   static OpType operatorType() { return OpType::DISTINCT_HISTOGRAM; }
   OpType getOpType() const final { return operatorType(); }
+
+  static void serializeFromProps(std::stringstream& ss, const Props& props) {
+    ss << serializeOpType(operatorType());
+    props.serialize(ss);
+  }
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
@@ -709,9 +744,15 @@ class AggDistinctHistogramOp : public AggOp {
     static void validateData(const AggDataList& data);
 
    private:
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0), props_() {}
     Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_() {}
+
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key, const Props& props)
+        : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_(props) {}
+
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const std::vector<AnyDataType>& deserializedProps)
+        : ThrustOpEvaluator(prnt_xform_op, 0), props_(deserializedProps) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -722,6 +763,8 @@ class AggDistinctHistogramOp : public AggOp {
 
     void initWithEmptyData() final;
 
+    const Props props_;
+
     friend class OpEvaluator;
     friend class ThrustOpEvaluator;
   };
@@ -731,6 +774,13 @@ class AggDistinctHistogramOp : public AggOp {
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
+
+  void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
+  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return Props::deserialize(ss); }
+  static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json);
+
+  const Props props_;
+  friend XformOp;  // friending XformOp to expose the deserializeProps/serializePropsFromJSONObj static functions
 };
 
 template <>
@@ -741,31 +791,66 @@ struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
 /******************* MEDIAN/QUANTILE operator *****************/
 class AggQuantileOp : public AggDepOp {
  public:
+  struct Props : public AggDistinctHistogramOp::Props {
+    uint16_t num_quantiles;
+    bool include_extrema;
+
+    Props(const uint16_t in_num_quantiles = defaultNumQuantiles(),
+          const bool in_include_extrema = defaultIncludeExtrema(),
+          const bool in_approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
+          const size_t in_num_bins = AggDistinctHistogramOp::Props::defaultNumBins())
+        : AggDistinctHistogramOp::Props(in_approximate, in_num_bins),
+          num_quantiles(in_num_quantiles),
+          include_extrema(in_include_extrema) {
+      _validate();
+    }
+    Props(const rapidjson::Value& json)
+        : AggDistinctHistogramOp::Props(json),
+          num_quantiles(getNumQuantilesFromJSONObj(json)),
+          include_extrema(getIncludeExtremaFromJSONObj(json)) {
+      _validate();
+    }
+
+    void serialize(std::stringstream& ss) const;
+    static std::vector<AnyDataType> deserialize(std::istringstream& ss);
+
+    static decltype(num_quantiles) getNumQuantilesFromJSONObj(const rapidjson::Value& json);
+    static decltype(include_extrema) getIncludeExtremaFromJSONObj(const rapidjson::Value& json);
+
+    static inline decltype(num_quantiles) defaultNumQuantiles() { return 2; }
+    static inline decltype(include_extrema) defaultIncludeExtrema() { return false; }
+
+   private:
+    void _validate() {
+      if (num_quantiles == 0 || num_quantiles > 1000) {
+        throw std::runtime_error("num quantiles must be in the range 1-1000");
+      }
+    }
+  };
+
   AggQuantileOp(const XformShPtr& prntXform,
                 const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const uint16_t num_quantiles,
-                const bool include_extrema)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, true), props_(num_quantiles, include_extrema) {
-    _validateInputs();
-    _validateInputBuffers();
-  }
+                const bool include_extrema = Props::defaultIncludeExtrema(),
+                const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
+                const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
   AggQuantileOp(const XformShPtr& prntXform,
                 const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-                const rapidjson::Value& json)
-      : AggQuantileOp(prntXform,
-                      inputInfo,
-                      visitedInputs,
-                      Props::getNumQuantilesFromJSONObj(json),
-                      Props::getIncludeExtremaFromJSONObj(json)) {}
+                const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
+                const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
+
+  AggQuantileOp(const XformShPtr& prntXform,
+                const CudaMappedBuffers::InputInfo& inputInfo,
+                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+                const rapidjson::Value& json);
+
   ~AggQuantileOp() {}
 
-  static OpType operatorType(const uint16_t num_quantiles) {
-    return (num_quantiles == 2 ? OpType::MEDIAN : OpType::QUANTILE);
-  }
-  OpType getOpType() const final { return operatorType(props_.num_quantiles); }
+  static OpType operatorType(const bool is_median) { return (is_median ? OpType::MEDIAN : OpType::QUANTILE); }
+  OpType getOpType() const final { return operatorType(is_median_); }
 
   // NOTE: quantile is a floating-pt value to properly handle the case
   // where the quantile lands in-between two values.
@@ -776,40 +861,18 @@ class AggQuantileOp : public AggDepOp {
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
-  struct Props {
-    uint16_t num_quantiles;
-    bool include_extrema;
-
-    Props(const uint16_t in_num_quantiles, const bool in_include_extrema)
-        : num_quantiles(in_num_quantiles), include_extrema(in_include_extrema) {
-      _validate();
-    }
-    Props(const rapidjson::Value& json) : Props(getNumQuantilesFromJSONObj(json), getIncludeExtremaFromJSONObj(json)) {}
-
-    void serialize(std::stringstream& ss) const;
-    static std::vector<AnyDataType> deserialize(std::istringstream& ss);
-
-    static decltype(num_quantiles) getNumQuantilesFromJSONObj(const rapidjson::Value& json);
-    static decltype(include_extrema) getIncludeExtremaFromJSONObj(const rapidjson::Value& json);
-
-   private:
-    void _validate() {
-      if (num_quantiles == 0 || num_quantiles > 1000) {
-        throw std::runtime_error("num quantiles must be in the range 1-1000");
-      }
-    }
-  };
+  const Props& getProps() const { return props_; }
 
   class Evaluator : public thrust::ThrustDepResultOpEvaluator {
    public:
-    OpType getOpType() const final { return operatorType(props_.num_quantiles); }
+    OpType getOpType() const final { return operatorType(props_.num_quantiles == 2 && !props_.include_extrema); }
     static OpEvaluatorShPtr create(const AggQuantileOp* prnt_xform_op,
                                    const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& distincthistogramattr,
                                    const Props& props);
 
    protected:
-    Evaluator(const AggQuantileOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), props_(2, false) {}
+    Evaluator(const AggQuantileOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), props_() {}
     Evaluator(const AggQuantileOp* prnt_xform_op, const Props& props)
         : ThrustDepResultOpEvaluator(prnt_xform_op), props_(props) {}
 
@@ -824,19 +887,20 @@ class AggQuantileOp : public AggDepOp {
   };
 
  private:
-  static const DepOpDefsMap depoutputs;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs_; }
 
   void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return Props::deserialize(ss); }
   static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json);
 
-  Props props_;
+  const bool is_median_;
+  const Props props_;
+  DepOpDefsMap depoutputs_;
 
   friend XformOp;  // friending XformOp to expose the deserializeProps/serializePropsFromJSONObj static functions
 };

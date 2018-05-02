@@ -1,5 +1,6 @@
 #include "LeafAggregator.h"
 #include "MapDServer.h"
+#include "ThriftHandler/MapDHandler.h"
 #include "Catalog/Catalog.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
@@ -650,9 +651,17 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
   std::vector<int64_t> leaf_execute_times(leaves_.size());
   std::vector<int64_t> leaf_render_times(leaves_.size());
   std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
-  auto merged_data = std::make_unique<TRenderDataAggMap>();
-  convertAggDataMapForThrift(
+  auto merged_data = std::unique_ptr<TRenderAggDataMap>(new TRenderAggDataMap());
+  const auto map_byte_sz = convertAggDataMapForThrift(
       *merged_data, render_manager->_getDistributedMergeData(render_info->session_id, render_info->render_widget_id));
+  if (map_byte_sz) {
+    if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+      throw std::runtime_error(
+          "Render aggregator data map is too big to transfer to leaves. Data size: " + std::to_string(map_byte_sz) +
+          " bytes. Max size: " + std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+    }
+    LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz << " on aggregator.";
+  }
   while (!render_finished) {
     std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {

@@ -50,41 +50,46 @@ std::vector<TRenderDatum> OpEvaluator::mergeDistributedRenderStepOp(
   OpType type;
   std::vector<AnyDataType> args;
   std::tie(type, args) = XformOp::deserializeOperatorAndProps(op_type);
-  CHECK_EQ(args.size(), 0);  // TODO(croot): currently all operators that are merge-able in distributed mode do not
-                             // require parameterization. But when that day comes, which is around the corner for
-                             // DISTINCT_HISTOGRAM for sure, we'll need to support that here
   switch (type) {
     case OpType::COUNT:
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::COUNT>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::COUNT_VALID:
+      CHECK_EQ(args.size(), 0);
       merged_op =
           mergeOps<OpType::COUNT_VALID>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::COUNT_MISSING:
+      CHECK_EQ(args.size(), 0);
       merged_op =
           mergeOps<OpType::COUNT_MISSING>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::SUM:
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::SUM>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::SQDIFFSUM:
+      CHECK_EQ(args.size(), 0);
       merged_op =
           mergeOps<OpType::SQDIFFSUM>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::MIN:
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::MIN>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::MAX:
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::MAX>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::DISTINCT:
+      CHECK_EQ(args.size(), 0);
       merged_op =
           mergeOps<OpType::DISTINCT>(evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::DISTINCT_HISTOGRAM:
       merged_op = mergeOps<OpType::DISTINCT_HISTOGRAM>(
-          evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
+          evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data, args);
       break;
     case OpType::AVG:
     case OpType::VARIANCE:

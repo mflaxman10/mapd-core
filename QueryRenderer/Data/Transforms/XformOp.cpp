@@ -384,7 +384,7 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
 }
 
 XformOpShPtr XformOp::getDependency(const std::string& depInputAttr, const std::string& depOpType) const {
-  auto depoutputs = _getDepOpDefsMap();
+  const auto depoutputs = _getDepOpDefsMap();
   RUNTIME_EX_ASSERT(depoutputs, "The operator: " + std::string(*this) + " does not support a dependencies");
 
   RUNTIME_EX_ASSERT(_isValidDepInput(depInputAttr),

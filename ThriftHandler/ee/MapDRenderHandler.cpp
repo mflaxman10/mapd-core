@@ -813,7 +813,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 
 void MapDRenderHandler::execute_next_render_step(TRenderStepResult& _return,
                                                  const TPendingRenderQuery& pending_render,
-                                                 const TRenderDataAggMap& merged_data) {
+                                                 const TRenderAggDataMap& merged_data) {
 #ifdef HAVE_RENDERING
 #ifdef MAPD_EDITION_EE
   if (mapd_handler_->leaf_aggregator_.leafCount() > 0) {
@@ -825,7 +825,15 @@ void MapDRenderHandler::execute_next_render_step(TRenderStepResult& _return,
 
   if (!step_result.finished()) {
     CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
-    convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
+    const auto map_byte_sz = convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
+    if (map_byte_sz) {
+      if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+        throw std::runtime_error("Render aggregator data map is too big to transfer to aggregator. Data size: " +
+                                 std::to_string(map_byte_sz) + " bytes. Max size: " +
+                                 std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+      }
+      LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz << " bytes for id: " << pending_render.id;
+    }
   } else {
     convert_raw_pixel_data(_return.raw_pixel_data,
                            boost::get<::QueryRenderer::RawRenderData>(step_result.render_request_info.renderData));

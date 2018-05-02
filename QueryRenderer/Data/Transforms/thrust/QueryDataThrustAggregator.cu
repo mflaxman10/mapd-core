@@ -7,6 +7,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/extrema.h>
+#include <thrust/inner_product.h>
 #include <thrust/reduce.h>
 #include <thrust/unique.h>
 
@@ -689,8 +690,8 @@ namespace {
 template <typename T, int numElems = 1>
 struct DistinctHistogramEval {
   static AggDataList getReturnVal(const SQLTypeInfo& type_info,
-                                  ::thrust::device_vector<T>& resultvec,
-                                  ::thrust::device_vector<uint32_t>& resultcntvec,
+                                  const T* resultvec,
+                                  const uint32_t* resultcntvec,
                                   const size_t numresults) {
     // TODO(croot): use data mgr to allocate these extra arrays
     std::vector<T> h_results(numresults);
@@ -699,20 +700,38 @@ struct DistinctHistogramEval {
     // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
     // This is likely because the std::vector copy does an iteration through the iterators.
     // A direct memcpy is much, much faster.
-    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultvec.data()), numresults * sizeof(T));
-    cuMemcpyDtoH(
-        &h_resultscnt[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultcntvec.data()), numresults * sizeof(uint32_t));
+    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)resultvec, numresults * sizeof(T));
+    cuMemcpyDtoH(&h_resultscnt[0], (CUdeviceptr)resultcntvec, numresults * sizeof(uint32_t));
 
     return {std::make_shared<AnyDataType>(std::move(h_results)),
             std::make_shared<AnyDataType>(std::move(h_resultscnt))};
   }
+
+  struct QuantileMedianIndices {
+    double qdiff_;
+    double half_qdiff_;
+    QuantileMedianIndices(const double quantile_diff) : qdiff_(quantile_diff), half_qdiff_(quantile_diff / 2.0) {}
+
+    __host__ __device__ uint32_t operator()(const uint32_t val) {
+      return uint32_t(ceil(double(val) * qdiff_ + half_qdiff_));
+    }
+  };
+
+  struct QuantileIndexOffset {
+    uint32_t half_qdiff_;
+    uint32_t data_sz_;
+    QuantileIndexOffset(const double quantile_diff, const uint32_t data_sz)
+        : half_qdiff_(ceil(quantile_diff / 2.0)), data_sz_(data_sz - 1) {}
+    __host__ __device__ uint32_t operator()(const uint32_t val) { return min(data_sz_, val + half_qdiff_); }
+  };
 
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
                           const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
+                          const AggDistinctHistogramOp::Props& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
     // the entire distributed set.
@@ -756,16 +775,18 @@ struct DistinctHistogramEval {
 
     ::thrust::sort(::thrust::device, distinctvec.begin(), distinctvec.end());
 
-    // TODO(croot): doing the unique below to determine number of unique
-    // values so we know how big the resulting cnt vector should be.
-    // Is there a better way to do this? We just need some kind of "count_if"
-    // that scans and increments if the previous value is different than the current.
-    // Does thrust have such a thing? This is the best way I could find at the time
-    // which means we could be wasting space if numitems is a lot bigger than numunique
-    ::thrust::device_vector<T> resultvec(numitems);
-    auto uniqueend = ::thrust::unique_copy(::thrust::device, distinctvec.begin(), distinctvec.end(), resultvec.begin());
-    ::thrust::device_vector<uint32_t> resultcntvec(uniqueend - resultvec.begin());
+    const auto numresults = ::thrust::inner_product(::thrust::device,
+                                                    distinctvec.begin(),
+                                                    distinctvec.end() - 1,
+                                                    distinctvec.begin() + 1,
+                                                    size_t(1),
+                                                    ::thrust::plus<size_t>(),
+                                                    ::thrust::not_equal_to<T>());
 
+    auto final_numresults = numresults;
+
+    ::thrust::device_vector<T> resultvec(numresults);
+    ::thrust::device_vector<uint32_t> resultcntvec(numresults);
     auto newends = ::thrust::reduce_by_key(::thrust::device,
                                            distinctvec.begin(),
                                            distinctvec.end(),
@@ -773,15 +794,182 @@ struct DistinctHistogramEval {
                                            resultvec.begin(),
                                            resultcntvec.begin());
 
-    auto numresults = newends.first - resultvec.begin();
-    return getReturnVal(inputinfo.typeInfo, resultvec, resultcntvec, numresults);
+    CHECK_EQ(newends.first - resultvec.begin(), numresults);
+
+    T* vals_to_use;
+    uint32_t* cnts_to_use;
+
+    ::thrust::device_vector<T> reduced_vals;
+    ::thrust::device_vector<uint32_t> reduced_cnts;
+    if (props.approximate && numresults > props.num_bins) {
+      auto final_reduce_size = props.num_bins;
+      // The following algorithm is the following:
+      // We'll quantile the input set of data according to the number of bins we want to use
+      // to make the approximation.
+      // To build out these quantiles, we'll determine approximately how many values should be
+      // in each bin. We'll take the median value in each bin to be the new "approximate" value
+      // for the bin, and we'll collapse all the counts for each bin accordingly. Because the
+      // input data is already histogram-binned, we're working around that datastructure, which
+      // is a little tricky.
+      //
+      // TODO(croot): we may be overcomplicating this by doing the lookups against the unique
+      // values and their respective counts. Why don't we lookup directly in the original values?
+      // That would certainly be easier. The caveat being that every bin would have the exact same
+      // # of values in the end. Maybe that would be ok
+      //
+      // We'll keep using the above example input data to illustrate what's being done here.
+      // resultvec =    [ 1, 3, 5, 6, 7, 8, 10]
+      // resultcntvec = [ 3, 2, 2, 1, 1, 1,  2]
+      //
+      // We'll maintain 2 examples here to illustrate. One where we take the above inputs and reduce
+      // to 2 & 10 examples.
+      //
+      // after inclusive_scan:
+      // resultcntvec = [ 3, 5, 7, 8, 9, 10, 12]
+      ::thrust::inclusive_scan(::thrust::device, resultcntvec.begin(), resultcntvec.end(), resultcntvec.begin());
+
+      const double quantile_diff = (static_cast<double>(numitems) - 1) / static_cast<double>(final_reduce_size);
+
+      ::thrust::device_vector<uint32_t> bin_indices(final_reduce_size);
+      ::thrust::device_vector<uint32_t> input_indices(final_reduce_size);
+
+      // We're first going to calculate the median value for each bin. The index for the median
+      // value will therefore = curridx * quantile_diff + 0.5*quantile_diff
+      // Example 1:
+      // bin_indices = [ 0, 1 ]
+      //
+      // Example 2:
+      // bin_indices = [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ]
+      ::thrust::sequence(::thrust::device, bin_indices.begin(), bin_indices.end());
+
+      // Example 1:
+      // quantile_diff = 12 - 1 / 2 = 5.5
+      // bin_indices = [ 3, 8 ]
+      //
+      // Example 2:
+      // quantile_diff = 12 - 1 / 10 = 1.1
+      // bin_indices = [ 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 ]
+      ::thrust::transform(::thrust::device,
+                          bin_indices.begin(),
+                          bin_indices.end(),
+                          bin_indices.begin(),
+                          QuantileMedianIndices(quantile_diff));
+
+      // Example 1:
+      // input_indices = [ 1, 4 ]
+      //
+      // Example 2:
+      // input_indices = [ 0, 0, 1, 1, 2, 3, 4, 5, 6, 6]
+      ::thrust::upper_bound(::thrust::device,
+                            resultcntvec.begin(),
+                            resultcntvec.end(),
+                            bin_indices.begin(),
+                            bin_indices.end(),
+                            input_indices.begin());
+
+      // Because of the initial histogram, we can have duplicates here, so we need to clear
+      // those out
+      //
+      // Example 1:
+      // bin_indices = [ 3, 8 ]
+      // input_indices = [ 1, 4 ]
+      //
+      // Example 2:
+      // bin_indices = [ 2, 4, 5, 7, 8, 9, 11]
+      // input_indices = [ 0, 1, 2, 3, 4, 5, 6]
+      auto newends =
+          ::thrust::unique_by_key(::thrust::device, input_indices.rbegin(), input_indices.rend(), bin_indices.rbegin());
+      auto offset = newends.first - input_indices.rbegin();
+      auto inv_offset = final_reduce_size - offset;
+      auto qstart = bin_indices.begin() + inv_offset;
+      auto qend = bin_indices.end();
+      auto lstart = input_indices.begin() + inv_offset;
+      auto lend = input_indices.end();
+
+      // update the final reduce size according to any duplicate purging
+      final_reduce_size = offset;
+
+      // resize the approximate return values and counts
+      reduced_cnts.resize(final_reduce_size);
+      reduced_vals.resize(final_reduce_size);
+
+      // Now gather the estimated values from the initial unique values:
+      // Example 1:
+      // reduced_vals = [ 3, 7 ]
+      //
+      // Example 2:
+      // reduced_vals = [ 1, 3, 5, 6, 7, 8, 10 ]
+      ::thrust::gather(::thrust::device, lstart, lend, resultvec.begin(), reduced_vals.begin());
+
+      // Now offset the initial bin indices to get to the end of the bin.
+      // From the end of the bin we'll get the count. This will be used to suggest
+      // how many values are in that bin
+      // Example 1:
+      // bin_indices = [6, 11]
+      //
+      // Example 2:
+      // bin_indices = [3, 5, 6, 8, 9, 10, 11]
+      ::thrust::transform(::thrust::device, qstart, qend, qstart, QuantileIndexOffset(quantile_diff, numitems));
+
+      // Now gather the counts for each index
+      // First, let's grab the indices from the counts to use
+      // Example 1:
+      // input_indices = [2, 6]
+      //
+      // Example 2:
+      // input_indices = [ 0, 1, 2, 3, 4, 5, 6 ]
+      ::thrust::lower_bound(::thrust::device, resultcntvec.begin(), resultcntvec.end(), qstart, qend, lstart);
+
+      // Now gather the count values
+      // Example 1:
+      // reduce_cnts = [7, 12]
+      //
+      // Example 2
+      // reduce_cnts = [ 3, 5, 7, 8, 9, 10, 12]
+      ::thrust::gather(::thrust::device, lstart, lend, resultcntvec.begin(), reduced_cnts.begin());
+
+      // Because of the initial histogram, again we can have duplicates here, so we need to clear
+      // those out. This should be ok for approximates
+      auto reduced_newends =
+          ::thrust::unique_by_key(::thrust::device, reduced_cnts.begin(), reduced_cnts.end(), reduced_vals.begin());
+      auto red_vals_start = reduced_vals.begin();
+      auto red_vals_end = reduced_newends.second;
+      auto red_cnts_start = reduced_cnts.begin();
+      auto red_cnts_end = reduced_newends.first;
+      final_reduce_size = red_vals_end - red_vals_start;
+
+      // Now invert the initial inclusive_scan:
+      // Example 1:
+      // reduced_cnts = [7, 5]
+      //
+      // Example 2:
+      // reduced_cnts = [3, 2, 2, 1, 1, 1, 2]
+      ::thrust::adjacent_difference(::thrust::device, red_cnts_start, red_cnts_end, red_cnts_start);
+
+      // So in the end
+      // Example 1:
+      // reduced_vals = [1, 6]
+      // reduced_cnts = [7, 5]
+      //
+      // Example 2:
+      // reduced_vals = [ 1, 3, 5, 6, 7, 8, 10 ]
+      // reduced_cnts = [3, 2, 2, 1, 1, 1, 2]
+      final_numresults = final_reduce_size;
+      vals_to_use = ::thrust::raw_pointer_cast(reduced_vals.data());
+      cnts_to_use = ::thrust::raw_pointer_cast(reduced_cnts.data());
+    } else {
+      vals_to_use = ::thrust::raw_pointer_cast(resultvec.data());
+      cnts_to_use = ::thrust::raw_pointer_cast(resultcntvec.data());
+    }
+
+    return getReturnVal(inputinfo.typeInfo, vals_to_use, cnts_to_use, final_numresults);
   }
 };
 
 template <>
 AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
-                                                         ::thrust::device_vector<int64_t>& resultvec,
-                                                         ::thrust::device_vector<uint32_t>& resultcntvec,
+                                                         const int64_t* resultvec,
+                                                         const uint32_t* resultcntvec,
                                                          const size_t numresults) {
   // TODO(croot): use data mgr to allocate these extra arrays
   std::vector<int64_t> h_results(numresults);
@@ -790,9 +978,8 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
   // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
   // This is likely because the std::vector copy does an iteration through the iterators.
   // A direct memcpy is much, much faster.
-  cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultvec.data()), numresults * sizeof(int64_t));
-  cuMemcpyDtoH(
-      &h_resultscnt[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultcntvec.data()), numresults * sizeof(uint32_t));
+  cuMemcpyDtoH(&h_results[0], (CUdeviceptr)resultvec, numresults * sizeof(int64_t));
+  cuMemcpyDtoH(&h_resultscnt[0], (CUdeviceptr)resultcntvec, numresults * sizeof(uint32_t));
 
   if (type_info.is_decimal()) {
     DecimalConverter conv(type_info.get_scale());
@@ -817,7 +1004,7 @@ void AggDistinctHistogramOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>
                                               const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
                                               const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
-      columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
+      columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol, props_);
 }
 
 /******************** QUANTILE evaluation **********************/

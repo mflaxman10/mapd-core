@@ -541,7 +541,7 @@ void HAHandler::start_render_query(TPendingRenderQuery& _return,
 
 void HAHandler::execute_next_render_step(TRenderStepResult& _return,
                                          const TPendingRenderQuery& pending_render,
-                                         const TRenderDataAggMap& merged_data) {
+                                         const TRenderAggDataMap& merged_data) {
   mapd_handler_->execute_next_render_step(_return, pending_render, merged_data);
 }
 

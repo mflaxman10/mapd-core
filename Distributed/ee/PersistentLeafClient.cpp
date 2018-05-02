@@ -144,7 +144,7 @@ void PersistentLeafClient::start_render_query(TPendingRenderQuery& _return,
 
 void PersistentLeafClient::execute_next_render_step(TRenderStepResult& _return,
                                                     const TPendingRenderQuery& pending_render,
-                                                    const TRenderDataAggMap& merged_data) {
+                                                    const TRenderAggDataMap& merged_data) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   client_->execute_next_render_step(_return, pending_render, merged_data);

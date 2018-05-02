@@ -9,6 +9,7 @@
 
 namespace QueryRenderer {
 
+namespace {
 std::shared_ptr<AnyDataType> convert_value_renderdatum_to_anydatatype(const TRenderDatum& data) {
   CHECK_EQ(data.cnt, 0);
 
@@ -109,20 +110,7 @@ std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(const TRe
   return nullptr;
 }
 
-AggDataList convert_renderdatum_array_to_anydatatype_array(const std::vector<TRenderDatum>& renderdatum_array) {
-  AggDataList rtn(renderdatum_array.size());
-  for (size_t i = 0; i < renderdatum_array.size(); ++i) {
-    CHECK_GE(renderdatum_array[i].cnt, 0);
-    if (renderdatum_array[i].cnt == 0) {
-      rtn[i] = convert_value_renderdatum_to_anydatatype(renderdatum_array[i]);
-    } else {
-      rtn[i] = convert_vector_renderdatum_to_anydatatype(renderdatum_array[i]);
-    }
-  }
-  return rtn;
-}
-
-TRenderDatum convert_value_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value) {
+TRenderDatum convert_value_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value, size_t* total_sz) {
   CHECK(value);
   CHECK(!value->isVector());
   TRenderDatum rtn;
@@ -163,10 +151,14 @@ TRenderDatum convert_value_anydatatype_to_thrift(const std::shared_ptr<AnyDataTy
                                " to thrift is not supported.");
   }
 
+  if (total_sz) {
+    *total_sz += rtn.value.size();
+  }
+
   return rtn;
 }
 
-TRenderDatum convert_vector_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value) {
+TRenderDatum convert_vector_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value, size_t* total_sz) {
 #ifdef HAVE_BLOSC
   // TODO(croot): what's a good configuration for number of threads to use for the compressor?
   // Perhaps just use the env settings to make it configurable in the env:
@@ -257,6 +249,40 @@ TRenderDatum convert_vector_anydatatype_to_thrift(const std::shared_ptr<AnyDataT
 #else
   rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
 #endif  // HAVE_BLOSC
+
+  if (total_sz) {
+    (*total_sz) += rtn.value.size();
+  }
+  return rtn;
+}
+
+TRenderDatum convert_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value, size_t* total_sz) {
+  CHECK(value);
+  if (value->isVector()) {
+    return convert_vector_anydatatype_to_thrift(value, total_sz);
+  }
+  return convert_value_anydatatype_to_thrift(value, total_sz);
+}
+
+std::vector<TRenderDatum> convert_anydatatype_array_to_thrift(const AggDataList& anydatatype_array, size_t* total_sz) {
+  std::vector<TRenderDatum> rtn(anydatatype_array.size());
+  for (size_t i = 0; i < anydatatype_array.size(); ++i) {
+    rtn[i] = convert_anydatatype_to_thrift(anydatatype_array[i], total_sz);
+  }
+  return rtn;
+}
+}  // namespace
+
+AggDataList convert_renderdatum_array_to_anydatatype_array(const std::vector<TRenderDatum>& renderdatum_array) {
+  AggDataList rtn(renderdatum_array.size());
+  for (size_t i = 0; i < renderdatum_array.size(); ++i) {
+    CHECK_GE(renderdatum_array[i].cnt, 0);
+    if (renderdatum_array[i].cnt == 0) {
+      rtn[i] = convert_value_renderdatum_to_anydatatype(renderdatum_array[i]);
+    } else {
+      rtn[i] = convert_vector_renderdatum_to_anydatatype(renderdatum_array[i]);
+    }
+  }
   return rtn;
 }
 
@@ -265,31 +291,15 @@ std::vector<TRenderDatum> convert_anydatatype_array_to_renderdatum_array(const A
   for (size_t i = 0; i < anydatatype_array.size(); ++i) {
     CHECK(anydatatype_array[i]);
     if (!anydatatype_array[i]->isVector()) {
-      rtn[i] = convert_value_anydatatype_to_thrift(anydatatype_array[i]);
+      rtn[i] = convert_value_anydatatype_to_thrift(anydatatype_array[i], nullptr);
     } else {
-      rtn[i] = convert_vector_anydatatype_to_thrift(anydatatype_array[i]);
+      rtn[i] = convert_vector_anydatatype_to_thrift(anydatatype_array[i], nullptr);
     }
   }
   return rtn;
 }
 
-TRenderDatum convert_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value) {
-  CHECK(value);
-  if (value->isVector()) {
-    return convert_vector_anydatatype_to_thrift(value);
-  }
-  return convert_value_anydatatype_to_thrift(value);
-}
-
-std::vector<TRenderDatum> convert_anydatatype_array_to_thrift(const AggDataList& anydatatype_array) {
-  std::vector<TRenderDatum> rtn(anydatatype_array.size());
-  for (size_t i = 0; i < anydatatype_array.size(); ++i) {
-    rtn[i] = convert_anydatatype_to_thrift(anydatatype_array[i]);
-  }
-  return rtn;
-}
-
-AggDataMap convertThriftAggDataMap(const TRenderDataAggMap& merged_data) {
+AggDataMap convertThriftAggDataMap(const TRenderAggDataMap& merged_data) {
   AggDataMap merged_agg_data;
   for (auto& evalitem : merged_data) {
     for (auto& tableitem : evalitem.second) {
@@ -304,27 +314,29 @@ AggDataMap convertThriftAggDataMap(const TRenderDataAggMap& merged_data) {
   return merged_agg_data;
 }
 
-void convertAggDataMapForThrift(TRenderDataAggMap& thrift_merge_data, const AggDataMap& merge_data) {
+size_t convertAggDataMapForThrift(TRenderAggDataMap& thrift_merge_data, const AggDataMap& merge_data) {
+  size_t data_sz(0);
   for (auto& eval_item : merge_data) {
     for (auto& table_item : eval_item.second) {
       for (auto& attr_item : table_item.second) {
         for (auto& op_item : attr_item.second) {
           thrift_merge_data[eval_item.first][table_item.first][attr_item.first][op_item.first] =
-              convert_anydatatype_array_to_thrift(op_item.second);
+              convert_anydatatype_array_to_thrift(op_item.second, &data_sz);
         }
       }
     }
   }
+  return data_sz;
 }
 
-std::unique_ptr<TRenderDataAggMap> mergeDistributedRenderStepResults(
+std::unique_ptr<TRenderAggDataMap> mergeDistributedRenderStepResults(
     const std::vector<TRenderStepResult>& leaf_render_steps_data) {
   CHECK(!leaf_render_steps_data.empty());
 
-  std::unique_ptr<TRenderDataAggMap> merged_data;
+  std::unique_ptr<TRenderAggDataMap> merged_data;
 
   if (leaf_render_steps_data.size() > 1) {
-    merged_data.reset(new TRenderDataAggMap());
+    merged_data.reset(new TRenderAggDataMap());
 
     // TODO(croot): multi-thread this?
     for (auto& eval_item : leaf_render_steps_data[0].merge_data) {
@@ -340,7 +352,7 @@ std::unique_ptr<TRenderDataAggMap> mergeDistributedRenderStepResults(
     }
   } else {
     // make a copy of the first item of stepped results to start merging into
-    merged_data.reset(new TRenderDataAggMap(leaf_render_steps_data[0].merge_data));
+    merged_data.reset(new TRenderAggDataMap(leaf_render_steps_data[0].merge_data));
   }
 
   return merged_data;

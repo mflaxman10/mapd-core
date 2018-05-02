@@ -1,15 +1,15 @@
 #include "AggXform.h"
-#include "../Utils.h"
+#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include "../../QueryRendererContext.h"
 #include "../../Utils/RapidJSONUtils.h"
 #include "../../Utils/StringUtils.h"
-#include "../../QueryRendererContext.h"
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include "../Utils.h"
 
 namespace QueryRenderer {
 
+using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLBufferAttrType;
 
 namespace {
 
@@ -242,7 +242,11 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
             opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::MEDIAN:
-            opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, 2, false));
+            if (isObjDefinedOp) {
+              opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, opsArray[i]));
+            } else {
+              opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, 2, false));
+            }
             break;
           case OpType::QUANTILE:
             if (isObjDefinedOp) {

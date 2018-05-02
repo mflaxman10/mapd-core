@@ -36,7 +36,7 @@ T convertType(const QueryDataType type, const boost::any& value) {
     }
     case QueryDataType::BOOL: {
       bool val = boost::any_cast<bool>(value);
-      return isNullValue(val) ? getNullValue<T>() : static_cast<T>(val);
+      return static_cast<T>(val);
     }
     case QueryDataType::LINE_JOIN_ENUM:
     case QueryDataType::SYMBOL_SHAPE_ENUM: {
@@ -46,7 +46,7 @@ T convertType(const QueryDataType type, const boost::any& value) {
       } catch (const boost::bad_any_cast&) {
         val = boost::any_cast<int>(value);
       }
-      return isNullValue(val) ? getNullValue<T>() : static_cast<T>(val);
+      return static_cast<T>(val);
     }
     case QueryDataType::STRING:
     case QueryDataType::COLOR:

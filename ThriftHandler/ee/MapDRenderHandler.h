@@ -54,7 +54,7 @@ class MapDRenderHandler {
 
   void execute_next_render_step(TRenderStepResult& _return,
                                 const TPendingRenderQuery& pending_render,
-                                const TRenderDataAggMap& merged_data);
+                                const TRenderAggDataMap& merged_data);
 
   void get_result_row_for_pixel(TPixelTableRowResult& _return,
                                 const Catalog_Namespace::SessionInfo& session_info,

@@ -266,7 +266,7 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQue
   LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was " << ms << "ms, serialized to "
             << _return.serialized_rows.size() << " bytes";
 
-  if (_return.serialized_rows.size() > 2 * 1000 * 1000 * 1000L) {
+  if (_return.serialized_rows.size() > MapDHandler::max_bytes_for_thrift()) {
     throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) + " bytes");
   }
   _return.execution_finished = first_step_result.is_outermost_query;

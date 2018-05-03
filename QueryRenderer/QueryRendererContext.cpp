@@ -551,7 +551,7 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
                                       const std::string& opType,
                                       const AggDataList& value,
                                       const DistribDataAggMode aggMode) {
-  AggDataMap* used_agg_data;
+  AggDataMap* used_agg_data = nullptr;
   switch (aggMode) {
     case DistribDataAggMode::PRE_AGGREGATION:
       used_agg_data = &_preAggData;
@@ -560,6 +560,7 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
       used_agg_data = &_postAggData;
       break;
   }
+  CHECK(used_agg_data);
   (*used_agg_data)[evaluatorName][tableName][attrName][opType] = value;
   _currWriteMode = aggMode;
 }

@@ -391,6 +391,20 @@ void HAHandler::import_table_status(TImportStatus& _return, const TSessionId& se
   mapd_handler_->import_table_status(_return, session, import_id);
 };
 
+void HAHandler::get_first_geo_file_in_archive(std::string& _return,
+                                              const TSessionId& session,
+                                              const std::string& archive_path,
+                                              const TCopyParams& copy_params) {
+  mapd_handler_->get_first_geo_file_in_archive(_return, session, archive_path, copy_params);
+}
+
+void HAHandler::get_all_files_in_archive(std::vector<std::string>& _return,
+                                         const TSessionId& session,
+                                         const std::string& archive_path,
+                                         const TCopyParams& copy_params) {
+  mapd_handler_->get_all_files_in_archive(_return, session, archive_path, copy_params);
+}
+
 void HAHandler::get_link_view(TFrontendView& _return, const TSessionId& session, const std::string& link) {
   mapd_handler_->get_link_view(_return, session, link);
 };

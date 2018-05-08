@@ -533,6 +533,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   const int gpu_idx = 0;
 
   const auto& rows = results.getRows();
+  rows->setGeoReturnDouble(); 
   const auto entry_count = rows->entryCount();
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 

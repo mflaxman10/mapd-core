@@ -37,6 +37,8 @@ class MapDRenderHandler {
                     const int num_gpus,
                     const int start_gpu);
 
+  void disconnect(const TSessionId& session);
+
   void render_vega(TRenderResult& _return,
                    const Catalog_Namespace::SessionInfo& session_info,
                    const int64_t widget_id,

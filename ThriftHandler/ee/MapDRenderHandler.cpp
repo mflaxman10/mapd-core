@@ -1,6 +1,6 @@
 #include "MapDRenderHandler.h"
-#include "MapDServer.h"
 #include <Shared/measure.h>
+#include "MapDServer.h"
 
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/PendingRenderClosure.h>
@@ -476,6 +476,15 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
 
 MapDRenderHandler::~MapDRenderHandler() {}
 
+void MapDRenderHandler::disconnect(const TSessionId& session) {
+#ifdef HAVE_RENDERING
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  if (render_manager_->hasUser(session)) {
+    render_manager_->removeUser(session);
+  }
+#endif  // HAVE_RENDERING
+}
+
 void MapDRenderHandler::render_vega(TRenderResult& _return,
                                     const Catalog_Namespace::SessionInfo& session_info,
                                     const int64_t widget_id,
@@ -531,7 +540,6 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                                   const rapidjson::Value* dataObj,
                                                   const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                                                       QueryRenderer::RenderQuerySpecialtyType::NONE) {
-
           std::string query_ra;
           render_timer.query_parse_time_ms +=
               measure<>::execution([&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });

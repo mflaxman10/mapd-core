@@ -421,7 +421,6 @@ bool SymbolMark_Proc::_doStandardBlend() {
     // check if we're doing any type of pixel bin query
     std::regex pixel_bin_regex("(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y)?");
     if (std::regex_search(sql_str, pixel_bin_regex)) {
-
       // verify that width in query matches mark width
       std::regex val_regex("(?:\\d|\\.)+");
       std::smatch fn_match;
@@ -439,12 +438,12 @@ bool SymbolMark_Proc::_doStandardBlend() {
         search_str = val_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != _height.getUniformValue()) {
-              return true;
+            return true;
           }
         }
-      }    
+      }
       // rect bin x
-      search_str = sql_str;     
+      search_str = sql_str;
       fn_regex = "rect_pixel_bin_x\\s*\\({1}(.*?,){3}";
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
@@ -452,7 +451,7 @@ bool SymbolMark_Proc::_doStandardBlend() {
           if (std::stof(val_match[0]) != _width.getUniformValue()) {
             return true;
           }
-        }  
+        }
       }
       // rect bin y
       search_str = sql_str;
@@ -463,11 +462,11 @@ bool SymbolMark_Proc::_doStandardBlend() {
           if (std::stof(val_match[0]) != _height.getUniformValue()) {
             return true;
           }
-        }  
+        }
       }
+      // Doing a standard uni-variate pixel bin query so use GL_MAX blending
+      return false;
     }
-    // Doing a standard uni-variate pixel bin query so use GL_MAX blending
-    return false;
   }
   return true;
 }
@@ -699,8 +698,8 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // actually only a problem when the symbol is not 100% opaque OR if stroke is
   // being used and not accounted for by the query parameters (stroke grows the
   // symbol beyond its width and height by a factor of strokeWidth*0.5)
-  
-  // NOTES: 
+
+  // NOTES:
   // 1/ In the case of bi- or multi-variate queries, where symbol size is also driven
   // by a data field, we need to use standard compositing, since visible overlap of the
   // symbols is expected, and should be captured properly. We also need to check if

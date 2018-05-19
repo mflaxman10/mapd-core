@@ -58,9 +58,8 @@ rangeType_<name> getQuantizeScale_<name>(in domainType_<name> category) {
     } else {
       diff = max(double(category), double(category - uDomains_<name>[0]));
     }
-    double quantizeDiff = double(uDomains_<name>[1] - uDomains_<name>[0]) / double(numRanges_<name>-1);
-    idx = int(max(min(trunc(diff / quantizeDiff), double(numRanges_<name>-1)),
-    double(0)));
+    double quantizeDiff = double(uDomains_<name>[1] - uDomains_<name>[0]) / double(numRanges_<name>);
+    idx = clamp(int(trunc(diff / quantizeDiff)), 0, numRanges_<name>-1);
     val = uRanges_<name>[idx];
   }
 

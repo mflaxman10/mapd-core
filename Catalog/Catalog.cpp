@@ -2209,6 +2209,7 @@ void Catalog::instantiateFragmenter(TableDescriptor* td) const {
     td->fragmenter = new InsertOrderFragmenter(chunkKeyPrefix,
                                                chunkVec,
                                                dataMgr_.get(),
+                                               this,
                                                td->tableId,
                                                td->shard,
                                                td->maxFragRows,
@@ -3428,6 +3429,22 @@ std::vector<const TableDescriptor*> Catalog::getPhysicalTablesDescriptors(
   }
 
   return physicalTables;
+}
+
+int Catalog::getLogicalTableId(const int physicalTableId) const {
+  for (const auto& l : logicalToPhysicalTableMapById_)
+    if (l.second.end() != std::find_if(l.second.begin(), l.second.end(), [&](decltype(*l.second.begin()) tid) -> bool {
+          return physicalTableId == tid;
+        }))
+      return l.first;
+  return physicalTableId;
+}
+
+void Catalog::checkpoint(const int logicalTableId) const {
+  const auto td = getMetadataForTable(logicalTableId);
+  const auto shards = getPhysicalTablesDescriptors(td);
+  for (const auto shard : shards)
+    get_dataMgr().checkpoint(get_currentDB().dbId, shard->tableId);
 }
 
 std::string Catalog::generatePhysicalTableName(const std::string& logicalTableName, const int32_t& shardNumber) {

@@ -98,21 +98,28 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const int32_t at_most_n) {
 #ifdef MAPD_EDITION_EE
   ParserWrapper pw{query_str};
+  std::map<std::string, bool> tableNames;
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
-    const auto query_ra = mapd_handler_->parse_to_ra(query_str, session_info);
+    const auto query_ra = mapd_handler_->parse_to_ra(query_str, session_info, &tableNames);
     if (pw.is_select_calcite_explain) {
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;
     }
 
+    // UPDATE/DELETE needs to get a checkpoint lock as the first lock
+    mapd_unique_lock<mapd_shared_mutex> chkptlLock;
+    for (const auto& table : tableNames)
+      if (table.second)
+        chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
+            session_info.get_catalog(), table.first, LockType::CheckpointLock);
     // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
     mapd_shared_lock<mapd_shared_mutex> executeReadLock(
         *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
-    std::vector<std::shared_ptr<mapd_shared_lock<mapd_shared_mutex>>> readUpdateDeleteLocks;
-    getTableReadLocks<mapd_shared_mutex>(
-        session_info.get_catalog(), query_ra, readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+    std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
+    getTableLocks<mapd_shared_mutex>(
+        session_info.get_catalog(), tableNames, readUpdateDeleteLocks, LockType::UpdateDeleteLock);
 
     ExecutionOptions eo = {false,
                            mapd_handler_->allow_multifrag_,
@@ -192,15 +199,25 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   const auto session_info = mapd_handler_->get_session(session);
   const auto& cat = session_info.get_catalog();
 
+  // UPDATE/DELETE needs to get a checkpoint lock as the first lock
+  std::map<std::string, bool> tableNames;
+  getTableNames(tableNames, query_ra);
+  for (const auto& table : tableNames)
+    if (table.second) {
+      chkptlLock.reset(new mapd_unique_lock<mapd_shared_mutex>(
+          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock, ChunkKey())));
+      *chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
+          session_info.get_catalog(), table.first, LockType::CheckpointLock);
+    }
   // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
   //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
   // multiple Thrift requests between aggregator and leaf, so we need these locks
   // span over multi phases till query result is released in execute_first_step!
   executeReadLock.reset(
       new mapd_shared_lock<mapd_shared_mutex>(*LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
-  readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<mapd_shared_lock<mapd_shared_mutex>>>);
-  getTableReadLocks<mapd_shared_mutex>(
-      session_info.get_catalog(), query_ra, *readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+  readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<VLock>>);
+  getTableLocks<mapd_shared_mutex>(
+      session_info.get_catalog(), tableNames, *readUpdateDeleteLocks, LockType::UpdateDeleteLock);
 
   CompilationOptions co = {
       session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
@@ -235,6 +252,7 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQue
 #ifdef MAPD_EDITION_EE
   // move the semi-persistent locks to make them become auto scoped so that
   // they will be released but won't be until first_step_result is destructed.
+  auto chkptlLock2 = std::move(chkptlLock);
   auto executeReadLock2 = std::move(executeReadLock);
   auto readUpdateDeleteLocks2 = std::move(readUpdateDeleteLocks);
 

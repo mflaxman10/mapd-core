@@ -105,6 +105,7 @@ class QueryRenderManager {
   PolyTableLayoutInfo getPolyTableCacheLayoutInfo(const std::string& polyTableName, const std::string& queryStr) const;
   void createPolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
+                            const std::shared_ptr<ResultSet>& queryResults,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
                             const QueryDataLayoutShPtr& vertLayoutPtr,
@@ -112,6 +113,7 @@ class QueryRenderManager {
                             FirstVertPerRow& firstVertPerRow);
   void updatePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
+                            const std::shared_ptr<ResultSet>& queryResults,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
                             const QueryDataLayoutShPtr& vertLayoutPtr,

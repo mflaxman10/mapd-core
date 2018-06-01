@@ -874,6 +874,35 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
           << ". Using the table referenced in the query.";
 
       _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(tableInfo)));
+
+      if (!force && _isInternalCacheUpToDate()) {
+        // grab data from existing poly cache rather than re-running query
+        const auto sqlStrToUse = _getSqlStrToUse();
+        _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(getPrimaryTableName(), *sqlStrToUse);
+        CHECK(_sqlCache);
+        _resultRows = _sqlCache->getResultSet();
+        CHECK(_resultRows);
+        _rowSetMemOwner = _resultRows->getRowSetMemOwner();
+        const auto layouts = _sqlCache->getPolyBufferLayoutData();
+        _vboQueryDataLayoutPtr = layouts.vboLayout;
+        _ssboQueryDataLayoutPtr = layouts.ssboLayout;
+
+        // now make sure the non-in-situ result set cache is up to date and we're pointing
+        // to the right one.
+        // TODO(croot): as of 06/01/2018 all poly render queries are forced to be non-in situ
+        // but simon.eves is working on in-situ poly rendering, which would change this behavior
+        // here
+        _queryCachePtr =
+            BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(_ctx->getRootGpuCache(),
+                                                                          _resultRows,
+                                                                          *sqlStrToUse,
+                                                                          std::move(renderParseInfo.target_meta_info),
+                                                                          _allTableInfo);
+      } else {
+        _runQueryAndInitResources(true, &obj);
+      }
+    } else {
+      _runQueryAndInitResources(true, &obj);
     }
   } else {
     LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
@@ -881,12 +910,12 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
         << "\" does not match the \"dbTableName\" json attribute: " << (*_allTableInfo)[0].tableName
         << ". Using the table referenced in the query.";
     _allTableInfo = currTableInfo;
-  }
 
-  if (executeQuery || force || !_isInternalCacheUpToDate()) {
-    // TODO(croot): validate the query here?
-    // sql changed, re-run the query
-    _runQueryAndInitResources(true, &obj);
+    if (force || !_isInternalCacheUpToDate()) {
+      // TODO(croot): validate the query here?
+      // sql changed, re-run the query
+      _runQueryAndInitResources(true, &obj);
+    }
   }
 }
 

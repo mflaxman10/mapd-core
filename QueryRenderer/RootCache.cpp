@@ -300,6 +300,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const GpuId gpuId,
                                        const std::string& polyTableName,
                                        const std::string& queryStr,
+                                       const std::shared_ptr<ResultSet>& resultPtr,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
                                        const QueryDataLayoutShPtr& ssboLayoutPtr,
@@ -348,7 +349,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
     auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(
-        new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
+        new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowsAndPolysPerRenderGroup)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -399,7 +400,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
       }
 
       auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
-          new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, rowsAndPolysPerRenderGroup)));
+          new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowsAndPolysPerRenderGroup)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 

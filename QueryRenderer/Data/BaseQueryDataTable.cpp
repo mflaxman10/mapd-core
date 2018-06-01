@@ -99,6 +99,40 @@ void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
   }
 }
 
+NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
+    RootCacheShPtr&& rootCache,
+    const std::shared_ptr<ResultSet>& results,
+    const std::string& sqlQuery,
+    const std::vector<TargetMetaInfo>&& targetMetaInfo,
+    const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo) {
+  CHECK(results);
+  CHECK(rootCache);
+  auto& queryCacheMap = rootCache->renderQueryCacheMap;
+
+  // cache query results if it took more than a max time
+  // and there's enough memory to store the cache
+  if (!queryCacheMap.hasQueryCache(sqlQuery)) {
+    if (queryCacheMap.canFitResults(results)) {
+      return queryCacheMap.addQueryResultToCache(sqlQuery, results, std::move(targetMetaInfo), allTableInfo);
+    } else {
+      LOG(WARNING) << "Cannot cache the query \"" << sqlQuery << "\" for hit-testing. The query requires "
+                   << results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType())
+                   << " bytes but the cache only has " << queryCacheMap.getAvailableBytes() << " bytes available.";
+      return queryCacheMap.addQueryOnlyToCache(sqlQuery, allTableInfo);
+    }
+  } else if (queryCacheMap.canFitUpdatedResults(sqlQuery, results)) {
+    return queryCacheMap.updateQueryResultsInCache(sqlQuery, results, std::move(targetMetaInfo));
+  } else {
+    // cannot store the results in the cache, so we need to force
+    // the query to run on hit-testing. That means removing the cached results
+    LOG(WARNING) << "Cannot cache the query \"" << sqlQuery << "\" for hit-testing. The query requires "
+                 << results->getQueryMemDesc().getBufferSizeBytes(results->getDeviceType())
+                 << " bytes but the cache only has " << queryCacheMap.getAvailableBytes() << " bytes available.";
+    return queryCacheMap.removeQueryResultsFromCache(sqlQuery);
+  }
+  return nullptr;
+}
+
 bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, const std::string& sqlQueryOverride) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
@@ -144,36 +178,11 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj, c
           auto baseTablePtr = dynamic_cast<BaseQueryDataTable*>(this);
           CHECK(baseTablePtr);
 
-          auto rootCache = _ctx->getRootGpuCache();
-          CHECK(rootCache);
-          auto& queryCacheMap = rootCache->renderQueryCacheMap;
-
-          // cache query results if it took more than a max time
-          // and there's enough memory to store the cache
-          if (!queryCacheMap.hasQueryCache(sqlQueryToUse)) {
-            _queryCachePtr = nullptr;
-            if (queryCacheMap.canFitResults(_resultRows)) {
-              _queryCachePtr = queryCacheMap.addQueryResultToCache(
-                  sqlQueryToUse, _resultRows, std::move(render_execute_info.getTargetMetaInfo()), _allTableInfo);
-            } else {
-              LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
-                           << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
-                           << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
-                           << " bytes available.";
-              _queryCachePtr = queryCacheMap.addQueryOnlyToCache(sqlQueryToUse, _allTableInfo);
-            }
-          } else if (queryCacheMap.canFitUpdatedResults(sqlQueryToUse, _resultRows)) {
-            _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
-                sqlQueryToUse, _resultRows, std::move(render_execute_info.getTargetMetaInfo()));
-          } else {
-            // cannot store the results in the cache, so we need to force
-            // the query to run on hit-testing. That means removing the cached results
-            LOG(WARNING) << "Cannot cache the query \"" << sqlQueryToUse << "\" for hit-testing. The query requires "
-                         << _resultRows->getQueryMemDesc().getBufferSizeBytes(_resultRows->getDeviceType())
-                         << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
-                         << " bytes available.";
-            _queryCachePtr = queryCacheMap.removeQueryResultsFromCache(sqlQueryToUse);
-          }
+          _queryCachePtr = _addNonInSituResultsToHitTestCache(_ctx->getRootGpuCache(),
+                                                              _resultRows,
+                                                              sqlQueryToUse,
+                                                              std::move(render_execute_info.getTargetMetaInfo()),
+                                                              _allTableInfo);
         } else {
           _queryCachePtr = nullptr;
         }

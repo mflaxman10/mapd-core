@@ -25,6 +25,7 @@ class SqlPolyQueryCacheMap {
                    const GpuId gpuId,
                    const std::string& polyTableName,
                    const std::string& queryStr,
+                   const std::shared_ptr<ResultSet>& resultPtr,
                    const PolyTableByteData& initTableData,
                    const QueryDataLayoutShPtr& vertLayoutPtr,
                    const QueryDataLayoutShPtr& ssboLayoutPtr,

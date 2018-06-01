@@ -1427,7 +1427,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     // is it a projection query
     const bool is_projection_query =
-        render_query_data->queryRanWithInSituData() || render_query_data->isInSituDataFlagUnset();
+        (render_query_data->queryRanWithInSituData() || render_query_data->isInSituDataFlagUnset()) &&
+        render_query_data->table_names.size() == 1;
 
     // get destination for per-row shading data
     auto data_query_result = getRenderDataTemplate(catalog_,
@@ -1591,7 +1592,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
       // create the cache
       render_manager_->createPolyTableCache(
-          polyTableName, queryStr, gpuId, polyByteData, vertLayout, rowsAndPolysPerRenderGroup, firstVertPerRow);
+          polyTableName, queryStr, rows, gpuId, polyByteData, vertLayout, rowsAndPolysPerRenderGroup, firstVertPerRow);
 
       // set this
       render_query_data->setQueryVboLayout(vertLayout);
@@ -1606,7 +1607,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
       if (update || changed) {
         START_RENDERER_TIMER(cache_update_timer);
         render_manager_->updatePolyTableCache(
-            polyTableName, queryStr, gpuId, polyByteData, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
+            polyTableName, queryStr, rows, gpuId, polyByteData, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
     }

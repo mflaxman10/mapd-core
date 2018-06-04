@@ -861,7 +861,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
   if (data_desc.HasMember("dbTableName")) {
     polyTableName = json_str(field(data_desc, "dbTableName"));
   }
-  CHECK(polyTableName.size());
+  if (polyTableName.size() == 0) {
+    throw std::runtime_error("Invalid polyTableName");
+  }
 
   LOG(INFO) << "renderPolygons: start";
   START_RENDERER_TIMER(total_timer);
@@ -885,7 +887,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     if (data_desc.HasMember("geocolumn")) {
       poly_column_prefix = json_str(field(data_desc, "geocolumn"));
     }
-    CHECK(poly_column_prefix.size());
+    if (poly_column_prefix.size() == 0) {
+      throw std::runtime_error("Invalid poly_column_prefix");
+    }
 
     // initialize the poly rendering data
     const auto& cat = session.get_catalog();
@@ -943,13 +947,19 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     static const int kRENDER_GROUP_CHUNK_ITER_INDEX = 3;
 
     // validate counts
-    CHECK_GE(table_count, 1);
-    CHECK_LE(row_count, table_count);
+    if (table_count < 1) {
+      throw std::runtime_error("Table '" + polyTableName + "' has no rows");
+    }
+    if (row_count > table_count) {
+      throw std::runtime_error("Result Set has more rows than Table '" + polyTableName + "'");
+    }
 
     // get the column index for "rowid"
     const auto& resultTargets = results.getTargetsMeta();
     const auto rowid_idx = get_rowid_idx(resultTargets);
-    CHECK(rowid_idx >= 0);
+    if (rowid_idx < 0) {
+      throw std::runtime_error("Failed to find 'rowid' in query result");
+    }
 
     //
     // do we need to do a full build for this table (including the vertex buffer)

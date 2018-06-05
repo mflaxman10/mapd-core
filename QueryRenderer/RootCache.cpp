@@ -234,6 +234,68 @@ GpuId SqlPolyQueryCacheMap::getGpuIdForPolyTableCache(const std::string& polyTab
   return gpuData->getGpuId();
 }
 
+namespace {
+struct AbstractBufferCache {
+  AbstractBufferCache(const ssize_t in_num_bytes, SqlQueryPolyDataTableCache* in_sql_poly_cache)
+      : num_bytes(in_num_bytes), sql_poly_cache(in_sql_poly_cache) {}
+  virtual ~AbstractBufferCache() {}
+  virtual bool hasCurrBuffer() const = 0;
+  virtual int64_t currBufferSize() const = 0;
+  virtual void create() = 0;
+  virtual void update() = 0;
+  virtual void release() = 0;
+
+  const ssize_t num_bytes;
+  SqlQueryPolyDataTableCache* sql_poly_cache;
+};
+
+template <typename ResultBufferT>
+struct UpdateBufferCache : public AbstractBufferCache {
+  using buffer_type = typename ResultBufferT::base_buffer_type;
+  std::shared_ptr<buffer_type>& buffer;
+  std::shared_ptr<QueryBufferPool<ResultBufferT>>& buffer_pool;
+  UpdateBufferCache(const ssize_t in_num_bytes,
+                    SqlQueryPolyDataTableCache* in_sql_poly_cache,
+                    std::shared_ptr<buffer_type>& in_buffer,
+                    std::shared_ptr<QueryBufferPool<ResultBufferT>>& in_buffer_pool)
+      : AbstractBufferCache(in_num_bytes, in_sql_poly_cache), buffer(in_buffer), buffer_pool(in_buffer_pool) {}
+  ~UpdateBufferCache() {}
+  bool hasCurrBuffer() const final { return buffer != nullptr; }
+  int64_t currBufferSize() const final { return (buffer ? buffer->getNumUsedBytes() : 0); }
+  virtual void create() final { buffer = buffer_pool->getInactiveRsrc(num_bytes).lock(); }
+  virtual void update() final { buffer->resize(num_bytes); }
+  virtual void release() final {
+    if (buffer) {
+      inactivateBuffer(buffer_pool, buffer, true);
+      buffer.reset();
+    }
+  }
+};
+
+/*
+ * specializations
+ */
+template <>
+void UpdateBufferCache<QueryResultShaderStorageBuffer>::release() {
+  if (buffer) {
+    inactivateBuffer(buffer_pool, buffer, true);
+    buffer.reset();
+    sql_poly_cache->unsetSsboLayout();
+  }
+}
+
+template <>
+void UpdateBufferCache<QueryResultVertexBuffer>::release() {
+  // not deleting/releasing back to pool, because all references would need to be deleted
+  // This ensures all references get a zero-length buffer
+  if (buffer) {
+    buffer->resize(0);
+  }
+  sql_poly_cache->unsetVboLayout();
+}
+
+}  // namespace
+
 void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const GpuId gpuId,
                                        const std::string& polyTableName,
@@ -351,37 +413,51 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
 
   sqlPolyCache = sqlitr->sqlPolyDataTablePtr.get();
   CHECK(polyCache && sqlPolyCache);
-  auto cachedBuffers = &(sqlPolyCache->setUsedGpu(gpuData.getRootPerGpuData()));
 
+  auto cachedBuffers = &(sqlPolyCache->setUsedGpu(gpuData.getRootPerGpuData()));
   CHECK(cachedBuffers && (!cachedBuffers->vbo || cachedBuffers->vbo == polyCache->vbo));
 
+  std::array<std::unique_ptr<AbstractBufferCache>, 1> test = {
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultVertexBuffer>(
+          initTableData.numVertBytes, sqlPolyCache, polyCache->vbo, gpuData.vboPool))};
+
+  enum BufferType { VBO = 0, SSBO, IVBO_LINES, IVBO_POLYS, IVBO_BOUNDS, END };
+  std::array<std::unique_ptr<AbstractBufferCache>, 5> bufferCaches = {
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultVertexBuffer>(  // VBO
+          initTableData.numVertBytes,
+          sqlPolyCache,
+          polyCache->vbo,
+          gpuData.vboPool)),
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultShaderStorageBuffer>(  // SSBO
+          initTableData.numDataBytes,
+          sqlPolyCache,
+          cachedBuffers->ssbo,
+          gpuData.ssboPool)),
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultIndirectVbo>(  // IVBO_LINES
+          initTableData.numLineLoopBytes,
+          sqlPolyCache,
+          cachedBuffers->ivbo_lines,
+          gpuData.indvboPool)),
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultIndirectVbo>(  // IVBO_POLYS
+          initTableData.numPolyBytes,
+          sqlPolyCache,
+          cachedBuffers->ivbo_polys,
+          gpuData.indvboPool)),
+      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultIndirectVbo>(  // IVBO_BOUNDS
+          initTableData.numBoundsBytes,
+          sqlPolyCache,
+          cachedBuffers->ivbo_bounds,
+          gpuData.indvboPool))};
+
   auto currUniqueNumBytes = sqlitr->totalUsedBytes;
+  auto currNumBytes = bufferCaches[BufferType::VBO]->currBufferSize() + currUniqueNumBytes;
 
-  auto vboSize = (polyCache->vbo ? polyCache->vbo->getNumUsedBytes() : 0);
-  auto currNumBytes = vboSize + currUniqueNumBytes;
-
-  if (initTableData.numVertBytes < 0) {
-    totalNumBytes += vboSize;
-  }
-  if (initTableData.numDataBytes < 0) {
-    auto bytes = (cachedBuffers->ssbo ? cachedBuffers->ssbo->getNumUsedBytes() : 0);
-    totalNumBytes += bytes;
-    uniqueNumBytes += bytes;
-  }
-  if (initTableData.numLineLoopBytes < 0) {
-    auto bytes = (cachedBuffers->ivbo_lines ? cachedBuffers->ivbo_lines->getNumUsedBytes() : 0);
-    totalNumBytes += bytes;
-    uniqueNumBytes += bytes;
-  }
-  if (initTableData.numPolyBytes < 0) {
-    auto bytes = (cachedBuffers->ivbo_polys ? cachedBuffers->ivbo_polys->getNumUsedBytes() : 0);
-    totalNumBytes += bytes;
-    uniqueNumBytes += bytes;
-  }
-  if (initTableData.numBoundsBytes < 0) {
-    auto bytes = (cachedBuffers->ivbo_bounds ? cachedBuffers->ivbo_bounds->getNumUsedBytes() : 0);
-    totalNumBytes += bytes;
-    uniqueNumBytes += bytes;
+  for (int i = 0; i < BufferType::END; ++i) {
+    if (bufferCaches[i]->num_bytes < 0) {
+      auto bytes = bufferCaches[i]->currBufferSize();
+      totalNumBytes += bytes;
+      uniqueNumBytes += (i > BufferType::VBO ? bytes : 0);
+    }
   }
 
   int64_t uniqueByteDiff = static_cast<int64_t>(uniqueNumBytes) - static_cast<int64_t>(currUniqueNumBytes);
@@ -395,107 +471,79 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     useCacheBuffers = false;
   }
 
+  auto updateBufferCache = [&gpuData, &polyCache, &useCacheBuffers](AbstractBufferCache& buffer_cache) {
+    int64_t bytediff = 0;
+    if (buffer_cache.num_bytes > 0) {
+      if (!buffer_cache.hasCurrBuffer()) {
+        buffer_cache.create();
+        bytediff = buffer_cache.num_bytes;
+      } else {
+        bytediff = static_cast<int64_t>(buffer_cache.num_bytes) - buffer_cache.currBufferSize();
+        buffer_cache.update();
+      }
+    } else if (buffer_cache.num_bytes == 0) {
+      bytediff = -buffer_cache.currBufferSize();
+      buffer_cache.release();
+    }
+    gpuData.totalUsedBytes += bytediff;
+    if (useCacheBuffers) {
+      gpuData.totalCachedUsedBytes += bytediff;
+      polyCache->totalUsedBytes += bytediff;
+    }
+    return bytediff;
+  };
+
   gpuData.makeActiveOnCurrentThread();
 
-  if (initTableData.numVertBytes > 0) {
-    if (!polyCache->vbo) {
-      polyCache->vbo = gpuData.vboPool->getInactiveRsrc(initTableData.numVertBytes).lock();
-    } else {
-      polyCache->vbo->resize(initTableData.numVertBytes);
+  int64_t accumByteDiff = 0;
+  for (int i = 0; i < BufferType::END; ++i) {
+    accumByteDiff += updateBufferCache(*bufferCaches[i]);
+    if (i == BufferType::VBO) {
+      if (vertLayoutPtr && polyCache->vbo) {
+        polyCache->vbo->setBufferLayout(
+            vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions), initTableData.numVertBytes, 0);
+        sqlPolyCache->setVboLayout(vertLayoutPtr);
+      }
+      if (cachedBuffers->vbo && cachedBuffers->vbo != polyCache->vbo) {
+        // This is an edge case where a new vbo/ibo for a poly table is used. However, this could be problematic because
+        // any
+        // VAOs that are used for rendering that are using the old vbo/ibo are not notified of this switch and therefore
+        // not
+        // rebuilt. If a new VAO isn't rebuilt, you could either be using the old vbo/ibo in the render, or an error
+        // could
+        // be thrown when trying to render from the old vao. I don't think this case should ever happen since the ptrs
+        // in cachedBuffer should always be in sync with the polyCache ptrs. However, if this is indeed an edge-case
+        // that
+        // needs handling, it could be problematic because we have to somehow dirty the buffers in cachedBuffers, but
+        // when
+        // would that dirty flag be unset? Could not do it here. It would have to be after the buffers are used for
+        // rendering. Where to do that is not exactly straight forward. There are places we can do that (in
+        // QueryRenderManager.cpp), but it's not worth pursuing right now unless we find out that this is indeed an
+        // edge-case needing a resolution.
+        LOG(WARNING) << "A new vbo buffer: " << std::hex << polyCache->vbo.get()
+                     << " is replacing the vbo: " << cachedBuffers->vbo.get() << " for the poly table \""
+                     << polyTableName
+                     << "\". This may not properly rebuild any VAOs referencing the vbo that is being replaced.";
+      }
+      cachedBuffers->vbo = polyCache->vbo;
+    } else if (i == BufferType::SSBO) {
+      if (ssboLayoutPtr && cachedBuffers->ssbo) {
+        cachedBuffers->ssbo->setBufferLayout(
+            ssboLayoutPtr->convertToSSBOLayout(prntGpuCache->supportedExtensions), initTableData.numDataBytes, 0);
+        sqlPolyCache->setSsboLayout(ssboLayoutPtr);
+      }
     }
-  } else if (initTableData.numVertBytes == 0) {
-    // not deleting, because all references would need to be deleted
-    // This ensures all references get a zero-length buffer
-    if (polyCache->vbo) {
-      polyCache->vbo->resize(0);
-    }
-    sqlPolyCache->unsetVboLayout();
-  }
-
-  if (vertLayoutPtr && polyCache->vbo) {
-    polyCache->vbo->setBufferLayout(
-        vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions), initTableData.numVertBytes, 0);
-    sqlPolyCache->setVboLayout(vertLayoutPtr);
-  }
-  if (cachedBuffers->vbo && cachedBuffers->vbo != polyCache->vbo) {
-    // This is an edge case where a new vbo/ibo for a poly table is used. However, this could be problematic because any
-    // VAOs that are used for rendering that are using the old vbo/ibo are not notified of this switch and therefore not
-    // rebuilt. If a new VAO isn't rebuilt, you could either be using the old vbo/ibo in the render, or an error could
-    // be thrown when trying to render from the old vao. I don't think this case should ever happen since the ptrs
-    // in cachedBuffer should always be in sync with the polyCache ptrs. However, if this is indeed an edge-case that
-    // needs handling, it could be problematic because we have to somehow dirty the buffers in cachedBuffers, but when
-    // would that dirty flag be unset? Could not do it here. It would have to be after the buffers are used for
-    // rendering. Where to do that is not exactly straight forward. There are places we can do that (in
-    // QueryRenderManager.cpp), but it's not worth pursuing right now unless we find out that this is indeed an
-    // edge-case needing a resolution.
-    LOG(WARNING) << "A new vbo buffer: " << std::hex << polyCache->vbo.get()
-                 << " is replacing the vbo: " << cachedBuffers->vbo.get() << " for the poly table \"" << polyTableName
-                 << "\". This may not properly rebuild any VAOs referencing the vbo that is being replaced.";
-  }
-  cachedBuffers->vbo = polyCache->vbo;
-
-  if (initTableData.numDataBytes > 0) {
-    if (!cachedBuffers->ssbo) {
-      cachedBuffers->ssbo = gpuData.ssboPool->getInactiveRsrc(initTableData.numDataBytes).lock();
-    } else {
-      cachedBuffers->ssbo->resize(initTableData.numDataBytes);
-    }
-  } else if (initTableData.numDataBytes == 0 && cachedBuffers->ssbo) {
-    inactivateBuffer(gpuData.ssboPool, cachedBuffers->ssbo, true);
-    cachedBuffers->ssbo.reset();
-    sqlPolyCache->unsetSsboLayout();
-  }
-
-  if (ssboLayoutPtr && cachedBuffers->ssbo) {
-    cachedBuffers->ssbo->setBufferLayout(
-        ssboLayoutPtr->convertToSSBOLayout(prntGpuCache->supportedExtensions), initTableData.numDataBytes, 0);
-    sqlPolyCache->setSsboLayout(ssboLayoutPtr);
-  }
-
-  if (initTableData.numLineLoopBytes > 0) {
-    if (!cachedBuffers->ivbo_lines) {
-      cachedBuffers->ivbo_lines = gpuData.indvboPool->getInactiveRsrc(initTableData.numLineLoopBytes).lock();
-    } else {
-      cachedBuffers->ivbo_lines->resize(initTableData.numLineLoopBytes);
-    }
-  } else if (initTableData.numLineLoopBytes == 0 && cachedBuffers->ivbo_lines) {
-    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_lines, true);
-    cachedBuffers->ivbo_lines.reset();
-  }
-
-  if (initTableData.numPolyBytes > 0) {
-    if (!cachedBuffers->ivbo_polys) {
-      cachedBuffers->ivbo_polys = gpuData.indvboPool->getInactiveRsrc(initTableData.numPolyBytes).lock();
-    } else {
-      cachedBuffers->ivbo_polys->resize(initTableData.numPolyBytes);
-    }
-  } else if (initTableData.numPolyBytes == 0 && cachedBuffers->ivbo_polys) {
-    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_polys, true);
-    cachedBuffers->ivbo_polys.reset();
-  }
-
-  if (initTableData.numBoundsBytes > 0) {
-    if (!cachedBuffers->ivbo_bounds) {
-      cachedBuffers->ivbo_bounds = gpuData.indvboPool->getInactiveRsrc(initTableData.numBoundsBytes).lock();
-    } else {
-      cachedBuffers->ivbo_bounds->resize(initTableData.numBoundsBytes);
-    }
-  } else if (initTableData.numBoundsBytes == 0 && cachedBuffers->ivbo_bounds) {
-    inactivateBuffer(gpuData.indvboPool, cachedBuffers->ivbo_bounds, true);
-    cachedBuffers->ivbo_bounds.reset();
   }
 
   // NOTE: managing the counts here can be dangerous if the underlying
   // buffers are changed externally somewhere. Currently there's no where
   // in the code that does this other than here, but if it does happen
   // at some point, then this can get out of sync quick.
+  CHECK_EQ(totalByteDiff, accumByteDiff);
   polyCache->sqlCacheMap.modify(sqlitr, ChangeTotalUsedBytes(uniqueByteDiff));
-  gpuData.totalUsedBytes += totalByteDiff;
   if (useCacheBuffers) {
-    gpuData.totalCachedUsedBytes += totalByteDiff;
     LOG_IF(INFO, totalByteDiff) << "Poly cache on gpu " << gpuId << " now using " << gpuData.totalCachedUsedBytes
                                 << " of " << _maxCacheBytes << " bytes.";
-    polyCache->totalUsedBytes += totalByteDiff;
   }
 
   gpuData.makeInactive();
@@ -516,7 +564,14 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName, const s
   auto gpuPtr = (*polyitr)->perGpuDataPtr;
   CHECK(gpuPtr);
   auto itr = gpuPtr->polyCacheMap.find(polyTableName);
-  CHECK(itr != gpuPtr->polyCacheMap.end());
+  if (itr == gpuPtr->polyCacheMap.end()) {
+    // if the poly table is not found in the main cache, then it is either found in the
+    // overflow area or the poly table is not cached at all.
+    // Note that the overflow should always be cleaned-up post-render, so if it does
+    // exist in the overflow area, we'll just let the post-render cleanup take care of
+    // the delete.
+    return;
+  }
   gpuPtr->makeActiveOnCurrentThread();
 
   size_t numBytes(0);

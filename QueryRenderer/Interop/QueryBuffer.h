@@ -303,6 +303,7 @@ class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::G
 
 class QueryResultVertexBuffer : public QueryVertexBuffer {
  public:
+  using base_buffer_type = QueryVertexBuffer;
   explicit QueryResultVertexBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
@@ -372,6 +373,7 @@ class QueryIndexBuffer : public QueryBuffer {
 
 class QueryResultIndexBuffer : public QueryIndexBuffer {
  public:
+  using base_buffer_type = QueryIndexBuffer;
   explicit QueryResultIndexBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
@@ -419,6 +421,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer<::Rendering::GL::Resou
 
 class QueryResultShaderStorageBuffer : public QueryShaderStorageBuffer {
  public:
+  using base_buffer_type = QueryShaderStorageBuffer;
   explicit QueryResultShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
@@ -469,6 +472,7 @@ class QueryIndirectVbo : public QueryBuffer {
 
 class QueryResultIndirectVbo : public QueryIndirectVbo {
  public:
+  using base_buffer_type = QueryIndirectVbo;
   explicit QueryResultIndirectVbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
@@ -519,6 +523,7 @@ class QueryIndirectIbo : public QueryBuffer {
 
 class QueryResultIndirectIbo : public QueryIndirectIbo {
  public:
+  using base_buffer_type = QueryIndirectIbo;
   explicit QueryResultIndirectIbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,

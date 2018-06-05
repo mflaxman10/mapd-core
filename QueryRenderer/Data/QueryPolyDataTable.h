@@ -176,6 +176,9 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
     return rtn;
   }
 
+  void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
+  void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
+
  private:
   std::weak_ptr<RootCache> _qrmGpuCache;
   std::string _polyTableName;
@@ -189,9 +192,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   BaseQueryPolyDataTable::PerGpuData& setUsedGpu(const RootPerGpuDataShPtr& rootData);
 
   void setVboLayout(const QueryDataLayoutShPtr& vboLayout) { _cachedVboQueryDataLayoutPtr = vboLayout; }
-  void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
   void setSsboLayout(const QueryDataLayoutShPtr& ssboLayout) { _cachedSsboQueryDataLayoutPtr = ssboLayout; }
-  void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
 
   QueryDataLayoutShPtr _cachedVboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _cachedSsboQueryDataLayoutPtr;

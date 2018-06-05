@@ -242,11 +242,11 @@ void QueryBuffer::_initCudaGraphicsResource() {
     CUgraphicsResource rsrc;
     CUresult result = cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_NONE);
 
-    if (result == CUDA_ERROR_UNKNOWN) {
-      throw ::Rendering::OutOfGpuMemoryError(
-          "Cuda error code=" + std::to_string(result) +
-          ", CUDA_ERROR_UNKNOWN, possibly not enough gpu memory available for the requested buffer size of " +
-          std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
+    if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
+      throw ::Rendering::OutOfGpuMemoryError("Cuda error code=" + std::to_string(result) +
+                                             ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu "
+                                             "memory available for the requested buffer size of " +
+                                             std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, "registering query buffer " + std::string(*this));

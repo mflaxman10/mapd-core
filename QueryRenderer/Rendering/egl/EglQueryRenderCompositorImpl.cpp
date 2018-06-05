@@ -121,11 +121,11 @@ CUgraphicsResource initCudaGraphicsResource(const GpuId gpuId,
   CUgraphicsResource rsrc;
   auto result = cuGraphicsGLRegisterImage(&rsrc, glTexId, glTarget, usageFlags);
 
-  if (result == CUDA_ERROR_UNKNOWN) {
-    throw ::Rendering::OutOfGpuMemoryError("Cuda error code=" + std::to_string(result) +
-                                           ", CUDA_ERROR_UNKNOWN, possibly not enough gpu memory available on gpu " +
-                                           std::to_string(gpuId) + " for the requested texture id " +
-                                           std::to_string(glTexId) + ".");
+  if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
+    throw ::Rendering::OutOfGpuMemoryError(
+        "Cuda error code=" + std::to_string(result) +
+        ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu memory available on gpu " +
+        std::to_string(gpuId) + " for the requested texture id " + std::to_string(glTexId) + ".");
   }
 
   CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, errAppendStr);

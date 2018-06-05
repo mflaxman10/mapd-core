@@ -12,6 +12,14 @@ int getNullValue<int>() {
 }
 
 /*
+ * unsigned int specializations
+ */
+template <>
+unsigned int getNullValue<unsigned int>() {
+  return NULL_INT;
+}
+
+/*
  * float specializations
  */
 template <>
@@ -32,6 +40,14 @@ double getNullValue<double>() {
  */
 template <>
 int64_t getNullValue<int64_t>() {
+  return NULL_BIGINT;
+}
+
+/*
+ * uint64 specializations
+ */
+template <>
+uint64_t getNullValue<uint64_t>() {
   return NULL_BIGINT;
 }
 

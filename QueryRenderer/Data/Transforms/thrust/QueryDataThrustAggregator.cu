@@ -183,10 +183,23 @@ void AggMissingOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDa
 namespace {
 template <typename T, int numElems = 1>
 struct MinimumEval {
-  struct tupleCompare {
+  struct nullCompare {
+    const T _nullval;
+    nullCompare(const T nullval) : _nullval(nullval) {}
+    __host__ __device__ bool operator()(const T& v1, const T& v2) const {
+      if (v2 == _nullval) {
+        return true;
+      } else if (v1 == _nullval) {
+        return false;
+      }
+      return v1 < v2;
+    }
+  };
+
+  struct tupleCompare : public nullCompare {
     const int64_t _invalidkey;
 
-    tupleCompare(const int64_t invalidkey) : _invalidkey(invalidkey) {}
+    tupleCompare(const int64_t invalidkey, const T nullval) : nullCompare(nullval), _invalidkey(invalidkey) {}
 
     __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& a,
                                         const ::thrust::tuple<T, int64_t>& b) const {
@@ -194,9 +207,8 @@ struct MinimumEval {
         return true;
       } else if (::thrust::get<1>(a) == _invalidkey) {
         return false;
-      } else {
-        return ::thrust::get<0>(a) < ::thrust::get<0>(b);
       }
+      return nullCompare::operator()(::thrust::get<0>(a), ::thrust::get<0>(b));
     }
   };
 
@@ -212,10 +224,11 @@ struct MinimumEval {
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      auto minelem = ::thrust::min_element(::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey));
+      auto minelem =
+          ::thrust::min_element(::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, getNullValue<T>()));
       val = ::thrust::get<0>(*minelem);
     } else {
-      auto minelem = ::thrust::min_element(::thrust::device, col->begin(), col->end());
+      auto minelem = ::thrust::min_element(::thrust::device, col->begin(), col->end(), nullCompare(getNullValue<T>()));
       val = *minelem;
     }
     return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
@@ -238,10 +251,23 @@ void AggMinOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPt
 namespace {
 template <typename T, int numElems = 1>
 struct MaximumEval {
-  struct tupleCompare {
+  struct nullCompare {
+    const T _nullval;
+    nullCompare(const T nullval) : _nullval(nullval) {}
+    __host__ __device__ bool operator()(const T& v1, const T& v2) const {
+      if (v2 == _nullval) {
+        return false;
+      } else if (v1 == _nullval) {
+        return true;
+      }
+      return v1 < v2;
+    }
+  };
+
+  struct tupleCompare : nullCompare {
     const int64_t _invalidkey;
 
-    tupleCompare(const int64_t invalidkey) : _invalidkey(invalidkey) {}
+    tupleCompare(const int64_t invalidkey, const T nullval) : nullCompare(nullval), _invalidkey(invalidkey) {}
 
     __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& a,
                                         const ::thrust::tuple<T, int64_t>& b) const {
@@ -249,9 +275,8 @@ struct MaximumEval {
         return false;
       } else if (::thrust::get<1>(a) == _invalidkey) {
         return true;
-      } else {
-        return ::thrust::get<0>(a) < ::thrust::get<0>(b);
       }
+      return nullCompare::operator()(::thrust::get<0>(a), ::thrust::get<0>(b));
     }
   };
 
@@ -267,10 +292,11 @@ struct MaximumEval {
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      auto maxelem = ::thrust::max_element(::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey));
+      auto maxelem =
+          ::thrust::max_element(::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, getNullValue<T>()));
       val = ::thrust::get<0>(*maxelem);
     } else {
-      auto maxelem = ::thrust::max_element(::thrust::device, col->begin(), col->end());
+      auto maxelem = ::thrust::max_element(::thrust::device, col->begin(), col->end(), nullCompare(getNullValue<T>()));
       val = *maxelem;
     }
     return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
@@ -293,16 +319,26 @@ void AggMaxOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPt
 namespace {
 template <typename T, int numElems = 1>
 struct SumEval {
-  struct keySum {
+  struct nullTransform {
+    const T _nullval;
+    nullTransform(const T nullval) : _nullval(nullval) {}
+    __host__ __device__ T operator()(const T& v) const {
+      if (v == _nullval) {
+        return T(0);
+      }
+      return v;
+    }
+  };
+  struct keySum : public nullTransform {
     const int64_t _invalidkey;
 
-    keySum(const int64_t invalidkey) : _invalidkey(invalidkey) {}
+    keySum(const int64_t invalidkey, const T nullval) : nullTransform(nullval), _invalidkey(invalidkey) {}
 
     __host__ __device__ T operator()(const ::thrust::tuple<T, int64_t>& val) const {
       if (::thrust::get<1>(val) == _invalidkey) {
         return T(0);
       }
-      return ::thrust::get<0>(val);
+      return nullTransform::operator()(::thrust::get<0>(val));
     }
   };
 
@@ -320,9 +356,11 @@ struct SumEval {
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::transform_reduce(zip_begin, zip_end, keySum(invalidkey), T(0), ::thrust::plus<T>());
+      val = ::thrust::transform_reduce(
+          ::thrust::device, zip_begin, zip_end, keySum(invalidkey, getNullValue<T>()), T(0), ::thrust::plus<T>());
     } else {
-      val = ::thrust::reduce(::thrust::device, col->begin(), col->end(), T(0), ::thrust::plus<T>());
+      val = ::thrust::transform_reduce(
+          ::thrust::device, col->begin(), col->end(), nullTransform(getNullValue<T>()), T(0), ::thrust::plus<T>());
     }
     return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
   }
@@ -344,12 +382,23 @@ void AggSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPt
 namespace {
 template <typename T, int numElems = 1>
 struct SqDiffSumEval {
+  struct isNull {
+    const T _nullval;
+    isNull(const T nullval) : _nullval(nullval) {}
+    __host__ __device__ bool operator()(const T& v) const {
+      if (v == _nullval) {
+        return true;
+      }
+      return false;
+    }
+  };
   template <typename FType>
-  struct keysquareddiff {
+  struct keysquareddiff : public isNull {
     const int64_t _invalidkey;
     FType _val;
 
-    keysquareddiff(const int64_t invalidkey, const FType& val) : _invalidkey(invalidkey), _val(val) {}
+    keysquareddiff(const int64_t invalidkey, const FType& val, const T nullval)
+        : isNull(nullval), _invalidkey(invalidkey), _val(val) {}
 
     __host__ __device__ FType operator()(const ::thrust::tuple<T, int64_t>& val) const {
       if (::thrust::get<1>(val) == _invalidkey) {
@@ -357,6 +406,9 @@ struct SqDiffSumEval {
       }
 
       auto numval = ::thrust::get<0>(val);
+      if (isNull::operator()(numval)) {
+        return FType(0);
+      }
       auto diff = static_cast<FType>(numval) - _val;
       return diff * diff;
     }
@@ -364,11 +416,14 @@ struct SqDiffSumEval {
 
   // squarediff<T> computes the squared difference from a value
   template <typename FType>
-  struct squarediff {
+  struct squarediff : public isNull {
     FType _val;
-    squarediff(const FType& val) : _val(val) {}
+    squarediff(const FType& val, const T nullval) : isNull(nullval), _val(val) {}
 
     __host__ __device__ FType operator()(const T& x) const {
+      if (isNull::operator()(x)) {
+        return FType(0);
+      }
       auto diff = static_cast<FType>(x) - _val;
       return diff * diff;
     }
@@ -390,12 +445,15 @@ struct SqDiffSumEval {
       auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       val = ::thrust::transform_reduce(zip_begin,
                                        zip_end,
-                                       keysquareddiff<OutType>(invalidkey, mean.getVal<OutType>()),
+                                       keysquareddiff<OutType>(invalidkey, mean.getVal<OutType>(), getNullValue<T>()),
                                        OutType(0),
                                        ::thrust::plus<OutType>());
     } else {
-      val = ::thrust::transform_reduce(
-          col->begin(), col->end(), squarediff<OutType>(mean.getVal<OutType>()), OutType(0), ::thrust::plus<OutType>());
+      val = ::thrust::transform_reduce(col->begin(),
+                                       col->end(),
+                                       squarediff<OutType>(mean.getVal<OutType>(), getNullValue<T>()),
+                                       OutType(0),
+                                       ::thrust::plus<OutType>());
     }
     return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<OutType>::getQueryDataType(), val)};
   }

@@ -1,15 +1,15 @@
 #include "AggXformOp.h"
-#include "BaseXform.h"
 #include "../../QueryRendererContext.h"
 #include "../Utils.h"
+#include "BaseXform.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
 #endif  // HAVE_CUDA
 
 #include <CudaMgr/CudaMgr.h>
-#include <boost/algorithm/string.hpp>
 #include <Shared/thread_count.h>
+#include <boost/algorithm/string.hpp>
 
 using ::Rendering::GL::Resources::GLBufferAttrType;
 
@@ -627,7 +627,7 @@ const XformOp::EvalResult AggAvgOp::_evaluate(const std::string& evaluatorName,
     return {true,
             Evaluator::create(this,
                               dependencyResults,
-                              depoutputs.at(XformOp::serializeOpType(OpType::COUNT)),
+                              depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
                               depoutputs.at(XformOp::serializeOpType(OpType::SUM)))};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) + ": Got an error during operator evaluation: " + err.what());
@@ -716,11 +716,11 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
       auto denom = cntresult[0]->getVal<float>();
+      if (!is_pop) {
+        denom -= 1;
+      }
       float val = 0.0f;
       if (denom > 0) {
-        if (!is_pop) {
-          denom -= 1;
-        }
         val = sumresult[0]->getVal<float>() / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
@@ -729,11 +729,11 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
       auto denom = cntresult[0]->getVal<double>();
+      if (!is_pop) {
+        denom -= 1;
+      }
       double val = 0.0f;
       if (denom > 0) {
-        if (!is_pop) {
-          denom -= 1;
-        }
         val = sumresult[0]->getVal<double>() / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
@@ -757,7 +757,7 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(const std::string& evaluatorN
     return {true,
             Evaluator::create(this,
                               dependencyResults,
-                              depoutputs.at(XformOp::serializeOpType(OpType::COUNT)),
+                              depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
                               depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM)),
                               is_pop_)};
   } catch (std::runtime_error& err) {
@@ -833,7 +833,7 @@ template <typename T>
 struct DistinctResultsUnion {
   static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data, AnyDataType& currval) {
     std::vector<T> tmpvec1, tmpvec2;
-    std::vector<T>*resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
+    std::vector<T> *resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
 
     CHECK(currval.isVector());
     auto& currresultvec = currval.getVectorRef<T>();
@@ -1074,8 +1074,8 @@ struct DistinctHistogramResultsUnion {
                                                                       AnyDataType& currcnt) {
     std::vector<T> tmpvec1, tmpvec2;
     std::vector<uint32_t> tmpcnt1, tmpcnt2;
-    std::vector<T>*result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
-    std::vector<uint32_t>*result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
+    std::vector<T> *result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
+    std::vector<uint32_t> *result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
 
     CHECK(currval.isVector());
     CHECK(currcnt.isVector());
@@ -1596,7 +1596,7 @@ void setInputDependency(XformOp* thisop,
 }  // namespace
 
 /*********************** AVERAGE dependency info ***********************/
-const XformOp::DepOpDefsMap AggAvgOp::depoutputs = {{XformOp::serializeOpType(OpType::COUNT), "cntval"},
+const XformOp::DepOpDefsMap AggAvgOp::depoutputs = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                                                     {XformOp::serializeOpType(OpType::SUM), "sumval"}};
 
 XformOp::DepOpInfoMap AggAvgOp::getRequiredDependencyInfo() const {
@@ -1614,12 +1614,12 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) 
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
   CHECK_EQ(args.size(), 0);
-  if (!opType || op == OpType::COUNT) {
-    auto output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT));
+  if (!opType || op == OpType::COUNT_VALID) {
+    auto output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggCountOp(
+                            std::forward_as_tuple(new AggValidOp(
                                 _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
     }
   }
@@ -1669,7 +1669,7 @@ const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(const std::string* op
 }
 
 /*********************** VARIANCE dependency info ***********************/
-const XformOp::DepOpDefsMap AggVarianceOp::depoutputs = {{XformOp::serializeOpType(OpType::COUNT), "cntval"},
+const XformOp::DepOpDefsMap AggVarianceOp::depoutputs = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                                                          {XformOp::serializeOpType(OpType::SQDIFFSUM), "sqdiffsumval"}};
 
 XformOp::DepOpInfoMap AggVarianceOp::getRequiredDependencyInfo() const {
@@ -1687,12 +1687,12 @@ const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(const std::string* opT
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
   CHECK_EQ(args.size(), 0);
-  if (!opType || op == OpType::COUNT) {
-    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT));
+  if (!opType || op == OpType::COUNT_VALID) {
+    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggCountOp(
+                            std::forward_as_tuple(new AggValidOp(
                                 _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
     }
   }

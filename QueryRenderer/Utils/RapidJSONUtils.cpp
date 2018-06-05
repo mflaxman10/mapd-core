@@ -2,6 +2,7 @@
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
 #include "StringUtils.h"
+#include "NumericUtils.h"
 
 namespace QueryRenderer {
 
@@ -21,6 +22,10 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
   auto val = dataType.getVal<FromType>();
   auto convval = static_cast<FromType>(static_cast<ToType>(val)) == val;
   return convval <= val && convval >= val;
+}
+
+inline const char* getNullStr() {
+  return "NULL";
 }
 }  // namespace
 
@@ -345,32 +350,56 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   writer.Bool(val);
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string& val) {
   writer.String(val.c_str());
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val) {
-  writer.Int(val);
+  if (val == getNullValue<int>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Int(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val) {
-  writer.Uint(val);
+  if (val == getNullValue<unsigned int>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Uint(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val) {
-  writer.Int64(val);
+  if (val == getNullValue<int64_t>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Int64(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const uint64_t val) {
-  writer.Uint64(val);
+  if (val == getNullValue<uint64_t>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Uint64(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const float val) {
-  writer.Double(val);
+  if (val == getNullValue<float>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Double(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const double val) {
-  writer.Double(val);
+  if (val == getNullValue<double>()) {
+    writer.String(getNullStr());
+  } else {
+    writer.Double(val);
+  }
 }
 
 void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const AnyDataType& val) {

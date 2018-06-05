@@ -13,6 +13,11 @@ T getNullValue() {
   return T();
 }
 
+template <typename T>
+bool isNullValue(const T val) {
+  return val == getNullValue<T>();
+}
+
 template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
 struct FloatingPtTypeSelector {
   using type = float;
@@ -23,6 +28,12 @@ struct FloatingPtTypeSelector {
  */
 template <>
 int getNullValue<int>();
+
+/*
+ * uint specializations
+ */
+template <>
+unsigned int getNullValue<unsigned int>();
 
 /*
  * float specializations
@@ -55,6 +66,9 @@ struct FloatingPtTypeSelector<int64_t> {
 /*
  * uint64 specializations
  */
+template <>
+uint64_t getNullValue<uint64_t>();
+
 template <>
 struct FloatingPtTypeSelector<uint64_t> {
   using type = double;

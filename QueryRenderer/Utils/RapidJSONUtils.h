@@ -87,7 +87,7 @@ struct RapidJSONUtils {
   }
 
   static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const bool val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string& val);
   static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val);
   static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val);
   static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val);

@@ -1,6 +1,7 @@
 #include "FormulaXformOp.h"
 #include "BaseXform.h"
 #include "../Utils.h"
+#include "../../Utils/NumericUtils.h"
 #include <muparserx/mpParser.h>
 
 using ::Rendering::GL::Resources::GLBufferAttrType;
@@ -194,17 +195,21 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xf
                                                    const std::string& formulaStr) {
   std::shared_ptr<Evaluator> evalop(new Evaluator(prnt_xform_op));
   ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
+  bool has_null = false;
   for (const auto& depResult : dependencyResults) {
     auto depDataResults = depResult.second->getResults();
     CHECK_EQ(depDataResults.size(), 1);
     CHECK(depDataResults[0]);
-    switch (depDataResults[0]->getType()) {
+    const auto datatype = depDataResults[0]->getType();
+    switch (datatype) {
       case QueryDataType::INT:
       case QueryDataType::INT64:
       case QueryDataType::UINT:
       case QueryDataType::UINT64: {
-        auto val = depDataResults[0]->getVal<int>();
-        if (!std::isfinite(val)) {
+        const auto val = depDataResults[0]->getVal<int>();
+        if (isNullValue(val)) {
+          has_null = true;
+        } else if (!std::isfinite(val)) {
           throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -212,7 +217,9 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xf
       } break;
       case QueryDataType::FLOAT: {
         auto val = depDataResults[0]->getVal<float>();
-        if (!std::isfinite(val)) {
+        if (isNullValue(val)) {
+          has_null = true;
+        } else if (!std::isfinite(val)) {
           throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -220,7 +227,9 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xf
       } break;
       case QueryDataType::DOUBLE: {
         auto val = depDataResults[0]->getVal<double>();
-        if (!std::isfinite(val)) {
+        if (isNullValue(val)) {
+          has_null = true;
+        } else if (!std::isfinite(val)) {
           throw std::runtime_error("The result of evaluating dependency \"" + depResult.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -244,7 +253,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xf
           throw std::runtime_error("The result of evaluating expression is " +
                                    std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
         }
-        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, val)};
+        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, has_null ? getNullValue<int>() : val)};
       } break;
       case 'f': {
         auto val = result.GetFloat();
@@ -252,18 +261,20 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(const FormulaXformOp* prnt_xf
           throw std::runtime_error("The result of evaluating expression is " +
                                    std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
         }
-        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+        evalop->results_ = {
+            std::make_shared<AnyDataType>(QueryDataType::DOUBLE, has_null ? getNullValue<double>() : val)};
       } break;
       default:
         throw std::runtime_error("Cannot convert muparserx type to valid data type. '" + std::string(&chartype, 1) +
                                  "' is not supported.");
     }
   } catch (::mup::ParserError& err) {
-    throw std::runtime_error("Could not properly execute the expression expression. Error: " + err.GetMsg());
+    throw std::runtime_error("Could not properly execute the expression expression. Error: " + err.GetMsg() + "." +
+                             (has_null ? " FWIW a null is found in the expression." : ""));
   } catch (std::runtime_error& err) {
     throw err;
   } catch (std::exception& err) {
-    CHECK(false) << err.what();
+    CHECK(false) << err.what() << " has_null:" << has_null;
   }
   return evalop;
 }

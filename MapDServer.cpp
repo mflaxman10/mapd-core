@@ -253,16 +253,13 @@ int main(int argc, char** argv) {
                          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
                      "ldap DN Distinguished Name. Enterprise only.");
   desc.add_options()("ldap-role-query-url",
-                     po::value<std::string>(&authMetadata.ldapQueryUrl)
-                         ->default_value(std::string("")),
+                     po::value<std::string>(&authMetadata.ldapQueryUrl)->default_value(std::string("")),
                      "ldap query role URL. Enterprise only.");
   desc.add_options()("ldap-role-query-regex",
-                     po::value<std::string>(&authMetadata.ldapRoleRegex)
-                         ->default_value(std::string("")),
+                     po::value<std::string>(&authMetadata.ldapRoleRegex)->default_value(std::string("")),
                      "RegEx to use to extract role from role query result. Enterprise only.");
   desc.add_options()("ldap-superuser-role",
-                     po::value<std::string>(&authMetadata.ldapSuperUserRole)
-                         ->default_value(std::string("")),
+                     po::value<std::string>(&authMetadata.ldapSuperUserRole)->default_value(std::string("")),
                      "The role name to identify a superuser. Enterprise only.");
 #endif  // MAPD_EDITION_EE
   desc.add_options()("flush-log",
@@ -413,6 +410,11 @@ int main(int argc, char** argv) {
                              ->default_value(g_inner_join_fragment_skipping)
                              ->implicit_value(true),
                          "Enable/disable inner join fragment skipping.");
+  desc_adv.add_options()("disable-shared-mem-group-by",
+                         po::value<bool>(&g_enable_smem_group_by)
+                             ->default_value(g_enable_smem_group_by)
+                             ->implicit_value(false), 
+                         "Enable/disable using GPU shared memory for GROUP BY.");
 
 #ifdef MAPD_EDITION_EE
   desc_adv.add_options()(

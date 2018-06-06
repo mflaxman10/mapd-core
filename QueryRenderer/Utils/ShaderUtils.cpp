@@ -140,10 +140,11 @@ void ShaderUtils::loadShaderSrcFromFile(const std::string& filenameStr, std::str
     pathStr.assign(env_path);
   } else {
     // TODO(scb): cwd and other search options (not sure how much effort I want to put into this)
-    pathStr.assign("../QueryRenderer/Marks/shaders/");
+    pathStr.assign("../../QueryRenderer/Marks/shaders/");
   }
   std::string concatStr = pathStr + filenameStr;
   std::ifstream t(concatStr);
+  RUNTIME_EX_ASSERT(t.is_open(), "Failed to open shader file:" + concatStr);
 
   t.seekg(0, std::ios::end);
   int len = t.tellg();

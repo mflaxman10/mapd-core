@@ -428,6 +428,7 @@ flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 flat out int fSegmentCount;
 flat out int fSymbolFlags;
 flat out float fPointSize;
+flat out float fApproxMaxCoverage;
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);
@@ -464,10 +465,23 @@ void processVertex() {
 #endif  // computeHeight
 
   vec2 screenPt = vec2(finalxPos, finalyPos);
-  // We smoothstep 1/2 pixel to either side of the shape boundary
-  // for antialiasing, so need to grow the shape by 1/2 pixel
-  size_x += 0.5;
-  size_y += 0.5;
+
+  // Grow the point slightly in order to guarantee there are no subpixel gaps between the points
+  // when rendering binned heatmaps
+  size_x += 0.1;
+  size_y += 0.1;
+
+  float maxSize = max(size_x, size_y);
+  float useStrokeWidth = float(getstrokeWidth(strokeWidth));
+
+  // determine the approximate maximum pixel coverage for the symbol. This is needed
+  // for sizes < 1.0
+  // TODO: incorporate stroke width?
+  fApproxMaxCoverage = min(1.0, size_x) * min(1.0, size_y);
+  
+  // always round up otherwise we'll lose strokes that are < 0.5 pixels
+  // on shapes that abut the edge of the quad
+  fPointSize = maxSize + ceil(useStrokeWidth);
 
   mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x, 0, 0,
                       uViewProjMatrix[1][1] * size_y,
@@ -475,14 +489,6 @@ void processVertex() {
                       uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
   gl_Position = vec4(uPivotx * mvp[0][0] + mvp[2][0], uPivoty * mvp[1][1] + mvp[2][1], 0.0, 1.0);
-
-  float maxSize = max(size_x, size_y);
-    
-  float useStrokeWidth = float(getstrokeWidth(strokeWidth));
-
-  // always round up otherwise we'll lose strokes that are < 0.5 pixels
-  // on shapes that abut the edge of the quad
-  fPointSize = maxSize + ceil(useStrokeWidth);
 
   float d = 1.0 / fPointSize;
   vec2 scale = vec2(size_x * d, size_y * d);

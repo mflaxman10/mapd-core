@@ -1,6 +1,7 @@
 // FRAGMENT SHADER
 #version 450 core
 
+#define DO_SMOOTHING 0
 #define MAX_SYMBOL_VERTS 5
 
 #define FLAG_SYMMETRY (1 << 0)
@@ -30,6 +31,7 @@ flat in float fPointSize;
 flat in vec4 fFillColor;
 flat in vec4 fStrokeColor;
 flat in float fStrokeWidth;
+flat in float fApproxMaxCoverage;
 
 subroutine vec4 MapDistanceToColorSubroutine(in float, in bool);
 subroutine uniform MapDistanceToColorSubroutine mapDistanceToColor;
@@ -83,7 +85,13 @@ vec4 getFragColor(in vec4 tempColor) {
 }
 
 void main(void) {
-  vec2 p = gl_PointCoord * 2.0 - vec2(1.0);
+
+#if 0 // ignore sample position
+  vec2 p = gl_PointCoord * 2.0 - vec2(1.0); 
+#else
+  float pixsize = 1.0 / fPointSize;
+  vec2 p = (gl_PointCoord * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
+#endif
 
   bool isOutside = true;
   int closestSegment = 0;
@@ -145,16 +153,28 @@ void main(void) {
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }
 
+const vec4 transparent = vec4(0);
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorBoth(in float dpix, in bool isOutside) {
-  const vec4 black = vec4(0,0,0,0);
+#if DO_SMOOTHING  
   if (isOutside && (dpix > fStrokeWidth + 1.0)) {
-      discard;
+    discard;
   }
   float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
-  return mix(isOutside ? black:fFillColor, fStrokeColor, blend);
+  return mix(isOutside ? transparent:fFillColor, fStrokeColor, blend) * fApproxMaxCoverage;
+#else 
+    // be sure we are completely out of the pixel before discarding else other samples may be discarded
+  if (isOutside) {
+      if (dpix > (fStrokeWidth + 1.0)) {
+        discard;
+      }
+      return (dpix > fStrokeWidth ? transparent : fStrokeColor) * fApproxMaxCoverage;
+  }
+  return (dpix > fStrokeWidth ? fFillColor : fStrokeColor) * fApproxMaxCoverage;
+#endif
 }
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
+#if DO_SMOOTHING
   if (isOutside) {
     if (dpix > 1.0) {
       discard;
@@ -162,13 +182,36 @@ subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorFill(in float dp
     dpix = -dpix;
   }
   dpix += 0.5;
-  return fFillColor * smoothstep(0.0, 1.0, dpix);
+  return fFillColor * smoothstep(0.0, 1.0, dpix) * fApproxMaxCoverage;
+#else 
+  if (isOutside) {
+    // be sure we are completely out of the pixel before discarding else other samples may be discarded
+    if (dpix > 1.0) {
+      discard;
+    }
+    if (dpix > 0.0) {
+      return transparent;
+    }
+  }
+  return fFillColor * fApproxMaxCoverage;
+#endif
 }
 
 subroutine(MapDistanceToColorSubroutine) vec4 mapDistanceToColorStroke(in float dpix, in bool isOutside) {
-  if (dpix > fStrokeWidth + 1.0) {
+#if DO_SMOOTHING
+ if (dpix > fStrokeWidth + 1.0) {
+   discard;
+ }
+ float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
+ return fStrokeColor * blend;
+#else
+    // be sure we are completely out of the pixel before discarding else other samples may be discarded
+  if (dpix > (fStrokeWidth + 1.0)) {
     discard;
   }
-  float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
-  return fStrokeColor * blend;
+  if (dpix < fStrokeWidth) {
+    return fStrokeColor;
+  }
+  return transparent;
+#endif
 }

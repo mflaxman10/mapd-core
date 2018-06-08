@@ -25,6 +25,7 @@
 #include <Shared/scope.h>
 #include <Shared/thread_count.h>
 #include <Shared/measure.h>
+#include <Shared/geosupport.h>
 #include <numeric>
 #include <Utils/ChunkAccessorTable.h>
 
@@ -533,7 +534,7 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
   const int gpu_idx = 0;
 
   const auto& rows = results.getRows();
-  rows->setGeoReturnDouble(); 
+  rows->setGeoReturnDouble();
   const auto entry_count = rows->entryCount();
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 
@@ -883,7 +884,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
 
     // the poly column prefix
     // default, but override from Vega
-    std::string poly_column_prefix = "mapd_geo";
+    std::string poly_column_prefix = MAPD_GEO_PREFIX;
     if (data_desc.HasMember("geocolumn")) {
       poly_column_prefix = json_str(field(data_desc, "geocolumn"));
     }

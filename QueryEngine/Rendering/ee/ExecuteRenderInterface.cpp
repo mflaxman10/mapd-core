@@ -920,7 +920,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     int coords_comp_param = cd_geo->columnType.get_comp_param();
     if (!(coords_encoding == kENCODING_NONE || (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
       throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
-                               "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
+                               "' has unsupported compression type (must be 'NONE' or 'COMPRESSED(32)')");
     }
 
     // start the timer

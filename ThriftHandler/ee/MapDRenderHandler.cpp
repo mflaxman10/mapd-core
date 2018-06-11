@@ -650,8 +650,9 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
           std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info); });
+          render_timer.query_parse_time_ms += measure<>::execution([&]() {
+            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+          });
 
           // reset any layouts from prior executions
           // use more relaxed logic to disallow in-situ for polys
@@ -756,8 +757,9 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // query_ra needs to be cleared out after every execution to clear it out before
           // the parse/execution of the next layer's query
           std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info); });
+          render_timer.query_parse_time_ms += measure<>::execution([&]() {
+            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+          });
 
           // TODO(croot):
           // If we do a pre-parse of the query, we don't need to re-gather data, like the
@@ -806,8 +808,9 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // query_ra needs to be cleared out after every execution to clear it out before
           // the parse/execution of the next layer's query
           std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info); });
+          render_timer.query_parse_time_ms += measure<>::execution([&]() {
+            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+          });
 
           // reset any layouts from prior executions
           // use more relaxed logic to disallow in-situ for polys
@@ -945,8 +948,9 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
                  QueryRenderer::RenderQuerySpecialtyType::NONE) {
         std::string query_ra;
-        render_timer.query_parse_time_ms += measure<>::execution(
-            [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info); });
+        render_timer.query_parse_time_ms += measure<>::execution([&]() {
+          query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+        });
 
         return execute_leaf_render_query(mapd_handler_,
                                          session_info,

@@ -224,23 +224,17 @@ void XformOp::_serialize(std::stringstream& ss) const {
 XformOp::XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isVectorOp)
     : _prntXform(prntXform), _inputs(inputs), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {}
 
-XformOp::XformOp(const XformShPtr& prntXform,
-                 const std::string& inputAttrName,
-                 const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
-                 const bool isVectorOp)
+XformOp::XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputInfo& inputInfo, const bool isVectorOp)
     : _prntXform(prntXform), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {
-  _inputs.emplace(inputAttrName, dataLayout);
+  _inputs.emplace(inputInfo);
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const std::vector<std::string>& inputAttrNames,
-                 const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+                 const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
                  const bool isVectorOp)
     : _prntXform(prntXform), _cachedResult({false, nullptr}), _dirty(true), _isVector(isVectorOp) {
-  CHECK_EQ(inputAttrNames.size(), dataLayouts.size());
-  for (size_t i = 0; i < inputAttrNames.size(); ++i) {
-    _inputs.emplace(inputAttrNames[i], dataLayouts[i]);
-  }
+  std::for_each(
+      allInputInfo.begin(), allInputInfo.end(), [this](const auto& inputinfo) { _inputs.emplace(inputinfo); });
 }
 
 std::unordered_set<std::string> XformOp::getInputAttrNames() const {

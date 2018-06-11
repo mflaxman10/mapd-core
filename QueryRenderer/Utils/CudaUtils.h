@@ -55,10 +55,13 @@ void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char*
 struct CudaMappedBuffers : ::boost::noncopyable {
   struct InputInfo {
     const std::string attrName;
+    const SQLTypeInfo typeInfo;
     const ::Rendering::GL::Resources::GLBufferLayoutShPtr dataLayout;
 
-    InputInfo(const std::string& attr, const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
-        : attrName(attr), dataLayout(layout) {}
+    InputInfo(const std::string& attr,
+              const SQLTypeInfo& ti,
+              const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+        : attrName(attr), typeInfo(ti), dataLayout(layout) {}
   };
 
   struct InputByAttr {};
@@ -76,10 +79,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   using InputMap_by_Input = InputMap::index<InputByAttr>::type;
   using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
 
-  struct BufferInfo {
-    const std::string attrName;
-    const ::Rendering::GL::Resources::GLBufferLayoutShPtr dataLayout;
-
+  struct BufferInfo : public InputInfo {
     struct BufferData {
 #ifdef HAVE_CUDA
       ::thrust::device_ptr<int8_t> thrustDataPtr;
@@ -121,8 +121,10 @@ struct CudaMappedBuffers : ::boost::noncopyable {
 
     BufferDataMap bufferDataMap;
 
-    BufferInfo(const std::string& attr, const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
-        : attrName(attr), dataLayout(layout) {}
+    BufferInfo(const std::string& attr,
+               const SQLTypeInfo& ti,
+               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+        : InputInfo(attr, ti, layout) {}
   };
 
   struct BufferInfoByAttr {};
@@ -130,7 +132,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       BufferInfo,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
           ::boost::multi_index::tag<BufferInfoByAttr>,
-          ::boost::multi_index::member<BufferInfo, const std::string, &BufferInfo::attrName>>>>;
+          ::boost::multi_index::member<InputInfo, const std::string, &InputInfo::attrName>>>>;
   using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
 
   using CudaBufMap = std::map<size_t, std::unordered_map<QueryBufferShPtr, CudaHandle>>;

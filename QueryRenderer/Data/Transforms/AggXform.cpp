@@ -193,6 +193,9 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
     auto attrDataLayout = _dataPtr->getAttributeGLDataLayout(colName);
     CHECK(attrDataLayout);
 
+    const auto typeInfo = _dataPtr->getAttributeTypeInfo(colName);
+    const CudaMappedBuffers::InputInfo inputinfo{colName, typeInfo, attrDataLayout};
+
     auto& operatorNameTypeMap = _ops.get<OpByNameAndType>();
     auto opmapItr = operatorNameTypeMap.find(std::make_tuple(colName, serializedOp));
     if (opmapItr == operatorNameTypeMap.end()) {
@@ -200,57 +203,52 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& o
       try {
         switch (opType) {
           case OpType::COUNT:
-            opinsert = operatorNameTypeMap.emplace(new AggCountOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggCountOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::COUNT_VALID:
-            opinsert = operatorNameTypeMap.emplace(new AggValidOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggValidOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::COUNT_MISSING:
-            opinsert = operatorNameTypeMap.emplace(new AggMissingOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggMissingOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::MIN:
-            opinsert = operatorNameTypeMap.emplace(new AggMinOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggMinOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::MAX:
-            opinsert = operatorNameTypeMap.emplace(new AggMaxOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggMaxOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::SUM:
-            opinsert = operatorNameTypeMap.emplace(new AggSumOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggSumOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::AVG:
-            opinsert = operatorNameTypeMap.emplace(new AggAvgOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggAvgOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::VARIANCE:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs, false));
+            opinsert = operatorNameTypeMap.emplace(new AggVarianceOp(ptr, inputinfo, visitedInputs, false));
             break;
           case OpType::VARIANCEP:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggVarianceOp(ptr, colName, attrDataLayout, visitedInputs, true));
+            opinsert = operatorNameTypeMap.emplace(new AggVarianceOp(ptr, inputinfo, visitedInputs, true));
             break;
           case OpType::STDDEV:
-            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs, false));
+            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, inputinfo, visitedInputs, false));
             break;
           case OpType::STDDEVP:
-            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, colName, attrDataLayout, visitedInputs, true));
+            opinsert = operatorNameTypeMap.emplace(new AggStdDevOp(ptr, inputinfo, visitedInputs, true));
             break;
           case OpType::DISTINCT:
-            opinsert = operatorNameTypeMap.emplace(new AggDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggDistinctOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::COUNTDISTINCT:
-            opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, colName, attrDataLayout, visitedInputs));
+            opinsert = operatorNameTypeMap.emplace(new AggCountDistinctOp(ptr, inputinfo, visitedInputs));
             break;
           case OpType::MEDIAN:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, 2, false));
+            opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, 2, false));
             break;
           case OpType::QUANTILE:
             if (isObjDefinedOp) {
-              opinsert = operatorNameTypeMap.emplace(
-                  new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, opsArray[i]));
+              opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, opsArray[i]));
             } else {
-              opinsert =
-                  operatorNameTypeMap.emplace(new AggQuantileOp(ptr, colName, attrDataLayout, visitedInputs, 4, false));
+              opinsert = operatorNameTypeMap.emplace(new AggQuantileOp(ptr, inputinfo, visitedInputs, 4, false));
             }
             break;
           case OpType::NON_CLIENT_FACING_SEPARATOR:

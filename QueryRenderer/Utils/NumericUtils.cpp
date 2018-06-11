@@ -1,54 +1,39 @@
 #include "NumericUtils.h"
-#include <Shared/sqltypes.h>
 
 namespace QueryRenderer {
 
-/*
- * int specializations
- */
 template <>
-int getNullValue<int>() {
-  return NULL_INT;
+float getNullValue<float>(const SQLTypeInfo& type_info) {
+  switch (type_info.get_type()) {
+    case kFLOAT:
+      return NULL_FLOAT;
+    default:
+#ifndef __CUDACC__
+      THROW_RUNTIME_EX("Converting float null values to SQL type " + type_info.get_type_name() +
+                       " is not currently supported.");
+#else
+      CHECK(false) << type_info.get_type();
+#endif  // not __CUDACC__
+  }
+  return 0;
 }
 
-/*
- * unsigned int specializations
- */
 template <>
-unsigned int getNullValue<unsigned int>() {
-  return NULL_INT;
-}
-
-/*
- * float specializations
- */
-template <>
-float getNullValue<float>() {
-  return NULL_FLOAT;
-}
-
-/*
- * double specializations
- */
-template <>
-double getNullValue<double>() {
-  return NULL_DOUBLE;
-}
-
-/*
- * int64_t specializations
- */
-template <>
-int64_t getNullValue<int64_t>() {
-  return NULL_BIGINT;
-}
-
-/*
- * uint64 specializations
- */
-template <>
-uint64_t getNullValue<uint64_t>() {
-  return NULL_BIGINT;
+double getNullValue<double>(const SQLTypeInfo& type_info) {
+  switch (type_info.get_type()) {
+    case kFLOAT:
+      return static_cast<double>(NULL_FLOAT);
+    case kDOUBLE:
+      return NULL_DOUBLE;
+    default:
+#ifndef __CUDACC__
+      THROW_RUNTIME_EX("Converting double null values to SQL type " + type_info.get_type_name() +
+                       " is not currently supported.");
+#else
+      CHECK(false) << type_info.get_type();
+#endif  // not __CUDACC__
+  }
+  return 0;
 }
 
 }  // namespace QueryRenderer

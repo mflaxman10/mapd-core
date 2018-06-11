@@ -27,23 +27,22 @@ class AggOp : public XformOp {
     }
   };
 
+  CudaMappedBuffers::InputInfo getInputInfo() const {
+    CHECK_EQ(_inputs.size(), 1);
+    return *(_inputs.begin());
+  }
+
   std::string getInputAttrName() const {
     CHECK_EQ(_inputs.size(), 1);
     return _inputs.begin()->attrName;
   }
 
-  const ::Rendering::GL::Resources::GLBufferLayoutShPtr getInputAttrLayout() const {
-    CHECK_EQ(_inputs.size(), 1);
-    return _inputs.begin()->dataLayout;
-  }
-
  protected:
   AggOp(const XformShPtr& prntXform,
-        const std::string& inputAttrName,
-        const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+        const CudaMappedBuffers::InputInfo& inputInfo,
         std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
         const bool isVectorOp)
-      : XformOp(prntXform, inputAttrName, dataLayout, isVectorOp), _visitedInputs(visitedInputs) {}
+      : XformOp(prntXform, inputInfo, isVectorOp), _visitedInputs(visitedInputs) {}
 
   void _validateInputBuffers();
 
@@ -57,11 +56,10 @@ class AggDepOp : public AggOp {
 
  protected:
   AggDepOp(const XformShPtr& prntXform,
-           const std::string& inputAttrName,
-           const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+           const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
            const bool isVectorOp)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, isVectorOp) {}
+      : AggOp(prntXform, inputInfo, visitedInputs, isVectorOp) {}
 
   mutable DepOpMap _dependentOps;
 };
@@ -70,10 +68,9 @@ class AggDepOp : public AggOp {
 class AggCountOp : public AggOp {
  public:
   AggCountOp(const XformShPtr& prntXform,
-             const std::string& inputAttrName,
-             const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+             const CudaMappedBuffers::InputInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -98,10 +95,9 @@ class AggCountOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -124,10 +120,9 @@ struct OpSelector<OpType::COUNT> {
 class AggValidOp : public AggOp {
  public:
   AggValidOp(const XformShPtr& prntXform,
-             const std::string& inputAttrName,
-             const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+             const CudaMappedBuffers::InputInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -150,10 +145,9 @@ class AggValidOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -176,10 +170,9 @@ struct OpSelector<OpType::COUNT_VALID> {
 class AggMissingOp : public AggOp {
  public:
   AggMissingOp(const XformShPtr& prntXform,
-               const std::string& inputAttrName,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+               const CudaMappedBuffers::InputInfo& inputInfo,
                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -202,10 +195,9 @@ class AggMissingOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -228,10 +220,9 @@ struct OpSelector<OpType::COUNT_MISSING> {
 class AggMinOp : public AggOp {
  public:
   AggMinOp(const XformShPtr& prntXform,
-           const std::string& inputAttrName,
-           const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+           const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -252,10 +243,9 @@ class AggMinOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -279,10 +269,9 @@ struct OpSelector<OpType::MIN> {
 class AggMaxOp : public AggOp {
  public:
   AggMaxOp(const XformShPtr& prntXform,
-           const std::string& inputAttrName,
-           const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+           const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -303,10 +292,9 @@ class AggMaxOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -330,10 +318,9 @@ struct OpSelector<OpType::MAX> {
 class AggSumOp : public AggOp {
  public:
   AggSumOp(const XformShPtr& prntXform,
-           const std::string& inputAttrName,
-           const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+           const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -352,10 +339,9 @@ class AggSumOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -377,10 +363,9 @@ struct OpSelector<OpType::SUM> {
 class AggAvgOp : public AggDepOp {
  public:
   AggAvgOp(const XformShPtr& prntXform,
-           const std::string& inputAttrName,
-           const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+           const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -426,10 +411,9 @@ struct OpSelector<OpType::AVG> {
 class AggSqDiffSumOp : public AggDepOp {
  public:
   AggSqDiffSumOp(const XformShPtr& prntXform,
-                 const std::string& inputAttrName,
-                 const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                 const CudaMappedBuffers::InputInfo& inputInfo,
                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -455,10 +439,9 @@ class AggSqDiffSumOp : public AggDepOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     std::shared_ptr<AnyDataType> avg_result_;
@@ -486,11 +469,10 @@ struct OpSelector<OpType::SQDIFFSUM> {
 class AggVarianceOp : public AggDepOp {
  public:
   AggVarianceOp(const XformShPtr& prntXform,
-                const std::string& inputAttrName,
-                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const bool is_pop)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, false), is_pop_(is_pop) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false), is_pop_(is_pop) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -551,11 +533,10 @@ struct OpSelector<OpType::VARIANCEP> {
 class AggStdDevOp : public AggDepOp {
  public:
   AggStdDevOp(const XformShPtr& prntXform,
-              const std::string& inputAttrName,
-              const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+              const CudaMappedBuffers::InputInfo& inputInfo,
               std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
               const bool is_pop)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, false), is_pop_(is_pop) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false), is_pop_(is_pop) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -612,10 +593,9 @@ struct OpSelector<OpType::STDDEVP> {
 class AggDistinctOp : public AggOp {
  public:
   AggDistinctOp(const XformShPtr& prntXform,
-                const std::string& inputAttrName,
-                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, true) {
+      : AggOp(prntXform, inputInfo, visitedInputs, true) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -636,10 +616,9 @@ class AggDistinctOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -664,10 +643,9 @@ struct OpSelector<OpType::DISTINCT> {
 class AggCountDistinctOp : public AggDepOp {
  public:
   AggCountDistinctOp(const XformShPtr& prntXform,
-                     const std::string& inputAttrName,
-                     const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                     const CudaMappedBuffers::InputInfo& inputInfo,
                      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, false) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -714,10 +692,9 @@ struct OpSelector<OpType::COUNTDISTINCT> {
 class AggDistinctHistogramOp : public AggOp {
  public:
   AggDistinctHistogramOp(const XformShPtr& prntXform,
-                         const std::string& inputAttrName,
-                         const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                         const CudaMappedBuffers::InputInfo& inputInfo,
                          std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputAttrName, dataLayout, visitedInputs, true) {
+      : AggOp(prntXform, inputInfo, visitedInputs, true) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -738,10 +715,9 @@ class AggDistinctHistogramOp : public AggOp {
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
-               const std::string& columnName,
+               const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
                const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -766,24 +742,21 @@ struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
 class AggQuantileOp : public AggDepOp {
  public:
   AggQuantileOp(const XformShPtr& prntXform,
-                const std::string& inputAttrName,
-                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const uint16_t num_quantiles,
                 const bool include_extrema)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, true), props_(num_quantiles, include_extrema) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, true), props_(num_quantiles, include_extrema) {
     _validateInputs();
     _validateInputBuffers();
   }
 
   AggQuantileOp(const XformShPtr& prntXform,
-                const std::string& inputAttrName,
-                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const rapidjson::Value& json)
       : AggQuantileOp(prntXform,
-                      inputAttrName,
-                      dataLayout,
+                      inputInfo,
                       visitedInputs,
                       Props::getNumQuantilesFromJSONObj(json),
                       Props::getIncludeExtremaFromJSONObj(json)) {}
@@ -884,10 +857,9 @@ class AggTopBottomKOp : public AggDepOp {
   AggTopBottomKOp(const bool ascending,
                   const uint16_t k,
                   const XformShPtr& prntXform,
-                  const std::string& inputAttrName,
-                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
+                  const CudaMappedBuffers::InputInfo& inputInfo,
                   std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputAttrName, dataLayout, visitedInputs, true), asc_(ascending), k_(k) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, true), asc_(ascending), k_(k) {
     _validateInputs();
     _validateInputBuffers();
   }

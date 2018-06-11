@@ -3,6 +3,7 @@
 
 #include "../../../Utils/AnyDataType.h"
 #include "../Types.h"
+#include "../../../Utils/CudaUtils.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
 
 #ifdef HAVE_CUDA
@@ -77,14 +78,13 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,
                                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                           const size_t numbytes,
+                                          const CudaMappedBuffers::InputInfo& inputinfo,
                                           const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
                                           const std::shared_ptr<int64_t>& invalidkey,
-                                          const std::string& columnName,
-                                          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                           Targs&&... Fargs) {
     std::shared_ptr<ThrustOpEvaluator> op(
         new typename XformOpClass::Evaluator(prnt_xform_op, invalidkey ? *invalidkey : 0, Fargs...));
-    runOp(op, thrustDataPtr, numbytes, buf, invalidkey, columnName, dataLayout);
+    runOp(op, thrustDataPtr, numbytes, inputinfo, buf, invalidkey);
     return op;
   }
 
@@ -96,33 +96,30 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   static void runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                     const size_t numbytes,
+                    const CudaMappedBuffers::InputInfo& inputinfo,
                     const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                    const std::shared_ptr<int64_t>& invalidkey,
-                    const std::string& columnName,
-                    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout);
+                    const std::shared_ptr<int64_t>& invalidkey);
 
   template <template <typename, int> class Functor, typename... Targs>
   void runMultiTypeOp(const QueryDataType columnDataType,
                       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                       const size_t numbytes,
-                      const std::string& columnName,
+                      const CudaMappedBuffers::InputInfo& inputinfo,
                       const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                       const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol,
                       Targs&&... Fargs) {
     BaseThrustOpEvaluator::runMultiTypeOp<Functor>(
-        columnDataType, invalid_key_, thrustDataPtr, numbytes, columnName, buf, dataLayout, keyCol, Fargs...);
+        columnDataType, invalid_key_, thrustDataPtr, numbytes, inputinfo, buf, keyCol, Fargs...);
   }
 
  private:
   virtual void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                      const size_t numbytes,
-                     const std::string& columnName,
+                     const CudaMappedBuffers::InputInfo& inputinfo,
                      const QueryDataType columnDataType,
                      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                     const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                      const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
-    CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \"" << columnName
+    CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \"" << inputinfo.attrName
                  << " is not supported.";
   }
 };

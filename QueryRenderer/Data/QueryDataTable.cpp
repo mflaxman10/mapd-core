@@ -163,11 +163,19 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers
   return rtn;
 }
 
-QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrName) {
+SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(const std::string& attrName) const {
+  auto layout = getVboQueryDataLayout();
+  RUNTIME_EX_ASSERT(layout,
+                    _printInfo(true) + ": Cannot get the layout for attribute \"" + attrName +
+                        "\". The vega data table has no data.");
+  return layout->getAttrSQLTypeInfo(attrName);
+}
+
+QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrName) const {
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(const std::string& attrName) const {
   const auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(layout,
                     _printInfo(true) + ": Cannot get attribute type for attribute \"" + attrName +
@@ -599,8 +607,12 @@ std::set<std::string> DataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryDataType DataTable::getAttributeType(const std::string& attrName) {
-  ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
+SQLTypeInfo DataTable::getAttributeTypeInfo(const std::string& attrName) const {
+  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attrName));
+}
+
+QueryDataType DataTable::getAttributeType(const std::string& attrName) const {
+  const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
@@ -609,7 +621,7 @@ QueryDataType DataTable::getAttributeType(const std::string& attrName) {
   return (*itr)->getColumnType();
 }
 
-GLBufferAttrType DataTable::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType DataTable::getAttributeGLType(const std::string& attrName) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
@@ -642,7 +654,7 @@ DataColumnShPtr DataTable::getColumn(const std::string& columnName) {
   return *itr;
 }
 
-void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) {
+void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const {
   if (perGpuData.vbo == nullptr) {
     perGpuData.makeActiveOnCurrentThread();
 
@@ -656,7 +668,7 @@ void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) {
   }
 }
 
-std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> DataTable::_createVBOData() {
+std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> DataTable::_createVBOData() const {
   GLBufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 

@@ -367,11 +367,15 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
   return rtn;
 }
 
-QueryDataType SqlQueryPolyDataTableCache::getAttributeType(const std::string& attrName) {
+SQLTypeInfo SqlQueryPolyDataTableCache::getAttributeTypeInfo(const std::string& attrName) const {
+  return getAttributeTypeInfoFromLayout(attrName);
+}
+
+QueryDataType SqlQueryPolyDataTableCache::getAttributeType(const std::string& attrName) const {
   return getAttributeTypeFromLayout(attrName);
 }
 
-GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLType(const std::string& attrName) const {
   return getAttributeGLTypeFromLayout(attrName);
 }
 
@@ -379,15 +383,56 @@ GLBufferLayoutShPtr SqlQueryPolyDataTableCache::getAttributeGLDataLayout(const s
   return getAttributeGLDataLayout(attrName, nullptr, nullptr);
 }
 
+SQLTypeInfo SqlQueryPolyDataTableCache::getAttributeTypeInfoFromLayout(const std::string& attrName,
+                                                                       const QueryDataLayoutShPtr& vboLayout,
+                                                                       const QueryDataLayoutShPtr& ssboLayout) const {
+  auto itr = _perGpuData.begin();
+  // all buffers should have the same set of attributes, so only need to check the first one.
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    printInfo(true) + ": Cannot get attribute type info for attribute " + attrName +
+                        ". There is no poly data defined.");
+  QueryDataLayoutShPtr layout = vboLayout;
+  if (itr->second.vbo) {
+    if (!layout) {
+      layout = itr->second.vbo->getQueryDataLayout();
+    } else {
+      CHECK(itr->second.vbo->hasBufferLayout(vboLayout));
+    }
+    CHECK(layout);
+
+    if (layout->hasAttribute(attrName)) {
+      return layout->getAttrSQLTypeInfo(attrName);
+    }
+  }
+
+  if (itr->second.ssbo) {
+    layout = ssboLayout;
+    if (!layout) {
+      layout = itr->second.ssbo->getQueryDataLayout();
+    } else {
+      CHECK(itr->second.ssbo->hasBufferLayout(ssboLayout));
+    }
+    CHECK(layout);
+
+    if (layout->hasAttribute(attrName)) {
+      return layout->getAttrSQLTypeInfo(attrName);
+    }
+  }
+
+  THROW_RUNTIME_EX(printInfo(true) + " attribute \"" + attrName + "\" does not exist in the poly data.");
+  return SQLTypeInfo();
+}
+
 QueryDataType SqlQueryPolyDataTableCache::getAttributeTypeFromLayout(const std::string& attrName,
                                                                      const QueryDataLayoutShPtr& vboLayout,
-                                                                     const QueryDataLayoutShPtr& ssboLayout) {
+                                                                     const QueryDataLayoutShPtr& ssboLayout) const {
   return convertToQueryDataType(getAttributeGLTypeFromLayout(attrName, vboLayout, ssboLayout));
 }
 
-GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLTypeFromLayout(const std::string& attrName,
-                                                                          const QueryDataLayoutShPtr& vboLayout,
-                                                                          const QueryDataLayoutShPtr& ssboLayout) {
+GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLTypeFromLayout(
+    const std::string& attrName,
+    const QueryDataLayoutShPtr& vboLayout,
+    const QueryDataLayoutShPtr& ssboLayout) const {
   // all buffers should have the same set of attributes, so only need to check the first one.
   auto itr = _perGpuData.begin();
   RUNTIME_EX_ASSERT(
@@ -643,12 +688,17 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
   return _sqlCache->getAttributeDataBuffersFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
 }
 
-QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(const std::string& attrName) {
+SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(const std::string& attrName) const {
+  RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
+  return _sqlCache->getAttributeTypeInfoFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
+}
+
+QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(const std::string& attrName) const {
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
   return _sqlCache->getAttributeTypeFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
 }
 
-GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(const std::string& attrName) const {
   RUNTIME_EX_ASSERT(_sqlCache, "Cannot get attribute type for attr \"" + attrName + "\". The poly cache is undefined.");
   return _sqlCache->getAttributeGLTypeFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
 }
@@ -1402,11 +1452,15 @@ std::map<GpuId, QueryBufferWkPtr> PolyDataTable::getAttributeDataBuffers(const s
   return rtn;
 }
 
-QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) {
+SQLTypeInfo PolyDataTable::getAttributeTypeInfo(const std::string& attrName) const {
+  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attrName));
+}
+
+QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) const {
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) const {
   // all buffers should have the same set of attributes, so only need to check the first one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
@@ -1609,15 +1663,15 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
   }
 }
 
-DataColumnShPtr PolyDataTable::_getPolyDataColumn() {
-  ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
+DataColumnShPtr PolyDataTable::_getPolyDataColumn() const {
+  const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
   auto polyitr = nameLookup.find(defaultPolyDataColumnName);
   CHECK(polyitr != nameLookup.end());
 
   return *polyitr;
 }
 
-void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) {
+void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
     gpuData.makeActiveOnCurrentThread();
 
@@ -1645,7 +1699,7 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) {
   }
 }
 
-std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::_createVBOData() {
+std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::_createVBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
@@ -1731,7 +1785,7 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::
   return std::make_tuple(nullptr, nullptr, 0);
 }
 
-std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::_createSSBOData() {
+std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTable::_createSSBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
@@ -1806,7 +1860,7 @@ std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> PolyDataTa
   return std::make_tuple(blockLayoutPtr, std::move(byteDataPtr), numBytes);
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() {
+std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto polyDataColumn = _getPolyDataColumn();
 
@@ -1843,7 +1897,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() {
+std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto polyDataColumn = _getPolyDataColumn();
 
@@ -1881,7 +1935,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() {
+std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const {
   std::vector<IndirectDrawVertexData> data;
   auto polyDataColumn = _getPolyDataColumn();
 

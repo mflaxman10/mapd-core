@@ -61,12 +61,17 @@ std::map<GpuId, QueryBufferWkPtr> QuerySourceDataTable::getAttributeDataBuffers(
   return {};
 }
 
-QueryDataType QuerySourceDataTable::getAttributeType(const std::string& attrName) {
+SQLTypeInfo QuerySourceDataTable::getAttributeTypeInfo(const std::string& attrName) const {
+  CHECK(_xformPtr);
+  return _xformPtr->getAttributeTypeInfo(attrName);
+}
+
+QueryDataType QuerySourceDataTable::getAttributeType(const std::string& attrName) const {
   CHECK(_xformPtr);
   return _xformPtr->getAttributeType(attrName);
 }
 
-GLBufferAttrType QuerySourceDataTable::getAttributeGLType(const std::string& attrName) {
+GLBufferAttrType QuerySourceDataTable::getAttributeGLType(const std::string& attrName) const {
   CHECK(_xformPtr);
   return _xformPtr->getAttributeGLType(attrName);
 }

@@ -138,14 +138,10 @@ class XformOp {
  protected:
   XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp);
 
-  XformOp(const XformShPtr& prntXform,
-          const std::string& inputAttrName,
-          const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
-          const bool isArrayOp);
+  XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputInfo& inputinfo, const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
-          const std::vector<std::string>& inputAttrNames,
-          const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+          const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
           const bool isArrayOp);
 
   const XformWkPtr _prntXform;
@@ -204,17 +200,13 @@ class XformDepOp : public XformOp {
   XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp)
       : XformOp(prntXform, inputs, isArrayOp) {}
 
-  XformDepOp(const XformShPtr& prntXform,
-             const std::string& inputAttrName,
-             const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
-             const bool isArrayOp)
-      : XformOp(prntXform, inputAttrName, dataLayout, isArrayOp) {}
+  XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputInfo& inputinfo, const bool isArrayOp)
+      : XformOp(prntXform, inputinfo, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,
-             const std::vector<std::string>& inputAttrNames,
-             const std::vector<::Rendering::GL::Resources::GLBufferLayoutShPtr>& dataLayouts,
+             const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
              const bool isArrayOp)
-      : XformOp(prntXform, inputAttrNames, dataLayouts, isArrayOp) {}
+      : XformOp(prntXform, allInputInfo, isArrayOp) {}
 
   mutable DepOpMap _dependentOps;
 };

@@ -142,7 +142,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(cons
 
         typename BufferInfoMap::iterator bufinItr;
         if ((bufinItr = bufferInputs.find(input.attrName)) == bufferInputs.end()) {
-          auto insert = bufferInputs.emplace(input.attrName, input.dataLayout);
+          auto insert = bufferInputs.emplace(input.attrName, input.typeInfo, input.dataLayout);
           CHECK(insert.second);
           bufinItr = insert.first;
         }

@@ -1,6 +1,7 @@
 #ifndef QUERYRENDERER_NUMERICUTILS_H_
 #define QUERYRENDERER_NUMERICUTILS_H_
 
+#include <Shared/sqltypes.h>
 #include <string>
 #include <typeinfo>
 #include <Rendering/RenderError.h>
@@ -10,6 +11,31 @@ namespace QueryRenderer {
 template <typename T>
 T getNullValue() {
   THROW_RUNTIME_EX("Values for nulls of type " + std::string(typeid(T).name()) + " is not currently supported.");
+  return T();
+}
+
+template <typename T>
+T getNullValue(const SQLTypeInfo& type_info) {
+  // TODO(croot): make specializations so that larger integral types cannot be converted to smaller ones
+  switch (type_info.get_type()) {
+    case kBOOLEAN:
+      return static_cast<T>(NULL_BOOLEAN);
+    case kTINYINT:
+      return static_cast<T>(NULL_TINYINT);
+    case kSMALLINT:
+      return static_cast<T>(NULL_SMALLINT);
+    case kINT:
+      return static_cast<T>(NULL_INT);
+    case kBIGINT:
+      return static_cast<T>(NULL_BIGINT);
+    default:
+#ifndef __CUDACC__
+      THROW_RUNTIME_EX("Converting integral null values to SQL type " + type_info.get_type_name() +
+                       " is not currently supported.");
+#else
+      CHECK(false) << type_info.get_type();
+#endif  // not __CUDACC__
+  }
   return T();
 }
 
@@ -27,25 +53,34 @@ struct FloatingPtTypeSelector {
  * int specializations
  */
 template <>
-int getNullValue<int>();
+inline int getNullValue<int>() {
+  return NULL_INT;
+}
 
 /*
  * uint specializations
  */
 template <>
-unsigned int getNullValue<unsigned int>();
+inline unsigned int getNullValue<unsigned int>() {
+  // TODO(croot): have our own unsigned null values?
+  return static_cast<unsigned int>(NULL_INT);
+}
 
 /*
  * float specializations
  */
 template <>
-float getNullValue<float>();
+inline float getNullValue<float>() {
+  return NULL_FLOAT;
+}
 
 /*
  * double specializations
  */
 template <>
-double getNullValue<double>();
+inline double getNullValue<double>() {
+  return NULL_DOUBLE;
+}
 
 template <>
 struct FloatingPtTypeSelector<double> {
@@ -56,7 +91,9 @@ struct FloatingPtTypeSelector<double> {
  * int64 specializations
  */
 template <>
-int64_t getNullValue<int64_t>();
+inline int64_t getNullValue<int64_t>() {
+  return NULL_BIGINT;
+}
 
 template <>
 struct FloatingPtTypeSelector<int64_t> {
@@ -67,12 +104,27 @@ struct FloatingPtTypeSelector<int64_t> {
  * uint64 specializations
  */
 template <>
-uint64_t getNullValue<uint64_t>();
+inline uint64_t getNullValue<uint64_t>() {
+  // TODO(croot): have our own unsigned null values?
+  return static_cast<uint64_t>(NULL_BIGINT);
+}
 
 template <>
 struct FloatingPtTypeSelector<uint64_t> {
   using type = double;
 };
+
+/*
+ * float specializations
+ */
+template <>
+float getNullValue<float>(const SQLTypeInfo& type_info);
+
+/*
+ * double specializations
+ */
+template <>
+double getNullValue<double>(const SQLTypeInfo& type_info);
 
 }  // namespace QueryRenderer
 

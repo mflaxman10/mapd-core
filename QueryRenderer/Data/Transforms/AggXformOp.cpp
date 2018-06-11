@@ -226,10 +226,9 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                                     agg_op,
                                     std::placeholders::_1,
                                     std::placeholders::_2,
+                                    *itr,
                                     std::placeholders::_3,
                                     std::placeholders::_4,
-                                    itr->attrName,
-                                    itr->dataLayout,
                                     std::forward<Targs>(Fargs)...);
         auto& cudaCtxVector = cudamgr->getDeviceContexts();
         auto dowork = [&cudaCtxVector, &createfunc](const auto& gpuitem) {
@@ -333,10 +332,9 @@ void AggOp::_validateInputBuffers() {
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggCountOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                   const size_t numbytes,
-                                  const std::string& columnName,
+                                  const CudaMappedBuffers::InputInfo& inputinfo,
                                   const QueryDataType columnDataType,
                                   const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                   const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Count op is not implemented yet without CUDA.");
 }
@@ -371,10 +369,9 @@ const XformOp::EvalResult AggCountOp::_evaluate(const std::string& evaluatorName
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggValidOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                   const size_t numbytes,
-                                  const std::string& columnName,
+                                  const CudaMappedBuffers::InputInfo& inputinfo,
                                   const QueryDataType columnDataType,
                                   const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                   const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Valid op is not implemented yet without CUDA.");
 }
@@ -409,10 +406,9 @@ const XformOp::EvalResult AggValidOp::_evaluate(const std::string& evaluatorName
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggMissingOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                     const size_t numbytes,
-                                    const std::string& columnName,
+                                    const CudaMappedBuffers::InputInfo& inputinfo,
                                     const QueryDataType columnDataType,
                                     const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Missing op is not implemented yet without CUDA.");
 }
@@ -447,10 +443,9 @@ const XformOp::EvalResult AggMissingOp::_evaluate(const std::string& evaluatorNa
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggMinOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                 const size_t numbytes,
-                                const std::string& columnName,
+                                const CudaMappedBuffers::InputInfo& inputinfo,
                                 const QueryDataType columnDataType,
                                 const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                 const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Min op is not implemented yet without CUDA.");
 }
@@ -494,10 +489,9 @@ const XformOp::EvalResult AggMinOp::_evaluate(const std::string& evaluatorName,
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggMaxOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                 const size_t numbytes,
-                                const std::string& columnName,
+                                const CudaMappedBuffers::InputInfo& inputinfo,
                                 const QueryDataType columnDataType,
                                 const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                 const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Max op is not implemented yet without CUDA.");
 }
@@ -541,10 +535,9 @@ const XformOp::EvalResult AggMaxOp::_evaluate(const std::string& evaluatorName,
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                 const size_t numbytes,
-                                const std::string& columnName,
+                                const CudaMappedBuffers::InputInfo& inputinfo,
                                 const QueryDataType columnDataType,
                                 const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                 const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Sum op is not implemented yet without CUDA.");
 }
@@ -639,10 +632,9 @@ const XformOp::EvalResult AggAvgOp::_evaluate(const std::string& evaluatorName,
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggSqDiffSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                       const size_t numbytes,
-                                      const std::string& columnName,
+                                      const CudaMappedBuffers::InputInfo& inputinfo,
                                       const QueryDataType columnDataType,
                                       const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                       const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("SqDiffSum op is not implemented yet without CUDA.");
 }
@@ -833,7 +825,7 @@ template <typename T>
 struct DistinctResultsUnion {
   static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data, AnyDataType& currval) {
     std::vector<T> tmpvec1, tmpvec2;
-    std::vector<T> *resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
+    std::vector<T>*resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
 
     CHECK(currval.isVector());
     auto& currresultvec = currval.getVectorRef<T>();
@@ -885,10 +877,9 @@ struct DistinctResultsUnion {
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggDistinctOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                      const size_t numbytes,
-                                     const std::string& columnName,
+                                     const CudaMappedBuffers::InputInfo& inputinfo,
                                      const QueryDataType columnDataType,
                                      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                     const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                      const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Distinct op is not implemented yet without CUDA.");
 }
@@ -1074,8 +1065,8 @@ struct DistinctHistogramResultsUnion {
                                                                       AnyDataType& currcnt) {
     std::vector<T> tmpvec1, tmpvec2;
     std::vector<uint32_t> tmpcnt1, tmpcnt2;
-    std::vector<T> *result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
-    std::vector<uint32_t> *result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
+    std::vector<T>*result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
+    std::vector<uint32_t>*result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
 
     CHECK(currval.isVector());
     CHECK(currcnt.isVector());
@@ -1157,10 +1148,9 @@ struct DistinctHistogramResultsUnion {
 // TODO(croot): support thrust-based op evaluation without CUDA
 void AggDistinctHistogramOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                                               const size_t numbytes,
-                                              const std::string& columnName,
+                                              const CudaMappedBuffers::InputInfo& inputinfo,
                                               const QueryDataType columnDataType,
                                               const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-                                              const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout,
                                               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("DinstinctHistogram op is not implemented yet without CUDA.");
 }
@@ -1619,8 +1609,7 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) 
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggValidOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+                            std::forward_as_tuple(new AggValidOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
 
@@ -1629,8 +1618,7 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) 
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggSumOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+                            std::forward_as_tuple(new AggSumOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
 
@@ -1660,8 +1648,7 @@ const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(const std::string* op
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggAvgOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+                            std::forward_as_tuple(new AggAvgOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
 
@@ -1692,18 +1679,17 @@ const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(const std::string* opT
     if (_dependentOps.find(output) == _dependentOps.end()) {
       _dependentOps.emplace(std::piecewise_construct,
                             std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggValidOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+                            std::forward_as_tuple(new AggValidOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
 
   if (!opType || op == OpType::SQDIFFSUM) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM));
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggSqDiffSumOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggSqDiffSumOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
 
@@ -1731,10 +1717,10 @@ const XformOp::DepOpMap* AggStdDevOp::_getDependencyOps(const std::string* opTyp
   if (!opType || op == OpType::VARIANCE) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::VARIANCE));
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggVarianceOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs, is_pop_)));
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggVarianceOp(_prntXform.lock(), getInputInfo(), _visitedInputs, is_pop_)));
     }
   }
   return &_dependentOps;
@@ -1762,10 +1748,10 @@ const XformOp::DepOpMap* AggCountDistinctOp::_getDependencyOps(const std::string
   if (!opType || op == OpType::DISTINCT) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT));
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggDistinctOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggDistinctOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
   return &_dependentOps;
@@ -1793,10 +1779,10 @@ const XformOp::DepOpMap* AggQuantileOp::_getDependencyOps(const std::string* opT
   if (!opType || op == OpType::DISTINCT_HISTOGRAM) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM));
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggDistinctHistogramOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggDistinctHistogramOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
   return &_dependentOps;
@@ -1824,10 +1810,10 @@ const XformOp::DepOpMap* AggTopBottomKOp::_getDependencyOps(const std::string* o
   if (!opType || op == OpType::DISTINCT_HISTOGRAM) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM));
     if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggDistinctHistogramOp(
-                                _prntXform.lock(), getInputAttrName(), getInputAttrLayout(), _visitedInputs)));
+      _dependentOps.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(output),
+          std::forward_as_tuple(new AggDistinctHistogramOp(_prntXform.lock(), getInputInfo(), _visitedInputs)));
     }
   }
   return &_dependentOps;

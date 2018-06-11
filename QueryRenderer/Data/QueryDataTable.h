@@ -50,7 +50,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
 
-  PerGpuDataMap _perGpuData;
+  mutable PerGpuDataMap _perGpuData;
 
   std::string _printInfo() const;
 
@@ -73,8 +73,9 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO, public BaseQueryData
   std::set<std::string> getAllAttrNames() const final;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
-  QueryDataType getAttributeType(const std::string& attrName) final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
+  QueryDataType getAttributeType(const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
@@ -263,8 +264,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   }
 
   std::set<std::string> getAllAttrNames() const final;
-  QueryDataType getAttributeType(const std::string& attrName) final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
+  QueryDataType getAttributeType(const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -301,9 +303,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   void _readDataFromFile(const std::string& filename);
   void _readFromCsvFile(const std::string& filename);
 
-  void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData);
+  void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const;
   std::pair<::Rendering::GL::Resources::GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
-  _createVBOData();
+  _createVBOData() const;
 
   bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
 };

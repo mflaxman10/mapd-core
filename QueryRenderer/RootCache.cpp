@@ -301,6 +301,7 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                                        const std::string& polyTableName,
                                        const std::string& queryStr,
                                        const std::shared_ptr<ResultSet>& resultPtr,
+                                       const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                                        const PolyTableByteData& initTableData,
                                        const QueryDataLayoutShPtr& vertLayoutPtr,
                                        const QueryDataLayoutShPtr& ssboLayoutPtr,
@@ -348,8 +349,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     auto insertrtn = _polyTableMap.insert(*(polyemplaceitr.first));
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
-    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(
-        new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowsAndPolysPerRenderGroup)));
+    auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
+        qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr, rowsAndPolysPerRenderGroup)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -399,8 +400,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
                   << totalNumBytes << " bytes)";
       }
 
-      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
-          new SqlQueryPolyDataTableCache(qrmGpuCache, polyTableName, queryStr, resultPtr, rowsAndPolysPerRenderGroup)));
+      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
+          qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr, rowsAndPolysPerRenderGroup)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 

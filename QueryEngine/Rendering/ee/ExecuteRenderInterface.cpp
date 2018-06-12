@@ -1591,8 +1591,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
            ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))}));
 
       // create the cache
-      render_manager_->createPolyTableCache(
-          polyTableName, queryStr, rows, gpuId, polyByteData, vertLayout, rowsAndPolysPerRenderGroup, firstVertPerRow);
+      render_manager_->createPolyTableCache(polyTableName,
+                                            queryStr,
+                                            rows,
+                                            render_query_data->row_set_mem_owner,
+                                            gpuId,
+                                            polyByteData,
+                                            vertLayout,
+                                            rowsAndPolysPerRenderGroup,
+                                            firstVertPerRow);
 
       // set this
       render_query_data->setQueryVboLayout(vertLayout);
@@ -1606,8 +1613,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     } else {
       if (update || changed) {
         START_RENDERER_TIMER(cache_update_timer);
-        render_manager_->updatePolyTableCache(
-            polyTableName, queryStr, rows, gpuId, polyByteData, nullptr, rowsAndPolysPerRenderGroup, firstVertPerRow);
+        render_manager_->updatePolyTableCache(polyTableName,
+                                              queryStr,
+                                              rows,
+                                              render_query_data->row_set_mem_owner,
+                                              gpuId,
+                                              polyByteData,
+                                              nullptr,
+                                              rowsAndPolysPerRenderGroup,
+                                              firstVertPerRow);
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
     }

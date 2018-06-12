@@ -118,12 +118,14 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
                              const std::string& polyTableName,
                              const std::string& sqlQueryStr,
                              const std::shared_ptr<ResultSet>& resultPtr,
+                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                              const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup)
       : BaseQueryPolyDataTable(qrmGpuCache, QueryDataTableType::SQLQUERY, rowsAndPolysPerRenderGroup),
         _qrmGpuCache(qrmGpuCache),
         _polyTableName(polyTableName),
         _sqlQueryStr(sqlQueryStr),
-        _resultRows(resultPtr) {}
+        _resultRows(resultPtr),
+        _rowSetMemOwner(rowSetMemOwnerPtr) {}
 
   virtual ~SqlQueryPolyDataTableCache() {}
 
@@ -167,6 +169,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
     return PolyTableLayoutInfo({_cachedVboQueryDataLayoutPtr, _cachedSsboQueryDataLayoutPtr});
   }
   const std::shared_ptr<ResultSet> getResultSet() const { return _resultRows; }
+  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemOwner() const { return _rowSetMemOwner; }
 
   std::string printInfo(bool useClassSuffix = false) const {
     std::string rtn = BaseQueryPolyDataTable::_printInfo();
@@ -187,6 +190,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   std::string _polyTableName;
   std::string _sqlQueryStr;
   const std::shared_ptr<ResultSet> _resultRows;
+  const std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 

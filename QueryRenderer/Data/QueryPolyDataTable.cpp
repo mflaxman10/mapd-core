@@ -882,7 +882,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
         CHECK(_sqlCache);
         _resultRows = _sqlCache->getResultSet();
         CHECK(_resultRows);
-        _rowSetMemOwner = _resultRows->getRowSetMemOwner();
+        _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
         const auto layouts = _sqlCache->getPolyBufferLayoutData();
         _vboQueryDataLayoutPtr = layouts.vboLayout;
         _ssboQueryDataLayoutPtr = layouts.ssboLayout;

@@ -502,8 +502,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
     accumByteDiff += updateBufferCache(*bufferCaches[i]);
     if (i == BufferType::VBO) {
       if (vertLayoutPtr && polyCache->vbo) {
-        polyCache->vbo->setBufferLayout(
-            vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions), initTableData.numVertBytes, 0);
+        polyCache->vbo->setQueryDataLayout(
+            qrmGpuCache->supportedExtensions, vertLayoutPtr, initTableData.numVertBytes, 0);
         sqlPolyCache->setVboLayout(vertLayoutPtr);
       }
       if (cachedBuffers->vbo && cachedBuffers->vbo != polyCache->vbo) {
@@ -530,8 +530,8 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
       cachedBuffers->vbo = polyCache->vbo;
     } else if (i == BufferType::SSBO) {
       if (ssboLayoutPtr && cachedBuffers->ssbo) {
-        cachedBuffers->ssbo->setBufferLayout(
-            ssboLayoutPtr->convertToSSBOLayout(prntGpuCache->supportedExtensions), initTableData.numDataBytes, 0);
+        cachedBuffers->ssbo->setQueryDataLayout(
+            prntGpuCache->supportedExtensions, ssboLayoutPtr, initTableData.numDataBytes, 0);
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }

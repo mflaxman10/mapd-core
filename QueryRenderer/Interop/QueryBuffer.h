@@ -180,6 +180,7 @@ class BaseQueryLayoutBuffer : public QueryBuffer {
  protected:
   explicit BaseQueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER) : QueryBuffer(type) {}
   void setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr) { _queryDataLayoutPtr = queryDataLayoutPtr; }
+  void unsetQueryDataLayout() { _queryDataLayoutPtr = nullptr; }
 
  private:
   QueryDataLayoutShPtr _queryDataLayoutPtr;
@@ -256,7 +257,10 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
     setBufferLayout(queryDataLayoutPtr->convertToBufferLayout(supportedExtensions), usedBytes, offsetBytes);
   }
 
-  void deleteAllQueryDataLayouts() { _getGLResource()->deleteAllBufferLayouts(); }
+  void deleteAllQueryDataLayouts() {
+    unsetQueryDataLayout();
+    _getGLResource()->deleteAllBufferLayouts();
+  }
 
  protected:
   std::shared_ptr<GLBufferType> _getGLResource() const {
@@ -264,6 +268,18 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
     return std::dynamic_pointer_cast<GLBufferType>(_bufRsrc);
   }
 };
+
+/**
+ * QueryLayoutBuffer specialization for SSBOs
+ */
+template <>
+void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                       ::Rendering::GL::Resources::GLShaderBlockLayout>::setQueryDataLayout(const std::set<std::string>&
+                                                                                                supportedExtensions,
+                                                                                            const QueryDataLayoutShPtr&
+                                                                                                queryDataLayoutPtr,
+                                                                                            size_t usedBytes,
+                                                                                            size_t offsetBytes);
 
 class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer> {
  public:

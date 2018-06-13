@@ -330,6 +330,22 @@ void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
 
 #endif  // HAVE_CUDA
 
+/**
+ * QueryLayoutBuffer specialization for SSBOs
+ */
+template <>
+void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                       ::Rendering::GL::Resources::GLShaderBlockLayout>::setQueryDataLayout(const std::set<std::string>&
+                                                                                                supportedExtensions,
+                                                                                            const QueryDataLayoutShPtr&
+                                                                                                queryDataLayoutPtr,
+                                                                                            size_t usedBytes,
+                                                                                            size_t offsetBytes) {
+  CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
+  BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
+  setBufferLayout(queryDataLayoutPtr->convertToSSBOLayout(supportedExtensions), usedBytes, offsetBytes);
+}
+
 QueryVertexBuffer::QueryVertexBuffer(QueryBuffer::BufType type)
     : QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer>(type) {}
 

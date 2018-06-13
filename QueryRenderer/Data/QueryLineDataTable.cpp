@@ -537,7 +537,7 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfoFromLayout(const std:
       _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no line data defined.");
 
   QueryDataLayoutShPtr layout = vboLayout;
-  if (itr->second.vbo) {
+  if (itr->second.vbo && itr->second.vbo->getNumBytes()) {
     if (!layout) {
       layout = itr->second.vbo->getQueryDataLayout();
     } else {
@@ -550,7 +550,7 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfoFromLayout(const std:
     }
   }
 
-  if (itr->second.ssbo) {
+  if (itr->second.ssbo && itr->second.ssbo->getNumBytes()) {
     layout = ssboLayout;
     if (!layout) {
       layout = itr->second.ssbo->getQueryDataLayout();

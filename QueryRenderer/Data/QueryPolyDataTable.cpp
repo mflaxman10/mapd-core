@@ -392,7 +392,7 @@ SQLTypeInfo SqlQueryPolyDataTableCache::getAttributeTypeInfoFromLayout(const std
                     printInfo(true) + ": Cannot get attribute type info for attribute " + attrName +
                         ". There is no poly data defined.");
   QueryDataLayoutShPtr layout = vboLayout;
-  if (itr->second.vbo) {
+  if (itr->second.vbo && itr->second.vbo->getNumBytes()) {
     if (!layout) {
       layout = itr->second.vbo->getQueryDataLayout();
     } else {
@@ -405,7 +405,7 @@ SQLTypeInfo SqlQueryPolyDataTableCache::getAttributeTypeInfoFromLayout(const std
     }
   }
 
-  if (itr->second.ssbo) {
+  if (itr->second.ssbo && itr->second.ssbo->getNumBytes()) {
     layout = ssboLayout;
     if (!layout) {
       layout = itr->second.ssbo->getQueryDataLayout();

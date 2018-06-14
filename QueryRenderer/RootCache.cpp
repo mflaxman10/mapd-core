@@ -501,10 +501,12 @@ void SqlPolyQueryCacheMap::updateCache(const RootCacheShPtr& qrmGpuCache,
   for (int i = 0; i < BufferType::END; ++i) {
     accumByteDiff += updateBufferCache(*bufferCaches[i]);
     if (i == BufferType::VBO) {
-      if (vertLayoutPtr && polyCache->vbo) {
-        polyCache->vbo->setQueryDataLayout(
-            qrmGpuCache->supportedExtensions, vertLayoutPtr, initTableData.numVertBytes, 0);
-        sqlPolyCache->setVboLayout(vertLayoutPtr);
+      if (polyCache->vbo) {
+        if (vertLayoutPtr) {
+          polyCache->vbo->setQueryDataLayout(
+              qrmGpuCache->supportedExtensions, vertLayoutPtr, initTableData.numVertBytes, 0);
+        }
+        sqlPolyCache->setVboLayout(vertLayoutPtr ? vertLayoutPtr : polyCache->vbo->getQueryDataLayout());
       }
       if (cachedBuffers->vbo && cachedBuffers->vbo != polyCache->vbo) {
         // This is an edge case where a new vbo/ibo for a poly table is used. However, this could be problematic because

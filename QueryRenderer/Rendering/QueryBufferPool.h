@@ -32,6 +32,8 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
     }
   }
 
+  void _inactivateRsrc(T* inactivatedRsrc) noexcept final { inactivatedRsrc->reset(); }
+
   void _deleteRsrc(const T* deletedRsrcPtr) final { _totalUsedBytes -= deletedRsrcPtr->getNumBytes(); }
 
   size_t _totalUsedBytes;

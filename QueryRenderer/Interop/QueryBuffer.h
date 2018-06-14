@@ -214,7 +214,8 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
   }
 
   bool hasBufferLayout(const QueryDataLayoutShPtr& layoutPtr) const {
-    return _getGLResource()->hasBufferLayout(layoutPtr->getBufferLayout());
+    CHECK(!layoutPtr || layoutPtr->hasBeenConverted());
+    return _getGLResource()->hasBufferLayout((layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
   ::Rendering::GL::Resources::GLBufferAttrType getAttributeType(

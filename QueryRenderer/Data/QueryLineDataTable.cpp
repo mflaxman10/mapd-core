@@ -366,11 +366,12 @@ bool SqlQueryLineDataTableJSON::hasAttributeFromLayout(const std::string& attrNa
   }
 
   auto itr = _perGpuData.begin();
-  if (attrName == xcoordName || attrName == ycoordName) {
-    return (itr->second.vbo ? itr->second.vbo->hasAttribute(attrName, vboLayout) : false);
-  } else {
-    return (itr->second.ssbo ? itr->second.ssbo->hasAttribute(attrName, ssboLayout) : false);
-  }
+
+  auto layout =
+      (attrName == xcoordName || attrName == ycoordName
+           ? (vboLayout ? vboLayout : (itr->second.vbo ? itr->second.vbo->getQueryDataLayout() : nullptr))
+           : (ssboLayout ? ssboLayout : (itr->second.ssbo ? itr->second.ssbo->getQueryDataLayout() : nullptr)));
+  return (layout ? layout->hasAttribute(attrName) : false);
 }
 
 std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {

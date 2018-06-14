@@ -50,6 +50,7 @@ class BaseQueryRsrcPool {
     auto itr = _rsrcMap.find(rsrcShPtr);
     CHECK(itr != _rsrcMap.end() && rsrcPtr.use_count() == 2);
 
+    _inactivateRsrc(rsrcShPtr.get());
     _rsrcMap.modify(itr, ChangeLastUsedTime());
     _flushInactiveQueue();
     _inactiveRsrcQueue.push_back(rsrcPtr);
@@ -71,6 +72,7 @@ class BaseQueryRsrcPool {
  protected:
   virtual std::shared_ptr<T> _initializeRsrc(InitTypes... args) = 0;
   virtual void _updateRsrc(std::shared_ptr<T>& rsrcPtr, InitTypes... args) = 0;
+  virtual void _inactivateRsrc(T* inactivatedRsrcPtr) noexcept {}
   virtual void _deleteRsrc(const T* deletedRsrcPtr) {}
   ::Rendering::GL::GLRendererWkPtr _rendererPtr;
 

@@ -122,10 +122,12 @@ Catalog_Namespace::SessionInfo* get_session(const char* db_path,
 
   auto cat = std::make_shared<Catalog_Namespace::Catalog>(base_path.string(), db, dataMgr, string_servers, calcite);
   Catalog_Namespace::SessionInfo* session = new Catalog_Namespace::SessionInfo(cat, user, ExecutorDeviceType::GPU, "");
+#ifdef MAPD_EDITION_EE
   if (g_aggregator) {
     leaf_aggregator = new LeafAggregator(leaf_servers);
     leaf_aggregator->connect(*session, user_name, passwd, db_name);
   }
+#endif
 
   return session;
 }
@@ -169,6 +171,7 @@ std::shared_ptr<ResultSet> run_sql_distributed(const std::string& query_str,
                                                const std::unique_ptr<Catalog_Namespace::SessionInfo>& session,
                                                const ExecutorDeviceType device_type,
                                                bool allow_loop_joins) {
+#ifdef MAPD_EDITION_EE
   CHECK(g_aggregator);
 
   try {
@@ -228,6 +231,9 @@ std::shared_ptr<ResultSet> run_sql_distributed(const std::string& query_str,
   } catch (apache::thrift::TException& e) {
     throw std::runtime_error(e.what());
   }
+#else
+  return nullptr;
+#endif
 }
 
 std::shared_ptr<ResultSet> run_multiple_agg(const std::string& query_str,

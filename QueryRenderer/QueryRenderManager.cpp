@@ -1246,24 +1246,27 @@ void QueryRenderManager::bufferLineData(
     auto lineDataBufferPtrs = createLineTableBuffers(vega_data_table_name, lineByteData, inOrder[gpuIdx]);
 
 #ifdef HAVE_CUDA
-    auto vertsCudaHandle = lineDataBufferPtrs.verts->getCudaHandlePreQuery();
-    size_t cuVertexByteOffset = 0;
-    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(vertsCudaHandle.handle) + cuVertexByteOffset,
-                   &(*lineDrawBufferData.primary_vertices_ptr)[0],
-                   lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType);
-      cuVertexByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType;
-    }
-    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+    if (lineDataBufferPtrs.verts) {
+      auto vertsCudaHandle = lineDataBufferPtrs.verts->getCudaHandlePreQuery();
+      size_t cuVertexByteOffset = 0;
       for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
         cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(vertsCudaHandle.handle) + cuVertexByteOffset,
-                     &(*lineDrawBufferData.secondary_vertices_ptr)[0],
-                     lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType);
-        cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType;
+                     &(*lineDrawBufferData.primary_vertices_ptr)[0],
+                     lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType);
+        cuVertexByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType;
+      }
+      if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+        for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
+          cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(vertsCudaHandle.handle) + cuVertexByteOffset,
+                       &(*lineDrawBufferData.secondary_vertices_ptr)[0],
+                       lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType);
+          cuVertexByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType;
+        }
       }
     }
 
     if (use_index_buffer && lineByteData.numIndexBytes > 0) {
+      CHECK(lineDataBufferPtrs.indices);
       auto indicesCudaHandle = lineDataBufferPtrs.indices->getCudaHandlePreQuery();
 
       size_t cuIndexByteOffset = 0;
@@ -1275,43 +1278,50 @@ void QueryRenderManager::bufferLineData(
       }
     }
 
-    auto perRowDataCudaHandle = lineDataBufferPtrs.perRowData->getCudaHandlePreQuery();
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(perRowDataCudaHandle.handle),
-                 renderQueryResultData.get(),
-                 lineByteData.numRowDataBytes);
+    if (lineDataBufferPtrs.perRowData) {
+      auto perRowDataCudaHandle = lineDataBufferPtrs.perRowData->getCudaHandlePreQuery();
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(perRowDataCudaHandle.handle),
+                   renderQueryResultData.get(),
+                   lineByteData.numRowDataBytes);
+    }
 
-    auto indirectVertexStructCudaHandle = lineDataBufferPtrs.indirectVertexStruct->getCudaHandlePreQuery();
-    cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(indirectVertexStructCudaHandle.handle),
-                 &indvboData[0],
-                 lineByteData.numIndirectVertexBytes);
+    if (lineDataBufferPtrs.indirectVertexStruct) {
+      auto indirectVertexStructCudaHandle = lineDataBufferPtrs.indirectVertexStruct->getCudaHandlePreQuery();
+      cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(indirectVertexStructCudaHandle.handle),
+                   &indvboData[0],
+                   lineByteData.numIndirectVertexBytes);
+    }
 
-    if (use_index_buffer) {
+    if (use_index_buffer && lineDataBufferPtrs.indirectIndexStruct) {
       auto indirectIndexStructCudaHandle = lineDataBufferPtrs.indirectIndexStruct->getCudaHandlePreQuery();
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(indirectIndexStructCudaHandle.handle),
                    &indiboData[0],
                    lineByteData.numIndirectIndexBytes);
     }
 #else   // !HAVE_CUDA
-    auto vbo = lineDataBufferPtrs.verts->getGLVertexBufferPtr();
-    size_t vboByteOffset = 0;
-    for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-      vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.primary_vertices_ptr)[0]),
-                         lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType,
-                         vboByteOffset,
-                         nullptr);
-      vboByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType;
-    }
-    if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+    if (lineDataBufferPtrs.verts) {
+      auto vbo = lineDataBufferPtrs.verts->getGLVertexBufferPtr();
+      size_t vboByteOffset = 0;
       for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-        vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.secondary_vertices_ptr)[0]),
-                           lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType,
-                           vboByteOffset,
-                           nullptr);
-        vboByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType;
+        vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.primary_vertices_ptr)[0]),
+                          lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType,
+                          vboByteOffset,
+                          nullptr);
+        vboByteOffset += lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType;
+      }
+      if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
+        for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
+          vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.secondary_vertices_ptr)[0]),
+                            lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType,
+                            vboByteOffset,
+                            nullptr);
+          vboByteOffset += lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType;
+        }
       }
     }
 
     if (lineByteData.numIndexBytes > 0) {
+      CHECK(lineDataBufferPtrs.indices);
       size_t indexBufSz = 0;
       for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
         indexBufSz += lineDrawBufferData.indices_ptr->size();
@@ -1327,13 +1337,17 @@ void QueryRenderManager::bufferLineData(
       ibo->bufferData(indexBufVec);
     }
 
-    auto ssbo = lineDataBufferPtrs.perRowData->getGLShaderStorageBufferPtr();
-    ssbo->bufferData(reinterpret_cast<void*>(renderQueryResultData.get()), numRenderDataBytes, nullptr);
+    if (lineDataBufferPtrs.perRowData) {
+      auto ssbo = lineDataBufferPtrs.perRowData->getGLShaderStorageBufferPtr();
+      ssbo->bufferData(reinterpret_cast<void*>(renderQueryResultData.get()), numRenderDataBytes, nullptr);
+    }
 
-    auto indvbo = lineDataBufferPtrs.indirectVertexStruct->getGLIndirectVboPtr();
-    indvbo->bufferData(indvboData);
+    if (lineDataBufferPtrs.indirectVertexStruct) {
+      auto indvbo = lineDataBufferPtrs.indirectVertexStruct->getGLIndirectVboPtr();
+      indvbo->bufferData(indvboData);
+    }
 
-    if (use_index_buffer) {
+    if (use_index_buffer && lineDataBufferPtrs.indirectIndexStruct) {
       auto indibo = lineDataBufferPtrs.indirectIndexStruct->getGLIndirectIboPtr();
       indibo->bufferData(indiboData);
     }

@@ -22,7 +22,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 
   bool isEmpty() const { return _perGpuData.empty(); }
   bool usesGpu(const GpuId& gpuId) const { return (_perGpuData.find(gpuId) != _perGpuData.end()); }
-  std::set<GpuId> getUsedGpuIds() const final;
+  virtual std::set<GpuId> getUsedGpuIds() const;
 
   LineTableByteData getLineBufferByteData(const GpuId& gpuId) const;
   LineTableDataInfo getLineBufferData(const GpuId& gpuId) const;
@@ -136,37 +136,17 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable, public BaseQuer
                             const rapidjson::Pointer& objPath);
   ~SqlQueryLineDataTableJSON();
 
+  std::set<GpuId> getUsedGpuIds() const final;
+
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
-  bool hasAttributeFromLayout(const std::string& attrName,
-                              const QueryDataLayoutShPtr& vertLayout = nullptr,
-                              const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
   std::set<std::string> getAllAttrNames() const final;
-  std::set<std::string> getAllAttrNamesFromLayout(const QueryDataLayoutShPtr& vboLayout,
-                                                  const QueryDataLayoutShPtr& ssboLayout) const;
   QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
-  QueryBufferWkPtr getAttributeDataBufferFromLayout(const GpuId& gpuId,
-                                                    const std::string& attrName,
-                                                    const QueryDataLayoutShPtr& vboLayout,
-                                                    const QueryDataLayoutShPtr& ssboLayout);
   std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffersFromLayout(const std::string& attrName,
-                                                                      const QueryDataLayoutShPtr& vboLayout,
-                                                                      const QueryDataLayoutShPtr& ssboLayout);
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
-  SQLTypeInfo getAttributeTypeInfoFromLayout(const std::string& attrName,
-                                             const QueryDataLayoutShPtr& vboLayout = nullptr,
-                                             const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
-  QueryDataType getAttributeTypeFromLayout(const std::string& attrName,
-                                           const QueryDataLayoutShPtr& vboLayout = nullptr,
-                                           const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeTypeGLFromLayout(
-      const std::string& attrName,
-      const QueryDataLayoutShPtr& vboLayout = nullptr,
-      const QueryDataLayoutShPtr& ssboLayout = nullptr) const;
   int numRows(const GpuId& gpuId) final;
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
   QueryDataLayoutShPtr getSsboQueryDataLayout() const final;

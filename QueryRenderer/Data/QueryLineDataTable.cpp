@@ -340,10 +340,25 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(const QueryRendererContextS
 
 SqlQueryLineDataTableJSON::~SqlQueryLineDataTableJSON() {}
 
+std::set<GpuId> SqlQueryLineDataTableJSON::getUsedGpuIds() const {
+  std::set<GpuId> rtn;
+
+  const auto vbolayout = getVboQueryDataLayout();
+  CHECK(vbolayout);
+  for (auto& itr : _perGpuData) {
+    if (itr.second.vbo && itr.second.vbo->numVertices(vbolayout)) {
+      rtn.insert(itr.first);
+    }
+  }
+
+  return rtn;
+}
+
 bool SqlQueryLineDataTableJSON::hasData() const {
   // Only need to check the vbo here because if that's not present, no
   // geometry will be rendered
   auto vbolayout = getVboQueryDataLayout();
+  CHECK(vbolayout);
   for (auto& item : _perGpuData) {
     if (item.second.vbo && item.second.vbo->numVertices(vbolayout)) {
       return true;
@@ -353,94 +368,55 @@ bool SqlQueryLineDataTableJSON::hasData() const {
 }
 
 bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attrName) const {
-  return hasAttributeFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-bool SqlQueryLineDataTableJSON::hasAttributeFromLayout(const std::string& attrName,
-                                                       const QueryDataLayoutShPtr& vboLayout,
-                                                       const QueryDataLayoutShPtr& ssboLayout) const {
-  // line data across all gpus should be the same, so only
-  // checking the first one.
-  if (_perGpuData.empty()) {
+  auto itr = _perGpuData.begin();
+  if (itr == _perGpuData.end()) {
     return false;
   }
 
-  auto itr = _perGpuData.begin();
-
-  auto layout =
-      (attrName == xcoordName || attrName == ycoordName
-           ? (vboLayout ? vboLayout : (itr->second.vbo ? itr->second.vbo->getQueryDataLayout() : nullptr))
-           : (ssboLayout ? ssboLayout : (itr->second.ssbo ? itr->second.ssbo->getQueryDataLayout() : nullptr)));
-  return (layout ? layout->hasAttribute(attrName) : false);
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+  CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+  return (vbolayout->hasAttribute(attrName) ? true : (ssbolayout->hasAttribute(attrName) ? true : false));
 }
 
 std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
-  return getAllAttrNamesFromLayout(getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNamesFromLayout(
-    const QueryDataLayoutShPtr& vboLayout,
-    const QueryDataLayoutShPtr& ssboLayout) const {
   std::set<std::string> rtn;
-  // poly data across all gpus should be the same, so only
-  // checking the first one.
   auto itr = _perGpuData.begin();
-  if (itr != _perGpuData.end()) {
-    auto glvbolayout = (vboLayout ? vboLayout->getBufferLayout() : nullptr);
-    if (itr->second.vbo) {
-      auto glvbo = itr->second.vbo->getGLVertexBufferPtr();
-      if (!glvbolayout) {
-        CHECK(glvbo->getNumBufferLayouts());
-        glvbolayout = glvbo->getBufferLayoutAtIndex(0);
-      }
-      CHECK(glvbo->hasBufferLayout(glvbolayout));
-    } else {
-      glvbolayout = nullptr;
-    }
-
-    auto glssbolayout = (ssboLayout ? ssboLayout->getBufferLayout() : nullptr);
-    if (itr->second.ssbo) {
-      auto glubo = itr->second.ssbo->getGLShaderStorageBufferPtr();
-      if (!glssbolayout) {
-        CHECK(glubo->getNumBufferLayouts());
-        glssbolayout = glubo->getBufferLayoutAtIndex(0);
-      }
-      CHECK(glubo->hasBufferLayout(glssbolayout));
-    } else {
-      glssbolayout = nullptr;
-    }
-
-    auto addToSet = [&rtn](GLBufferLayoutShPtr& gllayout) {
-      if (gllayout) {
-        for (int i = 0; i < gllayout->numAttributes(); ++i) {
-          rtn.insert((*gllayout)[i].name);
-        }
-      }
-    };
-
-    addToSet(glvbolayout);
-    addToSet(glssbolayout);
+  if (itr == _perGpuData.end()) {
+    return rtn;
   }
+
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+  auto attrs = vbolayout->getAllAttrNames();
+  std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+
+  CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+  attrs = ssbolayout->getAllAttrNames();
+  std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
 
   return rtn;
 }
 
 QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
-  return getAttributeDataBufferFromLayout(gpuId, attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBufferFromLayout(const GpuId& gpuId,
-                                                                             const std::string& attrName,
-                                                                             const QueryDataLayoutShPtr& vboLayout,
-                                                                             const QueryDataLayoutShPtr& ssboLayout) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     _printInfo(true) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
 
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vboLayout)) {
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout)) {
     return itr->second.vbo;
-  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssboLayout)) {
+  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
     return itr->second.ssbo;
   } else {
     THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
@@ -450,151 +426,121 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBufferFromLayout(con
 }
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
-  return getAttributeDataBuffersFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuffersFromLayout(
-    const std::string& attrName,
-    const QueryDataLayoutShPtr& vboLayout,
-    const QueryDataLayoutShPtr& ssboLayout) {
   std::map<GpuId, QueryBufferWkPtr> rtn;
   std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
 
-  for (auto& itr : _perGpuData) {
-    if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vboLayout)) {
-      insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
-    } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(attrName, ssboLayout)) {
-      insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
-    } else {
-      RUNTIME_EX_ASSERT(!itr.second.ssbo,
-                        _printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
-                            "\" does not exist in the line data.");
-      // if we reach here, the data is empty, or in other` words possible empty query
-      // Note: we're only checking for the existence of the uniform buffer above
-      // because the vbo may be populated due to a cache.
-      // If the ubo doesn't exist, that means the query returned 0 results.
-      continue;
-    }
+  if (hasData()) {
+    // Note: not checking that the data layout ptrs exist here because that would already be done in hasData()
+    const auto vbolayout = getVboQueryDataLayout();
+    const auto ssbolayout = getSsboQueryDataLayout();
+    CHECK(vbolayout);
+    CHECK(ssbolayout);
+    for (auto& itr : _perGpuData) {
+      if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout)) {
+        insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
+      } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(attrName, ssbolayout)) {
+        insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
+      } else {
+        RUNTIME_EX_ASSERT(!itr.second.ssbo,
+                          _printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
+                              "\" does not exist in the line data.");
+        // if we reach here, the data is empty, or in other words possible empty query
+        // Note: we're only checking for the existence of the uniform buffer above
+        // because the vbo may be populated due to a cache.
+        // If the ubo doesn't exist, that means the query returned 0 results.
+        continue;
+      }
 
-    CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-          rtn.begin()->second.lock()->getGLResourceType() == insertedItr->second.lock()->getGLResourceType());
+      CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
+            rtn.begin()->second.lock()->getGLResourceType() == insertedItr->second.lock()->getGLResourceType());
+    }
   }
 
   return rtn;
 }
 
 SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(const std::string& attrName) const {
-  return getAttributeTypeInfoFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-QueryDataType SqlQueryLineDataTableJSON::getAttributeType(const std::string& attrName) const {
-  return getAttributeTypeFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(const std::string& attrName) const {
-  return getAttributeTypeGLFromLayout(attrName, getVboQueryDataLayout(), getSsboQueryDataLayout());
-}
-
-GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
-  auto vboLayout = getVboQueryDataLayout();
-  auto ssboLayout = getSsboQueryDataLayout();
-
-  // all buffers should have the same set of attributes, so only need to check the first one.
   auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no line data defined.");
+  // all buffers should have the same set of attributes, so only need to check the first one.
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot get attribute type info for attribute " + attrName +
+                        ". There is no line data defined.");
 
-  GLBufferLayoutShPtr rtnlayout;
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vboLayout)) {
-    if (vboLayout) {
-      rtnlayout = vboLayout->getBufferLayout();
-    } else {
-      auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
-      rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
-    }
-  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssboLayout)) {
-    if (ssboLayout) {
-      rtnlayout = ssboLayout->getBufferLayout();
-    } else {
-      auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
-      rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
-    }
-  } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
-                     "\" does not exist in the line data. Cannot get layout.");
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  if (vbolayout->hasAttribute(attrName)) {
+    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    return vbolayout->getAttrSQLTypeInfo(attrName);
   }
 
-  return rtnlayout;
-}
-
-SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfoFromLayout(const std::string& attrName,
-                                                                      const QueryDataLayoutShPtr& vboLayout,
-                                                                      const QueryDataLayoutShPtr& ssboLayout) const {
-  // all buffers should have the same set of attributes, so only need to check the first one.
-  auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no line data defined.");
-
-  QueryDataLayoutShPtr layout = vboLayout;
-  if (itr->second.vbo && itr->second.vbo->getNumBytes()) {
-    if (!layout) {
-      layout = itr->second.vbo->getQueryDataLayout();
-    } else {
-      CHECK(itr->second.vbo->hasBufferLayout(vboLayout));
-    }
-    CHECK(layout);
-
-    if (layout->hasAttribute(attrName)) {
-      return layout->getAttrSQLTypeInfo(attrName);
-    }
-  }
-
-  if (itr->second.ssbo && itr->second.ssbo->getNumBytes()) {
-    layout = ssboLayout;
-    if (!layout) {
-      layout = itr->second.ssbo->getQueryDataLayout();
-    } else {
-      CHECK(itr->second.ssbo->hasBufferLayout(ssboLayout));
-    }
-    CHECK(layout);
-
-    if (layout->hasAttribute(attrName)) {
-      return layout->getAttrSQLTypeInfo(attrName);
-    }
+  if (ssbolayout->hasAttribute(attrName)) {
+    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+    return ssbolayout->getAttrSQLTypeInfo(attrName);
   }
 
   THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
   return SQLTypeInfo();
 }
 
-QueryDataType SqlQueryLineDataTableJSON::getAttributeTypeFromLayout(const std::string& attrName,
-                                                                    const QueryDataLayoutShPtr& vboLayout,
-                                                                    const QueryDataLayoutShPtr& ssboLayout) const {
-  return convertToQueryDataType(getAttributeTypeGLFromLayout(attrName, vboLayout, ssboLayout));
+QueryDataType SqlQueryLineDataTableJSON::getAttributeType(const std::string& attrName) const {
+  return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeTypeGLFromLayout(const std::string& attrName,
-                                                                         const QueryDataLayoutShPtr& vboLayout,
-                                                                         const QueryDataLayoutShPtr& ssboLayout) const {
+GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(const std::string& attrName) const {
   // all buffers should have the same set of attributes, so only need to check the first one.
   auto itr = _perGpuData.begin();
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
       _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no line data defined.");
 
-  GLBufferAttrType attrType;
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vboLayout)) {
-    attrType = itr->second.vbo->getAttributeType(attrName);
-  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssboLayout)) {
-    attrType = itr->second.ssbo->getAttributeType(attrName);
-  } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeType(): attribute \"" + attrName +
-                     "\" does not exist in the line data.");
+  bool invbo = false;
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
+                             ? vbolayout->getBufferLayout()
+                             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+  if (gllayout) {
+    if (invbo) {
+      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    } else {
+      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+    }
+    return gllayout->getAttributeType(attrName);
   }
 
-  return attrType;
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
+  return GLBufferAttrType::INT;
+}
+
+GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
+  // all buffers should have the same set of attributes, so only need to check the first one.
+  auto itr = _perGpuData.begin();
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      _printInfo(true) + ": Cannot get layout for attribute \"" + attrName + "\". There is no line data defined.");
+  bool invbo = false;
+  const auto vbolayout = getVboQueryDataLayout();
+  const auto ssbolayout = getSsboQueryDataLayout();
+  CHECK(vbolayout);
+  CHECK(ssbolayout);
+  const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
+                             ? vbolayout->getBufferLayout()
+                             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+  if (gllayout) {
+    if (invbo) {
+      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    } else {
+      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+    }
+    return gllayout;
+  }
+
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the poly data.");
+  return nullptr;
 }
 
 int SqlQueryLineDataTableJSON::numRows(const GpuId& gpuId) {

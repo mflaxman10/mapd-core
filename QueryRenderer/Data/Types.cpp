@@ -3,10 +3,10 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorRGBA;
+using ::Rendering::Colors::ColorHCL;
 using ::Rendering::Colors::ColorHSL;
 using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorHCL;
+using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::Colors::ColorUnion;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 
@@ -240,6 +240,8 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
   switch (typeinfo.get_type()) {
     case kINT:
       return QueryDataType::INT;
+    case kNUMERIC:
+    case kDECIMAL:
     case kBIGINT:
       return QueryDataType::INT64;
     case kFLOAT:

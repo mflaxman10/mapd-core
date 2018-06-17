@@ -1,9 +1,9 @@
 #include "BaseMark.h"
 #include <Rendering/Renderer/GL/GLResourceManager.h>
-#include "../Scales/Utils.h"
-#include "../Projections/Projection.h"
-#include "../Utils/ShaderUtils.h"
 #include <regex>
+#include "../Projections/Projection.h"
+#include "../Scales/Utils.h"
+#include "../Utils/ShaderUtils.h"
 
 namespace QueryRenderer {
 
@@ -128,11 +128,11 @@ std::function<void(const std::string& propName, const rapidjson::Value& jsonval)
 std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateColorPropFunc(
     BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
-    RUNTIME_EX_ASSERT(
-        (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
-                                             jsonval,
-                                             "\"" + propName + "\" mark color property must be a scale/data "
+    RUNTIME_EX_ASSERT((jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
+                      RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
+                                                           jsonval,
+                                                           "\"" + propName +
+                                                               "\" mark color property must be a scale/data "
                                                                "reference, a string, or a color packed "
                                                                "into a 32-bit int/uint."));
   };
@@ -262,11 +262,13 @@ void BaseMark::setProjection(const std::string& projectionName, ProjectionShPtr 
   setShaderDirty();
 }
 
-void BaseMark::addProjectionFuncToProp(std::string& propName, const std::string& propFuncName) {
+std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName, const std::string& propFuncName) {
   std::regex projectionFuncRegex("get(?:x|y)(?:[\\w]+)?");
+  auto projPropStr = propName;
   if (std::regex_match(propFuncName, projectionFuncRegex)) {
-    propName = "project" + propName + "(" + propName + ")";
+    projPropStr = "project" + propName + "\\(" + propName + "\\)";
   }
+  return projPropStr;
 }
 
 bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
@@ -1094,17 +1096,24 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType, const RefObjShP
 
 void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs,
                                               const BaseRenderPropertyConstSet props) {
-  std::string propName;
+  std::string propName, projPropRegexName;
   ShaderUtils::str_itr_range funcRange;
 
   for (auto prop : props) {
     propName = prop->getName();
     const std::string propFuncName = prop->getGLSLFunc();
+    const auto is_decimal = prop->isDecimal();
 
-    addProjectionFuncToProp(propName, propFuncName);
+    projPropRegexName = addProjectionFuncRegexToProp(propName, propFuncName);
 
     // NOTE(adb): This will NOT match a function that has whitespace or more than one argument. If such functions are
     // added in the future, we will need to revisit this expression.
+
+    // TODO(croot): should we handle balanced parentheses matching?
+    // This is not possible with std::regex unless you do some kind of
+    // recursive pattern matching. There are ways to do it with other regex
+    // systems. For example, you can do it with pcre - see https://regex101.com/r/fG4rZ8/3
+    // & https://www.andrewzammit.com/blog/regexp-matching-balanced-parenthesis-and-quotes-greedy-non-recursive/
     std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>\\(\\)]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
@@ -1120,10 +1129,12 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       // do there as well, but it is likely rare that the same
       // scale be referenced many times at this point (11/9/15), so
       // it's probably not worth the effort to optimize at this point.
-      std::string suffix = "_" + prop->getName();
+      std::string suffix = "_" + propName;
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
+
+      std::regex propArgRegex("(" + funcName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" + projPropRegexName + "(\\s*\\))");
 
       bool found = false;
       for (auto& shaderSrc : shaderSrcs) {
@@ -1137,22 +1148,16 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
 
           boost::replace_range(shaderSrc, funcRange, scaleCode);
 
-          if (prop->isDecimal()) {
-            if (*prop->getOutTypeGL() == *scalePtr->getDomainTypeGL()) {
-              shaderSrc = std::regex_replace(
-                  shaderSrc, funcRegex, funcName + "(convertDecimalToDouble($1, " + propName + "_ExpScale))");
-            } else {
-              shaderSrc = std::regex_replace(
-                  shaderSrc,
-                  funcRegex,
-                  funcName + "(" + domainType + "(convertDecimalToDouble($1, " + propName + "_ExpScale)))");
-            }
+          if ((!is_decimal && *prop->getInTypeGL() == *scalePtr->getDomainTypeGL()) ||
+              (is_decimal && *prop->getOutTypeGL() == *scalePtr->getDomainTypeGL())) {
+            boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
           } else {
-            if (*prop->getInTypeGL() == *scalePtr->getDomainTypeGL()) {
-              boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
-            } else {
-              shaderSrc = std::regex_replace(shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
-            }
+            shaderSrc = std::regex_replace(shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
+          }
+
+          if (is_decimal) {
+            shaderSrc = std::regex_replace(
+                shaderSrc, propArgRegex, "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
           }
         }
       }
@@ -1160,9 +1165,11 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       RUNTIME_EX_ASSERT(
           found,
           std::string(*this) + ": Cannot find a properly defined \"" + propFuncName + "\" function in the shader.");
-    } else if (prop->isDecimal()) {
+    } else if (is_decimal) {
+      std::regex propArgRegex("(" + propFuncName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" + propName + "(\\s*\\))");
       for (auto& shaderSrc : shaderSrcs) {
-        shaderSrc = std::regex_replace(shaderSrc, funcRegex, "convertDecimalToDouble($1, " + propName + "_ExpScale)");
+        shaderSrc = std::regex_replace(
+            shaderSrc, propArgRegex, "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
       }
     }
   }

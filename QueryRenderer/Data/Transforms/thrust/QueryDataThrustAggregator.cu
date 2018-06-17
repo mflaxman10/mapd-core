@@ -1,14 +1,14 @@
 #include "../AggXformOp.h"
 
-#include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
 #include "../../../Utils/NumericUtils.h"
+#include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
 
+#include <thrust/binary_search.h>
 #include <thrust/device_vector.h>
-#include <thrust/extrema.h>
 #include <thrust/execution_policy.h>
+#include <thrust/extrema.h>
 #include <thrust/reduce.h>
 #include <thrust/unique.h>
-#include <thrust/binary_search.h>
 
 namespace QueryRenderer {
 
@@ -177,6 +177,25 @@ void AggMissingOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDa
 
 /************************ MIN evaluation ************************/
 namespace {
+
+// taken from SqlTypesLayout.h exp_to_scale
+// TODO(croot): Copying that function here as otherwise #include<SqlTypesLayout.h>
+// gets a bunch of compilation warnings that need to be fixed.
+// Once those are fixed, we can remove this.
+inline double exp_to_scale(const unsigned exp) {
+  double res = 1;
+  for (unsigned i = 0; i < exp; ++i) {
+    res *= 10;
+  }
+  return res;
+}
+
+struct DecimalConverter {
+  const double scale;
+  DecimalConverter(const unsigned exponent) : scale(exp_to_scale(exponent)) {}
+  __host__ __device__ double operator()(const int64_t& val) const { return static_cast<double>(val) / scale; }
+};
+
 template <typename T, int numElems = 1>
 struct MinimumEval {
   struct nullCompare {
@@ -208,6 +227,10 @@ struct MinimumEval {
     }
   };
 
+  static AggDataList getReturnVal(const SQLTypeInfo& type_info, const T& val) {
+    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+  }
+
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
@@ -227,9 +250,19 @@ struct MinimumEval {
       auto minelem = ::thrust::min_element(::thrust::device, col->begin(), col->end(), nullCompare(nullval));
       val = *minelem;
     }
-    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+    return getReturnVal(inputinfo.typeInfo, val);
   }
 };
+
+template <>
+AggDataList MinimumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info, const int64_t& val) {
+  if (type_info.is_decimal()) {
+    DecimalConverter conv(type_info.get_scale());
+    return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, conv(val))};
+  }
+  return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<int64_t>::getQueryDataType(), val)};
+}
+
 }  // namespace
 
 void AggMinOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -274,6 +307,10 @@ struct MaximumEval {
     }
   };
 
+  static AggDataList getReturnVal(const SQLTypeInfo& type_info, const T& val) {
+    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+  }
+
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
@@ -293,9 +330,18 @@ struct MaximumEval {
       auto maxelem = ::thrust::max_element(::thrust::device, col->begin(), col->end(), nullCompare(nullval));
       val = *maxelem;
     }
-    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+    return getReturnVal(inputinfo.typeInfo, val);
   }
 };
+
+template <>
+AggDataList MaximumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info, const int64_t& val) {
+  if (type_info.is_decimal()) {
+    DecimalConverter conv(type_info.get_scale());
+    return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, conv(val))};
+  }
+  return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<int64_t>::getQueryDataType(), val)};
+}
 }  // namespace
 
 void AggMaxOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -334,6 +380,10 @@ struct SumEval {
     }
   };
 
+  static AggDataList getReturnVal(const SQLTypeInfo& type_info, const T& val) {
+    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+  }
+
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
@@ -355,9 +405,18 @@ struct SumEval {
       val = ::thrust::transform_reduce(
           ::thrust::device, col->begin(), col->end(), nullTransform(nullval), T(0), ::thrust::plus<T>());
     }
-    return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
+    return getReturnVal(inputinfo.typeInfo, val);
   }
 };
+
+template <>
+AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info, const int64_t& val) {
+  if (type_info.is_decimal()) {
+    DecimalConverter conv(type_info.get_scale());
+    return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, conv(val))};
+  }
+  return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<int64_t>::getQueryDataType(), val)};
+}
 }  // namespace
 
 void AggSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -371,6 +430,7 @@ void AggSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPt
 
 /******************** SQDIFFSUM evaluation ********************/
 namespace {
+
 template <typename T, int numElems = 1>
 struct SqDiffSumEval {
   struct isNull {
@@ -381,27 +441,6 @@ struct SqDiffSumEval {
         return true;
       }
       return false;
-    }
-  };
-  template <typename FType>
-  struct keysquareddiff : public isNull {
-    const int64_t _invalidkey;
-    FType _val;
-
-    keysquareddiff(const int64_t invalidkey, const FType& val, const T nullval)
-        : isNull(nullval), _invalidkey(invalidkey), _val(val) {}
-
-    __host__ __device__ FType operator()(const ::thrust::tuple<T, int64_t>& val) const {
-      if (::thrust::get<1>(val) == _invalidkey) {
-        return FType(0);
-      }
-
-      auto numval = ::thrust::get<0>(val);
-      if (isNull::operator()(numval)) {
-        return FType(0);
-      }
-      auto diff = static_cast<FType>(numval) - _val;
-      return diff * diff;
     }
   };
 
@@ -417,6 +456,22 @@ struct SqDiffSumEval {
       }
       auto diff = static_cast<FType>(x) - _val;
       return diff * diff;
+    }
+  };
+
+  template <typename FType>
+  struct keysquareddiff : public squarediff<FType> {
+    const int64_t _invalidkey;
+
+    keysquareddiff(const int64_t invalidkey, const FType& val, const T nullval)
+        : squarediff<FType>(val, nullval), _invalidkey(invalidkey) {}
+
+    __host__ __device__ FType operator()(const ::thrust::tuple<T, int64_t>& val) const {
+      if (::thrust::get<1>(val) == _invalidkey) {
+        return FType(0);
+      }
+
+      return squarediff<FType>::operator()(::thrust::get<0>(val));
     }
   };
 
@@ -450,6 +505,83 @@ struct SqDiffSumEval {
     return {std::make_shared<AnyDataType>(TypeToQueryDataTypeSelector<OutType>::getQueryDataType(), val)};
   }
 };
+
+template <>
+struct SqDiffSumEval<int64_t> {
+  struct isNull {
+    const int64_t _nullval;
+    isNull(const int64_t nullval) : _nullval(nullval) {}
+    __host__ __device__ bool operator()(const int64_t& v) const {
+      if (v == _nullval) {
+        return true;
+      }
+      return false;
+    }
+  };
+
+  // squarediff<int64_t> computes the squared difference from a value
+  struct squarediff : public isNull {
+    double _val;
+    DecimalConverter conv;
+    const bool conv_decimal;
+    squarediff(const double val, const SQLTypeInfo& type_info)
+        : isNull(getNullValue<int64_t>(type_info)),
+          _val(val),
+          conv(type_info.get_scale()),
+          conv_decimal(type_info.is_decimal()) {}
+
+    __host__ __device__ double operator()(const int64_t& x) const {
+      if (isNull::operator()(x)) {
+        return double(0);
+      }
+      auto diff = (conv_decimal ? conv(x) : static_cast<double>(x)) - _val;
+      return diff * diff;
+    }
+  };
+
+  struct keysquareddiff : public squarediff {
+    const int64_t _invalidkey;
+
+    keysquareddiff(const int64_t invalidkey, const double& val, const SQLTypeInfo& type_info)
+        : squarediff(val, type_info), _invalidkey(invalidkey) {}
+
+    __host__ __device__ double operator()(const ::thrust::tuple<int64_t, int64_t>& val) const {
+      if (::thrust::get<1>(val) == _invalidkey) {
+        return double(0);
+      }
+
+      return squarediff::operator()(::thrust::get<0>(val));
+    }
+  };
+
+  static AggDataList eval(const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const CudaMappedBuffers::InputInfo& inputinfo,
+                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
+                          const AnyDataType& mean) {
+    double val(0);
+    auto col = thrust::getThrustVboColumn<int64_t>(thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
+    if (keyCol) {
+      auto zip_begin = ::thrust::make_zip_iterator(::thrust::make_tuple(col->begin(), keyCol->begin()));
+      auto zip_end = ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+      val = ::thrust::transform_reduce(zip_begin,
+                                       zip_end,
+                                       keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.typeInfo),
+                                       double(0),
+                                       ::thrust::plus<double>());
+    } else {
+      val = ::thrust::transform_reduce(col->begin(),
+                                       col->end(),
+                                       squarediff(mean.getVal<double>(), inputinfo.typeInfo),
+                                       double(0),
+                                       ::thrust::plus<double>());
+    }
+    return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+  }
+};
+
 }  // namespace
 
 void AggSqDiffSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -467,6 +599,18 @@ void AggSqDiffSumOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrust
 namespace {
 template <typename T, int numElems = 1>
 struct DistinctEval {
+  static AggDataList getReturnVal(const SQLTypeInfo& type_info,
+                                  ::thrust::device_vector<T>& distinctvec,
+                                  const size_t numresults) {
+    std::vector<T> h_results(numresults);
+
+    // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
+    // This is likely because the std::vector copy does an iteration through the iterators.
+    // A direct memcpy is much, much faster.
+    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec.data()), numresults * sizeof(T));
+    return {std::make_shared<AnyDataType>(std::move(h_results))};
+  }
+
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
@@ -502,15 +646,33 @@ struct DistinctEval {
     auto newend = ::thrust::unique(::thrust::device, distinctvec.begin(), distinctvec.end());
 
     const auto numresults = newend - distinctvec.begin();
-    std::vector<T> h_results(numresults);
-
-    // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
-    // This is likely because the std::vector copy does an iteration through the iterators.
-    // A direct memcpy is much, much faster.
-    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec.data()), numresults * sizeof(T));
-    return {std::make_shared<AnyDataType>(std::move(h_results))};
+    return getReturnVal(inputinfo.typeInfo, distinctvec, numresults);
   }
 };
+
+template <>
+AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
+                                                ::thrust::device_vector<int64_t>& distinctvec,
+                                                const size_t numresults) {
+  std::vector<int64_t> h_results(numresults);
+
+  // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
+  // This is likely because the std::vector copy does an iteration through the iterators.
+  // A direct memcpy is much, much faster.
+  cuMemcpyDtoH(
+      &h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec.data()), numresults * sizeof(int64_t));
+  if (type_info.is_decimal()) {
+    DecimalConverter conv(type_info.get_scale());
+    std::vector<double> conv_h_results(numresults);
+    // TODO(croot): multi-thread this conversion or use thrust, or do one or the other depending on available memory?
+    // Right now I'm making the assumption that the cardinality of a decimal column will be small, in which case
+    // this conversion will be quick.
+    std::transform(
+        h_results.begin(), h_results.end(), conv_h_results.begin(), [&conv](const int64_t v) { return conv(v); });
+    return {std::make_shared<AnyDataType>(std::move(conv_h_results))};
+  }
+  return {std::make_shared<AnyDataType>(std::move(h_results))};
+}
 }  // namespace
 
 void AggDistinctOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -526,6 +688,25 @@ void AggDistinctOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustD
 namespace {
 template <typename T, int numElems = 1>
 struct DistinctHistogramEval {
+  static AggDataList getReturnVal(const SQLTypeInfo& type_info,
+                                  ::thrust::device_vector<T>& resultvec,
+                                  ::thrust::device_vector<uint32_t>& resultcntvec,
+                                  const size_t numresults) {
+    // TODO(croot): use data mgr to allocate these extra arrays
+    std::vector<T> h_results(numresults);
+    std::vector<uint32_t> h_resultscnt(numresults);
+
+    // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
+    // This is likely because the std::vector copy does an iteration through the iterators.
+    // A direct memcpy is much, much faster.
+    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultvec.data()), numresults * sizeof(T));
+    cuMemcpyDtoH(
+        &h_resultscnt[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultcntvec.data()), numresults * sizeof(uint32_t));
+
+    return {std::make_shared<AnyDataType>(std::move(h_results)),
+            std::make_shared<AnyDataType>(std::move(h_resultscnt))};
+  }
+
   static AggDataList eval(const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
@@ -593,22 +774,40 @@ struct DistinctHistogramEval {
                                            resultcntvec.begin());
 
     auto numresults = newends.first - resultvec.begin();
-
-    // TODO(croot): use data mgr to allocate these extra arrays
-    std::vector<T> h_results(numresults);
-    std::vector<uint32_t> h_resultscnt(numresults);
-
-    // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
-    // This is likely because the std::vector copy does an iteration through the iterators.
-    // A direct memcpy is much, much faster.
-    cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultvec.data()), numresults * sizeof(T));
-    cuMemcpyDtoH(
-        &h_resultscnt[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultcntvec.data()), numresults * sizeof(uint32_t));
-
-    return {std::make_shared<AnyDataType>(std::move(h_results)),
-            std::make_shared<AnyDataType>(std::move(h_resultscnt))};
+    return getReturnVal(inputinfo.typeInfo, resultvec, resultcntvec, numresults);
   }
 };
+
+template <>
+AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
+                                                         ::thrust::device_vector<int64_t>& resultvec,
+                                                         ::thrust::device_vector<uint32_t>& resultcntvec,
+                                                         const size_t numresults) {
+  // TODO(croot): use data mgr to allocate these extra arrays
+  std::vector<int64_t> h_results(numresults);
+  std::vector<uint32_t> h_resultscnt(numresults);
+
+  // NOTE: cuMemcpy is much faster than thrust copy routines such as std::vector<T>(resultvec.begin(), newends.first))
+  // This is likely because the std::vector copy does an iteration through the iterators.
+  // A direct memcpy is much, much faster.
+  cuMemcpyDtoH(&h_results[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultvec.data()), numresults * sizeof(int64_t));
+  cuMemcpyDtoH(
+      &h_resultscnt[0], (CUdeviceptr)::thrust::raw_pointer_cast(resultcntvec.data()), numresults * sizeof(uint32_t));
+
+  if (type_info.is_decimal()) {
+    DecimalConverter conv(type_info.get_scale());
+    std::vector<double> conv_h_results(numresults);
+    // TODO(croot): multi-thread this conversion or use thrust, or do one or the other depending on available memory?
+    // Right now I'm making the assumption that the cardinality of a decimal column will be small, in which case
+    // this conversion will be quick.
+    std::transform(
+        h_results.begin(), h_results.end(), conv_h_results.begin(), [&conv](const int64_t v) { return conv(v); });
+    return {std::make_shared<AnyDataType>(std::move(conv_h_results)),
+            std::make_shared<AnyDataType>(std::move(h_resultscnt))};
+  }
+
+  return {std::make_shared<AnyDataType>(std::move(h_results)), std::make_shared<AnyDataType>(std::move(h_resultscnt))};
+}
 }  // namespace
 
 void AggDistinctHistogramOp::Evaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,

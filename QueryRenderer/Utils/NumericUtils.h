@@ -1,10 +1,10 @@
 #ifndef QUERYRENDERER_NUMERICUTILS_H_
 #define QUERYRENDERER_NUMERICUTILS_H_
 
+#include <Rendering/RenderError.h>
 #include <Shared/sqltypes.h>
 #include <string>
 #include <typeinfo>
-#include <Rendering/RenderError.h>
 
 namespace QueryRenderer {
 
@@ -27,6 +27,8 @@ T getNullValue(const SQLTypeInfo& type_info) {
     case kINT:
       return static_cast<T>(NULL_INT);
     case kBIGINT:
+    case kNUMERIC:
+    case kDECIMAL:
       return static_cast<T>(NULL_BIGINT);
     default:
 #ifndef __CUDACC__

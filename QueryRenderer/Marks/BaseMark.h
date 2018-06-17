@@ -1,9 +1,9 @@
 #ifndef QUERYRENDERER_MARKS_MARK_H_
 #define QUERYRENDERER_MARKS_MARK_H_
 
-#include "Enums.h"
-#include "../Types.h"
 #include "../PerGpuData.h"
+#include "../Types.h"
+#include "Enums.h"
 #include "RenderProperty.h"
 
 #include <Rendering/Renderer/GL/GLRenderer.h>
@@ -88,7 +88,7 @@ class BaseMark {
   static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateEnumPropFunc(
       BaseMark& mark);
 
-  static void addProjectionFuncToProp(std::string& propName, const std::string& propFuncName);
+  static std::string addProjectionFuncRegexToProp(const std::string& propName, const std::string& propFuncName);
 
   GeomType _type;
 

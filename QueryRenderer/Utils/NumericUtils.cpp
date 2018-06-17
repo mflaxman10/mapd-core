@@ -5,6 +5,9 @@ namespace QueryRenderer {
 template <>
 float getNullValue<float>(const SQLTypeInfo& type_info) {
   switch (type_info.get_type()) {
+    case kNUMERIC:
+    case kDECIMAL:
+      return static_cast<float>(NULL_BIGINT);
     case kFLOAT:
       return NULL_FLOAT;
     default:
@@ -21,6 +24,9 @@ float getNullValue<float>(const SQLTypeInfo& type_info) {
 template <>
 double getNullValue<double>(const SQLTypeInfo& type_info) {
   switch (type_info.get_type()) {
+    case kNUMERIC:
+    case kDECIMAL:
+      return static_cast<double>(NULL_BIGINT);
     case kFLOAT:
       return static_cast<double>(NULL_FLOAT);
     case kDOUBLE:

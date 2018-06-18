@@ -9,7 +9,7 @@ struct FastSymbolTemplate_Vert {
 };
 
 const std::string FastSymbolTemplate_Vert::source =
-R"glsl(
+    R"glsl(
 // VERTEX SHADER
 
 #version 450 core
@@ -235,6 +235,12 @@ in inTkey key;
 #endif
 uniform inTkey invalidKey;
 #endif
+
+// TODO(croot): create general conversion utilities somewhere
+// that can be added via #include
+double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+    return double(val) / double(scale);
+}
 
 outTshape getshape(in inTshape shape) {
 #if inTshapeEnum == outTshapeEnum

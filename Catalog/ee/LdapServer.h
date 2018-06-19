@@ -24,7 +24,7 @@ class LdapServer {
   void perform_ldap_login(const std::string& dbname, const std::string& username, const std::string& password);
   bool inUse();
   bool isRoleSyncInUse();
-  std::string& get_superuser_rolename(); 
+  std::string& get_superuser_rolename();
 
  private:
   AuthMetadata authMetadata_;

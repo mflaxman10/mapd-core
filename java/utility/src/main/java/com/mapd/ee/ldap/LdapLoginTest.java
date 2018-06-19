@@ -1,0 +1,206 @@
+package com.mapd.ee.ldap;
+
+import static com.mapd.tests.MapdAsserts.assertEqual;
+import static com.mapd.tests.MapdAsserts.shouldThrowException;
+import static java.util.Arrays.asList;
+
+import java.util.HashSet;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.mapd.tests.MapdTestClient;
+import com.unboundid.ldap.listener.InMemoryDirectoryServer;
+import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
+import com.unboundid.ldap.listener.InMemoryListenerConfig;
+
+/**
+ *  LDAP bases login integration test.
+ *  
+ *  Start the mapd server with following arguments to enable LDAP authentication suitable for this test.
+ *  <pre>
+ *    --ldap-uri 'ldap://localhost:10389' 
+ *    --ldap-dn 'uid=$USERNAME,ou=people,dc=mapd,dc=com' 
+ *    --ldap-role-query-url 'ldap://localhost:10389/ou=groups,dc=mapd,dc=com?cn?sub?(uniqueMember=uid=$USERNAME,ou=people,dc=mapd,dc=com)' 
+ *    --ldap-role-query-regex 'mapd_(.*)' --ldap-superuser-role 'superuser'
+ *  </pre>
+ */
+public class LdapLoginTest {
+  final static Logger logger = LoggerFactory.getLogger(LdapLoginTest.class);
+  
+  static InMemoryDirectoryServer directoryServer;
+  
+  public static void main(String[] args) throws Exception {
+    LdapLoginTest test = new LdapLoginTest();
+    
+    InMemoryDirectoryServerConfig config = new InMemoryDirectoryServerConfig("dc=mapd,dc=com");
+    config.addAdditionalBindCredentials("cn=admin", "password");
+    config.setSchema(null);
+    config.setEnforceAttributeSyntaxCompliance(false);
+    config.setEnforceSingleStructuralObjectClass(false);
+    config.setListenerConfigs(InMemoryListenerConfig.createLDAPConfig("LDAP", 10389));
+    
+    directoryServer = new InMemoryDirectoryServer(config);
+    directoryServer.importFromLDIF(true, LdapLoginTest.class.getResource("ldap.ldif").getPath());
+    directoryServer.startListening();
+
+    try {
+      test.runLdapLoginTest();
+    } finally {
+      directoryServer.shutDown(true);
+    }
+  }
+  
+  void assertRoles(String username, List<String> roles, List<String> tables_selectable, List<String> tables_not_selectable) throws Exception {
+    MapdTestClient user = MapdTestClient.getClient("localhost", 9091, "mapd", username, username+"_password");
+    assertEqual(new HashSet<Object>(roles), user.get_all_roles_for_user(username));
+    
+    for (String table: tables_selectable) {
+      user.runSql("SELECT * FROM " + table+";");
+    }
+    
+    for (String table:tables_not_selectable) {
+      shouldThrowException("SHould not allow select",() -> user.runSql("SELECT * FROM " + table+";") );
+    }
+    
+    user.disconnect();
+  }
+  
+  
+  
+  void runLdapLoginTest() throws Exception {
+    logger.info("runLdapLoginTest()");
+    
+    MapdTestClient su = MapdTestClient.getClient("localhost", 9091, "mapd", "mapd", "HyperInteractive"); 
+    
+    // create roles
+    su.runSql("CREATE ROLE sales_role;");
+    su.runSql("CREATE ROLE marketing_role;");
+    su.runSql("CREATE ROLE guest_role;");
+    
+    // create tables
+    su.runSql("CREATE TABLE sales_table (id INTEGER);");
+    su.runSql("CREATE TABLE marketing_table (id INTEGER);");
+    su.runSql("CREATE TABLE guest_table (id INTEGER);");
+    
+    
+    // grant to individual groups
+    su.runSql("GRANT SELECT ON TABLE sales_table TO sales_role;");
+    su.runSql("GRANT SELECT ON TABLE marketing_table TO marketing_role;");
+    su.runSql("GRANT SELECT ON TABLE guest_table TO guest_role;");
+
+    String username = "dba";
+    List<String> roles = asList(username);
+    List<String> tables_selectable = asList("sales_table", "marketing_table", "guest_table");
+    List<String> tables_not_selectable = asList();
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    username = "jason";
+    roles = asList(username, "sales_role", "marketing_role");
+    tables_selectable = asList("sales_table", "marketing_table");
+    tables_not_selectable = asList("guest_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+
+    username = "bob";
+    roles = asList(username, "sales_role");
+    tables_selectable = asList("sales_table");
+    tables_not_selectable = asList("marketing_table", "guest_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    username = "bill";
+    roles = asList(username, "marketing_role");
+    tables_selectable = asList("marketing_table");
+    tables_not_selectable = asList("guest_table", "sales_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    // remove sales role from jason
+    directoryServer.modify("dn: cn=mapd_sales_role,ou=groups,dc=mapd,dc=com" , 
+        "changetype: modify" , 
+        "delete: uniqueMember" , 
+        "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
+    
+    username = "jason";
+    roles = asList(username, "marketing_role");
+    tables_selectable = asList("marketing_table");
+    tables_not_selectable = asList("guest_table", "sales_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+
+    // add guest roles to jason
+    directoryServer.modify("dn: cn=mapd_guest_role,ou=groups,dc=mapd,dc=com" , 
+        "changetype: modify" , 
+        "add: uniqueMember" , 
+        "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
+    
+    username = "jason";
+    roles = asList(username, "marketing_role", "guest_role");
+    tables_selectable = asList("marketing_table", "guest_table");
+    tables_not_selectable = asList("sales_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    // remove marketing role from jason
+    directoryServer.modify("dn: cn=mapd_marketing_role,ou=groups,dc=mapd,dc=com" , 
+        "changetype: modify" , 
+        "delete: uniqueMember" , 
+        "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
+    
+    username = "jason";
+    roles = asList(username, "guest_role");
+    tables_selectable = asList("guest_table");
+    tables_not_selectable = asList("sales_table", "marketing_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    
+    // check that the other users have not changed!
+    username = "bob";
+    roles = asList(username, "sales_role");
+    tables_selectable = asList("sales_table");
+    tables_not_selectable = asList("marketing_table", "guest_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    username = "bill";
+    roles = asList(username, "marketing_role");
+    tables_selectable = asList("marketing_table");
+    tables_not_selectable = asList("guest_table", "sales_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+
+    
+    // revoke superuser rights from dba
+    directoryServer.modify("dn: cn=mapd_superuser,ou=groups,dc=mapd,dc=com" , 
+        "changetype: modify" , 
+        "delete: uniqueMember" , 
+        "uniqueMember: uid=dba,ou=people,dc=mapd,dc=com");
+
+    username = "dba";
+    roles = asList(username);
+    tables_selectable = asList();
+    tables_not_selectable = asList("sales_table", "marketing_table", "guest_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    // make dba a superuser again
+    directoryServer.modify("dn: cn=mapd_superuser,ou=groups,dc=mapd,dc=com" , 
+        "changetype: modify" , 
+        "add: uniqueMember" , 
+        "uniqueMember: uid=dba,ou=people,dc=mapd,dc=com");
+
+    username = "dba";
+    roles = asList(username);
+    tables_selectable = asList("sales_table", "marketing_table", "guest_table");
+    tables_not_selectable = asList();
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+   
+    // check no monkey business took place
+    username = "bob";
+    roles = asList(username, "sales_role");
+    tables_selectable = asList("sales_table");
+    tables_not_selectable = asList("marketing_table", "guest_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+    username = "bill";
+    roles = asList(username, "marketing_role");
+    tables_selectable = asList("marketing_table");
+    tables_not_selectable = asList("guest_table", "sales_table");
+    assertRoles(username, roles, tables_selectable, tables_not_selectable);
+    
+  }
+}

@@ -18,8 +18,13 @@ class LdapServer {
  public:
   LdapServer();
   LdapServer(const AuthMetadata& authMetadata);
-  bool authenticate_user(const std::string& userName, const std::string& passwd);
+  bool authenticate_user(const std::string& userName,
+                         const std::string& passwd,
+                         std::vector<std::string>& ldap_user_roles);
+  void perform_ldap_login(const std::string& dbname, const std::string& username, const std::string& password);
   bool inUse();
+  bool isRoleSyncInUse();
+  std::string& get_superuser_rolename(); 
 
  private:
   AuthMetadata authMetadata_;

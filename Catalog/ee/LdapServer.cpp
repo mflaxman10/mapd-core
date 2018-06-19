@@ -6,16 +6,14 @@
  */
 
 #include "LdapServer.h"
+#include "Catalog/Catalog.h"
 
 LdapServer::LdapServer() {
-#ifdef MAPD_EDITION_EE
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";
-#endif  // MAPD_EDITION_EE
   ldapInUse = false;
 }
 
 LdapServer::LdapServer(const AuthMetadata& authMetadata) : ldapInUse(false) {
-#ifdef MAPD_EDITION_EE
   if (authMetadata.uri.empty()) {
     ldapInUse = false;
   } else {
@@ -24,15 +22,28 @@ LdapServer::LdapServer(const AuthMetadata& authMetadata) : ldapInUse(false) {
     ldapInUse = true;
     authMetadata_ = authMetadata;
   }
-#endif  // MAPD_EDITION_EE
 }
 
 bool LdapServer::inUse() {
   return ldapInUse;
 }
 
-bool LdapServer::authenticate_user(const std::string& userName, const std::string& passwd) {
-#ifdef MAPD_EDITION_EE
+
+bool LdapServer::isRoleSyncInUse() {
+  return inUse() && !authMetadata_.ldapQueryUrl.empty();
+}
+
+std::string& LdapServer::get_superuser_rolename() {
+  return authMetadata_.ldapSuperUserRole;
+}
+
+void LdapServer::perform_ldap_login(const std::string& dbname, const std::string& username, const std::string& password) {
+  throw std::runtime_error("Invalid credentials.");
+}
+
+bool LdapServer::authenticate_user(const std::string& userName,
+                                   const std::string& passwd,
+                                   std::vector<std::string>& ldap_user_roles) {
   LDAP* ldp;
   int rc, version;
   berval creds;
@@ -65,7 +76,4 @@ bool LdapServer::authenticate_user(const std::string& userName, const std::strin
   LOG(INFO) << " User " << userName << " successfully logged in with LDAP authentication";
   ldap_unbind_ext_s(ldp, NULL, NULL);
   return true;
-#else
-  return false;
-#endif  // MAPD_EDITION_EE
 }

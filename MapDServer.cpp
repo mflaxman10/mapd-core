@@ -252,6 +252,18 @@ int main(int argc, char** argv) {
                      po::value<std::string>(&authMetadata.distinguishedName)
                          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
                      "ldap DN Distinguished Name. Enterprise only.");
+  desc.add_options()("ldap-role-query-url",
+                     po::value<std::string>(&authMetadata.ldapQueryUrl)
+                         ->default_value(std::string("")),
+                     "ldap query role URL. Enterprise only.");
+  desc.add_options()("ldap-role-query-regex",
+                     po::value<std::string>(&authMetadata.ldapRoleRegex)
+                         ->default_value(std::string("")),
+                     "RegEx to use to extract role from role query result. Enterprise only.");
+  desc.add_options()("ldap-superuser-role",
+                     po::value<std::string>(&authMetadata.ldapSuperUserRole)
+                         ->default_value(std::string("")),
+                     "The role name to identify a superuser. Enterprise only.");
 #endif  // MAPD_EDITION_EE
   desc.add_options()("flush-log",
                      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),

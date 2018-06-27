@@ -7,6 +7,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/extrema.h>
+#include <thrust/gather.h>
 #include <thrust/inner_product.h>
 #include <thrust/reduce.h>
 #include <thrust/unique.h>

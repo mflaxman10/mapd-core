@@ -23,8 +23,6 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                      const size_t offsetBytes,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
-  void debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx);
-
  private:
   explicit GLVertexBuffer(const RendererWkPtr& rendererPtr,
                           BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,

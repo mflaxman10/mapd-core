@@ -43,6 +43,10 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
   std::pair<size_t, size_t> getBufferLayoutData(const GLBufferLayoutShPtr& layoutPtr) const;
   std::pair<size_t, size_t> getBufferLayoutDataAtIndex(const size_t idx) const;
 
+#ifndef NDEBUG
+  void debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx);
+#endif  // NDEBUG
+
  protected:
   explicit GLLayoutManagerBuffer(const RendererWkPtr& rendererPtr,
                                  GLResourceType rsrcType,

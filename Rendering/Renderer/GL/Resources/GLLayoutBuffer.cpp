@@ -1,5 +1,10 @@
 #include "GLLayoutBuffer.h"
 #include "../GLResourceManager.h"
+#ifndef NDEBUG
+#include <iostream>
+#include <string>
+#include <ostream>
+#endif  // NDEBUG
 
 namespace Rendering {
 namespace GL {
@@ -125,6 +130,73 @@ std::pair<size_t, size_t> GLLayoutManagerBuffer::getBufferLayoutDataAtIndex(cons
   return std::make_pair(data.usedBytes, data.offsetBytes);
 }
 
+#ifndef NDEBUG
+void GLLayoutManagerBuffer::debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx) {
+  // NOTE: the data ptr should have been populated with a
+  // GLBaseBuffer::getBufferData() call beforehand.
+
+  // TODO(croot): no real need to have the user supply the data argument.
+  // We can gather the data here using the getBufferData call
+  // since we have the layout and know the offset and size to gether.
+  // The only issue is repeated calls to this function. Perhaps a better
+  // way is to supply a list of idxs to debug or somehow provide an
+  // iterator to iterate through.
+
+  RUNTIME_EX_ASSERT(layoutPtr, "A layout is needed to properly print data");
+
+  auto layoutData = getBufferLayoutData(layoutPtr);
+  auto offset = layoutData.second;
+
+  unsigned char* chardata = (unsigned char*)(data);
+
+  auto numAttrs = layoutPtr->numAttributes();
+  auto bytesPerVertex = layoutPtr->getNumBytesPerItem();
+
+  RUNTIME_EX_ASSERT(idx < static_cast<size_t>(numItems(layoutPtr)),
+                    "The index " + std::to_string(idx) +
+                        " extends beyond the number of vertices in the layout-defined buffer " +
+                        std::to_string(numItems(layoutPtr)));
+
+  auto bufidx = offset + idx * bytesPerVertex;
+  std::cout << "[" << idx << "]:" << std::endl;
+  for (decltype(numAttrs) i = 0; i < numAttrs; ++i) {
+    auto attrinfo = (*layoutPtr)[i];
+    std::cout << "\t[" << i << "] " << attrinfo.name << ": ";
+    switch (attrinfo.type) {
+      case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE: {
+        double* dataval = (double*)(&chardata[bufidx + attrinfo.offset]);
+        std::cout << (*dataval) << std::endl;
+      } break;
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT: {
+        bool doInt64 = false;
+        if (i < numAttrs - 1) {
+          auto nextattrinfo = (*layoutPtr)[i + 1];
+          if (nextattrinfo.name.find("_dummy") == 0) {
+            doInt64 = true;
+          }
+        }
+
+        if (doInt64) {
+          int64_t* dataval = (int64_t*)(&chardata[bufidx + attrinfo.offset]);
+          std::cout << (*dataval) << std::endl;
+          ++i;
+        } else {
+          int* dataval = (int*)(&chardata[bufidx + attrinfo.offset]);
+          std::cout << (*dataval) << std::endl;
+        }
+      } break;
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT64: {
+        int64_t* dataval = (int64_t*)(&chardata[bufidx + attrinfo.offset]);
+        std::cout << (*dataval) << std::endl;
+      } break;
+      default:
+        std::cout << "- currently unsupported type: " << static_cast<int>(attrinfo.type) << std::endl;
+        break;
+    }
+  }
+}
+#endif  // NDEBUG
+
 const GLBaseBufferLayout* GLLayoutManagerBuffer::_getBufferLayoutToUse(const GLBufferLayoutShPtr& layoutPtr,
                                                                        const std::string& errPrefix) const {
   RUNTIME_EX_ASSERT(
@@ -184,9 +256,9 @@ void GLLayoutManagerBuffer::_validateBufferLayout(size_t numBytes,
                                                   bool replaceExistingLayout,
                                                   const std::string& errPrefix) {
   RUNTIME_EX_ASSERT(offsetBytes + numBytes <= getNumBytes(),
-                    "Cannot update buffer with " + std::to_string(numBytes) + " bytes starting at offsetBytes: " +
-                        std::to_string(offsetBytes) + " as it would overrun the length (" +
-                        std::to_string(getNumBytes()) + " bytes) of the buffer.");
+                    "Cannot update buffer with " + std::to_string(numBytes) +
+                        " bytes starting at offsetBytes: " + std::to_string(offsetBytes) +
+                        " as it would overrun the length (" + std::to_string(getNumBytes()) + " bytes) of the buffer.");
 
   if (layoutPtr && _layoutMap.size()) {
     GLBufferLayoutShPtr replLayout;
@@ -204,8 +276,8 @@ void GLLayoutManagerBuffer::_validateBufferLayout(size_t numBytes,
         startItr == boundItrs.second ||
             ((startItr->layoutPtr == layoutPtr || (replaceExistingLayout && startItr->layoutPtr == replLayout)) &&
              ++startItr == boundItrs.second),
-        "Cannot successfully add layout with byte offset: " + std::to_string(offsetBytes) + " and num bytes: " +
-            std::to_string(numBytes) + " as it overlaps with another layout at byte offset: " +
+        "Cannot successfully add layout with byte offset: " + std::to_string(offsetBytes) +
+            " and num bytes: " + std::to_string(numBytes) + " as it overlaps with another layout at byte offset: " +
             std::to_string(boundItrs.first->layoutPtr == layoutPtr ? startItr->offsetBytes
                                                                    : boundItrs.first->offsetBytes));
 
@@ -214,13 +286,13 @@ void GLLayoutManagerBuffer::_validateBufferLayout(size_t numBytes,
     }
 
     boundItrs.first--;
-    RUNTIME_EX_ASSERT(boundItrs.first == _layoutMap.end() || boundItrs.first->layoutPtr == layoutPtr ||
-                          (replaceExistingLayout && boundItrs.first->layoutPtr == replLayout) ||
-                          boundItrs.first->offsetBytes + boundItrs.first->usedBytes <= offsetBytes,
-                      "Cannot successfully add layout with byte offset: " + std::to_string(offsetBytes) +
-                          " as it overlaps with another layout at byte offset: " +
-                          std::to_string(boundItrs.first->offsetBytes) + " and num bytes: " +
-                          std::to_string(boundItrs.first->usedBytes));
+    RUNTIME_EX_ASSERT(
+        boundItrs.first == _layoutMap.end() || boundItrs.first->layoutPtr == layoutPtr ||
+            (replaceExistingLayout && boundItrs.first->layoutPtr == replLayout) ||
+            boundItrs.first->offsetBytes + boundItrs.first->usedBytes <= offsetBytes,
+        "Cannot successfully add layout with byte offset: " + std::to_string(offsetBytes) +
+            " as it overlaps with another layout at byte offset: " + std::to_string(boundItrs.first->offsetBytes) +
+            " and num bytes: " + std::to_string(boundItrs.first->usedBytes));
   }
 }
 

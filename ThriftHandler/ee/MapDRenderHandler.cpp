@@ -1038,37 +1038,36 @@ void MapDRenderHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
 
           if (unusedProjIdx.size()) {
             auto poly_row_id = row_id;
-            if (!ret.row_set.row_desc.empty()) {
-              // rowid hasn't been found yet, look for it
-              if (backref_rowid_idx < 0) {
-                for (i = 0; i < resultRowShapePtr->size(); ++i) {
-                  // TODO(croot): do I need to ignore case or not?
-                  if ((*resultRowShapePtr)[i].get_resname() == "rowid") {
-                    backref_rowid_idx = i;
-                    break;
-                  }
+            // rowid hasn't been found yet, look for it
+            if (backref_rowid_idx < 0) {
+              for (i = 0; i < resultRowShapePtr->size(); ++i) {
+                // TODO(croot): do I need to ignore case or not?
+                if ((*resultRowShapePtr)[i].get_resname() == "rowid") {
+                  backref_rowid_idx = i;
+                  break;
                 }
               }
-
-              // need a rowid
-              // TODO(croot): throw error
-              CHECK(backref_rowid_idx >= 0) << "A rowid is currently required for poly-table rendering";
-
-              // get the true row id of the primary table
-              const auto crt_row = resultRowPtr->getRowAt(row_id);
-              if (crt_row.empty()) {
-                throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " +
-                                         std::to_string(row_id) + " for poly render query \"" +
-                                         render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
-                                         std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
-              }
-
-              const auto scalar_val = boost::get<ScalarTargetValue>(&crt_row[backref_rowid_idx]);
-              CHECK(scalar_val) << "\"rowid\" is not a scalar column";
-              const auto int_val = boost::get<int64_t>(scalar_val);
-              CHECK(int_val) << "\"rowid\" must be an integer";
-              poly_row_id = *int_val;
             }
+
+            // need a rowid
+            if (backref_rowid_idx < 0) {
+              throw std::runtime_error("A \"rowid\" column is required for poly hit-testing.");
+            }
+
+            // get the true row id of the primary table
+            const auto crt_row = resultRowPtr->getRowAt(row_id);
+            if (crt_row.empty()) {
+              throw std::runtime_error("get_result_row_for_pixel(): invalid result entry id " + std::to_string(row_id) +
+                                       " for poly render query \"" + render_manager_->getQueryForQueryCache(table_id) +
+                                       "\" at pixel [" + std::to_string(pixel.x) + ", " + std::to_string(pixel.y) +
+                                       "].");
+            }
+
+            const auto scalar_val = boost::get<ScalarTargetValue>(&crt_row[backref_rowid_idx]);
+            CHECK(scalar_val) << "\"rowid\" is not a scalar column";
+            const auto int_val = boost::get<int64_t>(scalar_val);
+            CHECK(int_val) << "\"rowid\" must be an integer";
+            poly_row_id = *int_val;
 
             // Compile final query to retrieve extra columns
             // TODO(alex): fix potential SQL injection issues?

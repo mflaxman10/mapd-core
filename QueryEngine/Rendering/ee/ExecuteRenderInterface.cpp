@@ -595,8 +595,9 @@ std::shared_ptr<ResultSet> Executor::renderLines(const std::string& queryStr,
       vertexDataTemplate{{lineVertexQueryTargets.primary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType},
                          {lineVertexQueryTargets.secondary_vertex_query_indices, 2 * DefaultNumBytesPerColumnType}};
 
-  const bool is_projection_query =
-      render_query_data->queryRanWithInSituData() || render_query_data->isInSituDataFlagUnset();
+  // Since all polygon queries will be cached, we'll set is_projection_query to false so that the row index of the
+  // resulting result set will be used as the hit-test index. So forcing all is_projection_query arguments to false
+  const bool is_projection_query = false;
   auto data_query_result = getRenderDataTemplate(catalog_,
                                                  render_manager_,
                                                  resultTargets,
@@ -1425,10 +1426,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     std::vector<unsigned int> target_column_indices(resultTargets.size());
     std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
-    // is it a projection query
-    const bool is_projection_query =
-        (render_query_data->queryRanWithInSituData() || render_query_data->isInSituDataFlagUnset()) &&
-        render_query_data->table_names.size() == 1;
+    // Since all polygon queries will be cached, we'll set is_projection_query to false so that the row index of the
+    // resulting result set will be used as the hit-test index. So forcing all is_projection_query arguments to false
+    const bool is_projection_query = false;
 
     // get destination for per-row shading data
     auto data_query_result = getRenderDataTemplate(catalog_,
@@ -1643,7 +1643,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygons(const std::string& queryStr,
     render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
     STOP_RENDERER_TIMER(cache_create_or_update_timer, nullptr, INFO, "  total cache create/update");
-
   } else {
     auto cachedLayoutInfo = render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
     CHECK(cachedLayoutInfo.ssboLayout);
@@ -1784,7 +1783,7 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
                                             const std::vector<std::string>& col_vals,
                                             const ::QueryRenderer::QueryDataLayout* query_data_layout,
                                             const ResultSet* results,
-                                            const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
+                                            const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
                                             const bool warn) const {
 #ifdef HAVE_RENDERING
   if (!col_vals.size()) {
@@ -1817,11 +1816,12 @@ std::vector<int32_t> Executor::getStringIds(const std::string& col_name,
 #endif
 }
 
-std::vector<std::string> Executor::getStringsFromIds(const std::string& col_name,
-                                                     const std::vector<int32_t>& ids,
-                                                     const ::QueryRenderer::QueryDataLayout* query_data_layout,
-                                                     const ResultSet* results,
-                                                     const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const {
+std::vector<std::string> Executor::getStringsFromIds(
+    const std::string& col_name,
+    const std::vector<int32_t>& ids,
+    const ::QueryRenderer::QueryDataLayout* query_data_layout,
+    const ResultSet* results,
+    const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner) const {
 #ifdef HAVE_RENDERING
   if (!ids.size()) {
     return {};

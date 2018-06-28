@@ -87,6 +87,8 @@ struct QueryDataLayout {
 
   const int64_t invalidKey;
 
+  inline size_t numAttributes() const { return _aliasInfoMap.size(); }
+
   Rendering::GL::Resources::GLBufferLayoutShPtr convertToBufferLayout(const std::set<std::string>& supportedExtensions);
   Rendering::GL::Resources::GLShaderBlockLayoutShPtr convertToSSBOLayout(
       const std::set<std::string>& supportedExtensions);

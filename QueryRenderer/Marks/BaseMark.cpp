@@ -128,11 +128,11 @@ std::function<void(const std::string& propName, const rapidjson::Value& jsonval)
 std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateColorPropFunc(
     BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
-    RUNTIME_EX_ASSERT((jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
-                      RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
-                                                           jsonval,
-                                                           "\"" + propName +
-                                                               "\" mark color property must be a scale/data "
+    RUNTIME_EX_ASSERT(
+        (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
+        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
+                                             jsonval,
+                                             "\"" + propName + "\" mark color property must be a scale/data "
                                                                "reference, a string, or a color packed "
                                                                "into a 32-bit int/uint."));
   };
@@ -181,6 +181,7 @@ BaseMark::BaseMark(GeomType geomType,
 
 BaseMark::~BaseMark() {
   _unsubscribeFromProjectionEvent();
+  _unsubscribeFromDataEvent();
 }
 
 const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
@@ -272,7 +273,7 @@ std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName, 
 }
 
 bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
-  bool rtn = false;
+  bool dataRefChanged = false;
   RUNTIME_EX_ASSERT(
       obj.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), obj, "definition for marks must be an object."));
@@ -281,6 +282,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
 
   // TODO(croot): move the "from" to a const somewhere
   std::string fromProp = "from";
+  QueryDataTableShPtr currDataPtr;
   if ((mitr = obj.FindMember(fromProp.c_str())) != obj.MemberEnd()) {
     const rapidjson::Value& fromObj = mitr->value;
 
@@ -294,52 +296,45 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
           RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(), fromObj, "mark data reference must contain a \"data\" string property."));
 
-      auto currDataPtr = _dataPtr;
-      _dataPtr = _ctx->getDataTable(mitr->value.GetString());
+      currDataPtr = _ctx->getDataTable(mitr->value.GetString());
 
       RUNTIME_EX_ASSERT(
-          _dataPtr,
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                               fromObj,
-                                               "The vega data table \"" + std::string(mitr->value.GetString()) +
-                                                   "\" attempting to be referenced by a mark does not exist."));
-
-      RUNTIME_EX_ASSERT(_dataPtr->getType() != QueryDataTableType::SOURCED,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
-                            fromObj,
-                            "\"" + std::string(mitr->value.GetString()) + "\" is a " + to_string(_dataPtr->getType()) +
-                                " data table. Referencing tables of type " + to_string(_dataPtr->getType()) +
-                                " by marks is not currently supported."));
-
-      rtn = (currDataPtr != _dataPtr);
-
-      RUNTIME_EX_ASSERT(
-          _dataPtr,
+          currDataPtr,
           RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(),
               fromObj,
               "Data reference \"" + std::string(mitr->value.GetString()) + "\" does not exist in the vega."));
 
-      RUNTIME_EX_ASSERT(_dataPtr->getBaseType() == _baseType,
-                        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                             fromObj,
-                                                             "mark data table reference is the wrong type. It is a " +
-                                                                 to_string(_dataPtr->getBaseType()) + " table but a " +
-                                                                 to_string(_baseType) + " table is required."));
-    }
+      RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            fromObj,
+                            "\"" + std::string(mitr->value.GetString()) + "\" is a " +
+                                to_string(currDataPtr->getType()) + " data table. Referencing tables of type " +
+                                to_string(currDataPtr->getType()) + " by marks is not currently supported."));
 
+      RUNTIME_EX_ASSERT(
+          currDataPtr->getBaseType() == _baseType,
+          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                               fromObj,
+                                               "mark data table reference is the wrong type. It is a " +
+                                                   to_string(currDataPtr->getBaseType()) + " table but a " +
+                                                   to_string(_baseType) + " table is required."));
+
+      dataRefChanged = (currDataPtr != _dataPtr);
+    }
     _dataPtrJsonPath = objPath.Append(fromProp.c_str(), fromProp.length());
   } else {
-    rtn = (_dataPtr != nullptr);
-
-    // TODO(croot): what about references???
-    _dataPtr = nullptr;
+    dataRefChanged = (_dataPtr != nullptr);
     RUNTIME_EX_ASSERT(!mustUseDataRef,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
                           obj,
                           "A data reference (i.e. \"" + fromProp + "\") is not defined for mark. It is required."));
+  }
+
+  if (dataRefChanged) {
+    _updateDataPtr(currDataPtr);
   }
 
   const std::string transformProp = "transform";
@@ -380,7 +375,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
     _clearTransforms();
   }
 
-  return rtn;
+  return dataRefChanged;
 }
 
 void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force) {
@@ -1192,6 +1187,38 @@ void BaseMark::_clearProjection() {
 
 void BaseMark::_clearTransforms() {
   _clearProjection();
+}
+
+void BaseMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  // noop: let derived classes override if needed
+}
+
+void BaseMark::_updateDataPtr(QueryDataTableShPtr& dataPtr) {
+  if (dataPtr != _dataPtr) {
+    _unsubscribeFromDataEvent();
+    _dataPtr = dataPtr;
+    if (dataPtr) {
+      _subscribeToDataEvent();
+    }
+  }
+}
+
+void BaseMark::_unsubscribeFromDataEvent() {
+  if (_dataPtr && _dataRefSubscriptionId) {
+    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
+    CHECK(dataJSONPtr);
+    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _dataRefSubscriptionId = 0;
+  }
+}
+
+void BaseMark::_subscribeToDataEvent() {
+  // setup callbacks for data updates
+  CHECK_EQ(_dataRefSubscriptionId, 0);
+  auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
+  CHECK(dataJSONPtr);
+  auto cb = std::bind(&BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+  _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
 }
 
 }  // namespace QueryRenderer

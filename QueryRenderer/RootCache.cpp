@@ -1015,6 +1015,9 @@ void NonProjectionRenderQueryCacheMap::_purgeUnusedCaches() {
     if (itr->use_count() == 1) {
       // no one else is referencing the cache, so it can be removed
       cnt++;
+      LOG(INFO) << "NonProjectionRenderQueryCacheMap: purging results for query \"" << (*itr)->sqlStr
+                << "\". Freeing up " << (*itr)->cachedBytes
+                << " bytes. Remaining use_count: " << (*itr)->results.use_count();
       removedBytes += (*itr)->cachedBytes;
       itr = _queryResultMap.erase(itr);
     } else {
@@ -1022,8 +1025,6 @@ void NonProjectionRenderQueryCacheMap::_purgeUnusedCaches() {
     }
   }
 
-  LOG_IF(INFO, cnt > 0) << "RootCache - purging " << cnt << " unreferenced render caches equating to " << removedBytes
-                        << " bytes of memory being freed.";
   _totalCachedBytes -= removedBytes;
 }
 

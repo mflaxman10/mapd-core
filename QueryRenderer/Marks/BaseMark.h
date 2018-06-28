@@ -205,6 +205,7 @@ class BaseMark {
                                    GLShader::SubroutineMap& subroutineMap);
 
   void _insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs, const BaseRenderPropertyConstSet props);
+  virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:
   void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
@@ -240,9 +241,14 @@ class BaseMark {
   void _clearProjection();
   void _clearTransforms();
 
+  void _updateDataPtr(QueryDataTableShPtr& dataPtr);
+  void _unsubscribeFromDataEvent();
+  void _subscribeToDataEvent();
+
   ScaleWkPtr _activeAccumulator;
   ProjectionWkPtr _activeProjection;
   RefCallbackId _projectionRefSubscriptionId = 0;
+  RefCallbackId _dataRefSubscriptionId = 0;
 
   friend class QueryRendererContext;
 };

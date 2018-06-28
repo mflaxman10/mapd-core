@@ -41,6 +41,7 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet _usedFillPropsConst;
   BaseRenderPropertyConstSet _usedStrokePropsConst;
 
+  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
   bool _doFill();
   bool _doStroke();
   std::set<const BaseRenderProperty*> _getUsedProps() const final;

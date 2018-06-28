@@ -443,6 +443,8 @@ BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::setUsedGpu(const
 
 void SqlQueryPolyDataTableCache::clear() {
   _perGpuData.clear();
+  _resultRows.reset();
+  _rowSetMemOwner.reset();
   _cachedVboQueryDataLayoutPtr.reset();
   _cachedSsboQueryDataLayoutPtr.reset();
 }

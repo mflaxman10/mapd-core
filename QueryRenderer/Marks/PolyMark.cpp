@@ -24,7 +24,18 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLIndexBufferShPtr;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::Resources::GLShaderBlockLayout;
 using rapidjson::Value;
+
+namespace {
+inline std::string getFillBlockName() {
+  return "PolyData";
+}
+
+inline std::string getStrokeBlockName() {
+  return "LineData";
+}
+}  // namespace
 
 struct PolyMarkProjectionPolicy {
   static void UpdateShader(std::string& markShaderSrc,
@@ -337,6 +348,44 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   // TODO(croot): Make thread safe?
 }
 
+void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  if (!_shaderDirty && _perGpuData.size() &&
+      (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
+    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(refObjPtr);
+    if (dataPtr) {
+      auto ssboLayout = dataPtr->getSsboQueryDataLayout();
+
+      auto checkForDirtyShader = [this, &ssboLayout](const GLShader* shader, const std::string& blockName) {
+        if (shader->hasShaderStorageBlock(blockName)) {
+          if (!ssboLayout) {
+            setShaderDirty();
+          } else {
+            auto shaderBlock = shader->getShaderStorageBlockLayout(blockName);
+            CHECK(shaderBlock);
+            CHECK(ssboLayout->hasBeenConverted());
+            auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(ssboLayout->getBufferLayout());
+            CHECK(glbufferlayout);
+            if (*shaderBlock != *(glbufferlayout)) {
+              setShaderDirty();
+            }
+          }
+        } else if (ssboLayout && ssboLayout->numAttributes() > 0) {
+          setShaderDirty();
+        }
+      };
+
+      // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the shaders from the first one.
+      auto itr = _perGpuData.begin();
+      if (itr->second.shaderPtr) {
+        checkForDirtyShader(itr->second.shaderPtr.get(), getFillBlockName());
+      }
+      if (!_shaderDirty && itr->second.strokeShaderPtr) {
+        checkForDirtyShader(itr->second.strokeShaderPtr.get(), getStrokeBlockName());
+      }
+    }
+  }
+}
+
 bool PolyMark::_doFill() {
   return (_fillColor.isDataDriven() || _fillColor.getUniformValue().opacity() > 0) &&
          (_fillOpacity.isDataDriven() || _fillOpacity.getUniformValue() > 0) &&
@@ -360,13 +409,13 @@ void PolyMark::_updateShader() {
   bool doFill = _doFill();
   if (doFill) {
     polyShaders = {PolyTemplate_Vert::source, PolyTemplate_Frag::source};
-    _buildShaderSrc(polyShaders, _usedFillPropsConst, "PolyData", "polyData");
+    _buildShaderSrc(polyShaders, _usedFillPropsConst, getFillBlockName(), "polyData");
   }
 
   bool doStroke = _doStroke();
   if (doStroke) {
     lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
-    _buildShaderSrc(lineShaders, _usedStrokePropsConst, "LineData", "lineData");
+    _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
   }
 
   // now build the shader object
@@ -604,7 +653,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
       renderer->bindShaderStorageBuffer(ssbo);
-      itr->second.shaderPtr->bindShaderStorageBufferToBlock("PolyData", ssbo);
+      itr->second.shaderPtr->bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
     }
 
     const auto numPolys = indvbo_bounds->numItems();
@@ -714,7 +763,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 
       renderer->bindShaderStorageBuffer(ssbo);
-      itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+      itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
       itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 

@@ -17,7 +17,14 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLIndexBufferShPtr;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::Resources::GLShaderBlockLayout;
 using rapidjson::Value;
+
+namespace {
+inline std::string getLineBlockName() {
+  return "LineData";
+}
+}  // namespace
 
 struct LineMarkProjectionPolicy {
   static void UpdateShader(std::string& markShaderSrc,
@@ -296,6 +303,37 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
   // TODO(croot): Make thread safe?
 }
 
+void LineMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  if (!_shaderDirty && _perGpuData.size() &&
+      (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
+    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(refObjPtr);
+    if (dataPtr) {
+      auto ssboLayout = dataPtr->getSsboQueryDataLayout();
+
+      // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the shaders from the first one.
+      auto itr = _perGpuData.begin();
+      if (itr->second.strokeShaderPtr) {
+        if (itr->second.strokeShaderPtr->hasShaderStorageBlock(getLineBlockName())) {
+          if (!ssboLayout) {
+            setShaderDirty();
+          } else {
+            auto shaderBlock = itr->second.strokeShaderPtr->getShaderStorageBlockLayout(getLineBlockName());
+            CHECK(shaderBlock);
+            CHECK(ssboLayout->hasBeenConverted());
+            auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(ssboLayout->getBufferLayout());
+            CHECK(glbufferlayout);
+            if (*shaderBlock != *(glbufferlayout)) {
+              setShaderDirty();
+            }
+          }
+        } else if (ssboLayout && ssboLayout->numAttributes() > 0) {
+          setShaderDirty();
+        }
+      }
+    }
+  }
+}
+
 bool LineMark::_doStroke() {
   return (_strokeWidth.isDataDriven() || _strokeWidth.getUniformValue() > 0) &&
          (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
@@ -314,7 +352,7 @@ void LineMark::_updateShader() {
   bool doStroke = _doStroke();
   if (doStroke) {
     lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
-    _buildShaderSrc(lineShaders, _usedPropsConst, "LineData", "lineData");
+    _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
   }
 
   // TODO(croot): Make thread safe?
@@ -518,11 +556,11 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     if (indibo) {
       renderer->bindIndirectDrawBuffer(indibo);
       if (ssbo)
-        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getLineBlockName(), ssbo);
       renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
       if (ssbo)
-        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock("LineData", ssbo);
+        itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getLineBlockName(), ssbo);
       renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
   }

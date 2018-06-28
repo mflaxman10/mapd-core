@@ -122,13 +122,15 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         _resetTypes();
         _validateValue(false);
-      } else if (_vboInitType == VboInitType::FROM_DATAREF && (!_outType || !_inType || !_validateOutType(_outType))) {
-        if (_flexibleType || !_inType) {
-          _outType = _inType;
-        } else {
-          _outType = _createDefaultType(_ctx->getRootGpuCache());
+      } else if (_vboInitType == VboInitType::FROM_DATAREF) {
+        if (!_outType || !_inType || !_validateOutType(_outType)) {
+          if (_flexibleType || !_inType) {
+            _outType = _inType;
+          } else {
+            _outType = _createDefaultType(_ctx->getRootGpuCache());
+          }
+          _setShaderDirty();
         }
-        _setShaderDirty();
       } else {
         _resetTypes(false, true);
       }

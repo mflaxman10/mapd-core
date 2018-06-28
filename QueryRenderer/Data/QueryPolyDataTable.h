@@ -168,8 +168,8 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   std::weak_ptr<RootCache> _qrmGpuCache;
   std::string _polyTableName;
   std::string _sqlQueryStr;
-  const std::shared_ptr<ResultSet> _resultRows;
-  const std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
+  std::shared_ptr<ResultSet> _resultRows;
+  std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 

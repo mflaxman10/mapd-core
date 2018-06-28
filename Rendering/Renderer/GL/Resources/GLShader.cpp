@@ -1721,15 +1721,6 @@ GLenum GLShader::getUniformAttributeGLType(const std::string& attrName) {
   return iter->second->type;
 }
 
-GLShaderBlockLayoutShPtr GLShader::getBlockLayout(const std::string& blockName) const {
-  const auto itr = _uniformBlockAttrs.find(blockName);
-
-  RUNTIME_EX_ASSERT(itr != _uniformBlockAttrs.end(),
-                    "GLShader::getBlockLayout(): uniform block \"" + blockName + "\" does not exist in shader.");
-
-  return itr->second->blockLayoutPtr;
-}
-
 namespace {
 
 void bindTextureSamplerRsrc(const std::string& attrName, UniformSamplerAttr* samplerAttr, const GLResourceShPtr& rsrc) {
@@ -2030,7 +2021,11 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
   }
 }
 
-bool GLShader::hasUniformBlockAttribute(const std::string& attrName) {
+bool GLShader::hasUniformBlock(const std::string& blockName) const {
+  return _uniformBlockAttrs.find(blockName) != _uniformBlockAttrs.end();
+}
+
+bool GLShader::hasUniformBlockAttribute(const std::string& attrName) const {
   for (auto& itr : _uniformBlockAttrs) {
     if (itr.second->activeAttrs.find(attrName) != itr.second->activeAttrs.end()) {
       return true;
@@ -2038,6 +2033,13 @@ bool GLShader::hasUniformBlockAttribute(const std::string& attrName) {
   }
 
   return false;
+}
+GLShaderBlockLayoutShPtr GLShader::getUniformBlockLayout(const std::string& blockName) const {
+  const auto itr = _uniformBlockAttrs.find(blockName);
+
+  RUNTIME_EX_ASSERT(itr != _uniformBlockAttrs.end(), "Uniform block \"" + blockName + "\" does not exist in shader.");
+
+  return itr->second->blockLayoutPtr;
 }
 
 void GLShader::bindUniformBufferToBlock(const std::string& blockName,
@@ -2054,7 +2056,11 @@ void GLShader::bindUniformBufferToBlock(const std::string& blockName,
   }
 }
 
-bool GLShader::hasShaderStorageBlockAttribute(const std::string& attrName) {
+bool GLShader::hasShaderStorageBlock(const std::string& blockName) const {
+  return _shaderStorageBlockAttrs.find(blockName) != _shaderStorageBlockAttrs.end();
+}
+
+bool GLShader::hasShaderStorageBlockAttribute(const std::string& attrName) const {
   for (auto& itr : _shaderStorageBlockAttrs) {
     if (itr.second->activeAttrs.find(attrName) != itr.second->activeAttrs.end()) {
       return true;
@@ -2062,6 +2068,15 @@ bool GLShader::hasShaderStorageBlockAttribute(const std::string& attrName) {
   }
 
   return false;
+}
+
+GLShaderBlockLayoutShPtr GLShader::getShaderStorageBlockLayout(const std::string& blockName) const {
+  const auto itr = _shaderStorageBlockAttrs.find(blockName);
+
+  RUNTIME_EX_ASSERT(itr != _shaderStorageBlockAttrs.end(),
+                    "Shader storage block \"" + blockName + "\" does not exist in shader.");
+
+  return itr->second->blockLayoutPtr;
 }
 
 void GLShader::bindShaderStorageBufferToBlock(const std::string& blockName,

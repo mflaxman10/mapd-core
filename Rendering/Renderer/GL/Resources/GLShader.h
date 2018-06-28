@@ -180,8 +180,6 @@ class GLShader : public GLResource {
 
   bool hasSubroutine(const std::string& attrName);
 
-  GLShaderBlockLayoutShPtr getBlockLayout(const std::string& blockName) const;
-
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
   // Need to find a way to deal with this
@@ -255,13 +253,17 @@ class GLShader : public GLResource {
   void setSubroutine(const std::string& subroutineAttrName, const std::string& compatibleSubroutineName);
   void setSubroutines(const SubroutineMap& subroutineVals);
 
-  bool hasUniformBlockAttribute(const std::string& attrName);
+  bool hasUniformBlock(const std::string& blockName) const;
+  bool hasUniformBlockAttribute(const std::string& attrName) const;
+  GLShaderBlockLayoutShPtr getUniformBlockLayout(const std::string& blockName) const;
   void bindUniformBufferToBlock(const std::string& blockName,
                                 const GLUniformBufferShPtr& ubo,
                                 const int idx = -1,
                                 const GLShaderBlockLayoutShPtr& layoutPtr = nullptr);
 
-  bool hasShaderStorageBlockAttribute(const std::string& attrName);
+  bool hasShaderStorageBlock(const std::string& blockName) const;
+  bool hasShaderStorageBlockAttribute(const std::string& attrName) const;
+  GLShaderBlockLayoutShPtr getShaderStorageBlockLayout(const std::string& blockName) const;
   void bindShaderStorageBufferToBlock(const std::string& blockName,
                                       const GLShaderStorageBufferShPtr& ssbo,
                                       const int idx = -1,

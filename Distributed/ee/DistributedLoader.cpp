@@ -118,6 +118,15 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
         const auto size = import_buff->getTypeInfo().get_size() * row_count;
         p.__set_fixed_len_data(std::string(ptr, size));
       }
+    } else if (import_buff->getTypeInfo().is_geometry()) {
+      auto geo_payload_ptr = import_buff->getGeoStringBuffer();
+      for (const auto& str : *geo_payload_ptr) {
+        TVarLen varlen_str;
+        varlen_str.payload = str;
+        varlen_str.is_null = false;
+        p.__isset.var_len_data = true;
+        p.var_len_data.push_back(varlen_str);
+      }
     } else {
       CHECK(import_buff->getTypeInfo().get_type() == kARRAY);
       std::vector<ArrayDatum>* arrays_ptr{nullptr};

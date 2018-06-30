@@ -216,7 +216,8 @@ std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width, con
     blosc_cbuffer_sizes(&accumData[0], &numBytesUncompressed, &numBytesCompressed, &blockSize);
 
     CHECK(numBytesUncompressed % accumLayerSz == 0);
-    data.resize(numBytesUncompressed);
+    CHECK(numBytesUncompressed % sizeof(uint32_t) == 0);
+    data.resize(numBytesUncompressed / sizeof(uint32_t));
     blosc_decompress(&accumData[0], &data[0], numBytesUncompressed);
 #else
     CHECK(accumData.size() % accumLayerSz == 0);

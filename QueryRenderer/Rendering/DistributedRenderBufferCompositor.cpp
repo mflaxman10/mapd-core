@@ -116,7 +116,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   auto width = startDataItr->width;
   auto height = startDataItr->height;
   auto accumData = startAccumPassData.getUncompressedAccumData(width, height);
-  auto depth = accumData.size() / (width * height * sizeof(uint32_t));
+  auto depth = accumData.size() / (width * height);
 
   if (!_accumulationCpTextureArray) {
     auto rsrcMgr = renderer->getResourceManager();

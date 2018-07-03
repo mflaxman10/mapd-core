@@ -11,6 +11,7 @@ class TargetMetaInfo;
 
 namespace Analyzer {
 class TargetEntry;
+class Expr;
 }
 
 namespace Catalog_Namespace {
@@ -131,6 +132,10 @@ struct QueryDataLayout {
   static ::Rendering::GL::Resources::GLBufferAttrType sql_type_to_render_type(const std::string& attr,
                                                                               const SQLTypeInfo& ti);
   static SQLTypeInfo render_type_to_sql_type(const ::Rendering::GL::Resources::GLBufferAttrType gltype);
+
+  // utility function to get the table and column id from an analyzer expr. One way these ids are potentially used is
+  // for string id lookups if the column is a dict-encoded str column
+  static std::pair<int, int> get_tableid_colid_from_target_expr(const Analyzer::Expr* expr);
 
  private:
   typedef boost::multi_index_container<

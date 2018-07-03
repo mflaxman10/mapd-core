@@ -96,6 +96,28 @@ SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const GLBufferAttrType glty
   return SQLTypeInfo();
 }
 
+std::pair<int, int> QueryDataLayout::get_tableid_colid_from_target_expr(const Analyzer::Expr* expr) {
+  const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(expr);
+  int tableid = -1, colid = -1;
+  if (col_var) {
+    const auto type_info = expr->get_type_info();
+    CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param())
+        << col_var->get_comp_param() << ":" << type_info.get_comp_param();
+    tableid = col_var->get_table_id();
+    colid = col_var->get_column_id();
+  } else {
+    // Support LAST_SAMPLE here for dict-encoded str lookups
+    const auto agg_var = dynamic_cast<const Analyzer::AggExpr*>(expr);
+    if (agg_var && agg_var->get_aggtype() == kLAST_SAMPLE) {
+      const auto agg_arg = agg_var->get_arg();
+      CHECK(agg_arg);
+      // TODO(croot): should we check for too many recursions? We should never do more than 1 recursion
+      return get_tableid_colid_from_target_expr(agg_arg);
+    }
+  }
+  return std::make_pair(tableid, colid);
+}
+
 QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>& attrInfo,
                                  const LayoutType layoutType,
                                  TypeConversionFunc conversionFunc,
@@ -161,12 +183,7 @@ QueryDataLayout::QueryDataLayout(const Catalog_Namespace::Catalog* catalog,
 
     // call the conversion func for validation
     sql_type_to_render_type(attr, typeinfo);
-
-    const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
-    if (col_var) {
-      col_id = col_var->get_column_id();
-      table_id = col_var->get_table_id();
-    }
+    std::tie(table_id, col_id) = get_tableid_colid_from_target_expr(target_expr);
     auto insertitr = _aliasInfoMap.emplace_back(attr, typeinfo, table_id, col_id);
     CHECK(insertitr.second) << "There are possible duplicate entries of attribute \"" << attr << "\"";
   }

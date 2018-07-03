@@ -113,14 +113,7 @@ RenderDataQueryResult getRenderDataTemplate(const Catalog_Namespace::Catalog* ca
       const auto& te = targets[idx];
       const auto alias = te->get_resname();
       CHECK_EQ(alias, targets_meta[idx].get_resname());
-      const auto target_expr = te->get_expr();
-      const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
-      if (col_var) {
-        const auto type_info = target_expr->get_type_info();
-        CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param());
-        return std::make_pair(col_var->get_table_id(), col_var->get_column_id());
-      }
-      return std::make_pair(-1, -1);
+      return QueryRenderer::QueryDataLayout::get_tableid_colid_from_target_expr(te->get_expr());
     };
   }
 
@@ -361,12 +354,7 @@ std::string Executor::renderRows(RenderInfo* render_query_data) {
     int table_id = -1, col_id = -1;
     const auto target_expr = te->get_expr();
     const auto& type_info = target_expr->get_type_info();
-    const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(target_expr);
-    if (col_var) {
-      CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param());
-      table_id = col_var->get_table_id();
-      col_id = col_var->get_column_id();
-    }
+    std::tie(table_id, col_id) = QueryRenderer::QueryDataLayout::get_tableid_colid_from_target_expr(target_expr);
     attr_info.emplace_back(alias, type_info, table_id, col_id);
   }
 

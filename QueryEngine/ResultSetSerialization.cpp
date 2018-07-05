@@ -102,7 +102,8 @@ TTypeInfo type_info_to_thrift(const SQLTypeInfo& ti) {
   thrift_ti.nullable = !ti.get_notnull();
   thrift_ti.is_array = ti.is_array();
   thrift_ti.precision = ti.get_precision();
-  thrift_ti.scale = ti.get_scale();
+  // TODO: Fixed length array: need to pass array size in TTypeInfo, save array size in thrift scale for now
+  thrift_ti.scale = ti.is_array() ? ti.get_size() : ti.get_scale();
   thrift_ti.comp_param = ti.get_comp_param();
   return thrift_ti;
 }

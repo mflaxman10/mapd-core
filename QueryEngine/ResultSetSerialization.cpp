@@ -342,7 +342,8 @@ void serialize_projected_column(int8_t* col_ptr,
     }
   }
   switch (ti.get_type()) {
-    case kBOOLEAN: {
+    case kBOOLEAN:
+    case kTINYINT: {
       *reinterpret_cast<int8_t*>(col_ptr) = int_val;
       break;
     }

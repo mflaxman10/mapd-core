@@ -1,17 +1,17 @@
 #include "QueryDataLayout.h"
-#include <Rendering/Renderer/GL/Resources/GLShaderBlockLayout.h>
-#include <Shared/sqltypes.h>
-#include <QueryEngine/SqlTypesLayout.h>
-#include <QueryEngine/TargetMetaInfo.h>
 #include <Analyzer/Analyzer.h>
 #include <Catalog/Catalog.h>
+#include <QueryEngine/SqlTypesLayout.h>
+#include <QueryEngine/TargetMetaInfo.h>
+#include <Rendering/Renderer/GL/Resources/GLShaderBlockLayout.h>
+#include <Shared/sqltypes.h>
 
 namespace QueryRenderer {
 
+using Rendering::GL::Resources::GLBufferAttrType;
 using Rendering::GL::Resources::GLBufferLayoutShPtr;
 using Rendering::GL::Resources::GLInterleavedBufferLayout;
 using Rendering::GL::Resources::GLSequentialBufferLayout;
-using Rendering::GL::Resources::GLBufferAttrType;
 using Rendering::GL::Resources::GLShaderBlockLayout;
 using Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
 
@@ -108,24 +108,44 @@ SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const GLBufferAttrType glty
   return SQLTypeInfo();
 }
 
-std::pair<int, int> QueryDataLayout::get_tableid_colid_from_target_expr(const Analyzer::Expr* expr) {
-  const auto col_var = dynamic_cast<const Analyzer::ColumnVar*>(expr);
-  int tableid = -1, colid = -1;
-  if (col_var) {
-    const auto type_info = expr->get_type_info();
-    CHECK_EQ(col_var->get_comp_param(), type_info.get_comp_param())
-        << col_var->get_comp_param() << ":" << type_info.get_comp_param();
-    tableid = col_var->get_table_id();
-    colid = col_var->get_column_id();
-  } else {
-    // Support LAST_SAMPLE here for dict-encoded str lookups
-    const auto agg_var = dynamic_cast<const Analyzer::AggExpr*>(expr);
-    if (agg_var && agg_var->get_aggtype() == kLAST_SAMPLE) {
-      const auto agg_arg = agg_var->get_arg();
-      CHECK(agg_arg);
-      // TODO(croot): should we check for too many recursions? We should never do more than 1 recursion
-      return get_tableid_colid_from_target_expr(agg_arg);
+namespace {
+void collect_column_var(
+    const Analyzer::Expr* expr,
+    std::set<const Analyzer::ColumnVar*, bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>& colvar_set,
+    bool include_agg) {
+  auto case_var = dynamic_cast<const Analyzer::CaseExpr*>(expr);
+  if (case_var) {
+    const auto expr_pair_list = case_var->get_expr_pair_list();
+    const auto else_expr = case_var->get_else_expr();
+    // only checking the THEN expr of case statements as that's
+    // the only contributor to the output of the CASE. We're going
+    // to ignore the expr in the WHEN
+    // Needed to add our own specialization for CASE expr to
+    // handle this appropriately.
+    for (auto p : expr_pair_list) {
+      // collecting column vars from the THEN expr only,
+      // ignoring the WHEN expr
+      p.second->collect_column_var(colvar_set, include_agg);
     }
+    if (else_expr != nullptr) {
+      else_expr->collect_column_var(colvar_set, include_agg);
+    }
+  } else {
+    expr->collect_column_var(colvar_set, include_agg);
+  }
+}
+}  // namespace
+
+std::pair<int, int> QueryDataLayout::get_tableid_colid_from_target_expr(const Analyzer::Expr* expr) {
+  int tableid = -1, colid = -1;
+  auto fn_pt = Analyzer::ColumnVar::colvar_comp;
+  std::set<const Analyzer::ColumnVar*, bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)> colvar_set(
+      fn_pt);
+  collect_column_var(expr, colvar_set, true);
+  if (colvar_set.size() == 1) {
+    auto itr = colvar_set.begin();
+    tableid = (*itr)->get_table_id();
+    colid = (*itr)->get_column_id();
   }
   return std::make_pair(tableid, colid);
 }

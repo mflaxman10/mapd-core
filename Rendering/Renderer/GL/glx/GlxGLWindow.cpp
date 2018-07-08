@@ -33,9 +33,8 @@ static Bool WaitForNotify(Display* dpy, XEvent* e, char* arg) {
 }
 
 GlxGLWindow::GlxGLWindow(const WindowSettings& windowSettings,
-                         X11DisplayManager& displayManager,
-                         const WindowShPtr& prnt)
-    : GLWindow(windowSettings, prnt), _dpyConnection(nullptr, -1), _xDrawable(0) {
+                         X11DisplayManager& displayManager)
+    : GLWindow(windowSettings), _dpyConnection(nullptr, -1), _xDrawable(0) {
   _initXDisplay(displayManager);
 }
 
@@ -47,7 +46,7 @@ GlxGLWindow::~GlxGLWindow() {
     // as a member variable (_rendererPtr), and that won't get
     // destroyed until after this destructor, which may not
     // be desirable. We may want to pull this out and let
-    // the X11WindowManager.cpp handle the XDestroyWindow() call.
+    // the X11RendererFactory.cpp handle the XDestroyWindow() call.
 
     Display* dpy = _dpyConnection.first.get();
 
@@ -167,8 +166,8 @@ void GlxGLWindow::_setXDrawable(X11ID xDrawable) {
   }
 }
 
-void GlxGLWindow::_init(Renderer* renderer) {
-  GlxGLRenderer* glxRenderer = dynamic_cast<GlxGLRenderer*>(renderer);
+void GlxGLWindow::_init(RendererShPtr renderer) {
+  GlxGLRenderer* glxRenderer = dynamic_cast<GlxGLRenderer*>(renderer.get());
   RUNTIME_EX_ASSERT(glxRenderer != nullptr, "Cannot initialize GlxGLWindow. Renderer is not a GlxGLRenderer.");
 
   FbConfigShPtr fbConfigPtr = _chooseFbConfig(glxRenderer);
@@ -344,7 +343,7 @@ void GlxGLWindow::_initSwap(GlxGLRenderer* renderer) {
     return;
   }
 
-  renderer->makeActiveOnCurrentThread(this);
+  renderer->makeActiveOnCurrentThread();
   const int32_t swapInterval = 1;
 
   const std::string funcName = "glXSwapIntervalSGI";

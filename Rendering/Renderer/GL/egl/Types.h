@@ -14,7 +14,7 @@ typedef std::weak_ptr<EglDisplay> EglDisplayWkPtr;
 typedef std::shared_ptr<EglDisplay> EglDisplayShPtr;
 
 class EglDisplayManager;
-class EglWindowManagerImpl;
+class EglRendererFactoryImpl;
 
 class EglGLWindow;
 typedef std::weak_ptr<EglGLWindow> EglGLWindowWkPtr;

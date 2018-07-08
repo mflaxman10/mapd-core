@@ -9,6 +9,7 @@
 #include "Scales/Types.h"
 #include "Utils/RapidJSONUtils.h"
 #include "Data/Transforms/Enums.h"
+#include <Rendering/ShaderCompiler/Types.h>
 #include <Rendering/Math/Matrix2d.h>
 #include <CudaMgr/CudaMgr.h>
 
@@ -29,12 +30,15 @@ class QueryRendererContext {
                                 const std::string& userId,
                                 int widgetId,
                                 const RootCacheShPtr& qrmGpuCache,
+                                ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
   ~QueryRendererContext();
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
+  const ::Rendering::ShaderCompiler::LibraryShPtr getShaderLibrary() const { return _shaderLibrary; }
+  
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
   void setWidthHeight(const size_t width, const size_t height);
@@ -206,6 +210,8 @@ class QueryRendererContext {
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::weak_ptr<RootCache> _qrmGpuCache;
+  ::Rendering::ShaderCompiler::LibraryShPtr _shaderLibrary;
+
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;
   ScaleConfigMap _scaleConfigMap;

@@ -55,7 +55,6 @@ typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup> TmpRowsAndPo
 
 struct RootPerGpuData {
   GpuId gpuId;
-  Rendering::WindowShPtr windowPtr;
   Rendering::RendererShPtr rendererPtr;
   QueryResultVertexBufferShPtr queryResultBufferPtr;
 

@@ -3,6 +3,7 @@
 
 #include "Types.h"
 #include "Resources/Types.h"
+#include "../../ShaderCompiler/Types.h"
 #include "../../Renderer.h"
 #include "../../Objects/Viewport.h"
 #include "State/GLBindState.h"
@@ -21,16 +22,17 @@ class GLRenderer : public Renderer {
   virtual ~GLRenderer() {}
 
   void initialize() final;
-  void makeActiveOnCurrentThread(Window* window = nullptr) final;
+  void makeActiveOnCurrentThread() final;
   void makeInactive() final;
-  bool isActiveOnCurrentThread(Window* window = nullptr) final;
+  bool isActiveOnCurrentThread() final;
 
   // TODO(croot): add a renderer type enum and get the renderer type?
   bool isGLRenderer() final { return true; }
-  GLResourceManagerShPtr getResourceManager();
+  GLResourceManagerShPtr getResourceManager() const;
+  ShaderCompiler::LibraryShPtr getShaderLibrary() const;
 
-  const GLWindow* getPrimaryGLWindow() const;
-  GLWindow* getPrimaryGLWindow();
+  const GLWindow* getGLWindow() const;
+  GLWindow* getGLWindow();
   size_t getGpuId() const;
 
   const std::set<std::string>& getSupportedExtensions() const;
@@ -231,8 +233,6 @@ class GLRenderer : public Renderer {
                                     gl::GLvoid* data);
 
   static GLRenderer* getCurrentThreadRenderer();
-  static Window* getCurrentThreadWindow();
-  // static void setInactiveRendererCurrentOnThread();
 
   // force completion on current thread, for timing purposes
   void finish();
@@ -245,17 +245,17 @@ class GLRenderer : public Renderer {
   GLProfilerShPtr getProfiler();
 
  protected:
-  // GLRenderer(const WindowShPtr& parentWindowPtr);
   GLRenderer(const RendererSettings& settings) : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
 
-  virtual void _makeActiveOnCurrentThreadImpl(Window* window) = 0;
+  virtual void _makeActiveOnCurrentThreadImpl() = 0;
   virtual void _makeInactiveImpl() = 0;
 
-  void _initGLLoader(GLWindow* primaryWindow = nullptr);
+  void _initGLLoader();
   void _cleanupResources();
 
   GLResourceManagerShPtr _glRsrcMgrPtr;
   GLProfilerShPtr _glProfilerPtr;
+  ShaderCompiler::LibraryShPtr _shaderLibraryPtr;
 
  private:
   template <typename T>
@@ -265,7 +265,8 @@ class GLRenderer : public Renderer {
   void _initExtensions();
 
   void setResourceManager(const GLResourceManagerShPtr& glRsrcMgr);
-
+  void setShaderLibrary(ShaderCompiler::LibraryShPtr shaderLibrary);
+  
   bool _glloaderInitialized;
 
   std::set<std::string> _supportedExtensions;
@@ -274,7 +275,7 @@ class GLRenderer : public Renderer {
   static std::mutex _currRendererMtx;
 
   friend class GLWindow;
-  friend class ::Rendering::WindowManager;
+  friend class ::Rendering::RendererFactory;
 };
 
 // specializations

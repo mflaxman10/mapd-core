@@ -5,8 +5,6 @@
 #include "Scales/Scale.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
-#include <Rendering/Window.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
 
 #include <png.h>
 #include <vector>
@@ -32,10 +30,12 @@ QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                            const std::string& userId,
                                            int widgetId,
                                            const std::shared_ptr<RootCache>& qrmGpuCache,
+                                           ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
                                            bool doHitTest,
                                            bool doDepthTest)
     : _cudaMgr(cudaMgr),
       _qrmGpuCache(qrmGpuCache),
+      _shaderLibrary(shaderLibrary),
       executor_(nullptr),
       _userWidget(userId, widgetId),
       _doHitTest(doHitTest),

@@ -34,12 +34,12 @@ class GlxGLRenderer : public GLRenderer {
   /** initialize function called by parent class **/
   void initializeGL() final;
 
-  void _initXDisplay(const GlxGLWindow* primaryWindow);
-  FbConfigShPtr _chooseFbConfig(const GlxGLWindow* primaryWindow);
+  void _initXDisplay(const GlxGLWindow* window);
+  FbConfigShPtr _chooseFbConfig(const GlxGLWindow* window);
 
-  bool _verifyWindowIsAttachable(const Window* window) final;
+  bool _verifyWindowIsAttachable(const WindowShPtr window) final;
 
-  void _makeActiveOnCurrentThreadImpl(Window* glWindow) final;
+  void _makeActiveOnCurrentThreadImpl() final;
   void _makeInactiveImpl() final;
 
   friend class GlxGLWindow;

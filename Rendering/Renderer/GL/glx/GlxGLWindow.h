@@ -30,8 +30,7 @@ class GlxGLWindow : public GLWindow {
 
  private:
   GlxGLWindow(const Settings::WindowSettings& windowSettings,
-              X11DisplayManager& displayMgr,
-              const WindowShPtr& prnt = nullptr);
+              X11DisplayManager& displayMgr);
 
   /** The X11 Display Connection */
   DisplayScreenPair _dpyConnection;
@@ -51,7 +50,7 @@ class GlxGLWindow : public GLWindow {
    * Initialization functions. The _init() method overrides the virtual _init()
    * from the base Window class.
    */
-  void _init(Renderer* renderer) final;
+  void _init(RendererShPtr rendererPtr) final;
   void _initXDisplay(X11DisplayManager& displayMgr);
   FbConfigShPtr _chooseFbConfig(GlxGLRenderer* renderer);
   void _initRenderer(GlxGLRenderer* renderer);
@@ -71,7 +70,7 @@ class GlxGLWindow : public GLWindow {
   void _initEventHandler();
   void _exitEventHandler();
 
-  friend class X11WindowManagerImpl;
+  friend class X11RendererFactoryImpl;
 };
 
 }  // namespace GLX

@@ -1,9 +1,9 @@
 #include "QueryAccumTxPool.h"
 #include "QueryRenderCompositor.h"
-#include "shaders/accumulator_passThru_vert.h"
 #include "shaders/accumulatorTx_findExtents_frag.h"
-#include "shaders/accumulatorTx_findStdDev_frag.h"
+ #include "shaders/accumulatorTx_findStdDev_frag.h"
 
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/RenderError.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
@@ -333,19 +333,25 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const ::Rendering::GL::Resources
   }
 
   auto rsrcMgr = renderer->getResourceManager();
+  auto shaderLib = renderer->getShaderLibrary();
+  const std::string& vertSrc = shaderLib->get("Rendering/accumulator_passThru.vert");
+
+  //TODO(scb): leaving the static versions of the frag shader in place for now, 
+  // instead of overly complicating the basic shader library integration. 
+  // This is a good basic use case for the higher level shader compiler system.
   if (tx && !extentsShaderPtr) {
     extentsShaderPtr =
-        rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(false));
+        rsrcMgr->createShader(vertSrc, AccumulatorTx_FindExtents_frag::get(false));
     if (calcStdDev && !stdDevShaderPtr) {
       stdDevShaderPtr =
-          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(false));
+          rsrcMgr->createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(false));
     }
   } else if (txArray && !extentsArrShaderPtr) {
     extentsArrShaderPtr =
-        rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindExtents_frag::get(true));
+        rsrcMgr->createShader(vertSrc, AccumulatorTx_FindExtents_frag::get(true));
     if (calcStdDev && !stdDevArrShaderPtr) {
       stdDevArrShaderPtr =
-          rsrcMgr->createShader(Accumulator_PassThru_vert::source, AccumulatorTx_FindStdDev_frag::get(true));
+          rsrcMgr->createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(true));
     }
   }
 

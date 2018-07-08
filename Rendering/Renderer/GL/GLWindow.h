@@ -39,7 +39,7 @@ class GLWindow : public Window {
                        gl::GLenum filter = gl::GL_NEAREST);
 
  protected:
-  explicit GLWindow(const WindowSettings& windowSettings, const WindowShPtr& prnt = nullptr);
+  explicit GLWindow(const WindowSettings& windowSettings);
 };
 
 }  // namespace GL

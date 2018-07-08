@@ -5,10 +5,8 @@
 #include <Rendering/Renderer/GL/glx/GlxGLRenderer.h>
 #include "../QueryFramebuffer.h"
 #include "GlxQueryRenderCompositorImpl.h"
-#include "../shaders/multiGpuComposite_vert.h"
-#include "../shaders/multiGpuComposite_frag.h"
-#include "../shaders/multiGpuCompositeAccumulator_frag.h"
 #include <Rendering/RenderError.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2d.h>
@@ -70,6 +68,7 @@ GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(QueryRenderManager* p
 void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRenderManager, const bool supportsInt64) {
   _renderer->makeActiveOnCurrentThread();
   GLResourceManagerShPtr rsrcMgr = _renderer->getResourceManager();
+  Rendering::ShaderCompiler::LibraryShPtr shaderLib = _renderer->getShaderLibrary();
 
   // create a rectangle vertex buffer that will cover the entire buffer
   // and textured with the textures from all the gpus
@@ -77,12 +76,12 @@ void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-  std::string fragSrc(MultiGpuComposite_frag::source);
+  std::string fragSrc = shaderLib->get("Rendering/multiGpuComposite.frag");
   bool doMultiSample = (getNumSamples() > 1);
   boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
-  _shader = rsrcMgr->createShader(MultiGpuComposite_vert::source, fragSrc);
+  _shader = rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
   _renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -222,12 +221,14 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
       _renderer->makeActiveOnCurrentThread();
     }
     rsrcMgr = _renderer->getResourceManager();
+    ::Rendering::ShaderCompiler::LibraryShPtr shaderLib = _renderer->getShaderLibrary();
 
     _accumulationCpTextureArray =
         rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader =
-        rsrcMgr->createShader(MultiGpuComposite_vert::source, MultiGpuCompositeAccumulator_frag::source);
+        rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), 
+                              shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
     _clearPboPtr = rsrcMgr->createPixelBuffer2d(width,
                                                 height,

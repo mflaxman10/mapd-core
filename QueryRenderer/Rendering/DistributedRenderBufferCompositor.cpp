@@ -1,10 +1,8 @@
 #include "DistributedRenderBufferCompositor.h"
 #include "../QueryRendererContext.h"
 #include "../Marks/BaseMark.h"
-#include "shaders/multiGpuComposite_vert.h"
-#include "shaders/distributedCompositor_frag.h"
-#include "shaders/multiGpuCompositeAccumulator_frag.h"
 #include "QueryRenderSMAAPass.h"
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
@@ -36,25 +34,24 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   auto renderer = _framebufferPtr->getGLRenderer();
 
   ::Rendering::GL::GLRenderer* currRenderer = nullptr;
-  ::Rendering::Window* currWindow = nullptr;
   bool reset = false;
 
   if (!renderer->isActiveOnCurrentThread()) {
     currRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    currWindow = ::Rendering::GL::GLRenderer::getCurrentThreadWindow();
     renderer->makeActiveOnCurrentThread();
     reset = true;
   }
 
   auto rsrcMgr = renderer->getResourceManager();
+  auto shaderLib = renderer->getShaderLibrary();
 
   // create a rectangle vertex buffer that will cover the entire buffer
   GLInterleavedBufferLayoutShPtr bufferLayout(new GLInterleavedBufferLayout(renderer->getSupportedExtensions()));
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-  std::string fragSrc(DistributedCompositor_frag::source);
-  _shader = rsrcMgr->createShader(MultiGpuComposite_vert::source, fragSrc);
+  std::string fragSrc(shaderLib->get("Rendering/distributedCompositor.frag"));
+  _shader = rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
   renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -76,7 +73,7 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   _id2Texture = QueryFramebuffer::createFboTexture2d(rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, 1);
 
   if (currRenderer) {
-    currRenderer->makeActiveOnCurrentThread(currWindow);
+    currRenderer->makeActiveOnCurrentThread();
   } else if (reset) {
     renderer->makeInactive();
   }
@@ -120,12 +117,14 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   if (!_accumulationCpTextureArray) {
     auto rsrcMgr = renderer->getResourceManager();
+    auto shaderLib = renderer->getShaderLibrary();
 
     _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
     _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
 
     _accumulatorShader =
-        rsrcMgr->createShader(MultiGpuComposite_vert::source, MultiGpuCompositeAccumulator_frag::source);
+        rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), 
+                              shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
     _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else {

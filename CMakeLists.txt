@@ -319,6 +319,8 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
       add_definitions("-DENABLE_RENDERER_PROFILING")
     endif()
 
+    option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
+    
     add_definitions("-DHAVE_RENDERING")
     add_subdirectory(Rendering)
     add_subdirectory(QueryRenderer)

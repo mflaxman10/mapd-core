@@ -32,7 +32,6 @@ using Resources::GLUniformBufferShPtr;
 using Resources::GLIndexBufferShPtr;
 using Resources::GLShaderStorageBufferShPtr;
 
-// TODO(croot): make these std::weak_ptr?
 thread_local GLRenderer* _currentRenderer;
 thread_local Window* _currentWindow;
 
@@ -40,10 +39,6 @@ std::mutex GLRenderer::_currRendererMtx;
 
 GLRenderer* GLRenderer::getCurrentThreadRenderer() {
   return _currentRenderer;
-}
-
-Window* GLRenderer::getCurrentThreadWindow() {
-  return _currentWindow;
 }
 
 void GLRenderer::initialize() {
@@ -75,40 +70,21 @@ bool GLRenderer::supportsExtension(const std::string& extStr) const {
   return _supportedExtensions.find(extStr) != _supportedExtensions.end();
 }
 
-void GLRenderer::makeActiveOnCurrentThread(Window* window) {
-  // TODO(croot): a window and context can be activated
-  // so we need to add the window as a per-thread item.
-
+void GLRenderer::makeActiveOnCurrentThread() {
   // lock access to the current renderer / current window
   std::lock_guard<std::mutex> thread_lock(_currRendererMtx);
+  Window* win = _windowPtr.get();
 
-  // TODO(croot): Make thread safe while traversing windows?
-  Window* windowToUse = nullptr;
-  if (!window) {
-    windowToUse = getPrimaryWindow();
-  } else {
-    // TODO(croot): improve this by using a map instead of a list?
-    for (auto& attachedWindow : _attachedWindows) {
-      if (window == attachedWindow) {
-        windowToUse = window;
-        break;
-      }
-    }
-  }
-
-  RUNTIME_EX_ASSERT(windowToUse != nullptr,
-                    "Cannot make renderer active. Window to make active alongside is not an attached window.");
-
-  if (_currentRenderer == this && _currentWindow == windowToUse) {
+  if (_currentRenderer == this && _currentWindow == win) {
     // already active
     return;
   }
 
-  _makeActiveOnCurrentThreadImpl(windowToUse);
+  _makeActiveOnCurrentThreadImpl();
   ::glbinding::Binding::useCurrentContext();
 
   _currentRenderer = this;
-  _currentWindow = windowToUse;
+  _currentWindow = win;
 }
 
 void GLRenderer::makeInactive() {
@@ -125,17 +101,27 @@ void GLRenderer::makeInactive() {
   // if this renderer isn't current?
 }
 
-bool GLRenderer::isActiveOnCurrentThread(Window* window) {
+bool GLRenderer::isActiveOnCurrentThread() {
   std::lock_guard<std::mutex> thread_lock(_currRendererMtx);
 
-  Window* currWindow = (window != nullptr ? window : getPrimaryWindow());
-  if (_currentRenderer != this || _currentWindow != currWindow) {
+  if (_currentRenderer != this || _currentWindow != _windowPtr.get()) {
     return false;
   }
   return true;
 }
 
-GLResourceManagerShPtr GLRenderer::getResourceManager() {
+ShaderCompiler::LibraryShPtr GLRenderer::getShaderLibrary() const {
+  RUNTIME_EX_ASSERT(_shaderLibraryPtr != nullptr,
+                    "The renderer has not been properly created. Cannon get shader library.");
+  return _shaderLibraryPtr;
+}
+
+void GLRenderer::setShaderLibrary(ShaderCompiler::LibraryShPtr shaderLibrary) {
+  CHECK(_shaderLibraryPtr == nullptr);
+  _shaderLibraryPtr = shaderLibrary;
+}
+
+GLResourceManagerShPtr GLRenderer::getResourceManager() const {
   RUNTIME_EX_ASSERT(_glRsrcMgrPtr != nullptr,
                     "The renderer has not been properly created. Cannot get resource manager.");
   return _glRsrcMgrPtr;
@@ -146,23 +132,23 @@ void GLRenderer::setResourceManager(const GLResourceManagerShPtr& glRsrcMgr) {
   _glRsrcMgrPtr = glRsrcMgr;
 }
 
-const GLWindow* GLRenderer::getPrimaryGLWindow() const {
-  const Window* window = getPrimaryWindow();
+const GLWindow* GLRenderer::getGLWindow() const {
+  const Window* window = _windowPtr.get();
   if (window) {
     return dynamic_cast<const GLWindow*>(window);
   }
   return nullptr;
 }
 
-GLWindow* GLRenderer::getPrimaryGLWindow() {
-  return const_cast<GLWindow*>(static_cast<const GLRenderer&>(*this).getPrimaryGLWindow());
+GLWindow* GLRenderer::getGLWindow() {
+  return const_cast<GLWindow*>(static_cast<const GLRenderer&>(*this).getGLWindow());
 }
 
 size_t GLRenderer::getGpuId() const {
-  const GLWindow* primaryWindow = getPrimaryGLWindow();
-  RUNTIME_EX_ASSERT(primaryWindow != nullptr,
+  RUNTIME_EX_ASSERT(_windowPtr != nullptr,
                     "The GLRenderer has not been initialized yet. Cannot get the Gpu ID associated with it.");
-  return primaryWindow->getGpuId();
+  const GLWindow* glWindow = getGLWindow();
+  return glWindow->getGpuId();
 }
 
 void GLRenderer::setClearColor(const ColorRGBA& color) {
@@ -788,12 +774,12 @@ void GLRenderer::getBoundTexture2dArrayPixels(const size_t width,
   MAPD_CHECK_GL_ERROR(glGetTexImage(target, 0, format, type, data));
 }
 
-void GLRenderer::_initGLLoader(GLWindow* primaryWindow) {
+void GLRenderer::_initGLLoader() {
   if (_glloaderInitialized) {
     return;
   }
 
-  makeActiveOnCurrentThread(primaryWindow);
+  makeActiveOnCurrentThread();
   ::glbinding::Binding::initialize(false);
   _glloaderInitialized = true;
 }
@@ -801,10 +787,8 @@ void GLRenderer::_initGLLoader(GLWindow* primaryWindow) {
 void GLRenderer::_cleanupResources() {
   // need to make ourselves current to cleanup resources
   GLRenderer* currRenderer = nullptr;
-  Window* currWindow = nullptr;
   if (!isActiveOnCurrentThread()) {
     currRenderer = getCurrentThreadRenderer();
-    currWindow = getCurrentThreadWindow();
   }
 
   makeActiveOnCurrentThread();
@@ -813,7 +797,7 @@ void GLRenderer::_cleanupResources() {
   _glloaderInitialized = false;
 
   if (currRenderer) {
-    currRenderer->makeActiveOnCurrentThread(currWindow);
+    currRenderer->makeActiveOnCurrentThread();
   } else {
     makeInactive();
   }

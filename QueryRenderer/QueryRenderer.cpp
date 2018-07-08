@@ -80,9 +80,10 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              const std::string& userId,
                              const int widgetId,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
+                             ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
-    : _ctx(new QueryRendererContext(cudaMgr, userId, widgetId, qrmGpuCache, doHitTest, doDepthTest)),
+    : _ctx(new QueryRendererContext(cudaMgr, userId, widgetId, qrmGpuCache, shaderLibrary, doHitTest, doDepthTest)),
       _pboGpu(EMPTY_GPUID),
       _idPixelsDirty(false) {}
 

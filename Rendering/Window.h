@@ -11,8 +11,6 @@ namespace Rendering {
 
 class Window {
  public:
-  typedef std::vector<Renderer*> RendererArray;
-
   virtual ~Window();
 
   /** Returns true if the window has been properly initialized **/
@@ -40,52 +38,7 @@ class Window {
   std::string getStrSetting(const std::string& setting) const;
   std::string getStrSetting(Settings::StrSetting setting) const;
 
-  /**
-   * Makes this window and its rendering context active on
-   * the current thread. Note, only one context can be active
-   * on a thread at a time, and a context can only be active on
-   * one thread on a time. If this context is currently active
-   * on a separate thread when this function is called,
-   * then this context will be inactivated on that thread and
-   * activated on the current thread. The other thread will result
-   * in no context being active.
-   */
-  // perhaps this should only be on the renderer?
-  // virtual void makeActiveOnCurrentThread() = 0;
-
-  /**
-   * This results in no context being active on the
-   * current thread.
-   */
-  // virtual void makeInactive() = 0;
-
-  /**
-   * Returns true if this window and rendering context are
-   * set to be current on the current thread.
-   */
-  // virtual bool isActiveOnCurrentThread() = 0;
-
-  // virtual void bindFramebuffer() = 0;
-  // virtual void bindDrawFramebuffer() = 0;
-
-  // virtual const Framebuffer* getFramebuffer() const { return nullptr; }
-  // virtual Framebuffer* getFramebuffer() { return nullptr; }
-
-  // virtual std::shared_ptr<unsigned char> readPixelsRGB(size_t startx, size_t starty, size_t width, size_t height) =
-  // 0;
-  // virtual std::shared_ptr<unsigned char> readPixelsRGBA(size_t startx, size_t starty, size_t width, size_t height) =
-  // 0;
-
   virtual void swapBuffers() = 0;
-
-  // RendererShPtr getRenderer() const;
-
-  Renderer* getPrimaryRenderer();
-  RendererArray getAllRenderers();
-  int numRenderers() const;
-
-  // virtual void flush() = 0;
-  // virtual void finish() = 0;
 
   /**
    * Viewport related funcs
@@ -109,45 +62,36 @@ class Window {
   int getWidth() const;
   int getHeight() const;
 
-  // void getColorFormat(); ?
-
   // TODO(croot): add an window type enum and get the window type?
   bool isGLWindow() { return _type == RendererType::OPENGL; }
 
   std::string getName() const;
 
-  WindowShPtr getParent() const;
-
  protected:
-  explicit Window(RendererType type, const Settings::WindowSettings& windowSettings, const WindowShPtr& prnt = nullptr);
-  // explicit Window(const Settings::WindowSettings& windowSettings,
-  //                 const RendererShPtr& rendererPtr,
-  //                 const WindowShPtr& prnt = nullptr);
-  // explicit Window(const WindowShPtr& prnt = nullptr);
-
+  explicit Window(RendererType type, const Settings::WindowSettings& windowSettings);
+  
   bool _initialized;
   RendererType _type;
   Settings::WindowSettings _settings;
-  WindowShPtr _prnt;
 
-  RendererArray _attachedRenderers;
+  RendererWkPtr _rendererPtr;
 
-  void attachRenderer(Renderer* renderer);
-  void detachRenderer(Renderer* renderer, bool calledByRenderer = false);
+  void attachRenderer(RendererShPtr renderer);
+  void detachRenderer();
 
  private:
   /* Called immediately after construction to initialize all resources **/
-  void _initialize(Renderer* renderer);
+  void _initialize(RendererShPtr renderer);
 
   /**
    * Should be overridden in derived classed to initialize resources.
    * This will be called inside the initialize() method.
    */
-  virtual void _init(Renderer* renderer) = 0;
+  virtual void _init(RendererShPtr renderer) = 0;
 
   friend class Renderer;
-  friend class WindowManager;
-  friend class WindowManagerImpl;
+  friend class RendererFactory;
+  friend class RendererFactoryImpl;
 };
 
 }  // namespace Rendering

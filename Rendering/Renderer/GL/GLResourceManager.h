@@ -221,8 +221,6 @@ class GLResourceManager {
  protected:
   explicit GLResourceManager(const RendererShPtr& prnt);
 
-  // void createFrameBufferObject();
-
  private:
   RendererWkPtr _prntRenderer;
   ResourceId _currRsrcId;
@@ -246,7 +244,7 @@ class GLResourceManager {
   std::vector<Resources::GLResourceWkPtr> _glResources;
   void _addGLResource(Resources::GLResourceShPtr glResource);
 
-  friend class ::Rendering::WindowManager;
+  friend class ::Rendering::RendererFactory;
   friend class GLRenderer;
 };
 

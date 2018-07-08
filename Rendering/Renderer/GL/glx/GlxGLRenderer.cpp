@@ -47,9 +47,9 @@ GlxGLRenderer::~GlxGLRenderer() {
   }
 }
 
-void GlxGLRenderer::_makeActiveOnCurrentThreadImpl(Window* window) {
+void GlxGLRenderer::_makeActiveOnCurrentThreadImpl() {
   CHECK(_dpyConnection.first && _glxContext);
-  makeWindowAndContextCurrent(window, _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
+  makeWindowAndContextCurrent(_windowPtr.get(), _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
 }
 
 void GlxGLRenderer::_makeInactiveImpl() {
@@ -74,16 +74,16 @@ FbConfigShPtr GlxGLRenderer::getFbConfigPtr() const {
   return _fbConfigPtr;
 }
 
-void GlxGLRenderer::_initXDisplay(const GlxGLWindow* primaryWindow) {
+void GlxGLRenderer::_initXDisplay(const GlxGLWindow* window) {
   CHECK(_dpyConnection.first == nullptr);
 
-  _dpyConnection.first = primaryWindow->getXDisplayPtr();
-  _dpyConnection.second = primaryWindow->getXScreenId();
+  _dpyConnection.first = window->getXDisplayPtr();
+  _dpyConnection.second = window->getXScreenId();
 
   RUNTIME_EX_ASSERT(_dpyConnection.first, "GlxGLRenderer: Cannot connect to X server.");
 }
 
-FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* primaryWindow) {
+FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* window) {
   CHECK(_dpyConnection.first != nullptr);
   Display* dpy = _dpyConnection.first.get();
   const int screen = _dpyConnection.second;
@@ -97,7 +97,7 @@ FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* primaryWindow) {
 
   // TODO(croot): retrieve render type from settings or argument
 
-  const IntConstant drawableType = primaryWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType = window->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
 
   // set up attributes for the color and ancillary buffers
   appendFbBufferAttrs(this, drawableType, _settings, attributes);
@@ -137,14 +137,14 @@ FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* primaryWindow) {
 void GlxGLRenderer::initializeGL() {
   CHECK(!isInitialized());
 
-  Window* primaryWindow = getPrimaryWindow();
-  CHECK(primaryWindow);
-  GlxGLWindow* primaryGlxWindow = dynamic_cast<GlxGLWindow*>(primaryWindow);
-  CHECK(primaryGlxWindow);
+  Window* window = _windowPtr.get();
+  CHECK(window);
+  GlxGLWindow* glxWindow = dynamic_cast<GlxGLWindow*>(window);
+  CHECK(glxWindow);
 
-  _initXDisplay(primaryGlxWindow);
+  _initXDisplay(glxWindow);
 
-  _fbConfigPtr = _chooseFbConfig(primaryGlxWindow);
+  _fbConfigPtr = _chooseFbConfig(glxWindow);
 
   Display* dpy = _dpyConnection.first.get();
 
@@ -163,7 +163,7 @@ void GlxGLRenderer::initializeGL() {
 
   int renderType = GLX_RGBA_TYPE;
 
-  IntConstant drawableType = primaryGlxWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  IntConstant drawableType = glxWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   IntConstant colorType = _settings.getIntSettingAsConstant(IntSetting::BITS_RGBA);
   if (drawableType == IntConstant::PBUFFER &&
       (colorType == IntConstant::RGBA16F || colorType == IntConstant::RGBA32F)) {
@@ -216,7 +216,7 @@ void GlxGLRenderer::initializeGL() {
 
         // TODO(croot): should we check for the current bound context and set it back
         // to the original when we're done?
-        makeWindowAndContextCurrent(primaryWindow, _dpyConnection.first, tmpCtx);
+        makeWindowAndContextCurrent(window, _dpyConnection.first, tmpCtx);
         glbinding::Binding::initialize(false);
         glbinding::Binding::useCurrentContext();
 
@@ -289,12 +289,12 @@ void GlxGLRenderer::initializeGL() {
 
   _glxContext = reinterpret_cast<glbinding::ContextHandle>(glxContext);
 
-  _initGLLoader(primaryGlxWindow);
+  _initGLLoader();
 }
 
-bool GlxGLRenderer::_verifyWindowIsAttachable(const Window* window) {
+bool GlxGLRenderer::_verifyWindowIsAttachable(const WindowShPtr window) {
   // GlxGLWindow* window = dynamic_cast<GlxGLWindow*>(windowPtr.get());
-  return (window != nullptr && dynamic_cast<const GlxGLWindow*>(window) != nullptr);
+  return (window != nullptr && dynamic_cast<const GlxGLWindow*>(window.get()) != nullptr);
 }
 
 }  // namespace GLX

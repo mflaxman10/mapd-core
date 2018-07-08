@@ -72,9 +72,9 @@ EglGLRenderer::~EglGLRenderer() {
   }
 }
 
-void EglGLRenderer::_makeActiveOnCurrentThreadImpl(Window* window) {
+void EglGLRenderer::_makeActiveOnCurrentThreadImpl() {
   CHECK(_dpyPtr && _eglCtx);
-  makeWindowAndContextCurrent(window, _dpyPtr, _eglCtx);
+  makeWindowAndContextCurrent(_windowPtr.get(), _dpyPtr, _eglCtx);
 }
 
 void EglGLRenderer::_makeInactiveImpl() {
@@ -85,15 +85,15 @@ void EglGLRenderer::_makeInactiveImpl() {
 void EglGLRenderer::initializeGL() {
   CHECK(!isInitialized());
 
-  Window* primaryWindow = getPrimaryWindow();
-  CHECK(primaryWindow);
+  Window* window = _windowPtr.get();
+  CHECK(window);
 
-  EglGLWindow* primaryEglWindow = dynamic_cast<EglGLWindow*>(primaryWindow);
-  CHECK(primaryEglWindow);
+  EglGLWindow* eglWindow = dynamic_cast<EglGLWindow*>(window);
+  CHECK(eglWindow);
 
-  _initEGLDisplay(primaryEglWindow);
+  _initEGLDisplay(eglWindow);
 
-  EGLConfig cfg = _chooseEGLConfig(primaryEglWindow);
+  EGLConfig cfg = _chooseEGLConfig(eglWindow);
 
   EGLDisplay dpy = _dpyPtr->getEGLDisplay();
 
@@ -178,7 +178,7 @@ void EglGLRenderer::initializeGL() {
 
       // TODO(croot): should we check for the current bound context and set it back
       // to the original when we're done?
-      makeWindowAndContextCurrent(primaryWindow, _dpyPtr, tmpCtx);
+      makeWindowAndContextCurrent(window, _dpyPtr, tmpCtx);
       glbinding::Binding::initialize(false);
       glbinding::Binding::useCurrentContext();
 
@@ -228,7 +228,7 @@ void EglGLRenderer::initializeGL() {
 
   RUNTIME_EX_ASSERT(_eglCtx != EGL_NO_CONTEXT, "Error: EglGLRenderer: Context creation failed.");
 
-  _initGLLoader(primaryEglWindow);
+  _initGLLoader();
 }
 
 void EglGLRenderer::_initEGLDisplay(const EglGLWindow* primaryWindow) {
@@ -239,12 +239,12 @@ void EglGLRenderer::_initEGLDisplay(const EglGLWindow* primaryWindow) {
   RUNTIME_EX_ASSERT(_dpyPtr, "EglGLRenderer: Cannot connect to EGL display.");
 }
 
-EGLConfig EglGLRenderer::_chooseEGLConfig(const EglGLWindow* primaryWindow) {
-  return primaryWindow->getEGLConfig();
+EGLConfig EglGLRenderer::_chooseEGLConfig(const EglGLWindow* window) {
+  return window->getEGLConfig();
 }
 
-bool EglGLRenderer::_verifyWindowIsAttachable(const Window* window) {
-  return (window != nullptr && dynamic_cast<const EglGLWindow*>(window) != nullptr);
+bool EglGLRenderer::_verifyWindowIsAttachable(const WindowShPtr window) {
+  return (window != nullptr && dynamic_cast<const EglGLWindow*>(window.get()) != nullptr);
 }
 
 }  // namespace EGL

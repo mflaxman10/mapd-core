@@ -15,9 +15,8 @@ namespace GL {
 namespace EGL {
 
 EglGLWindow::EglGLWindow(const Settings::WindowSettings& windowSettings,
-                         EglDisplayManager& displayMgr,
-                         const WindowShPtr& prnt)
-    : GLWindow(windowSettings, prnt), _dpyPtr(nullptr), _gpuId(-1), _surface(0), _eglCfg(0) {
+                         EglDisplayManager& displayMgr)
+    : GLWindow(windowSettings), _dpyPtr(nullptr), _gpuId(-1), _surface(0), _eglCfg(0) {
   _initEGLDisplay(displayMgr);
 }
 
@@ -46,8 +45,8 @@ void EglGLWindow::_initEGLDisplay(EglDisplayManager& displayMgr) {
   _gpuId = gpuId;
 }
 
-void EglGLWindow::_init(Renderer* renderer) {
-  EglGLRenderer* eglRenderer = dynamic_cast<EglGLRenderer*>(renderer);
+void EglGLWindow::_init(RendererShPtr rendererPtr) {
+  EglGLRenderer* eglRenderer = dynamic_cast<EglGLRenderer*>(rendererPtr.get());
   RUNTIME_EX_ASSERT(eglRenderer != nullptr, "Cannot initialize EglGLWindow. Renderer is not a EglGLRenderer.");
 
   // TODO(croot): Do we need to do anything special about initializing
@@ -62,7 +61,7 @@ void EglGLWindow::_init(Renderer* renderer) {
   // this window's going to attach to is initialized.
   _initRenderer(eglRenderer);
 
-  eglRenderer->makeActiveOnCurrentThread(this);
+  eglRenderer->makeActiveOnCurrentThread();
   _initSwap(eglRenderer);
 }
 
@@ -108,13 +107,6 @@ EGLConfig EglGLWindow::_chooseEGLConfig(EglGLRenderer* renderer) {
 
   // // handles setting up attributes for the color and ancillary buffers
   appendFbAttrs(renderer, drawableType, _settings, attributes);
-
-  // handle stereo rendering
-  // bool doStereo = isSettingActive(_settings, IntSetting::USE_STEREO, false);
-  // if (doStereo) {
-  // THROW_RUNTIME_EX("EGL does not currently support stereo rendering");
-  //   LOG(INFO) << "Window Setting: " << IntSetting::USE_STEREO << ": True.";
-  // }
 
   // the attribute list needs to always end with None
   attributes.push_back(EGL_NONE);

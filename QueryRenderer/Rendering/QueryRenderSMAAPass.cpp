@@ -1,22 +1,16 @@
 #include "QueryRenderSMAAPass.h"
 
-#include "shaders/SMAAPassThru_vert.h"
-#include "shaders/SMAAEdgeDetection_frag.h"
-#include "shaders/SMAABlendingWeightCalculation_frag.h"
-#include "shaders/SMAANeighborhoodBlending_frag.h"
-#include "shaders/SMAASeparateMultiSample_frag.h"
-
 #include "textures/AreaTex.h"
 #include "textures/SearchTex.h"
 
 #include "../PngData.h"
 
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
 
-#include <regex>
 #include <iostream>
 
 using namespace gl;
@@ -116,10 +110,11 @@ size_t QueryRenderSMAAPass::getHeight() const {
 }
 
 void QueryRenderSMAAPass::_buildShaders(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr) {
-  std::regex versionRegex("^#version\\s+(\\d+)\\s+core\\s*");
-  std::smatch versionMatch;
-
-  std::string predefineStr = "\n#define SMAA_PRESET_";
+  // TODO(scb): with glslang we won't need to skip the version string as it does that for us
+  // when building shader strings. For now just inject the version string manually instead of
+  // using regex to find the insertion point.
+  std::string predefineStr = "#version 450 core\n";
+  predefineStr += "\n#define SMAA_PRESET_";
   switch (_qualityPreset) {
     case SMAA_QUALITY_PRESET::LOW:
       predefineStr += "LOW\n";
@@ -135,7 +130,8 @@ void QueryRenderSMAAPass::_buildShaders(::Rendering::GL::GLResourceManagerShPtr&
       break;
   }
 
-  std::string vertSrc = SMAAPassThru_vert::source;
+  auto shaderLib = _rendererPtr->getShaderLibrary();
+  std::string vertSrc = shaderLib->get("Rendering/SMAAPassThru.vert");
 
   {
     // build the edge detection shader first
@@ -144,19 +140,13 @@ void QueryRenderSMAAPass::_buildShaders(::Rendering::GL::GLResourceManagerShPtr&
     if (_usePredication) {
       edgeDetectPredefineStr += "#define SMAA_PREDICATION\n";
     }
-
     edgeDetectPredefineStr += "\n";
 
-    std::string fragSrc = SMAAEdgeDetection_frag::source;
-
-    RUNTIME_EX_ASSERT(std::regex_search(fragSrc, versionMatch, versionRegex),
-                      "QueryRenderSMAAPass: Cannot find a GLSL version string in the SMAAEdgeDetection shader");
-
-    fragSrc.insert(versionMatch.position() + versionMatch.length(), edgeDetectPredefineStr);
-
+    std::string fragSrc = shaderLib->get("Rendering/SMAAEdgeDetection.frag");
+    fragSrc.insert(0, edgeDetectPredefineStr);
     _edgeDetectionShader = rsrcMgr->createShader(vertSrc, fragSrc);
-
     _rendererPtr->bindShader(_edgeDetectionShader);
+
     _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }
 
@@ -166,16 +156,11 @@ void QueryRenderSMAAPass::_buildShaders(::Rendering::GL::GLResourceManagerShPtr&
 
     blendPredefineStr += "\n";
 
-    std::string fragSrc = SMAABlendingWeightCalculation_frag::source;
-
-    RUNTIME_EX_ASSERT(
-        std::regex_search(fragSrc, versionMatch, versionRegex),
-        "QueryRenderSMAAPass: Cannot find a GLSL version string in the SMAABlendingWeightCalculation shader");
-
-    fragSrc.insert(versionMatch.position() + versionMatch.length(), blendPredefineStr);
-
+    std::string fragSrc = shaderLib->get("Rendering/SMAABlendingWeightCalculation.frag");
+    fragSrc.insert(0, blendPredefineStr);
     _blendingWeightShader = rsrcMgr->createShader(vertSrc, fragSrc);
     _rendererPtr->bindShader(_blendingWeightShader);
+
     _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
     _blendingWeightShader->setSamplerTextureImageUnit("areaTex", GL_TEXTURE1);
     _blendingWeightShader->setSamplerTextureImageUnit("searchTex", GL_TEXTURE2);
@@ -191,21 +176,17 @@ void QueryRenderSMAAPass::_buildShaders(::Rendering::GL::GLResourceManagerShPtr&
 
     neighborPredefineStr += "\n";
 
-    std::string fragSrc = SMAANeighborhoodBlending_frag::source;
-
-    RUNTIME_EX_ASSERT(std::regex_search(fragSrc, versionMatch, versionRegex),
-                      "QueryRenderSMAAPass: Cannot find a GLSL version string in the SMAANeighborhoodBlending shader");
-
-    fragSrc.insert(versionMatch.position() + versionMatch.length(), neighborPredefineStr);
-
+    std::string fragSrc = shaderLib->get("Rendering/SMAANeighborhoodBlending.frag");
+    fragSrc.insert(0, neighborPredefineStr);
     _neighborhoodBlendShader = rsrcMgr->createShader(vertSrc, fragSrc);
     _rendererPtr->bindShader(_neighborhoodBlendShader);
+    
     _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
     _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", GL_TEXTURE1);
   }
 
   if (_numSamples > 1) {
-    std::string fragSrc = SMAASeparateMultiSample_frag::source;
+    std::string fragSrc = shaderLib->get("Rendering/SMAASeparateMultiSample.frag");
 
     _separateMSShader = rsrcMgr->createShader(vertSrc, fragSrc);
     _rendererPtr->bindShader(_separateMSShader);

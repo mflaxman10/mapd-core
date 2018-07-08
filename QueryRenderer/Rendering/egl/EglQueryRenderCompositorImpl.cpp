@@ -6,12 +6,9 @@
 #include <Rendering/Renderer/GL/egl/EglGLRenderer.h>
 #include "../QueryFramebuffer.h"
 #include "EglQueryRenderCompositorImpl.h"
-#include "../shaders/multiGpuComposite_vert.h"
-#include "../shaders/multiGpuComposite_frag.h"
-#include "shaders/eglMultiGpuComposite_frag.h"
-#include "../shaders/multiGpuCompositeAccumulator_frag.h"
 #include "../QueryRenderSMAAPass.h"
 #include <Rendering/RenderError.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/egl/EglDisplayManager.h>
 #include <Shared/scope.h>
@@ -287,6 +284,7 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   auto gpuId = _rendererPtr->getGpuId();
   _rendererPtr->makeActiveOnCurrentThread();
   GLResourceManagerShPtr rsrcMgr = _rendererPtr->getResourceManager();
+  ::Rendering::ShaderCompiler::LibraryShPtr shaderLib = _rendererPtr->getShaderLibrary();
 
   // create a rectangle vertex buffer that will cover the entire buffer
   // and textured with the textures from all the gpus
@@ -300,15 +298,15 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   bool doMultiSample = (numSamples > 1);
 
   if (doMultiSample) {
-    fragSrc = EGLMultiGpuComposite_frag::source;
+    fragSrc = shaderLib->get("Rendering/egl/eglMultiGpuComposite.frag");
     boost::replace_first(fragSrc, "<numSamples>", std::to_string(numSamples));
   } else {
-    fragSrc = MultiGpuComposite_frag::source;
+    fragSrc = shaderLib->get("Rendering/multiGpuComposite.frag");
   }
   boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
-  _shader = rsrcMgr->createShader(MultiGpuComposite_vert::source, fragSrc);
+  _shader = rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
   _rendererPtr->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -554,6 +552,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     CHECK(!_accumulationTextureArray && !_accumulatorShader && !_clearPboPtr);
 
     rsrcMgr = _rendererPtr->getResourceManager();
+    auto shaderLib = _rendererPtr->getShaderLibrary();
 
     _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
     _accumulationCpRsrc = initCudaGraphicsResource(gpuId,
@@ -562,7 +561,8 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
                                                    CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
     _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
     _accumulatorShader =
-        rsrcMgr->createShader(MultiGpuComposite_vert::source, MultiGpuCompositeAccumulator_frag::source);
+        rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), 
+                              shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
     _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else if (depth > _accumulationCpTextureArray->getDepth()) {

@@ -120,7 +120,7 @@ EglDisplay::EglDisplay(EGLDisplay& eglDpy) : _dpy(eglDpy) {}
 
 EglDisplay::~EglDisplay() {
   EGLBoolean hasErrors = MAPD_CHECK_EGL_ERROR(eglTerminate(_dpy));
-  RUNTIME_EX_ASSERT(hasErrors == EGL_TRUE, "EGL error tyring to terminate EGL display.");
+  RUNTIME_EX_ASSERT(hasErrors == EGL_TRUE, "EGL error trying to terminate EGL display.");
 }
 
 EGLDisplay EglDisplay::getEGLDisplay() {

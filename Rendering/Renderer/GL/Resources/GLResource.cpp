@@ -78,19 +78,15 @@ void GLResource::validateRenderer(const char* filename, int lineno, GLRenderer* 
   CHECK(currRenderer);
 
   if (checkThread && !currRenderer->isActiveOnCurrentThread()) {
-    Window* window = currRenderer->getPrimaryWindow();
     GLRenderer* currentRenderer = GLRenderer::getCurrentThreadRenderer();
-    Window* currentWindow = GLRenderer::getCurrentThreadWindow();
 
     std::stringstream ss;
 
     ss << filename << ":" << lineno << " The renderer for the resource of type " << getResourceType()
        << " hasn't been properly activated on the current thread - threadId: " << std::this_thread::get_id()
        << " Cannot use resource. Renderer : " << std::hex << currRenderer << " - gpuId : " << currRenderer->getGpuId()
-       << ", window: " << std::hex << window << " - name: " << window->getName()
        << ". Current active renderer: " << std::hex << currentRenderer
-       << " - gpuId: " << (currentRenderer ? currentRenderer->getGpuId() : -1) << ", active window: " << std::hex
-       << currentWindow << " - name: " << (currentWindow ? currentWindow->getName() : "undefined");
+       << " - gpuId: " << (currentRenderer ? currentRenderer->getGpuId() : -1);
 
     THROW_RUNTIME_EX(ss.str());
   }

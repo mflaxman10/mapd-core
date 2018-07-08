@@ -1,0 +1,237 @@
+{
+  "sources": [
+    {
+      "filename": "fastSymbolTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "fastSymbolTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "lineTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "lineTemplate.geom",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "geometry"
+    },
+    {
+      "filename": "lineTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "pointTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "pointTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "polyTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "polyTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "symbolTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "symbolTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "colorConvertSubroutines.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+
+    {
+      "filename": "accumulatorScale_1stPass.frag",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "accumulatorScale_2ndPass.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "accumulatorScale_2ndPass.frag",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "accumulatorScalePct_1stPass.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "ordinalScaleTemplate.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "quantitativeScaleTemplate.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "quantizeScaleTemplate.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "thresholdScaleTemplate.vert",
+      "file_path": "./Scales/shaders",
+      "internal_path": "Scales/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+
+    {
+      "filename": "accumulator_passThru.vert",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "distributedCompositor.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "multiGpuComposite.vert",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "multiGpuComposite.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "multiGpuCompositeAccumulator.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "SMAABlendingWeightCalculation.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "SMAAEdgeDetection.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "SMAANeighborhoodBlending.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "SMAAPassThru.vert",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "SMAASeparateMultiSample.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "unpremultiplyPass.vert",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "unpremultiplyPass.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "eglMultiGpuComposite.frag",
+      "file_path": "./Rendering/egl/shaders",
+      "internal_path": "Rendering/egl/",
+      "language": "glsl",
+      "class": "fragment"
+    }
+  ]
+}

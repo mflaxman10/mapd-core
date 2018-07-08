@@ -12,31 +12,14 @@ using Settings::RendererSettings;
 
 class Renderer {
  public:
-  typedef std::vector<Window*> WindowArray;
-
   virtual ~Renderer();
 
   virtual void initialize() = 0;
 
-  virtual void makeActiveOnCurrentThread(Window* window = nullptr) = 0;
-  void makeActiveOnCurrentThread(const WindowShPtr& window) {
-    if (window && !window) {
-      makeActiveOnCurrentThread(window.get());
-    } else {
-      makeActiveOnCurrentThread();
-    }
-  }
+  virtual void makeActiveOnCurrentThread() = 0;
 
   virtual void makeInactive() = 0;
-  virtual bool isActiveOnCurrentThread(Window* window = nullptr) = 0;
-
-  bool isActiveOnCurrentThread(const WindowShPtr& window) {
-    if (window) {
-      return isActiveOnCurrentThread(window.get());
-    } else {
-      return isActiveOnCurrentThread();
-    }
-  }
+  virtual bool isActiveOnCurrentThread() = 0;
 
   virtual void setClearColor(const Colors::ColorRGBA& color) = 0;
   virtual void setClearColor(const std::array<float, 4>& color) = 0;
@@ -52,24 +35,16 @@ class Renderer {
   /** Returns true if the renderer has been properly initialized **/
   bool isInitialized() { return _initialized; }
 
-  Window* getPrimaryWindow();
-  const Window* getPrimaryWindow() const;
-  WindowArray getAllWindows();
-  int numWindows() const;
   RendererId getId() const { return _id; }
 
  protected:
   Renderer(const RendererSettings& settings);
 
-  /** A back references to the windows that this renderer can draw to **/
-  WindowArray _attachedWindows;
+  /** A back references to the window that this renderer can draw to **/
+  WindowShPtr _windowPtr;
 
   /** Set to true when the renderer has been fully initialized **/
   bool _initialized;
-
-  /** Set to true when the _attachedWindows struct has changed **/
-  /** It is up to derived classes to clear this flag when it is no longer needed **/
-  bool _windowsDirty;
 
   RendererSettings _settings;
 
@@ -80,13 +55,13 @@ class Renderer {
    * Called to attach a window to the renderer. This function
    * should only be called by a Window instance.
    */
-  void attachWindow(Window* window);
+  void attachWindow(WindowShPtr window);
 
   /**
    * Called to detach a window from the renderer. This function
-   * should only be called by a Window instance.
+   * should only be called by the attached Window instance.
    */
-  void detachWindow(Window* window);
+  void detachWindow();
 
  private:
   static RendererId rendererCnt;
@@ -95,11 +70,12 @@ class Renderer {
    * during the attachWindow() method and should be overridden
    * by derived classes.
    */
-  virtual bool _verifyWindowIsAttachable(const Window* window) = 0;
+  virtual bool _verifyWindowIsAttachable(const WindowShPtr window) = 0;
 
   RendererId _id;
 
   friend class Window;
+  friend class RendererFactory;
 };
 
 }  // namespace Rendering

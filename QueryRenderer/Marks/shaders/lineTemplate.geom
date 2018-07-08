@@ -1,0 +1,622 @@
+// GEOMETRY SHADER
+
+#version 450 core
+#extension GL_ARB_shader_draw_parameters : require
+
+layout(lines_adjacency) in;
+layout(triangle_strip, max_vertices = 10) out;
+
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
+#define EXP_TYPE uint64_t
+#else
+#define EXP_TYPE uint
+#endif
+
+struct Viewport
+{
+  int x;
+  int y;
+  int width;
+  int height;
+};
+uniform Viewport viewport;
+
+#define usePerVertId <usePerVertId>
+#define inTid <inTidType>
+#define inTidEnum <inTidEnum>
+
+#define usePerVertColor <usePerVertColor>
+#define usePerVertOpacity <usePerVertOpacity>
+#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
+
+// start input data
+in inTid gId[];
+in vec4 gColor[];
+in float gOpacity[];
+in float gStrokeWidth[];
+in float gStrokeOpacity[];
+in int gLineJoin[];
+in float gMiterLimit[];
+// end input data
+
+#define useSSBO <useSSBO>
+#if useSSBO == 1
+<lineData>
+#endif
+
+// start output data
+flat out int fLineJoin;
+out vec2 fNormDistCoords;
+flat out int fIsCorner;
+flat out inTid fPrimitiveId;  // the id of the primitive
+#if usePerVertColor == 1
+out vec4 fColor;
+#else
+flat out vec4 fColor;
+#endif
+#if usePerVertOpacity == 1
+out float fOpacity;
+#else
+flat out float fOpacity;
+#endif
+#if usePerVertStrokeOpacity == 1
+out float fStrokeOpacity;
+#else
+flat out float fStrokeOpacity;
+#endif
+// end output data
+
+vec2 ScreentoNDC(in vec2 v) {
+  return vec2(((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1, ((2.0 / float(viewport.height)) * (v.y -
+viewport.y)) - 1);
+}
+
+void emitVertex(in vec2 pos, in vec2 zw) {
+  gl_Position = vec4(ScreentoNDC(pos), zw);
+  EmitVertex();
+}
+
+void emitBevelVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
+  fIsCorner = 1;
+  fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords[0] = 0.0;
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+  EndPrimitive();
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+    
+#if usePerVertOpacity == 1
+  fOpacity = opacity2;
+#endif
+  
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity = strokeOpacity2;
+#endif
+
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2);
+
+    fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2);
+
+    fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitRoundVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
+  fIsCorner = 1;
+  fNormDistCoords = halfMiter1 / halfThickness1;
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords = lineNorm;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords = vec2(0, 0);
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+
+  EndPrimitive();
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+    
+#if usePerVertOpacity == 1
+  fOpacity = opacity2;
+#endif
+    
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity = strokeOpacity2;
+#endif
+    
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords = -1 * lineNorm;
+    emitVertex(cornerPt2b, zw2);
+
+    fNormDistCoords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords = lineNorm;
+    emitVertex(cornerPt2a, zw2);
+
+    fNormDistCoords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitMiterVertexData(
+      in vec2 pos1,
+      in vec2 zw1,
+      in float miterLimit,
+      in vec2 miter1,
+      in vec2 halfMiter1,
+      in float halfMiterLength1,
+      in float halfThickness1,
+      in float fullThickness1,
+      in inTid id1,
+      in vec4 color1,
+      in float opacity1,
+      in float strokeOpacity1,
+      in vec2 pos2,
+      in vec2 zw2,
+      in vec2 miter2,
+      in vec2 halfMiter2,
+      in float halfMiterLength2,
+      in float halfThickness2,
+      in float fullThickness2,
+#if usePerVertId == 1
+      in inTid id2,
+#endif
+#if usePerVertColor == 1
+      in vec4 color2,
+#endif
+#if usePerVertOpacity == 1
+      in float opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+      in float strokeOpacity2,
+#endif
+      in vec2 lineNorm,
+      bool swap)
+{
+  float ratio;
+  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
+  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
+
+  vec2 miterPt1 = pos1 + halfMiter1;
+  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
+  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
+
+  vec2 miterPt2 = pos2 + halfMiter2;
+  vec2 cornerPt2a = pos2 + halfNextLineNorm;
+  vec2 cornerPt2b = pos2 - halfNextLineNorm;
+
+  fNormDistCoords = vec2(0, 0);
+
+  fPrimitiveId = id1;
+  fColor = color1;
+  fOpacity = opacity1;
+  fStrokeOpacity = strokeOpacity1;
+  fIsCorner = 1;
+  if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {
+    fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+  } else {
+    fNormDistCoords[0] = 1.0;
+  }
+
+  emitVertex(miterPt1, zw1);
+
+  fNormDistCoords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1);
+
+  // will be 0 the rest of the way out
+  fNormDistCoords[0] = 0.0;
+  emitVertex(pos1, zw1);
+
+  EndPrimitive();
+
+  // will not be a vertex of a corner triangle until we write out
+  // the last tri
+  fIsCorner = 0;
+  emitVertex(cornerPt1a, zw1);
+  emitVertex(cornerPt1b, zw1);
+  emitVertex(cornerPt2a, zw1);
+  emitVertex(cornerPt2b, zw1);
+
+  EndPrimitive();
+
+
+#if usePerVertId == 1
+  fPrimitiveId = id2;
+#endif
+
+#if usePerVertColor == 1
+  fColor = color2;
+#endif
+    
+#if usePerVertOpacity == 1
+  fOpacity == opacity2;
+#endif
+    
+#if usePerVertStrokeOpacity == 1
+  fStrokeOpacity == strokeOpacity2;
+#endif
+
+  fIsCorner = 1;
+  emitVertex(pos2, zw2);
+
+  if (swap) {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2);
+
+    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
+      fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+    }
+    emitVertex(miterPt2, zw2);
+  } else {
+    fNormDistCoords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2);
+
+    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
+      fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+    }
+    emitVertex(miterPt2, zw2);
+  }
+
+  EndPrimitive();
+}
+
+void emitShapeInfo() {
+  fLineJoin = gLineJoin[1];
+}
+
+void renderStroke(
+  in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
+  in inTid id1,
+#if usePerVertId == 1
+  in inTid id2,
+#endif
+  in vec4 color1,
+#if usePerVertColor == 1
+  in vec4 color2,
+#endif
+  in float opacity1,
+#if usePerVertOpacity == 1
+  in float opacity2,
+#endif
+  in float strokeOpacity1,
+#if usePerVertStrokeOpacity == 1
+  in float strokeOpacity2,
+#endif
+  in vec2 zw1, in vec2 zw2,
+  in float strokeWidth1, in float strokeWidth2,
+  in float miterLimit
+) {
+  vec2 lineDir = pos2 - pos1;
+  if (length(lineDir) > 0) {
+    float prevThickness = strokeWidth1;
+    float nextThickness = strokeWidth2;
+
+    float prevHalfThickness = 0.5 * prevThickness;
+    float nextHalfThickness = 0.5 * nextThickness;
+    float prevMiterDot, nextMiterDot;
+
+    lineDir = normalize(lineDir);
+
+    vec2 prevTangent = pos1 - pos0;
+    if (length(prevTangent) > 0) {
+      prevTangent = normalize(prevTangent);
+      if (length(lineDir + prevTangent) > 0) {
+        prevTangent = normalize(lineDir + prevTangent);
+      }
+      prevMiterDot = dot(prevTangent, lineDir);
+      if (abs(prevMiterDot) < 0.01) {
+        prevTangent = lineDir;
+        prevMiterDot = 1.0;
+      }
+    } else {
+      prevTangent = lineDir;
+      prevMiterDot = 1.0;
+    }
+
+    vec2 prevMiter = vec2(prevTangent.y, -prevTangent.x);
+    vec2 prevLineNorm = vec2(lineDir.y, -lineDir.x);
+    float prevDot = dot(lineDir, prevMiter);
+    if (prevDot > 0) {
+      prevMiter *= -1;
+      prevLineNorm *= -1;
+    }
+    float prevMiterHalfLength = prevHalfThickness / prevMiterDot;
+    vec2 prevMiterHalf = prevMiterHalfLength * prevMiter;
+
+    vec2 nextTangent = pos3 - pos2;
+    if (length(nextTangent) > 0) {
+      nextTangent = normalize(nextTangent);
+      if (length(nextTangent + lineDir) > 0) {
+        nextTangent = normalize(nextTangent + lineDir);
+      }
+      nextMiterDot = dot(lineDir, nextTangent);
+      if (abs(nextMiterDot) < 0.01) {
+        nextTangent = lineDir;
+        nextMiterDot = 1.0;
+      }
+    } else {
+      nextTangent = lineDir;
+      nextMiterDot = 1.0;
+    }
+
+    vec2 nextMiter = vec2(nextTangent.y, -nextTangent.x);
+    vec2 nextLineNorm = vec2(lineDir.y, -lineDir.x);
+    float nextDot = dot(lineDir, nextMiter);
+    if (nextDot < 0) {
+      nextMiter *= -1;
+      nextLineNorm *= -1;
+    }
+    float nextMiterHalfLength = nextHalfThickness / nextMiterDot;
+    vec2 nextMiterHalf = nextMiterHalfLength * nextMiter;
+
+    bool swap = (dot(prevLineNorm, nextLineNorm) < 0);
+
+    emitShapeInfo();
+    if (fLineJoin == 0) {
+      emitBevelVertexData(
+        pos1, zw1,
+        prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        opacity1,
+        strokeOpacity1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
+#endif
+        prevLineNorm, swap);
+    } else if (fLineJoin == 1) {
+      emitRoundVertexData(
+        pos1, zw1,
+        prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        opacity1,
+        strokeOpacity1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
+#endif
+        prevLineNorm, swap);
+    } else {
+      emitMiterVertexData(
+        pos1, zw1,
+        miterLimit, prevMiter, prevMiterHalf, prevMiterHalfLength,
+        prevHalfThickness, prevThickness,
+        id1,
+        color1,
+        opacity1,
+        strokeOpacity1,
+        pos2, zw2,
+        nextMiter, nextMiterHalf, nextMiterHalfLength,
+        nextHalfThickness, nextThickness,
+#if usePerVertId == 1
+        id2,
+#endif
+#if usePerVertColor == 1
+        color2,
+#endif
+#if usePerVertOpacity == 1
+        opacity2,
+#endif
+#if usePerVertStrokeOpacity == 1
+        strokeOpacity2,
+#endif
+        prevLineNorm, swap);
+    }
+  }
+}
+
+void main() {
+  if (gColor[1].a > 0.0) {
+    vec2 pos0 = gl_in[0].gl_Position.xy;
+    vec2 pos1 = gl_in[1].gl_Position.xy;
+    vec2 pos2 = gl_in[2].gl_Position.xy;
+    vec2 pos3 = gl_in[3].gl_Position.xy;
+
+    renderStroke(
+      pos0, pos1, pos2, pos3,
+      gId[1],
+#if usePerVertId == 1
+      gId[2],
+#endif
+      gColor[1],
+#if usePerVertColor == 1
+      gColor[2],
+#endif
+      gOpacity[1],
+#if usePerVertOpacity == 1
+      gOpacity[2],
+#endif
+      gStrokeOpacity[1],
+#if usePerVertStrokeOpacity == 1
+      gStrokeOpacity[2],
+#endif
+      gl_in[1].gl_Position.zw, gl_in[2].gl_Position.zw,
+      gStrokeWidth[1], gStrokeWidth[2],
+      gMiterLimit[1]);
+  }
+}

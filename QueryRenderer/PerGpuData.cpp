@@ -18,8 +18,8 @@ RootPerGpuData::~RootPerGpuData() {
 }
 
 void RootPerGpuData::makeActiveOnCurrentThread() const {
-  CHECK(windowPtr && rendererPtr);
-  rendererPtr->makeActiveOnCurrentThread(windowPtr);
+  CHECK(rendererPtr);
+  rendererPtr->makeActiveOnCurrentThread();
 }
 
 void RootPerGpuData::makeInactive() const {
@@ -54,7 +54,6 @@ void RootPerGpuData::resize(const size_t width,
   CHECK(msFramebufferPtr);
 
   ::Rendering::GL::GLRenderer* prevRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-  ::Rendering::Window* prevWindow = ::Rendering::GL::GLRenderer::getCurrentThreadWindow();
   bool reset = false;
 
   auto setRenderer = [prevRenderer, &reset](::Rendering::GL::GLRenderer* renderer) {
@@ -96,7 +95,7 @@ void RootPerGpuData::resize(const size_t width,
   }
 
   if (reset) {
-    prevRenderer->makeActiveOnCurrentThread(prevWindow);
+    prevRenderer->makeActiveOnCurrentThread();
   }
 }
 

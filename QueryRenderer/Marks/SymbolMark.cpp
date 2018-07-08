@@ -1,14 +1,10 @@
 #include "SymbolMark.h"
-#include "shaders/symbolTemplate_vert.h"
-#include "shaders/symbolTemplate_frag.h"
-#include "shaders/lineTemplate_geom.h"
-#include "shaders/lineTemplate_frag.h"
-#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/GLProfiler.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 
@@ -568,7 +564,9 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
-    boost::replace_first(shaderSrc, "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
+    boost::replace_first(shaderSrc, 
+                         "<colorConvertSubroutines>", 
+                         _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
   }
 
   QueryShaderStorageBufferShPtr ssbo;
@@ -624,9 +622,10 @@ void SymbolMark::_updateShader() {
   const bool staticShape = isEnumExplicitlyDefined(_shape);
   const bool doFill = _doFill();
 
+  ::Rendering::ShaderCompiler::LibraryShPtr library = _ctx->getShaderLibrary();
   if (doFill) {
-    std::string fillVertSrc = SymbolTemplate_Vert::source;
-    std::string fillFragSrc = SymbolTemplate_Frag::source;
+    std::string fillVertSrc(library->get("Marks/symbolTemplate.vert"));
+    std::string fillFragSrc(library->get("Marks/symbolTemplate.frag"));
 
     boost::replace_first(fillVertSrc, "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
     boost::replace_first(fillVertSrc, "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
@@ -672,7 +671,7 @@ void SymbolMark::_updateShader() {
 
   const bool doStroke = _doStroke();
   if (doStroke) {
-    std::string strokeVertSrc(SymbolTemplate_Vert::source);
+    std::string strokeVertSrc(library->get("Marks/symbolTemplate.vert"));
 
     boost::replace_first(strokeVertSrc, "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
     boost::replace_first(strokeVertSrc, "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
@@ -685,8 +684,8 @@ void SymbolMark::_updateShader() {
     if (!staticShape || _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
       doCircleStroke = true;
 
-      std::string circleStrokeVertSrc = strokeVertSrc;
-      std::string circleStrokeFragSrc = SymbolTemplate_Frag::source;
+      std::string circleStrokeVertSrc(strokeVertSrc);
+      std::string circleStrokeFragSrc(library->get("Marks/symbolTemplate.frag"));
 
       boost::replace_first(circleStrokeVertSrc, "<isCircle>", "1");
       boost::replace_first(circleStrokeFragSrc, "<isCircle>", "1");
@@ -700,8 +699,8 @@ void SymbolMark::_updateShader() {
     if (!staticShape || _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
       doPolyStroke = true;
       boost::replace_first(strokeVertSrc, "<isCircle>", "0");
-      std::string strokeGeomSrc = LineTemplate_Geom::source;
-      std::string strokeFragSrc = LineTemplate_Frag::source;
+      std::string strokeGeomSrc(library->get("Marks/lineTemplate.geom"));
+      std::string strokeFragSrc(library->get("Marks/lineTemplate.frag"));
       strokeShaders.push_back(strokeVertSrc);
       strokeShaders.push_back(strokeFragSrc);
       strokeShaders.push_back(strokeGeomSrc);

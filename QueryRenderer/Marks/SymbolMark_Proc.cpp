@@ -1,11 +1,9 @@
 #include "SymbolMark_Proc.h"
-#include "shaders/fastsymbolTemplate_vert.h"
-#include "shaders/fastsymbolTemplate_frag.h"
-#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
@@ -485,13 +483,10 @@ void SymbolMark_Proc::_updateShader() {
     }
   };
 
-#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
-  std::vector<std::string> shaderSrcs(2);
-  ShaderUtils::loadShaderSrcFromFile("fastsymbol.vs", shaderSrcs[0]);
-  ShaderUtils::loadShaderSrcFromFile("fastsymbol.fs", shaderSrcs[1]);
-#else
-  std::vector<std::string> shaderSrcs = {FastSymbolTemplate_Vert::source, FastSymbolTemplate_Frag::source};
-#endif
+  std::vector<std::string> shaderSrcs = {
+    _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.vert"),
+    _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.frag")
+    };
 
   boost::replace_first(shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
   boost::replace_first(shaderSrcs[0], "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
@@ -525,7 +520,9 @@ void SymbolMark_Proc::_updateShader() {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
   }
 
-  boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
+  boost::replace_first(shaderSrcs[0], 
+                       "<colorConvertSubroutines>", 
+                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   // Inject scale code as needed and handle projections
   BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);

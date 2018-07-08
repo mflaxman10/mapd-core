@@ -5,13 +5,14 @@
 #include "../Types.h"
 #include "../Data/Types.h"
 #include "ScaleDomainRangeData.h"
-#include "shaders/accumulatorScalePct_1stPass_vert.h"
 
 #include "../PerGpuData.h"
 
 #include <Rendering/Renderer/GL/TypeGL.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
+
+#include <Rendering/ShaderCompiler/Library.h>
 
 #include <string>
 #include <vector>
@@ -52,8 +53,7 @@ class BaseScale : public JSONRefObject {
                                          const std::unique_ptr<AnyDataType>& pctMarginValPtr);
 
   enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE, THRESHOLD };
-  const static std::vector<std::string> scaleVertexShaderSource;
-
+  
   BaseScale(const rapidjson::Value& obj,
             const rapidjson::Pointer& objPath,
             const QueryRendererContextShPtr& ctx,
@@ -492,7 +492,7 @@ class Scale : public BaseScale {
 
     std::string shaderCode;
     if (hasPctAccum) {
-      shaderCode = AccumulatorScalePct_1stPass_vert::source;
+      shaderCode = _ctx->getShaderLibrary()->get("Scales/accumulatorScalePct_1stPass.vert");
 
       if (!ignoreAccumAttrs) {
         updatePctAccumulatorShaderSrc(shaderCode, this, getPctAccumCategoryVal(), getPctAccumMargin());
@@ -509,7 +509,22 @@ class Scale : public BaseScale {
         boost::replace_all(shaderCode, "<rangeTypeEnum>", std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
       }
     } else {
-      shaderCode = scaleVertexShaderSource[static_cast<int>(scaleShader)];
+      switch (scaleShader) {
+        case ScaleShaderType::QUANTITATIVE:
+          shaderCode = _ctx->getShaderLibrary()->get("Scales/quantitativeScaleTemplate.vert");
+          break;
+        case ScaleShaderType::ORDINAL:
+          shaderCode = _ctx->getShaderLibrary()->get("Scales/ordinalScaleTemplate.vert");
+          break;
+        case ScaleShaderType::QUANTIZE:
+          shaderCode = _ctx->getShaderLibrary()->get("Scales/quantizeScaleTemplate.vert");
+          break;
+        case ScaleShaderType::THRESHOLD:
+          shaderCode = _ctx->getShaderLibrary()->get("Scales/thresholdScaleTemplate.vert");
+          break;
+        default:
+          THROW_RUNTIME_EX(std::string(*this) + " getGLSLCode(): scale type is not supported.");
+      }
     }
 
     std::ostringstream ss;

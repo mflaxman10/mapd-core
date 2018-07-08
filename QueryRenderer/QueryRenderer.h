@@ -14,6 +14,7 @@
 #include "Rendering/QueryIdMapPixelBuffer.h"
 #include "Utils/RapidJSONUtils.h"
 
+#include <Rendering/ShaderCompiler/Types.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Objects/Array2d.h>
 
@@ -33,6 +34,7 @@ class QueryRenderer {
                          const std::string& userId,
                          const int widgetId,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
+                         ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
                          const bool doHitTest = false,
                          const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
@@ -116,6 +118,7 @@ class QueryRenderer {
   bool _updateIdBuffers();
   std::tuple<std::shared_ptr<Array2dui>, std::shared_ptr<Array2dui>, std::shared_ptr<Array2di>> _getIdBuffers();
 
+  //TODO(scb): it appears nothing ever calls _runUnpremultPass. Is it still needed?
   QueryFramebufferShPtr _runUnpremultPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
   QueryFramebufferShPtr _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
 

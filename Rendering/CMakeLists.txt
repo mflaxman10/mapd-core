@@ -1,16 +1,65 @@
 set(RENDERER_TYPE "OpenGL" CACHE STRING "Renderer type")
 set_property(CACHE RENDERER_TYPE PROPERTY STRINGS "OpenGL")
 
-set(RENDERING_SOURCES WindowManager.cpp Window.cpp Renderer.cpp Settings/BaseSettings.cpp Settings/IntSettings.cpp Settings/RendererSettings.cpp Settings/StrSettings.cpp Settings/WindowSettings.cpp)
-list(APPEND RENDERING_SOURCES Colors/BaseColor4f.cpp Colors/ColorRGBA.cpp Colors/ColorHSL.cpp Colors/ColorLAB.cpp Colors/ColorHCL.cpp Colors/ColorUnion.cpp Colors/Utils.cpp Colors/Types.cpp)
+set(RENDERING_SOURCES 
+  RendererFactory.cpp 
+  Window.cpp 
+  Renderer.cpp 
+  Settings/BaseSettings.cpp 
+  Settings/IntSettings.cpp 
+  Settings/RendererSettings.cpp 
+  Settings/StrSettings.cpp 
+  Settings/WindowSettings.cpp)
+
+list(APPEND RENDERING_SOURCES 
+  Colors/BaseColor4f.cpp 
+  Colors/ColorRGBA.cpp 
+  Colors/ColorHSL.cpp 
+  Colors/ColorLAB.cpp 
+  Colors/ColorHCL.cpp 
+  Colors/ColorUnion.cpp 
+  Colors/Utils.cpp 
+  Colors/Types.cpp)
+
+list(APPEND RENDERING_SOURCES 
+  ShaderCompiler/Library.cpp)
+
 set(RENDERING_DEFS "" PARENT_SCOPE)
 set(RENDERING_INCLUDE_DIRS "")
 set(RENDERING_LIBS "")
 
 if(${RENDERER_TYPE} STREQUAL "OpenGL")
-  list(APPEND RENDERING_SOURCES Renderer/GL/MapDGL.cpp Renderer/GL/GLWindow.cpp Renderer/GL/GLResourceManager.cpp Renderer/GL/GLUtility.cpp Renderer/GL/GLRenderer.cpp Renderer/GL/TypeGL.cpp Renderer/GL/Types.cpp Renderer/GL/GLProfiler.cpp)
-  list(APPEND RENDERING_SOURCES Renderer/GL/State/GLBindState.cpp)
-  list(APPEND RENDERING_SOURCES Renderer/GL/Resources/Enums.cpp Renderer/GL/Resources/GLResource.cpp Renderer/GL/Resources/GLBaseBuffer.cpp Renderer/GL/Resources/GLBufferLayout.cpp Renderer/GL/Resources/GLFramebuffer.cpp Renderer/GL/Resources/GLIndexBuffer.cpp Renderer/GL/Resources/GLIndirectDrawBuffer.cpp Renderer/GL/Resources/GLPixelBuffer2d.cpp Renderer/GL/Resources/GLRenderbuffer.cpp Renderer/GL/Resources/GLShader.cpp Renderer/GL/Resources/GLShaderBlockLayout.cpp Renderer/GL/Resources/GLTexture2d.cpp Renderer/GL/Resources/GLTexture2dArray.cpp Renderer/GL/Resources/GLBlockBuffer.cpp Renderer/GL/Resources/GLVertexArray.cpp Renderer/GL/Resources/GLVertexBuffer.cpp Renderer/GL/Resources/GLLayoutBuffer.cpp)
+  list(APPEND RENDERING_SOURCES 
+    Renderer/GL/MapDGL.cpp 
+    Renderer/GL/GLWindow.cpp 
+    Renderer/GL/GLResourceManager.cpp 
+    Renderer/GL/GLUtility.cpp 
+    Renderer/GL/GLRenderer.cpp 
+    Renderer/GL/TypeGL.cpp 
+    Renderer/GL/Types.cpp 
+    Renderer/GL/GLProfiler.cpp)
+
+  list(APPEND RENDERING_SOURCES 
+    Renderer/GL/State/GLBindState.cpp)
+
+  list(APPEND RENDERING_SOURCES 
+    Renderer/GL/Resources/Enums.cpp 
+    Renderer/GL/Resources/GLResource.cpp 
+    Renderer/GL/Resources/GLBaseBuffer.cpp 
+    Renderer/GL/Resources/GLBufferLayout.cpp 
+    Renderer/GL/Resources/GLFramebuffer.cpp 
+    Renderer/GL/Resources/GLIndexBuffer.cpp 
+    Renderer/GL/Resources/GLIndirectDrawBuffer.cpp 
+    Renderer/GL/Resources/GLPixelBuffer2d.cpp 
+    Renderer/GL/Resources/GLRenderbuffer.cpp 
+    Renderer/GL/Resources/GLShader.cpp 
+    Renderer/GL/Resources/GLShaderBlockLayout.cpp 
+    Renderer/GL/Resources/GLTexture2d.cpp 
+    Renderer/GL/Resources/GLTexture2dArray.cpp 
+    Renderer/GL/Resources/GLBlockBuffer.cpp 
+    Renderer/GL/Resources/GLVertexArray.cpp 
+    Renderer/GL/Resources/GLVertexBuffer.cpp 
+    Renderer/GL/Resources/GLLayoutBuffer.cpp)
 
   if(UNIX)
     set(RENDERER_CONTEXT_TYPE "EGL" CACHE STRING "Renderer context type")
@@ -30,14 +79,26 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
     list(APPEND RENDERING_LIBS "OpenGL::OpenGL")
     list(APPEND RENDERING_LIBS "OpenGL::GLX")
 
-    list(APPEND RENDERING_SOURCES Renderer/GL/glx/X11DisplayManager.cpp Renderer/GL/glx/X11WindowManager.cpp Renderer/GL/glx/GlxGLWindow.cpp Renderer/GL/glx/GlxGLRenderer.cpp Renderer/GL/glx/GlxUtils.cpp)
+    list(APPEND RENDERING_SOURCES 
+      Renderer/GL/glx/X11DisplayManager.cpp 
+      Renderer/GL/glx/X11RendererFactory.cpp 
+      Renderer/GL/glx/GlxGLWindow.cpp 
+      Renderer/GL/glx/GlxGLRenderer.cpp 
+      Renderer/GL/glx/GlxUtils.cpp)
+
     list(APPEND RENDERING_DEFS "-DMAPDGL_GLX")
   elseif(_MAPDGL_EGL)
     find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
     list(APPEND RENDERING_LIBS "OpenGL::OpenGL")
     list(APPEND RENDERING_LIBS "OpenGL::EGL")
 
-    list(APPEND RENDERING_SOURCES Renderer/GL/egl/MapDEGL.cpp Renderer/GL/egl/EglUtils.cpp Renderer/GL/egl/EglWindowManager.cpp Renderer/GL/egl/EglDisplayManager.cpp Renderer/GL/egl/EglGLWindow.cpp Renderer/GL/egl/EglGLRenderer.cpp)
+    list(APPEND RENDERING_SOURCES 
+      Renderer/GL/egl/MapDEGL.cpp 
+      Renderer/GL/egl/EglUtils.cpp 
+      Renderer/GL/egl/EglRendererFactory.cpp 
+      Renderer/GL/egl/EglDisplayManager.cpp 
+      Renderer/GL/egl/EglGLWindow.cpp 
+      Renderer/GL/egl/EglGLRenderer.cpp) 
     list(APPEND RENDERING_DEFS "-DMAPDGL_EGL")
   endif()
 

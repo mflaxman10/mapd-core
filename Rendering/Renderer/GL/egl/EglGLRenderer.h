@@ -21,18 +21,18 @@ class EglGLRenderer : public GLRenderer {
   /** initialize function called by parent class **/
   void initializeGL() final;
 
-  void _initEGLDisplay(const EglGLWindow* primaryWindow);
-  EGLConfig _chooseEGLConfig(const EglGLWindow* primaryWindow);
+  void _initEGLDisplay(const EglGLWindow* window);
+  EGLConfig _chooseEGLConfig(const EglGLWindow* window);
 
-  bool _verifyWindowIsAttachable(const Window* window) final;
+  bool _verifyWindowIsAttachable(const WindowShPtr window) final;
 
-  void _makeActiveOnCurrentThreadImpl(Window* window) final;
+  void _makeActiveOnCurrentThreadImpl() final;
   void _makeInactiveImpl() final;
 
   EglDisplayShPtr _dpyPtr;
   EGLContext _eglCtx;
 
-  friend class EglWindowManagerImpl;
+  friend class EglRendererFactoryImpl;
 };
 
 }  // namespace EGL

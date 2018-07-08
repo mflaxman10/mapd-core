@@ -19,8 +19,8 @@ class Window;
 typedef std::shared_ptr<Window> WindowShPtr;
 typedef std::unique_ptr<Window> WindowUqPtr;
 
-class WindowManager;
-class WindowManagerImpl;
+class RendererFactory;
+class RendererFactoryImpl;
 
 }  // namespace Rendering
 

@@ -2,14 +2,12 @@
 #include "../Data/QueryDataTable.h"
 #include "../Scales/ScaleRef.h"
 #include "../Projections/Projection.h"
-#include "shaders/pointTemplate_vert.h"
-#include "shaders/pointTemplate_frag.h"
-#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/GLProfiler.h>
+#include <Rendering/ShaderCompiler/Library.h>
 
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/regex.hpp>
@@ -188,7 +186,10 @@ void PointMark::_updateShader() {
     return;
   }
 
-  std::vector<std::string> shaderSrcs = {PointTemplate_Vert::source, PointTemplate_Frag::source};
+  std::vector<std::string> shaderSrcs = {
+    _ctx->getShaderLibrary()->get("Marks/pointTemplate.vert"),
+    _ctx->getShaderLibrary()->get("Marks/pointTemplate.frag") 
+    };
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
@@ -206,7 +207,9 @@ void PointMark::_updateShader() {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], true);
   }
 
-  boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
+  boost::replace_first(shaderSrcs[0], 
+                       "<colorConvertSubroutines>", 
+                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   bool idUniform = true;
   if (_ctx->doHitTest()) {

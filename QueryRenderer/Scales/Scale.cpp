@@ -2,13 +2,6 @@
 #include "ScaleRef.h"
 #include "Utils.h"
 #include "../Utils/ShaderUtils.h"
-#include "shaders/quantitativeScaleTemplate_vert.h"
-#include "shaders/ordinalScaleTemplate_vert.h"
-#include "shaders/quantizeScaleTemplate_vert.h"
-#include "shaders/thresholdScaleTemplate_vert.h"
-#include "shaders/accumulatorScale_1stPass_frag.h"
-#include "shaders/accumulatorScale_2ndPass_vert.h"
-#include "shaders/accumulatorScale_2ndPass_frag.h"
 #include "../Rendering/QueryAccumTxPool.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
@@ -53,13 +46,6 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj) {
       "Interpolator \"" + strVal + "\" is not a supported interpolator type. Supported validators are [" +
           boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
 }
-
-const std::vector<std::string> BaseScale::scaleVertexShaderSource = {
-    QuantitativeScaleTemplate_vert::source,  // LINEAR, LOG, POW, SQRT
-    OrdinalScaleTemplate_vert::source,       // ORDINAL
-    QuantizeScaleTemplate_vert::source,      // QUANTIZE
-    ThresholdScaleTemplate_vert::source,     // THRESHOLD
-};
 
 const size_t BaseScale::maxAccumTextures = 30;
 size_t BaseScale::convertNumAccumValsToNumAccumTextures(const size_t numAccumVals, const AccumulatorType accumType) {
@@ -289,7 +275,7 @@ std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix, cons
 std::string BaseScale::getAccumulator1stPassFragSrc() const {
   CHECK(hasAccumulator() && _perGpuData.size());
 
-  std::string fragSrc = AccumulatorScale_1stPass_frag::source;
+  std::string fragSrc = _ctx->getShaderLibrary()->get("Scales/accumulatorScale_1stPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _name);
   boost::replace_all(fragSrc, "<numAccumTextures>", std::to_string(getNumAccumulatorTextures()));
@@ -797,8 +783,8 @@ void BaseScale::_bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* ac
 ::Rendering::GL::Resources::GLShaderShPtr BaseScale::_buildAccumulatorShader(
     ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
     size_t numTextures) {
-  std::string vertSrc = AccumulatorScale_2ndPass_vert::source;
-  std::string fragSrc = AccumulatorScale_2ndPass_frag::source;
+  std::string vertSrc = _ctx->getShaderLibrary()->get("Scales/accumulatorScale_2ndPass.vert");
+  std::string fragSrc = _ctx->getShaderLibrary()->get("Scales/accumulatorScale_2ndPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _name);
   boost::replace_all(fragSrc, "<numAccumColors>", std::to_string(_numAccumulatorVals));

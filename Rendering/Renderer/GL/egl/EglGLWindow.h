@@ -22,12 +22,11 @@ class EglGLWindow : public GLWindow {
 
  private:
   explicit EglGLWindow(const Settings::WindowSettings& windowSettings,
-                       EglDisplayManager& displayMgr,
-                       const WindowShPtr& prnt = nullptr);
+                       EglDisplayManager& displayMgr);
 
   void _initEGLDisplay(EglDisplayManager& displayMgr);
 
-  void _init(Renderer* renderer);
+  void _init(RendererShPtr rendererPtr);
   EGLConfig _chooseEGLConfig(EglGLRenderer* renderer);
   void _initSurface(EglGLRenderer* renderer, EGLConfig& cfg);
   void _initRenderer(EglGLRenderer* renderer);
@@ -38,7 +37,7 @@ class EglGLWindow : public GLWindow {
   EGLSurface _surface;
   EGLConfig _eglCfg;
 
-  friend class EglWindowManagerImpl;
+  friend class EglRendererFactoryImpl;
 };
 
 }  // namespace EGL

@@ -1,8 +1,6 @@
 #include "QueryRenderUnpremultiplyPass.h"
 
-#include "shaders/UnpremultiplyPass_vert.h"
-#include "shaders/UnpremultiplyPass_frag.h"
-
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
@@ -27,9 +25,10 @@ void QueryRenderUnpremultiplyPass::_initializeRsrcs() {
   // TODO(croot): restore active renderer state?
   _rendererPtr->makeActiveOnCurrentThread();
   auto rsrcMgr = _rendererPtr->getResourceManager();
+  auto shaderLib = _rendererPtr->getShaderLibrary();
 
-  std::string vertSrc = UnpremultiplyPass_vert::source;
-  std::string fragSrc = UnpremultiplyPass_frag::source;
+  std::string vertSrc = shaderLib->get("Rendering/unpremultiplyPass.vert");
+  std::string fragSrc = shaderLib->get("Rendering/unpremultiplyPass.frag");
 
   _unpremultiplyShader = rsrcMgr->createShader(vertSrc, fragSrc);
 

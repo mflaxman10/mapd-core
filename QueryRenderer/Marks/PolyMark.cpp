@@ -1,16 +1,11 @@
 #include "PolyMark.h"
-#include "shaders/polyTemplate_vert.h"
-#include "shaders/polyTemplate_frag.h"
-#include "shaders/lineTemplate_vert.h"
-#include "shaders/lineTemplate_geom.h"
-#include "shaders/lineTemplate_frag.h"
-#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 #include "../Utils/ProfUtils.h"
 #include "../Data/QueryPolyDataTable.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include <Shared/scope.h>
 #include <regex>
 
@@ -288,7 +283,9 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     }
   }
 
-  boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
+  boost::replace_first(shaderSrcs[0], 
+                       "<colorConvertSubroutines>", 
+                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   bool useUniformId = true;
   bool usePerVertId = false;
@@ -405,14 +402,20 @@ void PolyMark::_updateShader() {
 
   std::vector<std::string> polyShaders, lineShaders;
   bool doFill = _doFill();
+  ::Rendering::ShaderCompiler::LibraryShPtr library = _ctx->getShaderLibrary();
   if (doFill) {
-    polyShaders = {PolyTemplate_Vert::source, PolyTemplate_Frag::source};
+    polyShaders = { library->get("Marks/polyTemplate.vert"), 
+                    library->get("Marks/polyTemplate.frag") };
+
     _buildShaderSrc(polyShaders, _usedFillPropsConst, getFillBlockName(), "polyData");
   }
 
   bool doStroke = _doStroke();
   if (doStroke) {
-    lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
+    lineShaders = { library->get("Marks/lineTemplate.vert"), 
+                    library->get("Marks/lineTemplate.frag"), 
+                    library->get("Marks/lineTemplate.geom")};
+
     _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
   }
 

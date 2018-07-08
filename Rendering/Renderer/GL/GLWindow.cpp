@@ -13,8 +13,8 @@ using Settings::IntSetting;
 
 namespace GL {
 
-GLWindow::GLWindow(const WindowSettings& windowSettings, const WindowShPtr& prnt)
-    : Window(RendererType::OPENGL, windowSettings, prnt) {}
+GLWindow::GLWindow(const WindowSettings& windowSettings)
+    : Window(RendererType::OPENGL, windowSettings) {}
 
 GLWindow::~GLWindow() {}
 

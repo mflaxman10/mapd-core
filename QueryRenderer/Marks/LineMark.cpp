@@ -1,13 +1,10 @@
 #include "LineMark.h"
-#include "shaders/lineTemplate_vert.h"
-#include "shaders/lineTemplate_geom.h"
-#include "shaders/lineTemplate_frag.h"
-#include "shaders/colorConvertSubroutines.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Projections/Projection.h"
 #include "../Data/QueryLineDataTable.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/ShaderCompiler/Library.h>
 
 using namespace gl;
 
@@ -245,7 +242,9 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     }
   }
 
-  boost::replace_first(shaderSrcs[0], "<colorConvertSubroutines>", ColorConvert_Subroutines::source);
+  boost::replace_first(shaderSrcs[0], 
+                       "<colorConvertSubroutines>", 
+                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   bool useUniformId = true;
   bool usePerVertId = false;
@@ -351,7 +350,10 @@ void LineMark::_updateShader() {
 
   bool doStroke = _doStroke();
   if (doStroke) {
-    lineShaders = {LineTemplate_Vert::source, LineTemplate_Frag::source, LineTemplate_Geom::source};
+    lineShaders = {
+      _ctx->getShaderLibrary()->get("Marks/lineTemplate.vert"), 
+      _ctx->getShaderLibrary()->get("Marks/lineTemplate.frag"),
+      _ctx->getShaderLibrary()->get("Marks/lineTemplate.geom")};
     _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
   }
 

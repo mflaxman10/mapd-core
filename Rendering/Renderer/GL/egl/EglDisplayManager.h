@@ -4,7 +4,6 @@
 #include "Types.h"
 #include <EGL/egl.h>
 #include <map>
-#include <mutex>
 
 namespace Rendering {
 namespace GL {
@@ -35,8 +34,6 @@ class EglDisplayManager {
   typedef std::map<size_t, DisplayVersionPair> OpenDisplayMap;
 
   OpenDisplayMap _openedDisplayMap;
-
-  std::mutex _rsrcMutex;
 };
 
 }  // namespace EGL

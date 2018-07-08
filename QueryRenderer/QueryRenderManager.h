@@ -7,6 +7,7 @@
 #include "Interop/QueryBuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryIdMapPboPool.h"
+#include "Rendering/ShaderCompiler/Types.h"
 #include "PngData.h"
 #include "RootCache.h"
 #include <Rendering/Types.h>
@@ -339,6 +340,7 @@ class QueryRenderManager {
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   size_t _renderMemBytes;  // For non-CUDA rendering
   std::shared_ptr<RootCache> _gpuCache;
+  ::Rendering::ShaderCompiler::LibraryShPtr _shaderLibrary;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
@@ -346,7 +348,7 @@ class QueryRenderManager {
   std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
   std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
 
-  void _initialize(Rendering::WindowManager& windowMgr,
+  void _initialize(Rendering::RendererFactory& rendererFactory,
                    int numGpus,
                    int startGpu,
                    const size_t renderMemBytes,

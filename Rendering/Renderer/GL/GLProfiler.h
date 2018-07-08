@@ -1,6 +1,7 @@
 #ifndef RENDERING_GL_GLPROFILER_H_
 #define RENDERING_GL_GLPROFILER_H_
 
+#include <glbinding/gl/types.h>
 #include <chrono>
 #include <vector>
 #include <string>

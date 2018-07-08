@@ -1,7 +1,8 @@
+#include "../../Scales/Scale.h"
+
 #include "../../QueryRenderManager.h"
 #include "../../QueryRenderer.h"
 #include "../../QueryRendererContext.h"
-#include "../../Scales/Scale.h"
 #include <Rendering/Renderer/GL/egl/EglGLRenderer.h>
 #include "../QueryFramebuffer.h"
 #include "EglQueryRenderCompositorImpl.h"

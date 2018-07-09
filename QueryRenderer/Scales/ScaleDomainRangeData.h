@@ -322,7 +322,6 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                                " is not compatible with domain/range data of type " + to_string(getType()));
     }
 
-    _vectorPtr = dataColumnPtr->getColumnData();
     std::pair<T, T> minmaxDomain = dataColumnPtr->getExtrema();
     return {minmaxDomain.first, minmaxDomain.second};
   }

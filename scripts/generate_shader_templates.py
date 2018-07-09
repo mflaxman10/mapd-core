@@ -139,7 +139,7 @@ if __name__ == "__main__":
     logger = Log(args.verbose)
 
     if args.verbose:
-      print "Python version:", sys.version[:3]
+      print("Python version:", sys.version[:3])
 
     f = open(args.manifest_file, 'r')
     json_data = json.load(f)

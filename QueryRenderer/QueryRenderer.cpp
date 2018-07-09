@@ -1,37 +1,36 @@
 #include "QueryRenderer.h"
-#include "QueryRendererContext.h"
+#include <Rendering/Renderer/GL/GLRenderer.h>
+#include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
+#include <Rendering/Window.h>
 #include "Data/QueryDataTable.h"
 #include "Data/Utils.h"
 #include "Marks/BaseMark.h"
 #include "Marks/Utils.h"
 #include "Projections/Projection.h"
 #include "Projections/Utils.h"
+#include "QueryRendererContext.h"
+#include "Rendering/DistributedRenderBufferCompositor.h"
+#include "Rendering/QueryFramebuffer.h"
+#include "Rendering/QueryRenderCompositor.h"
+#include "Rendering/QueryRenderSMAAPass.h"
 #include "Scales/Scale.h"
 #include "Scales/Utils.h"
 #include "Utils/ProfUtils.h"
-#include "Rendering/QueryFramebuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Rendering/QueryRenderUnpremultiplyPass.h"
-#include "Rendering/QueryRenderSMAAPass.h"
-#include "Rendering/DistributedRenderBufferCompositor.h"
-#include <Rendering/Window.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
-#include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
 
 #include <png.h>
-#include <vector>
-#include <thread>
-#include <cstring>
-#include "rapidjson/error/en.h"
 #include <boost/algorithm/string/join.hpp>
+#include <cstring>
+#include <thread>
+#include <vector>
+#include "rapidjson/error/en.h"
 
 using namespace gl;
 
 namespace QueryRenderer {
 
 using ::Rendering::Renderer;
-using ::Rendering::WindowShPtr;
 using ::Rendering::RendererShPtr;
+using ::Rendering::WindowShPtr;
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::Resources::FboBind;
 
@@ -218,11 +217,11 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         }
 
         auto buildDataTable = [this, &dataEvents, &unvisitedNames, &visitedNames](
-            const rapidjson::Value& obj,
-            rapidjson::Pointer& dataObjPath,
-            const std::string& tableName,
-            const QueryDataTableBaseType baseDataType,
-            const QueryDataTableType dataType) {
+                                  const rapidjson::Value& obj,
+                                  rapidjson::Pointer& dataObjPath,
+                                  const std::string& tableName,
+                                  const QueryDataTableBaseType baseDataType,
+                                  const QueryDataTableType dataType) {
           auto dataTablePtr = _ctx->getDataTable(tableName);
           if (!dataTablePtr) {
             dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
@@ -1072,16 +1071,6 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
     _clearAll(true);
     throw std::runtime_error(e.what());
   }
-}
-
-QueryFramebufferShPtr QueryRenderer::_runUnpremultPass(const RootPerGpuDataShPtr& gpuData,
-                                                       QueryFramebufferShPtr& rndrFbo) {
-  auto unpremultPassPtr = gpuData->getUnpremultPassPtr();
-  auto renderer = rndrFbo->getGLRenderer();
-  CHECK(unpremultPassPtr && renderer->getGpuId() == gpuData->gpuId);
-  unpremultPassPtr->runPass(_ctx->_width, _ctx->_height, renderer, rndrFbo);
-
-  return rndrFbo;
 }
 
 QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,

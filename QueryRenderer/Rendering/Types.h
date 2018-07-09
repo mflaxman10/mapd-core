@@ -1,12 +1,12 @@
 #ifndef QUERYRENDERER_RENDERING_TYPES_H_
 #define QUERYRENDERER_RENDERING_TYPES_H_
 
+#include <Rendering/Renderer/GL/Types.h>
+#include <functional>
+#include <memory>
+#include <set>
 #include "../Scales/Types.h"
 #include "../Types.h"
-#include <set>
-#include <memory>
-#include <functional>
-#include <Rendering/Renderer/GL/Types.h>
 
 namespace QueryRenderer {
 
@@ -36,9 +36,6 @@ typedef std::shared_ptr<QueryRenderCompositor> QueryRenderCompositorShPtr;
 
 class QueryRenderSMAAPass;
 typedef std::shared_ptr<QueryRenderSMAAPass> QueryRenderSMAAPassShPtr;
-
-class QueryRenderUnpremultiplyPass;
-typedef std::shared_ptr<QueryRenderUnpremultiplyPass> QueryRenderUnpremultiplyPassShPtr;
 
 class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor> DistributedRenderBufferCompositorShPtr;

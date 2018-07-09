@@ -1,27 +1,27 @@
 #ifndef QUERYRENDERER_QUERYRENDERER_H_
 #define QUERYRENDERER_QUERYRENDERER_H_
 
-#include "Types.h"
-#include "Rendering/Types.h"
+#include "Data/Types.h"
 #include "Interop/Types.h"
 #include "Marks/Types.h"
 #include "Projections/Types.h"
-#include "Scales/Types.h"
-#include "Data/Types.h"
+#include "Rendering/Types.h"
 #include "RootCache.h"
+#include "Scales/Types.h"
+#include "Types.h"
 
-#include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryIdMapPixelBuffer.h"
+#include "Rendering/QueryRenderCompositor.h"
 #include "Utils/RapidJSONUtils.h"
 
-#include <Rendering/ShaderCompiler/Types.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Objects/Array2d.h>
+#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/ShaderCompiler/Types.h>
 
-#include <string>
 #include <map>
-#include <unordered_map>
 #include <set>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 class Executor;
@@ -118,14 +118,12 @@ class QueryRenderer {
   bool _updateIdBuffers();
   std::tuple<std::shared_ptr<Array2dui>, std::shared_ptr<Array2dui>, std::shared_ptr<Array2di>> _getIdBuffers();
 
-  //TODO(scb): it appears nothing ever calls _runUnpremultPass. Is it still needed?
-  QueryFramebufferShPtr _runUnpremultPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
   QueryFramebufferShPtr _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;
 };
 
-};  // QueryRenderer namespace
+};  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_QUERYRENDERER_H_

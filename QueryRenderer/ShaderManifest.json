@@ -84,7 +84,6 @@
       "language": "glsl",
       "class": "glsl"
     },
-
     {
       "filename": "accumulatorScale_1stPass.frag",
       "file_path": "./Scales/shaders",
@@ -141,7 +140,6 @@
       "language": "glsl",
       "class": "vertex"
     },
-
     {
       "filename": "accumulator_passThru.vert",
       "file_path": "./Rendering/shaders",
@@ -207,20 +205,6 @@
     },
     {
       "filename": "SMAASeparateMultiSample.frag",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
-      "filename": "unpremultiplyPass.vert",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "vertex"
-    },
-    {
-      "filename": "unpremultiplyPass.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",

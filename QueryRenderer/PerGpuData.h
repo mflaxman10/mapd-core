@@ -1,19 +1,19 @@
 #ifndef QUERYRENDERER_PERGPUDATA_H_
 #define QUERYRENDERER_PERGPUDATA_H_
 
-#include "Types.h"
-#include "Rendering/Types.h"
-#include "Rendering/QueryBufferPool.h"
-#include "Interop/Types.h"
 #include "Interop/QueryBuffer.h"
+#include "Interop/Types.h"
+#include "Rendering/QueryBufferPool.h"
+#include "Rendering/Types.h"
+#include "Types.h"
 
-#include <Rendering/Types.h>
 #include <Rendering/Renderer/GL/Types.h>
+#include <Rendering/Types.h>
 
-#include <boost/multi_index_container.hpp>
-#include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/ordered_index.hpp>
+#include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/tag.hpp>
+#include <boost/multi_index_container.hpp>
 
 namespace QueryRenderer {
 
@@ -81,7 +81,6 @@ struct RootPerGpuData {
   TmpRowsAndPolysPerRenderGroupMap _tmpRowsAndPolysPerRenderGroupMap;
 
   QueryRenderSMAAPassShPtr smaaPassPtr;
-  QueryRenderUnpremultiplyPassShPtr unpremultPassPtr;
 
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
@@ -113,7 +112,6 @@ struct RootPerGpuData {
   QueryAccumTxPoolShPtr getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
-  QueryRenderUnpremultiplyPassShPtr getUnpremultPassPtr() const { return unpremultPassPtr; }
 
   void releaseLineAndPolyBuffers();
 

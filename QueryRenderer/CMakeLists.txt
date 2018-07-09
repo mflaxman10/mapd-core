@@ -106,7 +106,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/QueryIdMapPixelBuffer.cpp 
   Rendering/QueryRenderCompositor.cpp 
   Rendering/QueryRenderSMAAPass.cpp 
-  Rendering/QueryRenderUnpremultiplyPass.cpp 
   Rendering/DistributedRenderBufferCompositor.cpp)
 
 if(_MAPDGL_X11)

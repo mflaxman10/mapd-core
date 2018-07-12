@@ -1,0 +1,42 @@
+version: '3'
+
+services:
+  aggregator:
+    image: 'mapd/mapd'
+    ports:
+      - 9090:9090
+      - 9091:9091
+      - 9092:9092
+    volumes:
+      - ./config/cluster.conf:/mapd-storage/cluster.conf
+      - ./config/mapd.conf.agg:/mapd-storage/mapd.conf
+      - ./data/data-agg:/mapd-storage/data
+  leaf-1:
+    image: 'mapd/mapd'
+    ports:
+      - 9090
+      - 9091
+      - 9092
+    volumes:
+      - ./config/cluster.conf:/mapd-storage/cluster.conf
+      - ./config/mapd.conf.leaf:/mapd-storage/mapd.conf
+      - ./data/data-1:/mapd-storage/data
+  leaf-2:
+    image: 'mapd/mapd'
+    ports:
+      - 9090
+      - 9091
+      - 9092
+    volumes:
+      - ./config/cluster.conf:/mapd-storage/cluster.conf
+      - ./config/mapd.conf.leaf:/mapd-storage/mapd.conf
+      - ./data/data-2:/mapd-storage/data
+  sds:
+    image: 'mapd/mapd'
+    ports:
+      - 10301
+    command: |
+      /bin/bash -c "mkdir -p /mapd-storage/sds &&
+        /mapd/bin/StringDictionaryServer --path /mapd-storage/sds"
+    volumes:
+      - ./data/data-sds:/mapd-storage/sds

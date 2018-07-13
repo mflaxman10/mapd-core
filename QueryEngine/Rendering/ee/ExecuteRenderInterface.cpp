@@ -15,6 +15,7 @@
  */
 
 #include "../../Execute.h"
+#include "../../JsonAccessors.h"
 #include "../../RelAlgExecutionDescriptor.h"
 
 #ifdef HAVE_RENDERING
@@ -28,7 +29,6 @@
 #include <Shared/thread_count.h>
 #include <Utils/ChunkAccessorTable.h>
 #include <numeric>
-#include "../../JsonAccessors.h"
 
 #include "ThrustPolygons.h"
 
@@ -177,9 +177,33 @@ struct LineVertexBufferVisitor : public boost::static_visitor<double> {
   double operator()(const int64_t& i) const { return static_cast<double>(i); }
   double operator()(const NullableString& n) const {
     throw std::runtime_error(
-        "Cannot convert NullableString to line vertex buffer data. Possibly column "
+        "Cannot convert NullableString to line vertex buffer data. Possible column "
         "validation failure.");
     return 0;
+  }
+};
+
+struct GeoLineVertexBufferVisitor
+    : public boost::static_visitor<std::shared_ptr<std::vector<double>>> {
+  std::shared_ptr<std::vector<double>> operator()(const GeoPointTargetValue& tv) const {
+    return tv.coords;
+  }
+  std::shared_ptr<std::vector<double>> operator()(
+      const GeoLineStringTargetValue& tv) const {
+    return tv.coords;
+  }
+  std::shared_ptr<std::vector<double>> operator()(const GeoPolyTargetValue& tv) const {
+    throw std::runtime_error(
+        "Cannot convert GeoPolyTargetValue to line vertex buffer data. Possible column "
+        "validation failure.");
+    return nullptr;
+  }
+  std::shared_ptr<std::vector<double>> operator()(
+      const GeoMultiPolyTargetValue& tv) const {
+    throw std::runtime_error(
+        "Cannot convert GeoMultiPolyTargetValue to line vertex buffer data. Possible "
+        "column validation failure.");
+    return nullptr;
   }
 };
 
@@ -195,11 +219,15 @@ void setLineVertexBufferDataEntry(
   auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv) {
     return boost::apply_visitor(LineVertexBufferVisitor{}, *scalar_tv);
   };
+  auto GeoDataFromTargetValue = [](const GeoTargetValue* geo_tv) {
+    return boost::apply_visitor(GeoLineVertexBufferVisitor{}, *geo_tv);
+  };
 
   int ctr = num_duplicate_entries - 1;
   size_t offset = vertexDataShPtr->size();
   for (auto col_idx : vertexDataTemplate.target_column_indices) {
     const auto tv = row[col_idx];
+    // TODO(adb): Use a top-level visitor for reading the TargetValue type
     const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
     if (scalar_tv) {
       vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv));
@@ -209,6 +237,21 @@ void setLineVertexBufferDataEntry(
         }
       }
       ctr--;
+      continue;
+    }
+    const auto geo_tv = boost::get<GeoTargetValue>(&tv);
+    if (geo_tv) {
+      const auto geo_coords_arr_ptr = GeoDataFromTargetValue(geo_tv);
+      CHECK(geo_coords_arr_ptr);
+      for (size_t i = 0; i < geo_coords_arr_ptr->size(); i++) {
+        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[i]);
+        if (ctr == 0) {
+          for (size_t j = 0; j < num_duplicate_entries; j++) {
+            vertexDataShPtr->push_back((*vertexDataShPtr)[offset + j]);
+          }
+        }
+        ctr--;
+      }
       continue;
     }
     const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
@@ -543,7 +586,7 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
   const int gpu_idx = 0;
 
   const auto& rows = results.getRows();
-  rows->setGeoReturnDouble();
+  rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValue);
   const auto entry_count = rows->entryCount();
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 

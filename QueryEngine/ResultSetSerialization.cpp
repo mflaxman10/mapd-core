@@ -226,6 +226,7 @@ TResultSetBufferDescriptor query_mem_desc_to_thrift(const QueryMemoryDescriptor&
   thrift_query_mem_desc.min_val = query_mem_desc.min_val;
   thrift_query_mem_desc.max_val = query_mem_desc.max_val;
   thrift_query_mem_desc.bucket = query_mem_desc.bucket;
+  thrift_query_mem_desc.force_4byte_float = query_mem_desc.force_4byte_float_;
   for (const auto group_col_width : query_mem_desc.group_col_widths) {
     thrift_query_mem_desc.group_col_widths.push_back(group_col_width);
   }
@@ -260,6 +261,7 @@ QueryMemoryDescriptor query_mem_desc_from_thrift(const TResultSetBufferDescripto
   query_mem_desc.min_val = thrift_query_mem_desc.min_val;
   query_mem_desc.max_val = thrift_query_mem_desc.max_val;
   query_mem_desc.bucket = thrift_query_mem_desc.bucket;
+  query_mem_desc.force_4byte_float_ = thrift_query_mem_desc.force_4byte_float;
   for (const auto group_col_width : thrift_query_mem_desc.group_col_widths) {
     query_mem_desc.group_col_widths.push_back(group_col_width);
   }
@@ -419,6 +421,10 @@ std::string ResultSet::serializeProjection() const {
   proj_query_mem_desc.group_col_widths = {8};
   proj_query_mem_desc.target_groupby_indices.clear();
   proj_query_mem_desc.agg_col_widths.clear();
+
+  // Note: When projecting columns, floats are serialized in 4 bytes as opposed to 8 bytes coming from the executor. For
+  // now we add an override.
+  proj_query_mem_desc.force_4byte_float_ = true;
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);
     const int8_t logical_size = get_projected_size(ti);
@@ -592,7 +598,7 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str, const 
     return boost::make_unique<ResultSet>(serialized_rows.explanation);
   }
   const auto target_infos = target_infos_from_thrift(serialized_rows.targets);
-  const auto query_mem_desc = query_mem_desc_from_thrift(serialized_rows.descriptor);
+  auto query_mem_desc = query_mem_desc_from_thrift(serialized_rows.descriptor);
   CHECK(executor);
   auto row_set_mem_owner = executor->getRowSetMemoryOwner();
   CHECK(row_set_mem_owner);

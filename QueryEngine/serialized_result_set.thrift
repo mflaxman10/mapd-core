@@ -43,7 +43,8 @@ struct TResultSetBufferDescriptor {
   10: i16 key_bytewidth,
   11: list<TColWidths> agg_col_widths,
   12: list<i32> target_groupby_indices,
-  13: TCountDistinctDescriptors count_distinct_descriptors
+  13: TCountDistinctDescriptors count_distinct_descriptors,
+  14: bool force_4byte_float
 }
 
 enum TAggKind {

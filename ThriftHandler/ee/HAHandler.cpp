@@ -337,7 +337,8 @@ void HAHandler::detect_column_types(TDetectResult& _return,
 void HAHandler::create_table(const TSessionId& session,
                              const std::string& table_name,
                              const TRowDescriptor& row_desc,
-                             const TTableType::type table_type) {
+                             const TTableType::type table_type,
+                             const bool is_replicated) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_CREATE_TABLE, uuid_str, session);
 
@@ -353,7 +354,7 @@ void HAHandler::create_table(const TSessionId& session,
 
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->create_table(session, table_name, row_desc, table_type);
+    mapd_handler_->create_table(session, table_name, row_desc, table_type, is_replicated);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";

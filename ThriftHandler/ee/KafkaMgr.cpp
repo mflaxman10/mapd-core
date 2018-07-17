@@ -502,7 +502,7 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
 
     TTableType::type table_type = static_cast<TTableType::type>(document[K_TABLE_TYPE].GetInt());
 
-    mapd_handler_->create_table(session, document[K_TABLE_NAME].GetString(), row_desc, table_type);
+    mapd_handler_->create_table(session, document[K_TABLE_NAME].GetString(), row_desc, table_type, true);
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {

@@ -271,7 +271,7 @@ TResultSetBufferDescriptor query_mem_desc_to_thrift(
 
 QueryMemoryDescriptor query_mem_desc_from_thrift(
     const TResultSetBufferDescriptor& thrift_query_mem_desc) {
-  QueryMemoryDescriptor query_mem_desc{};
+  QueryMemoryDescriptor query_mem_desc;
   query_mem_desc.hash_type = layout_from_thrift(thrift_query_mem_desc.layout);
   query_mem_desc.keyless_hash = thrift_query_mem_desc.keyless;
   query_mem_desc.interleaved_bins_on_gpu = false;

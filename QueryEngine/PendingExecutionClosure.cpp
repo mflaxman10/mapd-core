@@ -84,7 +84,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   CHECK(false);
   return {{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                        ExecutorDeviceType::CPU,
-                                       QueryMemoryDescriptor{},
+                                       QueryMemoryDescriptor(),
                                        nullptr,
                                        nullptr),
            {}},

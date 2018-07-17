@@ -406,7 +406,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
     ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                        ExecutorDeviceType::CPU,
-                                                       QueryMemoryDescriptor{},
+                                                       QueryMemoryDescriptor(),
                                                        nullptr,
                                                        nullptr),
                            {}};
@@ -657,7 +657,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
             ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
             ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                                ExecutorDeviceType::CPU,
-                                                               QueryMemoryDescriptor{},
+                                                               QueryMemoryDescriptor(),
                                                                nullptr,
                                                                nullptr),
                                    {}};
@@ -763,7 +763,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
           ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                              ExecutorDeviceType::CPU,
-                                                             QueryMemoryDescriptor{},
+                                                             QueryMemoryDescriptor(),
                                                              nullptr,
                                                              nullptr),
                                  {}};
@@ -1090,7 +1090,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
 
         ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                            ExecutorDeviceType::CPU,
-                                                           QueryMemoryDescriptor{},
+                                                           QueryMemoryDescriptor(),
                                                            nullptr,
                                                            nullptr),
                                {}};

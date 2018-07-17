@@ -53,6 +53,7 @@ set(query_engine_source_files
     QueryRewrite.cpp
     QueryTemplateGenerator.cpp
     QueryFragmentDescriptor.cpp
+    QueryMemoryDescriptor.cpp
     PendingExecutionClosure.cpp
     RelAlgAbstractInterpreter.cpp
     RelLeftDeepInnerJoin.cpp

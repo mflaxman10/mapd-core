@@ -338,7 +338,7 @@ void HAHandler::create_table(const TSessionId& session,
                              const std::string& table_name,
                              const TRowDescriptor& row_desc,
                              const TTableType::type table_type,
-                             const bool is_replicated) {
+                             const TCreateParams& create_params) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_CREATE_TABLE, uuid_str, session);
 
@@ -352,9 +352,11 @@ void HAHandler::create_table(const TSessionId& session,
 
   d.AddMember(K_TABLE_TYPE, table_type, d.GetAllocator());
 
+  d.AddMember(K_TCREATEPARAMS, serializeThrift(create_params, d), d.GetAllocator());
+
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->create_table(session, table_name, row_desc, table_type, is_replicated);
+    mapd_handler_->create_table(session, table_name, row_desc, table_type, create_params);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";

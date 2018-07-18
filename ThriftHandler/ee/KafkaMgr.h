@@ -46,6 +46,7 @@ static const int32_t MSG_IMPORT_TABLE{9};
 #define K_TSTRINGROW_VECTOR "TSTRINGROW_VECTOR"
 #define K_FILE_NAME "FILE_NAME"
 #define K_TCOPYPARAMS "TCOPYPARAMS"
+#define K_TCREATEPARAMS "TCREATEPARAMS"
 
 class KafkaMgr {
  public:

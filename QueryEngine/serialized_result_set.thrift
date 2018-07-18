@@ -47,7 +47,7 @@ struct TResultSetBufferDescriptor {
 }
 
 enum TAggKind {
-  AVG, MIN, MAX, SUM, COUNT, APPROX_COUNT_DISTINCT
+  AVG, MIN, MAX, SUM, COUNT, APPROX_COUNT_DISTINCT, LAST_SAMPLE
 }
 
 struct TTargetInfo {

@@ -1,14 +1,14 @@
-#include "ResultSet.h"
+#include "../MapDServer.h"
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
-#include "gen-cpp/serialized_result_set_types.h"
-#include "../MapDServer.h"
-#include "Shared/scope.h"
+#include "ResultSet.h"
 #include "Shared/mapd_shared_ptr.h"
+#include "Shared/scope.h"
+#include "gen-cpp/serialized_result_set_types.h"
 
-#include <boost/smart_ptr/make_shared.hpp>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
+#include <boost/smart_ptr/make_shared.hpp>
 
 #include <future>
 
@@ -146,6 +146,11 @@ std::vector<TargetInfo> target_infos_from_thrift(const std::vector<TTargetInfo>&
   std::vector<TargetInfo> targets;
   for (const auto& thrift_target_info : thrift_targets) {
     targets.push_back(target_info_from_thrift(thrift_target_info));
+    if (targets.back().agg_kind == kLAST_SAMPLE && targets.back().sql_type.get_type() == kTEXT &&
+        targets.back().sql_type.get_compression() == kENCODING_NONE) {
+      throw std::runtime_error(
+          "Serializing none encoded string columns inside a LAST_SAMPLE aggregate is currently not supported.");
+    }
   }
   return targets;
 }

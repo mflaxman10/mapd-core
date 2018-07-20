@@ -3,8 +3,8 @@
 
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>
-#include <memory>
 #include <functional>
+#include <memory>
 
 namespace QueryRenderer {
 
@@ -25,7 +25,9 @@ class JSONRefObject {
   }
 
  protected:
-  JSONRefObject(const RefType refType, const std::string& name, const rapidjson::Pointer& jsonPath)
+  JSONRefObject(const RefType refType,
+                const std::string& name,
+                const rapidjson::Pointer& jsonPath)
       : _name(name), _jsonPath(jsonPath), _refType(refType) {}
 
   std::string _name;
@@ -34,7 +36,8 @@ class JSONRefObject {
  private:
   RefType _refType;
 
-  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
+  virtual void _evalToJSONInternal(
+      rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
 };
 using RefObjWkPtr = std::shared_ptr<JSONRefObject>;
 using RefObjShPtr = std::shared_ptr<JSONRefObject>;
@@ -50,7 +53,8 @@ std::string to_string(const RefEventType refEventType);
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refEventType);
+std::ostream& operator<<(std::ostream& os,
+                         const QueryRenderer::RefEventType refEventType);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refType);
 

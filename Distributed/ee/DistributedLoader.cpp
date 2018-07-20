@@ -2,13 +2,15 @@
 
 #include <future>
 
-DistributedLoader::DistributedLoader(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                     const TableDescriptor* t,
-                                     LeafAggregator* aggregator)
-    : Loader(parent_session_info.get_catalog(), t),
-      parent_session_info_(parent_session_info),
-      aggregator_(aggregator),
-      load_call_count_(rand() % 100) {}  // Introduce a random start leaf so single loads don't all go to same leaf
+DistributedLoader::DistributedLoader(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const TableDescriptor* t,
+    LeafAggregator* aggregator)
+    : Loader(parent_session_info.get_catalog(), t)
+    , parent_session_info_(parent_session_info)
+    , aggregator_(aggregator)
+    , load_call_count_(rand() % 100) {
+}  // Introduce a random start leaf so single loads don't all go to same leaf
 
 // only called from bulk load
 void DistributedLoader::checkpoint() {
@@ -16,10 +18,12 @@ void DistributedLoader::checkpoint() {
 
   if (get_table_desc()->persistenceLevel ==
       Data_Namespace::MemoryLevel::DISK_LEVEL) {  // only checkpoint disk-resident tables
-    const auto shard_tables = get_catalog().getPhysicalTablesDescriptors(get_table_desc());
+    const auto shard_tables =
+        get_catalog().getPhysicalTablesDescriptors(get_table_desc());
     for (const auto shard_table : shard_tables) {
-      aggregator_->checkpointLeaf(
-          parent_session_info_, parent_session_info_.get_catalog().get_currentDB().dbId, shard_table->tableId);
+      aggregator_->checkpointLeaf(parent_session_info_,
+                                  parent_session_info_.get_catalog().get_currentDB().dbId,
+                                  shard_table->tableId);
     }
   }
 }
@@ -28,10 +32,11 @@ void DistributedLoader::checkpoint() {
 void DistributedLoader::setTableEpoch(int32_t start_epoch) {
   LOG(INFO) << "Executing settableEpoch for distributed loader";
 
-  aggregator_->set_table_epochLeaf(parent_session_info_,
-                                   parent_session_info_.get_catalog().get_currentDB().dbId,
-                                   get_table_desc()->tableId,
-                                   start_epoch);
+  aggregator_->set_table_epochLeaf(
+      parent_session_info_,
+      parent_session_info_.get_catalog().get_currentDB().dbId,
+      get_table_desc()->tableId,
+      start_epoch);
 }
 
 // only called from bulk loader to rollback entire load
@@ -39,11 +44,14 @@ int32_t DistributedLoader::getTableEpoch() {
   LOG(INFO) << "Executing gettableEpoch for distributed loader";
 
   return aggregator_->get_table_epochLeaf(
-      parent_session_info_, parent_session_info_.get_catalog().get_currentDB().dbId, get_table_desc()->tableId);
+      parent_session_info_,
+      parent_session_info_.get_catalog().get_currentDB().dbId,
+      get_table_desc()->tableId);
 }
 
-bool DistributedLoader::load(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                             size_t row_count) {
+bool DistributedLoader::load(
+    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    size_t row_count) {
   bool ret = loadDistImpl(import_buffers, row_count);
   checkpoint();
   return ret;
@@ -55,22 +63,30 @@ bool DistributedLoader::loadNoCheckpoint(
   return loadDistImpl(import_buffers, row_count);
 }
 
-bool DistributedLoader::loadDistImpl(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                                     size_t row_count) {
+bool DistributedLoader::loadDistImpl(
+    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    size_t row_count) {
   if (table_desc->nShards) {
     std::vector<OneShardBuffers> all_shard_import_buffers;
     std::vector<size_t> all_shard_row_counts;
     const auto total_shard_count = table_desc->nShards * aggregator_->leafCount();
-    distributeToShards(all_shard_import_buffers, all_shard_row_counts, import_buffers, row_count, total_shard_count);
+    distributeToShards(all_shard_import_buffers,
+                       all_shard_row_counts,
+                       import_buffers,
+                       row_count,
+                       total_shard_count);
     std::vector<std::future<bool>> leaf_load_tasks;
     bool success = true;
     for (size_t shard_idx = 0; shard_idx < total_shard_count; ++shard_idx) {
       if (!all_shard_row_counts[shard_idx]) {
         continue;
       }
-      leaf_load_tasks.push_back(
-          std::async(std::launch::async, [this, &all_shard_import_buffers, &all_shard_row_counts, shard_idx]() {
-            return loadToShard(all_shard_import_buffers[shard_idx], all_shard_row_counts[shard_idx], shard_idx);
+      leaf_load_tasks.push_back(std::async(
+          std::launch::async,
+          [this, &all_shard_import_buffers, &all_shard_row_counts, shard_idx]() {
+            return loadToShard(all_shard_import_buffers[shard_idx],
+                               all_shard_row_counts[shard_idx],
+                               shard_idx);
           }));
     }
     for (auto& leaf_load_task : leaf_load_tasks) {
@@ -81,16 +97,18 @@ bool DistributedLoader::loadDistImpl(const std::vector<std::unique_ptr<Importer_
   return loadToShard(import_buffers, row_count, 0);
 }
 
-bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                                    size_t row_count,
-                                    const size_t shard_idx) {
+bool DistributedLoader::loadToShard(
+    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    size_t row_count,
+    const size_t shard_idx) {
   const auto shard_tables = catalog.getPhysicalTablesDescriptors(table_desc);
   const auto shards_per_leaf = table_desc->nShards;
   const auto shard_leaf_idx = shards_per_leaf ? shard_idx / shards_per_leaf : 0;
   TInsertData thrift_insert_data;
   thrift_insert_data.db_id = insert_data.databaseId;
-  thrift_insert_data.table_id =
-      shards_per_leaf ? shard_tables[shard_idx % shards_per_leaf]->tableId : insert_data.tableId;
+  thrift_insert_data.table_id = shards_per_leaf
+                                    ? shard_tables[shard_idx % shards_per_leaf]->tableId
+                                    : insert_data.tableId;
   thrift_insert_data.column_ids = insert_data.columnIds;
   thrift_insert_data.num_rows = row_count;
   for (const auto& import_buff : import_buffers) {
@@ -114,7 +132,8 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
       } else {
         CHECK_EQ(kENCODING_DICT, import_buff->getTypeInfo().get_compression());
         import_buff->addDictEncodedString(*string_payload_ptr);
-        const auto ptr = reinterpret_cast<const char*>(import_buff->getStringDictBuffer());
+        const auto ptr =
+            reinterpret_cast<const char*>(import_buff->getStringDictBuffer());
         const auto size = import_buff->getTypeInfo().get_size() * row_count;
         p.__set_fixed_len_data(std::string(ptr, size));
       }
@@ -143,7 +162,8 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
           t_arr_datum.is_null = true;
         } else {
           CHECK(arr_datum.pointer);
-          t_arr_datum.payload = std::string(reinterpret_cast<const char*>(arr_datum.pointer), arr_datum.length);
+          t_arr_datum.payload = std::string(
+              reinterpret_cast<const char*>(arr_datum.pointer), arr_datum.length);
           t_arr_datum.is_null = false;
         }
         p.__isset.var_len_data = true;
@@ -164,11 +184,13 @@ bool DistributedLoader::loadToShard(const std::vector<std::unique_ptr<Importer_N
     return true;
   }
   const auto old_call_count = load_call_count_.fetch_add(1);
-  const size_t leaf_idx = shards_per_leaf ? shard_leaf_idx : old_call_count % aggregator_->leafCount();
+  const size_t leaf_idx =
+      shards_per_leaf ? shard_leaf_idx : old_call_count % aggregator_->leafCount();
   try {
     aggregator_->insertDataToLeaf(parent_session_info_, leaf_idx, thrift_insert_data);
   } catch (const std::exception& e) {
-    LOG(ERROR) << "DistributedLoader for parent session " << parent_session_info_.get_session_id()
+    LOG(ERROR) << "DistributedLoader for parent session "
+               << parent_session_info_.get_session_id()
                << " Insert Exception: " << e.what();
     return false;
   }

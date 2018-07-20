@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_DATA_QUERYPOLYDATATABLE_H_
 #define QUERYRENDERER_DATA_QUERYPOLYDATATABLE_H_
 
-#include "QueryDataTable.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include "QueryDataTable.h"
 
 namespace QueryRenderer {
 
@@ -15,17 +15,22 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
   virtual ~BaseQueryPolyDataTable() {}
 
-  ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_lines(
+  ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(
       const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_polys(
+  ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
       const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_bounds(
-      const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr
+  getGLIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr
+  getGLIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const;
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr
+  getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const;
 
-  virtual void setRowsAndPolysPerRenderGroup(const GpuId& gpuId, const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
-  virtual const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const;
+  virtual void setRowsAndPolysPerRenderGroup(
+      const GpuId& gpuId,
+      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+  virtual const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
+      const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }
   virtual std::set<GpuId> getUsedGpuIds() const;
@@ -47,52 +52,53 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     RowsAndPolysPerRenderGroup rows_and_polys_per_render_group;
 
     PerGpuData()
-        : BasePerGpuData(),
-          vbo(nullptr),
-          ssbo(nullptr),
-          ivbo_lines(nullptr),
-          ivbo_polys(nullptr),
-          ivbo_bounds(nullptr) {}
+        : BasePerGpuData()
+        , vbo(nullptr)
+        , ssbo(nullptr)
+        , ivbo_lines(nullptr)
+        , ivbo_polys(nullptr)
+        , ivbo_bounds(nullptr) {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
                         const QueryIndirectVboShPtr& ivbo_polys = nullptr,
                         const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
-        : BasePerGpuData(rootData),
-          vbo(vbo),
-          ssbo(ssbo),
-          ivbo_lines(ivbo_lines),
-          ivbo_polys(ivbo_polys),
-          ivbo_bounds(ivbo_bounds) {}
+        : BasePerGpuData(rootData)
+        , vbo(vbo)
+        , ssbo(ssbo)
+        , ivbo_lines(ivbo_lines)
+        , ivbo_polys(ivbo_polys)
+        , ivbo_bounds(ivbo_bounds) {}
     explicit PerGpuData(const BasePerGpuData& data,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
                         const QueryIndirectVboShPtr& ivbo_polys = nullptr,
                         const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
-        : BasePerGpuData(data),
-          vbo(vbo),
-          ssbo(ssbo),
-          ivbo_lines(ivbo_lines),
-          ivbo_polys(ivbo_polys),
-          ivbo_bounds(ivbo_bounds) {}
+        : BasePerGpuData(data)
+        , vbo(vbo)
+        , ssbo(ssbo)
+        , ivbo_lines(ivbo_lines)
+        , ivbo_polys(ivbo_polys)
+        , ivbo_bounds(ivbo_bounds) {}
     PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data),
-          vbo(data.vbo),
-          ssbo(data.ssbo),
-          ivbo_lines(data.ivbo_lines),
-          ivbo_polys(data.ivbo_polys),
-          ivbo_bounds(data.ivbo_bounds),
-          rows_and_polys_per_render_group(data.rows_and_polys_per_render_group) {}
+        : BasePerGpuData(data)
+        , vbo(data.vbo)
+        , ssbo(data.ssbo)
+        , ivbo_lines(data.ivbo_lines)
+        , ivbo_polys(data.ivbo_polys)
+        , ivbo_bounds(data.ivbo_bounds)
+        , rows_and_polys_per_render_group(data.rows_and_polys_per_render_group) {}
     PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data)),
-          vbo(std::move(data.vbo)),
-          ssbo(std::move(data.ssbo)),
-          ivbo_lines(std::move(data.ivbo_lines)),
-          ivbo_polys(std::move(data.ivbo_polys)),
-          ivbo_bounds(std::move(data.ivbo_bounds)),
-          rows_and_polys_per_render_group(std::move(data.rows_and_polys_per_render_group)) {}
+        : BasePerGpuData(std::move(data))
+        , vbo(std::move(data.vbo))
+        , ssbo(std::move(data.ssbo))
+        , ivbo_lines(std::move(data.ivbo_lines))
+        , ivbo_polys(std::move(data.ivbo_polys))
+        , ivbo_bounds(std::move(data.ivbo_bounds))
+        , rows_and_polys_per_render_group(
+              std::move(data.rows_and_polys_per_render_group)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
@@ -123,12 +129,12 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
                              const std::string& sqlQueryStr,
                              const std::shared_ptr<ResultSet>& resultPtr,
                              const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr)
-      : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY),
-        _qrmGpuCache(qrmGpuCache),
-        _polyTableName(polyTableName),
-        _sqlQueryStr(sqlQueryStr),
-        _resultRows(resultPtr),
-        _rowSetMemOwner(rowSetMemOwnerPtr) {}
+      : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
+      , _qrmGpuCache(qrmGpuCache)
+      , _polyTableName(polyTableName)
+      , _sqlQueryStr(sqlQueryStr)
+      , _resultRows(resultPtr)
+      , _rowSetMemOwner(rowSetMemOwnerPtr) {}
 
   virtual ~SqlQueryPolyDataTableCache() {}
 
@@ -136,21 +142,28 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                          const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+      const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+      const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+      const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
 
   const std::string& getPolyTableNameRef() const { return _polyTableName; }
   const std::string& getSqlQueryStrRef() const { return _sqlQueryStr; }
   PolyTableLayoutInfo getPolyBufferLayoutData() const {
-    return PolyTableLayoutInfo({_cachedVboQueryDataLayoutPtr, _cachedSsboQueryDataLayoutPtr});
+    return PolyTableLayoutInfo(
+        {_cachedVboQueryDataLayoutPtr, _cachedSsboQueryDataLayoutPtr});
   }
   const std::shared_ptr<ResultSet> getResultSet() const { return _resultRows; }
-  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemOwner() const { return _rowSetMemOwner; }
+  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemOwner() const {
+    return _rowSetMemOwner;
+  }
 
   std::string printInfo(bool useClassSuffix = false) const {
     std::string rtn = BaseQueryPolyDataTable::_printInfo();
@@ -202,7 +215,8 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   friend class SqlPolyQueryCacheMap;
 };
 
-class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable, public BaseQueryDataTableSQLJSON {
+class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
+                                  public BaseQueryDataTableSQLJSON {
  public:
   SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
                             const std::string& name,
@@ -213,12 +227,16 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable, public BaseQuer
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                          const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+      const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+      const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+      const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
@@ -228,8 +246,11 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable, public BaseQuer
 
   operator std::string() const final;
 
-  void setRowsAndPolysPerRenderGroup(const GpuId& gpuId, const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
-  const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const;
+  void setRowsAndPolysPerRenderGroup(
+      const GpuId& gpuId,
+      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+  const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
+      const GpuId& gpuId) const;
 
  private:
   bool _justInitialized;
@@ -274,12 +295,16 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                          const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+      const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+      const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+      const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
   operator std::string() const final;
@@ -290,12 +315,14 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   typedef boost::multi_index_container<
       DataColumnShPtr,
-      boost::multi_index::indexed_by<boost::multi_index::random_access<>,
+      boost::multi_index::indexed_by<
+          boost::multi_index::random_access<>,
 
-                                     // hashed on name
-                                     boost::multi_index::hashed_unique<
-                                         boost::multi_index::tag<DataColumn::ColumnName>,
-                                         boost::multi_index::member<DataColumn, std::string, &DataColumn::columnName>>>>
+          // hashed on name
+          boost::multi_index::hashed_unique<
+              boost::multi_index::tag<DataColumn::ColumnName>,
+              boost::multi_index::
+                  member<DataColumn, std::string, &DataColumn::columnName>>>>
       ColumnMap;
 
   typedef ColumnMap::index<DataColumn::ColumnName>::type ColumnMap_by_name;
@@ -307,19 +334,29 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
                           const bool force = false) final;
 
   void _buildPolyRowsFromJSONObj(const rapidjson::Value& obj);
-  void _buildPolyDataFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool buildIdColumn);
+  void _buildPolyDataFromJSONObj(const rapidjson::Value& obj,
+                                 const rapidjson::Pointer& objPath,
+                                 bool buildIdColumn);
 
   void _readDataFromFile(const std::string& filename);
 
   DataColumnShPtr _getPolyDataColumn() const;
 
   void _initBuffers(BaseQueryPolyDataTable::PerGpuData& perGpuData) const;
-  std::tuple<::Rendering::GL::Resources::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> _createVBOData() const;
-  std::tuple<::Rendering::GL::Resources::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> _createSSBOData()
+  std::tuple<::Rendering::GL::Resources::GLBufferLayoutShPtr,
+             std::unique_ptr<char[]>,
+             size_t>
+  _createVBOData() const;
+  std::tuple<::Rendering::GL::Resources::GLShaderBlockLayoutShPtr,
+             std::unique_ptr<char[]>,
+             size_t>
+  _createSSBOData() const;
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineDrawData()
       const;
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineDrawData() const;
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createPolyDrawData() const;
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createBoundsDrawData() const;
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createPolyDrawData()
+      const;
+  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createBoundsDrawData()
+      const;
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };

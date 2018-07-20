@@ -8,17 +8,20 @@
 
 #include "HAHandler.h"
 #include "KafkaMgr.h"
+#include "Shared/mapd_shared_ptr.h"
 #include "rapidjson/document.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
-#include "Shared/mapd_shared_ptr.h"
 
-HAHandler::HAHandler(MapDParameters& mapd_parameters, mapd::shared_ptr<MapDHandler>& mapd_handler)
+HAHandler::HAHandler(MapDParameters& mapd_parameters,
+                     mapd::shared_ptr<MapDHandler>& mapd_handler)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
   LOG(INFO) << " HAHandler starting";
   // create kafka object and start kafka consumer thread
-  kafka_ = mapd::make_shared<KafkaMgr>(
-      mapd_parameters.ha_group_id, mapd_parameters.ha_unique_server_id, mapd_parameters.ha_brokers, mapd_handler_);
+  kafka_ = mapd::make_shared<KafkaMgr>(mapd_parameters.ha_group_id,
+                                       mapd_parameters.ha_unique_server_id,
+                                       mapd_parameters.ha_brokers,
+                                       mapd_handler_);
   kafka_->start_consumer();
   LOG(INFO) << " HAHandler started";
 };
@@ -50,7 +53,9 @@ inline rapidjson::Value serializeThrift(T obj, rapidjson::Document& d) {
   return ret;
 }
 
-void addString(rapidjson::Document& d, const std::string& name, const std::string& value) {
+void addString(rapidjson::Document& d,
+               const std::string& name,
+               const std::string& value) {
   rapidjson::Value valueV;
   valueV.SetString(value.c_str(), d.GetAllocator());
   rapidjson::Value nameV;
@@ -67,7 +72,9 @@ std::string serializeJson(rapidjson::Document& d) {
   return t;
 }
 
-rapidjson::Document HAHandler::getDocument(const int32_t msg_type, const std::string uuid, const TSessionId& session) {
+rapidjson::Document HAHandler::getDocument(const int32_t msg_type,
+                                           const std::string uuid,
+                                           const TSessionId& session) {
   rapidjson::Document d;
   d.SetObject();
   addString(d, K_UUID, uuid);
@@ -98,7 +105,8 @@ void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
   mapd_handler_->get_server_status(_return, session);
 };
 
-void HAHandler::get_status(std::vector<TServerStatus>& _return, const TSessionId& session) {
+void HAHandler::get_status(std::vector<TServerStatus>& _return,
+                           const TSessionId& session) {
   mapd_handler_->get_status(_return, session);
 };
 
@@ -113,14 +121,16 @@ void HAHandler::sql_execute(TQueryResult& _return,
   // replicated
   ParserWrapper pw{query};
   if ((!pw.is_ddl && !pw.is_update_dml) || pw.is_copy_to) {
-    return mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n, at_most_n);
+    return mapd_handler_->sql_execute(
+        _return, session, query, column_format, nonce, first_n, at_most_n);
   }
 
   if (pw.is_copy) {
     // need to check if file is on shared file system
     if (query.find(mapd_parameters_.ha_shared_data) == std::string::npos) {
       TMapDException ex;
-      ex.error_msg = std::string("HA mode must COPY FROM file on shared data path " + mapd_parameters_.ha_shared_data);
+      ex.error_msg = std::string("HA mode must COPY FROM file on shared data path " +
+                                 mapd_parameters_.ha_shared_data);
       LOG(ERROR) << ex.error_msg;
       throw ex;
     }
@@ -139,7 +149,8 @@ void HAHandler::sql_execute(TQueryResult& _return,
   std::string t = serializeJson(d);
 
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->sql_execute(_return, session, query, column_format, nonce, first_n, at_most_n);
+    mapd_handler_->sql_execute(
+        _return, session, query, column_format, nonce, first_n, at_most_n);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";
@@ -156,7 +167,9 @@ void HAHandler::sql_execute_gdf(TDataFrame& _return,
   mapd_handler_->sql_execute_gdf(_return, session, query, device_id, first_n);
 };
 
-void HAHandler::sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query) {
+void HAHandler::sql_validate(TTableDescriptor& _return,
+                             const TSessionId& session,
+                             const std::string& query) {
   mapd_handler_->sql_validate(_return, session, query);
 };
 
@@ -173,15 +186,20 @@ void HAHandler::get_table_descriptor(TTableDescriptor& _return,
   mapd_handler_->get_table_descriptor(_return, session, table_name);
 };
 
-void HAHandler::get_row_descriptor(TRowDescriptor& _return, const TSessionId& session, const std::string& table_name) {
+void HAHandler::get_row_descriptor(TRowDescriptor& _return,
+                                   const TSessionId& session,
+                                   const std::string& table_name) {
   mapd_handler_->get_row_descriptor(_return, session, table_name);
 };
 
-void HAHandler::get_frontend_view(TFrontendView& _return, const TSessionId& session, const std::string& view_name) {
+void HAHandler::get_frontend_view(TFrontendView& _return,
+                                  const TSessionId& session,
+                                  const std::string& view_name) {
   mapd_handler_->get_frontend_view(_return, session, view_name);
 };
 
-void HAHandler::delete_frontend_view(const TSessionId& session, const std::string& view_name) {
+void HAHandler::delete_frontend_view(const TSessionId& session,
+                                     const std::string& view_name) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_DELETE_FRONTEND_VIEW, uuid_str, session);
 
@@ -202,7 +220,8 @@ void HAHandler::get_tables(std::vector<std::string>& _return, const TSessionId& 
   mapd_handler_->get_tables(_return, session);
 };
 
-void HAHandler::get_physical_tables(std::vector<std::string>& _return, const TSessionId& session) {
+void HAHandler::get_physical_tables(std::vector<std::string>& _return,
+                                    const TSessionId& session) {
   mapd_handler_->get_physical_tables(_return, session);
 };
 
@@ -210,7 +229,8 @@ void HAHandler::get_views(std::vector<std::string>& _return, const TSessionId& s
   mapd_handler_->get_views(_return, session);
 };
 
-void HAHandler::get_tables_meta(std::vector<TTableMeta>& _return, const TSessionId& session) {
+void HAHandler::get_tables_meta(std::vector<TTableMeta>& _return,
+                                const TSessionId& session) {
   mapd_handler_->get_tables_meta(_return, session);
 }
 
@@ -222,11 +242,13 @@ void HAHandler::get_databases(std::vector<TDBInfo>& _return, const TSessionId& s
   mapd_handler_->get_databases(_return, session);
 };
 
-void HAHandler::get_frontend_views(std::vector<TFrontendView>& _return, const TSessionId& session) {
+void HAHandler::get_frontend_views(std::vector<TFrontendView>& _return,
+                                   const TSessionId& session) {
   mapd_handler_->get_frontend_views(_return, session);
 };
 
-void HAHandler::set_execution_mode(const TSessionId& session, const TExecuteMode::type mode) {
+void HAHandler::set_execution_mode(const TSessionId& session,
+                                   const TExecuteMode::type mode) {
   mapd_handler_->set_execution_mode(session, mode);
 };
 
@@ -240,7 +262,8 @@ void HAHandler::get_memory(std::vector<TNodeMemoryInfo>& _return,
   mapd_handler_->get_memory(_return, session, memory_level);
 };
 
-void HAHandler::get_hardware_info(TClusterHardwareInfo& _return, const TSessionId& session) {
+void HAHandler::get_hardware_info(TClusterHardwareInfo& _return,
+                                  const TSessionId& session) {
   mapd_handler_->get_hardware_info(_return, session);
 }
 
@@ -300,7 +323,8 @@ void HAHandler::render_vega(TRenderResult& _return,
                             const std::string& vega_json,
                             const int32_t compression_level,
                             const std::string& nonce) {
-  mapd_handler_->render_vega(_return, session, widget_id, vega_json, compression_level, nonce);
+  mapd_handler_->render_vega(
+      _return, session, widget_id, vega_json, compression_level, nonce);
 };
 
 void HAHandler::create_frontend_view(const TSessionId& session,
@@ -318,7 +342,8 @@ void HAHandler::create_frontend_view(const TSessionId& session,
 
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->create_frontend_view(session, view_name, view_state, image_hash, view_metadata);
+    mapd_handler_->create_frontend_view(
+        session, view_name, view_state, image_hash, view_metadata);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";
@@ -390,7 +415,9 @@ void HAHandler::import_table(const TSessionId& session,
   }
 };
 
-void HAHandler::import_table_status(TImportStatus& _return, const TSessionId& session, const std::string& import_id) {
+void HAHandler::import_table_status(TImportStatus& _return,
+                                    const TSessionId& session,
+                                    const std::string& import_id) {
   mapd_handler_->import_table_status(_return, session, import_id);
 };
 
@@ -398,7 +425,8 @@ void HAHandler::get_first_geo_file_in_archive(std::string& _return,
                                               const TSessionId& session,
                                               const std::string& archive_path,
                                               const TCopyParams& copy_params) {
-  mapd_handler_->get_first_geo_file_in_archive(_return, session, archive_path, copy_params);
+  mapd_handler_->get_first_geo_file_in_archive(
+      _return, session, archive_path, copy_params);
 }
 
 void HAHandler::get_all_files_in_archive(std::vector<std::string>& _return,
@@ -408,7 +436,9 @@ void HAHandler::get_all_files_in_archive(std::vector<std::string>& _return,
   mapd_handler_->get_all_files_in_archive(_return, session, archive_path, copy_params);
 }
 
-void HAHandler::get_link_view(TFrontendView& _return, const TSessionId& session, const std::string& link) {
+void HAHandler::get_link_view(TFrontendView& _return,
+                              const TSessionId& session,
+                              const std::string& link) {
   mapd_handler_->get_link_view(_return, session, link);
 };
 
@@ -433,16 +463,23 @@ void HAHandler::create_link(std::string& _return,
   }
 };
 
-void HAHandler::get_result_row_for_pixel(TPixelTableRowResult& _return,
-                                         const TSessionId& session,
-                                         const int64_t widget_id,
-                                         const TPixel& pixel,
-                                         const std::map<std::string, std::vector<std::string>>& table_col_names,
-                                         const bool column_format,
-                                         const int32_t pixelRadius,
-                                         const std::string& nonce) {
-  mapd_handler_->get_result_row_for_pixel(
-      _return, session, widget_id, pixel, table_col_names, column_format, pixelRadius, nonce);
+void HAHandler::get_result_row_for_pixel(
+    TPixelTableRowResult& _return,
+    const TSessionId& session,
+    const int64_t widget_id,
+    const TPixel& pixel,
+    const std::map<std::string, std::vector<std::string>>& table_col_names,
+    const bool column_format,
+    const int32_t pixelRadius,
+    const std::string& nonce) {
+  mapd_handler_->get_result_row_for_pixel(_return,
+                                          session,
+                                          widget_id,
+                                          pixel,
+                                          table_col_names,
+                                          column_format,
+                                          pixelRadius,
+                                          nonce);
 };
 
 void HAHandler::get_roles(std::vector<std::string>& roles, const TSessionId& session) {
@@ -502,7 +539,8 @@ void HAHandler::import_geo_table(const TSessionId& session,
 
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->import_geo_table(session, table_name, file_name, copy_params, row_desc);
+    mapd_handler_->import_geo_table(
+        session, table_name, file_name, copy_params, row_desc);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";
@@ -518,7 +556,8 @@ void HAHandler::start_query(TPendingQuery& _return,
   mapd_handler_->start_query(_return, session, query_ra, just_explain);
 };
 
-void HAHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
+void HAHandler::execute_first_step(TStepResult& _return,
+                                   const TPendingQuery& pending_query) {
   mapd_handler_->execute_first_step(_return, pending_query);
 };
 
@@ -552,7 +591,9 @@ void HAHandler::clear_cpu_memory(const TSessionId& session) {
   mapd_handler_->clear_cpu_memory(session);
 };
 
-void HAHandler::get_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name) {
+void HAHandler::get_table_details(TTableDetails& _return,
+                                  const TSessionId& session,
+                                  const std::string& table_name) {
   mapd_handler_->get_table_details(_return, session, table_name);
 };
 
@@ -566,25 +607,33 @@ void HAHandler::get_internal_table_details(TTableDetails& _return,
   mapd_handler_->get_internal_table_details(_return, session, table_name);
 };
 
-void HAHandler::set_table_epoch(const TSessionId& session, const int db_id, const int table_id, const int new_epoch) {
+void HAHandler::set_table_epoch(const TSessionId& session,
+                                const int db_id,
+                                const int table_id,
+                                const int new_epoch) {
   TMapDException ex;
   ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
 };
 
-void HAHandler::set_table_epoch_by_name(const TSessionId& session, const std::string& table_name, const int new_epoch) {
+void HAHandler::set_table_epoch_by_name(const TSessionId& session,
+                                        const std::string& table_name,
+                                        const int new_epoch) {
   TMapDException ex;
   ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
 };
 
-int32_t HAHandler::get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
+int32_t HAHandler::get_table_epoch(const TSessionId& session,
+                                   const int32_t db_id,
+                                   const int32_t table_id) {
   return mapd_handler_->get_table_epoch(session, db_id, table_id);
 }
 
-int32_t HAHandler::get_table_epoch_by_name(const TSessionId& session, const std::string& table_name) {
+int32_t HAHandler::get_table_epoch_by_name(const TSessionId& session,
+                                           const std::string& table_name) {
   return mapd_handler_->get_table_epoch_by_name(session, table_name);
 }
 
@@ -595,7 +644,9 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
   mapd_handler_->set_license_key(_return, session, key, nonce);
 }
 
-void HAHandler::get_license_claims(TLicenseInfo& _return, const TSessionId& session, const std::string& nonce) {
+void HAHandler::get_license_claims(TLicenseInfo& _return,
+                                   const TSessionId& session,
+                                   const std::string& nonce) {
   mapd_handler_->get_license_claims(_return, session, nonce);
 }
 
@@ -614,10 +665,13 @@ void HAHandler::deallocate_df(const TSessionId& session,
                               const int32_t device_id) {}
 
 // dashboards
-void HAHandler::get_dashboard(TDashboard& _return, const TSessionId& session, const int32_t dashboard_id) {
+void HAHandler::get_dashboard(TDashboard& _return,
+                              const TSessionId& session,
+                              const int32_t dashboard_id) {
   mapd_handler_->get_dashboard(_return, session, dashboard_id);
 }
-void HAHandler::get_dashboards(std::vector<TDashboard>& _return, const TSessionId& session) {
+void HAHandler::get_dashboards(std::vector<TDashboard>& _return,
+                               const TSessionId& session) {
   mapd_handler_->get_dashboards(_return, session);
 }
 int32_t HAHandler::create_dashboard(const TSessionId& session,
@@ -625,7 +679,8 @@ int32_t HAHandler::create_dashboard(const TSessionId& session,
                                     const std::string& dashboard_state,
                                     const std::string& image_hash,
                                     const std::string& dashboard_metadata) {
-  return mapd_handler_->create_dashboard(session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
+  return mapd_handler_->create_dashboard(
+      session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
 }
 void HAHandler::replace_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,
@@ -634,8 +689,13 @@ void HAHandler::replace_dashboard(const TSessionId& session,
                                   const std::string& dashboard_state,
                                   const std::string& image_hash,
                                   const std::string& dashboard_metadata) {
-  mapd_handler_->replace_dashboard(
-      session, dashboard_id, dashboard_name, dashboard_owner, dashboard_state, image_hash, dashboard_metadata);
+  mapd_handler_->replace_dashboard(session,
+                                   dashboard_id,
+                                   dashboard_name,
+                                   dashboard_owner,
+                                   dashboard_state,
+                                   image_hash,
+                                   dashboard_metadata);
 }
 void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashboard_id) {
   mapd_handler_->delete_dashboard(session, dashboard_id);
@@ -679,7 +739,9 @@ void HAHandler::load_table_binary_arrow(const TSessionId& session,
   throw ex;
 }
 
-void HAHandler::checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id) {
+void HAHandler::checkpoint(const TSessionId& session,
+                           const int32_t db_id,
+                           const int32_t table_id) {
   TMapDException ex;
   ex.error_msg = "HA mode: checkpoint unsupported currently";
   LOG(ERROR) << ex.error_msg;

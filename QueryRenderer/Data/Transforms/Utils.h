@@ -1,11 +1,11 @@
 #ifndef QUERYRENDERER_DATA_TRANSFORMS_UTILS_H_
 #define QUERYRENDERER_DATA_TRANSFORMS_UTILS_H_
 
-#include "Types.h"
-#include "../Types.h"
-#include "../../Types.h"
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
+#include "../../Types.h"
+#include "../Types.h"
+#include "Types.h"
 
 namespace QueryRenderer {
 

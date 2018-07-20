@@ -14,25 +14,23 @@
 using namespace Simba::DSI;
 using namespace Simba::UltraLight;
 
-// Public Static ===================================================================================
+// Public Static
+// ===================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-bool ULConnectionDialog::Prompt(
-    DSIConnSettingRequestMap& io_connectionSettings, 
-    ILogger* in_logger,
-    HWND in_parentWindow, 
-    bool in_isRequired)
-{
-    // Set the appropriate dialog properties.
-    ULMainDialog dialog;
-    ULDSNConfiguration dsnConfig("", in_logger);
-    dsnConfig.LoadConnectionSettings(io_connectionSettings);
+bool ULConnectionDialog::Prompt(DSIConnSettingRequestMap& io_connectionSettings,
+                                ILogger* in_logger,
+                                HWND in_parentWindow,
+                                bool in_isRequired) {
+  // Set the appropriate dialog properties.
+  ULMainDialog dialog;
+  ULDSNConfiguration dsnConfig("", in_logger);
+  dsnConfig.LoadConnectionSettings(io_connectionSettings);
 
-    // Pop the dialog. False return code indicates the dialog was canceled.
-    if (dialog.Show(in_parentWindow, dsnConfig, in_isRequired))
-    {
-        dsnConfig.RetrieveConnectionSettings(io_connectionSettings);
-        return true;
-    }
+  // Pop the dialog. False return code indicates the dialog was canceled.
+  if (dialog.Show(in_parentWindow, dsnConfig, in_isRequired)) {
+    dsnConfig.RetrieveConnectionSettings(io_connectionSettings);
+    return true;
+  }
 
-    return false;
+  return false;
 }

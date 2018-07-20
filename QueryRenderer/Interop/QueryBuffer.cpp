@@ -1,27 +1,28 @@
 #include "QueryBuffer.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
-#include <Rendering/Renderer/GL/Resources/GLBaseBuffer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/Resources/GLBaseBuffer.h>
 
 using namespace gl;  // note, we need to do this before importing from cudaGL.h
 
 #ifdef HAVE_CUDA
-#include "../Utils/CudaUtils.h"
 #include <cudaGL.h>
+#include "../Utils/CudaUtils.h"
 #endif  // HAVE_CUDA
 
 namespace QueryRenderer {
 
 QueryBuffer::QueryBuffer(BufType type)
-    : _type(type),
-      _isActive(false),
+    : _type(type)
+    , _isActive(false)
+    ,
 #ifdef HAVE_CUDA
-      _usedBytes(0),
-      _activeDevPtr(0),
-      _activeUsedBytes(0),
-      _cudaResourceMap() {
+    _usedBytes(0)
+    , _activeDevPtr(0)
+    , _activeUsedBytes(0)
+    , _cudaResourceMap() {
 #else
-      _usedBytes(0){
+    _usedBytes(0){
 #endif  // HAVE_CUDA
 }
 
@@ -30,8 +31,9 @@ QueryBuffer::~QueryBuffer() {
   // NOTE:   there can only be one registered graphics resource per context
   // see: https://docs.nvidia.com/cuda/cuda-c-programming-guide/#graphics-interoperability
   // as it states in that document:
-  // "Each CUDA context which intends to use the resource is required to register it separately."
-  // So, we are maintaining registered resources via an unordered_map by context.
+  // "Each CUDA context which intends to use the resource is required to register it
+  // separately." So, we are maintaining registered resources via an unordered_map by
+  // context.
   // TODO(croot): should we let the caller be responsible for registering the resource
   // instead and pass it as an argument?
 
@@ -64,7 +66,8 @@ QueryBuffer::~QueryBuffer() {
       } else {
         LOG(WARNING) << "QueryBuffer of type: " << _type
                      << " has a gl resource of type: " << _bufRsrc->getResourceType()
-                     << " that is partially destroyed (unusable). There are " << _cudaResourceMap.size()
+                     << " that is partially destroyed (unusable). There are "
+                     << _cudaResourceMap.size()
                      << " cuda resources possibly left dangling on gpu " << gpuId << ".";
       }
     }
@@ -80,7 +83,8 @@ size_t QueryBuffer::_getGpuId() const {
 }
 
 std::string QueryBuffer::_printInfo() const {
-  return "num bytes: " + std::to_string(getNumBytes()) + ", num used bytes: " + std::to_string(getNumUsedBytes()) +
+  return "num bytes: " + std::to_string(getNumBytes()) +
+         ", num used bytes: " + std::to_string(getNumUsedBytes()) +
          ", resource id: " + (_bufRsrc ? std::to_string(_bufRsrc->getId()) : "undefined");
 }
 
@@ -100,9 +104,10 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes)
     CHECK(_bufRsrc);
     size_t numBufBytes = _bufRsrc->getNumBytes();
 
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
-                                      gpuId,
-                                      "mapping cuda buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
+        gpuId,
+        "mapping cuda buffer " + std::string(*this));
 
     if (useAllAllocatedBytes) {
       LOG_IF(ERROR, _activeUsedBytes != numBufBytes)
@@ -137,12 +142,13 @@ void QueryBuffer::unsetCudaHandleForRenderUse() {
 }
 
 CudaHandle QueryBuffer::getCudaHandlePreQuery(const bool useAllAllocatedBytes) {
-  // Handling the state of the buffer since the GL VBO needs to be mapped/unmapped to/from a CUDA buffer.
-  // Managing the state ensures that the mapping/unmapping is done in the appropriate order.
+  // Handling the state of the buffer since the GL VBO needs to be mapped/unmapped to/from
+  // a CUDA buffer. Managing the state ensures that the mapping/unmapping is done in the
+  // appropriate order.
 
-  // TODO(croot): make thread safe? There is already a mutex in the QueryRenderManager class
-  // so it is essentially thread safe now, but perhaps that mutex should be
-  // here, or an additional one here. Might improve thread performance.
+  // TODO(croot): make thread safe? There is already a mutex in the QueryRenderManager
+  // class so it is essentially thread safe now, but perhaps that mutex should be here, or
+  // an additional one here. Might improve thread performance.
   CHECK(_type == BufType::QUERY_RESULT_BUFFER);
   return getCudaHandleForCudaUse(useAllAllocatedBytes);
 }
@@ -165,7 +171,8 @@ void QueryBuffer::resize(size_t numBytes) {
   // frequently at around the same time -- I (croot) have run into
   // eventual Xid memory errors doing this. Rebuild is the
   // perferred method in such a case.
-  RUNTIME_EX_ASSERT(!_isActive, "Cannot resize a buffer while it is currently mapped for cuda.");
+  RUNTIME_EX_ASSERT(!_isActive,
+                    "Cannot resize a buffer while it is currently mapped for cuda.");
 
   if (_bufRsrc) {
     if (numBytes != _bufRsrc->getNumBytes()) {
@@ -189,7 +196,8 @@ void QueryBuffer::resize(size_t numBytes) {
 }
 
 void QueryBuffer::rebuild(size_t numBytes) {
-  RUNTIME_EX_ASSERT(!_isActive, "Cannot rebuild a buffer while it is currently mapped for cuda.");
+  RUNTIME_EX_ASSERT(!_isActive,
+                    "Cannot rebuild a buffer while it is currently mapped for cuda.");
 
   if (_bufRsrc) {
     if (numBytes != _bufRsrc->getNumBytes()) {
@@ -228,8 +236,10 @@ void QueryBuffer::_initCudaGraphicsResource() {
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
-                    "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
-                        std::to_string(ctxDevice) + " for cuda context does not match the QueryBuffer device " +
+                    "QueryBuffer " + std::to_string(gpuId) +
+                        ": Invalid cuda context for QueryBuffer. Device " +
+                        std::to_string(ctxDevice) +
+                        " for cuda context does not match the QueryBuffer device " +
                         std::to_string(gpuId));
 
   CHECK(currCudaCtx != nullptr);
@@ -240,16 +250,19 @@ void QueryBuffer::_initCudaGraphicsResource() {
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr == _cudaResourceMap.end()) {
     CUgraphicsResource rsrc;
-    CUresult result = cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_NONE);
+    CUresult result =
+        cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_NONE);
 
     if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
-      throw ::Rendering::OutOfGpuMemoryError("Cuda error code=" + std::to_string(result) +
-                                             ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu "
-                                             "memory available for the requested buffer size of " +
-                                             std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
+      throw ::Rendering::OutOfGpuMemoryError(
+          "Cuda error code=" + std::to_string(result) +
+          ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu "
+          "memory available for the requested buffer size of " +
+          std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
     }
 
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, "registering query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        result, gpuId, "registering query buffer " + std::string(*this));
     _cudaResourceMap.insert(std::make_pair(currCudaCtx, rsrc));
   }
 }
@@ -265,8 +278,10 @@ void QueryBuffer::_removeCudaGraphicsResource() {
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
-                    "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
-                        std::to_string(ctxDevice) + " for cuda context does not match the QueryBuffer device " +
+                    "QueryBuffer " + std::to_string(gpuId) +
+                        ": Invalid cuda context for QueryBuffer. Device " +
+                        std::to_string(ctxDevice) +
+                        " for cuda context does not match the QueryBuffer device " +
                         std::to_string(gpuId));
 
   CHECK(currCudaCtx != nullptr);
@@ -276,8 +291,9 @@ void QueryBuffer::_removeCudaGraphicsResource() {
 
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr != _cudaResourceMap.end()) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsUnregisterResource(itr->second), gpuId, "unregistering query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnregisterResource(itr->second),
+                                      gpuId,
+                                      "unregistering query buffer " + std::string(*this));
 
     _cudaResourceMap.erase(itr);
   }
@@ -292,8 +308,10 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
 
   RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
-                    "QueryBuffer " + std::to_string(gpuId) + ": Invalid cuda context for QueryBuffer. Device " +
-                        std::to_string(ctxDevice) + " for cuda context does not match the QueryBuffer device " +
+                    "QueryBuffer " + std::to_string(gpuId) +
+                        ": Invalid cuda context for QueryBuffer. Device " +
+                        std::to_string(ctxDevice) +
+                        " for cuda context does not match the QueryBuffer device " +
                         std::to_string(gpuId));
 
   CHECK(currCudaCtx != nullptr);
@@ -312,8 +330,9 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
 void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   if (_mappedCudaResources.find(rsrc) == _mappedCudaResources.end()) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsMapResources(1, &rsrc, 0), _getGpuId(), "mapping query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsMapResources(1, &rsrc, 0),
+                                      _getGpuId(),
+                                      "mapping query buffer " + std::string(*this));
     _mappedCudaResources.insert(rsrc);
   }  // already mapped otherwise
 }
@@ -321,8 +340,9 @@ void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
 void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   const auto itr = _mappedCudaResources.find(rsrc);
   if (itr != _mappedCudaResources.end()) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsUnmapResources(1, &rsrc, 0), _getGpuId(), "unmapping query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &rsrc, 0),
+                                      _getGpuId(),
+                                      "unmapping query buffer " + std::string(*this));
     _mappedCudaResources.erase(itr);
   }
   // TODO(croot): throw an error if nothing to unmap?
@@ -335,33 +355,36 @@ void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
  */
 template <>
 void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                       ::Rendering::GL::Resources::GLShaderBlockLayout>::setQueryDataLayout(const std::set<std::string>&
-                                                                                                supportedExtensions,
-                                                                                            const QueryDataLayoutShPtr&
-                                                                                                queryDataLayoutPtr,
-                                                                                            size_t usedBytes,
-                                                                                            size_t offsetBytes) {
+                       ::Rendering::GL::Resources::GLShaderBlockLayout>::
+    setQueryDataLayout(const std::set<std::string>& supportedExtensions,
+                       const QueryDataLayoutShPtr& queryDataLayoutPtr,
+                       size_t usedBytes,
+                       size_t offsetBytes) {
   CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
   BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
-  setBufferLayout(queryDataLayoutPtr->convertToSSBOLayout(supportedExtensions), usedBytes, offsetBytes);
+  setBufferLayout(queryDataLayoutPtr->convertToSSBOLayout(supportedExtensions),
+                  usedBytes,
+                  offsetBytes);
 }
 
 QueryVertexBuffer::QueryVertexBuffer(QueryBuffer::BufType type)
     : QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer>(type) {}
 
-QueryVertexBuffer::QueryVertexBuffer(Rendering::GL::GLRenderer* renderer,
-                                     Rendering::GL::Resources::BufferAccessType accessType,
-                                     Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                     QueryBuffer::BufType type)
+QueryVertexBuffer::QueryVertexBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    Rendering::GL::Resources::BufferAccessType accessType,
+    Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryVertexBuffer(type) {
   _initBuffer(renderer, accessType, accessFreq);
 }
 
-QueryVertexBuffer::QueryVertexBuffer(Rendering::GL::GLRenderer* renderer,
-                                     size_t numBytes,
-                                     Rendering::GL::Resources::BufferAccessType accessType,
-                                     Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                     QueryBuffer::BufType type)
+QueryVertexBuffer::QueryVertexBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    Rendering::GL::Resources::BufferAccessType accessType,
+    Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer>(type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
 }
@@ -383,11 +406,16 @@ void QueryVertexBuffer::_initBuffer(Rendering::GL::GLRenderer* renderer,
   }
 }
 
-QueryResultVertexBuffer::QueryResultVertexBuffer(Rendering::GL::GLRenderer* renderer,
-                                                 size_t numBytes,
-                                                 Rendering::GL::Resources::BufferAccessType accessType,
-                                                 Rendering::GL::Resources::BufferAccessFreq accessFreq)
-    : QueryVertexBuffer(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
+QueryResultVertexBuffer::QueryResultVertexBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    Rendering::GL::Resources::BufferAccessType accessType,
+    Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    : QueryVertexBuffer(renderer,
+                        numBytes,
+                        accessType,
+                        accessFreq,
+                        QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
 #ifdef HAVE_CUDA
   _initCudaGraphicsResource();
 #endif
@@ -397,41 +425,45 @@ QueryResultVertexBuffer::~QueryResultVertexBuffer() {}
 
 QueryIndexBuffer::QueryIndexBuffer(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndexBuffer::QueryIndexBuffer(Rendering::GL::GLRenderer* renderer,
-                                   size_t numBytes,
-                                   ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(renderer, indexType, accessType, accessFreq, numBytes);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   const std::vector<unsigned char>& items,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<unsigned char>& items,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
   _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   const std::vector<unsigned short>& items,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<unsigned short>& items,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
   _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   const std::vector<unsigned int>& items,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<unsigned int>& items,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
   _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
@@ -439,11 +471,12 @@ QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLRenderer* renderer,
 
 QueryIndexBuffer::~QueryIndexBuffer() {}
 
-void QueryIndexBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   size_t numBytes) {
+void QueryIndexBuffer::_initBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    size_t numBytes) {
   if (!_bufRsrc) {
     Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
@@ -455,11 +488,12 @@ void QueryIndexBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer,
   }
 }
 
-QueryResultIndexBuffer::QueryResultIndexBuffer(Rendering::GL::GLRenderer* renderer,
-                                               size_t numBytes,
-                                               ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-                                               ::Rendering::GL::Resources::BufferAccessType accessType,
-                                               ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+QueryResultIndexBuffer::QueryResultIndexBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
     : QueryIndexBuffer(renderer,
                        numBytes,
                        indexType,
@@ -477,19 +511,21 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBuffer::BufType type)
     : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
                         ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {}
 
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
-                                                   Rendering::GL::Resources::BufferAccessType accessType,
-                                                   Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                                   QueryBuffer::BufType type)
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    Rendering::GL::Resources::BufferAccessType accessType,
+    Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryShaderStorageBuffer(type) {
   _initBuffer(renderer, accessType, accessFreq);
 }
 
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
-                                                   size_t numBytes,
-                                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                                   QueryBuffer::BufType type)
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
                         ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
@@ -497,10 +533,11 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(Rendering::GL::GLRenderer* re
 
 QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {}
 
-void QueryShaderStorageBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer,
-                                           ::Rendering::GL::Resources::BufferAccessType accessType,
-                                           ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                           size_t numBytes) {
+void QueryShaderStorageBuffer::_initBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    size_t numBytes) {
   if (!_bufRsrc) {
     Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
@@ -512,11 +549,16 @@ void QueryShaderStorageBuffer::_initBuffer(::Rendering::GL::GLRenderer* renderer
   }
 }
 
-QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(Rendering::GL::GLRenderer* renderer,
-                                                               size_t numBytes,
-                                                               Rendering::GL::Resources::BufferAccessType accessType,
-                                                               Rendering::GL::Resources::BufferAccessFreq accessFreq)
-    : QueryShaderStorageBuffer(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
+QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    Rendering::GL::Resources::BufferAccessType accessType,
+    Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    : QueryShaderStorageBuffer(renderer,
+                               numBytes,
+                               accessType,
+                               accessFreq,
+                               QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
 #ifdef HAVE_CUDA
   _initCudaGraphicsResource();
 #endif
@@ -526,20 +568,22 @@ QueryResultShaderStorageBuffer::~QueryResultShaderStorageBuffer() {}
 
 QueryIndirectVbo::QueryIndirectVbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndirectVbo::QueryIndirectVbo(Rendering::GL::GLRenderer* renderer,
-                                   size_t numBytes,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndirectVbo::QueryIndirectVbo(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
 }
 
-QueryIndirectVbo::QueryIndirectVbo(::Rendering::GL::GLRenderer* renderer,
-                                   const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& items,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndirectVbo::QueryIndirectVbo(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& items,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
   _bufRsrc = rsrcMgr->createIndirectDrawVertexBuffer(items, accessType, accessFreq);
@@ -547,26 +591,33 @@ QueryIndirectVbo::QueryIndirectVbo(::Rendering::GL::GLRenderer* renderer,
 
 QueryIndirectVbo::~QueryIndirectVbo() {}
 
-void QueryIndirectVbo::_initBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   size_t numBytes) {
+void QueryIndirectVbo::_initBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    size_t numBytes) {
   if (!_bufRsrc) {
     Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr->createIndirectDrawVertexBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc =
+          rsrcMgr->createIndirectDrawVertexBuffer(numBytes, accessType, accessFreq);
     } else {
       _bufRsrc = rsrcMgr->createIndirectDrawVertexBuffer(accessType, accessFreq);
     }
   }
 }
 
-QueryResultIndirectVbo::QueryResultIndirectVbo(Rendering::GL::GLRenderer* renderer,
-                                               size_t numBytes,
-                                               ::Rendering::GL::Resources::BufferAccessType accessType,
-                                               ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
-    : QueryIndirectVbo(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
+QueryResultIndirectVbo::QueryResultIndirectVbo(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    : QueryIndirectVbo(renderer,
+                       numBytes,
+                       accessType,
+                       accessFreq,
+                       QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
 #ifdef HAVE_CUDA
   _initCudaGraphicsResource();
 #endif
@@ -576,20 +627,22 @@ QueryResultIndirectVbo::~QueryResultIndirectVbo() {}
 
 QueryIndirectIbo::QueryIndirectIbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndirectIbo::QueryIndirectIbo(Rendering::GL::GLRenderer* renderer,
-                                   size_t numBytes,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndirectIbo::QueryIndirectIbo(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(renderer, accessType, accessFreq, numBytes);
 }
 
-QueryIndirectIbo::QueryIndirectIbo(::Rendering::GL::GLRenderer* renderer,
-                                   const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& items,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   QueryBuffer::BufType type)
+QueryIndirectIbo::QueryIndirectIbo(
+    ::Rendering::GL::GLRenderer* renderer,
+    const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& items,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    QueryBuffer::BufType type)
     : QueryBuffer(type) {
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
   _bufRsrc = rsrcMgr->createIndirectDrawIndexBuffer(items, accessType, accessFreq);
@@ -597,10 +650,11 @@ QueryIndirectIbo::QueryIndirectIbo(::Rendering::GL::GLRenderer* renderer,
 
 QueryIndirectIbo::~QueryIndirectIbo() {}
 
-void QueryIndirectIbo::_initBuffer(::Rendering::GL::GLRenderer* renderer,
-                                   ::Rendering::GL::Resources::BufferAccessType accessType,
-                                   ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-                                   size_t numBytes) {
+void QueryIndirectIbo::_initBuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    size_t numBytes) {
   if (!_bufRsrc) {
     Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
@@ -612,11 +666,16 @@ void QueryIndirectIbo::_initBuffer(::Rendering::GL::GLRenderer* renderer,
   }
 }
 
-QueryResultIndirectIbo::QueryResultIndirectIbo(Rendering::GL::GLRenderer* renderer,
-                                               size_t numBytes,
-                                               ::Rendering::GL::Resources::BufferAccessType accessType,
-                                               ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
-    : QueryIndirectIbo(renderer, numBytes, accessType, accessFreq, QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
+QueryResultIndirectIbo::QueryResultIndirectIbo(
+    Rendering::GL::GLRenderer* renderer,
+    size_t numBytes,
+    ::Rendering::GL::Resources::BufferAccessType accessType,
+    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    : QueryIndirectIbo(renderer,
+                       numBytes,
+                       accessType,
+                       accessFreq,
+                       QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
 #ifdef HAVE_CUDA
   _initCudaGraphicsResource();
 #endif
@@ -636,7 +695,8 @@ std::string to_string(const QueryBuffer::BufType value) {
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::QueryBuffer::BufType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const QueryRenderer::QueryBuffer::BufType value) {
   os << ::QueryRenderer::to_string(value);
   return os;
 }

@@ -1,10 +1,10 @@
 #ifndef RENDERING_GL_RESOURCES_GLBLOCKBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLBLOCKBUFFER_H_
 
-#include "Types.h"
-#include "GLShaderBlockLayout.h"
-#include "GLLayoutBuffer.h"
 #include "../TypeGL.h"
+#include "GLLayoutBuffer.h"
+#include "GLShaderBlockLayout.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -18,7 +18,9 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
   size_t getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
   size_t getNumAlignmentBytes() const;
 
-  void bufferData(void* data, const size_t numBytes, const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
+  void bufferData(void* data,
+                  const size_t numBytes,
+                  const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
 
   template <typename T>
   void setAttrData(size_t idx, const std::string& attrName, T attrValue) {
@@ -26,12 +28,16 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
   }
 
   template <typename T>
-  void setAttrData(size_t idx, const std::string& attrName, const std::vector<T>& attrValue) {
+  void setAttrData(size_t idx,
+                   const std::string& attrName,
+                   const std::vector<T>& attrValue) {
     _bufferSubData(attrName, &attrValue[0], sizeof(T), attrValue.size(), idx);
   }
 
   template <typename T, size_t N>
-  void setAttrData(size_t idx, const std::string& attrName, const std::array<T, N>& attrValue) {
+  void setAttrData(size_t idx,
+                   const std::string& attrName,
+                   const std::array<T, N>& attrValue) {
     _bufferSubData(attrName, &attrValue[0], sizeof(T), N, idx);
   }
 

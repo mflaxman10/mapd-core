@@ -1,8 +1,8 @@
 #ifndef RENDERING_GL_RESOURCES_GLBASEBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLBASEBUFFER_H_
 
-#include "Types.h"
 #include "GLResource.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -23,18 +23,25 @@ class GLBaseBuffer : public GLResource {
   GLBufferType getType() const { return _type; }
 
   bool isReadable() const {
-    return (_accessType == BufferAccessType::READ || _accessType == BufferAccessType::READ_AND_WRITE ||
+    return (_accessType == BufferAccessType::READ ||
+            _accessType == BufferAccessType::READ_AND_WRITE ||
             _accessType == BufferAccessType::COPY);
   }
 
   bool isWritable() const {
-    return (_accessType == BufferAccessType::WRITE || _accessType == BufferAccessType::READ_AND_WRITE ||
+    return (_accessType == BufferAccessType::WRITE ||
+            _accessType == BufferAccessType::READ_AND_WRITE ||
             _accessType == BufferAccessType::COPY);
   }
 
   virtual void rebuild(const void* data, size_t numBytes);
-  virtual void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = gl::GL_ZERO);
-  virtual void bufferSubData(const void* data, size_t numBytes, size_t byteOffset, gl::GLenum altTarget = gl::GL_ZERO);
+  virtual void bufferData(const void* data,
+                          size_t numBytes,
+                          gl::GLenum altTarget = gl::GL_ZERO);
+  virtual void bufferSubData(const void* data,
+                             size_t numBytes,
+                             size_t byteOffset,
+                             gl::GLenum altTarget = gl::GL_ZERO);
   virtual void getBufferData(void* data, size_t dataSzBytes, size_t byteOffset = 0);
 
  protected:

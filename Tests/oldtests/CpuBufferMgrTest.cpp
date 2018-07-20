@@ -1,10 +1,10 @@
-#include "gtest/gtest.h"
-#include "../CpuBufferMgr.h"
-#include "../../../FileMgr/FileMgr.h"
 #include "../../../../CudaMgr/CudaMgr.h"
+#include "../../../FileMgr/FileMgr.h"
+#include "../CpuBufferMgr.h"
+#include "gtest/gtest.h"
 
-#include <boost/timer/timer.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/timer/timer.hpp>
 
 #include <iostream>
 
@@ -132,7 +132,8 @@ TEST_F(CpuBufferMgrTest, readAndWrite) {
   AbstractBuffer* diskChunk = bm->getChunk(chunkKey1, numInts * sizeof(int));
   cout << "Got data" << endl;
   int* diskData = new int[numInts];
-  diskChunk->read((int8_t*)diskData, numInts * sizeof(int), Data_Namespace::CPU_BUFFER, 0);
+  diskChunk->read(
+      (int8_t*)diskData, numInts * sizeof(int), Data_Namespace::CPU_BUFFER, 0);
   for (size_t i = 0; i < numInts; ++i) {
     EXPECT_EQ(data1[i], diskData[i]);
   }
@@ -198,7 +199,8 @@ TEST_F(CpuBufferMgrTest, appendTest) {
     EXPECT_EQ(data2[i], data1[i]);
   }
 
-  chunk1->append((int8_t*)data1 + numInts * sizeof(int), chunk1Size, Data_Namespace::CPU_BUFFER);
+  chunk1->append(
+      (int8_t*)data1 + numInts * sizeof(int), chunk1Size, Data_Namespace::CPU_BUFFER);
   chunk1->read((int8_t*)data2, chunk1Size * 2, Data_Namespace::CPU_BUFFER, 0);
   for (int i = 0; i < numInts * 2; ++i) {
     EXPECT_EQ(data1[i], data2[i]);

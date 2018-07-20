@@ -1,7 +1,7 @@
 #include "GLBaseBuffer.h"
-#include "../MapDGL.h"
 #include <glbinding/gl/functions.h>
 #include <unordered_map>
+#include "../MapDGL.h"
 
 using namespace gl;
 
@@ -15,14 +15,14 @@ GLBaseBuffer::GLBaseBuffer(const RendererWkPtr& rendererPtr,
                            GLenum target,
                            BufferAccessType accessType,
                            BufferAccessFreq accessFreq)
-    : GLResource(rendererPtr, rsrcType),
-      _type(type),
-      _bufferId(0),
-      _target(target),
-      _usage(getBufferUsage(accessType, accessFreq)),
-      _accessType(accessType),
-      _accessFreq(accessFreq),
-      _numBytes(0) {
+    : GLResource(rendererPtr, rsrcType)
+    , _type(type)
+    , _bufferId(0)
+    , _target(target)
+    , _usage(getBufferUsage(accessType, accessFreq))
+    , _accessType(accessType)
+    , _accessFreq(accessFreq)
+    , _numBytes(0) {
   _initResource();
 }
 
@@ -118,15 +118,19 @@ void GLBaseBuffer::bufferData(const void* data, size_t numBytes, GLenum altTarge
   setUsable();
 }
 
-void GLBaseBuffer::bufferSubData(const void* data, size_t numBytes, size_t byteOffset, GLenum altTarget) {
+void GLBaseBuffer::bufferSubData(const void* data,
+                                 size_t numBytes,
+                                 size_t byteOffset,
+                                 GLenum altTarget) {
   // TODO(croot): this could be a performance hit when buffering data
   // frequently. Should perhaps look into buffer object streaming techniques:
   // https://www.opengl.org/wiki/Buffer_Object_Streaming
 
   RUNTIME_EX_ASSERT(byteOffset + numBytes <= _numBytes,
-                    "Cannot update GL buffer with " + std::to_string(numBytes) + " bytes starting at byteOffset: " +
-                        std::to_string(byteOffset) + " as it would overrun the buffer of " + std::to_string(_numBytes) +
-                        " bytes.");
+                    "Cannot update GL buffer with " + std::to_string(numBytes) +
+                        " bytes starting at byteOffset: " + std::to_string(byteOffset) +
+                        " as it would overrun the buffer of " +
+                        std::to_string(_numBytes) + " bytes.");
 
   validateRenderer(__FILE__, __LINE__);
 
@@ -149,8 +153,8 @@ void GLBaseBuffer::bufferSubData(const void* data, size_t numBytes, size_t byteO
 void GLBaseBuffer::getBufferData(void* data, size_t dataSzBytes, size_t byteOffset) {
   RUNTIME_EX_ASSERT(dataSzBytes <= _numBytes,
                     "Asking to retrive " + std::to_string(dataSzBytes) +
-                        " of data from a buffer, but the buffer only has " + std::to_string(_numBytes) +
-                        " of data available.");
+                        " of data from a buffer, but the buffer only has " +
+                        std::to_string(_numBytes) + " of data available.");
 
   validateUsability(__FILE__, __LINE__);
 
@@ -171,18 +175,20 @@ void GLBaseBuffer::getBufferData(void* data, size_t dataSzBytes, size_t byteOffs
 
 GLenum GLBaseBuffer::_getBufferBinding(GLenum target) {
   typedef std::unordered_map<GLenum, GLenum> BufferBindingMap;
-  static const BufferBindingMap bufferBindings = {{GL_ARRAY_BUFFER, GL_ARRAY_BUFFER_BINDING},
-                                                  {GL_PIXEL_UNPACK_BUFFER, GL_PIXEL_UNPACK_BUFFER_BINDING},
-                                                  {GL_PIXEL_PACK_BUFFER, GL_PIXEL_PACK_BUFFER_BINDING},
-                                                  {GL_UNIFORM_BUFFER, GL_UNIFORM_BUFFER_BINDING},
-                                                  {GL_ELEMENT_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER_BINDING},
-                                                  {GL_DRAW_INDIRECT_BUFFER, GL_DRAW_INDIRECT_BUFFER_BINDING},
-                                                  {GL_SHADER_STORAGE_BUFFER, GL_SHADER_STORAGE_BUFFER_BINDING}};
+  static const BufferBindingMap bufferBindings = {
+      {GL_ARRAY_BUFFER, GL_ARRAY_BUFFER_BINDING},
+      {GL_PIXEL_UNPACK_BUFFER, GL_PIXEL_UNPACK_BUFFER_BINDING},
+      {GL_PIXEL_PACK_BUFFER, GL_PIXEL_PACK_BUFFER_BINDING},
+      {GL_UNIFORM_BUFFER, GL_UNIFORM_BUFFER_BINDING},
+      {GL_ELEMENT_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER_BINDING},
+      {GL_DRAW_INDIRECT_BUFFER, GL_DRAW_INDIRECT_BUFFER_BINDING},
+      {GL_SHADER_STORAGE_BUFFER, GL_SHADER_STORAGE_BUFFER_BINDING}};
 
   BufferBindingMap::const_iterator itr;
 
-  RUNTIME_EX_ASSERT((itr = bufferBindings.find(target)) != bufferBindings.end(),
-                    std::to_string(static_cast<int>(target)) + " is not a valid opengl buffer target.");
+  RUNTIME_EX_ASSERT(
+      (itr = bufferBindings.find(target)) != bufferBindings.end(),
+      std::to_string(static_cast<int>(target)) + " is not a valid opengl buffer target.");
 
   return itr->second;
 }

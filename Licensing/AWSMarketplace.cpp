@@ -1,21 +1,24 @@
-#include "cpr/cpr.h"
-#include "rapidjson/document.h"
-#include "Licensing/AWSBillingProducts.h"
-#include "QueryEngine/JsonAccessors.h"
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/split.hpp>
 #include <iostream>
-#include <vector>
 #include <string>
+#include <vector>
+#include "Licensing/AWSBillingProducts.h"
+#include "QueryEngine/JsonAccessors.h"
+#include "cpr/cpr.h"
+#include "rapidjson/document.h"
 
-bool is_valid_billingproduct(const rapidjson::Document& doc, const std::vector<std::string>& validBillingProducts) {
+bool is_valid_billingproduct(const rapidjson::Document& doc,
+                             const std::vector<std::string>& validBillingProducts) {
   // Assume valid if no billing products provided
-  if (validBillingProducts.size() == 0 || (validBillingProducts.size() == 1 && validBillingProducts[0] == "")) {
+  if (validBillingProducts.size() == 0 ||
+      (validBillingProducts.size() == 1 && validBillingProducts[0] == "")) {
     return true;
   }
   const auto& billingProducts = field(doc, "billingProducts");
   if (!billingProducts.IsArray()) {
-    throw std::runtime_error("AWS: billingProducts from instance metadata should be an array");
+    throw std::runtime_error(
+        "AWS: billingProducts from instance metadata should be an array");
   }
   for (auto bp = billingProducts.Begin(); bp != billingProducts.End(); ++bp) {
     for (auto validBillingProduct : validBillingProducts) {
@@ -28,8 +31,11 @@ bool is_valid_billingproduct(const rapidjson::Document& doc, const std::vector<s
 }
 
 rapidjson::Document download_instance_metadata() {
-  // auto d = cpr::Get(cpr::Url{"http://andrew-testing.frontend.builds.mapd.com/aws/rhel/document"});
-  auto d = cpr::Get(cpr::Url{"http://169.254.169.254/latest/dynamic/instance-identity/document"}, cpr::Timeout{5000});
+  // auto d =
+  // cpr::Get(cpr::Url{"http://andrew-testing.frontend.builds.mapd.com/aws/rhel/document"});
+  auto d = cpr::Get(
+      cpr::Url{"http://169.254.169.254/latest/dynamic/instance-identity/document"},
+      cpr::Timeout{5000});
   if (d.status_code != 200) {
     if (d.error.code == cpr::ErrorCode::OPERATION_TIMEDOUT) {
       throw std::runtime_error("AWS: could not contact instance metadata server");

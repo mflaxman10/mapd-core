@@ -2,9 +2,9 @@
 #define RENDERING_SETTINGS_INTSETTINGS_H_
 
 #include <cstdint>
-#include <string>
 #include <ostream>
 #include <set>
+#include <string>
 #include <unordered_map>
 
 namespace Rendering {

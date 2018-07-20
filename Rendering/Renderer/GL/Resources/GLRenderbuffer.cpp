@@ -1,6 +1,6 @@
 #include "GLRenderbuffer.h"
-#include "../MapDGL.h"
 #include <glbinding/gl/functions.h>
+#include "../MapDGL.h"
 
 using namespace gl;
 
@@ -28,7 +28,8 @@ static void resizeRenderbuffer(const GLuint rbo,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &maxSamples));
   RUNTIME_EX_ASSERT(numSamples <= maxSamples,
                     "Cannot create renderbuffer with " + std::to_string(numSamples) +
-                        ". The render context only supports " + std::to_string(maxSamples) + " samples.");
+                        ". The render context only supports " +
+                        std::to_string(maxSamples) + " samples.");
 
   GLint currRbo = rbo;
   if (!keepBound) {
@@ -38,9 +39,11 @@ static void resizeRenderbuffer(const GLuint rbo,
   MAPD_CHECK_GL_ERROR(glBindRenderbuffer(GL_RENDERBUFFER, rbo));
 
   if (numSamples > 1) {
-    MAPD_CHECK_GL_ERROR(glRenderbufferStorageMultisample(GL_RENDERBUFFER, numSamples, internalFormat, width, height));
+    MAPD_CHECK_GL_ERROR(glRenderbufferStorageMultisample(
+        GL_RENDERBUFFER, numSamples, internalFormat, width, height));
   } else {
-    MAPD_CHECK_GL_ERROR(glRenderbufferStorage(GL_RENDERBUFFER, internalFormat, width, height));
+    MAPD_CHECK_GL_ERROR(
+        glRenderbufferStorage(GL_RENDERBUFFER, internalFormat, width, height));
   }
   MAPD_CHECK_GL_MEMORY_ERROR();
 
@@ -55,13 +58,14 @@ GLRenderbuffer::GLRenderbuffer(const RendererWkPtr& rendererPtr,
                                size_t height,
                                GLenum internalFormat,
                                size_t numSamples)
-    : GLResource(rendererPtr, GLResourceType::RENDERBUFFER),
-      _width(width),
-      _height(height),
-      _internalFormat(internalFormat),
-      _numSamples(numSamples),
-      _bufferId(0) {
-  RUNTIME_EX_ASSERT(width > 0 && height > 0, "Invalid dimensions for the renderbuffer. Dimensions must be > 0");
+    : GLResource(rendererPtr, GLResourceType::RENDERBUFFER)
+    , _width(width)
+    , _height(height)
+    , _internalFormat(internalFormat)
+    , _numSamples(numSamples)
+    , _bufferId(0) {
+  RUNTIME_EX_ASSERT(width > 0 && height > 0,
+                    "Invalid dimensions for the renderbuffer. Dimensions must be > 0");
   _initResource();
 }
 
@@ -94,7 +98,8 @@ void GLRenderbuffer::_makeEmpty() {
 void GLRenderbuffer::resize(size_t width, size_t height) {
   if (width != _width || height != _height) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,
-                      "Invalid dimensions " + std::to_string(width) + "x" + std::to_string(height) +
+                      "Invalid dimensions " + std::to_string(width) + "x" +
+                          std::to_string(height) +
                           " for the renderbuffer. Dimensions must be > 0");
 
     validateUsability(__FILE__, __LINE__);

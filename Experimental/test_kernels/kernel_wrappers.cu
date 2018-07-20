@@ -1,10 +1,11 @@
-#include "string_kernels.cu"
 #include <iostream>
 #include <string>
 #include <vector>
+#include "string_kernels.cu"
 using namespace std;
 
-unsigned int populateSearchVals(const string& searchString, vector<vector<unsigned int>>& searchVals) {
+unsigned int populateSearchVals(const string& searchString,
+                                vector<vector<unsigned int>>& searchVals) {
   searchVals.resize(4);
   size_t stringSize = searchString.size();
   vector<unsigned int> offsetArray;  // = {2 << 24, 2<<16, 2<< 8, 1};
@@ -19,7 +20,8 @@ unsigned int populateSearchVals(const string& searchString, vector<vector<unsign
     size_t charPos = 0;
     unsigned int val = 0;
     while (startPos < 4 && charPos < stringSize) {
-      unsigned int inc = static_cast<unsigned int>(searchString[charPos]) * offsetArray[startPos];
+      unsigned int inc =
+          static_cast<unsigned int>(searchString[charPos]) * offsetArray[startPos];
       // cout << "Inc " << charPos << ": " << inc << endl;
       val += inc;
       charPos++;
@@ -88,7 +90,8 @@ void cudaVLikeCWarpWrapper(const char* data,
 
   for (int offset = 0; offset < 4; ++offset) {
     unsigned int vecSize = searchVals[offset].size();
-    cudaMemcpyToSymbol(numSlots, &vecSize, sizeof(unsigned int), offset * sizeof(unsigned int));
+    cudaMemcpyToSymbol(
+        numSlots, &vecSize, sizeof(unsigned int), offset * sizeof(unsigned int));
     unsigned int modVal = (searchStringSize + offset) % 4;
     unsigned int endBitmask;
     switch (modVal) {
@@ -105,12 +108,19 @@ void cudaVLikeCWarpWrapper(const char* data,
         endBitmask = 0x00FFFFFF;
         break;
     }
-    cudaMemcpyToSymbol(endBitmasks, &endBitmask, sizeof(unsigned int), offset * sizeof(unsigned int));
     cudaMemcpyToSymbol(
-        searchData, &(searchVals[offset][0]), sizeof(unsigned int) * vecSize, offset * 8 * sizeof(unsigned int));
+        endBitmasks, &endBitmask, sizeof(unsigned int), offset * sizeof(unsigned int));
+    cudaMemcpyToSymbol(searchData,
+                       &(searchVals[offset][0]),
+                       sizeof(unsigned int) * vecSize,
+                       offset * 8 * sizeof(unsigned int));
   }
 
   cudaMemset(matchCount, 0, sizeof(unsigned int));
-  cudaVLikeCWarp2 << <numBlocks, numThreads>>>
-      ((unsigned int*)data, startIndex, endIndex, numElements, searchString.size(), matchCount);
+  cudaVLikeCWarp2<<<numBlocks, numThreads>>>((unsigned int*)data,
+                                             startIndex,
+                                             endIndex,
+                                             numElements,
+                                             searchString.size(),
+                                             matchCount);
 }

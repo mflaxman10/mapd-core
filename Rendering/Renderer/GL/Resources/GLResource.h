@@ -1,14 +1,14 @@
 #ifndef RENDERING_GL_RESOURCES_GLRESOURCE_H_
 #define RENDERING_GL_RESOURCES_GLRESOURCE_H_
 
-#include "../Types.h"
-#include "../../../RenderError.h"
-#include "Types.h"
-#include "Enums.h"
-#include "../State/GLBindState.h"
 #include <glbinding/gl/types.h>
-#include <thread>
 #include <glog/logging.h>
+#include <thread>
+#include "../../../RenderError.h"
+#include "../State/GLBindState.h"
+#include "../Types.h"
+#include "Enums.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -54,7 +54,8 @@ class GLResource {
   const GLResourceShPtr getSharedResourceFromPtr(const GLResource* rsrc);
 
   template <typename GLResourceType>
-  const std::shared_ptr<GLResourceType> getSharedResourceFromTypePtr(const GLResourceType* rsrc) {
+  const std::shared_ptr<GLResourceType> getSharedResourceFromTypePtr(
+      const GLResourceType* rsrc) {
     return std::dynamic_pointer_cast<GLResourceType>(getSharedResourceFromPtr(rsrc));
   }
 
@@ -66,9 +67,9 @@ class GLResource {
   virtual void _cleanupResource() = 0;
 
   /**
-   * Only called in the case where the owner of this object hangs onto it longer than the renderer.
-   * In other words, the owning renderer was deleted first. So this function should just invalidate
-   * any member variables that need to be emptied as a result.
+   * Only called in the case where the owner of this object hangs onto it longer than the
+   * renderer. In other words, the owning renderer was deleted first. So this function
+   * should just invalidate any member variables that need to be emptied as a result.
    */
   virtual void _makeEmpty() = 0;
 
@@ -80,7 +81,7 @@ class GLResource {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resource
+}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

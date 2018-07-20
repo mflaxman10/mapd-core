@@ -3,17 +3,16 @@
 #endif
 #include <sql.h>
 #include <sqlext.h>
-#include <string>
-#include <sstream>
-#include <vector>
-#include <sqlext.h>
 #include <sqltypes.h>
-#include <exception>
 #include <array>
+#include <exception>
 #include <iostream>
 #include <limits>
-#include "gtest/gtest.h"
+#include <sstream>
+#include <string>
+#include <vector>
 #include "glog/logging.h"
+#include "gtest/gtest.h"
 
 class Local_Handle;
 
@@ -24,25 +23,29 @@ std::string test_and_throw(std::string file_name,
                            RETCODE ref_rc1,
                            RETCODE ref_rc2) throw(std::runtime_error);
 std::string get_details(Local_Handle& hdle, SQLRETURN rc);
-#define TEST_AND_THROW(rc, hndle, ref_rc1, ref_rc2) test_and_throw(__FILE__, __LINE__, hndle, rc, ref_rc1, ref_rc2)
+#define TEST_AND_THROW(rc, hndle, ref_rc1, ref_rc2) \
+  test_and_throw(__FILE__, __LINE__, hndle, rc, ref_rc1, ref_rc2)
 
 /**
-* Simple class to manage different ODBC handles and ensure
-* the SQLFreeHandle is called with the correct params.
-*
-* Note: the class can not be copied or assigned
-*
-* Note: Making this class a template was inappropriate
-* the underlying type for HANDLE_TYPE and PARENT_TYPE
-* is always void*
-*/
+ * Simple class to manage different ODBC handles and ensure
+ * the SQLFreeHandle is called with the correct params.
+ *
+ * Note: the class can not be copied or assigned
+ *
+ * Note: Making this class a template was inappropriate
+ * the underlying type for HANDLE_TYPE and PARENT_TYPE
+ * is always void*
+ */
 // template <typename HANDLE_TYPE, typename PARENT_TYPE>
 class Local_Handle {
  public:
   Local_Handle(unsigned int ref) : m_ref(ref), m_handle(nullptr) {}
 
   void allocate(void* p_handle) {
-    TEST_AND_THROW(SQLAllocHandle(m_ref, p_handle, &m_handle), *this, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+    TEST_AND_THROW(SQLAllocHandle(m_ref, p_handle, &m_handle),
+                   *this,
+                   SQL_SUCCESS,
+                   SQL_SUCCESS_WITH_INFO);
   }
 
   operator void*() { return m_handle; }
@@ -51,7 +54,8 @@ class Local_Handle {
   ~Local_Handle() {
     RETCODE rc = SQLFreeHandle(m_ref, m_handle);
     if (SQL_ERROR == rc) {
-      std::cerr << "ERROR in handle free. Handle ref = [" << m_ref << "] rc = " << rc << std::endl;
+      std::cerr << "ERROR in handle free. Handle ref = [" << m_ref << "] rc = " << rc
+                << std::endl;
     }
     m_handle = nullptr;
   }
@@ -65,7 +69,7 @@ class Local_Handle {
 
 /**
  * Simple wrapper function to test and throw when an invalid return code is detected
-*/
+ */
 std::string test_and_throw(std::string file_name,
                            unsigned int line_no,
                            Local_Handle& hndle,
@@ -79,8 +83,8 @@ std::string test_and_throw(std::string file_name,
     return "";
   }
   std::stringstream err_msg;
-  err_msg << "Error:" << file_name << ":" << std::to_string(line_no) << " recieved code [" << rc << "]. Expected ["
-          << ref_rc1 << "] or [" << ref_rc2 << "]";
+  err_msg << "Error:" << file_name << ":" << std::to_string(line_no) << " recieved code ["
+          << rc << "]. Expected [" << ref_rc1 << "] or [" << ref_rc2 << "]";
   switch (rc) {
     case SQL_INVALID_HANDLE:
       err_msg << "\n:Type[SQL_INVALID HANDLE]";
@@ -109,9 +113,16 @@ std::string get_details(Local_Handle& hdle, SQLRETURN rc) {
   SQLSMALLINT length;
   SQLINTEGER sqlcode;
   SQLSMALLINT htype = hdle.get_ref();
-  while (SQLGetDiagRec(htype, hdle, i, &sqlstate[0], &sqlcode, &buffer[0], SQL_MAX_MESSAGE_LENGTH + 1, &length) ==
-         SQL_SUCCESS) {
-    msg << "SQLSTATE: " << &sqlstate[0] << "\nNative Error Code:" << sqlcode << "\ndetails:" << &buffer[0] << "\n";
+  while (SQLGetDiagRec(htype,
+                       hdle,
+                       i,
+                       &sqlstate[0],
+                       &sqlcode,
+                       &buffer[0],
+                       SQL_MAX_MESSAGE_LENGTH + 1,
+                       &length) == SQL_SUCCESS) {
+    msg << "SQLSTATE: " << &sqlstate[0] << "\nNative Error Code:" << sqlcode
+        << "\ndetails:" << &buffer[0] << "\n";
     i++;
   }
   std::cout << msg.str() << std::endl;
@@ -141,10 +152,12 @@ class L_connection {
  protected:
   explicit L_connection() : m_henv(SQL_HANDLE_ENV), m_hdbc(SQL_HANDLE_DBC) {
     m_henv.allocate(SQL_NULL_HANDLE);
-    TEST_AND_THROW(SQLSetEnvAttr(m_henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER),
-                   m_henv,
-                   SQL_SUCCESS,
-                   SQL_SUCCESS_WITH_INFO);
+    TEST_AND_THROW(
+        SQLSetEnvAttr(
+            m_henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER),
+        m_henv,
+        SQL_SUCCESS,
+        SQL_SUCCESS_WITH_INFO);
     m_hdbc.allocate(m_henv);
   }
 
@@ -164,7 +177,13 @@ class DSN_connection : public L_connection {
  public:
   static std::wstring default_connection_str;
   DSN_connection(std::wstring data_source_name) : L_connection() {
-    TEST_AND_THROW(SQLConnect(m_hdbc, const_cast<SQLWCHAR*>(data_source_name.c_str()), SQL_NTS, NULL, 0, NULL, 0),
+    TEST_AND_THROW(SQLConnect(m_hdbc,
+                              const_cast<SQLWCHAR*>(data_source_name.c_str()),
+                              SQL_NTS,
+                              NULL,
+                              0,
+                              NULL,
+                              0),
                    m_hdbc,
                    SQL_SUCCESS,
                    SQL_SUCCESS_WITH_INFO);
@@ -193,9 +212,13 @@ class Driver_connection : public L_connection {
 
 // L"DRIVER=MapDDriver;HOST=kali.mapd.com;PORT=9091;Database=mapd;UID=mapd;PWD=HyperInteractive"
 std::wstring Driver_connection::default_connection_str =
-    L"DRIVER=MapDDriver;HOST=kali.mapd.com;PORT=9091;Database=mapd;UID=mapd;PWD=HyperInteractive";
+    L"DRIVER=MapDDriver;HOST=kali.mapd.com;PORT=9091;Database=mapd;UID=mapd;PWD="
+    L"HyperInteractive";
 
-enum class Param_type : SQLSMALLINT { input = SQL_PARAM_INPUT, output = SQL_PARAM_OUTPUT };
+enum class Param_type : SQLSMALLINT {
+  input = SQL_PARAM_INPUT,
+  output = SQL_PARAM_OUTPUT
+};
 
 // Utility class to initalise and bind
 // the variables for table.
@@ -208,10 +231,13 @@ struct Base_tble_2 {
     hstmt.allocate(dr_conn.get_connection());
 
     std::wstring sql_statment = L"drop table if exists tt2";
-    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
+    RETCODE rc =
+        SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
     TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-    sql_statment = L"create table tt2 (p_smallint SMALLINT, p_int INTEGER, p_big BIGINT, p_real REAL, p_double DOUBLE)";
+    sql_statment =
+        L"create table tt2 (p_smallint SMALLINT, p_int INTEGER, p_big BIGINT, p_real "
+        L"REAL, p_double DOUBLE)";
     rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
     TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
   }
@@ -221,8 +247,8 @@ struct Base_tble_2 {
     hstmt.allocate(dr_conn.get_connection());
 
     std::wstringstream ss;
-    ss << L"insert into tt2 values (" << m_small_int << "," << m_int << "," << m_big_int << "," << m_real << ","
-       << m_double << ")";
+    ss << L"insert into tt2 values (" << m_small_int << "," << m_int << "," << m_big_int
+       << "," << m_real << "," << m_double << ")";
 
     RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
     TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
@@ -237,24 +263,26 @@ struct Base_tble_2 {
   }
 
   bool tst_max() {
-    float float_err =
-        (std::fabs(m_real - (std::numeric_limits<SQLREAL>::max)())) / (std::numeric_limits<SQLREAL>::max)();
+    float float_err = (std::fabs(m_real - (std::numeric_limits<SQLREAL>::max)())) /
+                      (std::numeric_limits<SQLREAL>::max)();
     constexpr float float_acceptable_err = 0.0002F;
-    double double_err =
-        (std::fabs(m_double - (std::numeric_limits<SQLDOUBLE>::max)())) / (std::numeric_limits<SQLDOUBLE>::max)();
+    double double_err = (std::fabs(m_double - (std::numeric_limits<SQLDOUBLE>::max)())) /
+                        (std::numeric_limits<SQLDOUBLE>::max)();
     constexpr double double_acceptable_err = 0.0002;
 
-    if (m_small_int == (std::numeric_limits<SQLSMALLINT>::max)() && m_int == (std::numeric_limits<SQLINTEGER>::max)() &&
-        m_big_int == (std::numeric_limits<SQLBIGINT>::max)() && float_err <= float_acceptable_err &&
-        double_err <= double_acceptable_err) {
+    if (m_small_int == (std::numeric_limits<SQLSMALLINT>::max)() &&
+        m_int == (std::numeric_limits<SQLINTEGER>::max)() &&
+        m_big_int == (std::numeric_limits<SQLBIGINT>::max)() &&
+        float_err <= float_acceptable_err && double_err <= double_acceptable_err) {
       return true;
     }
     std::cerr << "ERROR in cmp:"
-              << "\n\t" << m_small_int << ":" << (std::numeric_limits<SQLSMALLINT>::max)() << "\n\t" << m_int << ":"
-              << (std::numeric_limits<SQLINTEGER>::max)() << "\n\t" << m_big_int << ":"
-              << (std::numeric_limits<SQLBIGINT>::max)() << "\n\t" << m_real << ":"
-              << (std::numeric_limits<SQLREAL>::max)() << "\n\t" << m_double << ":"
-              << (std::numeric_limits<SQLDOUBLE>::max)() << std::endl;
+              << "\n\t" << m_small_int << ":" << (std::numeric_limits<SQLSMALLINT>::max)()
+              << "\n\t" << m_int << ":" << (std::numeric_limits<SQLINTEGER>::max)()
+              << "\n\t" << m_big_int << ":" << (std::numeric_limits<SQLBIGINT>::max)()
+              << "\n\t" << m_real << ":" << (std::numeric_limits<SQLREAL>::max)()
+              << "\n\t" << m_double << ":" << (std::numeric_limits<SQLDOUBLE>::max)()
+              << std::endl;
 
     return false;
   }
@@ -280,20 +308,40 @@ struct Base_tble_2 {
   void bind_param(Local_Handle& hstmt, Param_type param_type) {
     SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
 
-    RETCODE rc =
-        SQLBindParameter(hstmt, 1, p_type, SQL_C_SSHORT, SQL_SMALLINT, 0, 0, &m_small_int, sizeof(m_small_int), 0);
+    RETCODE rc = SQLBindParameter(hstmt,
+                                  1,
+                                  p_type,
+                                  SQL_C_SSHORT,
+                                  SQL_SMALLINT,
+                                  0,
+                                  0,
+                                  &m_small_int,
+                                  sizeof(m_small_int),
+                                  0);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
-    rc = SQLBindParameter(hstmt, 2, p_type, SQL_C_SLONG, SQL_INTEGER, 0, 0, &m_int, sizeof(m_int), 0);
+    rc = SQLBindParameter(
+        hstmt, 2, p_type, SQL_C_SLONG, SQL_INTEGER, 0, 0, &m_int, sizeof(m_int), 0);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
-    rc = SQLBindParameter(hstmt, 3, p_type, SQL_C_SBIGINT, SQL_BIGINT, 0, 0, &m_big_int, sizeof(m_big_int), 0);
+    rc = SQLBindParameter(hstmt,
+                          3,
+                          p_type,
+                          SQL_C_SBIGINT,
+                          SQL_BIGINT,
+                          0,
+                          0,
+                          &m_big_int,
+                          sizeof(m_big_int),
+                          0);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
-    rc = SQLBindParameter(hstmt, 4, p_type, SQL_C_FLOAT, SQL_REAL, 0, 0, &m_real, sizeof(m_real), 0);
+    rc = SQLBindParameter(
+        hstmt, 4, p_type, SQL_C_FLOAT, SQL_REAL, 0, 0, &m_real, sizeof(m_real), 0);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
-    rc = SQLBindParameter(hstmt, 5, p_type, SQL_C_DOUBLE, SQL_DOUBLE, 0, 0, &m_double, sizeof(m_double), 0);
+    rc = SQLBindParameter(
+        hstmt, 5, p_type, SQL_C_DOUBLE, SQL_DOUBLE, 0, 0, &m_double, sizeof(m_double), 0);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
   }
   void bind_col(Local_Handle& hstmt) {
@@ -332,7 +380,8 @@ TEST(ODBCTests, Test0_table_priv) {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
 
-  RETCODE rc = SQLTablePrivileges(hstmt, NULL, 0, NULL, 0, const_cast<SQLWCHAR*>(L"tt2"), SQL_NTS);
+  RETCODE rc =
+      SQLTablePrivileges(hstmt, NULL, 0, NULL, 0, const_cast<SQLWCHAR*>(L"tt2"), SQL_NTS);
   ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
   std::array<SQLCHAR, 128 + 1> catalog;
@@ -389,14 +438,16 @@ TEST(ODBCTests, Test1_connection) {
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   // sets odbc version 3 value into henv
-  rc = SQLSetEnvAttr(henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   HDBC hdbc = SQL_NULL_HDBC;
   rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
-  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(DSN_connection::default_connection_str.c_str());
+  SQLWCHAR* dsn_name =
+      const_cast<SQLWCHAR*>(DSN_connection::default_connection_str.c_str());
 
   rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
@@ -412,8 +463,8 @@ TEST(ODBCTests, Test1_connection) {
 }
 
 /*
-*  SQLDriverConnect Test
-*/
+ *  SQLDriverConnect Test
+ */
 TEST(ODBCTests, Test2_driver_connection) {
   /* As this is a test of the connection the function does not
   use any of the L_Connection classes */
@@ -424,7 +475,8 @@ TEST(ODBCTests, Test2_driver_connection) {
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   // Sets odbc version (3) into henv
-  rc = SQLSetEnvAttr(henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   // Allocate hdbc based on henv
@@ -436,11 +488,19 @@ TEST(ODBCTests, Test2_driver_connection) {
   SQLSetConnectAttr(hdbc, SQL_LOGIN_TIMEOUT, (SQLPOINTER)5, 0);
 
   // Open connection
-  SQLWCHAR* connection_str = const_cast<SQLWCHAR*>(Driver_connection::default_connection_str.c_str());
+  SQLWCHAR* connection_str =
+      const_cast<SQLWCHAR*>(Driver_connection::default_connection_str.c_str());
 
   HWND null_desktopHandle = nullptr;
 
-  rc = SQLDriverConnect(hdbc, null_desktopHandle, connection_str, SQL_NTS, NULL, SQL_NTS, NULL, SQL_DRIVER_COMPLETE);
+  rc = SQLDriverConnect(hdbc,
+                        null_desktopHandle,
+                        connection_str,
+                        SQL_NTS,
+                        NULL,
+                        SQL_NTS,
+                        NULL,
+                        SQL_DRIVER_COMPLETE);
 
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
@@ -476,9 +536,10 @@ std::string extract_version_str(std::array<char, SIZE>& v_string) {
   for (auto new_p = v_string.begin(), p = v_string.begin(), e = v_string.end(); p != e;) {
     // stick the first null terminated string into the stringstream
     buf << &p[0];
-    // There may be a bunch of nulls at the end of the version  in which case set p to e and exit the loop (new_p == p)
-    // or find my have returned end() in whiich case we don't want to go past the end so set p to e (new_p = e)
-    // or new_p is a valid pointer to the null at the end of the string set p to new_p + 1 to point o the next string
+    // There may be a bunch of nulls at the end of the version  in which case set p to e
+    // and exit the loop (new_p == p) or find my have returned end() in whiich case we
+    // don't want to go past the end so set p to e (new_p = e) or new_p is a valid pointer
+    // to the null at the end of the string set p to new_p + 1 to point o the next string
     p = ((new_p = std::find(p, e, '\0')) == p || new_p == e) ? e : new_p + 1;
   }
   return buf.str();
@@ -498,7 +559,8 @@ TEST(ODBCTests, Test3_odbc_version) {
 
   std::string version("03.80.0000");
   // Check SQL_ODBC_VER
-  RETCODE rc = SQLGetInfo(conn.get_connection(), SQL_ODBC_VER, &v1_string[0], v_string_size, nullptr);
+  RETCODE rc = SQLGetInfo(
+      conn.get_connection(), SQL_ODBC_VER, &v1_string[0], v_string_size, nullptr);
   ASSERT_EQ(rc, SQL_SUCCESS);
 
   std::string working_version = extract_version_str<v_string_size>(v1_string);
@@ -507,7 +569,8 @@ TEST(ODBCTests, Test3_odbc_version) {
   // Check SQL_DRIVER_ODBC_VER
   version = "03.80";
   std::array<char, 30> v2_string;
-  rc = SQLGetInfo(conn.get_connection(), SQL_DRIVER_ODBC_VER, &v2_string[0], 100, nullptr);
+  rc =
+      SQLGetInfo(conn.get_connection(), SQL_DRIVER_ODBC_VER, &v2_string[0], 100, nullptr);
   ASSERT_EQ(rc, SQL_SUCCESS);
 
   working_version = extract_version_str<v_string_size>(v2_string);
@@ -529,19 +592,21 @@ void supported_function(HDBC hdbc, SQLUSMALLINT funcId) {
 TEST(ODBCTests, Test4_properties) {
   // SQL_API_SQLSETCONNECTATTR
   Driver_connection conn(Driver_connection::default_connection_str);
-  std::array<SQLUSMALLINT, 4> prop{
-      SQL_API_SQLALLOCHANDLE, SQL_API_SQLBINDPARAMETER, SQL_API_SQLGETDIAGREC, SQL_API_SQLGETDIAGFIELD};
+  std::array<SQLUSMALLINT, 4> prop{SQL_API_SQLALLOCHANDLE,
+                                   SQL_API_SQLBINDPARAMETER,
+                                   SQL_API_SQLGETDIAGREC,
+                                   SQL_API_SQLGETDIAGFIELD};
 
   for (auto value : prop)
     supported_function(conn.get_connection(), value);
 }
 
 /*
-* SQLExecDirect test to
-*     Create a table,
-*     Populate the table with a row
-*     Drop the table
-*/
+ * SQLExecDirect test to
+ *     Create a table,
+ *     Populate the table with a row
+ *     Drop the table
+ */
 
 TEST(ODBCTests, Test5_tble_polpulate) {
   Driver_connection dr_conn(Driver_connection::default_connection_str);
@@ -555,12 +620,14 @@ TEST(ODBCTests, Test5_tble_polpulate) {
 
   // create the table
   sqlStatment =
-      L"create table tt1 (p_bool BOOLEAN, p_smallint SMALLINT, p_int INTEGER, p_big BIGINT, p_numeric NUMERIC(10,3), "
+      L"create table tt1 (p_bool BOOLEAN, p_smallint SMALLINT, p_int INTEGER, p_big "
+      L"BIGINT, p_numeric NUMERIC(10,3), "
       L"p_real REAL, p_double DOUBLE)";
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sqlStatment.c_str()), SQL_NTS);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
-  sqlStatment = L"insert into tt1 values ('T', 32768, 2147483647, -10, 1234567.8 ,1e-10, 24)";
+  sqlStatment =
+      L"insert into tt1 values ('T', 32768, 2147483647, -10, 1234567.8 ,1e-10, 24)";
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sqlStatment.c_str()), SQL_NTS);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
@@ -571,12 +638,12 @@ TEST(ODBCTests, Test5_tble_polpulate) {
 }
 
 /*
-* SQLBindParameter and SQLPrepare test to
-*     Create a table,
-*     Populate the table with a row
-*     Drop the table
-* Note test just for return codes does not validate data inserted.
-*/
+ * SQLBindParameter and SQLPrepare test to
+ *     Create a table,
+ *     Populate the table with a row
+ *     Drop the table
+ * Note test just for return codes does not validate data inserted.
+ */
 TEST(ODBCTests, Test6_parameter_populate) {
   Driver_connection dr_conn(Driver_connection::default_connection_str);
 
@@ -604,12 +671,12 @@ TEST(ODBCTests, Test6_parameter_populate) {
 }
 
 /*
-* SQLSelect, SQLBindParameter and SQLPrepare test to
-*     Create a table,
-*     Populate the table with a row - via a direct execute
-*     Retrieve the values via a bind and test them,
-*     Drop the table
-*/
+ * SQLSelect, SQLBindParameter and SQLPrepare test to
+ *     Create a table,
+ *     Populate the table with a row - via a direct execute
+ *     Retrieve the values via a bind and test them,
+ *     Drop the table
+ */
 
 TEST(ODBCTests, Test7_simple_insert_select) {
   Driver_connection dr_conn(Driver_connection::default_connection_str);
@@ -623,7 +690,8 @@ TEST(ODBCTests, Test7_simple_insert_select) {
   bt_tble.zero_data();
 
   std::wstring sql_statement = L"select * from tt2";
-  RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
+  RETCODE rc =
+      SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   rc = SQLFetch(hstmt);
@@ -632,12 +700,12 @@ TEST(ODBCTests, Test7_simple_insert_select) {
 }
 
 /*
-* SQLSelect, SQLBindParameter and SQLPrepare test to
-*     Create a table,
-*     Populate the table with a row using a bind
-*     Retrieve the values and test them using a bind,
-*     Drop the table
-*/
+ * SQLSelect, SQLBindParameter and SQLPrepare test to
+ *     Create a table,
+ *     Populate the table with a row using a bind
+ *     Retrieve the values and test them using a bind,
+ *     Drop the table
+ */
 
 TEST(ODBCTests, Test8_load_bindp_fetch_bindc) {
   DSN_connection dr_conn(DSN_connection::default_connection_str);

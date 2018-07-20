@@ -1,25 +1,29 @@
-#include <websocketpp/config/asio_no_tls.hpp>
-#include <websocketpp/server.hpp>
 #include <boost/lexical_cast.hpp>
 #include <vector>
+#include <websocketpp/config/asio_no_tls.hpp>
+#include <websocketpp/server.hpp>
 
-#include <iostream>
 #include <fstream>
+#include <iostream>
 
 typedef websocketpp::server<websocketpp::config::asio> server;
 
+using websocketpp::lib::bind;
 using websocketpp::lib::placeholders::_1;
 using websocketpp::lib::placeholders::_2;
-using websocketpp::lib::bind;
 using namespace std;
 
 // pull out the type of messages sent by our config
 typedef server::message_ptr message_ptr;
 
 // Define a callback to handle incoming messages
-void on_message(server* s, const vector<float*> data, int numRows, websocketpp::connection_hdl hdl, message_ptr msg) {
-  std::cout << "on_message called with hdl: " << hdl.lock().get() << " and message: " << msg->get_payload()
-            << std::endl;
+void on_message(server* s,
+                const vector<float*> data,
+                int numRows,
+                websocketpp::connection_hdl hdl,
+                message_ptr msg) {
+  std::cout << "on_message called with hdl: " << hdl.lock().get()
+            << " and message: " << msg->get_payload() << std::endl;
   string strMsg(msg->get_payload());
 
   try {
@@ -36,7 +40,9 @@ void on_message(server* s, const vector<float*> data, int numRows, websocketpp::
     memcpy(outBuffer + 8, static_cast<void*>(&numCols), 4);
     for (int c = 0; c < numCols; ++c) {
       for (int r = 0; r < numRows; ++r) {
-        memcpy(outBuffer + 12 + numRows * c * 4 + r * 4, static_cast<void*>(&(data[c][r])), 4);
+        memcpy(outBuffer + 12 + numRows * c * 4 + r * 4,
+               static_cast<void*>(&(data[c][r])),
+               4);
       }
     }
 
@@ -82,7 +88,8 @@ int main() {
     echo_server.init_asio();
 
     // Register our message handler
-    echo_server.set_message_handler(bind(&on_message, &echo_server, boost::ref(data), size / 4, ::_1, ::_2));
+    echo_server.set_message_handler(
+        bind(&on_message, &echo_server, boost::ref(data), size / 4, ::_1, ::_2));
 
     // Listen on port 9002
     echo_server.listen(9002);

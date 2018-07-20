@@ -1,12 +1,12 @@
 #ifndef QUERYRENDERER_INTEROP_QUERYBUFFER_H_
 #define QUERYRENDERER_INTEROP_QUERYBUFFER_H_
 
-#include "../Types.h"
-#include "../QueryDataLayout.h"
-#include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLIndirectDrawBuffer.h>
 #include <Rendering/Renderer/GL/Resources/GLShaderStorageBuffer.h>
+#include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
+#include "../QueryDataLayout.h"
+#include "../Types.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -42,7 +42,8 @@ struct PolyTableDataInfo {
   size_t numBounds;
   size_t numDataBytes;
 
-  PolyTableDataInfo() : numVerts(0), numLineLoops(0), numPolys(0), numBounds(0), numDataBytes(0) {}
+  PolyTableDataInfo()
+      : numVerts(0), numLineLoops(0), numPolys(0), numBounds(0), numDataBytes(0) {}
 };
 
 struct PolyTableLayoutInfo {
@@ -78,7 +79,7 @@ struct LineTableDataInfo {
 };
 
 // extra data passed to poly cache
-using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>> ;
+using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>>;
 using FirstVertPerRow = std::vector<size_t>;
 
 class QueryBuffer {
@@ -91,7 +92,8 @@ class QueryBuffer {
 
   virtual size_t getNumUsedBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     RUNTIME_EX_ASSERT(!layoutPtr,
-                      "getNumUsedBytes() must take no arguments. Perhaps this function was meant to be overridden by a "
+                      "getNumUsedBytes() must take no arguments. Perhaps this function "
+                      "was meant to be overridden by a "
                       "derived class");
     return _usedBytes;
   }
@@ -112,11 +114,13 @@ class QueryBuffer {
   virtual ::Rendering::GL::Resources::GLBufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
-    THROW_RUNTIME_EX("QueryBuffer::getAttributeType() is undefined for " + std::to_string(static_cast<int>(getType())));
+    THROW_RUNTIME_EX("QueryBuffer::getAttributeType() is undefined for " +
+                     std::to_string(static_cast<int>(getType())));
   }
 
-  virtual ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(const std::string& attrName,
-                                                          const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
+  virtual ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(
+      const std::string& attrName,
+      const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     THROW_RUNTIME_EX("QueryBuffer::getAttributeTypeGL() is undefined for " +
                      std::to_string(static_cast<int>(getType())));
   }
@@ -173,25 +177,32 @@ class BaseQueryLayoutBuffer : public QueryBuffer {
   QueryDataLayoutShPtr getQueryDataLayout() const { return _queryDataLayoutPtr; }
 
  protected:
-  explicit BaseQueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER) : QueryBuffer(type) {}
-  void setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr) { _queryDataLayoutPtr = queryDataLayoutPtr; }
+  explicit BaseQueryLayoutBuffer(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER)
+      : QueryBuffer(type) {}
+  void setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr) {
+    _queryDataLayoutPtr = queryDataLayoutPtr;
+  }
   void unsetQueryDataLayout() { _queryDataLayoutPtr = nullptr; }
 
  private:
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 };
 
-template <typename GLBufferType, typename GLLayoutType = ::Rendering::GL::Resources::GLBaseBufferLayout>
+template <typename GLBufferType,
+          typename GLLayoutType = ::Rendering::GL::Resources::GLBaseBufferLayout>
 class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  public:
-  explicit QueryLayoutBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER)
+  explicit QueryLayoutBuffer(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER)
       : BaseQueryLayoutBuffer(type) {}
 
   virtual ~QueryLayoutBuffer() {}
 
   size_t getNumUsedBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getNumUsedBytes(layoutPtr ? layoutPtr->getBufferLayout() : nullptr);
+    return _getGLResource()->getNumUsedBytes(layoutPtr ? layoutPtr->getBufferLayout()
+                                                       : nullptr);
   }
   size_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     CHECK(_bufRsrc && layoutPtr && layoutPtr->hasBeenConverted());
@@ -203,42 +214,53 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
     deleteAllQueryDataLayouts();
   }
 
-  bool hasAttribute(const std::string& attrName, const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
+  bool hasAttribute(const std::string& attrName,
+                    const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->hasAttribute(attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
+    return _getGLResource()->hasAttribute(
+        attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
   bool hasBufferLayout(const QueryDataLayoutShPtr& layoutPtr) const {
     CHECK(!layoutPtr || layoutPtr->hasBeenConverted());
-    return _getGLResource()->hasBufferLayout((layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
+    return _getGLResource()->hasBufferLayout(
+        (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
   ::Rendering::GL::Resources::GLBufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getAttributeType(attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
+    return _getGLResource()->getAttributeType(
+        attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(const std::string& attrName,
-                                                  const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
+  ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(
+      const std::string& attrName,
+      const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getAttributeTypeGL(attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
+    return _getGLResource()->getAttributeTypeGL(
+        attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  void setBufferLayout(const std::shared_ptr<GLLayoutType>& bufferLayout, size_t usedBytes, size_t offsetBytes) {
+  void setBufferLayout(const std::shared_ptr<GLLayoutType>& bufferLayout,
+                       size_t usedBytes,
+                       size_t offsetBytes) {
     size_t bytesPerVertex = bufferLayout->getNumBytesPerItem();
-    RUNTIME_EX_ASSERT(usedBytes % bytesPerVertex == 0,
-                      "QueryLayoutBuffer " + std::to_string(_getGpuId()) + ": Buffer layout bytes-per-vertex " +
-                          std::to_string(bytesPerVertex) +
-                          " does not align with the number of used bytes in the buffer: " + std::to_string(usedBytes) +
-                          ".");
+    RUNTIME_EX_ASSERT(
+        usedBytes % bytesPerVertex == 0,
+        "QueryLayoutBuffer " + std::to_string(_getGpuId()) +
+            ": Buffer layout bytes-per-vertex " + std::to_string(bytesPerVertex) +
+            " does not align with the number of used bytes in the buffer: " +
+            std::to_string(usedBytes) + ".");
 
     CHECK(_bufRsrc);
     _getGLResource()->replaceBufferLayoutAtOffset(bufferLayout, usedBytes, offsetBytes);
   }
 
-  void bufferData(void* data, const size_t numBytes, const std::shared_ptr<GLLayoutType>& layoutPtr) {
+  void bufferData(void* data,
+                  const size_t numBytes,
+                  const std::shared_ptr<GLLayoutType>& layoutPtr) {
     CHECK(_bufRsrc);
     _getGLResource()->bufferData(data, numBytes, layoutPtr);
     _setUsedBytes(numBytes);
@@ -250,7 +272,9 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
                           size_t offsetBytes = 0) {
     CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
     BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
-    setBufferLayout(queryDataLayoutPtr->convertToBufferLayout(supportedExtensions), usedBytes, offsetBytes);
+    setBufferLayout(queryDataLayoutPtr->convertToBufferLayout(supportedExtensions),
+                    usedBytes,
+                    offsetBytes);
   }
 
   void deleteAllQueryDataLayouts() {
@@ -270,22 +294,24 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  */
 template <>
 void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                       ::Rendering::GL::Resources::GLShaderBlockLayout>::setQueryDataLayout(const std::set<std::string>&
-                                                                                                supportedExtensions,
-                                                                                            const QueryDataLayoutShPtr&
-                                                                                                queryDataLayoutPtr,
-                                                                                            size_t usedBytes,
-                                                                                            size_t offsetBytes);
+                       ::Rendering::GL::Resources::GLShaderBlockLayout>::
+    setQueryDataLayout(const std::set<std::string>& supportedExtensions,
+                       const QueryDataLayoutShPtr& queryDataLayoutPtr,
+                       size_t usedBytes,
+                       size_t offsetBytes);
 
-class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer> {
+class QueryVertexBuffer
+    : public QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer> {
  public:
-  explicit QueryVertexBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryVertexBuffer(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryVertexBuffer(
       Rendering::GL::GLRenderer* renderer,
       Rendering::GL::Resources::BufferAccessType accessType =
           Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryVertexBuffer(
@@ -293,17 +319,21 @@ class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::G
       size_t numBytes,
       Rendering::GL::Resources::BufferAccessType accessType =
           Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryVertexBuffer();
 
-  ::Rendering::GL::Resources::GLVertexBufferShPtr getGLVertexBufferPtr() const { return _getGLResource(); }
+  ::Rendering::GL::Resources::GLVertexBufferShPtr getGLVertexBufferPtr() const {
+    return _getGLResource();
+  }
 
   int numVertices(const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     auto rsrc = getGLVertexBufferPtr();
     CHECK(!layoutPtr || layoutPtr->hasBeenConverted());
-    return (rsrc ? rsrc->numVertices(layoutPtr ? layoutPtr->getBufferLayout() : nullptr) : 0);
+    return (rsrc ? rsrc->numVertices(layoutPtr ? layoutPtr->getBufferLayout() : nullptr)
+                 : 0);
   }
 
  private:
@@ -319,15 +349,18 @@ class QueryResultVertexBuffer : public QueryVertexBuffer {
   explicit QueryResultVertexBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
-      Rendering::GL::Resources::BufferAccessType accessType = Rendering::GL::Resources::BufferAccessType::COPY,
-      Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
+      Rendering::GL::Resources::BufferAccessType accessType =
+          Rendering::GL::Resources::BufferAccessType::COPY,
+      Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultVertexBuffer();
 };
 
 class QueryIndexBuffer : public QueryBuffer {
  public:
-  explicit QueryIndexBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryIndexBuffer(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
       Rendering::GL::GLRenderer* renderer,
@@ -336,7 +369,8 @@ class QueryIndexBuffer : public QueryBuffer {
           ::Rendering::GL::Resources::GLIndexBuffer::IndexType::UNSIGNED_INT,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
@@ -344,7 +378,8 @@ class QueryIndexBuffer : public QueryBuffer {
       const std::vector<unsigned char>& items,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
@@ -352,7 +387,8 @@ class QueryIndexBuffer : public QueryBuffer {
       const std::vector<unsigned short>& items,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
@@ -360,7 +396,8 @@ class QueryIndexBuffer : public QueryBuffer {
       const std::vector<unsigned int>& items,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndexBuffer();
@@ -391,22 +428,27 @@ class QueryResultIndexBuffer : public QueryIndexBuffer {
       size_t numBytes,
       ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType =
           ::Rendering::GL::Resources::GLIndexBuffer::IndexType::UNSIGNED_INT,
-      ::Rendering::GL::Resources::BufferAccessType accessType = ::Rendering::GL::Resources::BufferAccessType::COPY,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
+      ::Rendering::GL::Resources::BufferAccessType accessType =
+          ::Rendering::GL::Resources::BufferAccessType::COPY,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndexBuffer();
 };
 
-class QueryShaderStorageBuffer : public QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                                                          ::Rendering::GL::Resources::GLShaderBlockLayout> {
+class QueryShaderStorageBuffer
+    : public QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
+                               ::Rendering::GL::Resources::GLShaderBlockLayout> {
  public:
-  explicit QueryShaderStorageBuffer(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryShaderStorageBuffer(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       Rendering::GL::Resources::BufferAccessType accessType =
           Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryShaderStorageBuffer(
@@ -414,14 +456,17 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer<::Rendering::GL::Resou
       size_t numBytes,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryShaderStorageBuffer();
 
-  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
+  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr()
+      const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLShaderStorageBuffer>(_bufRsrc);
+    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLShaderStorageBuffer>(
+        _bufRsrc);
   }
 
  private:
@@ -437,22 +482,26 @@ class QueryResultShaderStorageBuffer : public QueryShaderStorageBuffer {
   explicit QueryResultShaderStorageBuffer(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
-      Rendering::GL::Resources::BufferAccessType accessType = Rendering::GL::Resources::BufferAccessType::COPY,
-      Rendering::GL::Resources::BufferAccessFreq accessFreq = Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
+      Rendering::GL::Resources::BufferAccessType accessType =
+          Rendering::GL::Resources::BufferAccessType::COPY,
+      Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultShaderStorageBuffer();
 };
 
 class QueryIndirectVbo : public QueryBuffer {
  public:
-  explicit QueryIndirectVbo(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryIndirectVbo(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectVbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectVbo(
@@ -460,14 +509,17 @@ class QueryIndirectVbo : public QueryBuffer {
       const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& items,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndirectVbo();
 
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr() const {
+  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr()
+      const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLIndirectDrawVertexBuffer>(_bufRsrc);
+    return std::dynamic_pointer_cast<
+        ::Rendering::GL::Resources::GLIndirectDrawVertexBuffer>(_bufRsrc);
   }
 
   size_t numItems() const {
@@ -488,22 +540,26 @@ class QueryResultIndirectVbo : public QueryIndirectVbo {
   explicit QueryResultIndirectVbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
-      ::Rendering::GL::Resources::BufferAccessType accessType = ::Rendering::GL::Resources::BufferAccessType::COPY,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
+      ::Rendering::GL::Resources::BufferAccessType accessType =
+          ::Rendering::GL::Resources::BufferAccessType::COPY,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndirectVbo();
 };
 
 class QueryIndirectIbo : public QueryBuffer {
  public:
-  explicit QueryIndirectIbo(QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
+  explicit QueryIndirectIbo(
+      QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectIbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectIbo(
@@ -511,14 +567,16 @@ class QueryIndirectIbo : public QueryBuffer {
       const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& items,
       ::Rendering::GL::Resources::BufferAccessType accessType =
           ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndirectIbo();
 
   ::Rendering::GL::Resources::GLIndirectDrawIndexBufferShPtr getGLIndirectIboPtr() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::Resources::GLIndirectDrawIndexBuffer>(_bufRsrc);
+    return std::dynamic_pointer_cast<
+        ::Rendering::GL::Resources::GLIndirectDrawIndexBuffer>(_bufRsrc);
   }
 
   size_t numItems() const {
@@ -539,8 +597,10 @@ class QueryResultIndirectIbo : public QueryIndirectIbo {
   explicit QueryResultIndirectIbo(
       Rendering::GL::GLRenderer* renderer,
       size_t numBytes,
-      ::Rendering::GL::Resources::BufferAccessType accessType = ::Rendering::GL::Resources::BufferAccessType::COPY,
-      ::Rendering::GL::Resources::BufferAccessFreq accessFreq = ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
+      ::Rendering::GL::Resources::BufferAccessType accessType =
+          ::Rendering::GL::Resources::BufferAccessType::COPY,
+      ::Rendering::GL::Resources::BufferAccessFreq accessFreq =
+          ::Rendering::GL::Resources::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndirectIbo();
 };
@@ -549,6 +609,7 @@ std::string to_string(const QueryBuffer::BufType value);
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::QueryBuffer::BufType value);
+std::ostream& operator<<(std::ostream& os,
+                         const QueryRenderer::QueryBuffer::BufType value);
 
 #endif  // QUERYRENDERER_INTEROP_QUERYBUFFER_H_

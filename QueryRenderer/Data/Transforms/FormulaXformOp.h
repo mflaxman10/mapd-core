@@ -7,12 +7,16 @@ namespace QueryRenderer {
 
 class FormulaXformOp : public XformDepOp {
  public:
-  FormulaXformOp(const XformShPtr& prntXform, const std::string& formulaStr, const DepOpMap& dependencies);
+  FormulaXformOp(const XformShPtr& prntXform,
+                 const std::string& formulaStr,
+                 const DepOpMap& dependencies);
   ~FormulaXformOp() {}
   OpType getOpType() const final { return OpType::FORMULA; }
   SQLTypeInfo getOutputType() const final;
   ::Rendering::GL::Resources::GLBufferAttrType getOutputGLType() const final;
-  std::string getOpTypeAsStr() const final { return to_string(getOpType()) + " - \"" + _formulaStr + "\""; }
+  std::string getOpTypeAsStr() const final {
+    return to_string(getOpType()) + " - \"" + _formulaStr + "\"";
+  }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
@@ -36,7 +40,9 @@ class FormulaXformOp : public XformDepOp {
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final { return &_dependencies; }
+  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final {
+    return &_dependencies;
+  }
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &_depDefs; }
 };
 

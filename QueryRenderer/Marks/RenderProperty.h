@@ -1,21 +1,21 @@
 #ifndef QUERYRENDERER_MARKS_RENDERPROPERTY_H_
 #define QUERYRENDERER_MARKS_RENDERPROPERTY_H_
 
-#include "Types.h"
-#include "../Types.h"
 #include "../Data/Types.h"
 #include "../Data/Utils.h"
-#include "../Scales/Types.h"
-#include "../Scales/Scale.h"
-#include "../Scales/ScaleRef.h"
 #include "../QueryRenderManager.h"
 #include "../QueryRendererContext.h"
+#include "../Scales/Scale.h"
+#include "../Scales/ScaleRef.h"
+#include "../Scales/Types.h"
+#include "../Types.h"
+#include "Types.h"
 
 #include <Rendering/Colors/ColorUnion.h>
 #include <Rendering/Renderer/GL/Resources/GLVertexArray.h>
 
-#include <set>
 #include <boost/any.hpp>
+#include <set>
 
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
@@ -32,26 +32,26 @@ class BaseRenderProperty {
                      const bool allowsAccumulatorScale = false,
                      const bool allowsNonColorStrings = false,
                      const bool resetOnEmptyDataUpdate = false)
-      : _prntMark(prntMark),
-        _name(name),
-        _useScale(useScale),
-        _allowsAccumulatorScale(allowsAccumulatorScale),
-        _allowsNonColorStrings(allowsNonColorStrings),
-        _decimalExpScale(0),
-        _vboAttrName(""),
-        _realColId(-1),
-        _realTableId(-1),
-        _perGpuData(),
-        _vboInitType(VboInitType::UNDEFINED),
-        _dataPtr(nullptr),
-        _ctx(ctx),
-        _inType(nullptr),
-        _outType(nullptr),
-        _scaleConfigPtr(nullptr),
-        _flexibleType(flexibleType),
-        _scaleRefSubscriptionId(0),
-        _dataRefSubscriptionId(0),
-        _resetOnEmptyDataUpdate(resetOnEmptyDataUpdate) {}
+      : _prntMark(prntMark)
+      , _name(name)
+      , _useScale(useScale)
+      , _allowsAccumulatorScale(allowsAccumulatorScale)
+      , _allowsNonColorStrings(allowsNonColorStrings)
+      , _decimalExpScale(0)
+      , _vboAttrName("")
+      , _realColId(-1)
+      , _realTableId(-1)
+      , _perGpuData()
+      , _vboInitType(VboInitType::UNDEFINED)
+      , _dataPtr(nullptr)
+      , _ctx(ctx)
+      , _inType(nullptr)
+      , _outType(nullptr)
+      , _scaleConfigPtr(nullptr)
+      , _flexibleType(flexibleType)
+      , _scaleRefSubscriptionId(0)
+      , _dataRefSubscriptionId(0)
+      , _resetOnEmptyDataUpdate(resetOnEmptyDataUpdate) {}
 
   virtual ~BaseRenderProperty();
 
@@ -59,7 +59,8 @@ class BaseRenderProperty {
                              const rapidjson::Pointer& objPath,
                              const QueryDataTableShPtr& dataPtr);
 
-  bool initializeFromData(const std::string& attrName, const QueryDataTableShPtr& dataPtr);
+  bool initializeFromData(const std::string& attrName,
+                          const QueryDataTableShPtr& dataPtr);
 
   int size(const GpuId& gpuId) const;
 
@@ -95,20 +96,28 @@ class BaseRenderProperty {
   QueryShaderStorageBufferShPtr getSsboPtr(const GpuId& gpuId) const;
   QueryShaderStorageBufferShPtr getSsboPtr() const;
 
-  bool usesScaleConfig() const { return (_scaleConfigPtr != nullptr || _scalePtr != nullptr); }
+  bool usesScaleConfig() const {
+    return (_scaleConfigPtr != nullptr || _scalePtr != nullptr);
+  }
   ScaleShPtr getScale() const {
-    return (_scalePtr ? _scalePtr : (_scaleConfigPtr ? _scaleConfigPtr->getScalePtr() : nullptr));
+    return (_scalePtr ? _scalePtr
+                      : (_scaleConfigPtr ? _scaleConfigPtr->getScalePtr() : nullptr));
   }
 
   const ScaleRefShPtr& getScaleReference() const { return _scaleConfigPtr; }
-  bool hasAccumulatorScale() const { return (_scaleConfigPtr ? _scaleConfigPtr->hasAccumulator() : false); }
+  bool hasAccumulatorScale() const {
+    return (_scaleConfigPtr ? _scaleConfigPtr->hasAccumulator() : false);
+  }
 
-  void addToVboAttrMap(const GpuId& gpuId, ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const;
+  void addToVboAttrMap(
+      const GpuId& gpuId,
+      ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
   virtual void bindUniformToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
                                      const std::string& uniformAttrName) const = 0;
 
-  void bindUniformScaleToRenderer(::Rendering::GL::Resources::GLShader* activeShader) const;
+  void bindUniformScaleToRenderer(
+      ::Rendering::GL::Resources::GLShader* activeShader) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
   const QueryDataTableShPtr& getDataTablePtr() { return _dataPtr; }
@@ -148,9 +157,12 @@ class BaseRenderProperty {
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr)
         : BasePerGpuData(perGpuData), vbo(vbo), ssbo(ssbo) {}
-    PerGpuData(const PerGpuData& data) : BasePerGpuData(data), vbo(data.vbo), ssbo(data.ssbo) {}
+    PerGpuData(const PerGpuData& data)
+        : BasePerGpuData(data), vbo(data.vbo), ssbo(data.ssbo) {}
     PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)), ssbo(std::move(data.ssbo)) {}
+        : BasePerGpuData(std::move(data))
+        , vbo(std::move(data.vbo))
+        , ssbo(std::move(data.ssbo)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
@@ -189,13 +201,16 @@ class BaseRenderProperty {
                                      const bool resetTypes = false) = 0;
   virtual void _validateValue(const bool hasScale) = 0;
   virtual void _resetValue() = 0;
-  virtual bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) = 0;
+  virtual bool _resetTypes(const bool resetInType = true,
+                           const bool resetOutType = true) = 0;
   virtual std::pair<bool, bool> _initTypeFromBuffer(const bool hasScale = false) = 0;
   virtual void _validateScale() = 0;
-  virtual void _scaleRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) = 0;
+  virtual void _scaleRefUpdateCB(RefEventType refEventType,
+                                 const RefObjShPtr& refObjPtr) = 0;
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
-  virtual ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const = 0;
+  virtual ::Rendering::GL::TypeGLShPtr _createDefaultType(
+      const RootCacheShPtr& rootGpuCache) const = 0;
   virtual bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
   virtual bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
 
@@ -250,19 +265,23 @@ class RenderProperty : public BaseRenderProperty {
                            flexibleType,
                            allowsAccumulatorScale,
                            allowsNonColorStrings,
-                           resetOnEmptyDataUpdate),
-        _mult(),
-        _offset() {
+                           resetOnEmptyDataUpdate)
+      , _mult()
+      , _offset() {
     _resetValue();
     auto rootGpuCache = ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    _inType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
-    _outType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+    _inType.reset(
+        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+    _outType.reset(
+        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
   }
 
   virtual ~RenderProperty() {}
 
-  virtual QueryDataType getDataType() const { return TypeToQueryDataTypeSelector<T>::getQueryDataType(); }
+  virtual QueryDataType getDataType() const {
+    return TypeToQueryDataTypeSelector<T>::getQueryDataType();
+  }
 
   void clearReferences() final {
     _clearFieldPath();
@@ -287,19 +306,27 @@ class RenderProperty : public BaseRenderProperty {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<int>(uniformAttrName, _uniformVal.getVal<int>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<unsigned int>(uniformAttrName, _uniformVal.getVal<unsigned int>());
+          activeShader->setUniformAttribute<int>(uniformAttrName,
+                                                 _uniformVal.getVal<int>());
+        } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(
+                       _inType.get())) {
+          activeShader->setUniformAttribute<unsigned int>(
+              uniformAttrName, _uniformVal.getVal<unsigned int>());
         } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<float>(uniformAttrName, _uniformVal.getVal<float>());
+          activeShader->setUniformAttribute<float>(uniformAttrName,
+                                                   _uniformVal.getVal<float>());
         } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<double>(uniformAttrName, _uniformVal.getVal<double>());
+          activeShader->setUniformAttribute<double>(uniformAttrName,
+                                                    _uniformVal.getVal<double>());
         } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<int64_t>(uniformAttrName, _uniformVal.getVal<int64_t>());
+          activeShader->setUniformAttribute<int64_t>(uniformAttrName,
+                                                     _uniformVal.getVal<int64_t>());
         } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<uint64_t>(uniformAttrName, _uniformVal.getVal<uint64_t>());
+          activeShader->setUniformAttribute<uint64_t>(uniformAttrName,
+                                                      _uniformVal.getVal<uint64_t>());
         } else {
-          CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " " << std::string(*_inType);
+          CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
+                       << std::string(*_inType);
         }
       } else {
         auto checkptr = dynamic_cast<::Rendering::GL::TypeGL<T, 1>*>(_inType.get());
@@ -310,14 +337,15 @@ class RenderProperty : public BaseRenderProperty {
   }
 
   operator std::string() const final {
-    return "RenderProperty<" + std::string(typeid(T).name()) + ", " + std::to_string(numComponents) + "> " +
-           _printInfo();
+    return "RenderProperty<" + std::string(typeid(T).name()) + ", " +
+           std::to_string(numComponents) + "> " + _printInfo();
   }
 
  protected:
   AnyDataType _uniformVal;
 
-  ::Rendering::GL::TypeGLShPtr _createDefaultType(const RootCacheShPtr& rootGpuCache) const final {
+  ::Rendering::GL::TypeGLShPtr _createDefaultType(
+      const RootCacheShPtr& rootGpuCache) const final {
     return ::Rendering::GL::TypeGLShPtr(
         new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
   }
@@ -330,25 +358,30 @@ class RenderProperty : public BaseRenderProperty {
     RUNTIME_EX_ASSERT(
         obj.IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), obj, "scale reference for mark property \"" + _name + "\" must be a string."));
+            _ctx->getUserWidgetIds(),
+            obj,
+            "scale reference for mark property \"" + _name + "\" must be a string."));
 
     RUNTIME_EX_ASSERT(_ctx != nullptr && !_scaleConfigPtr && !_scalePtr,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
                           obj,
                           "cannot initialize mark property \"" + _name +
-                              "\" from a scale. The context is uninitialized or a scale is already being referenced."));
+                              "\" from a scale. The context is uninitialized or a scale "
+                              "is already being referenced."));
 
-    // TODO(croot): We probably need a better way to deal with types. We've got an _inType that is either defined
-    // by an incoming data reference or an explicit value (or set of values). The latter is easy. We already
-    // have the type in T/numComponents of the template. But the data reference is trickier.
+    // TODO(croot): We probably need a better way to deal with types. We've got an _inType
+    // that is either defined by an incoming data reference or an explicit value (or set
+    // of values). The latter is easy. We already have the type in T/numComponents of the
+    // template. But the data reference is trickier.
 
     ScaleShPtr scalePtr = _ctx->getScale(obj.GetString());
     RUNTIME_EX_ASSERT(scalePtr != nullptr,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
                           obj,
-                          "the scale \"" + std::string(obj.GetString()) + "\" does not exist in the json."));
+                          "the scale \"" + std::string(obj.GetString()) +
+                              "\" does not exist in the json."));
 
     _updateScalePtr(scalePtr);
   }
@@ -356,8 +389,10 @@ class RenderProperty : public BaseRenderProperty {
   void _setupScaleCB(const ScaleShPtr& scalePtr) {
     // setup callbacks for scale updates
     CHECK_EQ(_scaleRefSubscriptionId, 0);
-    auto cb = std::bind(
-        &RenderProperty<T, numComponents>::_scaleRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+    auto cb = std::bind(&RenderProperty<T, numComponents>::_scaleRefUpdateCB,
+                        this,
+                        std::placeholders::_1,
+                        std::placeholders::_2);
     _scaleRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
   }
 
@@ -367,8 +402,9 @@ class RenderProperty : public BaseRenderProperty {
 
     const bool scaleAccumulation = _checkAccumulator(scalePtr);
     const bool scaleDensityPctAccumulation =
-        (scaleAccumulation && (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
-                               scalePtr->getAccumulatorType() == AccumulatorType::PCT));
+        (scaleAccumulation &&
+         (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
+          scalePtr->getAccumulatorType() == AccumulatorType::PCT));
 
     auto inTypeToUse = _inType;
     if (inTypeToUse) {
@@ -393,7 +429,8 @@ class RenderProperty : public BaseRenderProperty {
 
       if (isDecimal()) {
         _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(
+                     inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<unsigned int, T>(_ctx, scalePtr, this));
       } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<int, T>(_ctx, scalePtr, this));
@@ -408,16 +445,20 @@ class RenderProperty : public BaseRenderProperty {
       } else {
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
-                              scalePtr->getDomainTypeGL()->glslType() + "\" and data with shader type \"" +
-                              inTypeToUse->glslType() + "\" are not supported to work together.");
+                              scalePtr->getDomainTypeGL()->glslType() +
+                              "\" and data with shader type \"" +
+                              inTypeToUse->glslType() +
+                              "\" are not supported to work together.");
 
         switch (scalePtr->getDomainDataType()) {
           case QueryDataType::DOUBLE:
             _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
             break;
           default:
-            THROW_RUNTIME_EX(std::string(*this) + ": Unsupported density accumulator scale with domain of type " +
-                             to_string(scalePtr->getDomainDataType()));
+            THROW_RUNTIME_EX(
+                std::string(*this) +
+                ": Unsupported density accumulator scale with domain of type " +
+                to_string(scalePtr->getDomainDataType()));
         }
       }
     } else {
@@ -494,7 +535,9 @@ class RenderProperty : public BaseRenderProperty {
     return rtn;
   }
 
-  void _initValueFromJSONObj(const rapidjson::Value& obj, const bool hasScale, const bool resetTypes = false) final {
+  void _initValueFromJSONObj(const rapidjson::Value& obj,
+                             const bool hasScale,
+                             const bool resetTypes = false) final {
     if (resetTypes) {
       _resetTypes();
     }
@@ -526,11 +569,13 @@ class RenderProperty : public BaseRenderProperty {
     }
 
     QueryBufferShPtr bufToUse =
-        (!itr->second.vbo.expired() ? std::dynamic_pointer_cast<QueryBuffer>(itr->second.vbo.lock())
-                                    : std::dynamic_pointer_cast<QueryBuffer>(itr->second.ssbo.lock()));
+        (!itr->second.vbo.expired()
+             ? std::dynamic_pointer_cast<QueryBuffer>(itr->second.vbo.lock())
+             : std::dynamic_pointer_cast<QueryBuffer>(itr->second.ssbo.lock()));
     RUNTIME_EX_ASSERT(bufToUse != nullptr,
                       std::string(*this) +
-                          ": Vertex/uniform buffer is uninitialized. Cannot initialize type for mark property \"" +
+                          ": Vertex/uniform buffer is uninitialized. Cannot initialize "
+                          "type for mark property \"" +
                           _name + "\".");
 
     auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
@@ -547,11 +592,13 @@ class RenderProperty : public BaseRenderProperty {
       RUNTIME_EX_ASSERT(_validateInType(vboType),
                         std::string(*this) + ": The vertex buffer type " +
                             (vboType ? std::string(*vboType) : "\"null\"") +
-                            " is not a valid input type for the mark property \"" + _name + ".");
+                            " is not a valid input type for the mark property \"" +
+                            _name + ".");
       typeToUse = _createDefaultType(rootGpuCache);
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        typeToUse.reset(new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->supportedExtensions));
+        typeToUse.reset(
+            new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->supportedExtensions));
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -575,14 +622,16 @@ class RenderProperty : public BaseRenderProperty {
 
   bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) {
     auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
-    CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null") << " = "
-                             << (typeToUse ? std::string(*typeToUse) : "null") << " for " << _name << " property";
+    CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
+                             << " = " << (typeToUse ? std::string(*typeToUse) : "null")
+                             << " for " << _name << " property";
     return (*typeToUse) == (*type);
   }
 
   bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) {
-    CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null") << " = "
-                           << (_inType ? std::string(*_inType) : "null") << " for " << _name << " property";
+    CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null")
+                           << " = " << (_inType ? std::string(*_inType) : "null")
+                           << " for " << _name << " property";
 
     if (_flexibleType) {
       return (*type) == (*_inType);
@@ -598,12 +647,14 @@ class RenderProperty : public BaseRenderProperty {
     CHECK(scalePtr);
     switch (refEventType) {
       case RefEventType::UPDATE: {
-        const bool accumulatorChanged =
-            scalePtr->hasAccumulatorTypeChanged() || scalePtr->hasNumAccumulatorTexturesChanged();
-        RUNTIME_EX_ASSERT(!accumulatorChanged || _allowsAccumulatorScale || !scalePtr->hasAccumulator(),
-                          std::string(*this) + ": scale \"" + scalePtr->getName() +
-                              "\" has been updated into an accumulator scale, but this property doesn't allow for "
-                              "accumulator scales.");
+        const bool accumulatorChanged = scalePtr->hasAccumulatorTypeChanged() ||
+                                        scalePtr->hasNumAccumulatorTexturesChanged();
+        RUNTIME_EX_ASSERT(
+            !accumulatorChanged || _allowsAccumulatorScale || !scalePtr->hasAccumulator(),
+            std::string(*this) + ": scale \"" + scalePtr->getName() +
+                "\" has been updated into an accumulator scale, but this property "
+                "doesn't allow for "
+                "accumulator scales.");
 
         if (_scaleConfigPtr) {
           _scaleConfigPtr->updateScaleRef(scalePtr);
@@ -611,8 +662,8 @@ class RenderProperty : public BaseRenderProperty {
         // TODO(croot): should we do something here if there is no _scaleConfigPtr?
         // Should we check if the data has changed or something?
 
-        if (accumulatorChanged || scalePtr->hasPropertiesChanged() || scalePtr->hasDomainChangedInSize() ||
-            scalePtr->hasRangeChangedInSize()) {
+        if (accumulatorChanged || scalePtr->hasPropertiesChanged() ||
+            scalePtr->hasDomainChangedInSize() || scalePtr->hasRangeChangedInSize()) {
           _setShaderDirty();
         }
       } break;
@@ -622,11 +673,13 @@ class RenderProperty : public BaseRenderProperty {
         }
         break;
       case RefEventType::REMOVE:
-        THROW_RUNTIME_EX(std::string(*this) + ": Error, scale: " + refObjPtr->getName() +
-                         " has been removed but is still being referenced by this render property.")
+        THROW_RUNTIME_EX(
+            std::string(*this) + ": Error, scale: " + refObjPtr->getName() +
+            " has been removed but is still being referenced by this render property.")
         break;
       default:
-        THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " + std::to_string(static_cast<int>(refEventType)) +
+        THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
+                         std::to_string(static_cast<int>(refEventType)) +
                          " isn't currently supported for scale reference updates.");
         break;
     }
@@ -639,16 +692,17 @@ RenderProperty<::Rendering::Colors::ColorUnion, 1>::RenderProperty(
     const std::string& name,
     const QueryRendererContextShPtr& ctx,
     const bool useScale,
-    // TODO(croot): perhaps remove flexibleType? it ultimately is saying
-    // whether or not we can use a scale, right, which we have defined
-    // with useScale?
+    // TODO(croot): perhaps remove flexibleType? it
+    // ultimately is saying whether or not we can use a
+    // scale, right, which we have defined with useScale?
     const bool flexibleType,
     const bool allowsAccumulatorScale,
     const bool allowsNonColorStrings,
     const bool resetOnEmptyDataUpdate);
 
 template <>
-::Rendering::Colors::ColorUnion RenderProperty<::Rendering::Colors::ColorUnion, 1>::getUniformValue() const;
+::Rendering::Colors::ColorUnion
+RenderProperty<::Rendering::Colors::ColorUnion, 1>::getUniformValue() const;
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::bindUniformToRenderer(
@@ -656,17 +710,20 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::bindUniformToRenderer(
     const std::string& uniformAttrName) const;
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(const ScaleShPtr& scalePtr);
+void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
+    const ScaleShPtr& scalePtr);
 
 template <>
-::Rendering::GL::TypeGLShPtr RenderProperty<::Rendering::Colors::ColorUnion, 1>::_createDefaultType(
+::Rendering::GL::TypeGLShPtr
+RenderProperty<::Rendering::Colors::ColorUnion, 1>::_createDefaultType(
     const RootCacheShPtr& rootGpuCache) const;
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_resetValue();
 
 template <>
-bool RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateInType(const ::Rendering::GL::TypeGLShPtr& type);
+bool RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateInType(
+    const ::Rendering::GL::TypeGLShPtr& type);
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateScale();
@@ -706,14 +763,22 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
                     const std::string& name,
                     const QueryRendererContextShPtr& ctx,
                     const bool resetOnEmptyDataUpdate = true)
-      : RenderProperty<int64_t>(prntMark, name, ctx, false, false, false, false, resetOnEmptyDataUpdate) {}
+      : RenderProperty<int64_t>(prntMark,
+                                name,
+                                ctx,
+                                false,
+                                false,
+                                false,
+                                false,
+                                resetOnEmptyDataUpdate) {}
 
  private:
   bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) final {
-    // NOTE(adb): The key property can be either int64_t or int32_t depending on whether the underlying graphics
-    // hardware supports 64-bit integers as vertex buffer attributes. Here, we simply ensure that the glsl types match,
-    // as an int64_t key will automatically be converted to int32_t when the vertex buffer layout is converted (if the
-    // underlying hardware does not support int64_t vertex attributes).
+    // NOTE(adb): The key property can be either int64_t or int32_t depending on whether
+    // the underlying graphics hardware supports 64-bit integers as vertex buffer
+    // attributes. Here, we simply ensure that the glsl types match, as an int64_t key
+    // will automatically be converted to int32_t when the vertex buffer layout is
+    // converted (if the underlying hardware does not support int64_t vertex attributes).
     auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
 
     return (type->glslGLType() == typeToUse->glslGLType());
@@ -730,9 +795,16 @@ class EnumRenderProperty : public RenderProperty<int> {
                      const bool flexibleType = true,
                      const bool resetOnEmptyDataUpdate = false,
                      std::function<int(const std::string&)> stringConvertFunc = nullptr)
-      : RenderProperty<int>(prntMark, name, ctx, useScale, flexibleType, false, true, resetOnEmptyDataUpdate),
-        _enumDataType(enumDataType),
-        _stringConvertFunc(stringConvertFunc) {}
+      : RenderProperty<int>(prntMark,
+                            name,
+                            ctx,
+                            useScale,
+                            flexibleType,
+                            false,
+                            true,
+                            resetOnEmptyDataUpdate)
+      , _enumDataType(enumDataType)
+      , _stringConvertFunc(stringConvertFunc) {}
 
   ~EnumRenderProperty() {}
 
@@ -755,6 +827,6 @@ class EnumRenderProperty : public RenderProperty<int> {
 // typedef JsonRndrProp<ColorRenderProperty> JsonRndrPropColor;
 // typedef JsonRndrProp<EnumRenderProperty> JsonRndrPropEnum;
 
-}  // namespace QueryRendererclass BaseRenderProperty {
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_MARKS_RENDERPROPERTY_H_

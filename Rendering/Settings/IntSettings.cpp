@@ -7,7 +7,8 @@ namespace Settings {
 
 void setSetting(IntSettingsMap& settings, const std::string& setting, int32_t val) {
   auto itr = settings.find(setting);
-  RUNTIME_EX_ASSERT(itr != settings.end(), setting + " is not a valid window int setting.");
+  RUNTIME_EX_ASSERT(itr != settings.end(),
+                    setting + " is not a valid window int setting.");
 
   itr->second = val;
 }

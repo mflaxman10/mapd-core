@@ -4,20 +4,17 @@
 namespace Rendering {
 
 using Objects::Viewport;
-using Settings::WindowSettings;
-using Settings::IntSetting;
 using Settings::IntConstant;
+using Settings::IntSetting;
 using Settings::StrSetting;
+using Settings::WindowSettings;
 
 Window::Window(RendererType type, const WindowSettings& windowSettings)
-    : _initialized(false)
-    , _type(type)
-    , _settings(windowSettings) {
-}
+    : _initialized(false), _type(type), _settings(windowSettings) {}
 
 Window::~Window() {
   if (auto ptr = _rendererPtr.lock()) {
-      ptr->detachWindow();
+    ptr->detachWindow();
   }
 }
 
@@ -42,7 +39,8 @@ void Window::detachRenderer() {
 }
 
 void Window::_initialize(RendererShPtr rendererPtr) {
-  RUNTIME_EX_ASSERT(rendererPtr != nullptr, "Cannot initialize a window with an undefined renderer.");
+  RUNTIME_EX_ASSERT(rendererPtr != nullptr,
+                    "Cannot initialize a window with an undefined renderer.");
   _init(rendererPtr);
   _initialized = true;
 }
@@ -80,7 +78,8 @@ std::string Window::getStrSetting(StrSetting setting) const {
 }
 
 void Window::setViewport(const Viewport& viewport) {
-  setViewport(viewport.getXPos(), viewport.getYPos(), viewport.getWidth(), viewport.getHeight());
+  setViewport(
+      viewport.getXPos(), viewport.getYPos(), viewport.getWidth(), viewport.getHeight());
 }
 
 void Window::setViewport(int x, int y, int w, int h) {

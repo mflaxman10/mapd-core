@@ -1,39 +1,41 @@
 #include "SymbolMark_Proc.h"
-#include "../Utils/ShaderUtils.h"
-#include "../Projections/Projection.h"
+#include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/ShaderCompiler/Library.h>
-#include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 #include <regex>
+#include "../Projections/Projection.h"
+#include "../Utils/ShaderUtils.h"
 
 using namespace gl;
 
 namespace QueryRenderer {
 
+using rapidjson::Value;
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLShader;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
-using rapidjson::Value;
 
 // This determines if the shape is constant or scale mapped
 static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
   if (gpuId >= 0) {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) && !enumProp.hasSsboPtr(gpuId);
+    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) &&
+           !enumProp.hasSsboPtr(gpuId);
   } else {
     return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr() && !enumProp.hasSsboPtr();
   }
 }
 
-static SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(const rapidjson::Pointer& xJsonPath,
-                                                                    const rapidjson::Pointer& x2JsonPath,
-                                                                    const rapidjson::Pointer& xcJsonPath,
-                                                                    const rapidjson::Pointer& yJsonPath,
-                                                                    const rapidjson::Pointer& y2JsonPath,
-                                                                    const rapidjson::Pointer& ycJsonPath) {
+static SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
+    const rapidjson::Pointer& xJsonPath,
+    const rapidjson::Pointer& x2JsonPath,
+    const rapidjson::Pointer& xcJsonPath,
+    const rapidjson::Pointer& yJsonPath,
+    const rapidjson::Pointer& y2JsonPath,
+    const rapidjson::Pointer& ycJsonPath) {
   SymbolMark_Proc::CoordinateType x(SymbolMark_Proc::CoordinateType::PRIMARY),
       y(SymbolMark_Proc::CoordinateType::PRIMARY);
   SymbolMark_Proc::DimensionType width(SymbolMark_Proc::DimensionType::VALUE),
@@ -74,14 +76,20 @@ struct SymbolMark_Proc_ProjectionPolicy {
     auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
 
-    Projection::updateShaderFunction(markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
 
-    Projection::updateShaderFunction(markShaderSrc, "projectx2", "inTx2", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(markShaderSrc, "projecty2", "inTy2", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projectx2", "inTx2", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projecty2", "inTy2", yProjectionShaderSrcPtr);
 
-    Projection::updateShaderFunction(markShaderSrc, "projectxc", "inTxc", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(markShaderSrc, "projectyc", "inTyc", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projectxc", "inTxc", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projectyc", "inTyc", yProjectionShaderSrcPtr);
   }
 
   static constexpr char DeclFuncNameStr[] = "projectx";
@@ -91,28 +99,38 @@ constexpr char SymbolMark_Proc_ProjectionPolicy::DeclFuncNameStr[];
 SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
                                  const rapidjson::Pointer& objPath,
                                  const QueryRendererContextShPtr& ctx)
-    : BaseMark(GeomType::SYMBOLS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
-      _shape(this,
+    : BaseMark(GeomType::SYMBOLS,
+               ctx,
+               obj,
+               objPath,
+               QueryDataTableBaseType::BASIC_VBO,
+               false)
+    , _shape(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
              true,
              true,
              false,
-             convertStringToSymbolShapeEnum),  // lineJoin, do not support scales at first
-      _x2(this, "x2", ctx),
-      _xc(this, "xc", ctx),
-      _y2(this, "y2", ctx),
-      _yc(this, "yc", ctx),
-      _width(this, "width", ctx),
-      _height(this, "height", ctx),
-      _fillColor(this, "fillColor", ctx),
-      _fillOpacity(this, "fillOpacity", ctx),
-      _strokeColor(this, "strokeColor", ctx, true, false),
-      _strokeWidth(this, "strokeWidth", ctx),
-      _strokeOpacity(this, "strokeOpacity", ctx),
+             convertStringToSymbolShapeEnum)
+    ,  // lineJoin, do not support scales at first
+    _x2(this, "x2", ctx)
+    , _xc(this, "xc", ctx)
+    , _y2(this, "y2", ctx)
+    , _yc(this, "yc", ctx)
+    , _width(this, "width", ctx)
+    , _height(this, "height", ctx)
+    , _fillColor(this, "fillColor", ctx)
+    , _fillOpacity(this, "fillOpacity", ctx)
+    , _strokeColor(this, "strokeColor", ctx, true, false)
+    , _strokeWidth(this, "strokeWidth", ctx)
+    , _strokeOpacity(this, "strokeOpacity", ctx)
+    ,
 
-      _posDimTypes({CoordinateType::PRIMARY, CoordinateType::PRIMARY, DimensionType::VALUE, DimensionType::VALUE}) {
+    _posDimTypes({CoordinateType::PRIMARY,
+                  CoordinateType::PRIMARY,
+                  DimensionType::VALUE,
+                  DimensionType::VALUE}) {
   _usedProps = {&_shape,
                 &_x,
                 &_x2,
@@ -157,7 +175,9 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
   RUNTIME_EX_ASSERT((mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), obj, "mark objects must have a \"properties\" property."));
+                        _ctx->getUserWidgetIds(),
+                        obj,
+                        "mark objects must have a \"properties\" property."));
 
   const Value& propObj = mitr->value;
 
@@ -166,10 +186,11 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
   if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
 
-    RUNTIME_EX_ASSERT(
-        propObj.IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), propObj, "The \"properties\" property of marks must be a json object."));
+    RUNTIME_EX_ASSERT(propObj.IsObject(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "The \"properties\" property of marks must be a json object."));
 
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
@@ -198,13 +219,15 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                  &_shape,
                  _shapeJsonPath,
                  [this](const std::string& propName, const Value& jsonval) {
-                   RUNTIME_EX_ASSERT(
-                       jsonval.IsObject() || jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
-                       RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                            jsonval,
-                                                            "\"" + propName + "\" symbol mark property must be a "
-                                                                              "scale/data references or an enum "
-                                                                              "value (i.e. an int or a string)"));
+                   RUNTIME_EX_ASSERT(jsonval.IsObject() || jsonval.IsInt() ||
+                                         jsonval.IsUint64() || jsonval.IsString(),
+                                     RapidJSONUtils::getJsonParseErrorStr(
+                                         _ctx->getUserWidgetIds(),
+                                         jsonval,
+                                         "\"" + propName +
+                                             "\" symbol mark property must be a "
+                                             "scale/data references or an enum "
+                                             "value (i.e. an int or a string)"));
                  },
                  nullptr,
                  nullptr,
@@ -225,85 +248,121 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
       }
     }
 
-    initPropFunc(
-        propObj,
-        &_x,
-        _xJsonPath,
-        objNumCheck,
-        [&](const Value&) {
-          initPropFunc(propObj, &_x2, _x2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _xc.clearReferences();
-          _xcJsonPath = rapidjson::Pointer();
-        },
-        nullptr,
-        nullptr,
-        [&](const Value&) {
-          initPropFunc(
-              propObj,
-              &_x2,
-              _x2JsonPath,
-              objNumCheck,
-              [&](const Value&) {
-                _xc.clearReferences();
-                _xcJsonPath = rapidjson::Pointer();
-              },
-              nullptr,
-              nullptr,
-              [&](const Value&) {
-                initPropFunc(
-                    propObj, &_xc, _xcJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-                      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
-                          propObj,
-                          "An \"" + _x.getName() + "\", \"" + _x2.getName() + "\", or \"" + _xc.getName() +
-                              "\" mark property must exist for symbol marks."));
-                    });
-              });
-        });
+    initPropFunc(propObj,
+                 &_x,
+                 _xJsonPath,
+                 objNumCheck,
+                 [&](const Value&) {
+                   initPropFunc(propObj,
+                                &_x2,
+                                _x2JsonPath,
+                                objNumCheck,
+                                nullptr,
+                                nullptr,
+                                nullptr,
+                                nullptr);
+                   _xc.clearReferences();
+                   _xcJsonPath = rapidjson::Pointer();
+                 },
+                 nullptr,
+                 nullptr,
+                 [&](const Value&) {
+                   initPropFunc(
+                       propObj,
+                       &_x2,
+                       _x2JsonPath,
+                       objNumCheck,
+                       [&](const Value&) {
+                         _xc.clearReferences();
+                         _xcJsonPath = rapidjson::Pointer();
+                       },
+                       nullptr,
+                       nullptr,
+                       [&](const Value&) {
+                         initPropFunc(
+                             propObj,
+                             &_xc,
+                             _xcJsonPath,
+                             objNumCheck,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             [this, &propObj](const Value&) {
+                               THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+                                   _ctx->getUserWidgetIds(),
+                                   propObj,
+                                   "An \"" + _x.getName() + "\", \"" + _x2.getName() +
+                                       "\", or \"" + _xc.getName() +
+                                       "\" mark property must exist for symbol marks."));
+                             });
+                       });
+                 });
 
-    initPropFunc(
-        propObj,
-        &_y,
-        _yJsonPath,
-        objNumCheck,
-        [&](const Value&) {
-          initPropFunc(propObj, &_y2, _y2JsonPath, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _yc.clearReferences();
-          _ycJsonPath = rapidjson::Pointer();
-        },
-        nullptr,
-        nullptr,
-        [&](const Value&) {
-          initPropFunc(
-              propObj,
-              &_y2,
-              _y2JsonPath,
-              objNumCheck,
-              [&](const Value&) {
-                _yc.clearReferences();
-                _ycJsonPath = rapidjson::Pointer();
-              },
-              nullptr,
-              nullptr,
-              [&](const Value&) {
-                initPropFunc(
-                    propObj, &_yc, _ycJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-                      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
-                          propObj,
-                          "An \"" + _y.getName() + "\", \"" + _y2.getName() + "\", or \"" + _yc.getName() +
-                              "\" mark property must exist for symbol marks."));
-                    });
-              });
-        });
+    initPropFunc(propObj,
+                 &_y,
+                 _yJsonPath,
+                 objNumCheck,
+                 [&](const Value&) {
+                   initPropFunc(propObj,
+                                &_y2,
+                                _y2JsonPath,
+                                objNumCheck,
+                                nullptr,
+                                nullptr,
+                                nullptr,
+                                nullptr);
+                   _yc.clearReferences();
+                   _ycJsonPath = rapidjson::Pointer();
+                 },
+                 nullptr,
+                 nullptr,
+                 [&](const Value&) {
+                   initPropFunc(
+                       propObj,
+                       &_y2,
+                       _y2JsonPath,
+                       objNumCheck,
+                       [&](const Value&) {
+                         _yc.clearReferences();
+                         _ycJsonPath = rapidjson::Pointer();
+                       },
+                       nullptr,
+                       nullptr,
+                       [&](const Value&) {
+                         initPropFunc(
+                             propObj,
+                             &_yc,
+                             _ycJsonPath,
+                             objNumCheck,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             [this, &propObj](const Value&) {
+                               THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+                                   _ctx->getUserWidgetIds(),
+                                   propObj,
+                                   "An \"" + _y.getName() + "\", \"" + _y2.getName() +
+                                       "\", or \"" + _yc.getName() +
+                                       "\" mark property must exist for symbol marks."));
+                             });
+                       });
+                 });
 
     if (!_xJsonPath.GetTokenCount() || !_x2JsonPath.GetTokenCount()) {
       initPropFunc(
-          propObj, &_width, _widthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+          propObj,
+          &_width,
+          _widthJsonPath,
+          objNumCheck,
+          nullptr,
+          nullptr,
+          nullptr,
+          [this, &propObj](const Value&) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(),
                 propObj,
-                "A \"" + _width.getName() + "\" mark property must exist for symbol marks if either the \"" +
+                "A \"" + _width.getName() +
+                    "\" mark property must exist for symbol marks if either the \"" +
                     _x.getName() + "\" or \"" + _x2.getName() + "\" aren't defined."));
           });
     } else {
@@ -312,19 +371,27 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     if (!_yJsonPath.GetTokenCount() || !_y2JsonPath.GetTokenCount()) {
       initPropFunc(
-          propObj, &_height, _heightJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+          propObj,
+          &_height,
+          _heightJsonPath,
+          objNumCheck,
+          nullptr,
+          nullptr,
+          nullptr,
+          [this, &propObj](const Value&) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(),
                 propObj,
-                "A \"" + _height.getName() + "\" mark property must exist for symbol marks if either the \"" +
+                "A \"" + _height.getName() +
+                    "\" mark property must exist for symbol marks if either the \"" +
                     _y.getName() + "\" or \"" + _y2.getName() + "\" aren't defined."));
           });
     } else {
       _heightJsonPath = rapidjson::Pointer();
     }
 
-    auto posDimTypes =
-        getPosAndDimensionTypes(_xJsonPath, _x2JsonPath, _xcJsonPath, _yJsonPath, _y2JsonPath, _ycJsonPath);
+    auto posDimTypes = getPosAndDimensionTypes(
+        _xJsonPath, _x2JsonPath, _xcJsonPath, _yJsonPath, _y2JsonPath, _ycJsonPath);
 
     if (posDimTypes != _posDimTypes) {
       _posDimTypes = posDimTypes;
@@ -334,19 +401,35 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
     const bool preDoFill = _doFill();
     const bool preDoStroke = _doStroke();
 
-    initPropFunc(
-        propObj, &_fillColor, _fillColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _fillColor.initializeValue(::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-        });
+    initPropFunc(propObj,
+                 &_fillColor,
+                 _fillColorJsonPath,
+                 objColorCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) {
+                   _fillColor.initializeValue(
+                       ::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+                 });
 
-    initPropFunc(propObj, &_opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-      _opacity.initializeValue(1.0f);
-    });
+    initPropFunc(propObj,
+                 &_opacity,
+                 _opacityJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _opacity.initializeValue(1.0f); });
 
-    initPropFunc(
-        propObj, &_fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _fillOpacity.initializeValue(1.0f);
-        });
+    initPropFunc(propObj,
+                 &_fillOpacity,
+                 _fillOpacityJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _fillOpacity.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
@@ -354,35 +437,54 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
     // TODO(croot): use opacity as a weight when accumulating
     const auto& fillColorScale = _fillColor.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale || fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f && !_fillOpacity.isDataDriven() &&
-             _fillOpacity.getUniformValue() >= 1.0f),
+        !fillColorScale ||
+            fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
+             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             propObj,
-            "Color property \"" + _fillColor.getName() + "\" is referencing an accumulator scale. The \"" +
-                _opacity.getName() + "\" and \"" + _fillOpacity.getName() +
-                "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
-                "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
+            "Color property \"" + _fillColor.getName() +
+                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
+                "\" and \"" + _fillOpacity.getName() +
+                "\" properties need to be explicitly set to 1 (without a scale "
+                "reference) or removed "
+                "from the vega. Opacities < 1 are currently unsupported with "
+                "accumulation rendering."));
 
     if (_doFill() != preDoFill) {
       setShaderDirty();
     }
 
-    initPropFunc(
-        propObj, &_strokeColor, _strokeColorJsonPath, objColorCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _strokeColor.initializeValue(::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-        });
+    initPropFunc(propObj,
+                 &_strokeColor,
+                 _strokeColorJsonPath,
+                 objColorCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) {
+                   _strokeColor.initializeValue(
+                       ::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+                 });
 
-    initPropFunc(
-        propObj, &_strokeWidth, _strokeWidthJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _strokeWidth.initializeValue(0);
-        });
+    initPropFunc(propObj,
+                 &_strokeWidth,
+                 _strokeWidthJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _strokeWidth.initializeValue(0); });
 
-    initPropFunc(
-        propObj, &_strokeOpacity, _strokeOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _strokeOpacity.initializeValue(1.0f);
-        });
+    initPropFunc(propObj,
+                 &_strokeOpacity,
+                 _strokeOpacityJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _strokeOpacity.initializeValue(1.0f); });
 
     if (_doStroke() != preDoStroke) {
       setShaderDirty();
@@ -425,7 +527,8 @@ bool SymbolMark_Proc::_doStandardBlend() {
       std::smatch val_match;
       std::string search_str = sql_str;
       // hex bins
-      std::regex fn_regex("reg_hex_(?:horiz_|vert_)pixel_bin(?:_x|_y)\\s*\\({1}(.*?,){6}");
+      std::regex fn_regex(
+          "reg_hex_(?:horiz_|vert_)pixel_bin(?:_x|_y)\\s*\\({1}(.*?,){6}");
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
@@ -478,20 +581,27 @@ void SymbolMark_Proc::_updateShader() {
   auto UpdateShaderWithProjection = [&](std::string& vertSrc) {
     if (hasProjection()) {
       const auto projectionPtr = getProjection();
-      RUNTIME_EX_ASSERT(projectionPtr, "Symbol mark references projection but no projection object was found.");
+      RUNTIME_EX_ASSERT(
+          projectionPtr,
+          "Symbol mark references projection but no projection object was found.");
       projectionPtr->updateShader(vertSrc, SymbolMark_Proc_ProjectionPolicy());
     }
   };
 
   std::vector<std::string> shaderSrcs = {
-    _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.vert"),
-    _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.frag")
-    };
+      _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.vert"),
+      _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.frag")};
 
-  boost::replace_first(shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
-  boost::replace_first(shaderSrcs[0], "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
-  boost::replace_first(shaderSrcs[0], "<computeWidth>", std::to_string(static_cast<int>(_posDimTypes.widthType)));
-  boost::replace_first(shaderSrcs[0], "<computeHeight>", std::to_string(static_cast<int>(_posDimTypes.heightType)));
+  boost::replace_first(
+      shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
+  boost::replace_first(
+      shaderSrcs[0], "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
+  boost::replace_first(shaderSrcs[0],
+                       "<computeWidth>",
+                       std::to_string(static_cast<int>(_posDimTypes.widthType)));
+  boost::replace_first(shaderSrcs[0],
+                       "<computeHeight>",
+                       std::to_string(static_cast<int>(_posDimTypes.heightType)));
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
@@ -520,9 +630,10 @@ void SymbolMark_Proc::_updateShader() {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
   }
 
-  boost::replace_first(shaderSrcs[0], 
-                       "<colorConvertSubroutines>", 
-                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
+  boost::replace_first(
+      shaderSrcs[0],
+      "<colorConvertSubroutines>",
+      _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   // Inject scale code as needed and handle projections
   BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);
@@ -586,8 +697,10 @@ void SymbolMark_Proc::_buildFillVAO(const GpuId& gpuId,
     } else {
       RUNTIME_EX_ASSERT(itrSize == vboSize,
                         std::string(*this) +
-                            ": Invalid symbol mark. The sizes of the vertex buffer attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) + "!=" + std::to_string(itrSize));
+                            ": Invalid symbol mark. The sizes of the vertex buffer "
+                            "attributes do not match for gpuId " +
+                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
+                            "!=" + std::to_string(itrSize));
     }
 
     itr->addToVboAttrMap(gpuId, attrMap);
@@ -648,14 +761,16 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
-  activeShader->setUniformAttribute("uViewProjMatrix", _ctx->getViewProjMatrix().getDataArrayRef());
+  activeShader->setUniformAttribute("uViewProjMatrix",
+                                    _ctx->getViewProjMatrix().getDataArrayRef());
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
 }
 
-void SymbolMark_Proc::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
-                                                        const std::set<GpuId>& usedGpus,
-                                                        const std::set<GpuId>& unusedGpus) {
+void SymbolMark_Proc::_updateRenderPropertyGpuResources(
+    const QueryRendererContext* ctx,
+    const std::set<GpuId>& usedGpus,
+    const std::set<GpuId>& unusedGpus) {
   for (auto prop : _usedProps) {
     prop->initGpuResources(ctx, usedGpus, unusedGpus);
   }
@@ -683,7 +798,8 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
   renderer->bindVertexArray(itr->second.vaoPtr);
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToShader(
+        renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
@@ -709,12 +825,13 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
   bool do_std_blend = _doStandardBlend();
   const auto currBlendEqRGB = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
   const auto currBlendEqAlpha = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  ScopeGuard const blendScopeGuard = [renderer, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
-    renderer->disable(GL_PROGRAM_POINT_SIZE);
-    if (!do_std_blend) {
-      renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
-    }
-  };
+  ScopeGuard const blendScopeGuard =
+      [renderer, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
+        renderer->disable(GL_PROGRAM_POINT_SIZE);
+        if (!do_std_blend) {
+          renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+        }
+      };
 
   if (!do_std_blend) {
     renderer->setBlendEquation(GL_MAX);
@@ -727,7 +844,8 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();
   float elapsed = gltimer.getElapsed();
-  std::cout << "SymbolMark_Proc::draw[gpuId:" << gpuId << "] Time: " << elapsed << " ms" << std::endl;
+  std::cout << "SymbolMark_Proc::draw[gpuId:" << gpuId << "] Time: " << elapsed << " ms"
+            << std::endl;
 #endif
 
   return true;

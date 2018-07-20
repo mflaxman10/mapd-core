@@ -1,6 +1,6 @@
 #define WARPSIZE 32
-#include <stdio.h>
 #include <cuda.h>
+#include <stdio.h>
 
 __constant__ unsigned int searchData[32];
 __constant__ unsigned int startBitmasks[4];
@@ -13,9 +13,12 @@ __constant__ unsigned int numSlots[4];
 
 #define SEARCH_OFFSET 32
 
-//__global__ void cudaVLikeCWarp(const unsigned int *data, const unsigned int *startIndex, const unsigned int *endIndex,
-// const unsigned int numElements, const unsigned int searchSlotsLen, unsigned int * matchCount) {
-//    __shared__ unsigned int sharedData [2048]; // 1024 threads / 32 threads/warp = 32 warps * 64 unsigned ints each
+//__global__ void cudaVLikeCWarp(const unsigned int *data, const unsigned int *startIndex,
+// const unsigned int *endIndex,
+// const unsigned int numElements, const unsigned int searchSlotsLen, unsigned int *
+// matchCount) {
+//    __shared__ unsigned int sharedData [2048]; // 1024 threads / 32 threads/warp = 32
+//    warps * 64 unsigned ints each
 //    /*
 //    if (threadIdx.x == 0) {
 //        sharedMatchCount = 0;
@@ -116,9 +119,11 @@ __constant__ unsigned int numSlots[4];
 //            if (warpThreadId == 0 && warpFound) {
 //                localMatchCount++;
 //            }
-//            //int numWarpCycles = (docEnd-docStart+WARPSIZE)/WARPSIZE; // because end is inclusive here
+//            //int numWarpCycles = (docEnd-docStart+WARPSIZE)/WARPSIZE; // because end is
+//            inclusive here
 //            //numCycles =
-//            //for (unsigned int cIndex = docStart + warpThreadId; cIndex < lastIndex; cIndex += WARPSIZE) {
+//            //for (unsigned int cIndex = docStart + warpThreadId; cIndex < lastIndex;
+//            cIndex += WARPSIZE) {
 //        }
 //
 //        i += stride;
@@ -127,9 +132,12 @@ __constant__ unsigned int numSlots[4];
 //        atomicAdd(matchCount, localMatchCount);
 //}
 
-//__global__ void cudaVLikeCWarp(const unsigned int *data, const unsigned int *startIndex, const unsigned int *endIndex,
-// const unsigned int numElements, const unsigned int searchLen, unsigned int * matchCount) {
-//    //__shared__ unsigned int sharedData [2048]; // 1024 threads / 32 threads/warp = 32 warps * 64 unsigned ints each
+//__global__ void cudaVLikeCWarp(const unsigned int *data, const unsigned int *startIndex,
+// const unsigned int *endIndex,
+// const unsigned int numElements, const unsigned int searchLen, unsigned int *
+// matchCount) {
+//    //__shared__ unsigned int sharedData [2048]; // 1024 threads / 32 threads/warp = 32
+//    warps * 64 unsigned ints each
 //    /*
 //    if (threadIdx.x == 0) {
 //        sharedMatchCount = 0;
@@ -195,26 +203,30 @@ __constant__ unsigned int numSlots[4];
 //                    if (localData > 0) {
 //                        if (iteration == 0) {
 //                            for (int charOffset = 0; charOffset < 4; ++charOffset) {
-//                                unsigned int searchDataLocal = searchData[charOffset*8+iteration];
-//                                localData = localData & bitmasks[charOffset];
-//                                newFound += ((1 << charOffset) * (localData == searchDataLocal));
+//                                unsigned int searchDataLocal =
+//                                searchData[charOffset*8+iteration]; localData =
+//                                localData & bitmasks[charOffset]; newFound += ((1 <<
+//                                charOffset) * (localData == searchDataLocal));
 //                            }
 //                        }
 //                        /*
 //                        else {
 //                            for (int charOffset = 0; charOffset < 4; ++charOffset) {
-//                                unsigned int searchDataLocal = searchData[charOffset*8+iteration];
-//                                newFound += ((1 << charOffset) * (localData == searchDataLocal));
+//                                unsigned int searchDataLocal =
+//                                searchData[charOffset*8+iteration]; newFound += ((1 <<
+//                                charOffset) * (localData == searchDataLocal));
 //                            }
 //                        }
 //                        */
 //
 //                        //for (int charOffset = 0; charOffset < 4; ++charOffset) {
 //                        //    if ((found & (1 << charOffset))) {
-//                        //        unsigned int searchDataLocal = searchData[charOffset*8+iteration];
+//                        //        unsigned int searchDataLocal =
+//                        searchData[charOffset*8+iteration];
 //                        //        /*
 //                        //        if (warpId == 0 && i < 32) {
-//                        //            printf ("Doc: %d Thread: %d Offset: %d CharOffset: %d Iteration: %d SearchData:
+//                        //            printf ("Doc: %d Thread: %d Offset: %d CharOffset:
+//                        %d Iteration: %d SearchData:
 //                        %u\n",curWarpDoc,i,offset,charOffset,iteration,searchDataLocal);
 //                        //        }
 //                        //        */
@@ -223,15 +235,17 @@ __constant__ unsigned int numSlots[4];
 //                        //        }
 //                        //        /*
 //                        //        if (warpId == 0 && i < 32) {
-//                        //            printf("Anding local: %u => %u\n",localData,andVal);
+//                        //            printf("Anding local: %u =>
+//                        %u\n",localData,andVal);
 //                        //        }
 //                        //        */
-//                        //        if (localData == searchDataLocal || searchDataLocal == 0) {
+//                        //        if (localData == searchDataLocal || searchDataLocal ==
+//                        0) {
 //                        //             newFound += (1 << charOffset);
 //                        //            /*
 //                        //            if (warpId == 0 && i < 32) {
-//                        //                printf("Newfound Thread: %d Offset: %d: Newfound:
-//                        %d\n",i,charOffset,newFound);
+//                        //                printf("Newfound Thread: %d Offset: %d:
+//                        Newfound: %d\n",i,charOffset,newFound);
 //                        //            }
 //                        //            */
 //                        //         }
@@ -241,8 +255,8 @@ __constant__ unsigned int numSlots[4];
 //                    found = newFound;
 //                    /*
 //                    if (warpId == 0 && i < 32 && found > 0)
-//                        printf("Doc: %d Thread: %d WarpNeighborId: %d Iteration: %d Found: %d\n", curWarpDoc, i,
-//                        warpNeighborId , iteration,found);
+//                        printf("Doc: %d Thread: %d WarpNeighborId: %d Iteration: %d
+//                        Found: %d\n", curWarpDoc, i, warpNeighborId , iteration,found);
 //                    */
 //                    iteration++;
 //                    warpFound = __any(found);
@@ -278,7 +292,8 @@ __global__ void cudaVLikeCWarp2(const unsigned int* data,
                                 const unsigned int numElements,
                                 const unsigned int searchLen,
                                 unsigned int* matchCount) {
-  __shared__ unsigned int sharedData[2048];  // 1024 threads / 32 threads/warp = 32 warps * 64 unsigned ints each
+  __shared__ unsigned int sharedData[2048];  // 1024 threads / 32 threads/warp = 32 warps
+                                             // * 64 unsigned ints each
   /*
   if (threadIdx.x == 0) {
       sharedMatchCount = 0;
@@ -328,7 +343,8 @@ __global__ void cudaVLikeCWarp2(const unsigned int* data,
             iterationData = localData;
             if (iteration == numSearchSlots)
               iterationData = iterationData & endBitmasks[charOffset];
-            found += foundOffset * (iterationData == searchData[charOffset * 8 + iteration]);
+            found +=
+                foundOffset * (iterationData == searchData[charOffset * 8 + iteration]);
             foundOffset *= 2;
             localMatchCount++;
           }
@@ -348,7 +364,8 @@ __global__ void cudaVLikeCWarp2(const unsigned int* data,
                                 const unsigned int numElements,
                                 const unsigned int searchLen,
                                 unsigned int* matchCount) {
-  __shared__ unsigned int sharedData[2048];  // 1024 threads / 32 threads/warp = 32 warps * 64 unsigned ints each
+  __shared__ unsigned int sharedData[2048];  // 1024 threads / 32 threads/warp = 32 warps
+                                             // * 64 unsigned ints each
   /*
   if (threadIdx.x == 0) {
       sharedMatchCount = 0;
@@ -398,7 +415,8 @@ __global__ void cudaVLikeCWarp2(const unsigned int* data,
             iterationData = localData;
             if (iteration == numSearchSlots)
               iterationData = iterationData & endBitmasks[charOffset];
-            found += foundOffset * (iterationData == searchData[charOffset * 8 + iteration]);
+            found +=
+                foundOffset * (iterationData == searchData[charOffset * 8 + iteration]);
             foundOffset *= 2;
             localMatchCount++;
           }

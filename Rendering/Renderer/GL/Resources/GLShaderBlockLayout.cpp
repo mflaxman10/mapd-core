@@ -18,14 +18,15 @@ int GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
 GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
                                          GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType)
-    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED),
-      _bufferType(bufferType),
-      _layoutType(layoutType),
-      _addingAttrs(false) {
-  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER)
+    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED)
+    , _bufferType(bufferType)
+    , _layoutType(layoutType)
+    , _addingAttrs(false) {
+  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
     CHECK(layoutType == ShaderBlockLayoutType::STD430);
-  else
+  } else {
     CHECK(layoutType != ShaderBlockLayoutType::STD430);
+  }
   _itemByteSize = 0;
 }
 
@@ -34,27 +35,31 @@ GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedE
                                          ShaderBlockLayoutType layoutType,
                                          const GLShaderShPtr& shaderPtr,
                                          size_t blockByteSize)
-    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED),
-      _bufferType(bufferType),
-      _layoutType(layoutType),
-      _shaderPtr(shaderPtr),
-      _addingAttrs(false) {
+    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED)
+    , _bufferType(bufferType)
+    , _layoutType(layoutType)
+    , _shaderPtr(shaderPtr)
+    , _addingAttrs(false) {
   _initNumAlignmentBytes();
   _initMaxBlockSize();
 
-  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER)
+  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
     CHECK(layoutType == ShaderBlockLayoutType::STD430);
-  else
+  } else {
     CHECK(layoutType != ShaderBlockLayoutType::STD430);
+  }
 
-  RUNTIME_EX_ASSERT(shaderPtr != nullptr && blockByteSize > 0,
-                    "Cannot create a GLShaderBlockLayout without a shader or without a block size.");
+  RUNTIME_EX_ASSERT(
+      shaderPtr != nullptr && blockByteSize > 0,
+      "Cannot create a GLShaderBlockLayout without a shader or without a block size.");
 
   RUNTIME_EX_ASSERT(static_cast<int>(blockByteSize) <= maxUniformBlockSize,
-                    "Block size of " + std::to_string(blockByteSize) + " bytes exceeds the maximum size of " +
+                    "Block size of " + std::to_string(blockByteSize) +
+                        " bytes exceeds the maximum size of " +
                         std::to_string(maxUniformBlockSize) + " bytes.");
 
-  if (layoutType == ShaderBlockLayoutType::PACKED || layoutType == ShaderBlockLayoutType::SHARED) {
+  if (layoutType == ShaderBlockLayoutType::PACKED ||
+      layoutType == ShaderBlockLayoutType::SHARED) {
     _itemByteSize = blockByteSize;
   }
 }
@@ -62,7 +67,8 @@ GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedE
 GLShaderBlockLayout::~GLShaderBlockLayout() {}
 
 bool GLShaderBlockLayout::operator==(const GLShaderBlockLayout& layout) const {
-  bool checkAttrs = (getLayoutType() == layout.getLayoutType() && getNumBytesInBlock() == layout.getNumBytesInBlock() &&
+  bool checkAttrs = (getLayoutType() == layout.getLayoutType() &&
+                     getNumBytesInBlock() == layout.getNumBytesInBlock() &&
                      numAttributes() == layout.numAttributes());
 
   if (checkAttrs) {
@@ -91,21 +97,24 @@ void GLShaderBlockLayout::beginAddingAttrs() {
 }
 
 void GLShaderBlockLayout::endAddingAttrs() {
-  if (_bufferType == GLBufferType::UNIFORM_BUFFER && _layoutType == ShaderBlockLayoutType::STD140) {
+  if (_bufferType == GLBufferType::UNIFORM_BUFFER &&
+      _layoutType == ShaderBlockLayoutType::STD140) {
     static const size_t byteAlignment = 4 * sizeof(float);
     size_t offset;
     if ((offset = _itemByteSize % byteAlignment) != 0) {
       // TODO(croot) - this shouldn't happen here. The re-alignment
       // should be done per attr and needs to match the offset that
-      // would result from a glGetActiveUniformsiv(programId, 1, &attrIdx, GL_UNIFORM_OFFSET, &attrOffset)
-      // call. Would adding dummy attrs in such a case make sense? If so, here's some code
-      // that would do that.
+      // would result from a glGetActiveUniformsiv(programId, 1, &attrIdx,
+      // GL_UNIFORM_OFFSET, &attrOffset) call. Would adding dummy attrs in such a case
+      // make sense? If so, here's some code that would do that.
       //
       // auto bytesLeft = byteAlignment - offset;
       // RUNTIME_EX_ASSERT(bytesLeft % 4 == 0,
-      //                   "Cannot re-align GLShaderBlockLayout. There are currently " + std::to_string(_itemByteSize) +
+      //                   "Cannot re-align GLShaderBlockLayout. There are currently " +
+      //                   std::to_string(_itemByteSize) +
       //                       " bytes in the layout and " + std::to_string(bytesLeft) +
-      //                       " bytes are needed to re-align, but the bytes left need to be a multiple of 4.");
+      //                       " bytes are needed to re-align, but the bytes left need to
+      //                       be a multiple of 4.");
       // static const std::string dummyPrefix = "_blocklayout_dummy";
       // for (size_t i = 0; i < bytesLeft / 4; ++i) {
       //   this->addAttribute<float>(dummyPrefix + std::to_string(i));
@@ -118,15 +127,19 @@ void GLShaderBlockLayout::endAddingAttrs() {
   _addingAttrs = false;
 }
 
-void GLShaderBlockLayout::addAttribute(const std::string& attrName, const GLBufferAttrType type) {
-  CHECK(_addingAttrs) << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-  RUNTIME_EX_ASSERT(
-      _layoutType == ShaderBlockLayoutType::STD140 || _layoutType == ShaderBlockLayoutType::STD430,
-      "Cannot add attribute " + attrName +
-          ". Attributes can only be added to a std140 or std430 shader block layout via this public interface.");
+void GLShaderBlockLayout::addAttribute(const std::string& attrName,
+                                       const GLBufferAttrType type) {
+  CHECK(_addingAttrs)
+      << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
+  RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::STD140 ||
+                        _layoutType == ShaderBlockLayoutType::STD430,
+                    "Cannot add attribute " + attrName +
+                        ". Attributes can only be added to a std140 or std430 shader "
+                        "block layout via this public interface.");
 
   RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                    "GLShaderBlockLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
+                    "GLShaderBlockLayout::addAttribute(): attribute " + attrName +
+                        " already exists in the layout.");
 
   int enumVal = static_cast<int>(type);
   BaseTypeGL* typeGL = attrTypeInfo[enumVal].get();
@@ -246,8 +259,8 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName, const GLBuff
 std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockName,
                                                       const std::string& instanceName,
                                                       StorageQualifier storageQualifier) {
-  CHECK(!_addingAttrs)
-      << "Please call the endAddingAttrs() method before calling methods requiring the all attributes to be added.";
+  CHECK(!_addingAttrs) << "Please call the endAddingAttrs() method before calling "
+                          "methods requiring the all attributes to be added.";
 
   std::string rtn;
 
@@ -281,7 +294,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     }
   } else if (storageQualifier == StorageQualifier::BUFFER) {
     // only std430 supported for these
-    CHECK(_layoutType == ShaderBlockLayoutType::STD430) << "SSBOs only support std430 layout";
+    CHECK(_layoutType == ShaderBlockLayoutType::STD430)
+        << "SSBOs only support std430 layout";
 
     // also must have valid instance name
     CHECK_GT(instanceName.length(), 0) << "SSBOs must have a valid instance name";
@@ -302,7 +316,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
   return rtn;
 }
 
-int GLShaderBlockLayout::_addDataFromSizeInternal(const int datasz, const int numcomponents) {
+int GLShaderBlockLayout::_addDataFromSizeInternal(const int datasz,
+                                                  const int numcomponents) {
   int offset = 0;
   switch (_layoutType) {
     case ShaderBlockLayoutType::STD140:
@@ -338,14 +353,17 @@ void GLShaderBlockLayout::bindToShader(GLShader* activeShader,
                                        const std::string& shaderAttr,
                                        const size_t numInstacesPerAttr) const {
   THROW_RUNTIME_EX(
-      "A GLShaderBlockLayout cannot be bound to a shader. It is instead defined by a shader via a shader storage "
+      "A GLShaderBlockLayout cannot be bound to a shader. It is instead defined by a "
+      "shader via a shader storage "
       "block.")
 }
 
 void GLShaderBlockLayout::_initNumAlignmentBytes() {
   if (uniformBufferOffsetAlignment < 0) {
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniformBufferOffsetAlignment));
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &shaderStorageBufferOffsetAlignment));
+    MAPD_CHECK_GL_ERROR(
+        glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uniformBufferOffsetAlignment));
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT,
+                                      &shaderStorageBufferOffsetAlignment));
     CHECK(uniformBufferOffsetAlignment > 0);
     CHECK(shaderStorageBufferOffsetAlignment > 0);
   }
@@ -354,7 +372,8 @@ void GLShaderBlockLayout::_initNumAlignmentBytes() {
 void GLShaderBlockLayout::_initMaxBlockSize() {
   if (maxUniformBlockSize < 0) {
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &maxUniformBlockSize));
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxShaderStorageBlockSize));
+    MAPD_CHECK_GL_ERROR(
+        glGetIntegerv(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxShaderStorageBlockSize));
   }
 }
 

@@ -1,8 +1,8 @@
 #include "Utils.h"
 #include "../Utils/RapidJSONUtils.h"
+#include "LineMark.h"
 #include "PointMark.h"
 #include "PolyMark.h"
-#include "LineMark.h"
 #include "SymbolMark.h"
 #include "SymbolMark_Proc.h"
 
@@ -10,8 +10,10 @@ namespace QueryRenderer {
 
 GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
   rapidjson::Value::ConstMemberIterator itr;
-  RUNTIME_EX_ASSERT((itr = obj.FindMember("type")) != obj.MemberEnd() && itr->value.IsString(),
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "a mark object must have a \"type\" string property."));
+  RUNTIME_EX_ASSERT(
+      (itr = obj.FindMember("type")) != obj.MemberEnd() && itr->value.IsString(),
+      RapidJSONUtils::getJsonParseErrorStr(
+          obj, "a mark object must have a \"type\" string property."));
 
   std::string strGeomType(itr->value.GetString());
 
@@ -26,15 +28,16 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
   } else if (strGeomType == "legacysymbol") {
     return GeomType::LEGACY_SYMBOLS;
   } else {
-    THROW_RUNTIME_EX(
-        RapidJSONUtils::getJsonParseErrorStr(obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
+    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+        obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
   }
 }
 
 GeomConfigShPtr createMark(const rapidjson::Value& obj,
                            const rapidjson::Pointer& objPath,
                            const QueryRendererContextShPtr& ctx) {
-  RUNTIME_EX_ASSERT(obj.IsObject(), RapidJSONUtils::getJsonParseErrorStr(obj, "marks must be objects."));
+  RUNTIME_EX_ASSERT(obj.IsObject(),
+                    RapidJSONUtils::getJsonParseErrorStr(obj, "marks must be objects."));
 
   switch (getMarkTypeFromJSONObj(obj)) {
     case GeomType::POINTS:

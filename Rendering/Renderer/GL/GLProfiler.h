@@ -3,9 +3,9 @@
 
 #include <glbinding/gl/types.h>
 #include <chrono>
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
+#include <vector>
 
 #define GLRENDERER_PROFILE_NONE 0
 #define GLRENDERER_PROFILE_CPU 1
@@ -38,7 +38,9 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
   using duration_t = std::chrono::duration<double, std::ratio<1, 1000>>;  // milliseconds
 
   // Contains information about a profiler section
-  typedef struct query_pair_t { unsigned int queries[2]; } query_pair;
+  typedef struct query_pair_t {
+    unsigned int queries[2];
+  } query_pair;
 
   // Slices hold data for the profile slice (slice is typically a 'frame'
   // but can be any 'step' in a repeated process.) This ends up being
@@ -97,7 +99,8 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
   GLProfiler(const std::string& name, bool profileGL = false);
   ~GLProfiler() = default;
 
-  std::unique_ptr<SectionUpdater> scopedSection(const std::string& name, bool profileGL = false);
+  std::unique_ptr<SectionUpdater> scopedSection(const std::string& name,
+                                                bool profileGL = false);
   // TODO: manual section with Enter/Leave
   void accumulateSection(SectionPtr pSection, bool isLeavingScope);
 
@@ -148,11 +151,15 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
 #define GLRENDERER_PROFILE(profiler, name)
 #define GLRENDERER_PROFILE_GL(profiler, name)
 #elif GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU
-#define GLRENDERER_PROFILE(profiler, name) auto __profile_section = profiler->scopedSection(name)
-#define GLRENDERER_PROFILE_GL(profiler, name) auto __profile_section = profiler->scopedSection(name)
+#define GLRENDERER_PROFILE(profiler, name) \
+  auto __profile_section = profiler->scopedSection(name)
+#define GLRENDERER_PROFILE_GL(profiler, name) \
+  auto __profile_section = profiler->scopedSection(name)
 #elif GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-#define GLRENDERER_PROFILE(profiler, name) auto __profile_section = profiler->scopedSection(name)
-#define GLRENDERER_PROFILE_GL(profiler, name) auto __profile_section_gl = profiler->scopedSection(name, true)
+#define GLRENDERER_PROFILE(profiler, name) \
+  auto __profile_section = profiler->scopedSection(name)
+#define GLRENDERER_PROFILE_GL(profiler, name) \
+  auto __profile_section_gl = profiler->scopedSection(name, true)
 #endif  //
 
 }  // namespace GL

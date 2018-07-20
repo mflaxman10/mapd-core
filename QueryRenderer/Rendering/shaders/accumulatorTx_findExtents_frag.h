@@ -4,9 +4,9 @@
 #include <string>
 
 namespace QueryRenderer {
-// NOTE(adb): Replacing subroutines with two separate shaders due to Intel compatibility issues. Specifically, Intel
-// GLSL compiler seems to over-aggressively optimize resulting in `getAccumulatedCnt` always returning 0 when using
-// subroutines.
+// NOTE(adb): Replacing subroutines with two separate shaders due to Intel compatibility
+// issues. Specifically, Intel GLSL compiler seems to over-aggressively optimize resulting
+// in `getAccumulatedCnt` always returning 0 when using subroutines.
 struct AccumulatorTx_FindExtents_frag {
   static const std::string single_val_fcns;
   static const std::string array_fcns;

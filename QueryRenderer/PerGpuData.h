@@ -51,7 +51,8 @@ struct TmpLineBufferWkPtrs {
 
 typedef std::unordered_map<std::string, TmpPolyBufferWkPtrs> TmpPolyBufferWkPtrMap;
 typedef std::unordered_map<std::string, TmpLineBufferWkPtrs> TmpLineBufferWkPtrMap;
-typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup> TmpRowsAndPolysPerRenderGroupMap;
+typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup>
+    TmpRowsAndPolysPerRenderGroupMap;
 
 struct RootPerGpuData {
   GpuId gpuId;
@@ -122,14 +123,17 @@ struct RootPerGpuData {
 struct inorder {};
 struct RootPerGpuDataId {
   typedef GpuId result_type;
-  result_type operator()(const RootPerGpuDataShPtr& perGpuData) const { return perGpuData->gpuId; }
+  result_type operator()(const RootPerGpuDataShPtr& perGpuData) const {
+    return perGpuData->gpuId;
+  }
 };
 
-typedef ::boost::multi_index_container<RootPerGpuDataShPtr,
-                                       ::boost::multi_index::indexed_by<
-                                           // hashed on gpuId
-                                           ::boost::multi_index::ordered_unique<RootPerGpuDataId>,
-                                           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
+typedef ::boost::multi_index_container<
+    RootPerGpuDataShPtr,
+    ::boost::multi_index::indexed_by<
+        // hashed on gpuId
+        ::boost::multi_index::ordered_unique<RootPerGpuDataId>,
+        ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
     RootPerGpuDataMap;
 
 typedef RootPerGpuDataMap::index<inorder>::type RootPerGpuDataMap_in_order;
@@ -138,9 +142,12 @@ struct BasePerGpuData {
   RootPerGpuDataWkPtr rootPerGpuData;
 
   BasePerGpuData() : rootPerGpuData() {}
-  explicit BasePerGpuData(const RootPerGpuDataShPtr& rootPerGpuData) : rootPerGpuData(rootPerGpuData) {}
-  explicit BasePerGpuData(const BasePerGpuData& gpuData) : rootPerGpuData(gpuData.rootPerGpuData) {}
-  explicit BasePerGpuData(BasePerGpuData&& data) noexcept : rootPerGpuData(std::move(data.rootPerGpuData)) {}
+  explicit BasePerGpuData(const RootPerGpuDataShPtr& rootPerGpuData)
+      : rootPerGpuData(rootPerGpuData) {}
+  explicit BasePerGpuData(const BasePerGpuData& gpuData)
+      : rootPerGpuData(gpuData.rootPerGpuData) {}
+  explicit BasePerGpuData(BasePerGpuData&& data) noexcept
+      : rootPerGpuData(std::move(data.rootPerGpuData)) {}
   virtual ~BasePerGpuData() {
     // need to make active to properly destroy gpu resources
     // TODO(croot): uncomment this if we have GL resources at

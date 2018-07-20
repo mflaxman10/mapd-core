@@ -1,12 +1,12 @@
 #ifndef QUERYRENDERER_RENDERQUERYEXECUTETYPES_H_
 #define QUERYRENDERER_RENDERQUERYEXECUTETYPES_H_
 
+#include <Catalog/TableDescriptor.h>
+#include <QueryEngine/ResultRows.h>
+#include <QueryEngine/TargetMetaInfo.h>
+#include <rapidjson/document.h>
 #include "Types.h"
 #include "Utils/AnyDataType.h"
-#include <Catalog/TableDescriptor.h>
-#include <QueryEngine/TargetMetaInfo.h>
-#include <QueryEngine/ResultRows.h>
-#include <rapidjson/document.h>
 
 class Executor;
 
@@ -35,13 +35,15 @@ struct RenderQueryExecuteTimer {
   int64_t render_time_ms;
 
   RenderQueryExecuteTimer()
-      : queue_time_ms(0),
-        query_parse_time_ms(0),
-        query_execution_time_ms(0),
-        vega_parse_time_ms(0),
-        render_time_ms(0) {}
+      : queue_time_ms(0)
+      , query_parse_time_ms(0)
+      , query_execution_time_ms(0)
+      , vega_parse_time_ms(0)
+      , render_time_ms(0) {}
 
-  inline int64_t getFullExecutionTime() const { return query_parse_time_ms + query_execution_time_ms; }
+  inline int64_t getFullExecutionTime() const {
+    return query_parse_time_ms + query_execution_time_ms;
+  }
   inline int64_t getFullRenderTime() const { return vega_parse_time_ms + render_time_ms; }
 };
 
@@ -57,19 +59,19 @@ struct RenderQueryParseData {
                        const std::vector<DBTableInfo>& referenced_tables,
                        const QueryDataLayoutShPtr vbo_data_layout,
                        const QueryDataLayoutShPtr ssbo_data_layout)
-      : target_meta_info(target_meta_info),
-        referenced_tables(referenced_tables),
-        vbo_data_layout(vbo_data_layout),
-        ssbo_data_layout(ssbo_data_layout) {}
+      : target_meta_info(target_meta_info)
+      , referenced_tables(referenced_tables)
+      , vbo_data_layout(vbo_data_layout)
+      , ssbo_data_layout(ssbo_data_layout) {}
 
   RenderQueryParseData(const std::vector<TargetMetaInfo>&& target_meta_info,
                        const std::vector<DBTableInfo>&& referenced_tables,
                        const QueryDataLayoutShPtr vbo_data_layout,
                        const QueryDataLayoutShPtr ssbo_data_layout)
-      : target_meta_info(std::move(target_meta_info)),
-        referenced_tables(std::move(referenced_tables)),
-        vbo_data_layout(vbo_data_layout),
-        ssbo_data_layout(ssbo_data_layout) {}
+      : target_meta_info(std::move(target_meta_info))
+      , referenced_tables(std::move(referenced_tables))
+      , vbo_data_layout(vbo_data_layout)
+      , ssbo_data_layout(ssbo_data_layout) {}
 };
 
 using QueryParseCB = std::function<RenderQueryParseData(RenderQueryExecuteTimer&,
@@ -91,10 +93,13 @@ struct RenderQueryExecuteData {
                          const std::shared_ptr<ResultSet> result_rows,
                          const bool in_situ_data,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
-      : query_parse_data(target_meta_info, referenced_tables, vbo_data_layout, ssbo_data_layout),
-        result_rows(result_rows),
-        in_situ_data(in_situ_data),
-        row_set_mem_owner(row_set_mem_owner) {}
+      : query_parse_data(target_meta_info,
+                         referenced_tables,
+                         vbo_data_layout,
+                         ssbo_data_layout)
+      , result_rows(result_rows)
+      , in_situ_data(in_situ_data)
+      , row_set_mem_owner(row_set_mem_owner) {}
 
   RenderQueryExecuteData(const std::vector<TargetMetaInfo>&& target_meta_info,
                          const std::vector<DBTableInfo>&& referenced_tables,
@@ -103,15 +108,26 @@ struct RenderQueryExecuteData {
                          const std::shared_ptr<ResultSet> result_rows,
                          const bool in_situ_data,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
-      : query_parse_data(target_meta_info, referenced_tables, vbo_data_layout, ssbo_data_layout),
-        result_rows(result_rows),
-        in_situ_data(in_situ_data),
-        row_set_mem_owner(row_set_mem_owner) {}
+      : query_parse_data(target_meta_info,
+                         referenced_tables,
+                         vbo_data_layout,
+                         ssbo_data_layout)
+      , result_rows(result_rows)
+      , in_situ_data(in_situ_data)
+      , row_set_mem_owner(row_set_mem_owner) {}
 
-  QueryDataLayoutShPtr getVboDataLayout() const { return query_parse_data.vbo_data_layout; }
-  QueryDataLayoutShPtr getSsboDataLayout() const { return query_parse_data.ssbo_data_layout; }
-  const std::vector<TargetMetaInfo>& getTargetMetaInfo() const { return query_parse_data.target_meta_info; }
-  const std::vector<DBTableInfo>& getReferencedTables() const { return query_parse_data.referenced_tables; }
+  QueryDataLayoutShPtr getVboDataLayout() const {
+    return query_parse_data.vbo_data_layout;
+  }
+  QueryDataLayoutShPtr getSsboDataLayout() const {
+    return query_parse_data.ssbo_data_layout;
+  }
+  const std::vector<TargetMetaInfo>& getTargetMetaInfo() const {
+    return query_parse_data.target_meta_info;
+  }
+  const std::vector<DBTableInfo>& getReferencedTables() const {
+    return query_parse_data.referenced_tables;
+  }
 };
 
 using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
@@ -145,11 +161,11 @@ struct RawPassData {
               const std::vector<uint8_t>&& inRowIdsA,
               const std::vector<uint8_t>&& inRowIdsB,
               const std::vector<uint8_t>&& inTableIds)
-      : numChannels(numChannels),
-        pixels(std::move(inPixels)),
-        rowIdsA(std::move(inRowIdsA)),
-        rowIdsB(std::move(inRowIdsB)),
-        tableIds(std::move(inTableIds)) {}
+      : numChannels(numChannels)
+      , pixels(std::move(inPixels))
+      , rowIdsA(std::move(inRowIdsA))
+      , rowIdsB(std::move(inRowIdsB))
+      , tableIds(std::move(inTableIds)) {}
 
   RawPassData(const int width,
               const int height,
@@ -167,23 +183,29 @@ struct RawPassData {
               const std::vector<uint8_t>&& inRowIdsA,
               const std::vector<uint8_t>&& inRowIdsB,
               const std::vector<uint8_t>&& inTableIds)
-      : numChannels(0),
-        accumData(std::move(inAccumData)),
-        rowIdsA(std::move(inRowIdsA)),
-        rowIdsB(std::move(inRowIdsB)),
-        tableIds(std::move(inTableIds)) {}
+      : numChannels(0)
+      , accumData(std::move(inAccumData))
+      , rowIdsA(std::move(inRowIdsA))
+      , rowIdsB(std::move(inRowIdsB))
+      , tableIds(std::move(inTableIds)) {}
 
   bool isEmpty() const { return pixels.size() == 0 && accumData.size() == 0; }
   bool isAccumulationLayer() const { return accumData.size() > 0; }
 
-  std::unique_ptr<unsigned char[]> getUncompressedPixels(const int width, const int height) const;
-  std::unique_ptr<uint32_t[]> getUncompressedRowIdsA(const int width, const int height) const;
-  std::unique_ptr<uint32_t[]> getUncompressedRowIdsB(const int width, const int height) const;
-  std::unique_ptr<int32_t[]> getUncompressedTableIds(const int width, const int height) const;
+  std::unique_ptr<unsigned char[]> getUncompressedPixels(const int width,
+                                                         const int height) const;
+  std::unique_ptr<uint32_t[]> getUncompressedRowIdsA(const int width,
+                                                     const int height) const;
+  std::unique_ptr<uint32_t[]> getUncompressedRowIdsB(const int width,
+                                                     const int height) const;
+  std::unique_ptr<int32_t[]> getUncompressedTableIds(const int width,
+                                                     const int height) const;
   std::vector<uint32_t> getUncompressedAccumData(const int width, const int height) const;
 
   size_t getCompressedBytes() const {
-    return (pixels.size() + rowIdsA.size() + rowIdsB.size() + tableIds.size() + accumData.size()) * sizeof(uint8_t);
+    return (pixels.size() + rowIdsA.size() + rowIdsB.size() + tableIds.size() +
+            accumData.size()) *
+           sizeof(uint8_t);
   }
 
  private:
@@ -259,7 +281,10 @@ struct HitInfo {
   int16_t nodeIdx;  // stores the node index in a distributed server setup
 
   HitInfo() : tableId(0), rowId(0), vegaDataId(0), nodeIdx(0) {}
-  HitInfo(const TableId tableId, const uint64_t rowId, const uint8_t vegaDataId, const int16_t nodeIdx = -1)
+  HitInfo(const TableId tableId,
+          const uint64_t rowId,
+          const uint8_t vegaDataId,
+          const int16_t nodeIdx = -1)
       : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId), nodeIdx(nodeIdx) {}
 };
 
@@ -270,18 +295,27 @@ struct RenderRequestInfo {
   int64_t total_execution_time_ms;
   int64_t total_render_time_ms;
 
-  RenderRequestInfo() : renderData(""), total_execution_time_ms(0), total_render_time_ms(0) {}
+  RenderRequestInfo()
+      : renderData(""), total_execution_time_ms(0), total_render_time_ms(0) {}
 
-  RenderRequestInfo(const std::string& png_str, const int64_t exec_time, const int64_t render_time)
-      : renderData(png_str), total_execution_time_ms(exec_time), total_render_time_ms(render_time) {}
+  RenderRequestInfo(const std::string& png_str,
+                    const int64_t exec_time,
+                    const int64_t render_time)
+      : renderData(png_str)
+      , total_execution_time_ms(exec_time)
+      , total_render_time_ms(render_time) {}
 
-  RenderRequestInfo(RenderOutput&& data, const int64_t exec_time, const int64_t render_time)
-      : renderData(std::move(data)), total_execution_time_ms(exec_time), total_render_time_ms(render_time) {}
+  RenderRequestInfo(RenderOutput&& data,
+                    const int64_t exec_time,
+                    const int64_t render_time)
+      : renderData(std::move(data))
+      , total_execution_time_ms(exec_time)
+      , total_render_time_ms(render_time) {}
 
   RenderRequestInfo(RenderRequestInfo&& other)
-      : renderData(std::move(other.renderData)),
-        total_execution_time_ms(std::move(other.total_execution_time_ms)),
-        total_render_time_ms(std::move(other.total_render_time_ms)) {}
+      : renderData(std::move(other.renderData))
+      , total_execution_time_ms(std::move(other.total_execution_time_ms))
+      , total_render_time_ms(std::move(other.total_render_time_ms)) {}
 
   RenderRequestInfo& operator=(RenderRequestInfo&& other) {
     renderData = std::move(other.renderData);
@@ -291,11 +325,14 @@ struct RenderRequestInfo {
   }
 };
 
-using QueryRenderCB = std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)>;
+using QueryRenderCB =
+    std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)>;
 
 using AggDataMap = std::unordered_map<
     std::string,
-    std::unordered_map<std::string, std::unordered_map<std::string, std::unordered_map<std::string, AggDataList>>>>;
+    std::unordered_map<
+        std::string,
+        std::unordered_map<std::string, std::unordered_map<std::string, AggDataList>>>>;
 
 }  // namespace QueryRenderer
 

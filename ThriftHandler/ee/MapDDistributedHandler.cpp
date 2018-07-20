@@ -10,20 +10,25 @@ TQueryResult aggregate_execution_times(const std::vector<TQueryResult>& all_resu
     CHECK(result.row_set.rows.empty() && result.row_set.columns.empty());
   }
   const auto max_execution_time_it =
-      std::max_element(all_results.begin(), all_results.end(), [](const TQueryResult& lhs, const TQueryResult& rhs) {
-        return lhs.execution_time_ms < rhs.execution_time_ms;
-      });
+      std::max_element(all_results.begin(),
+                       all_results.end(),
+                       [](const TQueryResult& lhs, const TQueryResult& rhs) {
+                         return lhs.execution_time_ms < rhs.execution_time_ms;
+                       });
   const auto max_total_time_it =
-      std::max_element(all_results.begin(), all_results.end(), [](const TQueryResult& lhs, const TQueryResult& rhs) {
-        return lhs.total_time_ms < rhs.total_time_ms;
-      });
+      std::max_element(all_results.begin(),
+                       all_results.end(),
+                       [](const TQueryResult& lhs, const TQueryResult& rhs) {
+                         return lhs.total_time_ms < rhs.total_time_ms;
+                       });
   TQueryResult agggregated_result;
   agggregated_result.execution_time_ms = max_execution_time_it->execution_time_ms;
   agggregated_result.total_time_ms = max_total_time_it->total_time_ms;
   return agggregated_result;
 }
 
-std::vector<TColumnRange> column_ranges_to_thrift(const AggregatedColRange& column_ranges) {
+std::vector<TColumnRange> column_ranges_to_thrift(
+    const AggregatedColRange& column_ranges) {
   std::vector<TColumnRange> thrift_column_ranges;
   const auto& column_ranges_map = column_ranges.asMap();
   for (const auto& kv : column_ranges_map) {
@@ -41,8 +46,9 @@ std::vector<TColumnRange> column_ranges_to_thrift(const AggregatedColRange& colu
         break;
       case ExpressionRangeType::Float:
       case ExpressionRangeType::Double:
-        thrift_column_range.type = expr_range.getType() == ExpressionRangeType::Float ? TExpressionRangeType::FLOAT
-                                                                                      : TExpressionRangeType::DOUBLE;
+        thrift_column_range.type = expr_range.getType() == ExpressionRangeType::Float
+                                       ? TExpressionRangeType::FLOAT
+                                       : TExpressionRangeType::DOUBLE;
         thrift_column_range.fp_min = expr_range.getFpMin();
         thrift_column_range.fp_max = expr_range.getFpMax();
         thrift_column_range.has_nulls = expr_range.hasNulls();
@@ -70,7 +76,8 @@ std::vector<TDictionaryGeneration> string_dictionary_generations_to_thrift(
   return thrift_dictionary_generations;
 }
 
-std::vector<TTableGeneration> table_generations_to_thrift(const TableGenerations& table_generations) {
+std::vector<TTableGeneration> table_generations_to_thrift(
+    const TableGenerations& table_generations) {
   std::vector<TTableGeneration> thrift_table_generations;
   for (const auto& kv : table_generations.asMap()) {
     TTableGeneration table_generation;
@@ -83,7 +90,8 @@ std::vector<TTableGeneration> table_generations_to_thrift(const TableGenerations
 }
 #else
 void throw_distributed_disabled() {
-  throw std::runtime_error("Distributed mode is only available in the Enterprise Edition.");
+  throw std::runtime_error(
+      "Distributed mode is only available in the Enterprise Edition.");
 }
 #endif  // MAPD_EDITION_EE
 
@@ -101,7 +109,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   std::map<std::string, bool> tableNames;
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
-    const auto query_ra = mapd_handler_->parse_to_ra(query_str, session_info, &tableNames);
+    const auto query_ra =
+        mapd_handler_->parse_to_ra(query_str, session_info, &tableNames);
     if (pw.is_select_calcite_explain) {
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
@@ -110,16 +119,20 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     // UPDATE/DELETE needs to get a checkpoint lock as the first lock
     mapd_unique_lock<mapd_shared_mutex> chkptlLock;
-    for (const auto& table : tableNames)
-      if (table.second)
+    for (const auto& table : tableNames) {
+      if (table.second) {
         chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
             session_info.get_catalog(), table.first, LockType::CheckpointLock);
+      }
+    }
     // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
     mapd_shared_lock<mapd_shared_mutex> executeReadLock(
         *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
     std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
-    getTableLocks<mapd_shared_mutex>(
-        session_info.get_catalog(), tableNames, readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+    getTableLocks<mapd_shared_mutex>(session_info.get_catalog(),
+                                     tableNames,
+                                     readUpdateDeleteLocks,
+                                     LockType::UpdateDeleteLock);
 
     ExecutionOptions eo = {false,
                            mapd_handler_->allow_multifrag_,
@@ -131,17 +144,21 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                            g_enable_dynamic_watchdog,
                            g_dynamic_watchdog_time_limit};
     const auto clock_begin = timer_start();
-    auto executor = Executor::getExecutor(session_info.get_catalog().get_currentDB().dbId);
-    const auto result = leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
+    auto executor =
+        Executor::getExecutor(session_info.get_catalog().get_currentDB().dbId);
+    const auto result =
+        leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
     _return.total_time_ms = timer_stop(clock_begin);
     _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
-    mapd_handler_->convert_rows(_return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
+    mapd_handler_->convert_rows(
+        _return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
   } else if (pw.is_update_dml) {
-    std::unique_ptr<Planner::RootPlan> plan_ptr(
-        mapd_handler_->parse_to_plan_legacy(MapDHandler::apply_copy_to_shim(query_str), session_info, "validate"));
+    std::unique_ptr<Planner::RootPlan> plan_ptr(mapd_handler_->parse_to_plan_legacy(
+        MapDHandler::apply_copy_to_shim(query_str), session_info, "validate"));
     const auto stmt_type = plan_ptr->get_stmt_type();
     CHECK_EQ(kINSERT, stmt_type);
-    const auto td = session_info.get_catalog().getMetadataForTable(plan_ptr->get_result_table_id());
+    const auto td =
+        session_info.get_catalog().getMetadataForTable(plan_ptr->get_result_table_id());
     CHECK(td);
     if (td && td->nShards) {
       throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
@@ -169,8 +186,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                       at_most_n);
       return;
     }
-    std::future<TQueryResult> aggregator_future{
-        std::async(std::launch::async, [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
+    std::future<TQueryResult> aggregator_future{std::async(
+        std::launch::async,
+        [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
           TQueryResult result;
           mapd_handler_->sql_execute_impl(result,
                                           session_info,
@@ -202,25 +220,31 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   // UPDATE/DELETE needs to get a checkpoint lock as the first lock
   std::map<std::string, bool> tableNames;
   getTableNames(tableNames, query_ra);
-  for (const auto& table : tableNames)
+  for (const auto& table : tableNames) {
     if (table.second) {
       chkptlLock.reset(new mapd_unique_lock<mapd_shared_mutex>(
-          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock, ChunkKey())));
+          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
+                                                          ChunkKey())));
       *chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
           session_info.get_catalog(), table.first, LockType::CheckpointLock);
     }
+  }
   // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
   //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
   // multiple Thrift requests between aggregator and leaf, so we need these locks
   // span over multi phases till query result is released in execute_first_step!
-  executeReadLock.reset(
-      new mapd_shared_lock<mapd_shared_mutex>(*LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
+  executeReadLock.reset(new mapd_shared_lock<mapd_shared_mutex>(
+      *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
   readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<VLock>>);
-  getTableLocks<mapd_shared_mutex>(
-      session_info.get_catalog(), tableNames, *readUpdateDeleteLocks, LockType::UpdateDeleteLock);
+  getTableLocks<mapd_shared_mutex>(session_info.get_catalog(),
+                                   tableNames,
+                                   *readUpdateDeleteLocks,
+                                   LockType::UpdateDeleteLock);
 
-  CompilationOptions co = {
-      session_info.get_executor_device_type(), true, ExecutorOptLevel::Default, g_enable_dynamic_watchdog};
+  CompilationOptions co = {session_info.get_executor_device_type(),
+                           true,
+                           ExecutorOptLevel::Default,
+                           g_enable_dynamic_watchdog};
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,
                          just_explain,
@@ -241,14 +265,16 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   auto closure = PendingExecutionClosure::create(ra, ra_executor, cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
-  _return.dictionary_generations = string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
+  _return.dictionary_generations =
+      string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
   _return.table_generations = table_generations_to_thrift(closure->getTableGenerations());
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
+void MapDLeafHandler::execute_first_step(TStepResult& _return,
+                                         const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE
   // move the semi-persistent locks to make them become auto scoped so that
   // they will be released but won't be until first_step_result is destructed.
@@ -262,17 +288,22 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return, const TPendingQue
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-  auto ms = measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
-  LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was " << ms << "ms, serialized to "
-            << _return.serialized_rows.size() << " bytes";
+  auto ms =
+      measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
+  LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was "
+            << ms << "ms, serialized to " << _return.serialized_rows.size() << " bytes";
 
   if (_return.serialized_rows.size() > MapDHandler::max_bytes_for_thrift()) {
-    throw std::runtime_error("Serialized rows too big: " + std::to_string(_return.serialized_rows.size()) + " bytes");
+    throw std::runtime_error("Serialized rows too big: " +
+                             std::to_string(_return.serialized_rows.size()) + " bytes");
   }
   _return.execution_finished = first_step_result.is_outermost_query;
-  _return.merge_type = first_step_result.merge_type == MergeType::Reduce ? TMergeType::REDUCE : TMergeType::UNION;
+  _return.merge_type = first_step_result.merge_type == MergeType::Reduce
+                           ? TMergeType::REDUCE
+                           : TMergeType::UNION;
   _return.sharded = true;  // TODO(alex)
-  _return.row_desc = mapd_handler_->convert_target_metainfo(first_step_result.result.getTargetsMeta());
+  _return.row_desc =
+      mapd_handler_->convert_target_metainfo(first_step_result.result.getTargetsMeta());
   _return.node_id = first_step_result.node_id;
 #else
   throw_distributed_disabled();
@@ -283,11 +314,12 @@ void MapDLeafHandler::broadcast_serialized_rows(const std::string& serialized_ro
                                                 const TRowDescriptor& row_desc,
                                                 const TQueryId query_id) {
 #ifdef MAPD_EDITION_EE
-  auto unserialized_result_set =
-      ResultSet::unserialize(serialized_rows, PendingExecutionClosure::getExecutor(query_id));
+  auto unserialized_result_set = ResultSet::unserialize(
+      serialized_rows, PendingExecutionClosure::getExecutor(query_id));
   std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
   const auto target_meta = target_meta_infos_from_thrift(row_desc);
-  const auto subquery_result = std::make_shared<const ExecutionResult>(result_set, target_meta);
+  const auto subquery_result =
+      std::make_shared<const ExecutionResult>(result_set, target_meta);
   PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
 #else
   throw_distributed_disabled();

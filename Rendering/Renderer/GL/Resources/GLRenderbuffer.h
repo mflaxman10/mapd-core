@@ -2,8 +2,8 @@
 #define RENDERING_GL_RESOURCES_GLRENDERBUFFER_H_
 
 #include "../Types.h"
-#include "Types.h"
 #include "GLResource.h"
+#include "Types.h"
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>

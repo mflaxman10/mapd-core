@@ -1,9 +1,9 @@
+#include <boost/timer/timer.hpp>
+#include <iostream>
+#include <string>
 #include "file_utils.hpp"
 #include "gpu_utils.hpp"
 #include "kernel_wrappers.hpp"
-#include <string>
-#include <iostream>
-#include <boost/timer/timer.hpp>
 
 using namespace std;
 

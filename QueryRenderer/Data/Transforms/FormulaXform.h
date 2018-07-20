@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_FORMULAXFORM_H_
 #define QUERYRENDERER_FORMULAXFORM_H_
 
-#include "BaseXform.h"
 #include "AggXform.h"
+#include "BaseXform.h"
 
 namespace QueryRenderer {
 
@@ -22,8 +22,12 @@ class FormulaXform : public BaseXform {
  private:
   FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
 
-  void _initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
-  void _initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  void _initialize(const XformShPtr& ptr,
+                   const rapidjson::Value& obj,
+                   const rapidjson::Pointer& objPath) final;
+  void _initFromJSONObj(const XformShPtr& ptr,
+                        const rapidjson::Value& obj,
+                        const rapidjson::Pointer& objPath);
   void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final {}
 
   XformOpShPtr _myop;

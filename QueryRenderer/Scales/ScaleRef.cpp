@@ -1,13 +1,13 @@
 #include "ScaleRef.h"
-#include "Scale.h"
 #include "../Marks/RenderProperty.h"
+#include "Scale.h"
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorRGBA;
+using ::Rendering::Colors::ColorHCL;
 using ::Rendering::Colors::ColorHSL;
 using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorHCL;
+using ::Rendering::Colors::ColorRGBA;
 
 BaseScaleRef::BaseScaleRef(const QueryRendererContextShPtr& ctx,
                            const ScaleShPtr& scalePtr,
@@ -64,15 +64,18 @@ std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
   return _scalePtr->getGLSLCode(extraSuffix);
 }
 
-void BaseScaleRef::bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
-                                          std::unordered_map<std::string, std::string>& subroutineMap,
-                                          const std::string& extraSuffix) {
+void BaseScaleRef::bindUniformsToRenderer(
+    ::Rendering::GL::Resources::GLShader* activeShader,
+    std::unordered_map<std::string, std::string>& subroutineMap,
+    const std::string& extraSuffix) {
   _verifyScalePointer();
   return _scalePtr->bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix);
 }
 
 void BaseScaleRef::_verifyScalePointer() const {
-  RUNTIME_EX_ASSERT(_scalePtr != nullptr, std::string(*this) + ": The scale reference object is uninitialized.");
+  RUNTIME_EX_ASSERT(
+      _scalePtr != nullptr,
+      std::string(*this) + ": The scale reference object is uninitialized.");
 }
 
 const QueryDataTableShPtr& BaseScaleRef::_getDataTablePtr() {
@@ -118,19 +121,25 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
       // conversion can take place on the parent scale and
       // therefore this wouldn't be needed.
 
-      auto dataTable = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_getDataTablePtr());
+      auto dataTable =
+          std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_getDataTablePtr());
       CHECK(dataTable);
 
       bool hasOverride = _scalePtr->_hasDomainOverride();
-      RUNTIME_EX_ASSERT(!hasOverride || _scalePtr->_getDomainOverrideTableName() == dataTable->getPrimaryTableName(),
+      RUNTIME_EX_ASSERT(!hasOverride || _scalePtr->_getDomainOverrideTableName() ==
+                                            dataTable->getPrimaryTableName(),
                         std::string(*this) +
-                            "Error trying to initialize a scale reference object. The accumulator scale \"" +
+                            "Error trying to initialize a scale reference object. The "
+                            "accumulator scale \"" +
                             _scalePtr->getName() +
-                            "\" is being referenced, but its domain has dictionary-encoded strings and it's already "
+                            "\" is being referenced, but its domain has "
+                            "dictionary-encoded strings and it's already "
                             "tied to table: " +
                             _scalePtr->_getDomainOverrideTableName() +
-                            " whereas this reference is tied to table: " + dataTable->getPrimaryTableName() +
-                            ". Any references to accumulation scales that have a dictionary-encoded string domain "
+                            " whereas this reference is tied to table: " +
+                            dataTable->getPrimaryTableName() +
+                            ". Any references to accumulation scales that have a "
+                            "dictionary-encoded string domain "
                             "must use the same "
                             "data table.");
 

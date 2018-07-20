@@ -1,10 +1,10 @@
 #include "PngData.h"
 #include <Rendering/RenderError.h>
 #include <png.h>
-#include <vector>
-#include <fstream>
+#include <cassert>
 #include <cstring>
-#include <assert.h>
+#include <fstream>
+#include <vector>
 
 namespace QueryRenderer {
 
@@ -12,30 +12,34 @@ std::shared_ptr<char> pngDataPtr;
 int pngSize;
 
 static void writePngData(png_structp png_ptr, png_bytep data, png_size_t length) {
-  std::vector<char>* pngData = reinterpret_cast<std::vector<char>*>(png_get_io_ptr(png_ptr));
+  std::vector<char>* pngData =
+      reinterpret_cast<std::vector<char>*>(png_get_io_ptr(png_ptr));
   size_t currSz = pngData->size();
   pngData->resize(currSz + length);
   std::memcpy(&(*pngData)[0] + currSz, data, length);
 }
 
-static void flushPngData(png_structp) {
-}
+static void flushPngData(png_structp) {}
 
-PngData::PngData() : pngDataPtr(nullptr), pngSize(0) {
-}
+PngData::PngData() : pngDataPtr(nullptr), pngSize(0) {}
 
-PngData::PngData(int width, int height, const std::shared_ptr<unsigned char>& pixelsPtr, int compressionLevel)
+PngData::PngData(int width,
+                 int height,
+                 const std::shared_ptr<unsigned char>& pixelsPtr,
+                 int compressionLevel)
     : pngDataPtr(nullptr), pngSize(0) {
   if (!pixelsPtr || width == 0 || height == 0) {
     throw ::Rendering::RenderError("Cannot create PngData(). The pixels are empty.");
   }
 
   if (compressionLevel < -1 || compressionLevel > 9) {
-    throw ::Rendering::RenderError("Invalid compression level argument " + std::to_string(compressionLevel) +
-                                   ". Must be a value between 0 and 9 and -1 would mean use default.");
+    throw ::Rendering::RenderError(
+        "Invalid compression level argument " + std::to_string(compressionLevel) +
+        ". Must be a value between 0 and 9 and -1 would mean use default.");
   }
 
-  png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+  png_structp png_ptr =
+      png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
   assert(png_ptr != nullptr);
 
   png_infop info_ptr = png_create_info_struct(png_ptr);
@@ -94,7 +98,8 @@ PngData::PngData(int width, int height, const std::shared_ptr<unsigned char>& pi
   // skip the 8 bytes signature?
   // png_set_sig_bytes(png_ptr, 8);
 
-  int interlace_type = PNG_INTERLACE_NONE;  // or PNG_INTERLACE_ADAM7 if we ever want interlacing
+  int interlace_type =
+      PNG_INTERLACE_NONE;  // or PNG_INTERLACE_ADAM7 if we ever want interlacing
   png_set_IHDR(png_ptr,
                info_ptr,
                width,
@@ -108,9 +113,8 @@ PngData::PngData(int width, int height, const std::shared_ptr<unsigned char>& pi
   /* write out the PNG header info (everything up to first IDAT) */
   png_write_info(png_ptr, info_ptr);
 
-  // make sure < 8-bit images are packed into pixels as tightly as possible - only necessary
-  // for palette images, which we're not doing yet
-  // png_set_packing(png_ptr);
+  // make sure < 8-bit images are packed into pixels as tightly as possible - only
+  // necessary for palette images, which we're not doing yet png_set_packing(png_ptr);
 
   unsigned char* pixels = pixelsPtr.get();
   png_byte* row_pointers[height];
@@ -143,7 +147,8 @@ PngData::PngData(int width, int height, const std::shared_ptr<unsigned char>& pi
 
 void PngData::writeToFile(const std::string& filename) {
   if (!pngDataPtr) {
-    throw ::Rendering::RenderError("Cannot write file " + filename + ". The pixels are empty.");
+    throw ::Rendering::RenderError("Cannot write file " + filename +
+                                   ". The pixels are empty.");
   }
   std::ofstream pngFile(filename, std::ios::binary);
   pngFile.write(pngDataPtr.get(), pngSize);

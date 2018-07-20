@@ -4,13 +4,13 @@
 #include "GLResource.h"
 #include "Types.h"
 
-#include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/member.hpp>
+#include <boost/multi_index/random_access_index.hpp>
+#include <boost/multi_index_container.hpp>
 
-#include <unordered_map>
 #include <memory>
+#include <unordered_map>
 
 namespace Rendering {
 namespace GL {
@@ -76,7 +76,8 @@ class AttachmentContainer {
       ::boost::multi_index::indexed_by<
           // hashed on name
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::member<AttachmentData, gl::GLenum, &AttachmentData::attachmentType>>,
+              ::boost::multi_index::
+                  member<AttachmentData, gl::GLenum, &AttachmentData::attachmentType>>,
 
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
       AttachmentMap;
@@ -174,7 +175,8 @@ class GLFramebuffer : public GLResource {
   void activateEnabledAttachmentsForDrawing();
 
  private:
-  GLFramebuffer(const RendererWkPtr& rendererPtr, const GLFramebufferAttachmentMap& attachments);
+  GLFramebuffer(const RendererWkPtr& rendererPtr,
+                const GLFramebufferAttachmentMap& attachments);
 
   // framebuffer object id
   gl::GLuint _fbo;

@@ -3,7 +3,8 @@
 namespace QueryRenderer {
 
 std::string to_string(const UserWidgetIdPair& value) {
-  return "[userId: " + value.userId + ", widgetId: " + std::to_string(value.widgetId) + "]";
+  return "[userId: " + value.userId + ", widgetId: " + std::to_string(value.widgetId) +
+         "]";
 }
 
 }  // namespace QueryRenderer

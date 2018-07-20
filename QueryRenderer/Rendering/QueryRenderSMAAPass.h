@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_QUERYRENDERSMAA_H_
 #define QUERYRENDERER_QUERYRENDERSMAA_H_
 
-#include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/Renderer/GL/Types.h>
 #include <vector>
 
 namespace QueryRenderer {
@@ -12,18 +12,20 @@ class QueryRenderSMAAPass {
   enum class SMAA_QUALITY_PRESET { LOW = 0, MEDIUM, HIGH, ULTRA };
   enum class SMAA_EDGE_DETECTION_TYPE { LUMA = 0, COLOR, DEPTH };
 
-  QueryRenderSMAAPass(::Rendering::GL::GLRendererShPtr& rendererPtr,
-                      const size_t width,
-                      const size_t height,
-                      const size_t numSamples = 1,
-                      SMAA_QUALITY_PRESET qualityPreset = SMAA_QUALITY_PRESET::HIGH,
-                      SMAA_EDGE_DETECTION_TYPE edgeDetectType = SMAA_EDGE_DETECTION_TYPE::COLOR);
+  QueryRenderSMAAPass(
+      ::Rendering::GL::GLRendererShPtr& rendererPtr,
+      const size_t width,
+      const size_t height,
+      const size_t numSamples = 1,
+      SMAA_QUALITY_PRESET qualityPreset = SMAA_QUALITY_PRESET::HIGH,
+      SMAA_EDGE_DETECTION_TYPE edgeDetectType = SMAA_EDGE_DETECTION_TYPE::COLOR);
   ~QueryRenderSMAAPass();
 
   size_t getWidth() const;
   size_t getHeight() const;
   inline size_t getNumSamples() const { return _numSamples; }
-  const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& getSeparateMSTextures() const {
+  const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& getSeparateMSTextures()
+      const {
     return _separateMSTexs;
   }
 
@@ -32,7 +34,9 @@ class QueryRenderSMAAPass {
   void setQuality(SMAA_QUALITY_PRESET quality);
   SMAA_QUALITY_PRESET getQuality() const { return _qualityPreset; }
 
-  void setEdgeDetectionType(SMAA_EDGE_DETECTION_TYPE edgeDetectType) { _edgeDetectType = edgeDetectType; }
+  void setEdgeDetectionType(SMAA_EDGE_DETECTION_TYPE edgeDetectType) {
+    _edgeDetectType = edgeDetectType;
+  }
   SMAA_EDGE_DETECTION_TYPE getEdgetDetectionType() const { return _edgeDetectType; }
 
   void resize(size_t width, size_t height);
@@ -49,9 +53,15 @@ class QueryRenderSMAAPass {
                          ::Rendering::GL::GLRenderer* renderer,
                          ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo);
 
-  ::Rendering::GL::Resources::GLFramebufferShPtr getEdgeDetectionFBO() const { return _edgeDetectionFbo; }
-  ::Rendering::GL::Resources::GLFramebufferShPtr getBlendingWeightFBO() const { return _blendingWeightFbo; }
-  ::Rendering::GL::Resources::GLFramebufferShPtr getSeparateMSFBO() const { return _separateMSFbo; }
+  ::Rendering::GL::Resources::GLFramebufferShPtr getEdgeDetectionFBO() const {
+    return _edgeDetectionFbo;
+  }
+  ::Rendering::GL::Resources::GLFramebufferShPtr getBlendingWeightFBO() const {
+    return _blendingWeightFbo;
+  }
+  ::Rendering::GL::Resources::GLFramebufferShPtr getSeparateMSFBO() const {
+    return _separateMSFbo;
+  }
 
  private:
   ::Rendering::GL::GLRendererShPtr _rendererPtr;

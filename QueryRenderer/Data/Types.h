@@ -1,10 +1,10 @@
 #ifndef QUERYRENDERER_DATA_TYPES_H_
 #define QUERYRENDERER_DATA_TYPES_H_
 
-#include <Rendering/Colors/ColorRGBA.h>
+#include <Rendering/Colors/ColorHCL.h>
 #include <Rendering/Colors/ColorHSL.h>
 #include <Rendering/Colors/ColorLAB.h>
-#include <Rendering/Colors/ColorHCL.h>
+#include <Rendering/Colors/ColorRGBA.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
 #include <Shared/sqltypes.h>
 
@@ -92,77 +92,90 @@ struct TypeToQueryDataTypeSelector {};
 template <>
 struct TypeToQueryDataTypeSelector<unsigned int> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<float> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<uint64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<double> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorRGBA> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHSL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorLAB> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHCL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorUnion> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<std::string> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions);
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);
-QueryDataType convertToQueryDataType(const ::Rendering::GL::Resources::GLBufferAttrType gltype);
+QueryDataType convertToQueryDataType(
+    const ::Rendering::GL::Resources::GLBufferAttrType gltype);
 QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo);
 
 template <QueryDataType dataType>

@@ -1,19 +1,19 @@
 #ifndef QUERYRENDERER_RAPIDJSONUTILS_H_
 #define QUERYRENDERER_RAPIDJSONUTILS_H_
 
-#include "AnyDataType.h"
-#include "../Types.h"
 #include "../Marks/Enums.h"
+#include "../Types.h"
+#include "AnyDataType.h"
 
-#include <Rendering/RenderError.h>
-#include <Rendering/Colors/Types.h>
 #include <Rendering/Colors/ColorUnion.h>
+#include <Rendering/Colors/Types.h>
+#include <Rendering/RenderError.h>
 
-#include <memory>
-#include <string>
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>
+#include <memory>
+#include <string>
 
 namespace QueryRenderer {
 
@@ -26,22 +26,29 @@ struct RapidJSONUtils {
 
   static const std::string jsonErrorStrPrefix;
   static std::string getJsonParseErrorStr(const std::string& errStr);
-  static std::string getJsonParseErrorStr(const rapidjson::Value& obj, const std::string& errStr);
-  static std::string getJsonParseErrorStr(const UserWidgetIdPair& userWidget, const std::string& errStr);
+  static std::string getJsonParseErrorStr(const rapidjson::Value& obj,
+                                          const std::string& errStr);
+  static std::string getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+                                          const std::string& errStr);
   static std::string getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
                                           const rapidjson::Value& obj,
                                           const std::string& errStr);
 
-  static QueryDataType getDataTypeFromJSONObj(const rapidjson::Value& obj, bool supportString = false);
-  static AnyDataType getAnyDataFromJSONObj(const rapidjson::Value& obj, bool supportString = false);
-  static QueryDataType getHigherPriorityDataType(const AnyDataType& baseDataType, const AnyDataType& checkDataType);
-  static QueryDataType getHigherPriorityDataType(const QueryDataType baseDataType, const QueryDataType checkDataType);
+  static QueryDataType getDataTypeFromJSONObj(const rapidjson::Value& obj,
+                                              bool supportString = false);
+  static AnyDataType getAnyDataFromJSONObj(const rapidjson::Value& obj,
+                                           bool supportString = false);
+  static QueryDataType getHigherPriorityDataType(const AnyDataType& baseDataType,
+                                                 const AnyDataType& checkDataType);
+  static QueryDataType getHigherPriorityDataType(const QueryDataType baseDataType,
+                                                 const QueryDataType checkDataType);
 
   template <typename T>
   static T getNumValFromJSONObj(const rapidjson::Value& obj) {
     RUNTIME_EX_ASSERT(obj.IsNumber() || obj.IsBool() || obj.IsString(),
-                      getJsonParseErrorStr(
-                          obj, "getNumValFromJSONObj(): rapidjson object is not a number. Cannot get a number value."));
+                      getJsonParseErrorStr(obj,
+                                           "getNumValFromJSONObj(): rapidjson object is "
+                                           "not a number. Cannot get a number value."));
 
     T rtn(0);
 
@@ -79,22 +86,33 @@ struct RapidJSONUtils {
       // could make specialized funcs to thin out the other types
       auto val = obj.GetString();
       auto enumVal = convertStringToSymbolShapeEnum(val);
-      RUNTIME_EX_ASSERT(enumVal >= 0, getJsonParseErrorStr(obj, "json object is not a valid symbol shape"));
+      RUNTIME_EX_ASSERT(
+          enumVal >= 0,
+          getJsonParseErrorStr(obj, "json object is not a valid symbol shape"));
       return static_cast<T>(enumVal);
     }
 
     return rtn;
   }
 
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const bool val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string& val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const uint64_t val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const float val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const double val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const AnyDataType& val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const bool val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const std::string& val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const int val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const unsigned val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const int64_t val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const uint64_t val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const float val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const double val);
+  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                             const AnyDataType& val);
 };
 
 }  // namespace QueryRenderer

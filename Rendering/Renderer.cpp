@@ -7,10 +7,8 @@ using Settings::RendererSettings;
 
 RendererId Renderer::rendererCnt = 0;
 
-Renderer::Renderer(const RendererSettings& settings) 
-  : _windowPtr(nullptr)
-  , _initialized(false)
-  , _settings(settings) {
+Renderer::Renderer(const RendererSettings& settings)
+    : _windowPtr(nullptr), _initialized(false), _settings(settings) {
   _id = rendererCnt++;
 }
 
@@ -23,11 +21,12 @@ Renderer::~Renderer() {
  * should only be called by a Window instance.
  */
 void Renderer::attachWindow(WindowShPtr window) {
-  RUNTIME_EX_ASSERT(
-      _windowPtr == nullptr,
-      "Cannot attach window to renderer. It already has an attached window and only 1 is allowed currently.");
+  RUNTIME_EX_ASSERT(_windowPtr == nullptr,
+                    "Cannot attach window to renderer. It already has an attached window "
+                    "and only 1 is allowed currently.");
 
-  RUNTIME_EX_ASSERT(_verifyWindowIsAttachable(window), "Cannot attach window to renderer. Window failed verification.");
+  RUNTIME_EX_ASSERT(_verifyWindowIsAttachable(window),
+                    "Cannot attach window to renderer. Window failed verification.");
 
   _windowPtr = window;
 }

@@ -1,9 +1,9 @@
 #ifndef RENDERING_OBJECTS_ARRAY2D_H_
 #define RENDERING_OBJECTS_ARRAY2D_H_
 
-#include "../RenderError.h"
 #include <cstring>
 #include <memory>
+#include "../RenderError.h"
 
 namespace Rendering {
 
@@ -39,17 +39,20 @@ class Array2d {
     size_t srcWidth = src.getWidth();
     size_t srcHeight = src.getHeight();
 
-    RUNTIME_EX_ASSERT(dstX < width && dstX + widthToUse <= width && dstY < height && dstY + heightToUse <= height,
-                      "The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
-                          " starting at [" + std::to_string(dstX) + ", " + std::to_string(dstY) +
-                          "] extends beyond the bounds of the array: " + std::to_string(width) + "x" +
-                          std::to_string(height) + ".");
+    RUNTIME_EX_ASSERT(dstX < width && dstX + widthToUse <= width && dstY < height &&
+                          dstY + heightToUse <= height,
+                      "The copy area: " + std::to_string(widthToUse) + "x" +
+                          std::to_string(heightToUse) + " starting at [" +
+                          std::to_string(dstX) + ", " + std::to_string(dstY) +
+                          "] extends beyond the bounds of the array: " +
+                          std::to_string(width) + "x" + std::to_string(height) + ".");
 
-    RUNTIME_EX_ASSERT(wrapType != WrapType::INVALIDATE || (endX <= srcWidth && endY <= srcHeight),
-                      "Cannot copy array data. The copy area: " + std::to_string(widthToUse) + "x" +
-                          std::to_string(heightToUse) + " starting at [" + std::to_string(srcX) + ", " +
-                          std::to_string(srcY) + "] extends beyond the bounds of the src 2d array: " +
-                          std::to_string(srcWidth) + "x" + std::to_string(srcHeight) + ".");
+    RUNTIME_EX_ASSERT(
+        wrapType != WrapType::INVALIDATE || (endX <= srcWidth && endY <= srcHeight),
+        "Cannot copy array data. The copy area: " + std::to_string(widthToUse) + "x" +
+            std::to_string(heightToUse) + " starting at [" + std::to_string(srcX) + ", " +
+            std::to_string(srcY) + "] extends beyond the bounds of the src 2d array: " +
+            std::to_string(srcWidth) + "x" + std::to_string(srcHeight) + ".");
 
     // get the in-bounds pixels, in both dimensions
     size_t inStartX = (srcX < srcWidth ? srcX : 0);
@@ -64,7 +67,8 @@ class Array2d {
 
     if (inStartX < inEndX && inStartY < inEndY) {
       for (size_t sy = inStartY, dy = dstY; sy < inEndY; ++sy, ++dy) {
-        std::copy(&srcRows[sy][inStartX], &srcRows[sy][inStartX + inWidth], &dstRows[dy][dstX]);
+        std::copy(
+            &srcRows[sy][inStartX], &srcRows[sy][inStartX + inWidth], &dstRows[dy][dstX]);
       }
     }
 
@@ -97,7 +101,8 @@ class Array2d {
           }
           break;
         default:
-          THROW_RUNTIME_EX("Unsupported wrap type: " + std::to_string(static_cast<int>(wrapType)));
+          THROW_RUNTIME_EX("Unsupported wrap type: " +
+                           std::to_string(static_cast<int>(wrapType)));
           break;
       }
     }
@@ -122,19 +127,21 @@ class Array2d {
     size_t srcWidth = src.getWidth();
     size_t srcHeight = src.getHeight();
 
-    RUNTIME_EX_ASSERT(dstX >= 0 && dstX < static_cast<int>(width) && dstX + widthToUse <= width && dstY >= 0 &&
-                          dstY < static_cast<int>(height) && dstY + heightToUse <= height,
-                      "The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
-                          " starting at [" + std::to_string(dstX) + ", " + std::to_string(dstY) +
-                          "] extends beyond the bounds of the array: " + std::to_string(width) + "x" +
-                          std::to_string(height) + ".");
+    RUNTIME_EX_ASSERT(
+        dstX >= 0 && dstX < static_cast<int>(width) && dstX + widthToUse <= width &&
+            dstY >= 0 && dstY < static_cast<int>(height) && dstY + heightToUse <= height,
+        "The copy area: " + std::to_string(widthToUse) + "x" +
+            std::to_string(heightToUse) + " starting at [" + std::to_string(dstX) + ", " +
+            std::to_string(dstY) + "] extends beyond the bounds of the array: " +
+            std::to_string(width) + "x" + std::to_string(height) + ".");
 
     RUNTIME_EX_ASSERT(
-        wrapType != WrapType::INVALIDATE || (srcX >= 0 && endX <= srcWidth && srcY >= 0 && endY <= srcHeight),
-        "Cannot copy array data. The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
-            " starting at [" + std::to_string(srcX) + ", " + std::to_string(srcY) +
-            "] extends beyond the bounds of the src 2d array: " + std::to_string(srcWidth) + "x" +
-            std::to_string(srcHeight) + ".");
+        wrapType != WrapType::INVALIDATE ||
+            (srcX >= 0 && endX <= srcWidth && srcY >= 0 && endY <= srcHeight),
+        "Cannot copy array data. The copy area: " + std::to_string(widthToUse) + "x" +
+            std::to_string(heightToUse) + " starting at [" + std::to_string(srcX) + ", " +
+            std::to_string(srcY) + "] extends beyond the bounds of the src 2d array: " +
+            std::to_string(srcWidth) + "x" + std::to_string(srcHeight) + ".");
 
     // get the in-bounds pixels, in both dimensions
     size_t xidx, yidx;
@@ -154,7 +161,8 @@ class Array2d {
     if (inStartX < inEndX && inStartY < inEndY) {
       xidx = dstX + outNegWidth;
       for (int sy = inStartY, dy = dstY + outNegHeight; sy < inEndY; ++sy, ++dy) {
-        std::copy(&srcRows[sy][inStartX], &srcRows[sy][inStartX + inWidth], &dstRows[dy][xidx]);
+        std::copy(
+            &srcRows[sy][inStartX], &srcRows[sy][inStartX + inWidth], &dstRows[dy][xidx]);
       }
     }
 
@@ -226,7 +234,8 @@ class Array2d {
           }
           break;
         default:
-          THROW_RUNTIME_EX("Unsupported wrap type: " + std::to_string(static_cast<int>(wrapType)));
+          THROW_RUNTIME_EX("Unsupported wrap type: " +
+                           std::to_string(static_cast<int>(wrapType)));
           break;
       }
     }
@@ -234,63 +243,66 @@ class Array2d {
 
   T get(size_t xidx, size_t yidx) {
     RUNTIME_EX_ASSERT(xidx < width,
-                      "Invalid x index: " + std::to_string(xidx) + ". It must be < " + std::to_string(width) + ".");
+                      "Invalid x index: " + std::to_string(xidx) + ". It must be < " +
+                          std::to_string(width) + ".");
     RUNTIME_EX_ASSERT(yidx < height,
-                      "Invalid y index: " + std::to_string(yidx) + ". It must be < " + std::to_string(height) + ".");
+                      "Invalid y index: " + std::to_string(yidx) + ". It must be < " +
+                          std::to_string(height) + ".");
     return rows[yidx][xidx];
   }
 
-  // TODO(croot): this class is intended to be used for standard types, hence no use of a reference for 'val'
-  // but what if this class is used with classes/structs? This would result in an undesirable copy for 'val'
+  // TODO(croot): this class is intended to be used for standard types, hence no use of a
+  // reference for 'val' but what if this class is used with classes/structs? This would
+  // result in an undesirable copy for 'val'
   void set(size_t xidx, size_t yidx, T val) {
-    RUNTIME_EX_ASSERT(
-        xidx < width,
-        "Invalid x index: " + std::to_string(xidx) + ". Width of 2d array is " + std::to_string(width) + ".");
-    RUNTIME_EX_ASSERT(
-        yidx < height,
-        "Invalid y index: " + std::to_string(yidx) + ". Height of 2d array is " + std::to_string(height) + ".");
+    RUNTIME_EX_ASSERT(xidx < width,
+                      "Invalid x index: " + std::to_string(xidx) +
+                          ". Width of 2d array is " + std::to_string(width) + ".");
+    RUNTIME_EX_ASSERT(yidx < height,
+                      "Invalid y index: " + std::to_string(yidx) +
+                          ". Height of 2d array is " + std::to_string(height) + ".");
     rows[yidx][xidx] = val;
   }
 
   T* operator[](size_t rowidx) {
-    RUNTIME_EX_ASSERT(
-        rowidx < height,
-        "Invalid height index: " + std::to_string(rowidx) + ". Height of 2d array is " + std::to_string(height) + ".");
+    RUNTIME_EX_ASSERT(rowidx < height,
+                      "Invalid height index: " + std::to_string(rowidx) +
+                          ". Height of 2d array is " + std::to_string(height) + ".");
     return rows[rowidx];
   }
 
   const T* operator[](size_t rowidx) const {
-    RUNTIME_EX_ASSERT(
-        rowidx < height,
-        "Invalid height index: " + std::to_string(rowidx) + ". Height of 2d array is " + std::to_string(height) + ".");
+    RUNTIME_EX_ASSERT(rowidx < height,
+                      "Invalid height index: " + std::to_string(rowidx) +
+                          ". Height of 2d array is " + std::to_string(height) + ".");
     return rows[rowidx];
   }
 
   std::shared_ptr<T> getDataShPtr() {
-    RUNTIME_EX_ASSERT(
-        data,
-        "The 2d array is empty (" + std::to_string(width) + "x" + std::to_string(height) + "). Cannot retrieve data.");
+    RUNTIME_EX_ASSERT(data,
+                      "The 2d array is empty (" + std::to_string(width) + "x" +
+                          std::to_string(height) + "). Cannot retrieve data.");
     return data;
   }
 
   const std::shared_ptr<T> getDataShPtr() const {
-    RUNTIME_EX_ASSERT(
-        data,
-        "The 2d array is empty (" + std::to_string(width) + "x" + std::to_string(height) + "). Cannot retrieve data.");
+    RUNTIME_EX_ASSERT(data,
+                      "The 2d array is empty (" + std::to_string(width) + "x" +
+                          std::to_string(height) + "). Cannot retrieve data.");
     return data;
   }
 
   T* getDataPtr() {
-    RUNTIME_EX_ASSERT(
-        data,
-        "The 2d array is empty (" + std::to_string(width) + "x" + std::to_string(height) + "). Cannot retrieve data.");
+    RUNTIME_EX_ASSERT(data,
+                      "The 2d array is empty (" + std::to_string(width) + "x" +
+                          std::to_string(height) + "). Cannot retrieve data.");
     return data.get();
   }
 
   const T* getDataPtr() const {
-    RUNTIME_EX_ASSERT(
-        data,
-        "The 2d array is empty (" + std::to_string(width) + "x" + std::to_string(height) + "). Cannot retrieve data.");
+    RUNTIME_EX_ASSERT(data,
+                      "The 2d array is empty (" + std::to_string(width) + "x" +
+                          std::to_string(height) + "). Cannot retrieve data.");
     return data.get();
   }
 

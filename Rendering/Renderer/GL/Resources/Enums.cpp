@@ -18,7 +18,8 @@ GLBufferAttrType getFltEquivType(const GLBufferAttrType intype) {
     case GLBufferAttrType::DOUBLE:
       return GLBufferAttrType::DOUBLE;
     default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) + " to a floating point type is not supported.");
+      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) +
+                       " to a floating point type is not supported.");
   }
 }
 
@@ -201,7 +202,8 @@ GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq) 
       }
 
     default:
-      THROW_RUNTIME_EX("Unsupported buffer access frequency type: " + to_string(accessFreq));
+      THROW_RUNTIME_EX("Unsupported buffer access frequency type: " +
+                       to_string(accessFreq));
   }
 
   return GL_ZERO;
@@ -241,43 +243,50 @@ std::string to_string(const StorageQualifier value) {
   return "";
 }
 
-}  // namespace Rendering
+}  // namespace Resources
+
+}  // namespace GL
 
 }  // namespace Rendering
 
-}  // namespace Rendering
-
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLResourceType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLResourceType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferLayoutType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLBufferLayoutType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferAttrType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLBufferAttrType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::BufferAccessType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessFreq value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::BufferAccessFreq value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::ShaderBlockLayoutType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::ShaderBlockLayoutType value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::StorageQualifier value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::StorageQualifier value) {
   os << Rendering::GL::Resources::to_string(value);
   return os;
 }

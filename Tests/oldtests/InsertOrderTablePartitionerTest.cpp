@@ -3,14 +3,14 @@
  * @author	Todd Mostak <todd@map-d.com>
  */
 
-#include "gtest/gtest.h"
 #include "../../DataMgr/DataMgr.h"
 #include "../InsertOrderTablePartitioner.h"
+#include "gtest/gtest.h"
 
-#include <iostream>
-#include <vector>
 #include <math.h>
 #include <boost/filesystem.hpp>
+#include <iostream>
+#include <vector>
 
 using namespace std;
 
@@ -37,14 +37,16 @@ class InsertOrderTablePartitionerTest : public ::testing::Test {
     SQLTypeInfo sqlTypeInfo;
     sqlTypeInfo.type = kINT;
     ColumnInfo colInfo;
-    colInfo.columnDesc = new ColumnDescriptor(1, 0, "col1", sqlTypeInfo, kENCODING_FIXED, 8);
+    colInfo.columnDesc =
+        new ColumnDescriptor(1, 0, "col1", sqlTypeInfo, kENCODING_FIXED, 8);
     colInfo.insertBuffer = 0;
     columnInfoVec.push_back(colInfo);
     sqlTypeInfo.type = kFLOAT;
-    colInfo.columnDesc = new ColumnDescriptor(1, 1, "col2", sqlTypeInfo, kENCODING_NONE, 0);
+    colInfo.columnDesc =
+        new ColumnDescriptor(1, 1, "col2", sqlTypeInfo, kENCODING_NONE, 0);
     columnInfoVec.push_back(colInfo);
-    insertOrderTablePartitioner =
-        new InsertOrderTablePartitioner(chunkKeyPrefix, columnInfoVec, dataMgr, maxPartitionRows);
+    insertOrderTablePartitioner = new InsertOrderTablePartitioner(
+        chunkKeyPrefix, columnInfoVec, dataMgr, maxPartitionRows);
   }
 
   virtual void TearDown() {
@@ -88,8 +90,9 @@ TEST_F(InsertOrderTablePartitionerTest, insert) {
   size_t numPartitions = queryInfo.partitions.size();
   for (size_t p = 0; p != numPartitions; ++p) {
     cout << "Num tuples: " << queryInfo.partitions[p].numTuples << endl;
-    size_t expectedRows =
-        (p == numPartitions - 1 && numRows % maxPartitionRows != 0) ? numRows % maxPartitionRows : maxPartitionRows;
+    size_t expectedRows = (p == numPartitions - 1 && numRows % maxPartitionRows != 0)
+                              ? numRows % maxPartitionRows
+                              : maxPartitionRows;
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].numTuples);
     EXPECT_EQ(p, queryInfo.partitions[p].partitionId);
     EXPECT_EQ(kINT, queryInfo.partitions[p].chunkMetadataMap[0].sqlType);
@@ -99,14 +102,18 @@ TEST_F(InsertOrderTablePartitionerTest, insert) {
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].chunkMetadataMap[0].numElements);
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].chunkMetadataMap[1].numElements);
     EXPECT_EQ(8, queryInfo.partitions[p].chunkMetadataMap[0].encodingBits);
-    EXPECT_EQ(expectedRows * sizeof(int8_t), queryInfo.partitions[p].chunkMetadataMap[0].numBytes);
-    EXPECT_EQ(expectedRows * sizeof(float), queryInfo.partitions[p].chunkMetadataMap[1].numBytes);
+    EXPECT_EQ(expectedRows * sizeof(int8_t),
+              queryInfo.partitions[p].chunkMetadataMap[0].numBytes);
+    EXPECT_EQ(expectedRows * sizeof(float),
+              queryInfo.partitions[p].chunkMetadataMap[1].numBytes);
     EXPECT_EQ(0, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.min.intval);
     EXPECT_EQ(99, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.max.intval);
     ChunkKey intChunkKey = {0, 1, 0, queryInfo.partitions[p].partitionId};
     ChunkKey floatChunkKey = {0, 1, 1, queryInfo.partitions[p].partitionId};
-    Data_Namespace::AbstractBuffer* intBuffer = dataMgr->getChunk(intChunkKey, Data_Namespace::CPU_LEVEL);
-    Data_Namespace::AbstractBuffer* floatBuffer = dataMgr->getChunk(floatChunkKey, Data_Namespace::CPU_LEVEL);
+    Data_Namespace::AbstractBuffer* intBuffer =
+        dataMgr->getChunk(intChunkKey, Data_Namespace::CPU_LEVEL);
+    Data_Namespace::AbstractBuffer* floatBuffer =
+        dataMgr->getChunk(floatChunkKey, Data_Namespace::CPU_LEVEL);
     int8_t* intPtr = intBuffer->getMemoryPtr();
     float* floatPtr = reinterpret_cast<float*>(floatBuffer->getMemoryPtr());
     int minIntVal = std::numeric_limits<int>::max();
@@ -128,10 +135,14 @@ TEST_F(InsertOrderTablePartitionerTest, insert) {
     cout << "Max int val: " << maxIntVal << endl;
     cout << "Min float val: " << minFloatVal << endl;
     cout << "Max float val: " << maxFloatVal << endl;
-    EXPECT_EQ(minIntVal, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.min.intval);
-    EXPECT_EQ(maxIntVal, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.max.intval);
-    EXPECT_EQ(minFloatVal, queryInfo.partitions[p].chunkMetadataMap[1].chunkStats.min.floatval);
-    EXPECT_EQ(maxFloatVal, queryInfo.partitions[p].chunkMetadataMap[1].chunkStats.max.floatval);
+    EXPECT_EQ(minIntVal,
+              queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.min.intval);
+    EXPECT_EQ(maxIntVal,
+              queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.max.intval);
+    EXPECT_EQ(minFloatVal,
+              queryInfo.partitions[p].chunkMetadataMap[1].chunkStats.min.floatval);
+    EXPECT_EQ(maxFloatVal,
+              queryInfo.partitions[p].chunkMetadataMap[1].chunkStats.max.floatval);
   }
   dataMgr->checkpoint();
 
@@ -156,8 +167,9 @@ TEST_F(InsertOrderTablePartitionerTest, reopen) {
 
   for (size_t p = 0; p != numPartitions; ++p) {
     cout << "Num tuples: " << queryInfo.partitions[p].numTuples << endl;
-    size_t expectedRows =
-        (p == numPartitions - 1 && numRows % maxPartitionRows != 0) ? numRows % maxPartitionRows : maxPartitionRows;
+    size_t expectedRows = (p == numPartitions - 1 && numRows % maxPartitionRows != 0)
+                              ? numRows % maxPartitionRows
+                              : maxPartitionRows;
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].numTuples);
     EXPECT_EQ(p, queryInfo.partitions[p].partitionId);
     EXPECT_EQ(kINT, queryInfo.partitions[p].chunkMetadataMap[0].sqlType);
@@ -167,16 +179,20 @@ TEST_F(InsertOrderTablePartitionerTest, reopen) {
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].chunkMetadataMap[0].numElements);
     EXPECT_EQ(expectedRows, queryInfo.partitions[p].chunkMetadataMap[1].numElements);
     EXPECT_EQ(8, queryInfo.partitions[p].chunkMetadataMap[0].encodingBits);
-    EXPECT_EQ(expectedRows * sizeof(int8_t), queryInfo.partitions[p].chunkMetadataMap[0].numBytes);
-    EXPECT_EQ(expectedRows * sizeof(float), queryInfo.partitions[p].chunkMetadataMap[1].numBytes);
+    EXPECT_EQ(expectedRows * sizeof(int8_t),
+              queryInfo.partitions[p].chunkMetadataMap[0].numBytes);
+    EXPECT_EQ(expectedRows * sizeof(float),
+              queryInfo.partitions[p].chunkMetadataMap[1].numBytes);
     EXPECT_EQ(0, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.min.intval);
     EXPECT_EQ(99, queryInfo.partitions[p].chunkMetadataMap[0].chunkStats.max.intval);
     ChunkKey intChunkKey = {0, 1, 0, queryInfo.partitions[p].partitionId};
     ChunkKey floatChunkKey = {0, 1, 1, queryInfo.partitions[p].partitionId};
     cout << "PartitionId: " << queryInfo.partitions[p].partitionId << endl;
 
-    Data_Namespace::AbstractBuffer* intBuffer = dataMgr->getChunk(intChunkKey, Data_Namespace::CPU_LEVEL);
-    Data_Namespace::AbstractBuffer* floatBuffer = dataMgr->getChunk(floatChunkKey, Data_Namespace::CPU_LEVEL);
+    Data_Namespace::AbstractBuffer* intBuffer =
+        dataMgr->getChunk(intChunkKey, Data_Namespace::CPU_LEVEL);
+    Data_Namespace::AbstractBuffer* floatBuffer =
+        dataMgr->getChunk(floatChunkKey, Data_Namespace::CPU_LEVEL);
     /*
     int8_t *intPtr = intBuffer -> getMemoryPtr();
     float *floatPtr = reinterpret_cast<float *> (floatBuffer -> getMemoryPtr());
@@ -210,4 +226,4 @@ TEST_F(InsertOrderTablePartitionerTest, reopen) {
   delete[] floatData;
 }
 
-}  // Partitioner_Namespace
+}  // namespace Partitioner_Namespace

@@ -1,52 +1,60 @@
 #include "PointMark.h"
 #include "../Data/QueryDataTable.h"
+#include "../Projections/Projection.h"
 #include "../Scales/ScaleRef.h"
-#include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
-#include "../Projections/Projection.h"
 
-#include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/GLProfiler.h>
+#include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/ShaderCompiler/Library.h>
 
-#include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/regex.hpp>
+#include <boost/algorithm/string/replace.hpp>
 
 using namespace gl;
 
 namespace QueryRenderer {
 
+using rapidjson::Value;
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLShader;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
-using rapidjson::Value;
 
 struct PointMarkProjectionPolicy {
   static void UpdateShader(std::string& markShaderSrc,
                            const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
                            const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
-    auto declFuncRange =
-        ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(PointMarkProjectionPolicy::DeclFuncNameStr));
+    auto declFuncRange = ShaderUtils::getGLSLFunctionBounds(
+        markShaderSrc, std::string(PointMarkProjectionPolicy::DeclFuncNameStr));
     auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
 
     auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
     markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
 
-    Projection::updateShaderFunction(markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
+    Projection::updateShaderFunction(
+        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
   }
 
   static constexpr char DeclFuncNameStr[] = "projectx";
 };
 constexpr char PointMarkProjectionPolicy::DeclFuncNameStr[];
 
-PointMark::PointMark(const Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx)
-    : BaseMark(GeomType::POINTS, ctx, obj, objPath, QueryDataTableBaseType::BASIC_VBO, false),
-      _size(this, "size", ctx),
-      _fillColor(this, "fillColor", ctx),
-      _fillOpacity(this, "fillOpacity", ctx, true, false) {
+PointMark::PointMark(const Value& obj,
+                     const rapidjson::Pointer& objPath,
+                     const QueryRendererContextShPtr& ctx)
+    : BaseMark(GeomType::POINTS,
+               ctx,
+               obj,
+               objPath,
+               QueryDataTableBaseType::BASIC_VBO,
+               false)
+    , _size(this, "size", ctx)
+    , _fillColor(this, "fillColor", ctx)
+    , _fillOpacity(this, "fillOpacity", ctx, true, false) {
   _usedProps = {&_x, &_y, &_size, &_opacity, &_fillColor, &_fillOpacity};
 
   // TODO(scb): BaseMark should handle id
@@ -77,17 +85,20 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
 
   RUNTIME_EX_ASSERT((mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), obj, "mark objects must have a \"properties\" property."));
+                        _ctx->getUserWidgetIds(),
+                        obj,
+                        "mark objects must have a \"properties\" property."));
 
   const Value& propObj = mitr->value;
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
   if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
-    RUNTIME_EX_ASSERT(
-        propObj.IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), propObj, "The \"properties\" property of marks must be a json object."));
+    RUNTIME_EX_ASSERT(propObj.IsObject(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getUserWidgetIds(),
+                          propObj,
+                          "The \"properties\" property of marks must be a json object."));
 
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
@@ -105,18 +116,45 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_7,
                                         std::placeholders::_8);
 
-    initPropFunc(propObj, &_x, _xJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), propObj, "\"" + _x.getName() + "\" mark property must exist for point marks."));
-    });
-
-    initPropFunc(propObj, &_y, _yJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), propObj, "\"" + _y.getName() + "\" mark property must exist for point marks."));
-    });
+    initPropFunc(
+        propObj,
+        &_x,
+        _xJsonPath,
+        objNumCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this, &propObj](const Value&) {
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+              _ctx->getUserWidgetIds(),
+              propObj,
+              "\"" + _x.getName() + "\" mark property must exist for point marks."));
+        });
 
     initPropFunc(
-        propObj, &_size, _sizeJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this, &propObj](const Value&) {
+        propObj,
+        &_y,
+        _yJsonPath,
+        objNumCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this, &propObj](const Value&) {
+          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+              _ctx->getUserWidgetIds(),
+              propObj,
+              "\"" + _y.getName() + "\" mark property must exist for point marks."));
+        });
+
+    initPropFunc(
+        propObj,
+        &_size,
+        _sizeJsonPath,
+        objNumCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(),
               propObj,
@@ -134,21 +172,32 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
                        _ctx->getUserWidgetIds(),
                        propObj,
-                       "\"" + _fillColor.getName() + "\" mark property must exist for point marks."));
+                       "\"" + _fillColor.getName() +
+                           "\" mark property must exist for point marks."));
                  });
 
-    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing them in fColor.a which
-    // is necessary to allow scales to be bound. Shader code could be simplified in cases where opacities are
-    // uniform, since we could just premultiply all the values and feed the final opacity in fillColor.a.
-    // I'm not sure if this optimization is worth worrying about.
-    initPropFunc(propObj, &_opacity, _opacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-      _opacity.initializeValue(1.0f);
-    });
+    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing
+    // them in fColor.a which is necessary to allow scales to be bound. Shader code could
+    // be simplified in cases where opacities are uniform, since we could just premultiply
+    // all the values and feed the final opacity in fillColor.a. I'm not sure if this
+    // optimization is worth worrying about.
+    initPropFunc(propObj,
+                 &_opacity,
+                 _opacityJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _opacity.initializeValue(1.0f); });
 
-    initPropFunc(
-        propObj, &_fillOpacity, _fillOpacityJsonPath, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _fillOpacity.initializeValue(1.0f);
-        });
+    initPropFunc(propObj,
+                 &_fillOpacity,
+                 _fillOpacityJsonPath,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const Value&) { _fillOpacity.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
@@ -156,16 +205,20 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
     // TODO(croot): use opacity as a weight when accumulating
     const auto& fillColorScale = _fillColor.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale || fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f && !_fillOpacity.isDataDriven() &&
-             _fillOpacity.getUniformValue() >= 1.0f),
+        !fillColorScale ||
+            fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
+             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             propObj,
-            "Color property \"" + _fillColor.getName() + "\" is referencing an accumulator scale. The \"" +
-                _opacity.getName() + "\" and \"" + _fillOpacity.getName() +
-                "\" properties need to be explicitly set to 1 (without a scale reference) or removed "
-                "from the vega. Opacities < 1 are currently unsupported with accumulation rendering."));
+            "Color property \"" + _fillColor.getName() +
+                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
+                "\" and \"" + _fillOpacity.getName() +
+                "\" properties need to be explicitly set to 1 (without a scale "
+                "reference) or removed "
+                "from the vega. Opacities < 1 are currently unsupported with "
+                "accumulation rendering."));
 
     BaseMark::initIdPropertyFromJSONObj(*this, _id, _idJsonPath, dataChanged, propObj);
 
@@ -187,9 +240,8 @@ void PointMark::_updateShader() {
   }
 
   std::vector<std::string> shaderSrcs = {
-    _ctx->getShaderLibrary()->get("Marks/pointTemplate.vert"),
-    _ctx->getShaderLibrary()->get("Marks/pointTemplate.frag") 
-    };
+      _ctx->getShaderLibrary()->get("Marks/pointTemplate.vert"),
+      _ctx->getShaderLibrary()->get("Marks/pointTemplate.frag")};
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
@@ -207,9 +259,10 @@ void PointMark::_updateShader() {
     ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], true);
   }
 
-  boost::replace_first(shaderSrcs[0], 
-                       "<colorConvertSubroutines>", 
-                       _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
+  boost::replace_first(
+      shaderSrcs[0],
+      "<colorConvertSubroutines>",
+      _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
 
   bool idUniform = true;
   if (_ctx->doHitTest()) {
@@ -226,7 +279,9 @@ void PointMark::_updateShader() {
   // Verify projection
   if (hasProjection()) {
     const auto projectionPtr = getProjection();
-    RUNTIME_EX_ASSERT(projectionPtr, "Point mark references a projection but no projection object was found.");
+    RUNTIME_EX_ASSERT(
+        projectionPtr,
+        "Point mark references a projection but no projection object was found.");
     projectionPtr->updateShader(shaderSrcs[0], PointMarkProjectionPolicy());
   }
 
@@ -288,8 +343,10 @@ void PointMark::_buildFillVAO(const GpuId& gpuId,
     } else {
       RUNTIME_EX_ASSERT(itrSize == vboSize,
                         std::string(*this) +
-                            ": Invalid point mark. The sizes of the vertex buffer attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) + "!=" + std::to_string(itrSize));
+                            ": Invalid point mark. The sizes of the vertex buffer "
+                            "attributes do not match for gpuId " +
+                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
+                            "!=" + std::to_string(itrSize));
     }
 
     itr->addToVboAttrMap(gpuId, attrMap);
@@ -332,7 +389,8 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
     activeShader->setSubroutines(subroutines);
   }
 
-  activeShader->setUniformAttribute("uViewProjMatrix", _ctx->getViewProjMatrix().getDataArrayRef());
+  activeShader->setUniformAttribute("uViewProjMatrix",
+                                    _ctx->getViewProjMatrix().getDataArrayRef());
 }
 
 void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
@@ -361,7 +419,8 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   renderer->bindVertexArray(itr->second.vaoPtr);
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToShader(
+        renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
@@ -369,8 +428,8 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // TODO(croot): render state stack -- push/pop
   renderer->enable(GL_PROGRAM_POINT_SIZE);
 
-  // TODO(croot): make a wrapper function for changing this point setting in the renderer? Or automatically set this for
-  // every gl context?
+  // TODO(croot): make a wrapper function for changing this point setting in the renderer?
+  // Or automatically set this for every gl context?
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points

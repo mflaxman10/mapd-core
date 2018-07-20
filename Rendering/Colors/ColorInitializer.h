@@ -1,11 +1,11 @@
 #ifndef RENDERING_COLORS_COLORINITIALIZER_H_
 #define RENDERING_COLORS_COLORINITIALIZER_H_
 
-#include "Utils.h"
-#include "ColorRGBA.h"
+#include "ColorHCL.h"
 #include "ColorHSL.h"
 #include "ColorLAB.h"
-#include "ColorHCL.h"
+#include "ColorRGBA.h"
+#include "Utils.h"
 
 namespace Rendering {
 namespace Colors {
@@ -34,8 +34,10 @@ struct ColorInitializer {
                             const bool checkNonFuncs = true) {
     std::smatch match1, match2;
     try {
-      getColorTypeFromStringInternal(
-          colorStr, (checkFuncs ? &match1 : nullptr), (checkNonFuncs ? &match2 : nullptr), false);
+      getColorTypeFromStringInternal(colorStr,
+                                     (checkFuncs ? &match1 : nullptr),
+                                     (checkNonFuncs ? &match2 : nullptr),
+                                     false);
     } catch (::Rendering::RenderError& err) {
       return false;
     }
@@ -44,14 +46,17 @@ struct ColorInitializer {
   }
 
   template <typename T>
-  static bool getFuncMatch(const std::string& colorStr, std::smatch& funcMatch, bool addParens = true) {
+  static bool getFuncMatch(const std::string& colorStr,
+                           std::smatch& funcMatch,
+                           bool addParens = true) {
     std::string funcRegex = "^\\s*(";
     int idx = 0;
     for (; idx < static_cast<int>(T::funcNames.size()) - 1; idx++) {
       funcRegex += T::funcNames[idx] + "|";
     }
     funcRegex += T::funcNames[idx] + ")\\s*" + (addParens ? "\\((.*)\\)\\s*" : "") + "$";
-    return std::regex_match(colorStr, funcMatch, std::regex(funcRegex, std::regex_constants::icase));
+    return std::regex_match(
+        colorStr, funcMatch, std::regex(funcRegex, std::regex_constants::icase));
   }
 
  private:
@@ -127,12 +132,17 @@ struct ColorInitializer {
   }
 
   template <typename T>
-  static bool getArgMatch(const std::string& args, const std::smatch& funcMatch, std::smatch& argMatch) {
+  static bool getArgMatch(const std::string& args,
+                          const std::smatch& funcMatch,
+                          std::smatch& argMatch) {
     int idx = 0;
     for (auto& funcName : T::funcNames) {
-      if (std::regex_match(funcMatch.str(1), std::regex(funcName, std::regex_constants::icase))) {
+      if (std::regex_match(funcMatch.str(1),
+                           std::regex(funcName, std::regex_constants::icase))) {
         return std::regex_match(
-            args, argMatch, std::regex("^" + T::argRegexStrs[idx] + "$", std::regex_constants::icase));
+            args,
+            argMatch,
+            std::regex("^" + T::argRegexStrs[idx] + "$", std::regex_constants::icase));
       }
       idx++;
     }

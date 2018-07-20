@@ -29,12 +29,15 @@ class PendingExecutionClosure {
                                          const Catalog_Namespace::Catalog& cat,
                                          const RelAlgExecutionOptions& rel_alg_eo);
 
-  static FirstStepExecutionResult executeNextStep(const int64_t query_id,
-                                                  const AggregatedColRange& col_ranges,
-                                                  const StringDictionaryGenerations& string_dictionary_generations,
-                                                  const TableGenerations& table_generations);
+  static FirstStepExecutionResult executeNextStep(
+      const int64_t query_id,
+      const AggregatedColRange& col_ranges,
+      const StringDictionaryGenerations& string_dictionary_generations,
+      const TableGenerations& table_generations);
 
-  static void setCurrentSubqueryResult(const int64_t query_id, const std::shared_ptr<const ExecutionResult> result);
+  static void setCurrentSubqueryResult(
+      const int64_t query_id,
+      const std::shared_ptr<const ExecutionResult> result);
 
   static Executor* getExecutor(const int64_t query_id);
 
@@ -54,9 +57,10 @@ class PendingExecutionClosure {
                           const Catalog_Namespace::Catalog& cat,
                           const RelAlgExecutionOptions& rel_alg_eo);
 
-  FirstStepExecutionResult executeNextStep(const AggregatedColRange& col_ranges,
-                                           const StringDictionaryGenerations& string_dictionary_generations,
-                                           const TableGenerations& table_generations);
+  FirstStepExecutionResult executeNextStep(
+      const AggregatedColRange& col_ranges,
+      const StringDictionaryGenerations& string_dictionary_generations,
+      const TableGenerations& table_generations);
 
   void setCurrentSubqueryResult(const std::shared_ptr<const ExecutionResult> result);
 
@@ -72,9 +76,11 @@ class PendingExecutionClosure {
   StringDictionaryGenerations string_dictionary_generations_;
   TableGenerations table_generations_;
   std::unique_ptr<ScopeGuard> leaf_execution_cleanup_;
-  std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during executeNextStep
+  std::mutex
+      current_step_mutex_;  // a closure cannot be safely destroyed during executeNextStep
 
-  static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>> pending_queries_;
+  static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>
+      pending_queries_;
   static int64_t pending_query_next_id_;
   static std::mutex pending_queries_mutex_;
 };

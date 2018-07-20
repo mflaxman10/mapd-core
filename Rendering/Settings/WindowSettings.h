@@ -1,9 +1,9 @@
 #ifndef RENDERING_SETTINGS_WINDOWSETTINGS_H_
 #define RENDERING_SETTINGS_WINDOWSETTINGS_H_
 
+#include "../Objects/Viewport.h"
 #include "BaseSettings.h"
 #include "Types.h"
-#include "../Objects/Viewport.h"
 
 namespace Rendering {
 
@@ -35,7 +35,9 @@ class WindowSettings : public BaseSettings {
    */
   // static bool isIntConstant(int32_t val);
 
-  static int32_t getViewportSetting(const WindowSettings& settings, IntSetting viewportSetting, int32_t defaultVal);
+  static int32_t getViewportSetting(const WindowSettings& settings,
+                                    IntSetting viewportSetting,
+                                    int32_t defaultVal);
 
   // friend class Window;
 

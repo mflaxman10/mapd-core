@@ -1,12 +1,12 @@
 #ifndef RENDERING_SETTINGS_BASESETTINGS_H_
 #define RENDERING_SETTINGS_BASESETTINGS_H_
 
+#include <cstdint>
+#include <set>
+#include <string>
+#include <unordered_map>
 #include "IntSettings.h"
 #include "StrSettings.h"
-#include <set>
-#include <cstdint>
-#include <unordered_map>
-#include <string>
 
 namespace Rendering {
 
@@ -36,7 +36,8 @@ class BaseSettings {
   void copyFrom(const BaseSettings& settings);
 
  protected:
-  BaseSettings(IntSettings intSettingsToUse = IntSettings(), StrSettings strSettingsToUse = StrSettings());
+  BaseSettings(IntSettings intSettingsToUse = IntSettings(),
+               StrSettings strSettingsToUse = StrSettings());
   BaseSettings(const BaseSettings& baseSettings);
 
   BaseSettings& operator=(const BaseSettings& rhs);
@@ -50,7 +51,9 @@ class BaseSettings {
   virtual void _postSetStrSetting(const std::string& setting, const std::string& val) {}
 };
 
-bool isSettingActive(const BaseSettings& settings, IntSetting isActiveSetting, bool defaultVal);
+bool isSettingActive(const BaseSettings& settings,
+                     IntSetting isActiveSetting,
+                     bool defaultVal);
 
 }  // namespace Settings
 

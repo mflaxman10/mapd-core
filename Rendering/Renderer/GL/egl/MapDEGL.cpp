@@ -1,6 +1,6 @@
 #include "MapDEGL.h"
-#include "../../../RenderError.h"
 #include <EGL/egl.h>
+#include "../../../RenderError.h"
 
 namespace Rendering {
 namespace GL {
@@ -58,7 +58,8 @@ void checkEGLError(const char* cmd, const char* file, int line) {
         break;
     }
 
-    THROW_RUNTIME_EX(std::string(cmd) + ": Error EGL_" + error + " - " + file + ":" + std::to_string(line));
+    THROW_RUNTIME_EX(std::string(cmd) + ": Error EGL_" + error + " - " + file + ":" +
+                     std::to_string(line));
   }
 }
 

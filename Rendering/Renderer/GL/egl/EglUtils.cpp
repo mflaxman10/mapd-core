@@ -1,13 +1,13 @@
 #include "EglUtils.h"
 #include <EGL/egl.h>
-#include "../../../Settings/BaseSettings.h"
 #include "../../../RenderError.h"
+#include "../../../Settings/BaseSettings.h"
 
 namespace Rendering {
 
+using Settings::BaseSettings;
 using Settings::IntConstant;
 using Settings::IntSetting;
-using Settings::BaseSettings;
 
 namespace GL {
 namespace EGL {
@@ -21,13 +21,14 @@ void appendFbAttrs(EglGLRenderer* renderer,
 
   // Setup the color profile
 
-  // for now, all buffers will use an RGB color buffer. Perhaps we'll support a luminance buffer
-  // at some point
+  // for now, all buffers will use an RGB color buffer. Perhaps we'll support a luminance
+  // buffer at some point
 
   attributes.push_back(EGL_COLOR_BUFFER_TYPE);
   attributes.push_back(EGL_RGB_BUFFER);
 
-  int32_t colorSize = settings.getIntSetting(IntSetting::BITS_RGBA);  // number of bits per color channel
+  int32_t colorSize =
+      settings.getIntSetting(IntSetting::BITS_RGBA);  // number of bits per color channel
   IntConstant colorConstant = Settings::convertToIntConstant(colorSize);
   if (colorConstant != IntConstant::OFF) {
     switch (colorConstant) {
@@ -49,7 +50,8 @@ void appendFbAttrs(EglGLRenderer* renderer,
     }
 
     RUNTIME_EX_ASSERT(colorSize > 0,
-                      "EGL Setting: " + std::to_string(colorSize) + " is an invalid value for the BITS_RGBA setting");
+                      "EGL Setting: " + std::to_string(colorSize) +
+                          " is an invalid value for the BITS_RGBA setting");
 
     attributes.push_back(EGL_RED_SIZE);
     attributes.push_back(colorSize);
@@ -74,14 +76,16 @@ void appendFbAttrs(EglGLRenderer* renderer,
         alphaSize = colorSize;  // do not break. Let pass thru
       default:
         if (alphaSize < 0) {
-          LOG(WARNING) << "EGL Setting: " << alphaSize << " is an invalid value for BITS_ALPHA setting. Using "
+          LOG(WARNING) << "EGL Setting: " << alphaSize
+                       << " is an invalid value for BITS_ALPHA setting. Using "
                        << colorSize << ".";
           alphaSize = colorSize;
         }
         attributes.push_back(EGL_ALPHA_SIZE);
         attributes.push_back(alphaSize);
 
-        LOG(INFO) << "EGL Setting: " << IntSetting::BITS_ALPHA << " = " << alphaSize << ".";
+        LOG(INFO) << "EGL Setting: " << IntSetting::BITS_ALPHA << " = " << alphaSize
+                  << ".";
         break;
     }
   }
@@ -107,7 +111,8 @@ void appendFbAttrs(EglGLRenderer* renderer,
     }
     attributes.push_back(EGL_STENCIL_SIZE);
     attributes.push_back(stencilSize);  // TODO(croot): expose a default stencil size
-    LOG(INFO) << "EGL Setting: " << IntSetting::BITS_STENCIL << " = " << stencilSize << ".";
+    LOG(INFO) << "EGL Setting: " << IntSetting::BITS_STENCIL << " = " << stencilSize
+              << ".";
   }
 
   // handle accum buffer
@@ -135,7 +140,8 @@ void appendFbAttrs(EglGLRenderer* renderer,
     attributes.push_back(EGL_SAMPLES);
     attributes.push_back(sampleSize);
 
-    LOG(INFO) << "EGL Setting: " << IntSetting::NUM_SAMPLES_PER_PIXEL << " = " << sampleSize << ".";
+    LOG(INFO) << "EGL Setting: " << IntSetting::NUM_SAMPLES_PER_PIXEL << " = "
+              << sampleSize << ".";
   }
 }
 

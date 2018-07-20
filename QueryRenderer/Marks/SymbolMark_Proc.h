@@ -7,7 +7,9 @@ namespace QueryRenderer {
 
 class SymbolMark_Proc : public BaseMark {
  public:
-  SymbolMark_Proc(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx);
+  SymbolMark_Proc(const rapidjson::Value& obj,
+                  const rapidjson::Pointer& objPath,
+                  const QueryRendererContextShPtr& ctx);
   ~SymbolMark_Proc();
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
@@ -23,7 +25,8 @@ class SymbolMark_Proc : public BaseMark {
     DimensionType heightType;
 
     bool operator==(const CoordDimensionTypes& a) const {
-      return xType == a.xType && yType == a.yType && widthType == a.widthType && heightType == a.heightType;
+      return xType == a.xType && yType == a.yType && widthType == a.widthType &&
+             heightType == a.heightType;
     }
 
     bool operator!=(const CoordDimensionTypes& a) const { return !operator==(a); }

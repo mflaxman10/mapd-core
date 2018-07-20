@@ -15,10 +15,10 @@ const ClampAB ColorLAB::clampAB = ClampAB();
 
 const std::array<std::string, 2> ColorLAB::funcNames = {"lab", "laba"};
 const std::array<std::string, 2> ColorLAB::argRegexStrs = {
-    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*",
-    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
-        regexStr0to1 +
-        "\\s*"};
+    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
+        regexStrAllFloat + "\\s*",
+    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
+        regexStrAllFloat + "\\s*,\\s*" + regexStr0to1 + "\\s*"};
 
 ColorLAB& ColorLAB::operator=(const ColorUnion& rhs) {
   return operator=(rhs.get<ColorLAB>());
@@ -29,10 +29,12 @@ void ColorLAB::initFromCSSString(const std::string& colorStr) {
 }
 
 bool ColorLAB::isColorString(const std::string& colorStr) {
-  static const std::regex labRegex("^" + funcNames[0] + "\\s*\\(" + argRegexStrs[0] + "\\)\\s*$",
-                                   std::regex_constants::icase);
-  static const std::regex labaRegex("^" + funcNames[1] + "\\s*\\(" + argRegexStrs[1] + "\\)\\s*$",
-                                    std::regex_constants::icase);
+  static const std::regex labRegex(
+      "^" + funcNames[0] + "\\s*\\(" + argRegexStrs[0] + "\\)\\s*$",
+      std::regex_constants::icase);
+  static const std::regex labaRegex(
+      "^" + funcNames[1] + "\\s*\\(" + argRegexStrs[1] + "\\)\\s*$",
+      std::regex_constants::icase);
   return (std::regex_match(colorStr, labRegex) || std::regex_match(colorStr, labaRegex));
 }
 
@@ -51,5 +53,5 @@ void ColorLAB::initFromFuncArgs(const std::smatch& argMatch) {
   set(l, a, b, opacity);
 }
 
-}  // namespace GL
+}  // namespace Colors
 }  // namespace Rendering

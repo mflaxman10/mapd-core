@@ -1,11 +1,11 @@
 #ifndef RENDERING_WINDOW_H_
 #define RENDERING_WINDOW_H_
 
-#include "Types.h"
-#include "Settings/WindowSettings.h"
-#include "Objects/Viewport.h"
 #include <string>
 #include <vector>
+#include "Objects/Viewport.h"
+#include "Settings/WindowSettings.h"
+#include "Types.h"
 
 namespace Rendering {
 
@@ -69,7 +69,7 @@ class Window {
 
  protected:
   explicit Window(RendererType type, const Settings::WindowSettings& windowSettings);
-  
+
   bool _initialized;
   RendererType _type;
   Settings::WindowSettings _settings;

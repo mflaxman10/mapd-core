@@ -9,80 +9,78 @@
 #ifndef _SIMBA_ULTRALIGHT_ULTRALIGHT_H_
 #define _SIMBA_ULTRALIGHT_ULTRALIGHT_H_
 
-#include "Simba.h"
 #include "ILogger.h"
+#include "Simba.h"
 
 #include "DiagState.h"
 #include "ErrorException.h"
 
-namespace Simba
-{
-namespace UltraLight
-{
-	/// Driver Version.  Also updated in UltraLightVersion.rc.
-	#define MAPD_DRIVER_VERSION L"3.80.0001.0036"
+namespace Simba {
+namespace UltraLight {
+/// Driver Version.  Also updated in UltraLightVersion.rc.
+#define MAPD_DRIVER_VERSION L"3.80.0001.0036"
 
-    /// Component identifier for UltraLight errors.
-    static const simba_int32 UL_ERROR = 101;
+/// Component identifier for UltraLight errors.
+static const simba_int32 UL_ERROR = 101;
 
-    // The error messages file to use.
-    #define ERROR_MESSAGES_FILE "MDMessages"
+// The error messages file to use.
+#define ERROR_MESSAGES_FILE "MDMessages"
 
-    // The Windows branding for the driver.
-    #define DRIVER_WINDOWS_BRANDING "MapD\\ODBC"
+// The Windows branding for the driver.
+#define DRIVER_WINDOWS_BRANDING "MapD\\ODBC"
 
-    // The Linux branding for the driver.
-    #define DRIVER_LINUX_BRANDING "simba.ultralight.ini"
-    
-    // The IOS branding for the driver.
-    #define DRIVER_IOS_BRANDING "simba.ultralight.plist"
+// The Linux branding for the driver.
+#define DRIVER_LINUX_BRANDING "simba.ultralight.ini"
 
-    // The Linux branding for the server.
-    #define SERVER_LINUX_BRANDING "simbaserver.ultralight.ini"
+// The IOS branding for the driver.
+#define DRIVER_IOS_BRANDING "simba.ultralight.plist"
 
-    // The driver vendor name.
-    #define DRIVER_VENDOR "MapD"
+// The Linux branding for the server.
+#define SERVER_LINUX_BRANDING "simbaserver.ultralight.ini"
 
-    // Maximum length of a TEXT column.
-    #define MAX_VARCHAR_LEN 0x7fff
+// The driver vendor name.
+#define DRIVER_VENDOR "MapD"
 
-    /// The connection key to use when looking up the DSN in the connection string.
-    static const simba_wstring UL_DSN_KEY(L"DSN");
+// Maximum length of a TEXT column.
+#define MAX_VARCHAR_LEN 0x7fff
 
-    /// SERVER (host) machine.
-    static const simba_wstring UL_SERVER_KEY(L"SERVER");
+/// The connection key to use when looking up the DSN in the connection string.
+static const simba_wstring UL_DSN_KEY(L"DSN");
 
-	/// HOST (alternate to SERVER)
-	static const simba_wstring UL_HOST_KEY(L"HOST");
+/// SERVER (host) machine.
+static const simba_wstring UL_SERVER_KEY(L"SERVER");
 
-    /// Port may be listed separately from host or server
-    static const simba_wstring UL_PORT_KEY(L"PORT");
+/// HOST (alternate to SERVER)
+static const simba_wstring UL_HOST_KEY(L"HOST");
 
-    /// The connection key to use when looking up the UID in the connection string.
-    static const simba_wstring UL_UID_KEY(L"UID");
+/// Port may be listed separately from host or server
+static const simba_wstring UL_PORT_KEY(L"PORT");
 
-	/// The connection key to use when looking up the PWD in the connection string.
-	static const simba_wstring UL_PWD_KEY(L"PWD");
+/// The connection key to use when looking up the UID in the connection string.
+static const simba_wstring UL_UID_KEY(L"UID");
 
-	/// The connection key to use when looking up the LNG in the connection string.
-	static const simba_wstring UL_DATABASE_KEY(L"DATABASE");
+/// The connection key to use when looking up the PWD in the connection string.
+static const simba_wstring UL_PWD_KEY(L"PWD");
 
-	/// The connection key to use for setting maximum fetched rows in the connection string.
-	static const simba_wstring UL_MAX_ROWS_KEY(L"MAX_ROWS");
+/// The connection key to use when looking up the LNG in the connection string.
+static const simba_wstring UL_DATABASE_KEY(L"DATABASE");
 
-	/// The connection key to use when looking up the LNG in the connection string.
-	//static const simba_wstring UL_LNG_KEY(L"LNG");
+/// The connection key to use for setting maximum fetched rows in the connection string.
+static const simba_wstring UL_MAX_ROWS_KEY(L"MAX_ROWS");
 
-    /// The faked catalog for the hardcoded data.
-    static const simba_wstring UL_CATALOG(L"FakeCatalog");
+/// The connection key to use when looking up the LNG in the connection string.
+// static const simba_wstring UL_LNG_KEY(L"LNG");
 
-    /// The faked schema for the hardcoded data.
-    static const simba_wstring UL_SCHEMA(L"FakeSchema");
+/// The faked catalog for the hardcoded data.
+static const simba_wstring UL_CATALOG(L"FakeCatalog");
 
-    /// The faked table for the hardcoded data.
-    static const simba_wstring UL_TABLE(L"Person");
-}
-}
+/// The faked schema for the hardcoded data.
+static const simba_wstring UL_SCHEMA(L"FakeSchema");
+
+/// The faked table for the hardcoded data.
+static const simba_wstring UL_TABLE(L"Person");
+}  // namespace UltraLight
+}  // namespace Simba
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 /// MACRO Definitions
@@ -90,46 +88,46 @@ namespace UltraLight
 /// Macros to facilitate exception throwing in the UltraLight DSII.
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Throw an ErrorException with state key DIAG_GENERAL_ERROR, component id UL_ERROR, and the given
-// message id.  Row number and column number may also be specified.
-#define ULTHROWGEN(...)                                                         \
-{                                                                               \
-    throw Simba::Support::ErrorException(Simba::Support::DIAG_GENERAL_ERROR, UL_ERROR, __VA_ARGS__);\
-}
+// Throw an ErrorException with state key DIAG_GENERAL_ERROR, component id UL_ERROR, and
+// the given message id.  Row number and column number may also be specified.
+#define ULTHROWGEN(...)                                             \
+  {                                                                 \
+    throw Simba::Support::ErrorException(                           \
+        Simba::Support::DIAG_GENERAL_ERROR, UL_ERROR, __VA_ARGS__); \
+  }
 
-// Throw an ErrorException with state key DIAG_GENERAL_ERROR, component id UL_ERROR, and the given
-// message id.
-#define ULTHROWGEN1(id, param)                                                  \
-{                                                                               \
-    std::vector<simba_wstring> msgParams;                                       \
-    msgParams.push_back(param);                                                 \
-    throw Simba::Support::ErrorException(Simba::Support::DIAG_GENERAL_ERROR, UL_ERROR, id, msgParams);\
-}
+// Throw an ErrorException with state key DIAG_GENERAL_ERROR, component id UL_ERROR, and
+// the given message id.
+#define ULTHROWGEN1(id, param)                                        \
+  {                                                                   \
+    std::vector<simba_wstring> msgParams;                             \
+    msgParams.push_back(param);                                       \
+    throw Simba::Support::ErrorException(                             \
+        Simba::Support::DIAG_GENERAL_ERROR, UL_ERROR, id, msgParams); \
+  }
 
 // Throw an ErrorException with the given state key and component id UL_ERROR, with the
 // given message id.
-#define ULTHROW(key, id)                                                        \
-{                                                                               \
-    throw Simba::Support::ErrorException(key, UL_ERROR, id);                    \
-}
+#define ULTHROW(key, id) \
+  { throw Simba::Support::ErrorException(key, UL_ERROR, id); }
 
-// Throw an ErrorException with the given state key, component id UL_ERROR, the given message
-// id and the given message parameter.
-#define ULTHROW1(key, id, param)                                                \
-{                                                                               \
-    std::vector<simba_wstring> msgParams;                                       \
-    msgParams.push_back(param);                                                 \
-    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams);         \
-}
+// Throw an ErrorException with the given state key, component id UL_ERROR, the given
+// message id and the given message parameter.
+#define ULTHROW1(key, id, param)                                        \
+  {                                                                     \
+    std::vector<simba_wstring> msgParams;                               \
+    msgParams.push_back(param);                                         \
+    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
+  }
 
-// Throw an ErrorException with the given state key, component id UL_ERROR, the given message
-// id and the two given message parameters.
-#define ULTHROW2(key, id, param1, param2)                                       \
-{                                                                               \
-    std::vector<simba_wstring> msgParams;                                       \
-    msgParams.push_back(param1);                                                \
-    msgParams.push_back(param2);                                                \
-    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams);         \
-}
+// Throw an ErrorException with the given state key, component id UL_ERROR, the given
+// message id and the two given message parameters.
+#define ULTHROW2(key, id, param1, param2)                               \
+  {                                                                     \
+    std::vector<simba_wstring> msgParams;                               \
+    msgParams.push_back(param1);                                        \
+    msgParams.push_back(param2);                                        \
+    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
+  }
 
 #endif

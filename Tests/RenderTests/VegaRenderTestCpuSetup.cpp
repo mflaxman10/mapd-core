@@ -20,18 +20,22 @@ void get_random_simple_point_row_data(UniformRandomNumberGenerator<double>& rand
   row[idx].y = ymin + rand() * (ymax - ymin);
   row[idx].val = valmin + rand() * (valmax - valmin);
   ;
-  row[idx].party = partymin + int64_t(floor(rand() * float(partymax - partymin + 1) - 0.0000001));
+  row[idx].party =
+      partymin + int64_t(floor(rand() * float(partymax - partymin + 1) - 0.0000001));
   row[idx].rowid = idx;
 }
 
 std::shared_ptr<::QueryRenderer::QueryDataLayout> SimplePointRow::getQueryDataLayout() {
-  std::shared_ptr<::QueryRenderer::QueryDataLayout> rtn(new ::QueryRenderer::QueryDataLayout(
-      {::QueryRenderer::QueryDataLayout::AliasInfo("key", SQLTypeInfo(kBIGINT, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("val", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("party", SQLTypeInfo(kBIGINT, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("rowid", SQLTypeInfo(kBIGINT, true))}));
+  std::shared_ptr<::QueryRenderer::QueryDataLayout> rtn(
+      new ::QueryRenderer::QueryDataLayout(
+          {::QueryRenderer::QueryDataLayout::AliasInfo("key", SQLTypeInfo(kBIGINT, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("val", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("party",
+                                                       SQLTypeInfo(kBIGINT, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("rowid",
+                                                       SQLTypeInfo(kBIGINT, true))}));
   return rtn;
 }
 

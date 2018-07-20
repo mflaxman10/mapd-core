@@ -1,6 +1,6 @@
 #include "EglRendererFactory.h"
-#include "EglGLWindow.h"
 #include "EglGLRenderer.h"
+#include "EglGLWindow.h"
 
 namespace Rendering {
 namespace GL {
@@ -14,11 +14,13 @@ size_t EglRendererFactoryImpl::getNumGpus() const {
   return _displayMgr.getNumGpus();
 }
 
-size_t EglRendererFactoryImpl::getNumGpus(const Settings::WindowSettings& settings) const {
+size_t EglRendererFactoryImpl::getNumGpus(
+    const Settings::WindowSettings& settings) const {
   return getNumGpus();
 }
 
-WindowShPtr EglRendererFactoryImpl::createWindow(const Settings::WindowSettings& settings) {
+WindowShPtr EglRendererFactoryImpl::createWindow(
+    const Settings::WindowSettings& settings) {
   // TODO(croot): Do I need to deal with the possibility of multi threading?
   // Do I need to XLockDisplay/XUnlockDisplay? This may need to be taken
   // care of in the window class.
@@ -27,7 +29,8 @@ WindowShPtr EglRendererFactoryImpl::createWindow(const Settings::WindowSettings&
   return windowPtr;
 }
 
-RendererShPtr EglRendererFactoryImpl::createRenderer(const Settings::RendererSettings& settings) {
+RendererShPtr EglRendererFactoryImpl::createRenderer(
+    const Settings::RendererSettings& settings) {
   RendererShPtr rendererPtr(new EglGLRenderer(settings));
   return rendererPtr;
 }

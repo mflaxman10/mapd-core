@@ -21,12 +21,16 @@ RawPassData::RawPassData(const int width,
 #ifdef HAVE_BLOSC
   blosc_set_nthreads(numCompressThreads);  // how many threads?
   auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
-  RUNTIME_EX_ASSERT(rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
+  RUNTIME_EX_ASSERT(
+      rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
 
   std::vector<uint8_t> tmppixels(pxsz);
 
-  auto newsz = blosc_compress(5, 1, sizeof(unsigned char), pxsz, inPixels.get(), &tmppixels[0], pxsz);
-  RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
+  auto newsz = blosc_compress(
+      5, 1, sizeof(unsigned char), pxsz, inPixels.get(), &tmppixels[0], pxsz);
+  RUNTIME_EX_ASSERT(
+      newsz >= 0,
+      "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
   pixels.resize(newsz);
   std::memcpy(&pixels[0], &tmppixels[0], newsz);
 
@@ -57,9 +61,12 @@ RawPassData::RawPassData(const int width,
     // have to compensate for extra pixels for each scanline
     // NOTE: This assumes the input inAccumData is unused after this function.
     // TODO(croot): std::move the inAccumData so the API is cleaner.
-    for (int z = 0, srcidx = 0, dstidx = 0; z < dataDepth; ++z, srcidx = dataWidth * dataHeight * z) {
+    for (int z = 0, srcidx = 0, dstidx = 0; z < dataDepth;
+         ++z, srcidx = dataWidth * dataHeight * z) {
       for (int i = 0; i < height; ++i, srcidx += dataWidth, dstidx += width) {
-        std::memmove((void*)&rawInData[dstidx], (void*)&rawInData[srcidx], width * sizeof(uint32_t));
+        std::memmove((void*)&rawInData[dstidx],
+                     (void*)&rawInData[srcidx],
+                     width * sizeof(uint32_t));
       }
     }
   }
@@ -67,10 +74,14 @@ RawPassData::RawPassData(const int width,
 #ifdef HAVE_BLOSC
   blosc_set_nthreads(numCompressThreads);  // how many threads?
   auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
-  RUNTIME_EX_ASSERT(rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
+  RUNTIME_EX_ASSERT(
+      rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
 
-  auto newsz = blosc_compress(5, 1, sizeof(uint32_t), fullBytes, rawInData, rawData, fullBytes);
-  RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
+  auto newsz =
+      blosc_compress(5, 1, sizeof(uint32_t), fullBytes, rawInData, rawData, fullBytes);
+  RUNTIME_EX_ASSERT(
+      newsz >= 0,
+      "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
   accumData.resize(newsz);
   accumData.shrink_to_fit();
 #else
@@ -90,13 +101,19 @@ void RawPassData::_initIdData(const int width,
 #ifdef HAVE_BLOSC
     std::vector<uint8_t> tmprowIdsA(idsz);
     std::vector<uint8_t> tmptableIds(idsz);
-    auto newsz = blosc_compress(5, 1, sizeof(uint32_t), idsz, inRowIdsA.get(), &tmprowIdsA[0], idsz);
-    RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing id1A pixel data with blosc. Error code: " + std::to_string(newsz));
+    auto newsz = blosc_compress(
+        5, 1, sizeof(uint32_t), idsz, inRowIdsA.get(), &tmprowIdsA[0], idsz);
+    RUNTIME_EX_ASSERT(newsz >= 0,
+                      "Error compressing id1A pixel data with blosc. Error code: " +
+                          std::to_string(newsz));
     rowIdsA.resize(newsz);
     std::memcpy(&rowIdsA[0], &tmprowIdsA[0], newsz);
 
-    newsz = blosc_compress(5, 1, sizeof(int32_t), idsz, inTableIds.get(), &tmptableIds[0], idsz);
-    RUNTIME_EX_ASSERT(newsz >= 0, "Error compressing id1B pixel data with blosc. Error code: " + std::to_string(newsz));
+    newsz = blosc_compress(
+        5, 1, sizeof(int32_t), idsz, inTableIds.get(), &tmptableIds[0], idsz);
+    RUNTIME_EX_ASSERT(newsz >= 0,
+                      "Error compressing id1B pixel data with blosc. Error code: " +
+                          std::to_string(newsz));
     tableIds.resize(newsz);
     std::memcpy(&tableIds[0], &tmptableIds[0], newsz);
 #else
@@ -109,9 +126,11 @@ void RawPassData::_initIdData(const int width,
     if (inRowIdsB) {
 #ifdef HAVE_BLOSC
       std::vector<uint8_t> tmprowIdsB(idsz);
-      newsz = blosc_compress(5, 1, sizeof(uint32_t), idsz, inRowIdsB.get(), &tmprowIdsB[0], idsz);
+      newsz = blosc_compress(
+          5, 1, sizeof(uint32_t), idsz, inRowIdsB.get(), &tmprowIdsB[0], idsz);
       RUNTIME_EX_ASSERT(newsz >= 0,
-                        "Error compressing id1B pixel data with blosc. Error code: " + std::to_string(newsz));
+                        "Error compressing id1B pixel data with blosc. Error code: " +
+                            std::to_string(newsz));
       rowIdsB.resize(newsz);
       std::memcpy(&rowIdsB[0], &tmprowIdsB[0], newsz);
 #else
@@ -128,7 +147,9 @@ void RawPassData::_initIdData(const int width,
   }
 }
 
-std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(const int width, const int height) const {
+std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(
+    const int width,
+    const int height) const {
   std::unique_ptr<unsigned char[]> data;
 
   if (!pixels.empty()) {
@@ -147,7 +168,8 @@ std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(const int wi
   return data;
 }
 
-std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsA(const int width, const int height) const {
+std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsA(const int width,
+                                                                const int height) const {
   std::unique_ptr<uint32_t[]> data;
 
   if (!rowIdsA.empty()) {
@@ -166,7 +188,8 @@ std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsA(const int width,
   return data;
 }
 
-std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsB(const int width, const int height) const {
+std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsB(const int width,
+                                                                const int height) const {
   std::unique_ptr<uint32_t[]> data;
 
   if (!rowIdsB.empty()) {
@@ -185,7 +208,8 @@ std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsB(const int width,
   return data;
 }
 
-std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width, const int height) const {
+std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width,
+                                                                const int height) const {
   std::unique_ptr<int32_t[]> data;
 
   if (!tableIds.empty()) {
@@ -204,7 +228,8 @@ std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width,
   return data;
 }
 
-std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width, const int height) const {
+std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width,
+                                                            const int height) const {
   std::vector<uint32_t> data;
 
   if (!accumData.empty()) {
@@ -213,7 +238,8 @@ std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width, con
     blosc_set_nthreads(numCompressThreads);
 
     size_t numBytesCompressed, numBytesUncompressed, blockSize;
-    blosc_cbuffer_sizes(&accumData[0], &numBytesUncompressed, &numBytesCompressed, &blockSize);
+    blosc_cbuffer_sizes(
+        &accumData[0], &numBytesUncompressed, &numBytesCompressed, &blockSize);
 
     CHECK(numBytesUncompressed % accumLayerSz == 0);
     CHECK(numBytesUncompressed % sizeof(uint32_t) == 0);
@@ -242,10 +268,15 @@ bool RawRenderData::isEmpty() const {
   return true;
 }
 
-void RawRenderData::addEmptyRenderPass(const int passIdx, const int passWidth, const int passHeight) {
-  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+void RawRenderData::addEmptyRenderPass(const int passIdx,
+                                       const int passWidth,
+                                       const int passHeight) {
+  CHECK(passData.find(passIdx) == passData.end())
+      << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
-  passData.emplace(std::piecewise_construct, std::forward_as_tuple(passIdx), std::forward_as_tuple(width, height));
+  passData.emplace(std::piecewise_construct,
+                   std::forward_as_tuple(passIdx),
+                   std::forward_as_tuple(width, height));
 }
 
 void RawRenderData::addColorRenderPass(const int passIdx,
@@ -256,11 +287,14 @@ void RawRenderData::addColorRenderPass(const int passIdx,
                                        const std::shared_ptr<uint32_t>& inRowIdsA,
                                        const std::shared_ptr<uint32_t>& inRowIdsB,
                                        const std::shared_ptr<int32_t>& inTableIds) {
-  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+  CHECK(passData.find(passIdx) == passData.end())
+      << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
-  passData.emplace(std::piecewise_construct,
-                   std::forward_as_tuple(passIdx),
-                   std::forward_as_tuple(width, height, numChannels, inPixels, inRowIdsA, inRowIdsB, inTableIds));
+  passData.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(passIdx),
+      std::forward_as_tuple(
+          width, height, numChannels, inPixels, inRowIdsA, inRowIdsB, inTableIds));
 }
 
 void RawRenderData::addCompressedColorRenderPass(const int passIdx,
@@ -271,34 +305,48 @@ void RawRenderData::addCompressedColorRenderPass(const int passIdx,
                                                  std::vector<uint8_t>&& rowIdsA,
                                                  std::vector<uint8_t>&& rowIdsB,
                                                  std::vector<uint8_t>&& tableIds) {
-  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+  CHECK(passData.find(passIdx) == passData.end())
+      << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
 
-  auto rtn = passData.emplace(
-      std::piecewise_construct,
-      std::forward_as_tuple(passIdx),
-      std::forward_as_tuple(
-          width, height, numChannels, std::move(pixels), std::move(rowIdsA), std::move(rowIdsB), std::move(tableIds)));
+  auto rtn = passData.emplace(std::piecewise_construct,
+                              std::forward_as_tuple(passIdx),
+                              std::forward_as_tuple(width,
+                                                    height,
+                                                    numChannels,
+                                                    std::move(pixels),
+                                                    std::move(rowIdsA),
+                                                    std::move(rowIdsB),
+                                                    std::move(tableIds)));
 
   CHECK(rtn.second);
 }
 
-void RawRenderData::addAccumulationRenderPass(const int passIdx,
-                                              const int passWidth,
-                                              const int passHeight,
-                                              const int dataWidth,
-                                              const int dataHeight,
-                                              const int dataDepth,
-                                              const std::vector<uint32_t>& inAccumData,
-                                              const std::shared_ptr<uint32_t>& inRowIdsA,
-                                              const std::shared_ptr<uint32_t>& inRowIdsB,
-                                              const std::shared_ptr<int32_t>& inTableIds) {
-  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+void RawRenderData::addAccumulationRenderPass(
+    const int passIdx,
+    const int passWidth,
+    const int passHeight,
+    const int dataWidth,
+    const int dataHeight,
+    const int dataDepth,
+    const std::vector<uint32_t>& inAccumData,
+    const std::shared_ptr<uint32_t>& inRowIdsA,
+    const std::shared_ptr<uint32_t>& inRowIdsB,
+    const std::shared_ptr<int32_t>& inTableIds) {
+  CHECK(passData.find(passIdx) == passData.end())
+      << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
   passData.emplace(std::piecewise_construct,
                    std::forward_as_tuple(passIdx),
-                   std::forward_as_tuple(
-                       width, height, dataWidth, dataHeight, dataDepth, inAccumData, inRowIdsA, inRowIdsB, inTableIds));
+                   std::forward_as_tuple(width,
+                                         height,
+                                         dataWidth,
+                                         dataHeight,
+                                         dataDepth,
+                                         inAccumData,
+                                         inRowIdsA,
+                                         inRowIdsB,
+                                         inTableIds));
 }
 
 void RawRenderData::addCompressedAccumulationRenderPass(const int passIdx,
@@ -308,14 +356,18 @@ void RawRenderData::addCompressedAccumulationRenderPass(const int passIdx,
                                                         std::vector<uint8_t>&& rowIdsA,
                                                         std::vector<uint8_t>&& rowIdsB,
                                                         std::vector<uint8_t>&& tableIds) {
-  CHECK(passData.find(passIdx) == passData.end()) << "Pass index " << passIdx << " already exists.";
+  CHECK(passData.find(passIdx) == passData.end())
+      << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
 
-  auto rtn = passData.emplace(
-      std::piecewise_construct,
-      std::forward_as_tuple(passIdx),
-      std::forward_as_tuple(
-          width, height, std::move(accumData), std::move(rowIdsA), std::move(rowIdsB), std::move(tableIds)));
+  auto rtn = passData.emplace(std::piecewise_construct,
+                              std::forward_as_tuple(passIdx),
+                              std::forward_as_tuple(width,
+                                                    height,
+                                                    std::move(accumData),
+                                                    std::move(rowIdsA),
+                                                    std::move(rowIdsB),
+                                                    std::move(tableIds)));
 
   CHECK(rtn.second);
 }

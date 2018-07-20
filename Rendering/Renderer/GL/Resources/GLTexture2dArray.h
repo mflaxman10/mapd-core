@@ -1,11 +1,11 @@
 #ifndef RENDERING_GL_RESOURCES_GLTEXTURE2DARRAY_H_
 #define RENDERING_GL_RESOURCES_GLTEXTURE2DARRAY_H_
 
+#include <vector>
 #include "../Types.h"
 #include "GLResource.h"
-#include "Types.h"
 #include "GLTexture2d.h"
-#include <vector>
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -69,7 +69,9 @@ class GLTexture2dArray : public GLResource {
                                  const size_t startx = 0,
                                  const size_t starty = 0);
 
-  void getPixels(const gl::GLenum pixelFormat, const gl::GLenum pixelType, gl::GLvoid* pixelData);
+  void getPixels(const gl::GLenum pixelFormat,
+                 const gl::GLenum pixelType,
+                 gl::GLvoid* pixelData);
 
  private:
   GLTexture2dArray(const RendererWkPtr& rendererPtr,
@@ -80,7 +82,8 @@ class GLTexture2dArray : public GLResource {
                    size_t numSamples = 1,
                    const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
-  GLTexture2dArray(const RendererWkPtr& rendererPtr, const std::vector<GLTexture2dShPtr>& initTextures);
+  GLTexture2dArray(const RendererWkPtr& rendererPtr,
+                   const std::vector<GLTexture2dShPtr>& initTextures);
 
   void _initResource();
   void _cleanupResource() final;

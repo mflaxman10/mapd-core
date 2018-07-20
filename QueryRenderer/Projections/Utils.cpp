@@ -5,12 +5,14 @@ namespace QueryRenderer {
 
 std::string getProjectionNameFromJSONObj(const rapidjson::Value& obj) {
   RUNTIME_EX_ASSERT(obj.IsObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "projection items must be JSON objects."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "projection items must be JSON objects."));
 
   rapidjson::Value::ConstMemberIterator itr;
   RUNTIME_EX_ASSERT(
       (itr = obj.FindMember("name")) != obj.MemberEnd() && itr->value.IsString(),
-      RapidJSONUtils::getJsonParseErrorStr(obj, "projection objects must contain a \"name\" string property."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          obj, "projection objects must contain a \"name\" string property."));
 
   return itr->value.GetString();
 }
@@ -19,13 +21,15 @@ ProjectionType getProjectionTypeFromJSONObj(const rapidjson::Value& obj) {
   ProjectionType rtn = ProjectionType::MERCATOR;
 
   RUNTIME_EX_ASSERT(obj.IsObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "projection items must be JSON objects."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "projection items must be JSON objects."));
 
   rapidjson::Value::ConstMemberIterator itr;
   if ((itr = obj.FindMember("type")) != obj.MemberEnd()) {
     RUNTIME_EX_ASSERT(
         itr->value.IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(itr->value, "\"type\" property in projection objects must be a string."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            itr->value, "\"type\" property in projection objects must be a string."));
 
     std::string strProjType(itr->value.GetString());
 
@@ -52,7 +56,8 @@ ProjectionShPtr createProjection(const rapidjson::Value& obj,
   }
 
   RUNTIME_EX_ASSERT(projectionName.length() > 0,
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "Projections must have a \"name\" property."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "Projections must have a \"name\" property."));
 
   ProjectionType projectionType(type);
   if (projectionType == ProjectionType::UNDEFINED) {
@@ -61,11 +66,12 @@ ProjectionShPtr createProjection(const rapidjson::Value& obj,
 
   switch (projectionType) {
     case ProjectionType::MERCATOR: {
-      ret = ProjectionShPtr(new MercatorProjection(obj, objPath, ctx, projectionName, projectionType));
+      ret = ProjectionShPtr(
+          new MercatorProjection(obj, objPath, ctx, projectionName, projectionType));
     } break;
     default: {
-      THROW_RUNTIME_EX(
-          RapidJSONUtils::getJsonParseErrorStr(obj, "Projection type for \"" + projectionName + "\" is undefined."));
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          obj, "Projection type for \"" + projectionName + "\" is undefined."));
     }
   }
 

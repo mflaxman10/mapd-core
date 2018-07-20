@@ -15,7 +15,7 @@ void checkEGLError(const char* cmd, const char* file, int line);
     struct MAPD_EGL_ERR {                                                              \
       ~MAPD_EGL_ERR() { Rendering::GL::EGL::checkEGLError(#cmd, __FILE__, __LINE__); } \
     } MAPD_EGL_ERR_INST;                                                               \
-    (void) MAPD_EGL_ERR_INST;                                                          \
+    (void)MAPD_EGL_ERR_INST;                                                           \
     return cmd;                                                                        \
   }())
 #else

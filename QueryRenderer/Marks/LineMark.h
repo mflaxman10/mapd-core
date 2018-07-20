@@ -7,7 +7,9 @@ namespace QueryRenderer {
 
 class LineMark : public BaseMark {
  public:
-  LineMark(const rapidjson::Value& obj, const rapidjson::Pointer& objpath, const QueryRendererContextShPtr& ctx);
+  LineMark(const rapidjson::Value& obj,
+           const rapidjson::Pointer& objpath,
+           const QueryRendererContextShPtr& ctx);
   ~LineMark();
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
@@ -60,12 +62,13 @@ class LineMark : public BaseMark {
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 
-  static void _buildVAOData(const GpuId& gpuId,
-                            const PropMap& vboProps,
-                            const QueryDataTableShPtr& dataPtr,
-                            ::Rendering::GL::Resources::GLShader* activeShader,
-                            ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-                            ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo);
+  static void _buildVAOData(
+      const GpuId& gpuId,
+      const PropMap& vboProps,
+      const QueryDataTableShPtr& dataPtr,
+      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
+      ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo);
 };
 
 };  // namespace QueryRenderer

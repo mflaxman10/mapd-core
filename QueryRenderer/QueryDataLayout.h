@@ -12,7 +12,7 @@ class TargetMetaInfo;
 namespace Analyzer {
 class TargetEntry;
 class Expr;
-}
+}  // namespace Analyzer
 
 namespace Catalog_Namespace {
 class Catalog;
@@ -27,7 +27,10 @@ struct QueryDataLayout {
     const int tableid;
     const int colid;
 
-    AliasInfo(const std::string& attrAlias, const SQLTypeInfo& typeInfo, const int tableid = -1, const int colid = -1)
+    AliasInfo(const std::string& attrAlias,
+              const SQLTypeInfo& typeInfo,
+              const int tableid = -1,
+              const int colid = -1)
         : attrAlias(attrAlias), typeInfo(typeInfo), tableid(tableid), colid(colid) {}
 
     ~AliasInfo() {}
@@ -42,7 +45,8 @@ struct QueryDataLayout {
 
     struct AliasInfoByAliasTag {};
   };
-  typedef std::function<::Rendering::GL::Resources::GLBufferAttrType(const std::string&, const SQLTypeInfo&)>
+  typedef std::function<::Rendering::GL::Resources::GLBufferAttrType(const std::string&,
+                                                                     const SQLTypeInfo&)>
       TypeConversionFunc;
 
   enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
@@ -50,39 +54,43 @@ struct QueryDataLayout {
   QueryDataLayout(
       const std::vector<AliasInfo>& attrInfo,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc = query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
+      TypeConversionFunc conversionFunc =
+          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all would be irrelevant
-                                  // except the first key, which would be the one to check the invalid key
-                                  // against.
+      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
+                                  // would be irrelevant except the first key, which would
+                                  // be the one to check the invalid key against.
 
   QueryDataLayout(
       const std::vector<AliasInfo>&& attrInfo,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc = query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
+      TypeConversionFunc conversionFunc =
+          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all would be irrelevant
-                                  // except the first key, which would be the one to check the invalid key
-                                  // against.
+      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
+                                  // would be irrelevant except the first key, which would
+                                  // be the one to check the invalid key against.
 
   QueryDataLayout(
       const std::vector<TargetMetaInfo>& targetsmeta,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc = query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
+      TypeConversionFunc conversionFunc =
+          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all would be irrelevant
-                                  // except the first key, which would be the one to check the invalid key
-                                  // against.
+      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
+                                  // would be irrelevant except the first key, which would
+                                  // be the one to check the invalid key against.
 
   QueryDataLayout(
       const Catalog_Namespace::Catalog* catalog,
       const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
-      TypeConversionFunc conversionFunc = query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
+      TypeConversionFunc conversionFunc =
+          query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
       const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all would be irrelevant
-                                  // except the first key, which would be the one to check the invalid key
-                                  // against.
+      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
+                                  // would be irrelevant except the first key, which would
+                                  // be the one to check the invalid key against.
 
   ~QueryDataLayout() {}
 
@@ -90,12 +98,15 @@ struct QueryDataLayout {
 
   inline size_t numAttributes() const { return _aliasInfoMap.size(); }
 
-  Rendering::GL::Resources::GLBufferLayoutShPtr convertToBufferLayout(const std::set<std::string>& supportedExtensions);
+  Rendering::GL::Resources::GLBufferLayoutShPtr convertToBufferLayout(
+      const std::set<std::string>& supportedExtensions);
   Rendering::GL::Resources::GLShaderBlockLayoutShPtr convertToSSBOLayout(
       const std::set<std::string>& supportedExtensions);
 
   bool hasBeenConverted() const { return _convertedLayout != nullptr; }
-  Rendering::GL::Resources::GLBufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
+  Rendering::GL::Resources::GLBufferLayoutShPtr getBufferLayout() const {
+    return _convertedLayout;
+  }
 
   bool hasAttribute(const std::string& attr) const;
 
@@ -113,8 +124,12 @@ struct QueryDataLayout {
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
 
   ProjectionType getSpatialProjectionState() const { return _projectedState; }
-  bool hasSpatialProjection() const { return _projectedState != ProjectionType::UNDEFINED; }
-  void setSpatialProjection(ProjectionType projectionType) { _projectedState = projectionType; }
+  bool hasSpatialProjection() const {
+    return _projectedState != ProjectionType::UNDEFINED;
+  }
+  void setSpatialProjection(ProjectionType projectionType) {
+    _projectedState = projectionType;
+  }
 
   // query_sql_type_to_render_type is a utility function for
   // converting SQLTypeInfo objects to GLBufferAttrTypes for rendering.
@@ -123,19 +138,24 @@ struct QueryDataLayout {
   // is currently always placed into 64-bit chunks, so this function handles
   // that conversion.
   // So, bool -> int64, int -> int64, dict-encoded str -> int64, float->double, etc.
-  static ::Rendering::GL::Resources::GLBufferAttrType query_sql_type_to_render_type(const std::string& attr,
-                                                                                    const SQLTypeInfo& ti);
+  static ::Rendering::GL::Resources::GLBufferAttrType query_sql_type_to_render_type(
+      const std::string& attr,
+      const SQLTypeInfo& ti);
 
   // this utility conversion function does a default 1-to-1 conversion from SQLTypeInfo
   // to GLBufferAttrType
   // So, bool->bool, int->int, bigint->int64, float->float, etc.
-  static ::Rendering::GL::Resources::GLBufferAttrType sql_type_to_render_type(const std::string& attr,
-                                                                              const SQLTypeInfo& ti);
-  static SQLTypeInfo render_type_to_sql_type(const ::Rendering::GL::Resources::GLBufferAttrType gltype);
+  static ::Rendering::GL::Resources::GLBufferAttrType sql_type_to_render_type(
+      const std::string& attr,
+      const SQLTypeInfo& ti);
+  static SQLTypeInfo render_type_to_sql_type(
+      const ::Rendering::GL::Resources::GLBufferAttrType gltype);
 
-  // utility function to get the table and column id from an analyzer expr. One way these ids are potentially used is
-  // for string id lookups if the column is a dict-encoded str column
-  static std::pair<int, int> get_tableid_colid_from_target_expr(const Analyzer::Expr* expr);
+  // utility function to get the table and column id from an analyzer expr. One way these
+  // ids are potentially used is for string id lookups if the column is a dict-encoded str
+  // column
+  static std::pair<int, int> get_tableid_colid_from_target_expr(
+      const Analyzer::Expr* expr);
 
  private:
   typedef boost::multi_index_container<
@@ -146,7 +166,8 @@ struct QueryDataLayout {
           // hashed on alias
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<AliasInfo::AliasInfoByAliasTag>,
-              boost::multi_index::member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>
+              boost::multi_index::
+                  member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>
       AliasInfoMap;
 
   typedef AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type AliasInfoMap_by_alias;

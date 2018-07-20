@@ -1,9 +1,9 @@
 #include "GLWindow.h"
+#include <glbinding/gl/bitfield.h>
+#include <glbinding/gl/functions.h>
+#include "../../Settings/WindowSettings.h"
 #include "MapDGL.h"
 #include "Resources/GLFramebuffer.h"
-#include "../../Settings/WindowSettings.h"
-#include <glbinding/gl/functions.h>
-#include <glbinding/gl/bitfield.h>
 
 using namespace gl;
 
@@ -95,7 +95,8 @@ void GLWindow::blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,
     mask = GL_STENCIL_BUFFER_BIT;
   }
 
-  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter));
+  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(
+      srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter));
 
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, currReadFbo));
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, currDrawFbo));
@@ -103,4 +104,4 @@ void GLWindow::blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,
 
 }  // namespace GL
 
-}  // namespace Renderer
+}  // namespace Rendering

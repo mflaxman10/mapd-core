@@ -1,5 +1,5 @@
-#include "StringDictionary.h"
 #include "Shared/mapd_shared_ptr.h"
+#include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
 #include <glog/logging.h>
@@ -25,7 +25,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
  public:
   RemoteStringDictionary(const std::string& base_path) : base_path_(base_path) {
     boost::regex dict_folder_expr{R"(DB_(\d+)_DICT_(\d+))", boost::regex::extended};
-    for (auto& dict_folder : boost::make_iterator_range(boost::filesystem::directory_iterator(base_path_))) {
+    for (auto& dict_folder :
+         boost::make_iterator_range(boost::filesystem::directory_iterator(base_path_))) {
       boost::smatch what;
       const auto dict_path = boost::filesystem::canonical(dict_folder.path());
       const auto dict_path_leaf = dict_path.filename();
@@ -42,7 +43,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
   void create(const TDictRef& dict_ref, const bool is_temp) noexcept override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
-    auto dict_path = base_path_ / ("DB_" + std::to_string(ref.dbId) + "_DICT_" + std::to_string(ref.dictId));
+    auto dict_path = base_path_ / ("DB_" + std::to_string(ref.dbId) + "_DICT_" +
+                                   std::to_string(ref.dictId));
     if (!is_temp) {
       boost::filesystem::create_directory(dict_path);
     }
@@ -51,7 +53,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
   void drop(const TDictRef& dict_ref) noexcept override {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
-    auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" + std::to_string(dict_ref.dictId));
+    auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" +
+                                   std::to_string(dict_ref.dictId));
     DictRef ref(dict_ref.dbId, dict_ref.dictId);
     const auto deleted = string_dictionaries_.erase(ref);
     CHECK_EQ(size_t(1), deleted);
@@ -63,7 +66,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return getStringDictionary(ref)->getIdOfString(str);
   }
 
-  void get_string(std::string& _return, const int32_t string_id, const TDictRef& dict_ref) noexcept override {
+  void get_string(std::string& _return,
+                  const int32_t string_id,
+                  const TDictRef& dict_ref) noexcept override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     _return = getStringDictionary(ref)->getString(string_id);
   }
@@ -82,7 +87,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                 const TDictRef& dict_ref) override {
     CHECK_EQ(size_t(1), escape.size());
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
-    _return = getStringDictionary(ref)->getLike(pattern, icase, is_simple, escape.front(), generation);
+    _return = getStringDictionary(ref)->getLike(
+        pattern, icase, is_simple, escape.front(), generation);
   }
 
   void get_compare(std::vector<int32_t>& _return,
@@ -102,7 +108,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                        const TDictRef& dict_ref) override {
     CHECK_EQ(size_t(1), escape.size());
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
-    _return = getStringDictionary(ref)->getRegexpLike(pattern, escape.front(), generation);
+    _return =
+        getStringDictionary(ref)->getRegexpLike(pattern, escape.front(), generation);
   }
 
   void get_or_add_bulk(std::vector<int32_t>& _return,
@@ -129,8 +136,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     dest_ids.reserve(source_ids.size());
     for (const int32_t source_id : source_ids) {
       CHECK_GE(source_id, 0);
-      dest_ids.push_back(
-          truncate_to_generation(dest_dict->getIdOfString(source_dict->getString(source_id)), dest_generation));
+      dest_ids.push_back(truncate_to_generation(
+          dest_dict->getIdOfString(source_dict->getString(source_id)), dest_generation));
     }
   }
 
@@ -147,21 +154,24 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return it->second.get();
   }
 
-  void createDictionaryFromPath(const DictRef dict_ref, const boost::filesystem::path& dict_path, const bool is_temp) {
+  void createDictionaryFromPath(const DictRef dict_ref,
+                                const boost::filesystem::path& dict_path,
+                                const bool is_temp) {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
     if (string_dictionaries_.count(dict_ref)) {
       return;
     }
 
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
-    const auto it_ok =
-        string_dictionaries_.emplace(ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
+    const auto it_ok = string_dictionaries_.emplace(
+        ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
     CHECK(it_ok.second);
   }
 
   boost::filesystem::path base_path_;
 
-  std::unordered_map<DictRef, std::unique_ptr<StringDictionary>, DictRef> string_dictionaries_;
+  std::unordered_map<DictRef, std::unique_ptr<StringDictionary>, DictRef>
+      string_dictionaries_;
   mutable mapd_shared_mutex string_dictionaries_mutex_;
 };
 
@@ -175,8 +185,10 @@ int main(int argc, char** argv) {
   namespace po = boost::program_options;
 
   po::options_description desc("Options");
-  desc.add_options()("config", po::value<std::string>(&config_file), "Path to mapd-sds.conf");
-  desc.add_options()("path", po::value<std::string>(&base_path), "Base path for dictionary storage");
+  desc.add_options()(
+      "config", po::value<std::string>(&config_file), "Path to mapd-sds.conf");
+  desc.add_options()(
+      "path", po::value<std::string>(&base_path), "Base path for dictionary storage");
   desc.add_options()("port", po::value<int>(&port)->default_value(port), "Port number");
   po::variables_map vm;
 
@@ -195,7 +207,8 @@ int main(int argc, char** argv) {
   }
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
   if (!boost::filesystem::exists(base_path)) {
-    std::cerr << "Base path for dictionary storage does not exist: " << base_path << std::endl;
+    std::cerr << "Base path for dictionary storage does not exist: " << base_path
+              << std::endl;
     exit(1);
   }
   auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);

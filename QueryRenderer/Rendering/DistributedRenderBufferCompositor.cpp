@@ -1,11 +1,11 @@
 #include "DistributedRenderBufferCompositor.h"
-#include "../QueryRendererContext.h"
-#include "../Marks/BaseMark.h"
-#include "QueryRenderSMAAPass.h"
-#include <Rendering/ShaderCompiler/Library.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <Rendering/ShaderCompiler/Library.h>
+#include "../Marks/BaseMark.h"
+#include "../QueryRendererContext.h"
+#include "QueryRenderSMAAPass.h"
 
 #include <Shared/measure.h>
 
@@ -16,8 +16,9 @@ using ::Rendering::GL::Resources::GLTexture2dSampleProps;
 
 namespace QueryRenderer {
 
-DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(const QueryFramebufferShPtr& framebufferPtr,
-                                                                     const bool supportsInt64)
+DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
+    const QueryFramebufferShPtr& framebufferPtr,
+    const bool supportsInt64)
     : _framebufferPtr(framebufferPtr) {
   CHECK(framebufferPtr && framebufferPtr->getNumSamples() == 1);
   _initResources(supportsInt64);
@@ -46,12 +47,15 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   auto shaderLib = renderer->getShaderLibrary();
 
   // create a rectangle vertex buffer that will cover the entire buffer
-  GLInterleavedBufferLayoutShPtr bufferLayout(new GLInterleavedBufferLayout(renderer->getSupportedExtensions()));
+  GLInterleavedBufferLayoutShPtr bufferLayout(
+      new GLInterleavedBufferLayout(renderer->getSupportedExtensions()));
   bufferLayout->addAttribute<float, 2>("pos");
-  _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
+  _rectvbo = rsrcMgr->createVertexBuffer<float>(
+      {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
   std::string fragSrc(shaderLib->get("Rendering/distributedCompositor.frag"));
-  _shader = rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
+  _shader =
+      rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
   renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -65,12 +69,16 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   auto width = _framebufferPtr->getWidth();
   auto height = _framebufferPtr->getHeight();
 
-  _rgbaTexture = QueryFramebuffer::createFboTexture2d(rsrcMgr, FboColorBuffer::COLOR_BUFFER, width, height, 1);
-  _id1ATexture = QueryFramebuffer::createFboTexture2d(rsrcMgr, FboColorBuffer::ID1A_BUFFER, width, height, 1);
+  _rgbaTexture = QueryFramebuffer::createFboTexture2d(
+      rsrcMgr, FboColorBuffer::COLOR_BUFFER, width, height, 1);
+  _id1ATexture = QueryFramebuffer::createFboTexture2d(
+      rsrcMgr, FboColorBuffer::ID1A_BUFFER, width, height, 1);
   if (supportsInt64) {
-    _id1BTexture = QueryFramebuffer::createFboTexture2d(rsrcMgr, FboColorBuffer::ID1B_BUFFER, width, height, 1);
+    _id1BTexture = QueryFramebuffer::createFboTexture2d(
+        rsrcMgr, FboColorBuffer::ID1B_BUFFER, width, height, 1);
   }
-  _id2Texture = QueryFramebuffer::createFboTexture2d(rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, 1);
+  _id2Texture = QueryFramebuffer::createFboTexture2d(
+      rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, 1);
 
   if (currRenderer) {
     currRenderer->makeActiveOnCurrentThread();
@@ -119,14 +127,17 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
     auto rsrcMgr = renderer->getResourceManager();
     auto shaderLib = renderer->getShaderLibrary();
 
-    _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
-    _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationCpTextureArray =
+        rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationTextureArray =
+        rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
 
-    _accumulatorShader =
-        rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), 
-                              shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
+    _accumulatorShader = rsrcMgr->createShader(
+        shaderLib->get("Rendering/multiGpuComposite.vert"),
+        shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr = rsrcMgr->createPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
+    _clearPboPtr = rsrcMgr->createPixelBuffer2d(
+        width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else {
     if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
         static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {
@@ -158,8 +169,10 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   renderer->bindShader(_accumulatorShader);
 
   _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
-  _accumulatorShader->setSamplerAttribute("accumulatorSampler", _accumulationCpTextureArray);
-  _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter", _accumulationTextureArray);
+  _accumulatorShader->setSamplerAttribute("accumulatorSampler",
+                                          _accumulationCpTextureArray);
+  _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                 _accumulationTextureArray);
   _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
   renderer->bindVertexArray(_vao);
 
@@ -179,8 +192,15 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
       continue;
     }
     auto passAccumData = passItr->second.getUncompressedAccumData(width, height);
-    _accumulationCpTextureArray->uploadPixels(
-        0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &passAccumData[0]);
+    _accumulationCpTextureArray->uploadPixels(0,
+                                              0,
+                                              0,
+                                              width,
+                                              height,
+                                              depth,
+                                              GL_RED_INTEGER,
+                                              GL_UNSIGNED_INT,
+                                              &passAccumData[0]);
     renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
@@ -192,8 +212,9 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebufferPtr->setDepthTest(currDepthTest);
 }
 
-void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& ctx,
-                                               const std::vector<RawRenderData>& pixelData) {
+void DistributedRenderBufferCompositor::render(
+    const QueryRendererContextShPtr& ctx,
+    const std::vector<RawRenderData>& pixelData) {
   auto renderer = _framebufferPtr->getGLRenderer();
   renderer->makeActiveOnCurrentThread();
 
@@ -268,7 +289,8 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
           if (!passFound) {
             passFound = true;
             if (itr->second.isAccumulationLayer()) {
-              _combineAccumulationLayers(renderer, leafitr, pixelData.end(), itr->second, i);
+              _combineAccumulationLayers(
+                  renderer, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
 
               auto geomConfigs = ctx->getGeomConfigsForPassIdx(i);
@@ -277,17 +299,20 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), false);
 
-              renderer->bindFramebuffer(rndrFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+              renderer->bindFramebuffer(
+                  rndrFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
               rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
               rndrFbo->activateEnabledAttachmentsForDrawing();
               renderer->clearAll();
-              scalePtr->renderAccumulation(renderer, renderer->getGpuId(), _accumulationTextureArray);
+              scalePtr->renderAccumulation(
+                  renderer, renderer->getGpuId(), _accumulationTextureArray);
 
               // run an antialiasing pass only for accumulation layers
               // all other layers should have been anti-aliased at the
               // leaf level
               auto outFbo = _framebufferPtr->getGLFramebuffer();
-              aaPassPtr->runPass(bufferData.width, bufferData.height, renderer, rndrFbo, outFbo, false);
+              aaPassPtr->runPass(
+                  bufferData.width, bufferData.height, renderer, rndrFbo, outFbo, false);
 
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
@@ -303,27 +328,37 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
             }
           }
 
-          CHECK((!doHitTest || (!itr->second.rowIdsA.empty() && !itr->second.tableIds.empty())));
+          CHECK((!doHitTest ||
+                 (!itr->second.rowIdsA.empty() && !itr->second.tableIds.empty())));
 
           if (!isAccumPass) {
             auto pixels = itr->second.getUncompressedPixels(width, height);
             CHECK(pixels);
-            _rgbaTexture->uploadPixelsToTexture(
-                bufferData.width, bufferData.height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
+            _rgbaTexture->uploadPixelsToTexture(bufferData.width,
+                                                bufferData.height,
+                                                GL_RGBA,
+                                                GL_UNSIGNED_BYTE,
+                                                pixels.get());
             _shader->setSamplerAttribute("rgbaSampler", _rgbaTexture);
           }
 
           if (doHitTest) {
             auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
             CHECK(rowIds1AData);
-            _id1ATexture->uploadPixelsToTexture(
-                bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1AData.get());
+            _id1ATexture->uploadPixelsToTexture(bufferData.width,
+                                                bufferData.height,
+                                                GL_RED_INTEGER,
+                                                GL_UNSIGNED_INT,
+                                                rowIds1AData.get());
             _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData);
-              _id1BTexture->uploadPixelsToTexture(
-                  bufferData.width, bufferData.height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1BData.get());
+              _id1BTexture->uploadPixelsToTexture(bufferData.width,
+                                                  bufferData.height,
+                                                  GL_RED_INTEGER,
+                                                  GL_UNSIGNED_INT,
+                                                  rowIds1BData.get());
               _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
               _shader->setUniformAttribute("useIdBSampler", true);
             } else {
@@ -331,8 +366,11 @@ void DistributedRenderBufferCompositor::render(const QueryRendererContextShPtr& 
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);
-            _id2Texture->uploadPixelsToTexture(
-                bufferData.width, bufferData.height, GL_RED_INTEGER, GL_INT, tableIdData.get());
+            _id2Texture->uploadPixelsToTexture(bufferData.width,
+                                               bufferData.height,
+                                               GL_RED_INTEGER,
+                                               GL_INT,
+                                               tableIdData.get());
             _shader->setSamplerAttribute("id2Sampler", _id2Texture);
           }
 

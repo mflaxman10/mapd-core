@@ -1,8 +1,8 @@
 #include "RapidJSONUtils.h"
+#include "NumericUtils.h"
+#include "StringUtils.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
-#include "StringUtils.h"
-#include "NumericUtils.h"
 
 namespace QueryRenderer {
 
@@ -15,9 +15,10 @@ bool isLosslessIntegralConversion(const AnyDataType& dataType) {
   return static_cast<FromType>(static_cast<ToType>(val)) == val;
 }
 
-template <typename FromType,
-          typename ToType,
-          typename std::enable_if<std::is_floating_point<FromType>::value>::type* = nullptr>
+template <
+    typename FromType,
+    typename ToType,
+    typename std::enable_if<std::is_floating_point<FromType>::value>::type* = nullptr>
 bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
   auto val = dataType.getVal<FromType>();
   auto convval = static_cast<FromType>(static_cast<ToType>(val)) == val;
@@ -47,25 +48,30 @@ std::string RapidJSONUtils::getJsonParseErrorStr(const std::string& errStr) {
   return jsonErrorStrPrefix + ": " + errStr;
 }
 
-std::string RapidJSONUtils::getJsonParseErrorStr(const rapidjson::Value& obj, const std::string& errStr) {
+std::string RapidJSONUtils::getJsonParseErrorStr(const rapidjson::Value& obj,
+                                                 const std::string& errStr) {
   return jsonErrorStrPrefix + " obj: " + getObjAsString(obj) + ": " + errStr;
 }
 
-std::string RapidJSONUtils::getJsonParseErrorStr(const UserWidgetIdPair& userWidget, const std::string& errStr) {
+std::string RapidJSONUtils::getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+                                                 const std::string& errStr) {
   return jsonErrorStrPrefix + " " + to_string(userWidget) + ": " + errStr;
 }
 
 std::string RapidJSONUtils::getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
                                                  const rapidjson::Value& obj,
                                                  const std::string& errStr) {
-  return jsonErrorStrPrefix + " " + to_string(userWidget) + " obj: " + getObjAsString(obj) + ": " + errStr;
+  return jsonErrorStrPrefix + " " + to_string(userWidget) +
+         " obj: " + getObjAsString(obj) + ": " + errStr;
 }
 
-QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const rapidjson::Value& obj, bool supportString) {
+QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const rapidjson::Value& obj,
+                                                     bool supportString) {
   return getAnyDataFromJSONObj(obj, supportString).getType();
 }
 
-AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj, bool supportString) {
+AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj,
+                                                  bool supportString) {
   AnyDataType rtn;
   rapidjson::Type type = obj.GetType();
   int enumVal;
@@ -93,7 +99,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj, b
           rtn.set(QueryDataType::DOUBLE, val);
         }
       } else {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj, "RapidJSON number type is not supported."));
+        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+            obj, "RapidJSON number type is not supported."));
       }
       break;
     case rapidjson::kStringType: {
@@ -116,14 +123,16 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj, b
       rtn.set(QueryDataType::BOOL, obj.GetBool());
       break;
     default:
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(obj, "type from JSON is unsupported."));
+      THROW_RUNTIME_EX(
+          RapidJSONUtils::getJsonParseErrorStr(obj, "type from JSON is unsupported."));
   }
 
   return rtn;
 }
 
-QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseDataType,
-                                                        const AnyDataType& checkDataType) {
+QueryDataType RapidJSONUtils::getHigherPriorityDataType(
+    const AnyDataType& baseDataType,
+    const AnyDataType& checkDataType) {
   auto baseType = baseDataType.getType();
   auto checkType = checkDataType.getType();
 
@@ -161,7 +170,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
     // NOTE: intentionally not breaking the FLOAT case to let
     // INT64/UINT64 convertible to double pass thru
     case QueryDataType::DOUBLE:
-      if (checkType == QueryDataType::UINT || checkType == QueryDataType::INT || checkType == QueryDataType::FLOAT) {
+      if (checkType == QueryDataType::UINT || checkType == QueryDataType::INT ||
+          checkType == QueryDataType::FLOAT) {
         return QueryDataType::DOUBLE;
       } else if (checkType == QueryDataType::INT64) {
         if (isLosslessIntegralConversion<int64_t, double>(checkDataType)) {
@@ -199,7 +209,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::INT64 || checkType == QueryDataType::DOUBLE) {
+      } else if (checkType == QueryDataType::INT64 ||
+                 checkType == QueryDataType::DOUBLE) {
         return checkType;
       }
       break;
@@ -218,7 +229,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::INT64 || checkType == QueryDataType::UINT64 ||
+      } else if (checkType == QueryDataType::INT64 ||
+                 checkType == QueryDataType::UINT64 ||
                  checkType == QueryDataType::DOUBLE) {
         return checkType;
       }
@@ -226,7 +238,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
     case QueryDataType::INT64:
       if (checkType == QueryDataType::INT || checkType == QueryDataType::UINT) {
         return QueryDataType::INT64;
-      } else if (checkType == QueryDataType::FLOAT || checkType == QueryDataType::DOUBLE) {
+      } else if (checkType == QueryDataType::FLOAT ||
+                 checkType == QueryDataType::DOUBLE) {
         if (isLosslessIntegralConversion<int64_t, double>(baseDataType)) {
           // double will hold both
           return QueryDataType::DOUBLE;
@@ -254,7 +267,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
         // let pass thru to throw an error
       } else if (checkType == QueryDataType::UINT) {
         return QueryDataType::UINT64;
-      } else if (checkType == QueryDataType::FLOAT || checkType == QueryDataType::DOUBLE) {
+      } else if (checkType == QueryDataType::FLOAT ||
+                 checkType == QueryDataType::DOUBLE) {
         if (isLosslessIntegralConversion<uint64_t, double>(baseDataType)) {
           // double will hold both
           return QueryDataType::DOUBLE;
@@ -278,12 +292,14 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const AnyDataType& baseD
       break;
   }
 
-  THROW_RUNTIME_EX(std::string(baseDataType) + " is incompatible with " + std::string(checkDataType));
+  THROW_RUNTIME_EX(std::string(baseDataType) + " is incompatible with " +
+                   std::string(checkDataType));
   return baseType;
 }
 
-QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType baseDataType,
-                                                        const QueryDataType checkDataType) {
+QueryDataType RapidJSONUtils::getHigherPriorityDataType(
+    const QueryDataType baseDataType,
+    const QueryDataType checkDataType) {
   if (baseDataType == checkDataType) {
     return baseDataType;
   }
@@ -303,7 +319,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType base
         return QueryDataType::INT64;
       } else if (checkDataType == QueryDataType::UINT64) {
         return QueryDataType::DOUBLE;
-      } else if (checkDataType == QueryDataType::FLOAT || checkDataType == QueryDataType::INT64 ||
+      } else if (checkDataType == QueryDataType::FLOAT ||
+                 checkDataType == QueryDataType::INT64 ||
                  checkDataType == QueryDataType::DOUBLE) {
         return checkDataType;
       }
@@ -312,15 +329,18 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType base
       if (checkDataType == QueryDataType::INT) {
         // if the int < 0, so int64 will hold both
         return QueryDataType::INT64;
-      } else if (checkDataType == QueryDataType::FLOAT || checkDataType == QueryDataType::INT64 ||
-                 checkDataType == QueryDataType::UINT64 || checkDataType == QueryDataType::DOUBLE) {
+      } else if (checkDataType == QueryDataType::FLOAT ||
+                 checkDataType == QueryDataType::INT64 ||
+                 checkDataType == QueryDataType::UINT64 ||
+                 checkDataType == QueryDataType::DOUBLE) {
         return checkDataType;
       }
       break;
     case QueryDataType::INT64:
       if (checkDataType == QueryDataType::INT || checkDataType == QueryDataType::UINT) {
         return QueryDataType::INT64;
-      } else if (checkDataType == QueryDataType::FLOAT || checkDataType == QueryDataType::DOUBLE) {
+      } else if (checkDataType == QueryDataType::FLOAT ||
+                 checkDataType == QueryDataType::DOUBLE) {
         return QueryDataType::DOUBLE;
       } else if (checkDataType == QueryDataType::UINT64) {
         return QueryDataType::DOUBLE;
@@ -331,7 +351,8 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType base
         return QueryDataType::DOUBLE;
       } else if (checkDataType == QueryDataType::UINT) {
         return QueryDataType::UINT64;
-      } else if (checkDataType == QueryDataType::FLOAT || checkDataType == QueryDataType::DOUBLE) {
+      } else if (checkDataType == QueryDataType::FLOAT ||
+                 checkDataType == QueryDataType::DOUBLE) {
         return QueryDataType::DOUBLE;
       } else if (checkDataType == QueryDataType::INT64) {
         return QueryDataType::DOUBLE;
@@ -342,19 +363,23 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(const QueryDataType base
       break;
   }
 
-  THROW_RUNTIME_EX(to_string(baseDataType) + " is incompatible with " + to_string(checkDataType));
+  THROW_RUNTIME_EX(to_string(baseDataType) + " is incompatible with " +
+                   to_string(checkDataType));
   return baseDataType;
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const bool val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const bool val) {
   writer.Bool(val);
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const std::string& val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const std::string& val) {
   writer.String(val.c_str());
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const int val) {
   if (val == getNullValue<int>()) {
     writer.String(getNullStr());
   } else {
@@ -362,7 +387,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const unsigned val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const unsigned val) {
   if (val == getNullValue<unsigned int>()) {
     writer.String(getNullStr());
   } else {
@@ -370,7 +396,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const int64_t val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const int64_t val) {
   if (val == getNullValue<int64_t>()) {
     writer.String(getNullStr());
   } else {
@@ -378,7 +405,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const uint64_t val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const uint64_t val) {
   if (val == getNullValue<uint64_t>()) {
     writer.String(getNullStr());
   } else {
@@ -386,7 +414,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const float val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const float val) {
   if (val == getNullValue<float>()) {
     writer.String(getNullStr());
   } else {
@@ -394,7 +423,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const double val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const double val) {
   if (val == getNullValue<double>()) {
     writer.String(getNullStr());
   } else {
@@ -402,7 +432,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
   }
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer, const AnyDataType& val) {
+void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
+                                    const AnyDataType& val) {
   switch (val.getType()) {
     case QueryDataType::INT:
       writeValToJSON(writer, val.getVal<int>());
@@ -431,7 +462,8 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
       writer.String(makeLowerCase(to_string(enumVal)).c_str());
     } break;
     case QueryDataType::COLOR: {
-      writer.String(std::string(val.getColorRef<::Rendering::Colors::ColorUnion>()).c_str());
+      writer.String(
+          std::string(val.getColorRef<::Rendering::Colors::ColorUnion>()).c_str());
     } break;
     case QueryDataType::STRING:
       writer.String(val.getStringVal().c_str());

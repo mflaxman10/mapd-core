@@ -19,7 +19,10 @@ struct SimplePointRow {
   int64_t rowid;
 
   static std::shared_ptr<::QueryRenderer::QueryDataLayout> getQueryDataLayout();
-  static void setup_kernel(curandState* state, const size_t block_size_x, const size_t grid_size_x, int seed);
+  static void setup_kernel(curandState* state,
+                           const size_t block_size_x,
+                           const size_t grid_size_x,
+                           int seed);
   static void get_random_data(curandState* state,
                               SimplePointRow* row,
                               int numPts,

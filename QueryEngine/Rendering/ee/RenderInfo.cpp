@@ -20,11 +20,11 @@ RenderInfo::RenderInfo(const std::string& session_id,
                        const int render_widget_id,
                        const std::string& render_vega,
                        const bool force_non_in_situ_data)
-    : session_id(session_id),
-      render_widget_id(render_widget_id),
-      in_situ_data(InSituState::UNSET),
-      force_non_in_situ_data(force_non_in_situ_data),
-      buffer_mode_(RendererBufferMode::CUDA) {}
+    : session_id(session_id)
+    , render_widget_id(render_widget_id)
+    , in_situ_data(InSituState::UNSET)
+    , force_non_in_situ_data(force_non_in_situ_data)
+    , buffer_mode_(RendererBufferMode::CUDA) {}
 
 void RenderInfo::setForceNonInSituData() {
   force_non_in_situ_data = true;
@@ -58,7 +58,8 @@ std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryVboLayout() 
   return query_vbo_layout;
 }
 
-void RenderInfo::setQueryVboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& vbo_layout) {
+void RenderInfo::setQueryVboLayout(
+    const std::shared_ptr<QueryRenderer::QueryDataLayout>& vbo_layout) {
   CHECK(!query_vbo_layout);
   query_vbo_layout = vbo_layout;
 }
@@ -67,7 +68,8 @@ std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQuerySsboLayout()
   return query_ssbo_layout;
 }
 
-void RenderInfo::setQuerySsboLayout(const std::shared_ptr<QueryRenderer::QueryDataLayout>& ssbo_layout) {
+void RenderInfo::setQuerySsboLayout(
+    const std::shared_ptr<QueryRenderer::QueryDataLayout>& ssbo_layout) {
   CHECK(!query_ssbo_layout);
   query_ssbo_layout = ssbo_layout;
 }

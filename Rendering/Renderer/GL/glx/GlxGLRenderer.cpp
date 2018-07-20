@@ -1,15 +1,15 @@
+#include "GlxGLRenderer.h"
+#include <GL/glx.h>
 #include <glbinding/Binding.h>
 #include <glbinding/gl/functions.h>
-#include "GlxGLRenderer.h"
+#include <glog/logging.h>
 #include "GlxGLWindow.h"
 #include "GlxUtils.h"
-#include <glog/logging.h>
-#include <GL/glx.h>
 
 namespace Rendering {
 
-using Settings::IntSetting;
 using Settings::IntConstant;
+using Settings::IntSetting;
 
 namespace GL {
 namespace GLX {
@@ -34,7 +34,10 @@ static int freeGLXFBConfig(ContextConfig* ptr) {
 }
 
 GlxGLRenderer::GlxGLRenderer(const RendererSettings& settings)
-    : GLRenderer(settings), _glxContext(0), _dpyConnection(nullptr, -1), _fbConfigPtr(nullptr, freeGLXFBConfig) {}
+    : GLRenderer(settings)
+    , _glxContext(0)
+    , _dpyConnection(nullptr, -1)
+    , _fbConfigPtr(nullptr, freeGLXFBConfig) {}
 
 GlxGLRenderer::~GlxGLRenderer() {
   if (_glxContext) {
@@ -43,13 +46,15 @@ GlxGLRenderer::~GlxGLRenderer() {
     // cleanup any resources
     _cleanupResources();
 
-    glXDestroyContext(_dpyConnection.first.get(), reinterpret_cast<GLXContext>(_glxContext));
+    glXDestroyContext(_dpyConnection.first.get(),
+                      reinterpret_cast<GLXContext>(_glxContext));
   }
 }
 
 void GlxGLRenderer::_makeActiveOnCurrentThreadImpl() {
   CHECK(_dpyConnection.first && _glxContext);
-  makeWindowAndContextCurrent(_windowPtr.get(), _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
+  makeWindowAndContextCurrent(
+      _windowPtr.get(), _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
 }
 
 void GlxGLRenderer::_makeInactiveImpl() {
@@ -90,14 +95,16 @@ FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* window) {
 
   int major, minor;
   glXQueryVersion(dpy, &major, &minor);
-  RUNTIME_EX_ASSERT((major == 1 && minor >= 3) || supportsGlxExtension(dpy, screen, "GLX_SGIX_fbconfig"),
+  RUNTIME_EX_ASSERT((major == 1 && minor >= 3) ||
+                        supportsGlxExtension(dpy, screen, "GLX_SGIX_fbconfig"),
                     "Error: GlxGLRenderer: GLX framebuffer config support required!");
 
   std::vector<int> attributes;
 
   // TODO(croot): retrieve render type from settings or argument
 
-  const IntConstant drawableType = window->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      window->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
 
   // set up attributes for the color and ancillary buffers
   appendFbBufferAttrs(this, drawableType, _settings, attributes);
@@ -113,23 +120,26 @@ FbConfigShPtr GlxGLRenderer::_chooseFbConfig(const GlxGLWindow* window) {
   // to ensure it gets freed at all possible return locations.
   FbConfigShPtr fbConfigPtr;
   if (major == 1 && minor >= 3) {
-    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfig(dpy, screen, &attributes[0], &nConfigs)),
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(
+                          glXChooseFBConfig(dpy, screen, &attributes[0], &nConfigs)),
                       freeGLXFBConfig);
   } else {
     const std::string funcName = "glXChooseFBConfigSGIX";
     PFNGLXCHOOSEFBCONFIGSGIXPROC glXChooseFBConfigSGIX =
-        (PFNGLXCHOOSEFBCONFIGSGIXPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+        (PFNGLXCHOOSEFBCONFIGSGIXPROC)glXGetProcAddress(
+            reinterpret_cast<const GLubyte*>(funcName.c_str()));
     CHECK(glXChooseFBConfigSGIX);
-    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfigSGIX(dpy, screen, &attributes[0], &nConfigs)),
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(
+                          glXChooseFBConfigSGIX(dpy, screen, &attributes[0], &nConfigs)),
                       freeGLXFBConfig);
   }
 
-  // if couldn't find configs, remove backoff attrs 1 by 1, looking for configs that may work
-  // See: Equalizer:src/eq/glx/Window.cpp, lines: 312-324
+  // if couldn't find configs, remove backoff attrs 1 by 1, looking for configs that may
+  // work See: Equalizer:src/eq/glx/Window.cpp, lines: 312-324
 
-  RUNTIME_EX_ASSERT(
-      nConfigs != 0,
-      "Error: GlxGLRenderer: cannot find a framebuffer configuration matching the window settings supplied.");
+  RUNTIME_EX_ASSERT(nConfigs != 0,
+                    "Error: GlxGLRenderer: cannot find a framebuffer configuration "
+                    "matching the window settings supplied.");
 
   return fbConfigPtr;
 }
@@ -157,13 +167,15 @@ void GlxGLRenderer::initializeGL() {
   // if (_parentWindowPtr->hasParent()) {
   //   const GlxGLWindow* prntGlxWindow = dynamic_cast<const GlxGLWindow*>(_prnt.get());
   //   RUNTIME_EX_ASSERT(prntGlxWindow != nullptr,
-  //                     "Error: GlxGLWindow: Cannot create shared GLX context. Parent window is not a GLX window.");
+  //                     "Error: GlxGLWindow: Cannot create shared GLX context. Parent
+  //                     window is not a GLX window.");
   //   shCtx = prntGlxWindow->getGLXContext();
   // }
 
   int renderType = GLX_RGBA_TYPE;
 
-  IntConstant drawableType = glxWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  IntConstant drawableType =
+      glxWindow->getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   IntConstant colorType = _settings.getIntSettingAsConstant(IntSetting::BITS_RGBA);
   if (drawableType == IntConstant::PBUFFER &&
       (colorType == IntConstant::RGBA16F || colorType == IntConstant::RGBA32F)) {
@@ -180,7 +192,8 @@ void GlxGLRenderer::initializeGL() {
 
   const std::string funcName = "glXCreateContextAttribsARB";
   PFNGLXCREATECONTEXTATTRIBSARBPROC glXCreateContextAttribsARB =
-      (PFNGLXCREATECONTEXTATTRIBSARBPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+      (PFNGLXCREATECONTEXTATTRIBSARBPROC)glXGetProcAddress(
+          reinterpret_cast<const GLubyte*>(funcName.c_str()));
   if (glXCreateContextAttribsARB && useCoreProfile) {
     LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": True.";
 
@@ -196,13 +209,15 @@ void GlxGLRenderer::initializeGL() {
           RUNTIME_EX_ASSERT(minorVersion >= 0,
                             std::to_string(minorVersion) + "is an invalid value for " +
                                 Settings::to_string(IntSetting::OPENGL_MINOR) + " when " +
-                                Settings::to_string(IntSetting::OPENGL_MAJOR) + "is specified.");
+                                Settings::to_string(IntSetting::OPENGL_MAJOR) +
+                                "is specified.");
           break;
         }
 
         // let pass thru
-        LOG(WARNING) << "Invalid value for " << IntSetting::OPENGL_MAJOR << ". Using default (highest supported "
-                                                                            "version).";
+        LOG(WARNING) << "Invalid value for " << IntSetting::OPENGL_MAJOR
+                     << ". Using default (highest supported "
+                        "version).";
 
       case IntConstant::UNDEFINED:
       case IntConstant::DEFAULT:
@@ -210,7 +225,8 @@ void GlxGLRenderer::initializeGL() {
       case IntConstant::ON:
       case IntConstant::OFF: {
         // create a temporary context to get gl info
-        GLXContext tmpCtx = glXCreateContextAttribsARB(dpy, fbConfig[0], shCtx, True, NULL);
+        GLXContext tmpCtx =
+            glXCreateContextAttribsARB(dpy, fbConfig[0], shCtx, True, NULL);
 
         GLRenderer* currRenderer = GLRenderer::getCurrentThreadRenderer();
 
@@ -220,7 +236,8 @@ void GlxGLRenderer::initializeGL() {
         glbinding::Binding::initialize(false);
         glbinding::Binding::useCurrentContext();
 
-        const char* glVersion = (const char*)gl::glGetString(static_cast<gl::GLenum>(GL_VERSION));
+        const char* glVersion =
+            (const char*)gl::glGetString(static_cast<gl::GLenum>(GL_VERSION));
         if (glVersion) {
           // TODO(croot): store the max glVersion somewhere?
           sscanf(glVersion, "%d.%d", &majorVersion, &minorVersion);
@@ -244,8 +261,9 @@ void GlxGLRenderer::initializeGL() {
       } break;
     }
 
-    LOG(INFO) << "Renderer Setting: <" << IntSetting::OPENGL_MAJOR << ">.<" << IntSetting::OPENGL_MINOR
-              << ">: " << majorVersion << "." << minorVersion << ".";
+    LOG(INFO) << "Renderer Setting: <" << IntSetting::OPENGL_MAJOR << ">.<"
+              << IntSetting::OPENGL_MINOR << ">: " << majorVersion << "." << minorVersion
+              << ".";
     std::vector<int> ctxAttributes = {
         GLX_CONTEXT_MAJOR_VERSION_ARB,
         majorVersion,
@@ -258,22 +276,26 @@ void GlxGLRenderer::initializeGL() {
         None  // always end attribute lists with this
     };
 
-    glxContext = glXCreateContextAttribsARB(dpy, fbConfig[0], shCtx, True, &ctxAttributes[0]);
+    glxContext =
+        glXCreateContextAttribsARB(dpy, fbConfig[0], shCtx, True, &ctxAttributes[0]);
   } else {
     int major, minor;
     glXQueryVersion(dpy, &major, &minor);
     if (major == 1 && minor >= 3) {
       const std::string funcName = "glXCreateNewContext";
       PFNGLXCREATENEWCONTEXTPROC glXCreateNewContext =
-          (PFNGLXCREATENEWCONTEXTPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+          (PFNGLXCREATENEWCONTEXTPROC)glXGetProcAddress(
+              reinterpret_cast<const GLubyte*>(funcName.c_str()));
       CHECK(glXCreateNewContext);
       glxContext = glXCreateNewContext(dpy, fbConfig[0], renderType, shCtx, True);
     } else {
       const std::string funcName = "glXCreateContextWithConfigSGIX";
       PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC glXCreateContextWithConfigSGIX =
-          (PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+          (PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC)glXGetProcAddress(
+              reinterpret_cast<const GLubyte*>(funcName.c_str()));
       CHECK(glXCreateContextWithConfigSGIX);
-      glxContext = glXCreateContextWithConfigSGIX(dpy, fbConfig[0], renderType, shCtx, True);
+      glxContext =
+          glXCreateContextWithConfigSGIX(dpy, fbConfig[0], renderType, shCtx, True);
     }
   }
 

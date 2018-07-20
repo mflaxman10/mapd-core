@@ -1,8 +1,8 @@
 #include "RendererFactory.h"
-#include "Window.h"
 #include "Renderer.h"
-#include "Settings/WindowSettings.h"
 #include "Settings/RendererSettings.h"
+#include "Settings/WindowSettings.h"
+#include "Window.h"
 
 #ifdef MAPDGL
 #include "Renderer/GL/GLRenderer.h"
@@ -17,8 +17,8 @@
 
 namespace Rendering {
 
-using Settings::WindowSettings;
 using Settings::RendererSettings;
+using Settings::WindowSettings;
 
 // store the main thread id for comparison as RendererFactory() instances
 // must be created on the main thread
@@ -36,8 +36,7 @@ RendererFactory::RendererFactory() : _implPtr(nullptr) {
 #endif  // MAPDGL_GLX
 }
 
-RendererFactory::~RendererFactory() {
-}
+RendererFactory::~RendererFactory() {}
 
 size_t RendererFactory::getNumGpus() const {
   CHECK(_implPtr != nullptr);
@@ -49,9 +48,10 @@ size_t RendererFactory::getNumGpus(const Settings::WindowSettings& settings) con
   return _implPtr->getNumGpus(settings);
 }
 
-RendererShPtr RendererFactory::createRenderer(const WindowSettings& windowSettings,
-                                              const RendererSettings& rendererSettings,
-                                              ShaderCompiler::LibraryShPtr shaderLibrary) {
+RendererShPtr RendererFactory::createRenderer(
+    const WindowSettings& windowSettings,
+    const RendererSettings& rendererSettings,
+    ShaderCompiler::LibraryShPtr shaderLibrary) {
   CHECK(_implPtr != nullptr);
   WindowShPtr windowPtr = _implPtr->createWindow(windowSettings);
   RendererShPtr rendererPtr = _implPtr->createRenderer(rendererSettings);
@@ -63,7 +63,8 @@ RendererShPtr RendererFactory::createRenderer(const WindowSettings& windowSettin
     // TODO(scb) make shared won't work due to the protected contructor. Need to do more
     // API surface area work to fix this without exposing ResourceMgr ctor to strangers
     // from the outside.
-    //GL::GLResourceManagerShPtr rsrcMgr = std::make_shared<GL::GLResourceManager>(rendererPtr);
+    // GL::GLResourceManagerShPtr rsrcMgr =
+    // std::make_shared<GL::GLResourceManager>(rendererPtr);
     glRenderer->setResourceManager(rsrcMgr);
     glRenderer->setShaderLibrary(shaderLibrary);
   }

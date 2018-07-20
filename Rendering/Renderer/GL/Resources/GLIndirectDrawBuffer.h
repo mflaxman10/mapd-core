@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_RESOURCES_GLINDIRECTDRAWBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLINDIRECTDRAWBUFFER_H_
 
-#include "Types.h"
-#include "GLBaseBuffer.h"
 #include "../TypeGL.h"
+#include "GLBaseBuffer.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -22,7 +22,12 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
                                     GLBufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
-      : GLBaseBuffer(rendererPtr, rsrcType, bufferType, gl::GL_DRAW_INDIRECT_BUFFER, accessType, accessFreq) {}
+      : GLBaseBuffer(rendererPtr,
+                     rsrcType,
+                     bufferType,
+                     gl::GL_DRAW_INDIRECT_BUFFER,
+                     accessType,
+                     accessFreq) {}
 
   void _makeEmpty() final {}
 };
@@ -40,8 +45,10 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
 
   void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = gl::GL_ZERO) {
     RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
-                      "Cannot allocate an indirect draw buffer of type " + to_string(getResourceType()) + " with " +
-                          std::to_string(numBytes) + " bytes. The size of the buffer must be a multiple of " +
+                      "Cannot allocate an indirect draw buffer of type " +
+                          to_string(getResourceType()) + " with " +
+                          std::to_string(numBytes) +
+                          " bytes. The size of the buffer must be a multiple of " +
                           std::to_string(sizeof(T)));
 
     GLBaseBuffer::bufferData(data, numBytes, altTarget);
@@ -55,7 +62,11 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                                             GLBufferType bufferType,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawBuffer(rendererPtr, rsrcType, bufferType, accessType, accessFreq) {}
+      : GLBaseIndirectDrawBuffer(rendererPtr,
+                                 rsrcType,
+                                 bufferType,
+                                 accessType,
+                                 accessFreq) {}
 
   explicit GLBaseIndirectDrawTemplateBuffer(const RendererWkPtr& rendererPtr,
                                             GLResourceType rsrcType,
@@ -63,10 +74,15 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                                             size_t numBytes,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawTemplateBuffer(rendererPtr, rsrcType, bufferType, accessType, accessFreq) {
+      : GLBaseIndirectDrawTemplateBuffer(rendererPtr,
+                                         rsrcType,
+                                         bufferType,
+                                         accessType,
+                                         accessFreq) {
     RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
-                      "Cannot allocate an indirect draw buffer of type " + to_string(rsrcType) + " with " +
-                          std::to_string(numBytes) + " bytes. The size of the buffer must be a multiple of " +
+                      "Cannot allocate an indirect draw buffer of type " +
+                          to_string(rsrcType) + " with " + std::to_string(numBytes) +
+                          " bytes. The size of the buffer must be a multiple of " +
                           std::to_string(sizeof(T)));
 
     GLBaseBuffer::bufferData(nullptr, numBytes);
@@ -78,51 +94,63 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                                             const std::vector<T>& items,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawTemplateBuffer(rendererPtr, rsrcType, bufferType, accessType, accessFreq) {
+      : GLBaseIndirectDrawTemplateBuffer(rendererPtr,
+                                         rsrcType,
+                                         bufferType,
+                                         accessType,
+                                         accessFreq) {
     bufferData(items);
   }
 };
 
-class GLIndirectDrawVertexBuffer : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
+class GLIndirectDrawVertexBuffer
+    : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
  public:
   ~GLIndirectDrawVertexBuffer() {}
 
  private:
-  explicit GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawVertexBuffer(
+      const RendererWkPtr& rendererPtr,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                      size_t numBytes,
-                                      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawVertexBuffer(
+      const RendererWkPtr& rendererPtr,
+      size_t numBytes,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                      const std::vector<IndirectDrawVertexData>& items,
-                                      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawVertexBuffer(
+      const RendererWkPtr& rendererPtr,
+      const std::vector<IndirectDrawVertexData>& items,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-class GLIndirectDrawIndexBuffer : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
+class GLIndirectDrawIndexBuffer
+    : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
  public:
   ~GLIndirectDrawIndexBuffer() {}
 
  private:
-  explicit GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                     BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                     BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawIndexBuffer(
+      const RendererWkPtr& rendererPtr,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                     size_t numBytes,
-                                     BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                     BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawIndexBuffer(
+      const RendererWkPtr& rendererPtr,
+      size_t numBytes,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                     const std::vector<IndirectDrawIndexData>& items,
-                                     BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                                     BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+  explicit GLIndirectDrawIndexBuffer(
+      const RendererWkPtr& rendererPtr,
+      const std::vector<IndirectDrawIndexData>& items,
+      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   friend class ::Rendering::GL::GLResourceManager;
 };

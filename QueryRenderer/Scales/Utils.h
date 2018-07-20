@@ -1,17 +1,17 @@
 #ifndef QUERYRENDERER_SCALES_UTILS_H_
 #define QUERYRENDERER_SCALES_UTILS_H_
 
-#include "Types.h"
-#include "../Types.h"
 #include "../Data/Types.h"
+#include "../Types.h"
+#include "Types.h"
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
-#include <Rendering/RenderError.h>
 #include <Rendering/Colors/Types.h>
+#include <Rendering/RenderError.h>
 
-#include "../Utils/RapidJSONUtils.h"
 #include <boost/any.hpp>
+#include "../Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -27,8 +27,8 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
 QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
                                                const QueryRendererContextShPtr& ctx,
                                                const ScaleType scaleType);
-std::pair<::Rendering::Colors::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
-    const rapidjson::Value& obj);
+std::pair<::Rendering::Colors::ColorType, ScaleInterpType>
+getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj);
 
 ScaleShPtr createScale(const rapidjson::Value& obj,
                        const rapidjson::Pointer& objPath,
@@ -45,16 +45,20 @@ bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inT
 QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
 template <>
-Rendering::Colors::ColorRGBA convertType(const QueryDataType type, const boost::any& value);
+Rendering::Colors::ColorRGBA convertType(const QueryDataType type,
+                                         const boost::any& value);
 
 template <>
-Rendering::Colors::ColorHSL convertType(const QueryDataType type, const boost::any& value);
+Rendering::Colors::ColorHSL convertType(const QueryDataType type,
+                                        const boost::any& value);
 
 template <>
-Rendering::Colors::ColorLAB convertType(const QueryDataType type, const boost::any& value);
+Rendering::Colors::ColorLAB convertType(const QueryDataType type,
+                                        const boost::any& value);
 
 template <>
-Rendering::Colors::ColorHCL convertType(const QueryDataType type, const boost::any& value);
+Rendering::Colors::ColorHCL convertType(const QueryDataType type,
+                                        const boost::any& value);
 
 }  // namespace QueryRenderer
 

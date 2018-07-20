@@ -17,15 +17,15 @@
 #ifndef PERSISTENTLEAFCLIENT_H
 #define PERSISTENTLEAFCLIENT_H
 
-#include "LeafHostInfo.h"
 #include "../AggregatedResult.h"
+#include "LeafHostInfo.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/QueryRenderManager.h"
 #endif  // HAVE_RENDERING
+#include "DataMgr/MemoryLevel.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "gen-cpp/MapD.h"
-#include "DataMgr/MemoryLevel.h"
 
 #include <cstdint>
 #include <memory>
@@ -43,7 +43,9 @@ class PersistentLeafClient {
   PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
 
   std::string get_leaf_host_name();
-  TSessionId connect(const std::string& user, const std::string& passwd, const std::string& dbname);
+  TSessionId connect(const std::string& user,
+                     const std::string& passwd,
+                     const std::string& dbname);
   void disconnect(const TSessionId session);
   void interrupt(const TSessionId session);
   void start_query(TPendingQuery& _return,
@@ -56,8 +58,13 @@ class PersistentLeafClient {
                                  const TQueryId query_id);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
   void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
-  int32_t get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id);
-  void set_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id, const int32_t new_epoch);
+  int32_t get_table_epoch(const TSessionId session,
+                          const int32_t db_id,
+                          const int32_t table_id);
+  void set_table_epoch(const TSessionId session,
+                       const int32_t db_id,
+                       const int32_t table_id,
+                       const int32_t new_epoch);
 
   void start_render_query(TPendingRenderQuery& _return,
                           const TSessionId& session,
@@ -67,14 +74,15 @@ class PersistentLeafClient {
   void execute_next_render_step(TRenderStepResult& _return,
                                 const TPendingRenderQuery& pending_render,
                                 const TRenderAggDataMap& merged_data);
-  void get_result_row_for_pixel(TPixelTableRowResult& _return,
-                                const TSessionId session,
-                                const int64_t widget_id,
-                                const TPixel& pixel,
-                                const std::map<std::string, std::vector<std::string>>& table_col_names,
-                                const bool column_format,
-                                const int32_t pixel_radius,
-                                const std::string& nonce);
+  void get_result_row_for_pixel(
+      TPixelTableRowResult& _return,
+      const TSessionId session,
+      const int64_t widget_id,
+      const TPixel& pixel,
+      const std::map<std::string, std::vector<std::string>>& table_col_names,
+      const bool column_format,
+      const int32_t pixel_radius,
+      const std::string& nonce);
 
   void sql_execute(TQueryResult& _return,
                    const TSessionId session,
@@ -85,8 +93,9 @@ class PersistentLeafClient {
 
   std::vector<TServerStatus> get_leaf_status(const TSessionId session);
 
-  std::vector<TNodeMemoryInfo> get_Leaf_memory(const TSessionId session,
-                                               const Data_Namespace::MemoryLevel memory_level);
+  std::vector<TNodeMemoryInfo> get_Leaf_memory(
+      const TSessionId session,
+      const Data_Namespace::MemoryLevel memory_level);
 
   TClusterHardwareInfo get_hardware_info(const TSessionId);
 

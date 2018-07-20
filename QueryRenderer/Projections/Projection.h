@@ -1,11 +1,11 @@
 #ifndef QUERYRENDERER_PROJECTIONS_PROJECTION_H_
 #define QUERYRENDERER_PROJECTIONS_PROJECTION_H_
 
-#include "Types.h"
-#include "ProjectionShader.h"
-#include "../Types.h"
 #include "../QueryRendererContext.h"
+#include "../Types.h"
 #include "../Utils/ShaderUtils.h"
+#include "ProjectionShader.h"
+#include "Types.h"
 
 #include <string>
 
@@ -27,29 +27,34 @@ class Projection : public JSONRefObject {
 
   virtual ~Projection() {}
 
-  virtual bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) = 0;
+  virtual bool updateFromJSONObj(const rapidjson::Value& obj,
+                                 const rapidjson::Pointer& objPath) = 0;
 
-  virtual void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) = 0;
+  virtual void bindUniformsToRenderer(
+      ::Rendering::GL::Resources::GLShader* activeShader) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
-  virtual void applyProjectionTransformToData(const QueryDataTableShPtr dataPtr,
-                                              const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-                                              const RootCache* root_cache_ptr) const = 0;
+  virtual void applyProjectionTransformToData(
+      const QueryDataTableShPtr dataPtr,
+      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+      const RootCache* root_cache_ptr) const = 0;
 
   template <class MARK_PROJECTION_POLICY>
   void updateShader(std::string& shaderSrc, MARK_PROJECTION_POLICY const& MarkPolicy) {
     auto projectionShaderSrc = getShaderSrc();
-    MARK_PROJECTION_POLICY::UpdateShader(shaderSrc, projectionShaderSrc.x, projectionShaderSrc.y);
+    MARK_PROJECTION_POLICY::UpdateShader(
+        shaderSrc, projectionShaderSrc.x, projectionShaderSrc.y);
   }
 
   ProjectionType type() const { return _type; }
   virtual operator std::string() const = 0;
 
   template <class PROJECTION_TRANSFORM_POLICY>
-  static void applyProjectionTransform(void* handle,
-                                       const unsigned int num_bytes,
-                                       const GLBufferLayoutShPtr& data_layout,
-                                       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
+  static void applyProjectionTransform(
+      void* handle,
+      const unsigned int num_bytes,
+      const GLBufferLayoutShPtr& data_layout,
+      PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
     TransformPolicy.x(handle, num_bytes, data_layout);
     TransformPolicy.y(handle, num_bytes, data_layout);
   }
@@ -68,19 +73,20 @@ class Projection : public JSONRefObject {
     return "VegaProjection(name: " + _name + ") " + to_string(_ctx->getUserWidgetIds());
   }
 
-  virtual void _evalToJSONInternal(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+  virtual void _evalToJSONInternal(
+      rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
     // TODO(adb)
-    THROW_RUNTIME_EX(std::string(*this) + ": Evaluate projection to JSON is not supported.");
+    THROW_RUNTIME_EX(std::string(*this) +
+                     ": Evaluate projection to JSON is not supported.");
   }
 
   friend class QueryRendererContext;
 };
 
 /**
- * The Mercator projection implements a transformation from WGS84 spherical longitude / lattitude coordinates (EPSG
- * 4326) to
- * WebMercator cartesian coordinates (EPSG 3857 / 900913). The projection accepts a bounds argument, also in latlon
- * coordinates, that
+ * The Mercator projection implements a transformation from WGS84 spherical longitude /
+ * lattitude coordinates (EPSG 4326) to WebMercator cartesian coordinates (EPSG 3857 /
+ * 900913). The projection accepts a bounds argument, also in latlon coordinates, that
  * determines both the translation and scaling of the resulting cartesian coordinates.
  */
 class MercatorProjection : public Projection {
@@ -106,7 +112,8 @@ class MercatorProjection : public Projection {
   void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) final;
 
   operator std::string() const {
-    return "MercatorProjection(name: " + _name + ")" + to_string(_ctx->getUserWidgetIds());
+    return "MercatorProjection(name: " + _name + ")" +
+           to_string(_ctx->getUserWidgetIds());
   }
 
  protected:

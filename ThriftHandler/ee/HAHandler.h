@@ -24,14 +24,14 @@
 #ifndef HAHANDLER_H
 #define HAHANDLER_H
 
-#include "gen-cpp/MapD.h"
-#include "Shared/MapDParameters.h"
-#include "Shared/mapd_shared_ptr.h"
 #include <boost/uuid/uuid.hpp>             // uuid class
 #include <boost/uuid/uuid_generators.hpp>  // generators
 #include <boost/uuid/uuid_io.hpp>          // streaming operators etc.
 #include "../MapDHandler.h"
 #include "KafkaMgr.h"
+#include "Shared/MapDParameters.h"
+#include "Shared/mapd_shared_ptr.h"
+#include "gen-cpp/MapD.h"
 
 class HAHandler : public MapDIf {
  public:
@@ -45,7 +45,10 @@ class HAHandler : public MapDIf {
   // Important ****
 
   // connection, admin
-  void connect(TSessionId& session, const std::string& user, const std::string& passwd, const std::string& dbname);
+  void connect(TSessionId& session,
+               const std::string& user,
+               const std::string& passwd,
+               const std::string& dbname);
   void disconnect(const TSessionId& session);
   void get_server_status(TServerStatus& _return, const TSessionId& session);
   void get_status(std::vector<TServerStatus>& _return, const TSessionId& session);
@@ -55,8 +58,12 @@ class HAHandler : public MapDIf {
   void get_physical_tables(std::vector<std::string>& _return, const TSessionId& session);
   void get_views(std::vector<std::string>& _return, const TSessionId& session);
   void get_tables_meta(std::vector<TTableMeta>& _return, const TSessionId& session);
-  void get_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name);
-  void get_internal_table_details(TTableDetails& _return, const TSessionId& session, const std::string& table_name);
+  void get_table_details(TTableDetails& _return,
+                         const TSessionId& session,
+                         const std::string& table_name);
+  void get_internal_table_details(TTableDetails& _return,
+                                  const TSessionId& session,
+                                  const std::string& table_name);
   void get_users(std::vector<std::string>& _return, const TSessionId& session);
   void get_databases(std::vector<TDBInfo>& _return, const TSessionId& session);
 
@@ -64,13 +71,23 @@ class HAHandler : public MapDIf {
   void start_heap_profile(const TSessionId& session);
   void stop_heap_profile(const TSessionId& session);
   void get_heap_profile(std::string& _return, const TSessionId& session);
-  void get_memory(std::vector<TNodeMemoryInfo>& _return, const TSessionId& session, const std::string& memory_level);
+  void get_memory(std::vector<TNodeMemoryInfo>& _return,
+                  const TSessionId& session,
+                  const std::string& memory_level);
   void clear_cpu_memory(const TSessionId& session);
   void clear_gpu_memory(const TSessionId& session);
-  void set_table_epoch(const TSessionId& session, const int db_id, const int table_id, const int new_epoch);
-  void set_table_epoch_by_name(const TSessionId& session, const std::string& table_name, const int new_epoch);
-  int32_t get_table_epoch(const TSessionId& session, const int32_t db_id, const int32_t table_id);
-  int32_t get_table_epoch_by_name(const TSessionId& session, const std::string& table_name);
+  void set_table_epoch(const TSessionId& session,
+                       const int db_id,
+                       const int table_id,
+                       const int new_epoch);
+  void set_table_epoch_by_name(const TSessionId& session,
+                               const std::string& table_name,
+                               const int new_epoch);
+  int32_t get_table_epoch(const TSessionId& session,
+                          const int32_t db_id,
+                          const int32_t table_id);
+  int32_t get_table_epoch_by_name(const TSessionId& session,
+                                  const std::string& table_name);
   // query, render
   void sql_execute(TQueryResult& _return,
                    const TSessionId& session,
@@ -96,7 +113,9 @@ class HAHandler : public MapDIf {
                      const TDeviceType::type device_type,
                      const int32_t device_id);
   void interrupt(const TSessionId& session);
-  void sql_validate(TTableDescriptor& _return, const TSessionId& session, const std::string& query);
+  void sql_validate(TTableDescriptor& _return,
+                    const TSessionId& session,
+                    const std::string& query);
   void get_completion_hints(std::vector<TCompletionHint>& hints,
                             const TSessionId& session,
                             const std::string& sql,
@@ -108,17 +127,20 @@ class HAHandler : public MapDIf {
                    const std::string& vega_json,
                    const int32_t compression_level,
                    const std::string& nonce);
-  void get_result_row_for_pixel(TPixelTableRowResult& _return,
-                                const TSessionId& session,
-                                const int64_t widget_id,
-                                const TPixel& pixel,
-                                const std::map<std::string, std::vector<std::string>>& table_col_names,
-                                const bool column_format,
-                                const int32_t pixelRadius,
-                                const std::string& nonce);
+  void get_result_row_for_pixel(
+      TPixelTableRowResult& _return,
+      const TSessionId& session,
+      const int64_t widget_id,
+      const TPixel& pixel,
+      const std::map<std::string, std::vector<std::string>>& table_col_names,
+      const bool column_format,
+      const int32_t pixelRadius,
+      const std::string& nonce);
   // Immerse
 
-  void get_frontend_view(TFrontendView& _return, const TSessionId& session, const std::string& view_name);
+  void get_frontend_view(TFrontendView& _return,
+                         const TSessionId& session,
+                         const std::string& view_name);
   void get_frontend_views(std::vector<TFrontendView>& _return, const TSessionId& session);
   void create_frontend_view(const TSessionId& session,
                             const std::string& view_name,
@@ -128,7 +150,9 @@ class HAHandler : public MapDIf {
   void delete_frontend_view(const TSessionId& session, const std::string& view_name);
 
   // dashboards
-  void get_dashboard(TDashboard& _return, const TSessionId& session, const int32_t dashboard_id);
+  void get_dashboard(TDashboard& _return,
+                     const TSessionId& session,
+                     const int32_t dashboard_id);
   void get_dashboards(std::vector<TDashboard>& _return, const TSessionId& session);
   int32_t create_dashboard(const TSessionId& session,
                            const std::string& dashboard_name,
@@ -157,20 +181,26 @@ class HAHandler : public MapDIf {
                               const TSessionId& session,
                               const int32_t dashboard_id);
 
-  void get_link_view(TFrontendView& _return, const TSessionId& session, const std::string& link);
+  void get_link_view(TFrontendView& _return,
+                     const TSessionId& session,
+                     const std::string& link);
   void create_link(std::string& _return,
                    const TSessionId& session,
                    const std::string& view_state,
                    const std::string& view_metadata);
   // import
-  void load_table_binary(const TSessionId& session, const std::string& table_name, const std::vector<TRow>& rows);
+  void load_table_binary(const TSessionId& session,
+                         const std::string& table_name,
+                         const std::vector<TRow>& rows);
   void load_table_binary_columnar(const TSessionId& session,
                                   const std::string& table_name,
                                   const std::vector<TColumn>& cols);
   void load_table_binary_arrow(const TSessionId& session,
                                const std::string& table_name,
                                const std::string& arrow_stream);
-  void load_table(const TSessionId& session, const std::string& table_name, const std::vector<TStringRow>& rows);
+  void load_table(const TSessionId& session,
+                  const std::string& table_name,
+                  const std::vector<TStringRow>& rows);
   void detect_column_types(TDetectResult& _return,
                            const TSessionId& session,
                            const std::string& file_name,
@@ -189,7 +219,9 @@ class HAHandler : public MapDIf {
                         const std::string& file_name,
                         const TCopyParams& copy_params,
                         const TRowDescriptor& row_desc);
-  void import_table_status(TImportStatus& _return, const TSessionId& session, const std::string& import_id);
+  void import_table_status(TImportStatus& _return,
+                           const TSessionId& session,
+                           const std::string& import_id);
   void get_first_geo_file_in_archive(std::string& _return,
                                      const TSessionId& session,
                                      const std::string& archive_path,
@@ -219,8 +251,12 @@ class HAHandler : public MapDIf {
   void insert_data(const TSessionId& session, const TInsertData& insert_data);
   void checkpoint(const TSessionId& session, const int32_t db_id, const int32_t table_id);
   // deprecated
-  void get_table_descriptor(TTableDescriptor& _return, const TSessionId& session, const std::string& table_name);
-  void get_row_descriptor(TRowDescriptor& _return, const TSessionId& session, const std::string& table_name);
+  void get_table_descriptor(TTableDescriptor& _return,
+                            const TSessionId& session,
+                            const std::string& table_name);
+  void get_row_descriptor(TRowDescriptor& _return,
+                          const TSessionId& session,
+                          const std::string& table_name);
   // DB Object Privileges
   void get_roles(std::vector<std::string>& _return, const TSessionId& session);
   void get_db_objects_for_grantee(std::vector<TDBObject>& _return,
@@ -238,14 +274,18 @@ class HAHandler : public MapDIf {
                        const TSessionId& session,
                        const std::string& key,
                        const std::string& nonce);
-  void get_license_claims(TLicenseInfo& _return, const TSessionId& session, const std::string& nonce);
+  void get_license_claims(TLicenseInfo& _return,
+                          const TSessionId& session,
+                          const std::string& nonce);
   // end of sync block for MapDHandler and mapd.thrift
 
   void process_message(const rapidjson::Document& document);
 
  private:
   std::string getUUID();
-  rapidjson::Document getDocument(const int32_t msg_type, const std::string uuid, const TSessionId& session);
+  rapidjson::Document getDocument(const int32_t msg_type,
+                                  const std::string uuid,
+                                  const TSessionId& session);
   mapd::shared_ptr<MapDHandler>& mapd_handler_;
   mapd::shared_ptr<KafkaMgr> kafka_;
   boost::uuids::random_generator generator_;

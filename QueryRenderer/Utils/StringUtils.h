@@ -1,10 +1,10 @@
 #ifndef QUERYRENDERER_STRINGUTILS_H_
 #define QUERYRENDERER_STRINGUTILS_H_
 
+#include <functional>
+#include <set>
 #include <string>
 #include <vector>
-#include <set>
-#include <functional>
 
 namespace QueryRenderer {
 
@@ -39,6 +39,6 @@ std::string enum_to_string(const EnumType start,
   rtn += "]";
   return rtn;
 }
-}
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_STRINGUTILS_H_

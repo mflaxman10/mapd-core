@@ -1,7 +1,7 @@
 #include "RestServer.h"
+#include <glog/logging.h>
 #include "cpr/cpr.h"
 #include "rapidjson/document.h"
-#include <glog/logging.h>
 
 RestServer::RestServer() {
   LOG(INFO) << "No REST SSO server defined, will not attempt to authenticate via REST";
@@ -41,20 +41,23 @@ const std::map<cpr::ErrorCode, std::string> cprErrors{
     {cpr::ErrorCode::UNKNOWN_ERROR, "unknown error"},
 };
 
-bool RestServer::authenticate_user(const std::string& userName, const std::string& passwd) {
+bool RestServer::authenticate_user(const std::string& userName,
+                                   const std::string& passwd) {
   LOG(INFO) << " User " << userName << " connecting with REST authentication";
 
-  auto response =
-      cpr::Post(cpr::Url{authMetadata_.restUrl},
-                cpr::Timeout{5000},
-                cpr::Parameters{{"email_address", userName}, {"password", passwd}, {"token", authMetadata_.restToken}});
+  auto response = cpr::Post(cpr::Url{authMetadata_.restUrl},
+                            cpr::Timeout{5000},
+                            cpr::Parameters{{"email_address", userName},
+                                            {"password", passwd},
+                                            {"token", authMetadata_.restToken}});
   if (response.status_code != 200) {
     auto error = cprErrors.find(response.error.code);
     if (error != cprErrors.end()) {
       throw std::runtime_error(error->second + ", server: " + authMetadata_.restUrl);
     } else {
-      throw std::runtime_error("failed to authenticate, status code: " + std::to_string(response.status_code) +
-                               ", text: " + response.text);
+      throw std::runtime_error(
+          "failed to authenticate, status code: " + std::to_string(response.status_code) +
+          ", text: " + response.text);
     }
   }
   rapidjson::Document metadata;

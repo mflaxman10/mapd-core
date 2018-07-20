@@ -11,7 +11,8 @@ void ProjectionShader::addUniform(const std::string& type, const std::string& na
   uniforms_.push_back("uniform " + type + " " + name + ";");
 }
 
-void ProjectionShader::addFunctionArgument(const std::string& type, const std::string& name) {
+void ProjectionShader::addFunctionArgument(const std::string& type,
+                                           const std::string& name) {
   funcArgs_.push_back("in " + type + " " + name);
 }
 
@@ -19,7 +20,9 @@ void ProjectionShader::setFunctionBody(const std::string& body) {
   body_ = body;
 }
 
-std::string ProjectionShader::getFunctionDeclaration(const std::string& funcName, const std::string& returnType) const {
+std::string ProjectionShader::getFunctionDeclaration(
+    const std::string& funcName,
+    const std::string& returnType) const {
   std::string ret;
 
   ret += returnType;

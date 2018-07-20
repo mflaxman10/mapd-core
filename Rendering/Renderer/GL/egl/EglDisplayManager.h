@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_EGL_EGLDISPLAYMANAGER_H_
 #define RENDERING_GL_EGL_EGLDISPLAYMANAGER_H_
 
-#include "Types.h"
 #include <EGL/egl.h>
 #include <map>
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {

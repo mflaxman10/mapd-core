@@ -19,7 +19,8 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
     BaseRenderProperty* prop,
     rapidjson::Pointer& propJsonPath,
     const rapidjson::Pointer& propertiesJsonPath,
-    std::function<void(const std::string& propName, const rapidjson::Value&)> validateTypeFunc,
+    std::function<void(const std::string& propName, const rapidjson::Value&)>
+        validateTypeFunc,
     std::function<void(const rapidjson::Value&)> postUpdateFunc,
     std::function<void(const rapidjson::Value&)> postDataUpdateFunc,
     std::function<void(const rapidjson::Value&)> postUpToDateFunc,
@@ -76,24 +77,27 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
       auto prevPath = idJsonPath;
       idJsonPath = mark._propertiesJsonPath.Append(propName.c_str(), propName.length());
       if (!mark._ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsObject(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                mark._ctx->getUserWidgetIds(),
-                mitr->value,
-                "\"" + propName + "\" is a special mark property that must be defined by a data reference."));
+        RUNTIME_EX_ASSERT(mitr->value.IsObject(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              mark._ctx->getUserWidgetIds(),
+                              mitr->value,
+                              "\"" + propName +
+                                  "\" is a special mark property that must be defined by "
+                                  "a data reference."));
         id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
       } else if (dataChanged) {
         id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
       }
-      RUNTIME_EX_ASSERT(
-          id.getDataTablePtr(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              mark._ctx->getUserWidgetIds(),
-              mitr->value,
-              "\"" + propName + "\" is a special mark property that must be defined by a data reference."));
+      RUNTIME_EX_ASSERT(id.getDataTablePtr(),
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            mark._ctx->getUserWidgetIds(),
+                            mitr->value,
+                            "\"" + propName +
+                                "\" is a special mark property that must be defined by a "
+                                "data reference."));
     } else {
-      if (idJsonPath.GetTokenCount() || dataChanged || mark._dataPtr != id.getDataTablePtr()) {
+      if (idJsonPath.GetTokenCount() || dataChanged ||
+          mark._dataPtr != id.getDataTablePtr()) {
         if (mark._dataPtr != nullptr) {
           id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
         } else {
@@ -114,38 +118,44 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
   }
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateNumPropFunc(
-    BaseMark& mark) {
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+BaseMark::validateNumPropFunc(BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
-    RUNTIME_EX_ASSERT((jsonval.IsObject() || jsonval.IsNumber()),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          mark._ctx->getUserWidgetIds(),
-                          jsonval,
-                          "\"" + propName + "\" mark property must be a scale/data reference or a number."));
+    RUNTIME_EX_ASSERT(
+        (jsonval.IsObject() || jsonval.IsNumber()),
+        RapidJSONUtils::getJsonParseErrorStr(
+            mark._ctx->getUserWidgetIds(),
+            jsonval,
+            "\"" + propName +
+                "\" mark property must be a scale/data reference or a number."));
   };
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateColorPropFunc(
-    BaseMark& mark) {
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+BaseMark::validateColorPropFunc(BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
     RUNTIME_EX_ASSERT(
         (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
-                                             jsonval,
-                                             "\"" + propName + "\" mark color property must be a scale/data "
-                                                               "reference, a string, or a color packed "
-                                                               "into a 32-bit int/uint."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            mark._ctx->getUserWidgetIds(),
+            jsonval,
+            "\"" + propName +
+                "\" mark color property must be a scale/data "
+                "reference, a string, or a color packed "
+                "into a 32-bit int/uint."));
   };
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> BaseMark::validateEnumPropFunc(
-    BaseMark& mark) {
+std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+BaseMark::validateEnumPropFunc(BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
-    RUNTIME_EX_ASSERT(jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          mark._ctx->getUserWidgetIds(),
-                          jsonval,
-                          "\"" + propName + "\" mark enum property must be an enum value (i.e. an int or a string)."));
+    RUNTIME_EX_ASSERT(
+        jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
+        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
+                                             jsonval,
+                                             "\"" + propName +
+                                                 "\" mark enum property must be an enum "
+                                                 "value (i.e. an int or a string)."));
   };
 }
 
@@ -155,27 +165,28 @@ BaseMark::BaseMark(GeomType geomType,
                    const rapidjson::Pointer& objPath,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
-    : _type(geomType),
-      _key(this, "key", ctx, true),
-      _invalidKey(std::numeric_limits<int64_t>::max()),
-      _dataPtr(nullptr),
-      _perGpuData(),
-      _ctx(ctx),
-      _baseType(baseType),
-      _isEmpty(true),
-      _shaderDirty(true),
-      _propsDirty(true),
-      _vboProps(),
-      _ssboProps(),
-      _uniformProps(),
-      _decimalProps(),
-      // TODO(croot): let's log a warning and continue onwards if
-      // hit testing is asked for, but the input sql data doesn't
-      // have an id.
-      _id(this, "id", ctx, false),
-      _x(this, "x", ctx),
-      _y(this, "y", ctx),
-      _opacity(this, "opacity", ctx) {
+    : _type(geomType)
+    , _key(this, "key", ctx, true)
+    , _invalidKey(std::numeric_limits<int64_t>::max())
+    , _dataPtr(nullptr)
+    , _perGpuData()
+    , _ctx(ctx)
+    , _baseType(baseType)
+    , _isEmpty(true)
+    , _shaderDirty(true)
+    , _propsDirty(true)
+    , _vboProps()
+    , _ssboProps()
+    , _uniformProps()
+    , _decimalProps()
+    ,
+    // TODO(croot): let's log a warning and continue onwards if
+    // hit testing is asked for, but the input sql data doesn't
+    // have an id.
+    _id(this, "id", ctx, false)
+    , _x(this, "x", ctx)
+    , _y(this, "y", ctx)
+    , _opacity(this, "opacity", ctx) {
   _initFromJSONObj(obj, objPath, mustUseDataRef);
 }
 
@@ -230,12 +241,15 @@ ScaleShPtr BaseMark::getAccumulatorScale() const {
   return _activeAccumulator.lock();
 }
 
-void BaseMark::setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr) {
+void BaseMark::setAccumulatorScale(const ScaleShPtr& scalePtr,
+                                   const ScaleRefShPtr& scaleRefPtr) {
   CHECK(scalePtr);
-  RUNTIME_EX_ASSERT(
-      _activeAccumulator.expired() || _activeAccumulator.lock()->getName() == scalePtr->getName(),
-      std::string(*this) + ": An accumulator scale named: \"" + _activeAccumulator.lock()->getName() +
-          "\" is already set active on the mark. Only one accumulator scale per mark is currently supported.");
+  RUNTIME_EX_ASSERT(_activeAccumulator.expired() ||
+                        _activeAccumulator.lock()->getName() == scalePtr->getName(),
+                    std::string(*this) + ": An accumulator scale named: \"" +
+                        _activeAccumulator.lock()->getName() +
+                        "\" is already set active on the mark. Only one accumulator "
+                        "scale per mark is currently supported.");
 
   _activeAccumulator = scalePtr;
 }
@@ -252,18 +266,23 @@ ProjectionShPtr BaseMark::getProjection() const {
   return _activeProjection.lock();
 }
 
-void BaseMark::setProjection(const std::string& projectionName, ProjectionShPtr projectionPtr) {
+void BaseMark::setProjection(const std::string& projectionName,
+                             ProjectionShPtr projectionPtr) {
   CHECK(projectionPtr);
-  RUNTIME_EX_ASSERT(_activeProjection.expired() || _activeProjection.lock()->getName() == projectionPtr->getName(),
-                    std::string(*this) + ": A projection named: \"" + _activeProjection.lock()->getName() +
-                        "\" is already set active on the mark. Only one projection per mark is currently supported.");
+  RUNTIME_EX_ASSERT(_activeProjection.expired() ||
+                        _activeProjection.lock()->getName() == projectionPtr->getName(),
+                    std::string(*this) + ": A projection named: \"" +
+                        _activeProjection.lock()->getName() +
+                        "\" is already set active on the mark. Only one projection per "
+                        "mark is currently supported.");
   _activeProjection = projectionPtr;
   _subscribeToProjectionEvent(projectionPtr);
 
   setShaderDirty();
 }
 
-std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName, const std::string& propFuncName) {
+std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName,
+                                                   const std::string& propFuncName) {
   std::regex projectionFuncRegex("get(?:x|y)(?:[\\w]+)?");
   auto projPropStr = propName;
   if (std::regex_match(propFuncName, projectionFuncRegex)) {
@@ -272,11 +291,14 @@ std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName, 
   return projPropStr;
 }
 
-bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef) {
+bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
+                                const rapidjson::Pointer& objPath,
+                                bool mustUseDataRef) {
   bool dataRefChanged = false;
   RUNTIME_EX_ASSERT(
       obj.IsObject(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), obj, "definition for marks must be an object."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(), obj, "definition for marks must be an object."));
 
   rapidjson::Value::ConstMemberIterator mitr;
 
@@ -287,39 +309,46 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
     const rapidjson::Value& fromObj = mitr->value;
 
     if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, fromObj)) {
-      RUNTIME_EX_ASSERT(fromObj.IsObject(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(), fromObj, "mark data reference must be an object."));
+      RUNTIME_EX_ASSERT(
+          fromObj.IsObject(),
+          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                               fromObj,
+                                               "mark data reference must be an object."));
 
       RUNTIME_EX_ASSERT(
-          (mitr = fromObj.FindMember("data")) != fromObj.MemberEnd() && mitr->value.IsString(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), fromObj, "mark data reference must contain a \"data\" string property."));
-
-      currDataPtr = _ctx->getDataTable(mitr->value.GetString());
-
-      RUNTIME_EX_ASSERT(
-          currDataPtr,
+          (mitr = fromObj.FindMember("data")) != fromObj.MemberEnd() &&
+              mitr->value.IsString(),
           RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getUserWidgetIds(),
               fromObj,
-              "Data reference \"" + std::string(mitr->value.GetString()) + "\" does not exist in the vega."));
+              "mark data reference must contain a \"data\" string property."));
+
+      currDataPtr = _ctx->getDataTable(mitr->value.GetString());
+
+      RUNTIME_EX_ASSERT(currDataPtr,
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            fromObj,
+                            "Data reference \"" + std::string(mitr->value.GetString()) +
+                                "\" does not exist in the vega."));
 
       RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getUserWidgetIds(),
                             fromObj,
                             "\"" + std::string(mitr->value.GetString()) + "\" is a " +
-                                to_string(currDataPtr->getType()) + " data table. Referencing tables of type " +
-                                to_string(currDataPtr->getType()) + " by marks is not currently supported."));
+                                to_string(currDataPtr->getType()) +
+                                " data table. Referencing tables of type " +
+                                to_string(currDataPtr->getType()) +
+                                " by marks is not currently supported."));
 
-      RUNTIME_EX_ASSERT(
-          currDataPtr->getBaseType() == _baseType,
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                               fromObj,
-                                               "mark data table reference is the wrong type. It is a " +
-                                                   to_string(currDataPtr->getBaseType()) + " table but a " +
-                                                   to_string(_baseType) + " table is required."));
+      RUNTIME_EX_ASSERT(currDataPtr->getBaseType() == _baseType,
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            fromObj,
+                            "mark data table reference is the wrong type. It is a " +
+                                to_string(currDataPtr->getBaseType()) + " table but a " +
+                                to_string(_baseType) + " table is required."));
 
       dataRefChanged = (currDataPtr != _dataPtr);
     }
@@ -330,7 +359,8 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getUserWidgetIds(),
                           obj,
-                          "A data reference (i.e. \"" + fromProp + "\") is not defined for mark. It is required."));
+                          "A data reference (i.e. \"" + fromProp +
+                              "\") is not defined for mark. It is required."));
   }
 
   if (dataRefChanged) {
@@ -344,29 +374,38 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
     if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, transformObj)) {
       RUNTIME_EX_ASSERT(transformObj.IsObject(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(), transformObj, "mark transform reference must be an object."));
+                            _ctx->getUserWidgetIds(),
+                            transformObj,
+                            "mark transform reference must be an object."));
 
-      // TODO(adb): should enumerate supported transformations somewhere -- enum or array or somesuch?
-      // TODO(adb): this is fine for now. However, once we support more than one type of transform, we will need to
-      // ensure that we clear each type of transform independently (if, for example, the user switches from a projection
-      // transform to a different type of transform)
+      // TODO(adb): should enumerate supported transformations somewhere -- enum or array
+      // or somesuch?
+      // TODO(adb): this is fine for now. However, once we support more than one type of
+      // transform, we will need to ensure that we clear each type of transform
+      // independently (if, for example, the user switches from a projection transform to
+      // a different type of transform)
       if ((mitr = transformObj.FindMember("projection")) != transformObj.MemberEnd()) {
-        RUNTIME_EX_ASSERT(mitr->value.IsString(),
-                          std::string(*this) + ": The \"projection\" member of a mark transform must be a string.");
+        RUNTIME_EX_ASSERT(
+            mitr->value.IsString(),
+            std::string(*this) +
+                ": The \"projection\" member of a mark transform must be a string.");
         const auto projectionName = mitr->value.GetString();
         const auto projectionPtr = _ctx->getProjection(projectionName);
         RUNTIME_EX_ASSERT(
             projectionPtr,
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
-                transformObj,
-                "unable to find projection \"" + std::string(projectionName) + "\" in projections list for mark."));
+            RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                                 transformObj,
+                                                 "unable to find projection \"" +
+                                                     std::string(projectionName) +
+                                                     "\" in projections list for mark."));
         if (hasProjection()) {
           _clearProjection();
         }
         setProjection(projectionName, projectionPtr);
       } else {
-        THROW_RUNTIME_EX(std::string(*this) + ": Unable to find any supported transforms in transform object.");
+        THROW_RUNTIME_EX(
+            std::string(*this) +
+            ": Unable to find any supported transforms in transform object.");
       }
     }
 
@@ -378,10 +417,12 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Po
   return dataRefChanged;
 }
 
-void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps, bool force) {
+void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps,
+                            bool force) {
   // Now update which props are vbo-defined, and which will be uniforms
   size_t sum = _vboProps.size() + _ssboProps.size() + _uniformProps.size();
-  CHECK(sum == 0 || usedProps.size() == sum || usedProps.size() == sum - 1);  // include the possible use of key
+  CHECK(sum == 0 || usedProps.size() == sum ||
+        usedProps.size() == sum - 1);  // include the possible use of key
 
   bool keyAdded = false;
 
@@ -406,11 +447,13 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
     for (const auto& prop : usedProps) {
       layoutToUse = nullptr;
       if (prop->hasVboPtr()) {
-        // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
+        // Polys can have vbos even when they're technically "empty" since their vbo data
+        // can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
         CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+            << std::string(*this) << " (isEmpty? " << _isEmpty
+            << ") - property: " << prop->getName();
         _vboProps.insert(prop);
         if (!keyAdded) {
           auto keyName = _key.getName();
@@ -431,12 +474,15 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
         layoutToUse = &ssbolayout;
       } else {
         if (prop->isUndefined()) {
-          // Polys can have vbos even when they're technically "empty" since that data can be cached.
+          // Polys can have vbos even when they're technically "empty" since that data can
+          // be cached.
           // TODO(croot): are there other mark types that need this
           // specification? Should we handle this logic in derived classes?
-          CHECK(_isEmpty || (_ssboProps.size() == 0 && (_vboProps.size() == 0 || _type == GeomType::POLYS)))
-              << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
-              << "\", vbo prop size: " << _vboProps.size() << ", ssbo prop size: " << _ssboProps.size();
+          CHECK(_isEmpty || (_ssboProps.size() == 0 &&
+                             (_vboProps.size() == 0 || _type == GeomType::POLYS)))
+              << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: \""
+              << prop->getName() << "\", vbo prop size: " << _vboProps.size()
+              << ", ssbo prop size: " << _ssboProps.size();
           _isEmpty = true;
         }
 
@@ -444,7 +490,8 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
         _uniformProps.insert(prop);
       }
 
-      if (layoutToUse && *layoutToUse && (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
+      if (layoutToUse && *layoutToUse &&
+          (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
         _decimalProps.insert(prop);
       }
     }
@@ -455,11 +502,13 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
     for (const auto& prop : usedProps) {
       layoutToUse = nullptr;
       if (prop->hasVboPtr()) {
-        // Polys can have vbos even when they're technically "empty" since their vbo data can be cached.
+        // Polys can have vbos even when they're technically "empty" since their vbo data
+        // can be cached.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
         CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+            << std::string(*this) << " (isEmpty? " << _isEmpty
+            << ") - property: " << prop->getName();
         ++vboCnt;
 
         if (_vboProps.insert(prop).second) {
@@ -482,7 +531,8 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
         }
         layoutToUse = &vbolayout;
       } else if (prop->hasSsboPtr()) {
-        CHECK(!_isEmpty) << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+        CHECK(!_isEmpty) << std::string(*this) << " (isEmpty? " << _isEmpty
+                         << ") - property: " << prop->getName();
         ++ssboCnt;
         if (_ssboProps.insert(prop).second) {
           setShaderDirty();
@@ -493,12 +543,14 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
         layoutToUse = &ssbolayout;
       } else {
         if (prop->isUndefined()) {
-          // Polys can have vbos even when they're technically "empty" since that data can be cached.
+          // Polys can have vbos even when they're technically "empty" since that data can
+          // be cached.
           // TODO(croot): are there other mark types that need this
           // specification? Should we handle this logic in derived classes?
           CHECK(_isEmpty || (!ssboCnt && (!vboCnt || _type == GeomType::POLYS)))
-              << std::string(*this) << "(isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
-              << "\", vbo prop size: " << vboCnt << ", ssbo prop size: " << ssboCnt;
+              << std::string(*this) << "(isEmpty? " << _isEmpty << ") - property: \""
+              << prop->getName() << "\", vbo prop size: " << vboCnt
+              << ", ssbo prop size: " << ssboCnt;
           _isEmpty = true;
         }
 
@@ -510,7 +562,8 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
         }
       }
 
-      if (layoutToUse && *layoutToUse && (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
+      if (layoutToUse && *layoutToUse &&
+          (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
         if (_decimalProps.insert(prop).second) {
           setShaderDirty();
         }
@@ -528,7 +581,8 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
   }
 }
 
-bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {
+bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj,
+                                 const rapidjson::Pointer& objPath) {
   bool rtn = false;
   if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
     const auto dataChanged = BaseMark::_initFromJSONObj(obj, objPath, false);
@@ -536,14 +590,16 @@ bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::P
     _initGpuResources(_ctx.get(), false);
     rtn = true;
   } else if (_jsonPath != objPath) {
-    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we need to update
-    // the paths for this and all sub-objects that manage paths.
-    // NOTE: We should never get in here since marks
-    // are stored as an array but if we ever change the storage container
-    // in the future (i.e. an unordered_map or the like), we'd reach this
-    THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" + RapidJSONUtils::getPointerPath(objPath) +
+    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we
+    // need to update the paths for this and all sub-objects that manage paths. NOTE: We
+    // should never get in here since marks are stored as an array but if we ever change
+    // the storage container in the future (i.e. an unordered_map or the like), we'd reach
+    // this
+    THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" +
+                     RapidJSONUtils::getPointerPath(objPath) +
                      "\" is up-to-date, but the path in the JSON has changed from " +
-                     RapidJSONUtils::getPointerPath(_jsonPath) + " to " + RapidJSONUtils::getPointerPath(objPath) +
+                     RapidJSONUtils::getPointerPath(_jsonPath) + " to " +
+                     RapidJSONUtils::getPointerPath(objPath) +
                      ", so the path caches need updating. This "
                      "has yet to be implemented.");
   }
@@ -564,13 +620,15 @@ void BaseMark::update() {
   } else if (!_propsDirty) {
     dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
 
-    if (!dataPtr || !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
+    if (!dataPtr ||
+        !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
       for (auto& itr : _perGpuData) {
         if (!forceFill && itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
           forceFill = true;
         }
 
-        if (!forceStroke && itr.second.strokeVaoPtr && itr.second.strokeVaoPtr->isDirty()) {
+        if (!forceStroke && itr.second.strokeVaoPtr &&
+            itr.second.strokeVaoPtr->isDirty()) {
           forceStroke = true;
         }
 
@@ -616,8 +674,8 @@ void BaseMark::_updateShader(std::string& vertSrc, std::string& fragSrc) {
     auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, colorFuncName);
 
     RUNTIME_EX_ASSERT(!funcRange.empty(),
-                      std::string(*this) + ": Cannot find a properly defined \"" + colorFuncName +
-                          "\" function in the fragment shader.");
+                      std::string(*this) + ": Cannot find a properly defined \"" +
+                          colorFuncName + "\" function in the fragment shader.");
 
     auto scalePtr = _ctx->getScale(getAccumulatorScaleName());
 
@@ -636,9 +694,11 @@ void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
 
 void BaseMark::_bindUniformProperties(GLShader* activeShader) {
   if (hasProjection()) {
-    // bind projection properties separately from viewport, since we need renderer context to bind viewport uniform
+    // bind projection properties separately from viewport, since we need renderer context
+    // to bind viewport uniform
     const auto projectionPtr = getProjection();
-    RUNTIME_EX_ASSERT(projectionPtr, "Mark references a projection but no projection object was found.");
+    RUNTIME_EX_ASSERT(projectionPtr,
+                      "Mark references a projection but no projection object was found.");
     projectionPtr->bindUniformsToRenderer(activeShader);
   }
 }
@@ -671,11 +731,14 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
         auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
         CHECK(queryDataLayoutPtr);
         if (type == gl::GL_INT) {
-          activeShader->setUniformAttribute<int>(invalidKeyAttrName, static_cast<int>(queryDataLayoutPtr->invalidKey));
+          activeShader->setUniformAttribute<int>(
+              invalidKeyAttrName, static_cast<int>(queryDataLayoutPtr->invalidKey));
         } else if (type == gl::GL_INT64_NV) {
-          activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName, queryDataLayoutPtr->invalidKey);
+          activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName,
+                                                     queryDataLayoutPtr->invalidKey);
         } else {
-          THROW_RUNTIME_EX("Unsupported invalid key gl type " + ::Rendering::GL::gl_type_to_string(type));
+          THROW_RUNTIME_EX("Unsupported invalid key gl type " +
+                           ::Rendering::GL::gl_type_to_string(type));
         }
       }
     }
@@ -683,8 +746,9 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
 }
 
 // TODO(scb): caller modifiable subroutine naming to allow multiple color conversion subs
-// eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap key name
-// "transform*ToRGB" and "unpack*". Alternatively this could be derived from the property name
+// eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap key
+// name "transform*ToRGB" and "unpack*". Alternatively this could be derived from the
+// property name
 void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
                                            const ColorRenderProperty& colorProp,
                                            GLShader::SubroutineMap& subroutineMap) {
@@ -692,8 +756,8 @@ void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
   std::string transformName("transform" + colorProp.getName() + "ToRGB");
 
   ::Rendering::Colors::ColorType colorType = colorProp.getColorType();
-  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to see if the unpackColor
-  // subroutine still exists in the shader.
+  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to
+  // see if the unpackColor subroutine still exists in the shader.
   auto unpackColor = colorProp.isColorPacked() || activeShader->hasSubroutine(unpackName);
 
   switch (colorType) {
@@ -717,13 +781,15 @@ void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
-                       std::to_string(static_cast<int>(colorType)) + ". Cannot bind fill color uniform");
+                       std::to_string(static_cast<int>(colorType)) +
+                       ". Cannot bind fill color uniform");
   }
 }
 
-void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-                                                     const bool forceFill,
-                                                     const bool forceStroke) {
+void BaseMark::_buildVertexArrayObjectFromProperties(
+    const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+    const bool forceFill,
+    const bool forceStroke) {
   if (!_propsDirty && !forceFill && !forceStroke) {
     return;
   }
@@ -744,12 +810,13 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
 
     bool deleteVao = true;
-    if (itr.second.shaderPtr && (!itr.second.vaoPtr || _propsDirty || !dataPtr || forceFill ||
-                                 (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
+    if (itr.second.shaderPtr &&
+        (!itr.second.vaoPtr || _propsDirty || !dataPtr || forceFill ||
+         (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
       currRenderer->bindShader(itr.second.shaderPtr);
 
-      // build vertex array object that binds buffers and maps how vertex buffer attributes will
-      // be attached to shader attributes
+      // build vertex array object that binds buffers and maps how vertex buffer
+      // attributes will be attached to shader attributes
       _buildFillVAO(itr.first, currRenderer, rsrcMgr, itr.second);
       deleteVao = false;
     } else if (!itr.second.shaderPtr || deleteVao) {
@@ -757,8 +824,8 @@ void BaseMark::_buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQu
       itr.second.extraFillVaos.clear();
     }
 
-    if (itr.second.strokeShaderPtr &&
-        (!itr.second.strokeVaoPtr || _propsDirty || !dataPtr || forceStroke || !deleteVao)) {
+    if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty ||
+                                       !dataPtr || forceStroke || !deleteVao)) {
       currRenderer->bindShader(itr.second.strokeShaderPtr);
 
       _buildStrokeVAO(itr.first, currRenderer, rsrcMgr, itr.second);
@@ -787,7 +854,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr;
 
   int numGpus = _perGpuData.size();
-  bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr || _perGpuData.begin()->second.strokeShaderPtr));
+  bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr ||
+                                 _perGpuData.begin()->second.strokeShaderPtr));
   bool createdNewGpuRsrc = false;
 
   std::set<GpuId> usedGpuIds;
@@ -799,8 +867,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
     usedGpuIds.insert((*qrmItr)->gpuId);
     auto perGpuItr = _perGpuData.find((*qrmItr)->gpuId);
     if (perGpuItr == _perGpuData.end()) {
-      auto rtn = _perGpuData.emplace(
-          std::piecewise_construct, std::forward_as_tuple((*qrmItr)->gpuId), std::forward_as_tuple(*qrmItr));
+      auto rtn = _perGpuData.emplace(std::piecewise_construct,
+                                     std::forward_as_tuple((*qrmItr)->gpuId),
+                                     std::forward_as_tuple(*qrmItr));
 
       auto& gpuData = rtn.first->second;
 
@@ -826,7 +895,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
         }
 
-        std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs, strokeGeomSrcs;
+        std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs,
+            strokeGeomSrcs;
         const auto extraFillSize = beginItr->second.extraFillShaders.size();
         vertSrcs.resize(extraFillSize);
         fragSrcs.resize(extraFillSize);
@@ -860,7 +930,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         }
 
         if (beginItr->second.strokeShaderPtr) {
-          gpuData.strokeShaderPtr = rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+          gpuData.strokeShaderPtr =
+              rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
         }
 
         gpuData.extraFillShaders.resize(extraFillSize);
@@ -874,11 +945,12 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
         gpuData.extraStrokeShaders.resize(extraStrokeSize);
         for (i = 0; i < extraStrokeSize; ++i) {
-          if (beginItr->second.extraStrokeShaders[i] == beginItr->second.strokeShaderPtr) {
+          if (beginItr->second.extraStrokeShaders[i] ==
+              beginItr->second.strokeShaderPtr) {
             gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
           } else {
-            gpuData.extraStrokeShaders[i] =
-                rsrcMgr->createShader(strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+            gpuData.extraStrokeShaders[i] = rsrcMgr->createShader(
+                strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
           }
         }
 
@@ -897,8 +969,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         qrmItr = qrmPerGpuDataPtr->find(gpuId);
         CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
-        auto rtn = _perGpuData.emplace(
-            std::piecewise_construct, std::forward_as_tuple((*qrmItr)->gpuId), std::forward_as_tuple(*qrmItr));
+        auto rtn = _perGpuData.emplace(std::piecewise_construct,
+                                       std::forward_as_tuple((*qrmItr)->gpuId),
+                                       std::forward_as_tuple(*qrmItr));
         auto& gpuData = rtn.first->second;
 
         if (update) {
@@ -923,7 +996,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
             strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
           }
 
-          std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs, strokeGeomSrcs;
+          std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs,
+              strokeGeomSrcs;
           const auto extraFillSize = beginItr->second.extraFillShaders.size();
           vertSrcs.resize(extraFillSize);
           fragSrcs.resize(extraFillSize);
@@ -941,8 +1015,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
           for (i = 0; i < extraStrokeSize; ++i) {
             strokeVertSrcs[i] = beginItr->second.extraStrokeShaders[i]->getVertexSource();
-            strokeFragSrcs[i] = beginItr->second.extraStrokeShaders[i]->getFragmentSource();
-            strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
+            strokeFragSrcs[i] =
+                beginItr->second.extraStrokeShaders[i]->getFragmentSource();
+            strokeGeomSrcs[i] =
+                beginItr->second.extraStrokeShaders[i]->getGeometrySource();
           }
 
           (*qrmItr)->makeActiveOnCurrentThread();
@@ -958,7 +1034,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           }
 
           if (beginItr->second.strokeShaderPtr) {
-            gpuData.strokeShaderPtr = rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+            gpuData.strokeShaderPtr =
+                rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
           }
 
           gpuData.extraFillShaders.resize(extraFillSize);
@@ -966,17 +1043,19 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
             if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
               gpuData.extraFillShaders[i] = gpuData.shaderPtr;
             } else {
-              gpuData.extraFillShaders[i] = rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
+              gpuData.extraFillShaders[i] =
+                  rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
             }
           }
 
           gpuData.extraStrokeShaders.resize(extraStrokeSize);
           for (i = 0; i < extraStrokeSize; ++i) {
-            if (beginItr->second.extraStrokeShaders[i] == beginItr->second.strokeShaderPtr) {
+            if (beginItr->second.extraStrokeShaders[i] ==
+                beginItr->second.strokeShaderPtr) {
               gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
             } else {
-              gpuData.extraStrokeShaders[i] =
-                  rsrcMgr->createShader(strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+              gpuData.extraStrokeShaders[i] = rsrcMgr->createShader(
+                  strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
             }
           }
 
@@ -1054,24 +1133,31 @@ void BaseMark::_buildStrokeVAO(const GpuId& gpuId,
 void BaseMark::_unsubscribeFromProjectionEvent() {
   auto projectionPtr = _activeProjection.lock();
   if (projectionPtr && _projectionRefSubscriptionId) {
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, projectionPtr, _projectionRefSubscriptionId);
+    _ctx->unsubscribeFromRefEvent(
+        RefEventType::ALL, projectionPtr, _projectionRefSubscriptionId);
     _projectionRefSubscriptionId = 0;
   }
 }
 
 void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
   CHECK_EQ(_projectionRefSubscriptionId, 0);
-  auto cb = std::bind(&BaseMark::_projectionRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
-  _projectionRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
+  auto cb = std::bind(&BaseMark::_projectionRefUpdateCB,
+                      this,
+                      std::placeholders::_1,
+                      std::placeholders::_2);
+  _projectionRefSubscriptionId =
+      _ctx->subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
 }
 
-void BaseMark::_projectionRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
+                                      const RefObjShPtr& refObjPtr) {
   auto projectionPtr = std::dynamic_pointer_cast<Projection>(refObjPtr);
   CHECK(projectionPtr);
   switch (refEventType) {
     case RefEventType::UPDATE: {
-      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator projection changes. However, if we add
-      // attributes to the projection that require rebuilding the shader, we will need to trigger that action here.
+      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator projection
+      // changes. However, if we add attributes to the projection that require rebuilding
+      // the shader, we will need to trigger that action here.
     } break;
     case RefEventType::REPLACE: {
       auto curProjectionPtr = _activeProjection.lock();
@@ -1080,11 +1166,13 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType, const RefObjShP
       }
     } break;
     case RefEventType::REMOVE:
-      THROW_RUNTIME_EX(std::string(*this) + ": error, projection: " + refObjPtr->getName() +
-                       " has been removed but is still being referenced by this render property.")
+      THROW_RUNTIME_EX(
+          std::string(*this) + ": error, projection: " + refObjPtr->getName() +
+          " has been removed but is still being referenced by this render property.")
       break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " + std::to_string(static_cast<int>(refEventType)) +
+      THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
+                       std::to_string(static_cast<int>(refEventType)) +
                        " isn't currently supported for projection reference updates.");
   }
 }
@@ -1101,14 +1189,16 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
 
     projPropRegexName = addProjectionFuncRegexToProp(propName, propFuncName);
 
-    // NOTE(adb): This will NOT match a function that has whitespace or more than one argument. If such functions are
-    // added in the future, we will need to revisit this expression.
+    // NOTE(adb): This will NOT match a function that has whitespace or more than one
+    // argument. If such functions are added in the future, we will need to revisit this
+    // expression.
 
     // TODO(croot): should we handle balanced parentheses matching?
     // This is not possible with std::regex unless you do some kind of
     // recursive pattern matching. There are ways to do it with other regex
     // systems. For example, you can do it with pcre - see https://regex101.com/r/fG4rZ8/3
-    // & https://www.andrewzammit.com/blog/regexp-matching-balanced-parenthesis-and-quotes-greedy-non-recursive/
+    // &
+    // https://www.andrewzammit.com/blog/regexp-matching-balanced-parenthesis-and-quotes-greedy-non-recursive/
     std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>\\(\\)]*\\s*)\\)");
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
@@ -1129,7 +1219,8 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
 
-      std::regex propArgRegex("(" + funcName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" + projPropRegexName + "(\\s*\\))");
+      std::regex propArgRegex("(" + funcName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" +
+                              projPropRegexName + "(\\s*\\))");
 
       bool found = false;
       for (auto& shaderSrc : shaderSrcs) {
@@ -1147,24 +1238,30 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
               (is_decimal && *prop->getOutTypeGL() == *scalePtr->getDomainTypeGL())) {
             boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
           } else {
-            shaderSrc = std::regex_replace(shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
+            shaderSrc = std::regex_replace(
+                shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
           }
 
           if (is_decimal) {
-            shaderSrc = std::regex_replace(
-                shaderSrc, propArgRegex, "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
+            shaderSrc = std::regex_replace(shaderSrc,
+                                           propArgRegex,
+                                           "$1convertDecimalToDouble(" + propName + ", " +
+                                               propName + "_ExpScale)$2");
           }
         }
       }
 
-      RUNTIME_EX_ASSERT(
-          found,
-          std::string(*this) + ": Cannot find a properly defined \"" + propFuncName + "\" function in the shader.");
+      RUNTIME_EX_ASSERT(found,
+                        std::string(*this) + ": Cannot find a properly defined \"" +
+                            propFuncName + "\" function in the shader.");
     } else if (is_decimal) {
-      std::regex propArgRegex("(" + propFuncName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" + propName + "(\\s*\\))");
+      std::regex propArgRegex("(" + propFuncName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" +
+                              propName + "(\\s*\\))");
       for (auto& shaderSrc : shaderSrcs) {
         shaderSrc = std::regex_replace(
-            shaderSrc, propArgRegex, "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
+            shaderSrc,
+            propArgRegex,
+            "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
       }
     }
   }
@@ -1217,7 +1314,8 @@ void BaseMark::_subscribeToDataEvent() {
   CHECK_EQ(_dataRefSubscriptionId, 0);
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(dataJSONPtr);
-  auto cb = std::bind(&BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
+  auto cb = std::bind(
+      &BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
   _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
 }
 

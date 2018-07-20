@@ -1,15 +1,15 @@
 #ifndef RENDERING_GL_TYPEGL_H_
 #define RENDERING_GL_TYPEGL_H_
 
-#include "Types.h"
-#include "MapDGL.h"
 #include <glbinding/gl/functions.h>
-#include <string>
-#include <memory>
-#include <functional>
 #include <cstdint>
-#include <sstream>
+#include <functional>
+#include <memory>
 #include <set>
+#include <sstream>
+#include <string>
+#include "MapDGL.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -23,7 +23,8 @@ struct BaseTypeGL {
   template <class T>
   struct is_convertible_to_float
       : std::integral_constant<bool,
-                               std::is_same<int, T>::value || std::is_same<unsigned int, T>::value ||
+                               std::is_same<int, T>::value ||
+                                   std::is_same<unsigned int, T>::value ||
                                    std::is_same<double, T>::value> {};
 
   virtual ~BaseTypeGL() {}
@@ -40,24 +41,26 @@ struct BaseTypeGL {
   void bind(const gl::GLuint shaderAttrLoc, const int stride, const int offset) const;
 
   inline friend bool operator==(const BaseTypeGL& lhs, const BaseTypeGL& rhs) {
-    return (lhs.numComponents() == rhs.numComponents() && lhs.numBytes() == rhs.numBytes() &&
-            lhs.baseGLType() == rhs.baseGLType());
+    return (lhs.numComponents() == rhs.numComponents() &&
+            lhs.numBytes() == rhs.numBytes() && lhs.baseGLType() == rhs.baseGLType());
   }
 
   inline friend bool operator!=(const BaseTypeGL& lhs, const BaseTypeGL& rhs) {
-    return (lhs.numComponents() != rhs.numComponents() || lhs.numBytes() != rhs.numBytes() ||
-            lhs.baseGLType() != rhs.baseGLType());
+    return (lhs.numComponents() != rhs.numComponents() ||
+            lhs.numBytes() != rhs.numBytes() || lhs.baseGLType() != rhs.baseGLType());
   }
 
   operator std::string() const {
     std::ostringstream s;
-    s << "<GL type: " << gl_type_to_string(baseGLType()) << ", Num components: " << numComponents()
-      << ", Num bytes: " << numBytes() << ">";
+    s << "<GL type: " << gl_type_to_string(baseGLType())
+      << ", Num components: " << numComponents() << ", Num bytes: " << numBytes() << ">";
     return s.str();
   }
 
  protected:
-  typedef std::function<void(gl::GLuint, gl::GLint, gl::GLenum, gl::GLsizei, const gl::GLvoid*)> VertexAttribPtrFunc;
+  typedef std::function<
+      void(gl::GLuint, gl::GLint, gl::GLenum, gl::GLsizei, const gl::GLvoid*)>
+      VertexAttribPtrFunc;
 
   gl::GLenum _baseGLType;
   gl::GLenum _glslGLType;
@@ -65,31 +68,31 @@ struct BaseTypeGL {
 
   bool _useAsFloat;  // when binding the attr type, this determines whether the attr
                      // will be bound as a float (via glVertexAttribPointer) or
-                     // as another type (either glVertexAttribIPointer or glVertexAttribLPointer
-                     // depending on the type).
+                     // as another type (either glVertexAttribIPointer or
+                     // glVertexAttribLPointer depending on the type).
 
-  bool _normalize;  // if binding as a float, this determines whether the value when converted
-                    // to a float should be normalized. If true, if the values is unsigned
-                    // normalization results in a value from 0 to 1. If signed, then it
-                    // results in a value from -1 to 1.
+  bool _normalize;  // if binding as a float, this determines whether the value when
+                    // converted to a float should be normalized. If true, if the values
+                    // is unsigned normalization results in a value from 0 to 1. If
+                    // signed, then it results in a value from -1 to 1.
 
   BaseTypeGL(const gl::GLenum baseGLType,
              const gl::GLenum glslGLType,
              const std::string& glslType,
              const bool useAsFloat = false,
              const bool normalize = false)
-      : _baseGLType(baseGLType),
-        _glslGLType(glslGLType),
-        _glslType(glslType),
-        _useAsFloat(useAsFloat),
-        _normalize(normalize) {}
+      : _baseGLType(baseGLType)
+      , _glslGLType(glslGLType)
+      , _glslType(glslType)
+      , _useAsFloat(useAsFloat)
+      , _normalize(normalize) {}
 
   BaseTypeGL(const BaseTypeGL& baseTypeGL)
-      : _baseGLType(baseTypeGL._baseGLType),
-        _glslGLType(baseTypeGL._glslGLType),
-        _glslType(baseTypeGL._glslType),
-        _useAsFloat(baseTypeGL._useAsFloat),
-        _normalize(baseTypeGL._normalize) {}
+      : _baseGLType(baseTypeGL._baseGLType)
+      , _glslGLType(baseTypeGL._glslGLType)
+      , _glslType(baseTypeGL._glslType)
+      , _useAsFloat(baseTypeGL._useAsFloat)
+      , _normalize(baseTypeGL._normalize) {}
 
   void _setUseAsFloat(const bool useAsFloat, const bool normalize) {
     _useAsFloat = useAsFloat;
@@ -112,10 +115,13 @@ struct TypeGLMiddleLayer : BaseTypeGL {
                     const bool normalize = false)
       : BaseTypeGL(baseGLType, glslGLType, glslType, useAsFloat, normalize) {}
 
-  TypeGLMiddleLayer(const TypeGLMiddleLayer<T>& typeGLMiddleLayer) : BaseTypeGL(typeGLMiddleLayer) {}
+  TypeGLMiddleLayer(const TypeGLMiddleLayer<T>& typeGLMiddleLayer)
+      : BaseTypeGL(typeGLMiddleLayer) {}
 
  private:
-  VertexAttribPtrFunc _getAltVertexAttribPointerFunc() const final { return gl::glVertexAttribIPointer; }
+  VertexAttribPtrFunc _getAltVertexAttribPointerFunc() const final {
+    return gl::glVertexAttribIPointer;
+  }
 };
 
 template <>
@@ -126,13 +132,16 @@ TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const gl::GLenum baseGLType,
                                             const bool normalize);
 
 template <>
-TypeGLMiddleLayer<double>::VertexAttribPtrFunc TypeGLMiddleLayer<double>::_getAltVertexAttribPointerFunc() const;
+TypeGLMiddleLayer<double>::VertexAttribPtrFunc
+TypeGLMiddleLayer<double>::_getAltVertexAttribPointerFunc() const;
 
 template <>
-TypeGLMiddleLayer<uint64_t>::VertexAttribPtrFunc TypeGLMiddleLayer<uint64_t>::_getAltVertexAttribPointerFunc() const;
+TypeGLMiddleLayer<uint64_t>::VertexAttribPtrFunc
+TypeGLMiddleLayer<uint64_t>::_getAltVertexAttribPointerFunc() const;
 
 template <>
-TypeGLMiddleLayer<int64_t>::VertexAttribPtrFunc TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const;
+TypeGLMiddleLayer<int64_t>::VertexAttribPtrFunc
+TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const;
 
 template <typename T, int componentCnt, class Enable = void>
 struct TypeGL : TypeGLMiddleLayer<T> {
@@ -148,9 +157,14 @@ struct TypeGL : TypeGLMiddleLayer<T> {
 };
 
 template <typename T, int componentCnt>
-struct TypeGL<T, componentCnt, typename std::enable_if<BaseTypeGL::is_convertible_to_float<T>::value>::type>
+struct TypeGL<
+    T,
+    componentCnt,
+    typename std::enable_if<BaseTypeGL::is_convertible_to_float<T>::value>::type>
     : TypeGLMiddleLayer<T> {
-  TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat = false, bool normalize = false);
+  TypeGL(const std::set<std::string>& supportedExtensions,
+         bool useAsFloat = false,
+         bool normalize = false);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
   ~TypeGL() {}
 
@@ -184,30 +198,46 @@ TypeGL<bool, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
 // UNSIGNED INT:
 
 template <>
-TypeGL<unsigned int, 1>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<unsigned int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
+                                bool useAsFloat,
+                                bool normalize);
 
 template <>
-TypeGL<unsigned int, 2>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<unsigned int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
+                                bool useAsFloat,
+                                bool normalize);
 
 template <>
-TypeGL<unsigned int, 3>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<unsigned int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
+                                bool useAsFloat,
+                                bool normalize);
 
 template <>
-TypeGL<unsigned int, 4>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<unsigned int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
+                                bool useAsFloat,
+                                bool normalize);
 
 // INT:
 
 template <>
-TypeGL<int, 1>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
+                       bool useAsFloat,
+                       bool normalize);
 
 template <>
-TypeGL<int, 2>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
+                       bool useAsFloat,
+                       bool normalize);
 
 template <>
-TypeGL<int, 3>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
+                       bool useAsFloat,
+                       bool normalize);
 
 template <>
-TypeGL<int, 4>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
+                       bool useAsFloat,
+                       bool normalize);
 
 // FLOAT
 
@@ -226,16 +256,24 @@ TypeGL<float, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
 // DOUBLE
 
 template <>
-TypeGL<double, 1>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<double, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
+                          bool useAsFloat,
+                          bool normalize);
 
 template <>
-TypeGL<double, 2>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<double, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
+                          bool useAsFloat,
+                          bool normalize);
 
 template <>
-TypeGL<double, 3>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<double, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
+                          bool useAsFloat,
+                          bool normalize);
 
 template <>
-TypeGL<double, 4>::TypeGL(const std::set<std::string>& supportedExtensions, bool useAsFloat, bool normalize);
+TypeGL<double, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
+                          bool useAsFloat,
+                          bool normalize);
 
 // UINT64
 

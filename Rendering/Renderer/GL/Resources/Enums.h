@@ -202,7 +202,8 @@ GLBufferAttrType getFltEquivType(const GLBufferAttrType intype);
 // for a description of the different layout types
 enum class ShaderBlockLayoutType { PACKED = 0, SHARED, STD140, STD430 };
 
-// Storage qualifiers for interface blocks: see https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
+// Storage qualifiers for interface blocks: see
+// https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
 enum class StorageQualifier {
   IN = 0,
   OUT,
@@ -230,16 +231,23 @@ std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const StorageQualifier value);
 
-}  // namespace GL
 }  // namespace Resources
+}  // namespace GL
 }  // namespace Rendering
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLResourceType value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferLayoutType value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLBufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessType value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::BufferAccessFreq value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::ShaderBlockLayoutType value);
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::StorageQualifier value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLResourceType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLBufferLayoutType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLBufferAttrType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::BufferAccessType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::BufferAccessFreq value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::ShaderBlockLayoutType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::StorageQualifier value);
 
 #endif  // RENDERING_GL_RESOURCES_ENUMS_H_

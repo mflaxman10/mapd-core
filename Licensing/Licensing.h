@@ -1,11 +1,11 @@
 #ifndef LICENSING_H
 #define LICENSING_H
 
-#include <string>
-#include <cstdint>
-#include <vector>
-#include <unordered_map>
 #include <boost/filesystem.hpp>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace Licensing {
 
@@ -26,20 +26,20 @@ struct Claims {
   std::string user_id;
 
   Claims()
-      : edition("ce"),
-        issuer("MapD"),
-        is_trial(false),
-        num_gpus(-1),
-        num_nodes(1),
-        not_before(0),
-        expires_at(1000000000000),
-        allow_ldap(false),
-        allow_distributed(false),
-        allow_ha(false),
-        allow_rendering(true),
-        json(""),
-        nonce(""),
-        user_id("") {}
+      : edition("ce")
+      , issuer("MapD")
+      , is_trial(false)
+      , num_gpus(-1)
+      , num_nodes(1)
+      , not_before(0)
+      , expires_at(1000000000000)
+      , allow_ldap(false)
+      , allow_distributed(false)
+      , allow_ha(false)
+      , allow_rendering(true)
+      , json("")
+      , nonce("")
+      , user_id("") {}
 };
 
 class License {
@@ -57,6 +57,6 @@ class License {
  private:
 };
 
-}  // Licensing
+}  // namespace Licensing
 
 #endif  // LICENSING_H

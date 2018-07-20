@@ -15,7 +15,8 @@ std::string to_string(const GLIndexBuffer::IndexType value) {
     case GLIndexBuffer::IndexType::UNSIGNED_INT:
       return "UNSIGNED_INT";
     default:
-      CHECK(false) << "Unsupported index type " << static_cast<int>(value) << ". Cannot convert it to a string.";
+      CHECK(false) << "Unsupported index type " << static_cast<int>(value)
+                   << ". Cannot convert it to a string.";
   }
 
   return "";
@@ -30,7 +31,8 @@ static size_t getIndexTypeSize(GLIndexBuffer::IndexType indexType) {
     case GLIndexBuffer::IndexType::UNSIGNED_INT:
       return sizeof(unsigned int);
     default:
-      CHECK(false) << "Unsupported index type " << static_cast<int>(indexType) << ". Cannot get its size.";
+      CHECK(false) << "Unsupported index type " << static_cast<int>(indexType)
+                   << ". Cannot get its size.";
   }
   return 0;
 }
@@ -44,9 +46,9 @@ GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
                    GLBufferType::INDEX_BUFFER,
                    GL_ELEMENT_ARRAY_BUFFER,
                    accessType,
-                   accessFreq),
-      _indexType(indexType),
-      _numItems(0) {}
+                   accessFreq)
+    , _indexType(indexType)
+    , _numItems(0) {}
 
 GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
                              size_t numBytes,
@@ -98,8 +100,9 @@ size_t GLIndexBuffer::getIndexTypeByteSize() const {
 void GLIndexBuffer::bufferData(const void* data, size_t numBytes, GLenum altTarget) {
   auto typesz = getIndexTypeByteSize();
   RUNTIME_EX_ASSERT(numBytes % typesz == 0,
-                    "Cannot allocate an index buffer of type " + to_string(_indexType) + " with " +
-                        std::to_string(numBytes) + " bytes. The size of the buffer must be a multiple of " +
+                    "Cannot allocate an index buffer of type " + to_string(_indexType) +
+                        " with " + std::to_string(numBytes) +
+                        " bytes. The size of the buffer must be a multiple of " +
                         std::to_string(typesz));
 
   _markVertexArraysDirty();
@@ -161,7 +164,8 @@ void GLIndexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFl
 }  // namespace GL
 }  // namespace Rendering
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLIndexBuffer::IndexType value) {
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLIndexBuffer::IndexType value) {
   os << ::Rendering::GL::Resources::to_string(value);
   return os;
 }

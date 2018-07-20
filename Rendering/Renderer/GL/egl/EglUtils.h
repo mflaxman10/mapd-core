@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_EGL_EGLUTILS_H_
 #define RENDERING_GL_EGL_EGLUTILS_H_
 
-#include "Types.h"
-#include "../../../Settings/Types.h"
 #include <vector>
+#include "../../../Settings/Types.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {

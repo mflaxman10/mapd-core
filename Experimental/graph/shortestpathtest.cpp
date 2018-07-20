@@ -1,8 +1,8 @@
 #include "ShortestPath.h"
 
+#include <boost/lexical_cast.hpp>
 #include <iostream>
 #include <string>
-#include <boost/lexical_cast.hpp>
 
 using namespace std;
 
@@ -21,10 +21,13 @@ int main() {
     getline(cin, destNode);
     if (destNode == "q")
       break;
-    // bool status = shortestPath.getNodeDictId(boost::lexical_cast<unsigned int>(node), nodeId);
+    // bool status = shortestPath.getNodeDictId(boost::lexical_cast<unsigned int>(node),
+    // nodeId);
     vector<unsigned int> nodePath;
-    Status status = shortestPath.findShortestPath(
-        boost::lexical_cast<unsigned int>(fromNode), boost::lexical_cast<unsigned int>(destNode), nodePath);
+    Status status =
+        shortestPath.findShortestPath(boost::lexical_cast<unsigned int>(fromNode),
+                                      boost::lexical_cast<unsigned int>(destNode),
+                                      nodePath);
 
     switch (status) {
       case SUCCESS:

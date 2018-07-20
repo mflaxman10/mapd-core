@@ -17,7 +17,8 @@ typedef std::shared_ptr<QueryFramebuffer> QueryFramebufferShPtr;
 template <typename T>
 class QueryIdMapPixelBuffer;
 
-typedef std::shared_ptr<QueryIdMapPixelBuffer<unsigned int>> QueryIdMapPixelBufferUIntShPtr;
+typedef std::shared_ptr<QueryIdMapPixelBuffer<unsigned int>>
+    QueryIdMapPixelBufferUIntShPtr;
 typedef std::weak_ptr<QueryIdMapPixelBuffer<unsigned int>> QueryIdMapPixelBufferUIntWkPtr;
 typedef std::shared_ptr<QueryIdMapPixelBuffer<int>> QueryIdMapPixelBufferIntShPtr;
 typedef std::weak_ptr<QueryIdMapPixelBuffer<int>> QueryIdMapPixelBufferIntWkPtr;
@@ -38,7 +39,8 @@ class QueryRenderSMAAPass;
 typedef std::shared_ptr<QueryRenderSMAAPass> QueryRenderSMAAPassShPtr;
 
 class DistributedRenderBufferCompositor;
-typedef std::shared_ptr<DistributedRenderBufferCompositor> DistributedRenderBufferCompositorShPtr;
+typedef std::shared_ptr<DistributedRenderBufferCompositor>
+    DistributedRenderBufferCompositorShPtr;
 
 typedef std::function<void(::Rendering::GL::GLRenderer*,
                            QueryFramebufferShPtr&,

@@ -14,41 +14,40 @@
 #include "DSIDriver.h"
 #include "DSIFileLogger.h"
 
-namespace Simba
-{
-namespace UltraLight
-{
-    /// @brief UltraLight DSIDriver implementation class.
-    class ULDriver : public Simba::DSI::DSIDriver
-    {
-    // Public ======================================================================================
-    public:
-        /// @brief Constructor.
-        ULDriver();
+namespace Simba {
+namespace UltraLight {
+/// @brief UltraLight DSIDriver implementation class.
+class ULDriver : public Simba::DSI::DSIDriver {
+  // Public
+  // ======================================================================================
+ public:
+  /// @brief Constructor.
+  ULDriver();
 
-        /// @brief Destructor.
-        virtual ~ULDriver();
+  /// @brief Destructor.
+  virtual ~ULDriver();
 
-        /// @brief Factory method for creating IEnvironments.
-        ///
-        /// @return The newly created IEnvironment. (OWN)
-        virtual Simba::DSI::IEnvironment* CreateEnvironment();
+  /// @brief Factory method for creating IEnvironments.
+  ///
+  /// @return The newly created IEnvironment. (OWN)
+  virtual Simba::DSI::IEnvironment* CreateEnvironment();
 
-        /// @brief Gets the driver-wide logging interface.
-        ///
-        /// @return The driver-wide logging interface. (NOT OWN)
-        virtual Simba::Support::ILogger* GetDriverLog();
+  /// @brief Gets the driver-wide logging interface.
+  ///
+  /// @return The driver-wide logging interface. (NOT OWN)
+  virtual Simba::Support::ILogger* GetDriverLog();
 
-    // Private =====================================================================================
-    private:
-        /// @brief Overrides some of the default driver properties as defined in 
-        /// DSIDriverProperties.h.
-        void SetDriverPropertyValues();
+  // Private
+  // =====================================================================================
+ private:
+  /// @brief Overrides some of the default driver properties as defined in
+  /// DSIDriverProperties.h.
+  void SetDriverPropertyValues();
 
-        // Driver-wide ILogger.
-        Simba::DSI::DSIFileLogger m_driverlog;
-    };
-}
-}
+  // Driver-wide ILogger.
+  Simba::DSI::DSIFileLogger m_driverlog;
+};
+}  // namespace UltraLight
+}  // namespace Simba
 
 #endif

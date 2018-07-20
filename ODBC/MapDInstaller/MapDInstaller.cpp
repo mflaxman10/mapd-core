@@ -2,15 +2,15 @@
 //
 
 #include <Windows.h>
-#include <stdio.h>
-#include <wchar.h>
-#include <stdarg.h>
-#include <odbcinst.h>
-#include <string.h>
-#include "resource.h"
 #include <atlstr.h>
+#include <odbcinst.h>
 #include <shlobj.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
 #include <iostream>
+#include "resource.h"
 
 #define INSTALL_DIRECTORY "C:\\MapD\\ODBC\\bin\\"
 #define DRIVER32_IMAGE "MapDODBC32.dll"
@@ -18,512 +18,525 @@
 #define ERR_MESSAGE_DIR "C:\\MapD\\ODBC\\ErrorMessages\\"
 #define DRIVER_NAME "MapDDriver"
 
-void DisplayError(HWND handle, DWORD err, char *auxMsg)
-{
-	LPTSTR msg = NULL;
+void DisplayError(HWND handle, DWORD err, char* auxMsg) {
+  LPTSTR msg = NULL;
 
-	FormatMessage(
-		FORMAT_MESSAGE_ALLOCATE_BUFFER |
-		FORMAT_MESSAGE_FROM_SYSTEM |
-		FORMAT_MESSAGE_IGNORE_INSERTS,
-		NULL,
-		err,
-		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-		(LPTSTR)&msg,
-		0, NULL);
-	MessageBox(handle, (auxMsg ? (std::string(msg) + std::string("\n") + std::string(auxMsg)).c_str()
-		: msg), "Installer Error", MB_OK);
+  FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+                    FORMAT_MESSAGE_IGNORE_INSERTS,
+                NULL,
+                err,
+                MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                (LPTSTR)&msg,
+                0,
+                NULL);
+  MessageBox(
+      handle,
+      (auxMsg ? (std::string(msg) + std::string("\n") + std::string(auxMsg)).c_str()
+              : msg),
+      "Installer Error",
+      MB_OK);
 }
 
-void InstallDriver(HWND hwndDlg, char *path)
-{
-	char outPath[MAX_PATH];
-	DWORD UsageCount,prevUsageCount;
-	WORD retPathLen;
-	BOOL ret;
-	DWORD errCode;
-	char errMsg[255];
-	std::string pathStr  = path;
-	HKEY regHandle;
-	int i;
-	char sourcePath[MAX_PATH];
+void InstallDriver(HWND hwndDlg, char* path) {
+  char outPath[MAX_PATH];
+  DWORD UsageCount, prevUsageCount;
+  WORD retPathLen;
+  BOOL ret;
+  DWORD errCode;
+  char errMsg[255];
+  std::string pathStr = path;
+  HKEY regHandle;
+  int i;
+  char sourcePath[MAX_PATH];
 
-	char *manifest[12] =
-	{
-		"MapDODBC64.dll",
-		"libcrypto-1_1-x64.dll",
-		"libssl-1_1-x64.dll",
-		"sbicudt53_64.dll",
-		"sbicuin53_64.dll",
-		"sbicuuc53_64.dll",
-		"MapDODBC32.dll",
-		"libcrypto-1_1.dll",
-		"libssl-1_1.dll",
-		"sbicudt53_32.dll",
-		"sbicuin53_32.dll",
-		"sbicuuc53_32.dll"
-	};
+  char* manifest[12] = {"MapDODBC64.dll",
+                        "libcrypto-1_1-x64.dll",
+                        "libssl-1_1-x64.dll",
+                        "sbicudt53_64.dll",
+                        "sbicuin53_64.dll",
+                        "sbicuuc53_64.dll",
+                        "MapDODBC32.dll",
+                        "libcrypto-1_1.dll",
+                        "libssl-1_1.dll",
+                        "sbicudt53_32.dll",
+                        "sbicuin53_32.dll",
+                        "sbicuuc53_32.dll"};
 
-	char *errMessage[8] = 
-	{
-		"CBMessages.xml",
-		"CLIDSIMessages.xml",
-		"ClientMessages.xml",
-		"CSCommonMessages.xml",
-		"NetworkMessages.xml",
-		"ODBCMessages.xml",
-		"SQLEngineMessages.xml",
-		"MDMessages.xml"
-	};
+  char* errMessage[8] = {"CBMessages.xml",
+                         "CLIDSIMessages.xml",
+                         "ClientMessages.xml",
+                         "CSCommonMessages.xml",
+                         "NetworkMessages.xml",
+                         "ODBCMessages.xml",
+                         "SQLEngineMessages.xml",
+                         "MDMessages.xml"};
 
-	typedef struct
-	{
-		char *key;
-		char *value;
-	} REG_ENTRIES;
-	REG_ENTRIES driver_msg_value[6] =
-	{
-		"DriverManagerEncoding","UTF-16",
-		"DriverLocale","en-US",
-		"ErrorMessagesPath", ERR_MESSAGE_DIR,
-		"LogLevel", "0",
-		"LogNamespace", "",
-		"LogPath", ""
-	};
-	REG_ENTRIES driver32_value[7] =
-	{
-		"Driver",(char *)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
-		"Setup",(char *)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
-		"APILevel","1",
-		"ConnectFunctions","YYY",
-		"Description","32-bit MapD Driver",
-		"DriverODBCVer","03.80",
-		"SQLLevel","1"
-	};
+  typedef struct {
+    char* key;
+    char* value;
+  } REG_ENTRIES;
+  REG_ENTRIES driver_msg_value[6] = {"DriverManagerEncoding",
+                                     "UTF-16",
+                                     "DriverLocale",
+                                     "en-US",
+                                     "ErrorMessagesPath",
+                                     ERR_MESSAGE_DIR,
+                                     "LogLevel",
+                                     "0",
+                                     "LogNamespace",
+                                     "",
+                                     "LogPath",
+                                     ""};
+  REG_ENTRIES driver32_value[7] = {
+      "Driver",
+      (char*)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
+      "Setup",
+      (char*)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
+      "APILevel",
+      "1",
+      "ConnectFunctions",
+      "YYY",
+      "Description",
+      "32-bit MapD Driver",
+      "DriverODBCVer",
+      "03.80",
+      "SQLLevel",
+      "1"};
 
-	if (!GetModuleFileName(NULL, sourcePath, MAX_PATH))
-	{
-		DisplayError(hwndDlg, GetLastError(), sourcePath);
-		return;
-	}
+  if (!GetModuleFileName(NULL, sourcePath, MAX_PATH)) {
+    DisplayError(hwndDlg, GetLastError(), sourcePath);
+    return;
+  }
 
-	std::string::size_type loc = std::string(sourcePath).find("setup.exe", 0);
+  std::string::size_type loc = std::string(sourcePath).find("setup.exe", 0);
 
-	sourcePath[loc] = '\0';
-	char destPath[MAX_PATH];
-	char sourceManifest[MAX_PATH];
-	char pathCstr[MAX_PATH];
+  sourcePath[loc] = '\0';
+  char destPath[MAX_PATH];
+  char sourceManifest[MAX_PATH];
+  char pathCstr[MAX_PATH];
 
-	strcpy(pathCstr,pathStr.c_str());
-	for (i = 0; i < 12; i++)
-	{
-		if (pathCstr[strlen(pathCstr)-1] == '\\')
-		    sprintf(destPath, "%s%s", pathCstr, manifest[i]);
-		else
-			sprintf(destPath, "%s\\%s", pathCstr, manifest[i]);
-		sprintf(sourceManifest, "%s%s", sourcePath, manifest[i]);
-	//	printf("Copying %s to %s\n", sourceManifest, destPath);
-		if (!CopyFile(sourceManifest, destPath, FALSE))
-		{
-			DisplayError(hwndDlg, GetLastError(), sourcePath);
-			return;
-		}
-	}
+  strcpy(pathCstr, pathStr.c_str());
+  for (i = 0; i < 12; i++) {
+    if (pathCstr[strlen(pathCstr) - 1] == '\\')
+      sprintf(destPath, "%s%s", pathCstr, manifest[i]);
+    else
+      sprintf(destPath, "%s\\%s", pathCstr, manifest[i]);
+    sprintf(sourceManifest, "%s%s", sourcePath, manifest[i]);
+    //	printf("Copying %s to %s\n", sourceManifest, destPath);
+    if (!CopyFile(sourceManifest, destPath, FALSE)) {
+      DisplayError(hwndDlg, GetLastError(), sourcePath);
+      return;
+    }
+  }
 
-	for (i = 0; i < 8; i++)
-	{
-	//	printf("%s\n", ("Copying " + std::string(sourcePath) + std::string(errMessage[i]) + " to " + std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str());
-		if (!CopyFile((std::string(sourcePath) + std::string(errMessage[i])).c_str(), (std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str(), FALSE))
-		{
-			DisplayError(hwndDlg, GetLastError(), (char *)("Copying " + std::string(sourcePath) + std::string(errMessage[i]) + " to " + std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str());
-			return;
-		}
-	}
+  for (i = 0; i < 8; i++) {
+    //	printf("%s\n", ("Copying " + std::string(sourcePath) + std::string(errMessage[i])
+    //+ " to " +
+    // std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str());
+    if (!CopyFile((std::string(sourcePath) + std::string(errMessage[i])).c_str(),
+                  (std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str(),
+                  FALSE)) {
+      DisplayError(
+          hwndDlg,
+          GetLastError(),
+          (char*)("Copying " + std::string(sourcePath) + std::string(errMessage[i]) +
+                  " to " + std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i]))
+              .c_str());
+      return;
+    }
+  }
 
-	// Remove all previous versions of the driver, as this is a prerequisite to installation.
+  // Remove all previous versions of the driver, as this is a prerequisite to
+  // installation.
 
-	prevUsageCount = UsageCount = 0;
-	while (1)
-	{
-		ret = SQLRemoveDriver("MapDDriver", FALSE, &UsageCount);
-		if (!ret)
-			break;
-		else if (!UsageCount)
-			break;
-		else if (prevUsageCount == UsageCount)
-		{
-			MessageBox(hwndDlg, "Failed to remove existing driver due to lack of administrator privilege or corrupted registry.", "Installation Failed", MB_OK);
-			return;
-		}
-		prevUsageCount = UsageCount;
-	}
-
-	// Install the driver attributes in the registry.
-
-	ret = SQLInstallDriverEx("MapDDriver\0Driver=MapDODBC64.DLL\0Description=MapD ODBC Driver\0Setup=MapDODBC64.DLL\0APILevel=1\0ConnectFunctions=YYY\0DriverODBCVer=03.80\0SQLLevel=1\0\0",
-		path,
-		outPath, MAX_PATH,
-		&retPathLen,
-		ODBC_INSTALL_COMPLETE, &UsageCount);
+  prevUsageCount = UsageCount = 0;
+  while (1) {
+    ret = SQLRemoveDriver("MapDDriver", FALSE, &UsageCount);
     if (!ret)
-	{
-		if (SQLInstallerError(1, &errCode, errMsg, 255, NULL) == SQL_SUCCESS)
-			MessageBox(hwndDlg, errMsg, "Installer Error", MB_OK);
-		else
-			MessageBox(hwndDlg, "Installation failed due to unknown error.", "Installation Failed", MB_OK);
-		return;
-	}
+      break;
+    else if (!UsageCount)
+      break;
+    else if (prevUsageCount == UsageCount) {
+      MessageBox(hwndDlg,
+                 "Failed to remove existing driver due to lack of administrator "
+                 "privilege or corrupted registry.",
+                 "Installation Failed",
+                 MB_OK);
+      return;
+    }
+    prevUsageCount = UsageCount;
+  }
 
-	// Add configuration attributes that Simba looks for in the registry.  The key attribute is the
-	// error message path.
+  // Install the driver attributes in the registry.
 
-	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "Software\\MapD\\ODBC\\Driver", 0, NULL, REG_OPTION_NON_VOLATILE, 
-		KEY_WRITE, NULL, &regHandle, NULL);
-	if (errCode != ERROR_SUCCESS)
-	{
-		DisplayError(hwndDlg, errCode, "Software\\MapD\\ODBC\\Driver");
-		return;
-	}
+  ret = SQLInstallDriverEx(
+      "MapDDriver\0Driver=MapDODBC64.DLL\0Description=MapD ODBC "
+      "Driver\0Setup=MapDODBC64.DLL\0APILevel=1\0ConnectFunctions=YYY\0DriverODBCVer=03."
+      "80\0SQLLevel=1\0\0",
+      path,
+      outPath,
+      MAX_PATH,
+      &retPathLen,
+      ODBC_INSTALL_COMPLETE,
+      &UsageCount);
+  if (!ret) {
+    if (SQLInstallerError(1, &errCode, errMsg, 255, NULL) == SQL_SUCCESS)
+      MessageBox(hwndDlg, errMsg, "Installer Error", MB_OK);
+    else
+      MessageBox(hwndDlg,
+                 "Installation failed due to unknown error.",
+                 "Installation Failed",
+                 MB_OK);
+    return;
+  }
 
-	for (i = 0; i < 6; i++)
-	{
-		errCode = RegSetValueEx(regHandle, driver_msg_value[i].key, 0, REG_SZ, (const BYTE *)driver_msg_value[i].value, 
-			(DWORD)strlen(driver_msg_value[i].value)+1);
-		if (errCode != ERROR_SUCCESS)
-		{
-			DisplayError(hwndDlg, errCode, driver_msg_value[i].key );
-			return;
-		}
-	}
+  // Add configuration attributes that Simba looks for in the registry.  The key attribute
+  // is the error message path.
 
-        errCode = RegCloseKey(regHandle);
-	if (errCode != ERROR_SUCCESS)
-	{
-	    DisplayError(hwndDlg, errCode, "Close key");
-	    return;
-	}
+  errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
+                           "Software\\MapD\\ODBC\\Driver",
+                           0,
+                           NULL,
+                           REG_OPTION_NON_VOLATILE,
+                           KEY_WRITE,
+                           NULL,
+                           &regHandle,
+                           NULL);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, "Software\\MapD\\ODBC\\Driver");
+    return;
+  }
 
-	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver", 0, NULL,
-		REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &regHandle, NULL);
-	if (errCode != ERROR_SUCCESS)
-	{
-		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver");
-		return;
-	}
+  for (i = 0; i < 6; i++) {
+    errCode = RegSetValueEx(regHandle,
+                            driver_msg_value[i].key,
+                            0,
+                            REG_SZ,
+                            (const BYTE*)driver_msg_value[i].value,
+                            (DWORD)strlen(driver_msg_value[i].value) + 1);
+    if (errCode != ERROR_SUCCESS) {
+      DisplayError(hwndDlg, errCode, driver_msg_value[i].key);
+      return;
+    }
+  }
 
-	for (i = 0; i < 2; i++)
-	{
-		if (destPath[strlen(outPath) - 1] == '\\')
-		    strcpy(destPath, (char*)(std::string(outPath) + std::string(DRIVER32_IMAGE)).c_str());
-		else
-		    strcpy(destPath, (char*)(std::string(outPath) + std::string("\\") + std::string(DRIVER32_IMAGE)).c_str());
-		errCode = RegSetValueEx(regHandle, driver32_value[i].key, 0, REG_SZ, 
-			(const BYTE *)destPath,
-			(DWORD)strlen(destPath) + 1);
-                if (errCode != ERROR_SUCCESS)
-		{
-			DisplayError(hwndDlg, errCode, outPath);
-			return;
-		}
-	}
+  errCode = RegCloseKey(regHandle);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, "Close key");
+    return;
+  }
 
-	for (i = 2; i < 7; i++)
-	{
-		errCode = RegSetValueEx(regHandle, driver32_value[i].key, 0, REG_SZ,
-			(const BYTE *)driver32_value[i].value,
-			(DWORD)strlen(driver32_value[i].value) + 1);
-		if (errCode != ERROR_SUCCESS)
-		{
-			DisplayError(hwndDlg, errCode, outPath);
-			return;
-		}
-	}
+  errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
+                           "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver",
+                           0,
+                           NULL,
+                           REG_OPTION_NON_VOLATILE,
+                           KEY_WRITE,
+                           NULL,
+                           &regHandle,
+                           NULL);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(
+        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver");
+    return;
+  }
 
-        errCode = RegCloseKey(regHandle);
-	if (errCode != ERROR_SUCCESS)
-	{
-	    DisplayError(hwndDlg, errCode, "Close key");
-	    return;
-	}
+  for (i = 0; i < 2; i++) {
+    if (destPath[strlen(outPath) - 1] == '\\')
+      strcpy(destPath,
+             (char*)(std::string(outPath) + std::string(DRIVER32_IMAGE)).c_str());
+    else
+      strcpy(
+          destPath,
+          (char*)(std::string(outPath) + std::string("\\") + std::string(DRIVER32_IMAGE))
+              .c_str());
+    errCode = RegSetValueEx(regHandle,
+                            driver32_value[i].key,
+                            0,
+                            REG_SZ,
+                            (const BYTE*)destPath,
+                            (DWORD)strlen(destPath) + 1);
+    if (errCode != ERROR_SUCCESS) {
+      DisplayError(hwndDlg, errCode, outPath);
+      return;
+    }
+  }
 
-	errCode = RegOpenKeyEx(HKEY_LOCAL_MACHINE, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers", 0, KEY_WRITE,
-		&regHandle);
-	if (errCode != ERROR_SUCCESS)
-	{
-		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers");
-		return;
-	}
+  for (i = 2; i < 7; i++) {
+    errCode = RegSetValueEx(regHandle,
+                            driver32_value[i].key,
+                            0,
+                            REG_SZ,
+                            (const BYTE*)driver32_value[i].value,
+                            (DWORD)strlen(driver32_value[i].value) + 1);
+    if (errCode != ERROR_SUCCESS) {
+      DisplayError(hwndDlg, errCode, outPath);
+      return;
+    }
+  }
 
-	errCode = RegSetValueEx(regHandle, DRIVER_NAME, 0, REG_SZ, (const BYTE *)"Installed",
-		(DWORD)strlen("Installed") + 1);
-	if (errCode != ERROR_SUCCESS)
-	{
-		DisplayError(hwndDlg, errCode, DRIVER_NAME);
-		return;
-	}
+  errCode = RegCloseKey(regHandle);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, "Close key");
+    return;
+  }
 
-        errCode = RegCloseKey(regHandle);
-	if (errCode != ERROR_SUCCESS)
-	{
-	    DisplayError(hwndDlg, errCode, "Close key");
-	    return;
-	}
+  errCode = RegOpenKeyEx(HKEY_LOCAL_MACHINE,
+                         "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers",
+                         0,
+                         KEY_WRITE,
+                         &regHandle);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(
+        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers");
+    return;
+  }
 
-	errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE, "Software\\Wow6432Node\\MapD\\ODBC\\Driver", 0, NULL, 
-		REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &regHandle, NULL);
-	if (errCode != ERROR_SUCCESS)
-	{
-		DisplayError(hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers");
-		return;
-	}
-	for (i = 0; i < 6; i++)
-	{
-		errCode = RegSetValueEx(regHandle, driver_msg_value[i].key, 0, REG_SZ, (const BYTE *)driver_msg_value[i].value, 
-			(DWORD)strlen(driver_msg_value[i].value)+1);
-		if (errCode != ERROR_SUCCESS)
-		{
-			DisplayError(hwndDlg, errCode, driver_msg_value[i].key );
-			return;
-		}
-	}
+  errCode = RegSetValueEx(regHandle,
+                          DRIVER_NAME,
+                          0,
+                          REG_SZ,
+                          (const BYTE*)"Installed",
+                          (DWORD)strlen("Installed") + 1);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, DRIVER_NAME);
+    return;
+  }
 
-        errCode = RegCloseKey(regHandle);
-	if (errCode != ERROR_SUCCESS)
-	{
-	    DisplayError(hwndDlg, errCode, "Close key");
-	    return;
-	}
+  errCode = RegCloseKey(regHandle);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, "Close key");
+    return;
+  }
 
-	// The sbi DLL's require Visual C runtime libraries.  If the target machine does not have
-	// Visual Studio installed, install the libraries from the Microsoft Redistribution Kit.
+  errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
+                           "Software\\Wow6432Node\\MapD\\ODBC\\Driver",
+                           0,
+                           NULL,
+                           REG_OPTION_NON_VOLATILE,
+                           KEY_WRITE,
+                           NULL,
+                           &regHandle,
+                           NULL);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(
+        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\ODBC Drivers");
+    return;
+  }
+  for (i = 0; i < 6; i++) {
+    errCode = RegSetValueEx(regHandle,
+                            driver_msg_value[i].key,
+                            0,
+                            REG_SZ,
+                            (const BYTE*)driver_msg_value[i].value,
+                            (DWORD)strlen(driver_msg_value[i].value) + 1);
+    if (errCode != ERROR_SUCCESS) {
+      DisplayError(hwndDlg, errCode, driver_msg_value[i].key);
+      return;
+    }
+  }
 
-	if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
-		strcpy_s(outPath, MAX_PATH, "C:\\Windows");
+  errCode = RegCloseKey(regHandle);
+  if (errCode != ERROR_SUCCESS) {
+    DisplayError(hwndDlg, errCode, "Close key");
+    return;
+  }
 
-	strcat_s(outPath, MAX_PATH, "\\system32\\vcruntime140.dll");
+  // The sbi DLL's require Visual C runtime libraries.  If the target machine does not
+  // have Visual Studio installed, install the libraries from the Microsoft Redistribution
+  // Kit.
 
-	ret = IDCANCEL;
-	if (!PathFileExists(outPath))
-		ret = MessageBox(hwndDlg, "Microsoft components required to run the ODBC driver are missing.  Installing the "
-			"Microsoft Visual C++ 2016 Redistributable (x64)", "Runtime Library Installation Required", MB_OKCANCEL);
+  if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
+    strcpy_s(outPath, MAX_PATH, "C:\\Windows");
 
-	std::string dq = "\"";
-	
-	if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
-		strcpy_s(outPath, MAX_PATH, "C:\\Windows");
+  strcat_s(outPath, MAX_PATH, "\\system32\\vcruntime140.dll");
 
-	strcat_s(outPath, MAX_PATH, "\\syswow64\\vcruntime140.dll");
+  ret = IDCANCEL;
+  if (!PathFileExists(outPath))
+    ret = MessageBox(hwndDlg,
+                     "Microsoft components required to run the ODBC driver are missing.  "
+                     "Installing the "
+                     "Microsoft Visual C++ 2016 Redistributable (x64)",
+                     "Runtime Library Installation Required",
+                     MB_OKCANCEL);
 
-	if (!PathFileExists(outPath))
-		ret = MessageBox(hwndDlg, "Microsoft components required to run the ODBC driver are missing.  Installing the "
-			"Microsoft Visual C++ 2016 Redistributable (x86)", "Runtime Library Installation Required", MB_OKCANCEL);
+  std::string dq = "\"";
 
-	if (ret != IDCANCEL)
-	{
-		system((dq + std::string(sourcePath) + std::string("vcredist_x86.exe") + dq).c_str());
-	}
+  if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
+    strcpy_s(outPath, MAX_PATH, "C:\\Windows");
 
-	MessageBox(hwndDlg, "SUCCESS!", "Installation Succeeded", MB_OK);
+  strcat_s(outPath, MAX_PATH, "\\syswow64\\vcruntime140.dll");
+
+  if (!PathFileExists(outPath))
+    ret = MessageBox(hwndDlg,
+                     "Microsoft components required to run the ODBC driver are missing.  "
+                     "Installing the "
+                     "Microsoft Visual C++ 2016 Redistributable (x86)",
+                     "Runtime Library Installation Required",
+                     MB_OKCANCEL);
+
+  if (ret != IDCANCEL) {
+    system((dq + std::string(sourcePath) + std::string("vcredist_x86.exe") + dq).c_str());
+  }
+
+  MessageBox(hwndDlg, "SUCCESS!", "Installation Succeeded", MB_OK);
 }
 
-INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	BOOL fError = FALSE;
-	BOOL retValue = TRUE;
-	BROWSEINFO info = { 0 };
+INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lParam) {
+  BOOL fError = FALSE;
+  BOOL retValue = TRUE;
+  BROWSEINFO info = {0};
 
-	char path[MAX_PATH];
-	DWORD errCode;
+  char path[MAX_PATH];
+  DWORD errCode;
 
-	switch (message)
-	{
-		case WM_INITDIALOG:
-		{
-			SetDlgItemText(hwndDlg, IDC_EDIT1, INSTALL_DIRECTORY);
-			return TRUE;
-		}
-		case WM_COMMAND:
-		{
-			switch (LOWORD(wParam))
-			{
-			case IDC_BUTTON1:
-			{
-				LPITEMIDLIST pidl = SHBrowseForFolder(&info);
+  switch (message) {
+    case WM_INITDIALOG: {
+      SetDlgItemText(hwndDlg, IDC_EDIT1, INSTALL_DIRECTORY);
+      return TRUE;
+    }
+    case WM_COMMAND: {
+      switch (LOWORD(wParam)) {
+        case IDC_BUTTON1: {
+          LPITEMIDLIST pidl = SHBrowseForFolder(&info);
 
-				if (NULL != pidl)
-				{
-					// Get the name of the folder.
-					if (SHGetPathFromIDList(pidl, path))
-					{
-						SetDlgItemText(hwndDlg, IDC_EDIT1, path);
-					}
-					// Free memory used.
-					IMalloc* imalloc = 0;
-					if (SUCCEEDED(SHGetMalloc(&imalloc)))
-					{
-						imalloc->Free(pidl);
-						imalloc->Release();
-					}
-				}
-				break; 
-			}
+          if (NULL != pidl) {
+            // Get the name of the folder.
+            if (SHGetPathFromIDList(pidl, path)) {
+              SetDlgItemText(hwndDlg, IDC_EDIT1, path);
+            }
+            // Free memory used.
+            IMalloc* imalloc = 0;
+            if (SUCCEEDED(SHGetMalloc(&imalloc))) {
+              imalloc->Free(pidl);
+              imalloc->Release();
+            }
+          }
+          break;
+        }
 
-			case IDOK:
-			{
-				GetDlgItemText(hwndDlg, IDC_EDIT1, path, MAX_PATH);
-				if (!strlen(path))
-				{
-					MessageBox(hwndDlg, "You must spefcify a valid installation path.", "Installer Error", MB_OK);
-					return TRUE;
-				}
-				else if (!PathFileExists(path)) 
-				{
-					if (strcmp(path, INSTALL_DIRECTORY))
-					{
-						std::string err = std::string("The path ") + std::string("path") + std::string(" does not exist and is not the default MapD path.");
-						MessageBox(hwndDlg, err.c_str(), "Installer Error", MB_OK);
-						return TRUE;
-					}
-					else
-					{
-						if (!CreateDirectory("C:\\MapD\\", NULL))
-						{
-							errCode = GetLastError();
-							if (errCode != ERROR_ALREADY_EXISTS)
-							{
-								DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
-								return TRUE;
-							}
-						}
-						if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL))
-						{
-							errCode = GetLastError();
-							if (errCode != ERROR_ALREADY_EXISTS)
-							{
-								DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
-								return TRUE;
-							}
-						}
-						if (!CreateDirectory(INSTALL_DIRECTORY, NULL))
-						{
-							errCode = GetLastError();
-							if (errCode != ERROR_ALREADY_EXISTS)
-							{
-								DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
-								return TRUE;
-							}
-						}
-						if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL))
-						{
-							errCode = GetLastError();
-							if (errCode != ERROR_ALREADY_EXISTS)
-							{
-								DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
-								return TRUE;
-							}
-						}
-						if (!CreateDirectory(MESSAGE_DIRECTORY, NULL))
-						{
-							errCode = GetLastError();
-							if (errCode != ERROR_ALREADY_EXISTS)
-							{
-								DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
-								return TRUE;
-							}
-						}
-						InstallDriver(hwndDlg, path);
-					}
-				}
-				else
-				{
-					// Create the ErrorMessage directory in the default location regardless of
-					// the ODBC Driver installation path.
-					if (!CreateDirectory("C:\\MapD\\", NULL))
-					{
-						errCode = GetLastError();
-						if (errCode != ERROR_ALREADY_EXISTS)
-						{
-							DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
-							return TRUE;
-						}
-					}
-					if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL))
-					{
-						if (errCode != ERROR_ALREADY_EXISTS)
-						{
-							DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
-							return TRUE;
-						}
-					}
-					if (!CreateDirectory(INSTALL_DIRECTORY, NULL))
-					{
-						if (errCode != ERROR_ALREADY_EXISTS)
-						{
-							DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
-							return TRUE;
-						}
-
-					}
-					if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL))
-					{
-						if (errCode != ERROR_ALREADY_EXISTS)
-						{
-							DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
-							return TRUE;
-						}
-
-					}
-					if (!CreateDirectory(MESSAGE_DIRECTORY, NULL))
-					{
-						errCode = GetLastError();
-						if (errCode != ERROR_ALREADY_EXISTS)
-						{
-							DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
-							return TRUE;
-						}
-					}
-					InstallDriver(hwndDlg, path);
-				}
-				EndDialog(hwndDlg, FALSE);
-				break;
-			}
-			case IDCANCEL:
-			{
-				EndDialog(hwndDlg, FALSE);
-				break;
-			}
-			default:
-			{
-				// Unknown command.
-				retValue = FALSE;
-				break;
-			}
-			break;
-			}
-		}
-		case WM_DESTROY:
-		case WM_NCDESTROY:
-		{
-			// WM_DESTROY - Destroy the dialog box. No action needs to be taken.
-			// WM_NCDESTROY - Sent after the dialog box has been destroyed.  No action needs to 
-			// be taken.
-			break;
-		}
-		default:
-		{
-			// Unknown command.
-			retValue = FALSE;
-			break;
-		}
-	}
-	return retValue;
+        case IDOK: {
+          GetDlgItemText(hwndDlg, IDC_EDIT1, path, MAX_PATH);
+          if (!strlen(path)) {
+            MessageBox(hwndDlg,
+                       "You must spefcify a valid installation path.",
+                       "Installer Error",
+                       MB_OK);
+            return TRUE;
+          } else if (!PathFileExists(path)) {
+            if (strcmp(path, INSTALL_DIRECTORY)) {
+              std::string err =
+                  std::string("The path ") + std::string("path") +
+                  std::string(" does not exist and is not the default MapD path.");
+              MessageBox(hwndDlg, err.c_str(), "Installer Error", MB_OK);
+              return TRUE;
+            } else {
+              if (!CreateDirectory("C:\\MapD\\", NULL)) {
+                errCode = GetLastError();
+                if (errCode != ERROR_ALREADY_EXISTS) {
+                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
+                  return TRUE;
+                }
+              }
+              if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL)) {
+                errCode = GetLastError();
+                if (errCode != ERROR_ALREADY_EXISTS) {
+                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
+                  return TRUE;
+                }
+              }
+              if (!CreateDirectory(INSTALL_DIRECTORY, NULL)) {
+                errCode = GetLastError();
+                if (errCode != ERROR_ALREADY_EXISTS) {
+                  DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
+                  return TRUE;
+                }
+              }
+              if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL)) {
+                errCode = GetLastError();
+                if (errCode != ERROR_ALREADY_EXISTS) {
+                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
+                  return TRUE;
+                }
+              }
+              if (!CreateDirectory(MESSAGE_DIRECTORY, NULL)) {
+                errCode = GetLastError();
+                if (errCode != ERROR_ALREADY_EXISTS) {
+                  DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
+                  return TRUE;
+                }
+              }
+              InstallDriver(hwndDlg, path);
+            }
+          } else {
+            // Create the ErrorMessage directory in the default location regardless of
+            // the ODBC Driver installation path.
+            if (!CreateDirectory("C:\\MapD\\", NULL)) {
+              errCode = GetLastError();
+              if (errCode != ERROR_ALREADY_EXISTS) {
+                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
+                return TRUE;
+              }
+            }
+            if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL)) {
+              if (errCode != ERROR_ALREADY_EXISTS) {
+                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
+                return TRUE;
+              }
+            }
+            if (!CreateDirectory(INSTALL_DIRECTORY, NULL)) {
+              if (errCode != ERROR_ALREADY_EXISTS) {
+                DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
+                return TRUE;
+              }
+            }
+            if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL)) {
+              if (errCode != ERROR_ALREADY_EXISTS) {
+                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
+                return TRUE;
+              }
+            }
+            if (!CreateDirectory(MESSAGE_DIRECTORY, NULL)) {
+              errCode = GetLastError();
+              if (errCode != ERROR_ALREADY_EXISTS) {
+                DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
+                return TRUE;
+              }
+            }
+            InstallDriver(hwndDlg, path);
+          }
+          EndDialog(hwndDlg, FALSE);
+          break;
+        }
+        case IDCANCEL: {
+          EndDialog(hwndDlg, FALSE);
+          break;
+        }
+        default: {
+          // Unknown command.
+          retValue = FALSE;
+          break;
+        } break;
+      }
+    }
+    case WM_DESTROY:
+    case WM_NCDESTROY: {
+      // WM_DESTROY - Destroy the dialog box. No action needs to be taken.
+      // WM_NCDESTROY - Sent after the dialog box has been destroyed.  No action needs to
+      // be taken.
+      break;
+    }
+    default: {
+      // Unknown command.
+      retValue = FALSE;
+      break;
+    }
+  }
+  return retValue;
 }
 
+int main() {
+  DialogBoxParam(GetModuleHandle(0), MAKEINTRESOURCE(IDD_DIALOG1), NULL, &InstProc, NULL);
 
-int main()
-{
-	DialogBoxParam(GetModuleHandle(0), MAKEINTRESOURCE(IDD_DIALOG1), NULL, &InstProc, NULL);
-
-	return 0;
+  return 0;
 }
-

@@ -1,40 +1,42 @@
+#include <glog/logging.h>
+#include <thrift/protocol/TBinaryProtocol.h>
+#include <thrift/transport/TBufferTransports.h>
+#include <thrift/transport/TSocket.h>
+#include <boost/make_shared.hpp>
+#include <boost/make_unique.hpp>
+#include <boost/range/adaptor/reversed.hpp>
+#include <future>
+#include "Catalog/Catalog.h"
 #include "LeafAggregator.h"
 #include "MapDServer.h"
-#include "Catalog/Catalog.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"
-#include <boost/make_shared.hpp>
-#include <boost/make_unique.hpp>
-#include <boost/range/adaptor/reversed.hpp>
-#include <glog/logging.h>
-#include <thrift/transport/TSocket.h>
-#include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/transport/TBufferTransports.h>
-#include <future>
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/QueryRenderer.h>
 #endif
 
+using apache::thrift::TException;
 using apache::thrift::protocol::TBinaryProtocol;
+using apache::thrift::transport::TBufferedTransport;
 using apache::thrift::transport::TSocket;
 using apache::thrift::transport::TTransport;
-using apache::thrift::transport::TBufferedTransport;
-using apache::thrift::TException;
 using apache::thrift::transport::TTransportException;
 
 unsigned g_connect_timeout{20000};
 unsigned g_recv_timeout{300000};
 unsigned g_send_timeout{300000};
 
-PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept
+PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host,
+                                           const bool with_timeout) noexcept
     : leaf_host_(leaf_host), with_timeout_(with_timeout) {
   try {
     setupClient();
   } catch (const TTransportException&) {
-    LOG(INFO) << "Couldn't connect to leaf " << leaf_host.getHost() << ":" << leaf_host.getPort();
+    LOG(INFO) << "Couldn't connect to leaf " << leaf_host.getHost() << ":"
+              << leaf_host.getPort();
   }
 }
 
@@ -79,7 +81,8 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
   client_->start_query(_return, session, query_ra, just_explain);
 }
 
-void PersistentLeafClient::execute_first_step(TStepResult& _return, const TPendingQuery& pending_query) {
+void PersistentLeafClient::execute_first_step(TStepResult& _return,
+                                              const TPendingQuery& pending_query) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   client_->execute_first_step(_return, pending_query);
@@ -93,14 +96,15 @@ void PersistentLeafClient::broadcast_serialized_rows(const std::string& serializ
   client_->broadcast_serialized_rows(serialized_rows, row_desc, query_id);
 }
 
-void PersistentLeafClient::insert_data(const TSessionId session, const TInsertData& thrift_insert_data) {
+void PersistentLeafClient::insert_data(const TSessionId session,
+                                       const TInsertData& thrift_insert_data) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   std::string ret;
   setupClientIfNull();
-  // Taking an extra step here to see if we can communicate to the leaf as we don't want to retry as not sure if data
-  // arrived or not
-  // The get_version here is confirming we can actually communicate to the server and re-establishing connection if we
-  // cannot.  We may want to consider this 'ping' on some of the other commands
+  // Taking an extra step here to see if we can communicate to the leaf as we don't want
+  // to retry as not sure if data arrived or not The get_version here is confirming we can
+  // actually communicate to the server and re-establishing connection if we cannot.  We
+  // may want to consider this 'ping' on some of the other commands
   try {
     client_->get_version(ret);
   } catch (const TTransportException& e) {
@@ -111,13 +115,17 @@ void PersistentLeafClient::insert_data(const TSessionId session, const TInsertDa
   client_->insert_data(session, thrift_insert_data);
 }
 
-void PersistentLeafClient::checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id) {
+void PersistentLeafClient::checkpoint(const TSessionId session,
+                                      const int32_t db_id,
+                                      const int32_t table_id) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   client_->checkpoint(session, db_id, table_id);
 }
 
-int32_t PersistentLeafClient::get_table_epoch(const TSessionId session, const int32_t db_id, const int32_t table_id) {
+int32_t PersistentLeafClient::get_table_epoch(const TSessionId session,
+                                              const int32_t db_id,
+                                              const int32_t table_id) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   return client_->get_table_epoch(session, db_id, table_id);
@@ -142,9 +150,10 @@ void PersistentLeafClient::start_render_query(TPendingRenderQuery& _return,
   client_->start_render_query(_return, session, widget_id, node_idx, vega_json);
 }
 
-void PersistentLeafClient::execute_next_render_step(TRenderStepResult& _return,
-                                                    const TPendingRenderQuery& pending_render,
-                                                    const TRenderAggDataMap& merged_data) {
+void PersistentLeafClient::execute_next_render_step(
+    TRenderStepResult& _return,
+    const TPendingRenderQuery& pending_render,
+    const TRenderAggDataMap& merged_data) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   client_->execute_next_render_step(_return, pending_render, merged_data);
@@ -161,8 +170,14 @@ void PersistentLeafClient::get_result_row_for_pixel(
     const std::string& nonce) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
-  client_->get_result_row_for_pixel(
-      _return, session, widget_id, pixel, table_col_names, column_format, pixelRadius, nonce);
+  client_->get_result_row_for_pixel(_return,
+                                    session,
+                                    widget_id,
+                                    pixel,
+                                    table_col_names,
+                                    column_format,
+                                    pixelRadius,
+                                    nonce);
 }
 
 void PersistentLeafClient::sql_execute(TQueryResult& _return,
@@ -175,14 +190,16 @@ void PersistentLeafClient::sql_execute(TQueryResult& _return,
   client_->sql_execute(_return, session, query_str, column_format, nonce, -1, -1);
 }
 
-void PersistentLeafClient::set_execution_mode(const TSessionId session, const TExecuteMode::type mode) {
+void PersistentLeafClient::set_execution_mode(const TSessionId session,
+                                              const TExecuteMode::type mode) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   client_->set_execution_mode(session, mode);
 }
 
 void PersistentLeafClient::setupClient() {
-  const auto socket = mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
+  const auto socket =
+      mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
   if (with_timeout_) {
     socket->setConnTimeout(g_connect_timeout);
     socket->setRecvTimeout(g_recv_timeout);
@@ -200,7 +217,8 @@ void PersistentLeafClient::setupClientIfNull() {
   }
 }
 
-std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(const TSessionId session) {
+std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(
+    const TSessionId session) {
   setupClientIfNull();
   std::vector<TServerStatus> result;
 
@@ -209,11 +227,13 @@ std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(const TSessionI
   return result;
 }
 
-std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(const TSessionId session,
-                                                                   const Data_Namespace::MemoryLevel memory_level) {
+std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(
+    const TSessionId session,
+    const Data_Namespace::MemoryLevel memory_level) {
   setupClientIfNull();
   std::vector<TNodeMemoryInfo> result;
-  std::string mem_level = (memory_level == Data_Namespace::MemoryLevel::GPU_LEVEL) ? "gpu" : "cpu";
+  std::string mem_level =
+      (memory_level == Data_Namespace::MemoryLevel::GPU_LEVEL) ? "gpu" : "cpu";
 
   client_->get_memory(result, session, mem_level);
   for (size_t idx = 0; idx < result.size(); ++idx) {

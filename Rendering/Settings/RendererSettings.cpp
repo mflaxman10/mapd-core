@@ -1,6 +1,6 @@
 #include "RendererSettings.h"
-#include "WindowSettings.h"
 #include "../RenderError.h"
+#include "WindowSettings.h"
 
 namespace Rendering {
 
@@ -20,18 +20,17 @@ RendererSettings::RendererSettings()
                     IntSetting::BITS_ACCUM_ALPHA,
                     IntSetting::NUM_SAMPLES_PER_PIXEL},
 
-                   {StrSetting::DISPLAY}) {
-}
+                   {StrSetting::DISPLAY}) {}
 
-RendererSettings::RendererSettings(const RendererSettings& rendererSettings) : BaseSettings(rendererSettings) {
-}
+RendererSettings::RendererSettings(const RendererSettings& rendererSettings)
+    : BaseSettings(rendererSettings) {}
 
-RendererSettings::RendererSettings(const WindowSettings& windowSettings) : RendererSettings() {
+RendererSettings::RendererSettings(const WindowSettings& windowSettings)
+    : RendererSettings() {
   copyFrom(windowSettings);
 }
 
-RendererSettings::~RendererSettings() {
-}
+RendererSettings::~RendererSettings() {}
 
 RendererSettings& RendererSettings::operator=(const RendererSettings& rhs) {
   BaseSettings::operator=(rhs);

@@ -1,8 +1,8 @@
 #ifndef RENDERING_COLORS_COLORHCL_H_
 #define RENDERING_COLORS_COLORHCL_H_
 
-#include "BaseColor4f.h"
 #include <regex>
+#include "BaseColor4f.h"
 
 namespace Rendering {
 namespace Colors {
@@ -16,8 +16,13 @@ class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
   enum class Channel { HUE = 0, CHROMA, LIGHTNESS, OPACITY };
 
   ColorHCL() : BaseColor4f() {}
-  explicit ColorHCL(const std::string& colorStr) : BaseColor4f() { initFromCSSString(colorStr); }
-  explicit ColorHCL(const float l, const float a, const float b, const float opacity = 1.0)
+  explicit ColorHCL(const std::string& colorStr) : BaseColor4f() {
+    initFromCSSString(colorStr);
+  }
+  explicit ColorHCL(const float l,
+                    const float a,
+                    const float b,
+                    const float opacity = 1.0)
       : BaseColor4f(l, a, b, opacity, validateH, validateC, validateL) {}
   ColorHCL(const ColorHCL& color) : BaseColor4f(color) {}
   ColorHCL(const ColorUnion& color) : BaseColor4f() { operator=(color); }
@@ -31,7 +36,9 @@ class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
 
   ColorHCL& operator=(const ColorUnion& rhs);
 
-  float operator[](unsigned int channel) const { return BaseColor4f::operator[](channel); }
+  float operator[](unsigned int channel) const {
+    return BaseColor4f::operator[](channel);
+  }
 
   void set(const float c0, const float c1, const float c2, const float opacity = 1.0) {
     BaseColor4f::set(c0, c1, c2, opacity, validateH, validateC, validateL);
@@ -48,7 +55,9 @@ class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
   float l() const { return _colorArray[static_cast<int>(Channel::LIGHTNESS)]; }
 
   std::array<float, 4> getColorArray() const { return BaseColor4f::getColorArray(); }
-  const std::array<float, 4>& getColorArrayRef() const { return BaseColor4f::getColorArrayRef(); }
+  const std::array<float, 4>& getColorArrayRef() const {
+    return BaseColor4f::getColorArrayRef();
+  }
 
   operator std::string() const { return "hcl" + BaseColor4f::operator std::string(); }
 

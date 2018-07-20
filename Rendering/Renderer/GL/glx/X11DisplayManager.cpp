@@ -1,11 +1,11 @@
 #include "X11DisplayManager.h"
-#include <string>
-#include <regex>
-#include <cstdlib>
 #include <cstdio>
-#include "../../../RenderError.h"
-#include <unordered_map>
+#include <cstdlib>
 #include <iostream>
+#include <regex>
+#include <string>
+#include <unordered_map>
+#include "../../../RenderError.h"
 
 namespace Rendering {
 namespace GL {
@@ -22,8 +22,8 @@ struct X11GpuInfo {
 
 /**
  * Gets gpu info from the 'nvidia-settings' command. The 'nvidia-settings -q gpus' command
- * gets the number of gpus on a current x display and will result in output that looks like this,
- * if command succeeds:
+ * gets the number of gpus on a current x display and will result in output that looks
+ * like this, if command succeeds:
  *
  *  2 GPUs on greendragon:1
  *
@@ -41,7 +41,8 @@ struct X11GpuInfo {
  *
  */
 struct X11AllGpuInfo {
-  X11AllGpuInfo(const std::string displayStr = "") : displayStr(displayStr), numGpus(0), allGpuInfo() {
+  X11AllGpuInfo(const std::string displayStr = "")
+      : displayStr(displayStr), numGpus(0), allGpuInfo() {
     std::string cmd = "nvidia-settings -q gpus";
     if (displayStr.length()) {
       cmd += " --display=" + displayStr;
@@ -52,9 +53,9 @@ struct X11AllGpuInfo {
 
     std::shared_ptr<FILE> pipe(popen(cmd.c_str(), "r"), pclose);
 
-    RUNTIME_EX_ASSERT(
-        pipe != nullptr,
-        "Error trying to run 'nvida-settings' command needed to gather gpu information for an X11 display.");
+    RUNTIME_EX_ASSERT(pipe != nullptr,
+                      "Error trying to run 'nvida-settings' command needed to gather gpu "
+                      "information for an X11 display.");
 
     char buffer[512];
     std::string result;
@@ -64,7 +65,9 @@ struct X11AllGpuInfo {
     bool gettingNames = false;
 
     std::regex numGpusRegex("^\\s*(\\d+)\\s+GPUs{0,1}\\s+on\\s+([\\w,-.]+)[:,::](\\d+)");
-    std::regex gpuInfoRegex("^\\s*\\[(\\d+)\\]\\s+([\\w,-]+)[:,::](\\d+)\\s*(\\[\\w+:\\d+\\])\\s+\\((.+)\\)\\s*$");
+    std::regex gpuInfoRegex(
+        "^\\s*\\[(\\d+)\\]\\s+([\\w,-]+)[:,::](\\d+)\\s*(\\[\\w+:\\d+\\])\\s+\\((.+)\\)"
+        "\\s*$");
     std::regex hasTheFollowingNamesRegex("^\\s*Has the following names:\\s*$");
     std::regex gpuNameRegex("^\\s*(\\S+)\\s*$");
     std::smatch matches;
@@ -107,11 +110,13 @@ struct X11AllGpuInfo {
 
     std::regex errRegex("\\bERROR|Failed\\b");
     RUNTIME_EX_ASSERT(!std::regex_search(result, errRegex),
-                      "Error trying to run 'nvidia-settings' command which is necessary to gather gpu information for "
+                      "Error trying to run 'nvidia-settings' command which is necessary "
+                      "to gather gpu information for "
                       "an X11 display. Error:\n\n" +
                           result);
 
-    // std::cout << "CROOT - nvidia-settings: " << result.length() << " " << result << std::endl;
+    // std::cout << "CROOT - nvidia-settings: " << result.length() << " " << result <<
+    // std::endl;
   }
 
   std::string displayStr;
@@ -135,12 +140,14 @@ static const X11AllGpuInfo& getX11GpuInfo(const std::string& displayName = "") {
 }
 
 static const std::regex displayStrRegex("\\s*(\\w*)([:,::])(\\d+)\\.*(\\d*)");
-std::pair<std::string, int> getKeyAndDefaultScreenFromDisplayStr(const std::string& displayStr,
-                                                                 int defaultScreenOverride = -1) {
+std::pair<std::string, int> getKeyAndDefaultScreenFromDisplayStr(
+    const std::string& displayStr,
+    int defaultScreenOverride = -1) {
   std::smatch matches;
 
   if (!std::regex_match(displayStr, matches, displayStrRegex) || matches.size() != 5) {
-    THROW_RUNTIME_EX("Cannot open display \"" + displayStr + "\". It is an invalid display string format.");
+    THROW_RUNTIME_EX("Cannot open display \"" + displayStr +
+                     "\". It is an invalid display string format.");
   }
 
   std::string hostname = matches[1];
@@ -170,8 +177,8 @@ void validateScreenForDisplay(Display* dpy, int screen) {
   int screenCnt = XScreenCount(dpy);
   RUNTIME_EX_ASSERT(screen < screenCnt,
                     "Invalid screen " + std::to_string(screen) + " for X display " +
-                        std::to_string(XConnectionNumber(dpy)) + ". There are only " + std::to_string(screenCnt) +
-                        " screens on the display");
+                        std::to_string(XConnectionNumber(dpy)) + ". There are only " +
+                        std::to_string(screenCnt) + " screens on the display");
 }
 
 X11DisplayShPtr openDisplayWithDefaultScreen(const std::string& displayStr,
@@ -202,23 +209,23 @@ X11DisplayShPtr openDisplayWithDefaultScreen(const std::string& displayStr,
   return rtn;
 }
 
-X11DisplayManager::X11DisplayManager() {
-}
+X11DisplayManager::X11DisplayManager() {}
 
-X11DisplayManager::~X11DisplayManager() {
-}
+X11DisplayManager::~X11DisplayManager() {}
 
 size_t X11DisplayManager::getNumGpus(const std::string& displayName) const {
   return getX11GpuInfo(displayName).numGpus;
 }
 
-DisplayScreenPair X11DisplayManager::_connectToDisplay(const std::string& displayName, int defaultScreen) {
+DisplayScreenPair X11DisplayManager::_connectToDisplay(const std::string& displayName,
+                                                       int defaultScreen) {
   std::string dpyStr(displayName);
   if (!displayName.length()) {
     // use the DISPLAY environment variable, if defined =
     const char* envDpy = std::getenv("DISPLAY");
     RUNTIME_EX_ASSERT(envDpy != nullptr,
-                      "Attempting to open the default XServer display designated by the \"DISPLAY\" environment "
+                      "Attempting to open the default XServer display designated by the "
+                      "\"DISPLAY\" environment "
                       "variable, but \"DISPLAY\" is undefined.");
 
     dpyStr = envDpy;
@@ -260,7 +267,8 @@ DisplayScreenPair X11DisplayManager::connectToDisplay(const std::string& display
   return _connectToDisplay(displayName, -1);
 }
 
-DisplayScreenPair X11DisplayManager::connectToDisplay(const std::string& displayName, int screenId) {
+DisplayScreenPair X11DisplayManager::connectToDisplay(const std::string& displayName,
+                                                      int screenId) {
   return _connectToDisplay(displayName, screenId);
 }
 

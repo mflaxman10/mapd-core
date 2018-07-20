@@ -30,20 +30,24 @@ class DistributedLoader : public Importer_NS::Loader {
                     const TableDescriptor* t,
                     LeafAggregator* aggregator);
 
-  bool load(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-            size_t row_count) override;
-  bool loadNoCheckpoint(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                        size_t row_count) override;
+  bool load(
+      const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+      size_t row_count) override;
+  bool loadNoCheckpoint(
+      const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+      size_t row_count) override;
   void checkpoint() override;
   void setTableEpoch(int32_t start_epoch) override;
   int32_t getTableEpoch() override;
 
  private:
-  bool loadDistImpl(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                    size_t row_count);
-  bool loadToShard(const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
-                   size_t row_count,
-                   const size_t shard_idx);
+  bool loadDistImpl(
+      const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+      size_t row_count);
+  bool loadToShard(
+      const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+      size_t row_count,
+      const size_t shard_idx);
   const Catalog_Namespace::SessionInfo& parent_session_info_;
   LeafAggregator* aggregator_;
   std::atomic<uint64_t> load_call_count_;

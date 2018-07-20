@@ -3,14 +3,14 @@
  * @author	Todd Mostak <todd@map-d.com>
  */
 
+#include "../Buffer/BufferMgr.h"
+#include "../File/FileMgr.h"
+#include "../Metadata/Catalog.h"
 #include "Partitioner.h"
 #include "TablePartitionMgr.h"
-#include "../File/FileMgr.h"
-#include "../Buffer/BufferMgr.h"
-#include "../Metadata/Catalog.h"
 
-#include "../../Shared/errors.h"
 #include "../../Shared/ansi.h"
+#include "../../Shared/errors.h"
 #include "../../Shared/testing.h"
 #include "../../Shared/types.h"
 
@@ -122,15 +122,17 @@ class TablePartitionerTest {
   TablePartitionMgr* tablePartitionMgr_;
 };
 
-}  // Partitioner_Namespace
+}  // namespace Partitioner_Namespace
 
 int main(void) {
   Partitioner_Namespace::TablePartitionerTest tablePartitionerTest;
   tablePartitionerTest.reset();
   tablePartitionerTest.instanciate() ? PPASS("Instanciate") : PFAIL("Instanciate");
-  tablePartitionerTest.createTableAndPartitioners() ? PPASS("Create Table and partitioners")
-                                                    : PFAIL("Create Table and partitioners");
-  tablePartitionerTest.insertIntoPartitioners() ? PPASS("Insert into partitioners") : PFAIL("Insert into partitioners");
+  tablePartitionerTest.createTableAndPartitioners()
+      ? PPASS("Create Table and partitioners")
+      : PFAIL("Create Table and partitioners");
+  tablePartitionerTest.insertIntoPartitioners() ? PPASS("Insert into partitioners")
+                                                : PFAIL("Insert into partitioners");
 
   return 0;
 }

@@ -58,8 +58,12 @@ class GlxGLWindow : public GLWindow {
 
   void _initSwap(GlxGLRenderer* renderer);
 
-  bool _configurePBuffer(GlxGLRenderer* renderer, const FbConfigShPtr& fbConfigPtr, X11ID& drawable);
-  bool _configureWindow(GlxGLRenderer* renderer, const FbConfigShPtr& fbConfigPtr, X11ID& drawable);
+  bool _configurePBuffer(GlxGLRenderer* renderer,
+                         const FbConfigShPtr& fbConfigPtr,
+                         X11ID& drawable);
+  bool _configureWindow(GlxGLRenderer* renderer,
+                        const FbConfigShPtr& fbConfigPtr,
+                        X11ID& drawable);
   X11ID _createGlxWindow(GlxGLRenderer* renderer,
                          const FbConfigShPtr& fbConfigPtr,
                          int32_t x,

@@ -1,13 +1,13 @@
-#include "../MapDGL.h"
-#include "../../../RenderError.h"
 #include "GLFramebuffer.h"
-#include "GLTexture2d.h"
-#include "GLRenderbuffer.h"
-#include "GLPixelBuffer2d.h"
+#include "../../../RenderError.h"
 #include "../GLRenderer.h"
+#include "../MapDGL.h"
+#include "GLPixelBuffer2d.h"
+#include "GLRenderbuffer.h"
+#include "GLTexture2d.h"
 
-#include <glbinding/gl/functions.h>
 #include <glbinding/gl/bitfield.h>
+#include <glbinding/gl/functions.h>
 
 using namespace gl;
 
@@ -24,15 +24,19 @@ AttachmentContainer::AttachmentContainer() {
 
 AttachmentContainer::~AttachmentContainer() {}
 
-inline bool AttachmentContainer::isColorAttachment(GLenum attachment, int maxColorAttachments) {
-  return static_cast<int>(attachment) - static_cast<int>(GL_COLOR_ATTACHMENT0) < maxColorAttachments;
+inline bool AttachmentContainer::isColorAttachment(GLenum attachment,
+                                                   int maxColorAttachments) {
+  return static_cast<int>(attachment) - static_cast<int>(GL_COLOR_ATTACHMENT0) <
+         maxColorAttachments;
 }
 
 bool AttachmentContainer::hasAttachment(GLenum attachment) {
   return (_attachmentMap.find(attachment) != _attachmentMap.end());
 }
 
-void AttachmentContainer::addTexture2dAttachment(GLenum attachment, GLuint tex, GLenum target) {
+void AttachmentContainer::addTexture2dAttachment(GLenum attachment,
+                                                 GLuint tex,
+                                                 GLenum target) {
   MAPD_CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, target, tex, 0));
 
   AttachmentData data = {attachment, tex, true};
@@ -44,7 +48,8 @@ void AttachmentContainer::addTexture2dAttachment(GLenum attachment, GLuint tex, 
 }
 
 void AttachmentContainer::addRenderbufferAttachment(GLenum attachment, GLuint rbo) {
-  MAPD_CHECK_GL_ERROR(glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, rbo));
+  MAPD_CHECK_GL_ERROR(
+      glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, rbo));
 
   AttachmentData data = {attachment, rbo, true};
   _attachmentMap.insert(data);
@@ -137,12 +142,14 @@ void AttachmentContainer::disableAttachment(GLenum attachment) {
   }
 }
 
-void AttachmentContainer::setEnabledAttachments(const std::vector<gl::GLenum>& attachments) {
+void AttachmentContainer::setEnabledAttachments(
+    const std::vector<gl::GLenum>& attachments) {
   disableAllAttachments();
   enableAttachments(attachments);
 }
 
-void AttachmentContainer::setDisabledAttachments(const std::vector<gl::GLenum>& attachments) {
+void AttachmentContainer::setDisabledAttachments(
+    const std::vector<gl::GLenum>& attachments) {
   enableAllAttachments();
   disableAttachments(attachments);
 }
@@ -150,8 +157,9 @@ void AttachmentContainer::setDisabledAttachments(const std::vector<gl::GLenum>& 
 std::vector<gl::GLenum> AttachmentContainer::getAllAttachments() const {
   std::vector<gl::GLenum> rtn;
   const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(
-      inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) { rtn.push_back(item.attachmentType); });
+  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
+    rtn.push_back(item.attachmentType);
+  });
   return rtn;
 }
 
@@ -207,8 +215,12 @@ void AttachmentContainer::clear() {
 
 }  // namespace detail
 
-GLFramebuffer::GLFramebuffer(const RendererWkPtr& rendererPtr, const GLFramebufferAttachmentMap& attachments)
-    : GLResource(rendererPtr, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers(), _renderBuffers() {
+GLFramebuffer::GLFramebuffer(const RendererWkPtr& rendererPtr,
+                             const GLFramebufferAttachmentMap& attachments)
+    : GLResource(rendererPtr, GLResourceType::FRAMEBUFFER)
+    , _fbo(0)
+    , _textureBuffers()
+    , _renderBuffers() {
   _initResource(attachments);
 }
 
@@ -233,15 +245,19 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
     GLResourceType rsrcType = itr.second->getResourceType();
     switch (rsrcType) {
       case GLResourceType::TEXTURE_2D:
-        _attachmentManager.addTexture2dAttachment(atchmnt, itr.second->getId(), itr.second->getTarget());
-        _textureBuffers.emplace(atchmnt, std::static_pointer_cast<GLTexture2d>(itr.second));
+        _attachmentManager.addTexture2dAttachment(
+            atchmnt, itr.second->getId(), itr.second->getTarget());
+        _textureBuffers.emplace(atchmnt,
+                                std::static_pointer_cast<GLTexture2d>(itr.second));
         break;
       case GLResourceType::RENDERBUFFER:
         _attachmentManager.addRenderbufferAttachment(atchmnt, itr.second->getId());
-        _renderBuffers.emplace(atchmnt, std::static_pointer_cast<GLRenderbuffer>(itr.second));
+        _renderBuffers.emplace(atchmnt,
+                               std::static_pointer_cast<GLRenderbuffer>(itr.second));
         break;
       default:
-        LOG(WARNING) << "Invalid resource type " << rsrcType << " to bind to framebuffer at attachmet " << atchmnt
+        LOG(WARNING) << "Invalid resource type " << rsrcType
+                     << " to bind to framebuffer at attachmet " << atchmnt
                      << ". Skipping attachment.";
         break;
     }
@@ -266,21 +282,25 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
         ss << " The framebuffer does not have any images attached to it.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER:
-        ss << " The framebuffer has an undefined type for one or more of the color attachments for drawing.";
+        ss << " The framebuffer has an undefined type for one or more of the color "
+              "attachments for drawing.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER:
-        ss << " The framebuffer has an undefined type for one or more of the color attachments for reading.";
+        ss << " The framebuffer has an undefined type for one or more of the color "
+              "attachments for reading.";
         break;
       case GL_FRAMEBUFFER_UNSUPPORTED:
         ss << " The combination of internal formats for the attachments is unsupported.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE:
-        ss << " The value of GL_RENDERBUFFER_SAMPLES, GL_TEXTURE_SAMPLES, GL_TEXTURE_FIXED_SAMPLE_LOCATIONS, and/or "
+        ss << " The value of GL_RENDERBUFFER_SAMPLES, GL_TEXTURE_SAMPLES, "
+              "GL_TEXTURE_FIXED_SAMPLE_LOCATIONS, and/or "
               "GL_TEXTURE_FIXED_SAMPLE_LOCATIONS is not the same for all attached "
               "renderbuffers and textures.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS:
-        ss << " A framebuffer attachment is layered, or all color attachments are not from textures of the same target";
+        ss << " A framebuffer attachment is layered, or all color attachments are not "
+              "from textures of the same target";
         break;
       default:
         ss << " Encountered an undefined framebuffer error.";
@@ -347,11 +367,12 @@ void GLFramebuffer::readPixels(GLenum attachment,
                                GLvoid* data) {
   // TODO(croot): should we worry about which renderer here? Or is always defaulting to
   // the parent renderer ok? If it isn't, we either need to pass the renderer as a default
-  // argument, or supply an api to the renderer directly, which will then call this function
-  // which would be private.
+  // argument, or supply an api to the renderer directly, which will then call this
+  // function which would be private.
 
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
-                    "Error trying to read pixels from fbo attachment " + std::to_string(static_cast<int>(attachment)) +
+                    "Error trying to read pixels from fbo attachment " +
+                        std::to_string(static_cast<int>(attachment)) +
                         ". Attachment doesn't exist.");
 
   validateUsability(__FILE__, __LINE__);
@@ -365,8 +386,8 @@ void GLFramebuffer::readPixels(GLenum attachment,
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, _fbo));
   }
 
-  const auto isColor =
-      detail::AttachmentContainer::isColorAttachment(attachment, _attachmentManager._maxColorAttachments);
+  const auto isColor = detail::AttachmentContainer::isColorAttachment(
+      attachment, _attachmentManager._maxColorAttachments);
   if (isColor) {
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
     MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
@@ -395,34 +416,39 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                                       size_t dstHeight,
                                       GLenum filter) {
   RUNTIME_EX_ASSERT(hasAttachment(srcAttachment),
-                    "Error trying to blit fbo attachment " + std::to_string(static_cast<int>(srcAttachment)) +
+                    "Error trying to blit fbo attachment " +
+                        std::to_string(static_cast<int>(srcAttachment)) +
                         ". Attachment doesn't exist in src fbo.");
 
   RUNTIME_EX_ASSERT(dstFbo.hasAttachment(dstAttachment),
-                    "Error trying to blit fbo attachment " + std::to_string(static_cast<int>(dstAttachment)) +
+                    "Error trying to blit fbo attachment " +
+                        std::to_string(static_cast<int>(dstAttachment)) +
                         ". Attachment doesn't exist in dst fbo.");
 
-  bool isSrcColor =
-      detail::AttachmentContainer::isColorAttachment(srcAttachment, _attachmentManager._maxColorAttachments);
-  bool isDstColor =
-      detail::AttachmentContainer::isColorAttachment(dstAttachment, dstFbo._attachmentManager._maxColorAttachments);
+  bool isSrcColor = detail::AttachmentContainer::isColorAttachment(
+      srcAttachment, _attachmentManager._maxColorAttachments);
+  bool isDstColor = detail::AttachmentContainer::isColorAttachment(
+      dstAttachment, dstFbo._attachmentManager._maxColorAttachments);
 
   RUNTIME_EX_ASSERT(isSrcColor == isDstColor,
                     "Error trying to blit an fbo to another fbo. The attachments " +
                         std::to_string(static_cast<int>(srcAttachment)) + " and " +
-                        std::to_string(static_cast<int>(dstAttachment)) + " are not compatible types.");
+                        std::to_string(static_cast<int>(dstAttachment)) +
+                        " are not compatible types.");
 
   if (!isSrcColor) {
     RUNTIME_EX_ASSERT(srcAttachment == dstAttachment,
                       "Error trying to blit an fbo to another fbo. The attachments " +
                           std::to_string(static_cast<int>(srcAttachment)) + " and " +
-                          std::to_string(static_cast<int>(dstAttachment)) + " are not compatible types.");
+                          std::to_string(static_cast<int>(dstAttachment)) +
+                          " are not compatible types.");
   }
 
-  RUNTIME_EX_ASSERT(srcWidth > 0 && srcHeight > 0 && dstWidth > 0 && dstHeight > 0,
-                    "Error trying to blit fbos: Invalid dimensions: " + std::to_string(srcWidth) + "x" +
-                        std::to_string(srcHeight) + " blit to " + std::to_string(dstWidth) + "x" +
-                        std::to_string(dstHeight));
+  RUNTIME_EX_ASSERT(
+      srcWidth > 0 && srcHeight > 0 && dstWidth > 0 && dstHeight > 0,
+      "Error trying to blit fbos: Invalid dimensions: " + std::to_string(srcWidth) + "x" +
+          std::to_string(srcHeight) + " blit to " + std::to_string(dstWidth) + "x" +
+          std::to_string(dstHeight));
 
   auto srcX0 = srcX + srcWidth;
   auto srcY0 = srcY + srcHeight;
@@ -435,17 +461,23 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   auto dstFullWidth = dstFbo.getWidth();
   auto dstFullHeight = dstFbo.getHeight();
 
-  RUNTIME_EX_ASSERT(srcX <= srcFullWidth && srcX0 <= srcFullWidth && srcY <= srcFullHeight && srcY0 <= srcFullHeight,
-                    "Error trying to blit fbos: src bounds extend beyond the bounds of the fbo - startPt: [" +
-                        std::to_string(srcX) + ", " + std::to_string(srcY) + "], endPt: [" + std::to_string(srcX0) +
-                        ", " + std::to_string(srcY0) + "], dims: " + std::to_string(srcFullWidth) + "x" +
-                        std::to_string(srcFullHeight));
+  RUNTIME_EX_ASSERT(
+      srcX <= srcFullWidth && srcX0 <= srcFullWidth && srcY <= srcFullHeight &&
+          srcY0 <= srcFullHeight,
+      "Error trying to blit fbos: src bounds extend beyond the bounds of the fbo - "
+      "startPt: [" +
+          std::to_string(srcX) + ", " + std::to_string(srcY) + "], endPt: [" +
+          std::to_string(srcX0) + ", " + std::to_string(srcY0) + "], dims: " +
+          std::to_string(srcFullWidth) + "x" + std::to_string(srcFullHeight));
 
-  RUNTIME_EX_ASSERT(dstX <= dstFullWidth && dstX0 <= dstFullWidth && dstY <= dstFullHeight && dstY0 <= dstFullHeight,
-                    "Error trying to blit fbos: dst bounds extend beyond the bounds of the fbo - startPt: [" +
-                        std::to_string(dstX) + ", " + std::to_string(dstY) + "], endPt: [" + std::to_string(dstX0) +
-                        ", " + std::to_string(dstY0) + "], dims: " + std::to_string(dstFullWidth) + "x" +
-                        std::to_string(dstFullHeight));
+  RUNTIME_EX_ASSERT(
+      dstX <= dstFullWidth && dstX0 <= dstFullWidth && dstY <= dstFullHeight &&
+          dstY0 <= dstFullHeight,
+      "Error trying to blit fbos: dst bounds extend beyond the bounds of the fbo - "
+      "startPt: [" +
+          std::to_string(dstX) + ", " + std::to_string(dstY) + "], endPt: [" +
+          std::to_string(dstX0) + ", " + std::to_string(dstY0) + "], dims: " +
+          std::to_string(dstFullWidth) + "x" + std::to_string(dstFullHeight));
 
   ClearBufferMask mask;
 
@@ -494,7 +526,8 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   MAPD_CHECK_GL_ERROR(glReadBuffer(srcAttachment));
   MAPD_CHECK_GL_ERROR(glDrawBuffer(dstAttachment));
 
-  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(srcX, srcY, srcX0, srcY0, dstX, dstY, dstX0, dstY0, mask, filter));
+  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(
+      srcX, srcY, srcX0, srcY0, dstX, dstY, dstX0, dstY0, mask, filter));
 
   GLenum err = glGetError();
 
@@ -514,7 +547,8 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, currDrawFbo));
   }
 
-  RUNTIME_EX_ASSERT(err == GL_NO_ERROR, "Error trying to blit framebuffers: " + getGLErrorStr(err));
+  RUNTIME_EX_ASSERT(err == GL_NO_ERROR,
+                    "Error trying to blit framebuffers: " + getGLErrorStr(err));
 }
 
 void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
@@ -527,18 +561,20 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
                                                  GLenum type) {
   // TODO(croot): should we worry about which renderer here? Or is always defaulting to
   // the parent renderer ok? If it isn't, we either need to pass the renderer as a default
-  // argument, or supply an api to the renderer directly, which will then call this function
-  // which would be private.
+  // argument, or supply an api to the renderer directly, which will then call this
+  // function which would be private.
 
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
-                    "Error trying to read pixels from fbo attachment " + std::to_string(static_cast<int>(attachment)) +
+                    "Error trying to read pixels from fbo attachment " +
+                        std::to_string(static_cast<int>(attachment)) +
                         ". Attachment doesn't exist.");
 
   validateUsability(__FILE__, __LINE__);
 
   GLRenderer* renderer = getGLRenderer();
   GLPixelBuffer2dShPtr pbo = renderer->getBoundWritePixelBuffer();
-  RUNTIME_EX_ASSERT(pbo != nullptr, "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
+  RUNTIME_EX_ASSERT(pbo != nullptr,
+                    "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
 
   // size_t myWidth = getWidth();
   // size_t myHeight = getHeight();
@@ -546,8 +582,10 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   // size_t pboWidth = pbo->getWidth();
   // size_t pboHeight = pbo->getHeight();
   // RUNTIME_EX_ASSERT(pboWidth == myWidth && pboHeight == myHeight,
-  //                   "GLFramebuffer dimensions: " + std::to_string(myWidth) + "x" + std::to_string(myHeight) +
-  //                       " does not match the dimensions of the bound pixel buffer: " + std::to_string(pboWidth) + "x"
+  //                   "GLFramebuffer dimensions: " + std::to_string(myWidth) + "x" +
+  //                   std::to_string(myHeight) +
+  //                       " does not match the dimensions of the bound pixel buffer: " +
+  //                       std::to_string(pboWidth) + "x"
   //                       +
   //                       std::to_string(pboHeight));
 
@@ -562,7 +600,8 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
   MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
 
-  MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, BUFFER_OFFSET(offsetBytes)));
+  MAPD_CHECK_GL_ERROR(glReadPixels(
+      startx, starty, width, height, format, type, BUFFER_OFFSET(offsetBytes)));
 
   if (currReadBuffer != static_cast<GLint>(attachment)) {
     MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
@@ -586,7 +625,8 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
   GLPixelBuffer2dShPtr currPbo = renderer->getBoundReadPixelBuffer();
 
   renderer->bindWritePixelBuffer(pbo);
-  copyPixelsToBoundPixelBuffer(attachment, startx, starty, width, height, offsetBytes, format, type);
+  copyPixelsToBoundPixelBuffer(
+      attachment, startx, starty, width, height, offsetBytes, format, type);
   renderer->bindWritePixelBuffer(currPbo);
 }
 

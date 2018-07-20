@@ -11,6 +11,7 @@ using LibraryUqPtr = std::unique_ptr<Library>;
 using LibraryShPtr = std::shared_ptr<Library>;
 using LibraryWkPtr = std::weak_ptr<Library>;
 
-}} // namespaces
+}  // namespace ShaderCompiler
+}  // namespace Rendering
 
-#endif // SHADER_COMPILER_TYPES_H
+#endif  // SHADER_COMPILER_TYPES_H

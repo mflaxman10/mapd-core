@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_PROJECTIONS_UTILS_H_
 #define QUERYRENDERER_PROJECTIONS_UTILS_H_
 
-#include "Types.h"
 #include "../Types.h"
+#include "Types.h"
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
@@ -19,6 +19,6 @@ ProjectionShPtr createProjection(const rapidjson::Value& obj,
                                  const QueryRendererContextShPtr& ctx,
                                  const std::string& name = "",
                                  ProjectionType type = ProjectionType::UNDEFINED);
-}
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_PROJECTIONS_UTILS_H_

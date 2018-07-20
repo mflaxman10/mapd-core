@@ -7,7 +7,9 @@ namespace QueryRenderer {
 
 class PolyMark : public BaseMark {
  public:
-  PolyMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx);
+  PolyMark(const rapidjson::Value& obj,
+           const rapidjson::Pointer& objPath,
+           const QueryRendererContextShPtr& ctx);
   ~PolyMark();
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
@@ -74,10 +76,11 @@ class PolyMark : public BaseMark {
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 
-  static void _buildAttrMap(const GpuId& gpuId,
-                            const PropMap& vboProps,
-                            ::Rendering::GL::Resources::GLShader* activeShader,
-                            ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap);
+  static void _buildAttrMap(
+      const GpuId& gpuId,
+      const PropMap& vboProps,
+      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap);
 
   enum StencilThenCoverStage {
     kStencilThenCoverStage_Start,
@@ -86,8 +89,9 @@ class PolyMark : public BaseMark {
     kStencilThenCoverStage_Finish
   };
 
-  void _configureRendererForStencilThenCoverStage(::Rendering::GL::GLRenderer* renderer,
-                                                  StencilThenCoverStage eStencilThenCoverStage);
+  void _configureRendererForStencilThenCoverStage(
+      ::Rendering::GL::GLRenderer* renderer,
+      StencilThenCoverStage eStencilThenCoverStage);
 };
 
 }  // namespace QueryRenderer

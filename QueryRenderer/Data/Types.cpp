@@ -89,10 +89,11 @@ bool isBaseDataTableType(const QueryDataTableType val) {
 }
 
 std::string getBaseDataTableTypesAsStr() {
-  return enum_to_string<QueryDataTableType>(static_cast<QueryDataTableType>(0),
-                                            QueryDataTableType::UNSUPPORTED,
-                                            static_cast<std::string (*)(QueryDataTableType)>(&to_string),
-                                            [](const QueryDataTableType val) { return isBaseDataTableType(val); });
+  return enum_to_string<QueryDataTableType>(
+      static_cast<QueryDataTableType>(0),
+      QueryDataTableType::UNSUPPORTED,
+      static_cast<std::string (*)(QueryDataTableType)>(&to_string),
+      [](const QueryDataTableType val) { return isBaseDataTableType(val); });
 }
 
 QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {
@@ -101,7 +102,8 @@ QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<unsigned int>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<unsigned int, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<unsigned int, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
@@ -110,7 +112,8 @@ QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
@@ -119,7 +122,8 @@ QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
@@ -128,7 +132,8 @@ QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<uint64_t, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<uint64_t, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
@@ -137,7 +142,8 @@ QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int64_t, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<int64_t, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
@@ -146,7 +152,8 @@ QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<double, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<double, 1>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
@@ -155,7 +162,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
@@ -164,7 +172,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
@@ -173,7 +182,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
@@ -182,7 +192,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
@@ -191,7 +202,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
 }
 
 QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
@@ -200,15 +212,18 @@ QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
     const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+  return ::Rendering::GL::TypeGLShPtr(
+      new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
 }
 
 bool isArithmeticQueryDataType(const QueryDataType type) {
-  return type == QueryDataType::UINT || type == QueryDataType::INT || type == QueryDataType::FLOAT ||
-         type == QueryDataType::DOUBLE || type == QueryDataType::UINT64 || type == QueryDataType::INT64;
+  return type == QueryDataType::UINT || type == QueryDataType::INT ||
+         type == QueryDataType::FLOAT || type == QueryDataType::DOUBLE ||
+         type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType convertToQueryDataType(const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
+QueryDataType convertToQueryDataType(
+    const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
   switch (attrType) {
     case GLBufferAttrType::UINT:
       return QueryDataType::UINT;
@@ -225,8 +240,9 @@ QueryDataType convertToQueryDataType(const ::Rendering::GL::Resources::GLBufferA
     case GLBufferAttrType::INT64:
       return QueryDataType::INT64;
     default:
-      THROW_RUNTIME_EX("GL buffer attribute type: " + std::to_string(static_cast<int>(attrType)) +
-                       " cannot be converted into a query data type.");
+      THROW_RUNTIME_EX(
+          "GL buffer attribute type: " + std::to_string(static_cast<int>(attrType)) +
+          " cannot be converted into a query data type.");
   }
 
   return QueryDataType::INT;
@@ -251,11 +267,13 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
     case kBOOLEAN:
       return QueryDataType::BOOL;
     default:
-      THROW_RUNTIME_EX("SQL type: " + typeinfo.get_type_name() + " with compression: " +
-                       typeinfo.get_compression_name() + " cannot be converted into a query data type.");
+      THROW_RUNTIME_EX("SQL type: " + typeinfo.get_type_name() +
+                       " with compression: " + typeinfo.get_compression_name() +
+                       " cannot be converted into a query data type.");
   }
 
-  CHECK(false) << "SQL type: " << typeinfo.get_type_name() << ", compression: " << typeinfo.get_compression_name();
+  CHECK(false) << "SQL type: " << typeinfo.get_type_name()
+               << ", compression: " << typeinfo.get_compression_name();
   return QueryDataType::INT;
 }
 

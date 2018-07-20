@@ -1,19 +1,26 @@
 #ifndef RENDERING_COLORS_COLORHSL_H_
 #define RENDERING_COLORS_COLORHSL_H_
 
-#include "BaseColor4f.h"
 #include <regex>
+#include "BaseColor4f.h"
 
 namespace Rendering {
 namespace Colors {
 
-class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360, Validators::Clamp0to1f, Validators::Clamp0to1f> {
+class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360,
+                                    Validators::Clamp0to1f,
+                                    Validators::Clamp0to1f> {
  public:
   enum class Channel { HUE = 0, SATURATION, LIGHTNESS, OPACITY };
 
   ColorHSL() : BaseColor4f() {}
-  explicit ColorHSL(const std::string& colorStr) : BaseColor4f() { initFromCSSString(colorStr); }
-  explicit ColorHSL(const float h, const float s, const float l, const float opacity = 1.0)
+  explicit ColorHSL(const std::string& colorStr) : BaseColor4f() {
+    initFromCSSString(colorStr);
+  }
+  explicit ColorHSL(const float h,
+                    const float s,
+                    const float l,
+                    const float opacity = 1.0)
       : BaseColor4f(h, s, l, opacity, validateH, validateSL, validateSL) {}
   ColorHSL(const ColorHSL& color) : BaseColor4f(color) {}
   ColorHSL(const ColorUnion& color) : BaseColor4f() { operator=(color); }
@@ -29,7 +36,9 @@ class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360, Validators::Cla
 
   ColorHSL& operator=(const ColorUnion& rhs);
 
-  float operator[](unsigned int channel) const { return BaseColor4f::operator[](channel); }
+  float operator[](unsigned int channel) const {
+    return BaseColor4f::operator[](channel);
+  }
 
   void set(const float c0, const float c1, const float c2, const float opacity = 1.0) {
     BaseColor4f::set(c0, c1, c2, opacity, validateH, validateSL, validateSL);
@@ -48,7 +57,9 @@ class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360, Validators::Cla
   float l() const { return _colorArray[static_cast<int>(Channel::LIGHTNESS)]; }
 
   std::array<float, 4> getColorArray() const { return BaseColor4f::getColorArray(); }
-  const std::array<float, 4>& getColorArrayRef() const { return BaseColor4f::getColorArrayRef(); }
+  const std::array<float, 4>& getColorArrayRef() const {
+    return BaseColor4f::getColorArrayRef();
+  }
 
   operator std::string() const { return "hsl" + BaseColor4f::operator std::string(); }
 

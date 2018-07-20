@@ -8,10 +8,10 @@
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLTexture2d;
-using ::Rendering::GL::Resources::GLTexture2dShPtr;
 using ::Rendering::GL::Resources::GLRenderbuffer;
 using ::Rendering::GL::Resources::GLRenderbufferShPtr;
+using ::Rendering::GL::Resources::GLTexture2d;
+using ::Rendering::GL::Resources::GLTexture2dShPtr;
 
 QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                              ::Rendering::RendererShPtr& rendererPtr,
@@ -24,27 +24,27 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                              const bool supportsInt64)
     :
 #ifdef MAPDGL_GLX
-      _implPtr(new Impl::GLX::GlxQueryRenderCompositorImpl(prnt,
-                                                           rendererPtr,
-                                                           width,
-                                                           height,
-                                                           numSamples,
-                                                           doHitTest,
-                                                           doDepthTest,
-                                                           doStencil,
-                                                           supportsInt64))
+    _implPtr(new Impl::GLX::GlxQueryRenderCompositorImpl(prnt,
+                                                         rendererPtr,
+                                                         width,
+                                                         height,
+                                                         numSamples,
+                                                         doHitTest,
+                                                         doDepthTest,
+                                                         doStencil,
+                                                         supportsInt64))
 #elif MAPDGL_EGL
-      _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
-                                                           rendererPtr,
-                                                           width,
-                                                           height,
-                                                           numSamples,
-                                                           doHitTest,
-                                                           doDepthTest,
-                                                           doStencil,
-                                                           supportsInt64))
+    _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
+                                                         rendererPtr,
+                                                         width,
+                                                         height,
+                                                         numSamples,
+                                                         doHitTest,
+                                                         doDepthTest,
+                                                         doStencil,
+                                                         supportsInt64))
 #else
-      _implPtr(nullptr)
+    _implPtr(nullptr)
 #endif  // MAPDGL_GLX
 {
 }
@@ -101,10 +101,11 @@ void QueryRenderCompositor::resize(size_t width, size_t height) {
   _implPtr->resize(width, height);
 }
 
-QueryFramebufferShPtr QueryRenderCompositor::render(QueryRenderer* queryRenderer,
-                                                    const std::set<GpuId>& usedGpus,
-                                                    PerPassGpuCBFunc perPassGpuOverrideCB,
-                                                    PassCompleteCBFunc passCompleteOverrideCB) {
+QueryFramebufferShPtr QueryRenderCompositor::render(
+    QueryRenderer* queryRenderer,
+    const std::set<GpuId>& usedGpus,
+    PerPassGpuCBFunc perPassGpuOverrideCB,
+    PassCompleteCBFunc passCompleteOverrideCB) {
   CHECK(_implPtr);
   _implPtr->render(queryRenderer, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
   return _implPtr->getFramebuffer();
@@ -118,21 +119,26 @@ std::shared_ptr<unsigned char> QueryRenderCompositor::readColorBuffer(size_t sta
   return _implPtr->readColorBuffer(startx, starty, width, height);
 }
 
-std::shared_ptr<unsigned int> QueryRenderCompositor::readRowIdBuffer(const bool leastSignificantBits,
-                                                                     size_t startx,
-                                                                     size_t starty,
-                                                                     int width,
-                                                                     int height) {
+std::shared_ptr<unsigned int> QueryRenderCompositor::readRowIdBuffer(
+    const bool leastSignificantBits,
+    size_t startx,
+    size_t starty,
+    int width,
+    int height) {
   CHECK(_implPtr);
   return _implPtr->readRowIdBuffer(leastSignificantBits, startx, starty, width, height);
 }
 
-std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t startx, size_t starty, int width, int height) {
+std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t startx,
+                                                              size_t starty,
+                                                              int width,
+                                                              int height) {
   CHECK(_implPtr);
   return _implPtr->readTableIdBuffer(startx, starty, width, height);
 }
 
-void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits) {
+void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
+                                                 const bool leastSignificantBits) {
   CHECK(_implPtr);
   return _implPtr->copyRowIdBufferToPbo(pbo, leastSignificantBits);
 }
@@ -149,21 +155,24 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return rtn;
 }
 
-::Rendering::GL::Resources::GLRenderbufferShPtr QueryRenderCompositor::createFboRenderbuffer(GLRenderer* renderer,
-                                                                                             FboRenderBuffer rboType) {
+::Rendering::GL::Resources::GLRenderbufferShPtr
+QueryRenderCompositor::createFboRenderbuffer(GLRenderer* renderer,
+                                             FboRenderBuffer rboType) {
   GLRenderbufferShPtr rtn = _implPtr->createFboRenderbuffer(renderer, rboType);
   return rtn;
 }
 
-void QueryRenderCompositor::registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-                                                       size_t accumIdx,
-                                                       size_t numTexturesInArray) {
+void QueryRenderCompositor::registerAccumulatorTexture(
+    ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+    size_t accumIdx,
+    size_t numTexturesInArray) {
   CHECK(_implPtr);
   return _implPtr->registerAccumulatorTexture(tex, accumIdx, numTexturesInArray);
 }
 
-void QueryRenderCompositor::unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-                                                         size_t accumIdx) {
+void QueryRenderCompositor::unregisterAccumulatorTexture(
+    const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+    size_t accumIdx) {
   CHECK(_implPtr);
   return _implPtr->unregisterAccumulatorTexture(tex, accumIdx);
 }
@@ -173,7 +182,8 @@ void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
   return _implPtr->unregisterAllAccumulatorTextures();
 }
 
-::Rendering::GL::Resources::GLTexture2dArrayShPtr QueryRenderCompositor::getAccumulationTextureArrayPtr() {
+::Rendering::GL::Resources::GLTexture2dArrayShPtr
+QueryRenderCompositor::getAccumulationTextureArrayPtr() {
   CHECK(_implPtr);
   return _implPtr->getAccumulationTextureArrayPtr();
 }

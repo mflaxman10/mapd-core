@@ -6,28 +6,28 @@ namespace QueryRenderer {
 
 using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLBufferType;
 using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
-using ::Rendering::GL::Resources::GLSequentialBufferLayout;
-using ::Rendering::GL::Resources::ShaderBlockLayoutType;
-using ::Rendering::GL::Resources::GLShaderBlockLayout;
-using ::Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
-using ::Rendering::GL::Resources::GLVertexBufferShPtr;
-using ::Rendering::GL::Resources::GLVertexBufferWkPtr;
+using ::Rendering::GL::Resources::GLBufferType;
 using ::Rendering::GL::Resources::GLIndexBufferShPtr;
 using ::Rendering::GL::Resources::GLIndexBufferWkPtr;
-using ::Rendering::GL::Resources::GLUniformBufferShPtr;
-using ::Rendering::GL::Resources::GLUniformBufferWkPtr;
-using ::Rendering::GL::Resources::GLShaderStorageBufferShPtr;
-using ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr;
 using ::Rendering::GL::Resources::GLIndirectDrawIndexBufferShPtr;
 using ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr;
+using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr;
+using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr;
+using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
+using ::Rendering::GL::Resources::GLSequentialBufferLayout;
+using ::Rendering::GL::Resources::GLShaderBlockLayout;
+using ::Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
+using ::Rendering::GL::Resources::GLShaderStorageBufferShPtr;
+using ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr;
+using ::Rendering::GL::Resources::GLUniformBufferShPtr;
+using ::Rendering::GL::Resources::GLUniformBufferWkPtr;
+using ::Rendering::GL::Resources::GLVertexBufferShPtr;
+using ::Rendering::GL::Resources::GLVertexBufferWkPtr;
 using ::Rendering::GL::Resources::IndirectDrawIndexData;
 using ::Rendering::GL::Resources::IndirectDrawVertexData;
+using ::Rendering::GL::Resources::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::xcoordName = "x";
 const std::string BaseQueryLineDataTable::ycoordName = "y";
@@ -35,7 +35,8 @@ const std::string BaseQueryLineDataTable::ycoordName = "y";
 GLVertexBufferWkPtr BaseQueryLineDataTable::getGLVertexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return (itr->second.vbo ? itr->second.vbo->getGLVertexBufferPtr() : nullptr);
 }
@@ -43,31 +44,38 @@ GLVertexBufferWkPtr BaseQueryLineDataTable::getGLVertexBuffer(const GpuId& gpuId
 GLIndexBufferWkPtr BaseQueryLineDataTable::getGLIndexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return (itr->second.ibo ? itr->second.ibo->getGLIndexBufferPtr() : nullptr);
 }
 
-GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(const GpuId& gpuId) const {
+GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return (itr->second.ssbo ? itr->second.ssbo->getGLShaderStorageBufferPtr() : nullptr);
 }
 
-GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const {
+GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexBuffer(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return (itr->second.indvbo ? itr->second.indvbo->getGLIndirectVboPtr() : nullptr);
 }
 
-GLIndirectDrawIndexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const {
+GLIndirectDrawIndexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawIndexBuffer(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return (itr->second.indibo ? itr->second.indibo->getGLIndirectIboPtr() : nullptr);
 }
@@ -82,10 +90,12 @@ std::set<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
   return rtn;
 }
 
-LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(const GpuId& gpuId) const {
+LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   return {
       (itr->second.vbo ? itr->second.vbo->getNumBytes() : 0),
@@ -99,7 +109,8 @@ LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(const GpuId& gpu
 LineTableDataInfo BaseQueryLineDataTable::getLineBufferData(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) + " in per-gpu resources.");
+                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
+                        " in per-gpu resources.");
 
   LineTableDataInfo bufferData;
 
@@ -111,7 +122,8 @@ LineTableDataInfo BaseQueryLineDataTable::getLineBufferData(const GpuId& gpuId) 
   return bufferData;
 }
 
-BaseQueryLineDataTable& BaseQueryLineDataTable::operator=(const BaseQueryLineDataTable& rhs) {
+BaseQueryLineDataTable& BaseQueryLineDataTable::operator=(
+    const BaseQueryLineDataTable& rhs) {
   _perGpuData = rhs._perGpuData;
 
   return *this;
@@ -138,9 +150,10 @@ std::string BaseQueryLineDataTable::_printInfo(bool useClassSuffix) const {
   return rtn;
 }
 
-void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
-                                                          bool use_index_buffer,
-                                                          const std::string& vega_data_table_name) {
+void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
+    const RootCacheShPtr& qrmGpuCache,
+    bool use_index_buffer,
+    const std::string& vega_data_table_name) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
 
@@ -151,8 +164,9 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& 
       // forcing these tables to always be on the first gpu
       auto itr = qrmGpuCache->perGpuData->begin();
       if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
-        _perGpuData.emplace(
-            std::piecewise_construct, std::forward_as_tuple((*itr)->gpuId), std::forward_as_tuple(*itr));
+        _perGpuData.emplace(std::piecewise_construct,
+                            std::forward_as_tuple((*itr)->gpuId),
+                            std::forward_as_tuple(*itr));
       }
 
       for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
@@ -161,14 +175,16 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(const RootCacheShPtr& 
 
     } break;
     case QueryDataTableType::SQLQUERY: {
-      RUNTIME_EX_ASSERT(
-          vega_data_table_name.size() > 0,
-          _printInfo(true) + "Unable to find name for line data table when attempting to initialize from buffers.");
+      RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
+                        _printInfo(true) +
+                            "Unable to find name for line data table when attempting to "
+                            "initialize from buffers.");
       for (const auto& item : *(qrmGpuCache->perGpuData)) {
         auto itr = item->_tmpLineBufferWkPtrMap.find(vega_data_table_name);
         if (itr != item->_tmpLineBufferWkPtrMap.end()) {
-          auto rtn = _perGpuData.emplace(
-              std::piecewise_construct, std::forward_as_tuple(item->gpuId), std::forward_as_tuple(item));
+          auto rtn = _perGpuData.emplace(std::piecewise_construct,
+                                         std::forward_as_tuple(item->gpuId),
+                                         std::forward_as_tuple(item));
 
           auto tmpDataPtrs = itr->second;
 
@@ -235,11 +251,14 @@ void BaseQueryLineDataTable::_cleanupGpuResources() {
   return ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED;
 }
 
-SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVertexQueryTargets(
+SqlQueryLineJSONParser::LineVertexQueryTargetInfo
+SqlQueryLineJSONParser::SetVertexQueryTargets(
     const rapidjson::Value& format_obj_value,
     const std::unordered_map<std::string, unsigned int>& query_column_indices,
     const ::QueryRenderer::QueryDataLayout::LayoutType vertex_layout) {
-  std::unordered_map<unsigned int, ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo> vertex_target_map;
+  std::unordered_map<unsigned int,
+                     ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo>
+      vertex_target_map;
   // Separate query targets by rendering buffer
   std::vector<unsigned int> primary_vertex_query_indices;
   std::vector<unsigned int> secondary_vertex_query_indices;
@@ -248,7 +267,8 @@ SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVer
     auto query_col_index_map_itr = query_column_indices.find(col_name);
     if (query_col_index_map_itr == query_column_indices.end()) {
       THROW_RUNTIME_EX("Can not find vertex column with name \"" + col_name +
-                       "\" in the query column name map. All vertex columns must be included in the SQL query for "
+                       "\" in the query column name map. All vertex columns must be "
+                       "included in the SQL query for "
                        "line rendering.");
     }
     return query_col_index_map_itr->second;
@@ -257,18 +277,24 @@ SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVer
   auto GetVertexInfoForColumn = [&](const rapidjson::Value& val) {
     if (val.IsString()) {
       return ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo(
-          {val.GetString(), static_cast<int>(GetIndexForTargetColumn(val.GetString())), /*is_reference=*/false});
+          {val.GetString(),
+           static_cast<int>(GetIndexForTargetColumn(val.GetString())),
+           /*is_reference=*/false});
     } else if (val.IsObject()) {
       auto itr = val.FindMember("from");
       if (itr == val.MemberEnd()) {
-        THROW_RUNTIME_EX("Vertex coordinate reference object must contain a \"from\" member and it must be a string.");
+        THROW_RUNTIME_EX(
+            "Vertex coordinate reference object must contain a \"from\" member and it "
+            "must be a string.");
       }
       std::string referenced_col = itr->value.GetString();
       return ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo(
-          {referenced_col, static_cast<int>(GetIndexForTargetColumn(referenced_col)), /*is_reference=*/true});
+          {referenced_col,
+           static_cast<int>(GetIndexForTargetColumn(referenced_col)),
+           /*is_reference=*/true});
     } else {
-      // Note that this check should never be tripped, since both coordinate arrays are checked and validated in
-      // SqlQueryLineDataTable
+      // Note that this check should never be tripped, since both coordinate arrays are
+      // checked and validated in SqlQueryLineDataTable
       CHECK(false) << "Error: Unsupported array member type.";
     }
     return ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo();
@@ -284,7 +310,8 @@ SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVer
   const auto x_arr = x_itr->value.GetArray();
   const auto y_arr = y_itr->value.GetArray();
 
-  for (auto x_arr_itr = x_arr.Begin(), y_arr_itr = y_arr.Begin(); x_arr_itr != x_arr.End() || y_arr_itr != y_arr.End();
+  for (auto x_arr_itr = x_arr.Begin(), y_arr_itr = y_arr.Begin();
+       x_arr_itr != x_arr.End() || y_arr_itr != y_arr.End();
        x_arr_itr++, y_arr_itr++) {
     auto x_col_obj = GetVertexInfoForColumn(*x_arr_itr);
     auto y_col_obj = GetVertexInfoForColumn(*y_arr_itr);
@@ -304,17 +331,22 @@ SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVer
       // TODO(adb): we could probably remove this limitation. Is there a use case?
       if (x_col_obj.name != y_col_obj.name) {
         THROW_RUNTIME_EX(
-            "A referencing column must be in the same position in the coordinates array as the column it references. "
+            "A referencing column must be in the same position in the coordinates array "
+            "as the column it references. "
             "The x column \"" +
-            x_col_obj.name + "\" does not match the y column \"" + y_col_obj.name + "\".");
+            x_col_obj.name + "\" does not match the y column \"" + y_col_obj.name +
+            "\".");
       }
-      // pick the reference column, since it stores the layout. assume all layouts are (x,y) [for now]
+      // pick the reference column, since it stores the layout. assume all layouts are
+      // (x,y) [for now]
       if (x_col_obj.is_reference) {
-        vertex_target_map.insert(std::make_pair(x_col_obj.target_column_index, x_col_obj));
+        vertex_target_map.insert(
+            std::make_pair(x_col_obj.target_column_index, x_col_obj));
         primary_vertex_query_indices.push_back(x_col_obj.target_column_index);
       } else {
         // y must be the reference
-        vertex_target_map.insert(std::make_pair(y_col_obj.target_column_index, y_col_obj));
+        vertex_target_map.insert(
+            std::make_pair(y_col_obj.target_column_index, y_col_obj));
         if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
           secondary_vertex_query_indices.push_back(y_col_obj.target_column_index);
         } else {
@@ -323,16 +355,17 @@ SqlQueryLineJSONParser::LineVertexQueryTargetInfo SqlQueryLineJSONParser::SetVer
       }
     }
   }
-  return {vertex_target_map, primary_vertex_query_indices, secondary_vertex_query_indices};
+  return {
+      vertex_target_map, primary_vertex_query_indices, secondary_vertex_query_indices};
 }
 
 SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(const QueryRendererContextShPtr& ctx,
                                                      const std::string& name,
                                                      const rapidjson::Value& obj,
                                                      const rapidjson::Pointer& objPath)
-    : BaseQueryLineDataTable(QueryDataTableType::SQLQUERY),
-      BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::LINES),
-      _justInitialized(false) {
+    : BaseQueryLineDataTable(QueryDataTableType::SQLQUERY)
+    , BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::LINES)
+    , _justInitialized(false) {
   _updateFromJSONObj(obj, objPath);
 }
 
@@ -377,7 +410,9 @@ bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attrName) const 
   CHECK(ssbolayout);
   CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
   CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-  return (vbolayout->hasAttribute(attrName) ? true : (ssbolayout->hasAttribute(attrName) ? true : false));
+  return (vbolayout->hasAttribute(attrName)
+              ? true
+              : (ssbolayout->hasAttribute(attrName) ? true : false));
 }
 
 std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
@@ -402,11 +437,14 @@ std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
+QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
+    const GpuId& gpuId,
+    const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
+                    _printInfo(true) + ": Cannot get attribute data buffer for gpu " +
+                        std::to_string(gpuId));
 
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
@@ -417,18 +455,21 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(const GpuId& 
   } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
     return itr->second.ssbo;
   } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
+    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" +
+                     attrName + "\" does not exist.");
   }
 
   return QueryBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
+std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuffers(
+    const std::string& attrName) {
   std::map<GpuId, QueryBufferWkPtr> rtn;
   std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
 
   if (hasData()) {
-    // Note: not checking that the data layout ptrs exist here because that would already be done in hasData()
+    // Note: not checking that the data layout ptrs exist here because that would already
+    // be done in hasData()
     const auto vbolayout = getVboQueryDataLayout();
     const auto ssbolayout = getSsboQueryDataLayout();
     CHECK(vbolayout);
@@ -440,8 +481,8 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
         insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
       } else {
         RUNTIME_EX_ASSERT(!itr.second.ssbo,
-                          _printInfo(true) + " getAttributeDataBuffer(): attribute \"" + attrName +
-                              "\" does not exist in the line data.");
+                          _printInfo(true) + " getAttributeDataBuffer(): attribute \"" +
+                              attrName + "\" does not exist in the line data.");
         // if we reach here, the data is empty, or in other words possible empty query
         // Note: we're only checking for the existence of the uniform buffer above
         // because the vbo may be populated due to a cache.
@@ -450,19 +491,22 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
       }
 
       CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-            rtn.begin()->second.lock()->getGLResourceType() == insertedItr->second.lock()->getGLResourceType());
+            rtn.begin()->second.lock()->getGLResourceType() ==
+                insertedItr->second.lock()->getGLResourceType());
     }
   }
 
   return rtn;
 }
 
-SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(const std::string& attrName) const {
+SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(
+    const std::string& attrName) const {
   auto itr = _perGpuData.begin();
-  // all buffers should have the same set of attributes, so only need to check the first one.
+  // all buffers should have the same set of attributes, so only need to check the first
+  // one.
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute type info for attribute " + attrName +
-                        ". There is no line data defined.");
+                    _printInfo(true) + ": Cannot get attribute type info for attribute " +
+                        attrName + ". There is no line data defined.");
 
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
@@ -478,29 +522,35 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(const std::string& a
     return ssbolayout->getAttrSQLTypeInfo(attrName);
   }
 
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
+                   "\" does not exist in the line data.");
   return SQLTypeInfo();
 }
 
-QueryDataType SqlQueryLineDataTableJSON::getAttributeType(const std::string& attrName) const {
+QueryDataType SqlQueryLineDataTableJSON::getAttributeType(
+    const std::string& attrName) const {
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(const std::string& attrName) const {
-  // all buffers should have the same set of attributes, so only need to check the first one.
+GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
+    const std::string& attrName) const {
+  // all buffers should have the same set of attributes, so only need to check the first
+  // one.
   auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot get attribute type for attribute " + attrName + ". There is no line data defined.");
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot get attribute type for attribute " +
+                        attrName + ". There is no line data defined.");
 
   bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
   CHECK(vbolayout);
   CHECK(ssbolayout);
-  const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
-                             ? vbolayout->getBufferLayout()
-                             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+  const auto gllayout =
+      ((invbo = vbolayout->hasAttribute(attrName))
+           ? vbolayout->getBufferLayout()
+           : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
+                                                 : nullptr));
   if (gllayout) {
     if (invbo) {
       CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
@@ -510,24 +560,29 @@ GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(const std::string
     return gllayout->getAttributeType(attrName);
   }
 
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
+                   "\" does not exist in the line data.");
   return GLBufferAttrType::INT;
 }
 
-GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const std::string& attrName) {
-  // all buffers should have the same set of attributes, so only need to check the first one.
+GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
+    const std::string& attrName) {
+  // all buffers should have the same set of attributes, so only need to check the first
+  // one.
   auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot get layout for attribute \"" + attrName + "\". There is no line data defined.");
+  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
+                    _printInfo(true) + ": Cannot get layout for attribute \"" + attrName +
+                        "\". There is no line data defined.");
   bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
   CHECK(vbolayout);
   CHECK(ssbolayout);
-  const auto gllayout = ((invbo = vbolayout->hasAttribute(attrName))
-                             ? vbolayout->getBufferLayout()
-                             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout() : nullptr));
+  const auto gllayout =
+      ((invbo = vbolayout->hasAttribute(attrName))
+           ? vbolayout->getBufferLayout()
+           : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
+                                                 : nullptr));
   if (gllayout) {
     if (invbo) {
       CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
@@ -537,15 +592,17 @@ GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(const st
     return gllayout;
   }
 
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName + "\" does not exist in the line data.");
+  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
+                   "\" does not exist in the line data.");
   return nullptr;
 }
 
 int SqlQueryLineDataTableJSON::numRows(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
 
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find line data on gpu " + std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      _printInfo(true) + ": Cannot find line data on gpu " + std::to_string(gpuId));
 
   return (itr->second.indibo ? itr->second.indibo->numItems() : 0);
 }
@@ -562,9 +619,10 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
 
   auto itr = _perGpuData.begin();
 
-  RUNTIME_EX_ASSERT(
-      itr->second.vbo != nullptr,
-      _printInfo(true) + ": Cannot get vertex data layout. The line data has no vertex results defined in the buffer.");
+  RUNTIME_EX_ASSERT(itr->second.vbo != nullptr,
+                    _printInfo(true) +
+                        ": Cannot get vertex data layout. The line data has no vertex "
+                        "results defined in the buffer.");
 
   auto resultBuffer = dynamic_cast<QueryResultVertexBuffer*>(itr->second.vbo.get());
   CHECK(resultBuffer);
@@ -584,11 +642,13 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getSsboQueryDataLayout() const {
 
   auto itr = _perGpuData.begin();
 
-  RUNTIME_EX_ASSERT(
-      itr->second.ssbo != nullptr,
-      _printInfo(true) + ": Cannot get query data layout. The data has no query results defined in the buffer.");
+  RUNTIME_EX_ASSERT(itr->second.ssbo != nullptr,
+                    _printInfo(true) +
+                        ": Cannot get query data layout. The data has no query results "
+                        "defined in the buffer.");
 
-  auto resultBuffer = dynamic_cast<QueryResultShaderStorageBuffer*>(itr->second.ssbo.get());
+  auto resultBuffer =
+      dynamic_cast<QueryResultShaderStorageBuffer*>(itr->second.ssbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();
@@ -634,49 +694,57 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       itr != obj.MemberEnd() && itr->value.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
-          obj, "Line data object \"" + _name + "\" must contain a \"format\" property and it must be an object"));
+          obj,
+          "Line data object \"" + _name +
+              "\" must contain a \"format\" property and it must be an object"));
 
   auto formatObj = itr->value.GetObject();
   itr = formatObj.FindMember("coords");
   RUNTIME_EX_ASSERT(
       itr != formatObj.MemberEnd() && itr->value.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
-          obj, "Line data object \"" + _name + "\" must contain a \"coords\" property and it must be an object"));
+          obj,
+          "Line data object \"" + _name +
+              "\" must contain a \"coords\" property and it must be an object"));
 
   auto coordsObj = itr->value.GetObject();
   auto x_itr = coordsObj.FindMember("x");
-  RUNTIME_EX_ASSERT(
-      x_itr != coordsObj.MemberEnd() && x_itr->value.IsArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          obj,
-          "Line data object \"" + _name + "\" must contain a coords object consisting of arrays of x and y indices."));
+  RUNTIME_EX_ASSERT(x_itr != coordsObj.MemberEnd() && x_itr->value.IsArray(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj,
+                        "Line data object \"" + _name +
+                            "\" must contain a coords object consisting of arrays of x "
+                            "and y indices."));
 
   auto y_itr = coordsObj.FindMember("y");
-  RUNTIME_EX_ASSERT(
-      y_itr != coordsObj.MemberEnd() && y_itr->value.IsArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          obj,
-          "Line data object \"" + _name + "\" must contain a coords object consisting of arrays of x and y indices."));
+  RUNTIME_EX_ASSERT(y_itr != coordsObj.MemberEnd() && y_itr->value.IsArray(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj,
+                        "Line data object \"" + _name +
+                            "\" must contain a coords object consisting of arrays of x "
+                            "and y indices."));
 
   RUNTIME_EX_ASSERT(x_itr->value.GetArray().Size() == y_itr->value.GetArray().Size(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        obj, "Line data object \"" + _name + "\" vertex arrays must both be the same size."));
+                        obj,
+                        "Line data object \"" + _name +
+                            "\" vertex arrays must both be the same size."));
 
   const auto x_arr = x_itr->value.GetArray();
   const auto y_arr = y_itr->value.GetArray();
   for (size_t i = 0; i < x_arr.Size(); i++) {
-    RUNTIME_EX_ASSERT(
-        x_arr[i].IsString() || x_arr[i].IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            obj,
-            "Line data object \"" + _name +
-                "\" coordinates must be either strings (column references) or objeccts (array column references)."));
-    RUNTIME_EX_ASSERT(
-        y_arr[i].IsString() || y_arr[i].IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            obj,
-            "Line data object \"" + _name +
-                "\" coordinates must be either strings (column references) or objeccts (array column references)."));
+    RUNTIME_EX_ASSERT(x_arr[i].IsString() || x_arr[i].IsObject(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          obj,
+                          "Line data object \"" + _name +
+                              "\" coordinates must be either strings (column references) "
+                              "or objeccts (array column references)."));
+    RUNTIME_EX_ASSERT(y_arr[i].IsString() || y_arr[i].IsObject(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          obj,
+                          "Line data object \"" + _name +
+                              "\" coordinates must be either strings (column references) "
+                              "or objeccts (array column references)."));
   }
 
   bool executeQuery = (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate());
@@ -686,9 +754,10 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   }
 }
 
-bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
-                                                          bool isInitializing,
-                                                          const rapidjson::Value* dataObj) {
+bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(
+    const RootCacheShPtr& qrmPerGpuDataPtr,
+    bool isInitializing,
+    const rapidjson::Value* dataObj) {
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
@@ -697,7 +766,8 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCacheShPtr& 
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 
     // now initialize resources
-    BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, use_index_buffer, _name);
+    BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
+        qrmPerGpuDataPtr, use_index_buffer, _name);
   }
   _justInitialized = isInitializing;
   return query_execd;
@@ -742,21 +812,24 @@ struct ArrayData2d {
   unsigned int _startVert;
 };
 
-static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson::Value& obj,
-                                                                const std::string& coordName) {
+static rapidjson::Value::ConstMemberIterator validateCoordinate(
+    const rapidjson::Value& obj,
+    const std::string& coordName) {
   rapidjson::Value::ConstMemberIterator mitr = obj.FindMember(coordName.c_str());
 
   RUNTIME_EX_ASSERT(
       mitr != obj.MemberEnd(),
-      RapidJSONUtils::getJsonParseErrorStr(obj, "Line data is missing the \"" + coordName + "\" coordinate."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          obj, "Line data is missing the \"" + coordName + "\" coordinate."));
 
   RUNTIME_EX_ASSERT(
       mitr->value.IsArray(),
-      RapidJSONUtils::getJsonParseErrorStr(obj, "Line data for coordinate \"" + coordName + "\" must be an array."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          obj, "Line data for coordinate \"" + coordName + "\" must be an array."));
 
-  RUNTIME_EX_ASSERT(
-      mitr->value.Size() > 0,
-      RapidJSONUtils::getJsonParseErrorStr(obj, "Data for line coordinate \"" + coordName + "\" is empty."));
+  RUNTIME_EX_ASSERT(mitr->value.Size() > 0,
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "Data for line coordinate \"" + coordName + "\" is empty."));
 
   const rapidjson::Value* array = &mitr->value;
   const rapidjson::Value& item = mitr->value[0];
@@ -766,7 +839,8 @@ static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson:
                     RapidJSONUtils::getJsonParseErrorStr(
                         obj,
                         "Unsupported type for coordinate \"" + coordName +
-                            "\". Coordinates must be arrays of numbers, or arrays of arrays of numbers."));
+                            "\". Coordinates must be arrays of numbers, or arrays of "
+                            "arrays of numbers."));
 
   if (isArray) {
     array = &item;
@@ -774,10 +848,13 @@ static rapidjson::Value::ConstMemberIterator validateCoordinate(const rapidjson:
 
   RUNTIME_EX_ASSERT(array->Size() >= 2,
                     RapidJSONUtils::getJsonParseErrorStr(
-                        obj, "Coordinate \"" + coordName + "\" needs to have at least 2 values to create a line."));
+                        obj,
+                        "Coordinate \"" + coordName +
+                            "\" needs to have at least 2 values to create a line."));
 
   RUNTIME_EX_ASSERT((*array)[0].IsNumber(),
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "Coordinate \"" + coordName + "\" must be a number."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        obj, "Coordinate \"" + coordName + "\" must be a number."));
 
   return mitr;
 }
@@ -788,21 +865,24 @@ static void buildLineFromJSONObj(const rapidjson::Value& xarray,
                                  ArrayData2d<T>& lineData) {
   T x, y;
 
-  // NOTE: xarray & yarray have already been validated (both are arrays and are of the same size)
+  // NOTE: xarray & yarray have already been validated (both are arrays and are of the
+  // same size)
   lineData.reserve(xarray.Size());
 
   for (rapidjson::SizeType i = 0; i < xarray.Size(); i++) {
     RUNTIME_EX_ASSERT(
         xarray[i].IsNumber(),
-        RapidJSONUtils::getJsonParseErrorStr(xarray,
-                                             "Found a non-number at index " + std::to_string(i) +
-                                                 " in the \"x\" coord of the line. All coords must be numbers."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            xarray,
+            "Found a non-number at index " + std::to_string(i) +
+                " in the \"x\" coord of the line. All coords must be numbers."));
 
     RUNTIME_EX_ASSERT(
         yarray[i].IsNumber(),
-        RapidJSONUtils::getJsonParseErrorStr(yarray,
-                                             "Found a non-number at index " + std::to_string(i) +
-                                                 " in the \"y\" coord of the line. All coords must be numbers."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            yarray,
+            "Found a non-number at index " + std::to_string(i) +
+                " in the \"y\" coord of the line. All coords must be numbers."));
 
     x = RapidJSONUtils::getNumValFromJSONObj<T>(xarray[i]);
     y = RapidJSONUtils::getNumValFromJSONObj<T>(yarray[i]);
@@ -816,9 +896,11 @@ template <>
 void TDataColumn<ArrayData2d<double>>::push_back(const std::string& val) {}
 
 template <>
-void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(const rapidjson::Value& dataArrayObj) {
+void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(
+    const rapidjson::Value& dataArrayObj) {
   RUNTIME_EX_ASSERT(dataArrayObj.IsArray(),
-                    RapidJSONUtils::getJsonParseErrorStr(dataArrayObj, "Row-major data object is not an array."));
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        dataArrayObj, "Row-major data object is not an array."));
 
   rapidjson::Value::ConstValueIterator vitr;
   rapidjson::Value::ConstMemberIterator mitrx, mitry;
@@ -826,35 +908,40 @@ void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(const rapidjson:
   for (vitr = dataArrayObj.Begin(); vitr != dataArrayObj.End(); ++vitr) {
     RUNTIME_EX_ASSERT(
         vitr->IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(dataArrayObj,
-                                             "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
-                                                 "in data array must be an object for row-major-defined data."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            dataArrayObj,
+            "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
+                "in data array must be an object for row-major-defined data."));
 
     mitrx = validateCoordinate(*vitr, LineDataTable::xcoordName);
     mitry = validateCoordinate(*vitr, LineDataTable::ycoordName);
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
-    RUNTIME_EX_ASSERT(
-        mitrx->value.Size() == mitry->value.Size(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            *vitr,
-            "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
-                " in data array has mismatched sizes in the \"x\" & \"y\" coords. They must be the same length."));
+    RUNTIME_EX_ASSERT(mitrx->value.Size() == mitry->value.Size(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          *vitr,
+                          "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
+                              " in data array has mismatched sizes in the \"x\" & \"y\" "
+                              "coords. They must be the same length."));
 
     if (_columnDataPtr->size()) {
-      _columnDataPtr->emplace_back(_columnDataPtr->back().startVert() + _columnDataPtr->back().numVerts());
+      _columnDataPtr->emplace_back(_columnDataPtr->back().startVert() +
+                                   _columnDataPtr->back().numVerts());
     } else {
       _columnDataPtr->emplace_back();
     }
     if (mitrx->value[0].IsArray()) {
       for (rapidjson::SizeType i = 0; i < mitrx->value.Size(); i++) {
         RUNTIME_EX_ASSERT(
-            mitrx->value[i].IsArray() && mitry->value[i].IsArray() && mitrx->value[i].Size() == mitry->value[i].Size(),
-            RapidJSONUtils::getJsonParseErrorStr(*vitr,
-                                                 "Item " + std::to_string(i) +
-                                                     " in data array has mismatched types/sizes in the \"x\" & \"y\" "
-                                                     "coords. They must be the same type & same length."));
-        buildLineFromJSONObj<double>(mitrx->value[i], mitry->value[i], _columnDataPtr->back());
+            mitrx->value[i].IsArray() && mitry->value[i].IsArray() &&
+                mitrx->value[i].Size() == mitry->value[i].Size(),
+            RapidJSONUtils::getJsonParseErrorStr(
+                *vitr,
+                "Item " + std::to_string(i) +
+                    " in data array has mismatched types/sizes in the \"x\" & \"y\" "
+                    "coords. They must be the same type & same length."));
+        buildLineFromJSONObj<double>(
+            mitrx->value[i], mitry->value[i], _columnDataPtr->back());
       }
     } else {
       buildLineFromJSONObj<double>(mitrx->value, mitry->value, _columnDataPtr->back());
@@ -973,7 +1060,8 @@ static int getNumLineSegmentsInLineColumn(TDataColumn<ArrayData2d<T>>* lineDataC
   return numLineSegments;
 }
 
-static const rapidjson::Value& getCoordStartItem(const rapidjson::Value::ConstMemberIterator& mitr) {
+static const rapidjson::Value& getCoordStartItem(
+    const rapidjson::Value::ConstMemberIterator& mitr) {
   // NOTE: validation of mitr will have taken place before getting in here
   // via the validateCoordinate() function
   const rapidjson::Value* array = &mitr->value;
@@ -998,11 +1086,13 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
   if (xitem.IsDouble()) {
     RUNTIME_EX_ASSERT(
         yitem.IsDouble(),
-        RapidJSONUtils::getJsonParseErrorStr(dataArray, "x and y coordinates of the array are different types."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            dataArray, "x and y coordinates of the array are different types."));
 
-    lineDataColumnPtr.reset(
-        new TDataColumn<ArrayData2d<double>>(columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
-    auto lineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumnPtr.get());
+    lineDataColumnPtr.reset(new TDataColumn<ArrayData2d<double>>(
+        columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
+    auto lineDataColumn =
+        dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumnPtr.get());
     CHECK(lineDataColumn != nullptr);
 
     int numVerts = getNumVertsInLineColumn(lineDataColumn);
@@ -1011,7 +1101,9 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
     return std::make_tuple(std::move(lineDataColumnPtr), numVerts, numLineSegments);
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        xitem, "Cannot create line data. The JSON data type for the coordinates is not supported."));
+        xitem,
+        "Cannot create line data. The JSON data type for the coordinates is not "
+        "supported."));
   }
 }
 
@@ -1024,12 +1116,12 @@ LineDataTable::LineDataTable(const QueryRendererContextShPtr& ctx,
                              QueryDataTableType type,
                              bool buildIdColumn,
                              DataTable::VboType vboType)
-    : BaseQueryLineDataTable(type),
-      BaseQueryDataTableJSON(ctx, name, obj, objPath),
-      _vboType(vboType),
-      _numRows(0),
-      _numVerts(0),
-      _numLineSegments(0) {
+    : BaseQueryLineDataTable(type)
+    , BaseQueryDataTableJSON(ctx, name, obj, objPath)
+    , _vboType(vboType)
+    , _numRows(0)
+    , _numVerts(0)
+    , _numLineSegments(0) {
   _buildLineDataFromJSONObj(obj, objPath, buildIdColumn);
   _initGpuResources(ctx->getRootGpuCache());
 }
@@ -1064,11 +1156,13 @@ std::set<std::string> LineDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) {
+QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId,
+                                                       const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    std::string(*this) + ": Cannot get attribute data buffer for gpu " + std::to_string(gpuId));
+                    std::string(*this) + ": Cannot get attribute data buffer for gpu " +
+                        std::to_string(gpuId));
 
   _initBuffers(itr->second);
 
@@ -1077,13 +1171,15 @@ QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId, const
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
     return itr->second.ssbo;
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" + attrName + "\" does not exist.");
+    THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" +
+                     attrName + "\" does not exist.");
   }
 
   return QueryBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(const std::string& attrName) {
+std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(
+    const std::string& attrName) {
   std::map<GpuId, QueryBufferWkPtr> rtn;
   std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
   std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
@@ -1096,12 +1192,13 @@ std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(const s
     } else if (itr.second.ssbo->hasAttribute(attrName)) {
       insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
     } else {
-      THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" + attrName +
-                       "\" does not exist in table.");
+      THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" +
+                       attrName + "\" does not exist in table.");
     }
 
     CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-          rtn.begin()->second.lock()->getGLResourceType() == insertedItr->second.lock()->getGLResourceType());
+          rtn.begin()->second.lock()->getGLResourceType() ==
+              insertedItr->second.lock()->getGLResourceType());
   }
 
   return rtn;
@@ -1116,7 +1213,8 @@ QueryDataType LineDataTable::getAttributeType(const std::string& attrName) const
 }
 
 GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) const {
-  // all buffers should have the same set of attributes, so only need to check the first one.
+  // all buffers should have the same set of attributes, so only need to check the first
+  // one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
 
@@ -1128,14 +1226,16 @@ GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) 
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
     attrType = itr->second.ssbo->getAttributeType(attrName);
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName + "\" does not exist in table.");
+    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName +
+                     "\" does not exist in table.");
   }
 
   return attrType;
 }
 
 GLBufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& attrName) {
-  // all buffers should have the same set of attributes, so only need to check the first one.
+  // all buffers should have the same set of attributes, so only need to check the first
+  // one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
 
@@ -1149,29 +1249,32 @@ GLBufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& a
     auto glbuffer = itr->second.ssbo->getGLShaderStorageBufferPtr();
     rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName + "\" does not exist in table.");
+    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName +
+                     "\" does not exist in table.");
   }
 
   return rtnlayout;
 }
 
 DataColumnShPtr LineDataTable::getColumn(const std::string& columnName) {
-  RUNTIME_EX_ASSERT(
-      columnName != xcoordName && columnName != ycoordName,
-      std::string(*this) + " getColumn(): " + columnName +
-          " is embedded in a special column specific to the line and is not supported for external use yet.");
+  RUNTIME_EX_ASSERT(columnName != xcoordName && columnName != ycoordName,
+                    std::string(*this) + " getColumn(): " + columnName +
+                        " is embedded in a special column specific to the line and is "
+                        "not supported for external use yet.");
 
   ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
-  RUNTIME_EX_ASSERT((itr = nameLookup.find(columnName)) != nameLookup.end(),
-                    std::string(*this) + " getColumn(): column \"" + columnName + "\" does not exist.");
+  RUNTIME_EX_ASSERT(
+      (itr = nameLookup.find(columnName)) != nameLookup.end(),
+      std::string(*this) + " getColumn(): column \"" + columnName + "\" does not exist.");
 
   return *itr;
 }
 
 LineDataTable::operator std::string() const {
-  return "LineDataTable(" + BaseQueryLineDataTable::_printInfo() + ") " + BaseQueryDataTableJSON::_printInfo();
+  return "LineDataTable(" + BaseQueryLineDataTable::_printInfo() + ") " +
+         BaseQueryDataTableJSON::_printInfo();
 }
 
 void LineDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
@@ -1187,7 +1290,9 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), item, "every row of JSON line data must be defined as an object."));
+                        _ctx->getUserWidgetIds(),
+                        item,
+                        "every row of JSON line data must be defined as an object."));
 
   rapidjson::Value::ConstMemberIterator mitr, mitrx, mitry;
 
@@ -1196,9 +1301,12 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.FindMember("z") == item.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), item, "Z coordinates for lines are currently unsupported."));
+                        _ctx->getUserWidgetIds(),
+                        item,
+                        "Z coordinates for lines are currently unsupported."));
 
-  auto dataTuple = createLineDataColumnFromRowMajorObj(defaultLineDataColumnName, mitrx, mitry, obj);
+  auto dataTuple =
+      createLineDataColumnFromRowMajorObj(defaultLineDataColumnName, mitrx, mitry, obj);
   _columns.push_back(std::move(std::get<0>(dataTuple)));
   _numVerts = std::get<1>(dataTuple);
   _numLineSegments = std::get<2>(dataTuple);
@@ -1213,20 +1321,24 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
 
     // TODO: Support strings? bools? Anything else?
     if (mitr->value.IsNumber()) {
-      _columns.push_back(DataTable::createDataColumnFromRowMajorObj(mitr->name.GetString(), mitr->value, obj));
+      _columns.push_back(DataTable::createDataColumnFromRowMajorObj(
+          mitr->name.GetString(), mitr->value, obj));
     } else if (mitr->value.IsString()) {
       std::string val = mitr->value.GetString();
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(val),
-                        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                             item,
-                                                             "Unsupported string for line data column \"" + colName +
-                                                                 "\". Only color strings are currently supported."));
-      _columns.push_back(DataTable::createColorDataColumnFromRowMajorObj(colName, mitr->value, obj));
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            _ctx->getUserWidgetIds(),
+                            item,
+                            "Unsupported string for line data column \"" + colName +
+                                "\". Only color strings are currently supported."));
+      _columns.push_back(
+          DataTable::createColorDataColumnFromRowMajorObj(colName, mitr->value, obj));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getUserWidgetIds(),
           item,
-          "Unsupported type for line data column \"" + std::string(mitr->name.GetString()) + "\""));
+          "Unsupported type for line data column \"" +
+              std::string(mitr->name.GetString()) + "\""));
     }
   }
 }
@@ -1236,50 +1348,63 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
                                               bool buildIdColumn) {
   RUNTIME_EX_ASSERT(obj.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), obj, "data must be an object. Cannot build data table from JSON."));
+                        _ctx->getUserWidgetIds(),
+                        obj,
+                        "data must be an object. Cannot build data table from JSON."));
 
   rapidjson::Value::ConstMemberIterator mitr1;
   rapidjson::Value::ConstMemberIterator mitr2;
 
-  RUNTIME_EX_ASSERT((mitr1 = obj.FindMember("format")) != obj.MemberEnd() && mitr1->value.IsObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), obj, "Line data must have a \"format\" object property"));
-
   RUNTIME_EX_ASSERT(
-      (mitr2 = mitr1->value.FindMember("type")) != mitr1->value.MemberEnd() && mitr2->value.IsString() &&
-          std::string(mitr2->value.GetString()) == "lines",
+      (mitr1 = obj.FindMember("format")) != obj.MemberEnd() && mitr1->value.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getUserWidgetIds(),
           obj,
-          "Line data \"format\" object property must contain a \"type\" string field with value \"lines\""));
+          "Line data must have a \"format\" object property"));
+
+  RUNTIME_EX_ASSERT(
+      (mitr2 = mitr1->value.FindMember("type")) != mitr1->value.MemberEnd() &&
+          mitr2->value.IsString() && std::string(mitr2->value.GetString()) == "lines",
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(),
+          obj,
+          "Line data \"format\" object property must contain a \"type\" string field "
+          "with value \"lines\""));
 
   if ((mitr1 = obj.FindMember("values")) != obj.MemberEnd()) {
     RUNTIME_EX_ASSERT(mitr1->value.IsArray(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(), obj, "\"values\" property in the json must be an array."));
+                          _ctx->getUserWidgetIds(),
+                          obj,
+                          "\"values\" property in the json must be an array."));
 
     // row format in an array
 
     // TODO(croot) - should we just log a warning if no data is supplied instead?
     RUNTIME_EX_ASSERT(
         !mitr1->value.Empty(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), mitr1->value, "there is no line data defined."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            _ctx->getUserWidgetIds(), mitr1->value, "there is no line data defined."));
 
     _buildLineRowsFromJSONObj(mitr1->value);
 
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getUserWidgetIds(), obj, "JSON data object must contain a \"values\" property."));
+        _ctx->getUserWidgetIds(),
+        obj,
+        "JSON data object must contain a \"values\" property."));
   }
 
   // TODO(croot) - throw a warning instead if no data?
-  RUNTIME_EX_ASSERT(_columns.size(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(), obj, "there are no columns in the line data table."));
+  RUNTIME_EX_ASSERT(
+      _columns.size(),
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(), obj, "there are no columns in the line data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {
-    TDataColumn<unsigned int>* idColumn = new TDataColumn<unsigned int>(DataTable::defaultIdColumnName, _numRows);
+    TDataColumn<unsigned int>* idColumn =
+        new TDataColumn<unsigned int>(DataTable::defaultIdColumnName, _numRows);
 
     for (int i = 0; i < _numRows; ++i) {
       (*idColumn)[i] = i;
@@ -1309,11 +1434,15 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) co
     // TODO(adb): flag whether or not to use index buffer
     auto vboData = _createVBOData();
     gpuData.vbo.reset(new QueryVertexBuffer(renderer));
-    gpuData.vbo->bufferData(std::get<1>(vboData).get(), _numVerts * std::get<2>(vboData), std::get<0>(vboData));
+    gpuData.vbo->bufferData(std::get<1>(vboData).get(),
+                            _numVerts * std::get<2>(vboData),
+                            std::get<0>(vboData));
 
     auto ssboData = _createSSBOData();
     gpuData.ssbo.reset(new QueryShaderStorageBuffer(renderer));
-    gpuData.ssbo->bufferData(std::get<1>(ssboData).get(), _numRows * std::get<2>(ssboData), std::get<0>(ssboData));
+    gpuData.ssbo->bufferData(std::get<1>(ssboData).get(),
+                             _numRows * std::get<2>(ssboData),
+                             std::get<0>(ssboData));
 
     auto iboData = _createIBOData();
     gpuData.ibo.reset(new QueryIndexBuffer(renderer, iboData));
@@ -1326,7 +1455,8 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) co
   }
 }
 
-std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTable::_createVBOData() const {
+std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
+LineDataTable::_createVBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
@@ -1355,12 +1485,15 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTable::
           vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
           vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
 
-          auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
-          numBytesPerItem = setSequentialLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
+          auto tLineDataColumn =
+              dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
+          numBytesPerItem =
+              setSequentialLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
         } break;
         default:
           THROW_RUNTIME_EX(std::string(*this) +
-                           ": Column type for line data is not supported. Cannot build vertex buffer.");
+                           ": Column type for line data is not supported. Cannot build "
+                           "vertex buffer.");
           break;
       }
 
@@ -1387,12 +1520,15 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTable::
           vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
           vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
 
-          auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
-          numBytesPerItem = setInterleavedLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
+          auto tLineDataColumn =
+              dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
+          numBytesPerItem =
+              setInterleavedLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
         } break;
         default:
           THROW_RUNTIME_EX(std::string(*this) +
-                           ": Column type for line data is not supported. Cannot build vertex buffer.");
+                           ": Column type for line data is not supported. Cannot build "
+                           "vertex buffer.");
           break;
       }
 
@@ -1400,20 +1536,24 @@ std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTable::
 
     } break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for line data is not supported. Cannot build vertex buffer.");
+      THROW_RUNTIME_EX(
+          std::string(*this) +
+          ": Column type for line data is not supported. Cannot build vertex buffer.");
       break;
   }
 
   return std::make_tuple(nullptr, nullptr, 0);
 }
 
-std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTable::_createSSBOData() const {
+std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
+LineDataTable::_createSSBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr(new GLShaderBlockLayout(
-      qrmGpuCache->supportedExtensions, GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430));
+  GLShaderBlockLayoutShPtr blockLayoutPtr(
+      new GLShaderBlockLayout(qrmGpuCache->supportedExtensions,
+                              GLBufferType::SHADER_STORAGE_BUFFER,
+                              ShaderBlockLayoutType::STD430));
 
   ColumnMap::iterator itr;
 
@@ -1444,13 +1584,15 @@ std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t> LineDataTa
         blockLayoutPtr->addAttribute<float, 4>((*itr)->columnName);
         break;
       default:
-        THROW_RUNTIME_EX(std::string(*this) + ": Column type for column \"" + (*itr)->columnName +
-                         "\" in data table \"" + _name + "\" is not supported. Cannot build vertex buffer.");
+        THROW_RUNTIME_EX(std::string(*this) + ": Column type for column \"" +
+                         (*itr)->columnName + "\" in data table \"" + _name +
+                         "\" is not supported. Cannot build vertex buffer.");
         break;
     }
 
     columnData[idx] =
-        std::make_pair((*itr)->getTypelessColumnData(), blockLayoutPtr->getAttributeByteOffset((*itr)->columnName));
+        std::make_pair((*itr)->getTypelessColumnData(),
+                       blockLayoutPtr->getAttributeByteOffset((*itr)->columnName));
 
     idx++;
   }
@@ -1488,12 +1630,14 @@ std::vector<unsigned int> LineDataTable::_createIBOData() const {
   auto lineDataColumn = _getLineDataColumn();
   switch (lineDataColumn->getColumnType()) {
     case QueryDataType::LINE_DOUBLE: {
-      auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
+      auto tLineDataColumn =
+          dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
 
       CHECK(_numLineSegments);
       combined_idxs.reserve(_numVerts + 2 * _numRows);
 
-      std::vector<ArrayData2d<double>>* lineDataVec = tLineDataColumn->getColumnData().get();
+      std::vector<ArrayData2d<double>>* lineDataVec =
+          tLineDataColumn->getColumnData().get();
 
       for (auto& lineData : (*lineDataVec)) {
         const auto indices = lineData.getLineIndices();
@@ -1503,7 +1647,9 @@ std::vector<unsigned int> LineDataTable::_createIBOData() const {
       }
     } break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) + ": Column type for line data is not supported. Cannot build index buffer.");
+      THROW_RUNTIME_EX(
+          std::string(*this) +
+          ": Column type for line data is not supported. Cannot build index buffer.");
       break;
   }
 
@@ -1516,10 +1662,12 @@ std::vector<IndirectDrawVertexData> LineDataTable::_createLineVertexData() const
 
   switch (lineDataColumn->getColumnType()) {
     case QueryDataType::LINE_DOUBLE: {
-      auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
+      auto tLineDataColumn =
+          dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
 
       vertexData.reserve(_numRows);
-      std::vector<ArrayData2d<double>>* lineDataVec = tLineDataColumn->getColumnData().get();
+      std::vector<ArrayData2d<double>>* lineDataVec =
+          tLineDataColumn->getColumnData().get();
 
       // unsigned int vertex_count = 0;
       for (auto& lineData : (*lineDataVec)) {
@@ -1528,8 +1676,9 @@ std::vector<IndirectDrawVertexData> LineDataTable::_createLineVertexData() const
       }
     } break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for line data is not supported. Cannot build vertex buffer.");
+      THROW_RUNTIME_EX(
+          std::string(*this) +
+          ": Column type for line data is not supported. Cannot build vertex buffer.");
   }
 
   return vertexData;
@@ -1541,22 +1690,26 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
 
   switch (lineDataColumn->getColumnType()) {
     case QueryDataType::LINE_DOUBLE: {
-      auto tLineDataColumn = dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
+      auto tLineDataColumn =
+          dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
 
       indexData.reserve(_numRows);
-      std::vector<ArrayData2d<double>>* lineDataVec = tLineDataColumn->getColumnData().get();
+      std::vector<ArrayData2d<double>>* lineDataVec =
+          tLineDataColumn->getColumnData().get();
 
       unsigned int vertex_count = 0;
       unsigned int index_count = 0;
       for (auto& lineData : (*lineDataVec)) {
-        indexData.push_back(IndirectDrawIndexData(lineData.numVerts() + 2, index_count, vertex_count));
+        indexData.push_back(
+            IndirectDrawIndexData(lineData.numVerts() + 2, index_count, vertex_count));
         vertex_count += lineData.numVerts();
         index_count += lineData.numVerts() + 2;
       }
     } break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) +
-                       ": Column type for line data is not supported. Cannot build vertex buffer.");
+      THROW_RUNTIME_EX(
+          std::string(*this) +
+          ": Column type for line data is not supported. Cannot build vertex buffer.");
       break;
   }
 
@@ -1564,7 +1717,8 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
 }
 
 bool LineDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
-  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, /*use_index_buffer=*/true);
+  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache,
+                                                       /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false
 }
 

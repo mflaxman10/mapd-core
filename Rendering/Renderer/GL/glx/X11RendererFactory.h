@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_GLX_X11RENDERERFACTORY_H_
 #define RENDERING_GL_GLX_X11RENDERERFACTORY_H_
 
+#include <string>
 #include "../../../RendererFactory.h"
 #include "X11DisplayManager.h"
-#include <string>
 
 namespace Rendering {
 namespace GL {

@@ -1,10 +1,10 @@
 #ifndef QUERYRENDERER_CUDAUTILS_H_
 #define QUERYRENDERER_CUDAUTILS_H_
 
-#include "../Types.h"
-#include "../Interop/Types.h"
-#include "../Data/Types.h"
 #include <string>
+#include "../Data/Types.h"
+#include "../Interop/Types.h"
+#include "../Types.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -19,9 +19,9 @@
 #endif  // __CUDACC__
 
 #include <Rendering/Renderer/GL/Resources/Types.h>
-#include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
+#include <boost/multi_index_container.hpp>
 #include <boost/noncopyable.hpp>
 
 namespace CudaMgr_Namespace {
@@ -38,16 +38,21 @@ struct CudaHandle;
 
 #ifdef HAVE_CUDA
 
-void checkRenderCudaErrors(const CUresult result, const GpuId gpuId, const char* filename, const int lineno);
+void checkRenderCudaErrors(const CUresult result,
+                           const GpuId gpuId,
+                           const char* filename,
+                           const int lineno);
 
-#define CHECK_RENDER_CUDA_ERRORS(result, gpuid) ::QueryRenderer::checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);
+#define CHECK_RENDER_CUDA_ERRORS(result, gpuid) \
+  ::QueryRenderer::checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);
 
-#define CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuid, outofmem_errstr)                             \
-  try {                                                                                               \
-    checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);                                         \
-  } catch (::Rendering::OutOfGpuMemoryError & err) {                                                  \
-    LOG(ERROR) << err.what() << " during " << outofmem_errstr << ". " << __FILE__ << ":" << __LINE__; \
-    throw err;                                                                                        \
+#define CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuid, outofmem_errstr)                \
+  try {                                                                                  \
+    checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);                            \
+  } catch (::Rendering::OutOfGpuMemoryError & err) {                                     \
+    LOG(ERROR) << err.what() << " during " << outofmem_errstr << ". " << __FILE__ << ":" \
+               << __LINE__;                                                              \
+    throw err;                                                                           \
   }
 
 #endif  // HAVE_CUDA
@@ -71,11 +76,14 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::tag<InputByAttr>,
-              ::boost::multi_index::member<InputInfo, const std::string, &InputInfo::attrName>>,
+              ::boost::multi_index::
+                  member<InputInfo, const std::string, &InputInfo::attrName>>,
           ::boost::multi_index::hashed_non_unique<
               ::boost::multi_index::tag<InputByLayout>,
-              ::boost::multi_index::
-                  member<InputInfo, const ::Rendering::GL::Resources::GLBufferLayoutShPtr, &InputInfo::dataLayout>>>>;
+              ::boost::multi_index::member<
+                  InputInfo,
+                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr,
+                  &InputInfo::dataLayout>>>>;
   using InputMap_by_Input = InputMap::index<InputByAttr>::type;
   using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
 
@@ -97,8 +105,8 @@ struct CudaMappedBuffers : ::boost::noncopyable {
                        const size_t bytes,
                        const ::Rendering::GL::Resources::GLLayoutManagerBuffer* glbuf,
                        const std::shared_ptr<int64_t>& invalidKeyVal)
-          : _gpuIdx(gpuIdx),
-            _bufData({
+          : _gpuIdx(gpuIdx)
+          , _bufData({
 #ifdef HAVE_CUDA
                 thrustPtr,
 #endif
@@ -132,16 +140,19 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       BufferInfo,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
           ::boost::multi_index::tag<BufferInfoByAttr>,
-          ::boost::multi_index::member<InputInfo, const std::string, &InputInfo::attrName>>>>;
+          ::boost::multi_index::
+              member<InputInfo, const std::string, &InputInfo::attrName>>>>;
   using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
 
   using CudaBufMap = std::map<size_t, std::unordered_map<QueryBufferShPtr, CudaHandle>>;
   CudaBufMap mapped_buffers;
 
-  CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr, const RootCache* rootCache);
+  CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
+                    const RootCache* rootCache);
   ~CudaMappedBuffers();
 
-  BufferInfoMap getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr, const InputMap& inputs);
+  BufferInfoMap getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr,
+                                        const InputMap& inputs);
 
  private:
 #ifdef HAVE_CUDA

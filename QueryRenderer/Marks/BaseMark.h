@@ -69,7 +69,8 @@ class BaseMark {
       BaseRenderProperty* prop,
       rapidjson::Pointer& propJsonPath,
       const rapidjson::Pointer& propertiesJsonPath,
-      std::function<void(const std::string& propName, const rapidjson::Value&)> validateTypeFunc = nullptr,
+      std::function<void(const std::string& propName, const rapidjson::Value&)>
+          validateTypeFunc = nullptr,
       std::function<void(const rapidjson::Value&)> postUpdateFunc = nullptr,
       std::function<void(const rapidjson::Value&)> postDataUpdateFunc = nullptr,
       std::function<void(const rapidjson::Value&)> postUpToDateFunc = nullptr,
@@ -81,14 +82,15 @@ class BaseMark {
                                         const bool dataChanged,
                                         const rapidjson::Value& propObj);
 
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateNumPropFunc(
-      BaseMark& mark);
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateColorPropFunc(
-      BaseMark& mark);
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)> validateEnumPropFunc(
-      BaseMark& mark);
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+  validateNumPropFunc(BaseMark& mark);
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+  validateColorPropFunc(BaseMark& mark);
+  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
+  validateEnumPropFunc(BaseMark& mark);
 
-  static std::string addProjectionFuncRegexToProp(const std::string& propName, const std::string& propFuncName);
+  static std::string addProjectionFuncRegexToProp(const std::string& propName,
+                                                  const std::string& propFuncName);
 
   GeomType _type;
 
@@ -112,26 +114,30 @@ class BaseMark {
     std::vector<::Rendering::GL::Resources::GLVertexArrayShPtr> extraStrokeVaos;
 
     PerGpuData() : BasePerGpuData() {}
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
-                        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
-        : BasePerGpuData(rootData), shaderPtr(shaderPtr), strokeShaderPtr(strokeShaderPtr) {}
-    explicit PerGpuData(const BasePerGpuData& data,
-                        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
+    explicit PerGpuData(
+        const RootPerGpuDataShPtr& rootData,
+        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
+        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
+        : BasePerGpuData(rootData)
+        , shaderPtr(shaderPtr)
+        , strokeShaderPtr(strokeShaderPtr) {}
+    explicit PerGpuData(
+        const BasePerGpuData& data,
+        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
+        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(data), shaderPtr(shaderPtr), strokeShaderPtr(strokeShaderPtr) {}
     PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data),
-          shaderPtr(data.shaderPtr),
-          vaoPtr(data.vaoPtr),
-          strokeShaderPtr(data.strokeShaderPtr),
-          strokeVaoPtr(data.strokeVaoPtr) {}
+        : BasePerGpuData(data)
+        , shaderPtr(data.shaderPtr)
+        , vaoPtr(data.vaoPtr)
+        , strokeShaderPtr(data.strokeShaderPtr)
+        , strokeVaoPtr(data.strokeVaoPtr) {}
     PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data)),
-          shaderPtr(std::move(data.shaderPtr)),
-          vaoPtr(std::move(data.vaoPtr)),
-          strokeShaderPtr(std::move(data.strokeShaderPtr)),
-          strokeVaoPtr(std::move(data.strokeVaoPtr)) {}
+        : BasePerGpuData(std::move(data))
+        , shaderPtr(std::move(data.shaderPtr))
+        , vaoPtr(std::move(data.vaoPtr))
+        , strokeShaderPtr(std::move(data.strokeShaderPtr))
+        , strokeVaoPtr(std::move(data.strokeVaoPtr)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete all GL resources
@@ -146,11 +152,14 @@ class BaseMark {
   typedef boost::multi_index_container<
       const BaseRenderProperty*,
       boost::multi_index::indexed_by<
-          boost::multi_index::ordered_unique<boost::multi_index::identity<const BaseRenderProperty*>>,
+          boost::multi_index::ordered_unique<
+              boost::multi_index::identity<const BaseRenderProperty*>>,
 
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<PropertyName>,
-              boost::multi_index::const_mem_fun<BaseRenderProperty, std::string, &BaseRenderProperty::getName>>>>
+              boost::multi_index::const_mem_fun<BaseRenderProperty,
+                                                std::string,
+                                                &BaseRenderProperty::getName>>>>
       PropMap;
 
   typedef PropMap::index<PropertyName>::type PropMap_by_Name;
@@ -186,7 +195,9 @@ class BaseMark {
   RenderProperty<float> _opacity;
   rapidjson::Pointer _opacityJsonPath;
 
-  bool _initFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, bool mustUseDataRef);
+  bool _initFromJSONObj(const rapidjson::Value& obj,
+                        const rapidjson::Pointer& objPath,
+                        bool mustUseDataRef);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
   void _postJSONUpdate() {}
@@ -204,13 +215,15 @@ class BaseMark {
                                    const ColorRenderProperty& colorProp,
                                    GLShader::SubroutineMap& subroutineMap);
 
-  void _insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs, const BaseRenderPropertyConstSet props);
+  void _insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs,
+                                      const BaseRenderPropertyConstSet props);
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:
-  void _buildVertexArrayObjectFromProperties(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-                                             const bool forceFill,
-                                             const bool forceStroke);
+  void _buildVertexArrayObjectFromProperties(
+      const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+      const bool forceFill,
+      const bool forceStroke);
 
   virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                           const rapidjson::Pointer& objPath,

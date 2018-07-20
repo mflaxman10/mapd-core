@@ -1,9 +1,9 @@
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
-#include "gtest/gtest.h"
 #include "../FileBuffer.h"
 #include "../FileMgr.h"
-#include <algorithm>
+#include "gtest/gtest.h"
 
 using namespace File_Namespace;
 using namespace std;

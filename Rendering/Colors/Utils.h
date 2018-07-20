@@ -1,8 +1,8 @@
 #ifndef RENDERING_COLORS_UTILS_H_
 #define RENDERING_COLORS_UTILS_H_
 
-#include "Types.h"
 #include "../RenderError.h"
+#include "Types.h"
 
 #include <regex>
 
@@ -38,7 +38,7 @@ void convertColor(const ColorHCL& from, ColorRGBA& to);
 void convertColor(const ColorHCL& from, ColorHSL& to);
 void convertColor(const ColorHCL& from, ColorLAB& to);
 
-}  // namespace Objects
+}  // namespace Colors
 }  // namespace Rendering
 
 #endif  // RENDERING_COLORS_UTILS_H_

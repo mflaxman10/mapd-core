@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_GLWINDOW_H_
 #define RENDERING_GL_GLWINDOW_H_
 
+#include <glbinding/gl/enum.h>
 #include "../../Window.h"
 #include "Resources/Types.h"
-#include <glbinding/gl/enum.h>
 
 namespace Rendering {
 

@@ -1,6 +1,6 @@
 #include "Enums.h"
-#include "../Utils/StringUtils.h"
 #include <Rendering/RenderError.h>
+#include "../Utils/StringUtils.h"
 
 namespace QueryRenderer {
 

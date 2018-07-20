@@ -29,7 +29,9 @@
 
 class StringDictionaryClient {
  public:
-  StringDictionaryClient(const LeafHostInfo& server_host, const DictRef dict_ref, const bool with_timeout);
+  StringDictionaryClient(const LeafHostInfo& server_host,
+                         const DictRef dict_ref,
+                         const bool with_timeout);
 
   void create(const DictRef dict_ref, const bool is_temp);
 
@@ -51,9 +53,12 @@ class StringDictionaryClient {
                                    const std::string& comp_operator,
                                    const int64_t generation);
 
-  std::vector<int32_t> get_regexp_like(const std::string& pattern, const char escape, const int64_t generation);
+  std::vector<int32_t> get_regexp_like(const std::string& pattern,
+                                       const char escape,
+                                       const int64_t generation);
 
-  void get_or_add_bulk(std::vector<int32_t>& string_ids, const std::vector<std::string>& strings);
+  void get_or_add_bulk(std::vector<int32_t>& string_ids,
+                       const std::vector<std::string>& strings);
 
   void translate_string_ids(std::vector<int32_t>& dest_ids,
                             const DictRef dest_dict_ref,

@@ -11,9 +11,10 @@ namespace QueryRenderer {
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::Resources::GLShaderShPtr;
 
-ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeStr,
-                                                              const std::string& funcName,
-                                                              const bool inclFuncSignature) {
+ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(
+    std::string& codeStr,
+    const std::string& funcName,
+    const bool inclFuncSignature) {
   std::string regexStr = "\\h*\\w+\\h+" + funcName + "\\h*\\([\\w\\h\\v,]*\\)\\h*\\v*\\{";
   boost::regex funcSignatureRegex(regexStr);
 
@@ -46,10 +47,12 @@ ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(std::string& codeS
     return str_itr_range();
   }
 
-  return str_itr_range((inclFuncSignature ? signature_range.begin() : signature_range.end()), lastItr);
+  return str_itr_range(
+      (inclFuncSignature ? signature_range.begin() : signature_range.end()), lastItr);
 }
 
-void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& prop, std::string& shaderSrc) {
+void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& prop,
+                                                   std::string& shaderSrc) {
   std::string inname = prop.getInGLSLName();
   {
     std::string intype = prop.getInGLSLType();
@@ -64,7 +67,8 @@ void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& pro
     std::ostringstream in_ss;
     in_ss << "<" << inname << "Enum"
           << ">";
-    boost::replace_first(shaderSrc, in_ss.str(), std::to_string(static_cast<int>(inGLType->glslGLType())));
+    boost::replace_first(
+        shaderSrc, in_ss.str(), std::to_string(static_cast<int>(inGLType->glslGLType())));
   }
 
   std::string outname = prop.getOutGLSLName();
@@ -81,7 +85,9 @@ void ShaderUtils::setRenderPropertyTypeInShaderSrc(const BaseRenderProperty& pro
     std::ostringstream out_ss;
     out_ss << "<" << outname << "Enum"
            << ">";
-    boost::replace_first(shaderSrc, out_ss.str(), std::to_string(static_cast<int>(outGLType->glslGLType())));
+    boost::replace_first(shaderSrc,
+                         out_ss.str(),
+                         std::to_string(static_cast<int>(outGLType->glslGLType())));
   }
 }
 
@@ -96,11 +102,12 @@ void ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty&
   boost::replace_first(shaderSrc, ss.str(), (isUniform ? "1" : "0"));
 }
 
-std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(const std::string& shaderSrc) {
+std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(
+    const std::string& shaderSrc) {
   // add the type defines at the head of vert shaders
-  RUNTIME_EX_ASSERT(
-      ::Rendering::GL::GLRenderer::getCurrentThreadRenderer(),
-      "A renderer needs to be active to call BaseTypeGL::getExtensionStr & BaseTypeGL::getTypeDefinesMacroForShader()");
+  RUNTIME_EX_ASSERT(::Rendering::GL::GLRenderer::getCurrentThreadRenderer(),
+                    "A renderer needs to be active to call BaseTypeGL::getExtensionStr & "
+                    "BaseTypeGL::getTypeDefinesMacroForShader()");
 
   std::regex versionRegex("#version\\s+\\d+\\s+core\\s*");
   std::smatch versionMatch;
@@ -122,24 +129,28 @@ void ShaderUtils::bindViewportToShader(const GLRenderer* renderer,
                                        const ViewportBindMode bindPosition) {
   const auto viewport = renderer->getViewport();
 
-  if (bindPosition == ViewportBindMode::Position || bindPosition == ViewportBindMode::All) {
+  if (bindPosition == ViewportBindMode::Position ||
+      bindPosition == ViewportBindMode::All) {
     shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
     shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
   }
-  if (bindPosition == ViewportBindMode::HeightWidth || bindPosition == ViewportBindMode::All) {
+  if (bindPosition == ViewportBindMode::HeightWidth ||
+      bindPosition == ViewportBindMode::All) {
     shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
     shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
   }
 }
 
 #if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
-void ShaderUtils::loadShaderSrcFromFile(const std::string& filenameStr, std::string& shaderSrc) {
+void ShaderUtils::loadShaderSrcFromFile(const std::string& filenameStr,
+                                        std::string& shaderSrc) {
   std::string pathStr;
   const char* env_path = std::getenv("MAPD_HOTLOAD_SHADER_PATH");
   if (env_path != nullptr) {
     pathStr.assign(env_path);
   } else {
-    // TODO(scb): cwd and other search options (not sure how much effort I want to put into this)
+    // TODO(scb): cwd and other search options (not sure how much effort I want to put
+    // into this)
     pathStr.assign("../../QueryRenderer/Marks/shaders/");
   }
   std::string concatStr = pathStr + filenameStr;

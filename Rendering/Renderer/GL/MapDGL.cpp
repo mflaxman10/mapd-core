@@ -1,6 +1,6 @@
 #include "MapDGL.h"
-#include "GLRenderer.h"
 #include "../../RenderError.h"
+#include "GLRenderer.h"
 
 #include <glbinding/gl/functions.h>
 
@@ -47,7 +47,8 @@ void checkGLError(const char* cmd, const char* file, int line) {
   if (err != GL_NO_ERROR) {
     std::string errStr = getGLErrorStr(err);
     if (err != GL_OUT_OF_MEMORY) {
-      THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " + file + ":" + std::to_string(line));
+      THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " + file + ":" +
+                       std::to_string(line));
     } else {
       LOG(ERROR) << errStr << " OpenGL error - " << cmd << ": " << file << ":" << line;
       throw ::Rendering::OutOfGpuMemoryError(errStr + " OpenGL error");
@@ -61,8 +62,10 @@ void checkGLMemError(const char* file, int line) {
   bool errorsLogged = false;
   while ((err = glGetError()) != GL_NO_ERROR) {
     if (err != GL_OUT_OF_MEMORY && !errorsLogged) {
-      LOG(WARNING) << "More than 1 OpenGL error found in error stack when checking for GL_OUT_OF_MEMORY errors. It is "
-                      "recommended to run with a debug build to activate full opengl error checking. The error at the "
+      LOG(WARNING) << "More than 1 OpenGL error found in error stack when checking for "
+                      "GL_OUT_OF_MEMORY errors. It is "
+                      "recommended to run with a debug build to activate full opengl "
+                      "error checking. The error at the "
                       "top the stack is: "
                    << getGLErrorStr(err);
       errorsLogged = true;
@@ -75,43 +78,67 @@ void checkGLMemError(const char* file, int line) {
   }
 }
 
-const char* debugEnumToString(GLenum e)
-{
+const char* debugEnumToString(GLenum e) {
   switch (e) {
-    case GL_DEBUG_SOURCE_API:               return "API";
-    case GL_DEBUG_SOURCE_WINDOW_SYSTEM:     return "WINDOW SYSTEM";
-    case GL_DEBUG_SOURCE_SHADER_COMPILER:   return "SHADER COMPILER";
-    case GL_DEBUG_SOURCE_THIRD_PARTY:       return "THIRD PARTY";
-    case GL_DEBUG_SOURCE_APPLICATION:       return "APPLICATION";
-    case GL_DEBUG_SOURCE_OTHER:             return "OTHER";
-    case GL_DEBUG_TYPE_ERROR:               return "ERROR";
-    case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR: return "DEPRECATED BEHAVIOR";
-    case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR:  return "UNDEFINED BEHAVIOR";
-    case GL_DEBUG_TYPE_PORTABILITY:         return "PORTABILITY";
-    case GL_DEBUG_TYPE_PERFORMANCE:         return "PERFORMANCE";
-    case GL_DEBUG_TYPE_MARKER:              return "MARKER";
-    case GL_DEBUG_TYPE_PUSH_GROUP:          return "PUSH GROUP";
-    case GL_DEBUG_TYPE_POP_GROUP:           return "POP GROUP";
-    case GL_DEBUG_TYPE_OTHER:               return "OTHER";
-    case GL_DEBUG_SEVERITY_HIGH:            return "HIGH";
-    case GL_DEBUG_SEVERITY_MEDIUM:          return "MEDIUM";
-    case GL_DEBUG_SEVERITY_LOW:             return "LOW";
-    case GL_DEBUG_SEVERITY_NOTIFICATION:    return "NOTIFICATION";
+    case GL_DEBUG_SOURCE_API:
+      return "API";
+    case GL_DEBUG_SOURCE_WINDOW_SYSTEM:
+      return "WINDOW SYSTEM";
+    case GL_DEBUG_SOURCE_SHADER_COMPILER:
+      return "SHADER COMPILER";
+    case GL_DEBUG_SOURCE_THIRD_PARTY:
+      return "THIRD PARTY";
+    case GL_DEBUG_SOURCE_APPLICATION:
+      return "APPLICATION";
+    case GL_DEBUG_SOURCE_OTHER:
+      return "OTHER";
+    case GL_DEBUG_TYPE_ERROR:
+      return "ERROR";
+    case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR:
+      return "DEPRECATED BEHAVIOR";
+    case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR:
+      return "UNDEFINED BEHAVIOR";
+    case GL_DEBUG_TYPE_PORTABILITY:
+      return "PORTABILITY";
+    case GL_DEBUG_TYPE_PERFORMANCE:
+      return "PERFORMANCE";
+    case GL_DEBUG_TYPE_MARKER:
+      return "MARKER";
+    case GL_DEBUG_TYPE_PUSH_GROUP:
+      return "PUSH GROUP";
+    case GL_DEBUG_TYPE_POP_GROUP:
+      return "POP GROUP";
+    case GL_DEBUG_TYPE_OTHER:
+      return "OTHER";
+    case GL_DEBUG_SEVERITY_HIGH:
+      return "HIGH";
+    case GL_DEBUG_SEVERITY_MEDIUM:
+      return "MEDIUM";
+    case GL_DEBUG_SEVERITY_LOW:
+      return "LOW";
+    case GL_DEBUG_SEVERITY_NOTIFICATION:
+      return "NOTIFICATION";
     default:
       break;
   }
   return "(unknown)";
 }
 
-void defaultDebugCallback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
-{
+void defaultDebugCallback(GLenum source,
+                          GLenum type,
+                          GLuint id,
+                          GLenum severity,
+                          GLsizei length,
+                          const GLchar* message,
+                          const void* userParam) {
   // message string may not be terminated
   std::string smessage;
   if (length < 0) {
-      smessage = message;
+    smessage = message;
   } else {
-      for (GLsizei i = 0; i < length; i++)
-          smessage.push_back(message[i]);
+    for (GLsizei i = 0; i < length; i++) {
+      smessage.push_back(message[i]);
+    }
   }
 
   // build report
@@ -129,17 +156,17 @@ void defaultDebugCallback(GLenum source, GLenum type, GLuint id, GLenum severity
   // log it
   switch (severity) {
     case GL_DEBUG_SEVERITY_HIGH:
-        LOG(ERROR) << report;
-        break;
+      LOG(ERROR) << report;
+      break;
     case GL_DEBUG_SEVERITY_MEDIUM:
-        LOG(WARNING) << report;
-        break;
+      LOG(WARNING) << report;
+      break;
     case GL_DEBUG_SEVERITY_LOW:
     case GL_DEBUG_SEVERITY_NOTIFICATION:
-        LOG(INFO) << report;
-        break;
+      LOG(INFO) << report;
+      break;
     default:
-        break;
+      break;
   }
 }
 

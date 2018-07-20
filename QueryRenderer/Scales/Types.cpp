@@ -65,12 +65,14 @@ std::string to_string(const ScaleInterpType interpType) {
     case ScaleInterpType::UNDEFINED:
       return "UNDEFINED";
     default:
-      return "scale interpolator type " + std::to_string(static_cast<int>(interpType)) + ">";
+      return "scale interpolator type " + std::to_string(static_cast<int>(interpType)) +
+             ">";
   }
   return "";
 }
 
-std::vector<std::string> getScaleInterpTypes(const std::vector<ScaleInterpType>& interps) {
+std::vector<std::string> getScaleInterpTypes(
+    const std::vector<ScaleInterpType>& interps) {
   int numInterpTypes = interps.size();
   bool useArg = numInterpTypes > 0;
   if (!useArg) {
@@ -92,7 +94,8 @@ std::vector<std::string> getScaleInterpTypes(const std::vector<ScaleInterpType>&
 }
 
 bool isQuantitativeScale(const ScaleType type) {
-  return (type == ScaleType::LINEAR || type == ScaleType::LOG || type == ScaleType::POW || type == ScaleType::SQRT);
+  return (type == ScaleType::LINEAR || type == ScaleType::LOG || type == ScaleType::POW ||
+          type == ScaleType::SQRT);
 }
 
 }  // namespace QueryRenderer

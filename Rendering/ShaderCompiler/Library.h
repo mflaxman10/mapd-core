@@ -1,9 +1,9 @@
 #ifndef RENDERING_SHADER_COMPILER_LIBRARY_H_
 #define RENDERING_SHADER_COMPILER_LIBRARY_H_
 
-#include "Types.h"
 #include <string>
 #include <unordered_map>
+#include "Types.h"
 
 namespace Rendering {
 namespace ShaderCompiler {
@@ -12,10 +12,11 @@ namespace ShaderCompiler {
 // versus explicit strings like passthru shaders which we can just compile and stash
 //
 // TODO(scb): shader cache to speed startup. This will require hashing the input
-// shader and possibly even higher level inputs storing the hash with the compiled shader blob.
+// shader and possibly even higher level inputs storing the hash with the compiled shader
+// blob.
 
 class Library {
-public:
+ public:
   Library() = default;
   ~Library() = default;
 
@@ -32,12 +33,12 @@ public:
   bool contains(const std::string& internal_path) const;
   const std::string& get(const std::string& internal_path) const;
 
-private:
+ private:
   using ShaderMap = std::unordered_map<std::string, std::string>;  // name, code
   ShaderMap _map;
 };
 
-}
-}  // namespaces
+}  // namespace ShaderCompiler
+}  // namespace Rendering
 
 #endif  // RENDERING_SHADER_COMPILER_LIBRARY_H_

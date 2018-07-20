@@ -1,6 +1,6 @@
 #include "GLVertexBuffer.h"
-#include "../GLResourceManager.h"
 #include <algorithm>
+#include "../GLResourceManager.h"
 
 using namespace gl;
 
@@ -40,7 +40,9 @@ size_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const {
   return numItems(layoutPtr);
 }
 
-void GLVertexBuffer::bufferData(void* data, const size_t numBytes, const GLBufferLayoutShPtr& layoutPtr) {
+void GLVertexBuffer::bufferData(void* data,
+                                const size_t numBytes,
+                                const GLBufferLayoutShPtr& layoutPtr) {
   // if there are any vertex array objects using this vbo, they
   // would all be invalidated by this call. For now, throw an error.
   // TODO(croot): instead of throwing an error, should we invalidate
@@ -48,8 +50,10 @@ void GLVertexBuffer::bufferData(void* data, const size_t numBytes, const GLBuffe
   // again (i.e. vao->setUsable(false))?
 
   RUNTIME_EX_ASSERT(_validateOneVaoInUse(layoutPtr),
-                    "There are existing vertex array objects that are currently making use of the vertex buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those vaos. Delete/clear those vaos "
+                    "There are existing vertex array objects that are currently making "
+                    "use of the vertex buffer. "
+                    "Cannot buffer a full set of new data as it would invalidate those "
+                    "vaos. Delete/clear those vaos "
                     "first.");
 
   GLLayoutBuffer<GLBaseBufferLayout>::bufferData(data, numBytes, layoutPtr);
@@ -62,7 +66,8 @@ void GLVertexBuffer::bufferSubData(void* data,
   // invalidate any previously used vaos attached to this buffer
   _markVertexArraysDirty(nullptr);
 
-  GLLayoutBuffer<GLBaseBufferLayout>::bufferSubData(data, numBytes, offsetBytes, layoutPtr);
+  GLLayoutBuffer<GLBaseBufferLayout>::bufferSubData(
+      data, numBytes, offsetBytes, layoutPtr);
 }
 
 void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
@@ -70,15 +75,22 @@ void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
                                            const std::string& attr,
                                            const std::string& shaderAttr,
                                            const size_t numInstancesPerAttr) {
-  RUNTIME_EX_ASSERT(_bufferId != 0, "Cannot bind vertex buffer. It has not been initialized with data.");
-  auto layoutData = _getBufferLayoutDataToUse(layoutPtr, "Cannot bind vertex buffer to shader. ");
+  RUNTIME_EX_ASSERT(_bufferId != 0,
+                    "Cannot bind vertex buffer. It has not been initialized with data.");
+  auto layoutData =
+      _getBufferLayoutDataToUse(layoutPtr, "Cannot bind vertex buffer to shader. ");
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, _bufferId));
-  layoutData.layoutPtr->bindToShader(
-      activeShader, layoutData.usedBytes, layoutData.offsetBytes, attr, shaderAttr, numInstancesPerAttr);
+  layoutData.layoutPtr->bindToShader(activeShader,
+                                     layoutData.usedBytes,
+                                     layoutData.offsetBytes,
+                                     attr,
+                                     shaderAttr,
+                                     numInstancesPerAttr);
 }
 
-bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao, const GLBufferLayoutShPtr& layout) {
+bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao,
+                                             const GLBufferLayoutShPtr& layout) {
   CHECK(vao);
   return vao->usesVbo(this, layout);
 }

@@ -1,10 +1,10 @@
-#include "gtest/gtest.h"
 #include "../DataMgr.h"
+#include "gtest/gtest.h"
 
 #include <boost/filesystem.hpp>
 
-#include <iostream>
 #include <math.h>
+#include <iostream>
 
 using namespace std;
 
@@ -182,4 +182,4 @@ TEST_F(DataMgrTest, encoding) {
   delete[] data1;
   delete[] data2;
 }
-}
+}  // namespace Data_Namespace

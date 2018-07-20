@@ -1,11 +1,11 @@
 #include "Utils.h"
-#include "ColorRGBA.h"
-#include "ColorHSL.h"
-#include "ColorLAB.h"
-#include "ColorHCL.h"
-#include "ColorInitializer.h"
-#include "../Math/Constants.h"
 #include <cmath>
+#include "../Math/Constants.h"
+#include "ColorHCL.h"
+#include "ColorHSL.h"
+#include "ColorInitializer.h"
+#include "ColorLAB.h"
+#include "ColorRGBA.h"
 
 namespace Rendering {
 namespace Colors {
@@ -35,24 +35,35 @@ ColorType getColorTypeFromColorPrefix(const std::string& colorPrefix) {
 
 std::vector<std::string> getAllColorPrefixes() {
   std::vector<std::string> colorPrefixes;
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorRGBA::funcNames), std::end(ColorRGBA::funcNames));
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorHSL::funcNames), std::end(ColorHSL::funcNames));
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorLAB::funcNames), std::end(ColorLAB::funcNames));
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorHCL::funcNames), std::end(ColorHCL::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorRGBA::funcNames),
+                       std::end(ColorRGBA::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorHSL::funcNames),
+                       std::end(ColorHSL::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorLAB::funcNames),
+                       std::end(ColorLAB::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorHCL::funcNames),
+                       std::end(ColorHCL::funcNames));
 
   return colorPrefixes;
 }
 
 static const float Kn = 18,
                    Xn = 0.950470,  // D65 standard referent
-    Yn = 1, Zn = 1.088830, t0 = 4.0f / 29.0f, t1 = 6.0 / 29.0, t2 = 3 * t1 * t1, t3 = t1 * t1 * t1;
+    Yn = 1, Zn = 1.088830, t0 = 4.0f / 29.0f, t1 = 6.0 / 29.0, t2 = 3 * t1 * t1,
+                   t3 = t1 * t1 * t1;
 
 static float rgb2xyz(const float rgbchannel) {
-  return (rgbchannel <= 0.04045 ? rgbchannel / 12.92 : std::pow((rgbchannel + 0.055) / 1.055, 2.4));
+  return (rgbchannel <= 0.04045 ? rgbchannel / 12.92
+                                : std::pow((rgbchannel + 0.055) / 1.055, 2.4));
 }
 
 static float xyz2rgb(const float xyzchannel) {
-  return (xyzchannel <= 0.0031308 ? 12.92 * xyzchannel : 1.055 * std::pow(xyzchannel, 1 / 2.4) - 0.055);
+  return (xyzchannel <= 0.0031308 ? 12.92 * xyzchannel
+                                  : 1.055 * std::pow(xyzchannel, 1 / 2.4) - 0.055);
 }
 
 static float xyz2lab(const float xyzchannel) {
@@ -60,7 +71,8 @@ static float xyz2lab(const float xyzchannel) {
 }
 
 static float lab2xyz(const float labchannel) {
-  return (labchannel > t1 ? labchannel * labchannel * labchannel : t2 * (labchannel - t0));
+  return (labchannel > t1 ? labchannel * labchannel * labchannel
+                          : t2 * (labchannel - t0));
 }
 
 void convertColor(const ColorRGBA& from, ColorHSL& to) {
@@ -108,8 +120,9 @@ void convertColor(const ColorRGBA& from, ColorHCL& to) {
 
 void convertColor(const ColorHSL& from, ColorRGBA& to) {
   float h = std::fmod(from.h(), 360.0f), s = from.s(), l = from.l();
-  if (h < 0)
+  if (h < 0) {
     h += 360.0;
+  }
   float r(0), g(0), b(0);
   float C = s * (1 - std::abs(2 * l - 1));
   float X = C * (1 - std::abs(std::fmod(h / 60.0f, 2.0f) - 1));
@@ -187,5 +200,5 @@ void convertColor(const ColorHCL& from, ColorLAB& to) {
   to.set(from.l(), std::cos(h) * from.c(), std::sin(h) * from.c(), from.opacity());
 }
 
-}  // namespace Objects
+}  // namespace Colors
 }  // namespace Rendering

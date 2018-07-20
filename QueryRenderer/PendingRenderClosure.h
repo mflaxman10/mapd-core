@@ -10,10 +10,10 @@
 #ifndef QUERYRENDERER_PENDINGRENDERCLOSURE_H_
 #define QUERYRENDERER_PENDINGRENDERCLOSURE_H_
 
+#include <QueryEngine/PendingExecutionClosure.h>
+#include <QueryEngine/RelAlgExecutor.h>
 #include "RenderQueryExecuteTypes.h"
 #include "Utils/AnyDataType.h"
-#include <QueryEngine/RelAlgExecutor.h>
-#include <QueryEngine/PendingExecutionClosure.h>
 
 namespace QueryRenderer {
 
@@ -53,7 +53,8 @@ class PendingRenderClosure {
                                       PendingQueryParseCB query_parse_cb,
                                       PendingQueryExecCB query_exec_cb);
 
-  static ExecuteStepResult executeNextStep(const int64_t render_id, const AggDataMap& merged_data);
+  static ExecuteStepResult executeNextStep(const int64_t render_id,
+                                           const AggDataMap& merged_data);
   int64_t getId() const;
 
  private:
@@ -83,10 +84,12 @@ class PendingRenderClosure {
   PendingQueryExecCB query_exec_cb_;
   std::unique_ptr<std::lock_guard<std::mutex>> render_lock_;
   std::unique_ptr<ScopeGuard> leaf_render_cleanup_;
-  std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during executeNextRenderStep
+  std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during
+                                   // executeNextRenderStep
 
   static PendingRenderClosure* getClosureById(const int64_t render_id);
-  static std::unordered_map<int64_t, std::unique_ptr<PendingRenderClosure>> pending_renders_;
+  static std::unordered_map<int64_t, std::unique_ptr<PendingRenderClosure>>
+      pending_renders_;
   static int64_t pending_render_next_id_;
   static std::mutex pending_renders_mutex_;
 };

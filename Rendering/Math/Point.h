@@ -2,8 +2,8 @@
 #define RENDERING_MATH_POINT_H_
 
 #include <array>
-#include <string>
 #include <cmath>
+#include <string>
 #include "../RenderError.h"
 
 namespace Rendering {
@@ -39,7 +39,9 @@ class Point {
     return _data[i];
   }
 
-  T& operator[](std::size_t i) { return const_cast<T&>(static_cast<const Point&>(*this)[i]); }
+  T& operator[](std::size_t i) {
+    return const_cast<T&>(static_cast<const Point&>(*this)[i]);
+  }
 
   Point<T, N>& operator=(const Point<T, N>& rhs) { return set(rhs); }
   Point<T, N>& operator=(const std::array<T, N>& rhs) { return set(rhs); }
@@ -78,10 +80,13 @@ class Point {
 
   operator std::array<T, N>() const { return _data; }
 
-  friend std::ostream& operator<<(std::ostream& ostr, const Point<T, N>& v) { return ostr << std::string(v); }
+  friend std::ostream& operator<<(std::ostream& ostr, const Point<T, N>& v) {
+    return ostr << std::string(v);
+  }
 
   // Point<T, N>& transform(const AffineMatrix<T, N+1>& transformMat);
-  // friend Point<T, N> operator*(const AffineMatrix<T, N+1>& transformMat, const Point<T, N>& pt);
+  // friend Point<T, N> operator*(const AffineMatrix<T, N+1>& transformMat, const Point<T,
+  // N>& pt);
 
   T distance(const Point<T, N>& pt) const { return sqrt(distanceSqr(pt)); }
   T distanceSqr(const Point<T, N>& pt) const {

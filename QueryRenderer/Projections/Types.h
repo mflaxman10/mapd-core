@@ -17,6 +17,6 @@ struct ProjectionShaderShPtrPair {
   ProjectionShaderShPtr x;
   ProjectionShaderShPtr y;
 };
-}
+}  // namespace QueryRenderer
 
 #endif

@@ -9,34 +9,32 @@
 #ifndef _SIMBA_ULTRALIGHT_ULSTATEMENT_H_
 #define _SIMBA_ULTRALIGHT_ULSTATEMENT_H_
 
-#include "UltraLight.h"
 #include "DSIStatement.h"
+#include "UltraLight.h"
 
-namespace Simba
-{
-namespace UltraLight
-{
-    /// @brief UltraLight DSIStatement implementation class.
-    class ULStatement : public Simba::DSI::DSIStatement
-    {
-    // Public ======================================================================================
-    public:
-        /// @brief Constructor.
-        /// 
-        /// Default property values and limits can be overridden here.
-        /// 
-        /// @param in_connection            The parent connection (NOT OWN).
-        ULStatement(Simba::DSI::IConnection* in_connection);
+namespace Simba {
+namespace UltraLight {
+/// @brief UltraLight DSIStatement implementation class.
+class ULStatement : public Simba::DSI::DSIStatement {
+  // Public
+  // ======================================================================================
+ public:
+  /// @brief Constructor.
+  ///
+  /// Default property values and limits can be overridden here.
+  ///
+  /// @param in_connection            The parent connection (NOT OWN).
+  ULStatement(Simba::DSI::IConnection* in_connection);
 
-        /// @brief Destructor.
-        ~ULStatement();
+  /// @brief Destructor.
+  ~ULStatement();
 
-        /// @brief Constructs a new data engine instance.
-        ///
-        /// @return A new IDataEngine instance. (OWN)
-        virtual Simba::DSI::IDataEngine* CreateDataEngine();
-    };
-}
-}
+  /// @brief Constructs a new data engine instance.
+  ///
+  /// @return A new IDataEngine instance. (OWN)
+  virtual Simba::DSI::IDataEngine* CreateDataEngine();
+};
+}  // namespace UltraLight
+}  // namespace Simba
 
 #endif

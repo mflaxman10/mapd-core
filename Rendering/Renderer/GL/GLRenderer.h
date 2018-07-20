@@ -1,17 +1,17 @@
 #ifndef RENDERING_GL_GLRENDERER_H_
 #define RENDERING_GL_GLRENDERER_H_
 
-#include "Types.h"
-#include "Resources/Types.h"
-#include "../../ShaderCompiler/Types.h"
-#include "../../Renderer.h"
-#include "../../Objects/Viewport.h"
-#include "State/GLBindState.h"
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 #include <cstdint>
-#include <vector>
 #include <mutex>
+#include <vector>
+#include "../../Objects/Viewport.h"
+#include "../../Renderer.h"
+#include "../../ShaderCompiler/Types.h"
+#include "Resources/Types.h"
+#include "State/GLBindState.h"
+#include "Types.h"
 
 namespace Rendering {
 
@@ -99,7 +99,9 @@ class GLRenderer : public Renderer {
   void setBlendColor(const Colors::ColorRGBA& color);
   void setBlendColor(const std::array<float, 4>& color);
   void setBlendColor(const float r, const float g, const float b, const float a);
-  void setBlendFunc(const gl::GLenum srcFactor, const gl::GLenum dstFactor, const int drawBufferId = -1);
+  void setBlendFunc(const gl::GLenum srcFactor,
+                    const gl::GLenum dstFactor,
+                    const int drawBufferId = -1);
   void setBlendFuncSeparate(const gl::GLenum srcRGB,
                             const gl::GLenum dstRGB,
                             const gl::GLenum srcAlpha,
@@ -107,15 +109,22 @@ class GLRenderer : public Renderer {
                             const int drawBufferId = -1);
 
   void setBlendEquation(const gl::GLenum mode, const int drawBufferId = -1);
-  void setBlendEquationSeparate(const gl::GLenum modeRGB, const gl::GLenum modeAlpha, const int drawBufferId = -1);
+  void setBlendEquationSeparate(const gl::GLenum modeRGB,
+                                const gl::GLenum modeAlpha,
+                                const int drawBufferId = -1);
 
-  void setStencilOp(const gl::GLenum sfail, const gl::GLenum dpfail, const gl::GLenum dppass);
+  void setStencilOp(const gl::GLenum sfail,
+                    const gl::GLenum dpfail,
+                    const gl::GLenum dppass);
   void setStencilOpSeparate(const gl::GLenum face,
                             const gl::GLenum sfail,
                             const gl::GLenum dpfail,
                             const gl::GLenum dppass);
   void setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
-  void setStencilFuncSeparate(const gl::GLenum face, const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
+  void setStencilFuncSeparate(const gl::GLenum face,
+                              const gl::GLenum func,
+                              const gl::GLint ref,
+                              const gl::GLuint mask);
   void setStencilMask(const gl::GLuint mask);
   void setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask);
 
@@ -127,8 +136,9 @@ class GLRenderer : public Renderer {
   void bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc);
   void bindTexture2dArray(const Resources::GLTexture2dArrayShPtr& texArrayRsrc);
   void bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc);
-  void bindFramebuffer(const Resources::GLFramebufferShPtr& fboRsrc,
-                       const Resources::FboBind bindType = Resources::FboBind::READ_AND_DRAW);
+  void bindFramebuffer(
+      const Resources::GLFramebufferShPtr& fboRsrc,
+      const Resources::FboBind bindType = Resources::FboBind::READ_AND_DRAW);
   void bindShader(const Resources::GLShaderShPtr& shaderRsrc);
   void bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc);
   void bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc);
@@ -148,7 +158,8 @@ class GLRenderer : public Renderer {
   Resources::GLVertexBufferShPtr getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
-  Resources::GLFramebufferShPtr getBoundFramebuffer(const Resources::FboBind bindType) const;
+  Resources::GLFramebufferShPtr getBoundFramebuffer(
+      const Resources::FboBind bindType) const;
   bool hasBoundFramebuffer(const Resources::FboBind bindType) const;
 
   Resources::GLShaderShPtr getBoundShader() const;
@@ -189,7 +200,9 @@ class GLRenderer : public Renderer {
                          int numItemsToDraw = -1,
                          const Resources::GLBufferLayoutShPtr& layoutPtr = nullptr);
 
-  void drawIndirectVertexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndirectVertexBuffers(const gl::GLenum primitiveMode,
+                                 const size_t startIndex = 0,
+                                 int numItemsToDraw = -1);
 
   void drawInstancedVertexBuffers(const gl::GLenum primitiveMode,
                                   const size_t startInstancedIndex = 0,
@@ -197,8 +210,12 @@ class GLRenderer : public Renderer {
                                   const int startInstancesIndex = 0,
                                   int numInstances = -1);
 
-  void drawIndexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
-  void drawIndirectIndexBuffers(const gl::GLenum primitiveMode, const size_t startIndex = 0, int numItemsToDraw = -1);
+  void drawIndexBuffers(const gl::GLenum primitiveMode,
+                        const size_t startIndex = 0,
+                        int numItemsToDraw = -1);
+  void drawIndirectIndexBuffers(const gl::GLenum primitiveMode,
+                                const size_t startIndex = 0,
+                                int numItemsToDraw = -1);
 
   void drawInstancedIndexBuffers(const gl::GLenum primitiveMode,
                                  const size_t startInstancedIndex = 0,
@@ -245,7 +262,8 @@ class GLRenderer : public Renderer {
   GLProfilerShPtr getProfiler();
 
  protected:
-  GLRenderer(const RendererSettings& settings) : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
+  GLRenderer(const RendererSettings& settings)
+      : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
 
   virtual void _makeActiveOnCurrentThreadImpl() = 0;
   virtual void _makeInactiveImpl() = 0;
@@ -266,7 +284,7 @@ class GLRenderer : public Renderer {
 
   void setResourceManager(const GLResourceManagerShPtr& glRsrcMgr);
   void setShaderLibrary(ShaderCompiler::LibraryShPtr shaderLibrary);
-  
+
   bool _glloaderInitialized;
 
   std::set<std::string> _supportedExtensions;

@@ -1,5 +1,5 @@
-#include "VegaRenderTestCudaSetup.h"
 #include <QueryRenderer/QueryDataLayout.h>
+#include "VegaRenderTestCudaSetup.h"
 
 __global__ void setup_kernel_gpu_wrapper(curandState* state, int seed) {
   int idx = threadIdx.x;
@@ -25,7 +25,10 @@ __global__ void get_random_simple_point_row_data_gpu_wrapper(curandState* state,
   row[idx].x = xmin + curand_uniform(&localState) * (xmax - xmin);
   row[idx].y = ymin + curand_uniform(&localState) * (ymax - ymin);
   row[idx].val = valmin + curand_uniform(&localState) * (valmax - valmin);
-  row[idx].party = partymin + int64_t(floor(curand_uniform(&localState) * float(partymax - partymin + 1) - 0.0000001));
+  row[idx].party =
+      partymin +
+      int64_t(floor(curand_uniform(&localState) * float(partymax - partymin + 1) -
+                    0.0000001));
   row[idx].rowid = idx;
 
   state[idx] = localState;
@@ -43,19 +46,22 @@ __global__ void get_random_numbers_gpu_wrapper(curandState* state, float* result
 
 std::shared_ptr<::QueryRenderer::QueryDataLayout> SimplePointRow::getQueryDataLayout() {
   std::shared_ptr<::QueryRenderer::QueryDataLayout> rtn(
-    new ::QueryRenderer::QueryDataLayout(
-      {::QueryRenderer::QueryDataLayout::AliasInfo("key", SQLTypeInfo(kBIGINT, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("val", SQLTypeInfo(kDOUBLE, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("party", SQLTypeInfo(kBIGINT, true)),
-       ::QueryRenderer::QueryDataLayout::AliasInfo("rowid", SQLTypeInfo(kBIGINT, true))
-      }
-    ));
+      new ::QueryRenderer::QueryDataLayout(
+          {::QueryRenderer::QueryDataLayout::AliasInfo("key", SQLTypeInfo(kBIGINT, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("val", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("party",
+                                                       SQLTypeInfo(kBIGINT, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("rowid",
+                                                       SQLTypeInfo(kBIGINT, true))}));
   return rtn;
 }
 
-void SimplePointRow::setup_kernel(curandState* state, const size_t block_size_x, const size_t grid_size_x, int seed) {
+void SimplePointRow::setup_kernel(curandState* state,
+                                  const size_t block_size_x,
+                                  const size_t grid_size_x,
+                                  int seed) {
   setup_kernel_gpu_wrapper<<<grid_size_x, block_size_x>>>(state, seed);
 }
 
@@ -68,15 +74,16 @@ void SimplePointRow::get_random_data(curandState* state,
                                      const std::array<int64_t, 2>& partyExtents,
                                      const size_t block_size_x,
                                      const size_t grid_size_x) {
-  get_random_simple_point_row_data_gpu_wrapper<<<grid_size_x, block_size_x>>>(state,
-                                                                              row,
-                                                                              numPts,
-                                                                              xExtents[0],
-                                                                              xExtents[1],
-                                                                              yExtents[0],
-                                                                              yExtents[1],
-                                                                              valExtents[0],
-                                                                              valExtents[1],
-                                                                              partyExtents[0],
-                                                                              partyExtents[1]);
+  get_random_simple_point_row_data_gpu_wrapper<<<grid_size_x, block_size_x>>>(
+      state,
+      row,
+      numPts,
+      xExtents[0],
+      xExtents[1],
+      yExtents[0],
+      yExtents[1],
+      valExtents[0],
+      valExtents[1],
+      partyExtents[0],
+      partyExtents[1]);
 }

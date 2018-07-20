@@ -12,8 +12,8 @@ float getNullValue<float>(const SQLTypeInfo& type_info) {
       return NULL_FLOAT;
     default:
 #ifndef __CUDACC__
-      THROW_RUNTIME_EX("Converting float null values to SQL type " + type_info.get_type_name() +
-                       " is not currently supported.");
+      THROW_RUNTIME_EX("Converting float null values to SQL type " +
+                       type_info.get_type_name() + " is not currently supported.");
 #else
       CHECK(false) << type_info.get_type();
 #endif  // not __CUDACC__
@@ -33,8 +33,8 @@ double getNullValue<double>(const SQLTypeInfo& type_info) {
       return NULL_DOUBLE;
     default:
 #ifndef __CUDACC__
-      THROW_RUNTIME_EX("Converting double null values to SQL type " + type_info.get_type_name() +
-                       " is not currently supported.");
+      THROW_RUNTIME_EX("Converting double null values to SQL type " +
+                       type_info.get_type_name() + " is not currently supported.");
 #else
       CHECK(false) << type_info.get_type();
 #endif  // not __CUDACC__

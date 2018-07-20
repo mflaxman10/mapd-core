@@ -3,8 +3,8 @@
 
 #include "../Math/Constants.h"
 
-#include <cmath>
 #include <array>
+#include <cmath>
 #include <type_traits>
 
 namespace Rendering {
@@ -52,10 +52,14 @@ typedef WrapValidation<float, 0, 360> AngleWrap0to360;
 
 namespace PackedFloatConverters {
 struct ConvertUInt8To0to1 {
-  float operator()(const uint8_t& val) const { return Math::clamp<float>(float(val) / 255.0f, 0.0f, 1.0f); }
-  uint8_t inverse(const float val) const { return static_cast<uint8_t>(Math::clamp(val, 0.0f, 1.0f) * 255.0f); }
+  float operator()(const uint8_t& val) const {
+    return Math::clamp<float>(float(val) / 255.0f, 0.0f, 1.0f);
+  }
+  uint8_t inverse(const float val) const {
+    return static_cast<uint8_t>(Math::clamp(val, 0.0f, 1.0f) * 255.0f);
+  }
 };
-}  // PackedFloatConverters
+}  // namespace PackedFloatConverters
 
 struct ColorInitializer;
 
@@ -68,18 +72,25 @@ class ColorHCL;
 class ColorUnion;
 
 template <class T>
-struct is_color : std::integral_constant<bool,
-                                         std::is_same<ColorRGBA, typename std::remove_cv<T>::type>::value ||
-                                             std::is_same<ColorHSL, typename std::remove_cv<T>::type>::value ||
-                                             std::is_same<ColorLAB, typename std::remove_cv<T>::type>::value ||
-                                             std::is_same<ColorHCL, typename std::remove_cv<T>::type>::value> {};
+struct is_color
+    : std::integral_constant<
+          bool,
+          std::is_same<ColorRGBA, typename std::remove_cv<T>::type>::value ||
+              std::is_same<ColorHSL, typename std::remove_cv<T>::type>::value ||
+              std::is_same<ColorLAB, typename std::remove_cv<T>::type>::value ||
+              std::is_same<ColorHCL, typename std::remove_cv<T>::type>::value> {};
 
 template <class T, class TT>
-struct is_specific_color : std::integral_constant<bool, std::is_same<TT, typename std::remove_cv<T>::type>::value> {};
+struct is_specific_color
+    : std::integral_constant<bool,
+                             std::is_same<TT, typename std::remove_cv<T>::type>::value> {
+};
 
 template <class T>
 struct is_color_union
-    : std::integral_constant<bool, std::is_same<ColorUnion, typename std::remove_cv<T>::type>::value> {};
+    : std::integral_constant<
+          bool,
+          std::is_same<ColorUnion, typename std::remove_cv<T>::type>::value> {};
 
 template <class T, typename std::enable_if<is_color<T>::value>::type* = nullptr>
 ColorType getColorType() {

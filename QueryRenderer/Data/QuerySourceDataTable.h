@@ -1,11 +1,11 @@
 #ifndef QUERYRENDERER_QUERYSOURCEDATATABLE_H_
 #define QUERYRENDERER_QUERYSOURCEDATATABLE_H_
 
-#include "Types.h"
 #include "BaseQueryDataTable.h"
-#include "Transforms/Types.h"
 #include "Transforms/AggXform.h"
 #include "Transforms/FormulaXform.h"
+#include "Transforms/Types.h"
+#include "Types.h"
 
 namespace QueryRenderer {
 
@@ -21,12 +21,16 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   int numRows(const GpuId& gpuId) final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId, const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(const std::string& attrName) final;
+  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                          const std::string& attrName) final;
+  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+      const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(const std::string& attrName) final;
+  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+      const std::string& attrName) const final;
+  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+      const std::string& attrName) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
   QueryDataTableShPtr getSourceDataRef() const { return _dataPtr; }
@@ -39,52 +43,57 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
             typename std::enable_if<std::integral_constant<
                 bool,
                 std::is_arithmetic<T>::value ||
-                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::value>::type* = nullptr>
+                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::
+                                        value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(_xformPtr);
     CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
 
-    RUNTIME_EX_ASSERT(
-        _xformPtr->hasOutput(attr),
-        std::string(*this) + ": Cannot evaluate operator for output \"" + attr + "\". The output does not exist.");
+    RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
+                      std::string(*this) + ": Cannot evaluate operator for output \"" +
+                          attr + "\". The output does not exist.");
 
     auto opPtr = _xformPtr->getOutputOp(attr);
     CHECK(opPtr);
     if (opPtr->isVectorOp()) {
       auto evalResult = opPtr->evaluateVector<T>(_name, &mappedBuffers);
       LOG_IF(INFO, !evalResult.eval_finished)
-          << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+          << "Distributed transform evaluation for output \"" << attr
+          << "\" will be continued on the "
           << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
       return evalResult.vector;
     }
     auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
     LOG_IF(INFO, !evalResult.eval_finished)
-        << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+        << "Distributed transform evaluation for output \"" << attr
+        << "\" will be continued on the "
         << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
     return {evalResult.value};
   }
 
-  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  template <typename T,
+            typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::vector<std::string>& attrs) const {
     CHECK(_xformPtr);
     std::vector<T> rtnvals;
 
     CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
     for (const auto& attr : attrs) {
-      RUNTIME_EX_ASSERT(
-          _xformPtr->hasOutput(attr),
-          std::string(*this) + ": Cannot evaluate operator for output \"" + attr + "\". The output does not exist.");
+      RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
+                        std::string(*this) + ": Cannot evaluate operator for output \"" +
+                            attr + "\". The output does not exist.");
 
       auto opPtr = _xformPtr->getOutputOp(attr);
       CHECK(opPtr);
-      RUNTIME_EX_ASSERT(
-          !opPtr->isVectorOp(),
-          std::string(*this) +
-              ": Cannot evaluate operator. It is an operator resulting in a array, which is not supported.");
+      RUNTIME_EX_ASSERT(!opPtr->isVectorOp(),
+                        std::string(*this) +
+                            ": Cannot evaluate operator. It is an operator resulting in "
+                            "a array, which is not supported.");
 
       auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
       LOG_IF(INFO, !evalResult.eval_finished)
-          << "Distributed transform evaluation for output \"" << attr << "\" will be continued on the "
+          << "Distributed transform evaluation for output \"" << attr
+          << "\" will be continued on the "
           << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
 
       rtnvals.push_back(evalResult.value);
@@ -132,7 +141,8 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
 // specializations
 template <>
-std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(const std::string& attr) const;
+std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
+    const std::string& attr) const;
 
 }  // namespace QueryRenderer
 

@@ -1,14 +1,14 @@
 #include <glbinding/gl/gl.h>
 
 #include <chrono>
-#include <stdio.h>
-#include <iostream>
+#include <cstdio>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <string>
 
-#include "XMLWriter.h"
 #include "GLProfiler.h"
+#include "XMLWriter.h"
 
 using namespace gl;
 
@@ -44,9 +44,12 @@ float GLTimerQuery::getElapsed() {
   return (timerEnd - timerStart) / 1000000.0f;
 }
 
-GLProfiler::GLProfiler(const std::string& name, bool profileGL) : _sName(name), _profileGL(profileGL) {}
+GLProfiler::GLProfiler(const std::string& name, bool profileGL)
+    : _sName(name), _profileGL(profileGL) {}
 
-std::unique_ptr<GLProfiler::SectionUpdater> GLProfiler::scopedSection(const std::string& name, bool profileGL) {
+std::unique_ptr<GLProfiler::SectionUpdater> GLProfiler::scopedSection(
+    const std::string& name,
+    bool profileGL) {
   currentLevel++;
 
   time_point_t w = clock_t::now();
@@ -60,49 +63,59 @@ std::unique_ptr<GLProfiler::SectionUpdater> GLProfiler::scopedSection(const std:
     pSection = createSection(name, w, profileGL);
     // store the size of the largest section name
     auto aux = (int)name.size();
-    if (aux > sDisp)
+    if (aux > sDisp) {
       sDisp = aux;
+    }
   } else {
     // search for name and parent
     auto found = findSection(name);
-    if (found != nullptr)
+    if (found != nullptr) {
       pSection = updateSection(found, w);
-    else {
+    } else {
       // create new section inside current level
       pSection = createSection(name, w, profileGL);
       // store the size of the largest section name
       // for report formatting purposes
       auto aux = static_cast<int>(name.size());
-      if (aux > sDisp)
+      if (aux > sDisp) {
         sDisp = aux;
+      }
     }
   }
   auto pUpdater = std::make_unique<SectionUpdater>(shared_from_this(), pSection);
   return pUpdater;
 }
 
-GLProfiler::SectionUpdater::SectionUpdater(std::shared_ptr<GLProfiler> p, GLProfiler::SectionPtr s)
+GLProfiler::SectionUpdater::SectionUpdater(std::shared_ptr<GLProfiler> p,
+                                           GLProfiler::SectionPtr s)
     : _pGLProfiler(p), _pSection(s) {}
 
 GLProfiler::SectionUpdater::~SectionUpdater() {
   _pGLProfiler->accumulateSection(_pSection, true);
 }
 
-void GLProfiler::accumulateSection(std::shared_ptr<Section> pSection, bool isLeavingScope) {
+void GLProfiler::accumulateSection(std::shared_ptr<Section> pSection,
+                                   bool isLeavingScope) {
   auto t = clock_t::now();
   if (pSection->profileGL) {
-    glQueryCounter(pSection->queriesGL[sBackBuffer][pSection->queriesGL[sBackBuffer].size() - 1].queries[1],
-                   GL_TIMESTAMP);
+    glQueryCounter(
+        pSection->queriesGL[sBackBuffer][pSection->queriesGL[sBackBuffer].size() - 1]
+            .queries[1],
+        GL_TIMESTAMP);
   }
   // measure time wasted waiting for queries
   pSection->slices[_currentSlice].wastedTime += duration_t(clock_t::now() - t).count();
-  pSection->slices[_currentSlice].totalTime += duration_t(t - pSection->startTime).count();
+  pSection->slices[_currentSlice].totalTime +=
+      duration_t(t - pSection->startTime).count();
 
-  if (isLeavingScope)
+  if (isLeavingScope) {
     currentLevel--;
+  }
 }
 
-GLProfiler::SectionPtr GLProfiler::createSection(const std::string& name, time_point_t w, bool profileGL) {
+GLProfiler::SectionPtr GLProfiler::createSection(const std::string& name,
+                                                 time_point_t w,
+                                                 bool profileGL) {
   auto pSection = std::make_shared<Section>();
   sLevels[currentLevel].currentSection++;
 
@@ -112,7 +125,8 @@ GLProfiler::SectionPtr GLProfiler::createSection(const std::string& name, time_p
 #else
   pSection->profileGL = false;
 #endif
-  pSection->parentSectionID = (currentLevel > 0 ? sLevels[currentLevel - 1].currentSection : -1);
+  pSection->parentSectionID =
+      (currentLevel > 0 ? sLevels[currentLevel - 1].currentSection : -1);
   pSection->name = name;
 
   if (profileGL) {
@@ -124,7 +138,8 @@ GLProfiler::SectionPtr GLProfiler::createSection(const std::string& name, time_p
 
   pSection->startTime = clock_t::now();
   pSection->slices.resize(_currentSlice + 1);
-  pSection->slices[_currentSlice].wastedTime = duration_t(pSection->startTime - w).count();
+  pSection->slices[_currentSlice].wastedTime =
+      duration_t(pSection->startTime - w).count();
   sLevels[currentLevel].sections.emplace_back(pSection);
   return pSection;
 }
@@ -134,8 +149,9 @@ GLProfiler::SectionPtr GLProfiler::findSection(const std::string& name) {
   const Level& l = sLevels[currentLevel];
 
   for (const auto& section : l.sections) {
-    if ((name == section->name) && (parent_id == section->parentSectionID))
+    if ((name == section->name) && (parent_id == section->parentSectionID)) {
       return section;
+    }
   }
 
   return nullptr;
@@ -153,7 +169,8 @@ GLProfiler::SectionPtr GLProfiler::updateSection(SectionPtr pSection, time_point
     pSection->queriesGL[sBackBuffer].push_back(p);
   }
   pSection->startTime = clock_t::now();
-  pSection->slices[_currentSlice].wastedTime += duration_t(pSection->startTime - w).count();
+  pSection->slices[_currentSlice].wastedTime +=
+      duration_t(pSection->startTime - w).count();
   return pSection;
 }
 
@@ -262,7 +279,10 @@ const std::string& GLProfiler::generateReport() {
 
 // private method to recursively
 // build the profile report
-void GLProfiler::dumpLevels(int level_index, int parent_section_index, int slice_index, double calls) {
+void GLProfiler::dumpLevels(int level_index,
+                            int parent_section_index,
+                            int slice_index,
+                            double calls) {
   //	char a[2] = "";
   char str1[200];
   char str2[2000];
@@ -270,21 +290,25 @@ void GLProfiler::dumpLevels(int level_index, int parent_section_index, int slice
   auto total_levels = static_cast<int>(sLevels.size());
   const Level& level = sLevels[level_index];
   int section_index = 0;
-  for (auto its = level.sections.cbegin(); its != level.sections.cend(); ++its, ++section_index) {
+  for (auto its = level.sections.cbegin(); its != level.sections.cend();
+       ++its, ++section_index) {
     SectionPtr pSection = (*its);
     const Slice& slice = pSection->slices[slice_index];
 
-    if (level_index == 0)
+    if (level_index == 0) {
       calls = pSection->slices[_currentSlice].calls;
+    }
 
     // TODO: add meaningful comment describing name logic
-    if ((parent_section_index == -1) || (pSection->parentSectionID == parent_section_index)) {
+    if ((parent_section_index == -1) ||
+        (pSection->parentSectionID == parent_section_index)) {
 #ifdef WIN32
-      snprintf(str1, 200, "%#*s%s", level_index * level_indent, " ", pSection->name.c_str());
+      snprintf(
+          str1, 200, "%#*s%s", level_index * level_indent, " ", pSection->name.c_str());
 #else
       snprintf(str1, 200, "%s", pSection->name.c_str());
 #endif
-      if (pSection->profileGL)
+      if (pSection->profileGL) {
         snprintf(str2,
                  2000,
                  "%-*s %5.0f %8.2f %8.2f %8.2f\n",
@@ -295,7 +319,7 @@ void GLProfiler::dumpLevels(int level_index, int parent_section_index, int slice
                  //(slice.totalGLQueryTime/(1000000.0 /* calls*/)),
                  (float)(slice.glQueryTimeMS / calls),
                  (float)(slice.wastedTime / calls));
-      else
+      } else {
         snprintf(str2,
                  2000,
                  "%-*s %5.0f %8.2f %8.2f\n",
@@ -304,11 +328,13 @@ void GLProfiler::dumpLevels(int level_index, int parent_section_index, int slice
                  (float)(slice.calls / calls),
                  (float)(slice.totalTime / calls),
                  (float)(slice.wastedTime / calls));
+      }
 
       _sReport += str2;
 
-      if (level_index + 1 < total_levels)
+      if (level_index + 1 < total_levels) {
         dumpLevels(level_index + 1, section_index, slice_index, calls);
+      }
     }
   }
 }
@@ -354,7 +380,8 @@ void GLProfiler::saveXMLSpreadsheet(const std::string& filename) const {
   std::cout << "Saving XML spreadsheet: " << filename << std::endl;
   XMLWriter writer(file);
 
-  writer.openElt("Workbook").attr("xmlns", "urn:schemas-microsoft-com:office:spreadsheet");
+  writer.openElt("Workbook")
+      .attr("xmlns", "urn:schemas-microsoft-com:office:spreadsheet");
   writer.setPrefix("ss:");
   // styles
   writer.openElt("Styles");
@@ -474,12 +501,14 @@ void GLProfiler::saveXMLSpreadsheet(const std::string& filename) const {
           first_cell = false;
         }
         writer.openElt("Data", false).attr("Type", "Number");
-        writer.content(toString(section->slices[slice_id].totalTime / section->slices[slice_id].calls));
+        writer.content(toString(section->slices[slice_id].totalTime /
+                                section->slices[slice_id].calls));
         writer.closeElt(false).closeElt(false);
 
         if (section->profileGL) {
           writer.openElt("Cell").openElt("Data", false).attr("Type", "Number");
-          writer.content(toString(section->slices[slice_id].glQueryTimeMS / section->slices[slice_id].calls));
+          writer.content(toString(section->slices[slice_id].glQueryTimeMS /
+                                  section->slices[slice_id].calls));
           writer.closeElt(false).closeElt(false);
         }
       }
@@ -512,7 +541,8 @@ void GLProfiler::saveXMLSpreadsheet(const std::string& filename) const {
   writer.closeElt();  // Table
 
   writer.setPrefix("");
-  writer.openElt("WorksheetOptions").attr("xmlns", "urn:schemas-microsoft-com:office:excel");
+  writer.openElt("WorksheetOptions")
+      .attr("xmlns", "urn:schemas-microsoft-com:office:excel");
   writer.emptyElt("Selected");
   writer.emptyElt("FreezePanes");
   writer.emptyElt("FrozenNoSplit");

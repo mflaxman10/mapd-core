@@ -34,7 +34,8 @@ typedef std::shared_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferShPtr;
 typedef std::weak_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferWkPtr;
 
 class QueryResultShaderStorageBuffer;
-typedef std::shared_ptr<QueryResultShaderStorageBuffer> QueryResultShaderStorageBufferShPtr;
+typedef std::shared_ptr<QueryResultShaderStorageBuffer>
+    QueryResultShaderStorageBufferShPtr;
 typedef std::weak_ptr<QueryResultShaderStorageBuffer> QueryResultShaderStorageBufferWkPtr;
 
 class QueryIndirectVbo;

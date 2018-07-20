@@ -1,16 +1,16 @@
 #ifndef QUERYRENDERER_XFORMOP_H_
 #define QUERYRENDERER_XFORMOP_H_
 
-#include "Types.h"
-#include "Enums.h"
-#include "../../Utils/AnyDataType.h"
-#include "../../Interop/Types.h"
-#include "../../Types.h"
-#include "../../Utils/CudaUtils.h"
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <rapidjson/document.h>
-#include <vector>
 #include <unordered_set>
+#include <vector>
+#include "../../Interop/Types.h"
+#include "../../Types.h"
+#include "../../Utils/AnyDataType.h"
+#include "../../Utils/CudaUtils.h"
+#include "Enums.h"
+#include "Types.h"
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>
 #endif  // HAVE_CUDA
@@ -69,16 +69,21 @@ class XformOp {
     CHECK(false) << "Operator: " + std::string(*this) + " doesn't support dependencies";
   }
 
-  XformOpShPtr getDependency(const std::string& depInputAttr, const std::string& depOpType) const;
+  XformOpShPtr getDependency(const std::string& depInputAttr,
+                             const std::string& depOpType) const;
 
   void setDependent(const XformOpWkPtr& op);
 
   virtual operator std::string() const;
 
-  template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
-  TypedEvalResult<T> evaluateValue(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
-    RUNTIME_EX_ASSERT(!_isVector,
-                      std::string(*this) + ": Cannot evaluate to a singular value. This op results in an vector.");
+  template <typename T,
+            typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  TypedEvalResult<T> evaluateValue(const std::string& evaluatorName,
+                                   CudaMappedBuffers* mappedBuffers = nullptr) {
+    RUNTIME_EX_ASSERT(
+        !_isVector,
+        std::string(*this) +
+            ": Cannot evaluate to a singular value. This op results in an vector.");
 
     try {
       auto evalResult = evaluate(evaluatorName, mappedBuffers);
@@ -100,10 +105,14 @@ class XformOp {
             typename std::enable_if<std::integral_constant<
                 bool,
                 std::is_arithmetic<T>::value ||
-                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::value>::type* = nullptr>
-  TypedArrayResult<T> evaluateVector(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr) {
-    RUNTIME_EX_ASSERT(_isVector,
-                      std::string(*this) + ": Cannot evaluate to an vector. This op results in singular value.");
+                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::
+                                        value>::type* = nullptr>
+  TypedArrayResult<T> evaluateVector(const std::string& evaluatorName,
+                                     CudaMappedBuffers* mappedBuffers = nullptr) {
+    RUNTIME_EX_ASSERT(
+        _isVector,
+        std::string(*this) +
+            ": Cannot evaluate to an vector. This op results in singular value.");
     try {
       auto evalResult = evaluate(evaluatorName, mappedBuffers);
       if (!evalResult.eval_finished) {
@@ -115,12 +124,14 @@ class XformOp {
       CHECK(dataResults[0]->isVector());
       return {evalResult.eval_finished, dataResults[0]->getVectorVal<T>()};
     } catch (OpEmptyDataError& err) {
-      LOG(WARNING) << std::string(*this) << " " << err.what() << " Using an empty vector.";
+      LOG(WARNING) << std::string(*this) << " " << err.what()
+                   << " Using an empty vector.";
     }
     return {true, std::vector<T>()};
   }
 
-  const EvalResult evaluate(const std::string& evaluatorName, CudaMappedBuffers* mappedBuffers = nullptr);
+  const EvalResult evaluate(const std::string& evaluatorName,
+                            CudaMappedBuffers* mappedBuffers = nullptr);
 
   void setDirty();
   void clearCacheWithoutPropagatingDirtyFlag();
@@ -129,16 +140,24 @@ class XformOp {
                                     const CudaMappedBuffers::InputMap& inputs,
                                     const XformOp* currop);
 
-  static inline std::string serializeOpType(const OpType op) { return std::to_string(static_cast<int>(op)); }
+  static inline std::string serializeOpType(const OpType op) {
+    return std::to_string(static_cast<int>(op));
+  }
   static std::string serializeOperatorProps(const XformOp* op);
   static std::string serializeOperatorProps(const XformOp& op);
-  static std::pair<OpType, std::string> getOpTypeAndSerializeOperatorFromJSONObj(const rapidjson::Value& json);
-  static std::pair<OpType, std::vector<AnyDataType>> deserializeOperatorAndProps(const std::string& serialized_str);
+  static std::pair<OpType, std::string> getOpTypeAndSerializeOperatorFromJSONObj(
+      const rapidjson::Value& json);
+  static std::pair<OpType, std::vector<AnyDataType>> deserializeOperatorAndProps(
+      const std::string& serialized_str);
 
  protected:
-  XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp);
+  XformOp(const XformShPtr& prntXform,
+          const CudaMappedBuffers::InputMap& inputs,
+          const bool isArrayOp);
 
-  XformOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputInfo& inputinfo, const bool isArrayOp);
+  XformOp(const XformShPtr& prntXform,
+          const CudaMappedBuffers::InputInfo& inputinfo,
+          const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
           const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
@@ -154,15 +173,19 @@ class XformOp {
   const QueryRendererContext* getRenderContext() const;
   QueryRendererContext* getRenderContext();
 
-  const EvalResult evaluateInternal(const std::string& evavluatorName, CudaMappedBuffers* mappedBuffers);
+  const EvalResult evaluateInternal(const std::string& evavluatorName,
+                                    CudaMappedBuffers* mappedBuffers);
   virtual const EvalResult _evaluate(const std::string& evaluatorName,
                                      CudaMappedBuffers* mappedBuffers,
                                      const EvaluatedDepOpMap& dependencyResults) = 0;
 
   DepOpMap* _getDependencyOps(const std::string* opType = nullptr) {
-    return const_cast<DepOpMap*>(static_cast<const XformOp&>(*this)._getDependencyOps(opType));
+    return const_cast<DepOpMap*>(
+        static_cast<const XformOp&>(*this)._getDependencyOps(opType));
   }
-  virtual const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const { return nullptr; }
+  virtual const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const {
+    return nullptr;
+  }
   virtual const DepOpDefsMap* _getDepOpDefsMap() const { return nullptr; }
   virtual bool _isValidDepInput(const std::string& depInputAttr) const {
     return _inputs.find(depInputAttr) != _inputs.end();
@@ -180,15 +203,17 @@ class XformOp {
   void _serialize(std::stringstream& ss) const;
   virtual void _serializeProps(std::stringstream& ss) const {}
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return {}; }
-  static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json) {
+  static void serializePropsFromJSONObj(std::stringstream& ss,
+                                        const rapidjson::Value& json) {
     // noop
   }
 };
 
 /***** specializations *****/
 template <>
-XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(const std::string& evaluatorName,
-                                                                            CudaMappedBuffers* mappedBuffers);
+XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
+    const std::string& evaluatorName,
+    CudaMappedBuffers* mappedBuffers);
 /*** specializations done **/
 
 class XformDepOp : public XformOp {
@@ -197,10 +222,14 @@ class XformDepOp : public XformOp {
   bool isDependentOp() const final { return true; }
 
  protected:
-  XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputMap& inputs, const bool isArrayOp)
+  XformDepOp(const XformShPtr& prntXform,
+             const CudaMappedBuffers::InputMap& inputs,
+             const bool isArrayOp)
       : XformOp(prntXform, inputs, isArrayOp) {}
 
-  XformDepOp(const XformShPtr& prntXform, const CudaMappedBuffers::InputInfo& inputinfo, const bool isArrayOp)
+  XformDepOp(const XformShPtr& prntXform,
+             const CudaMappedBuffers::InputInfo& inputinfo,
+             const bool isArrayOp)
       : XformOp(prntXform, inputinfo, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,

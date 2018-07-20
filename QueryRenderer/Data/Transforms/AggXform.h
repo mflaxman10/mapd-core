@@ -1,14 +1,14 @@
 #ifndef QUERYRENDERER_AGGXFORM_H_
 #define QUERYRENDERER_AGGXFORM_H_
 
-#include "BaseXform.h"
-#include "AggXformOp.h"
-#include "../../QueryRendererContext.h"
 #include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
-#include <boost/multi_index_container.hpp>
-#include <boost/multi_index/mem_fun.hpp>
-#include <boost/multi_index/global_fun.hpp>
 #include <boost/multi_index/composite_key.hpp>
+#include <boost/multi_index/global_fun.hpp>
+#include <boost/multi_index/mem_fun.hpp>
+#include <boost/multi_index_container.hpp>
+#include "../../QueryRendererContext.h"
+#include "AggXformOp.h"
+#include "BaseXform.h"
 
 namespace QueryRenderer {
 
@@ -23,13 +23,17 @@ class AggXform : public BaseXform {
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_non_unique<
               ::boost::multi_index::tag<OpByName>,
-              ::boost::multi_index::const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>>,
+              ::boost::multi_index::
+                  const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>>,
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::tag<OpByNameAndType>,
               ::boost::multi_index::composite_key<
                   AggOp,
-                  ::boost::multi_index::const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>,
-                  ::boost::multi_index::global_fun<const XformOp&, std::string, &XformOp::serializeOperatorProps>>>>>
+                  ::boost::multi_index::
+                      const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>,
+                  ::boost::multi_index::global_fun<const XformOp&,
+                                                   std::string,
+                                                   &XformOp::serializeOperatorProps>>>>>
       OperatorMap;
   typedef OperatorMap::index<OpByName>::type OperatorMap_by_Name;
   typedef OperatorMap::index<OpByNameAndType>::type OperatorMap_by_NameAndType;
@@ -48,8 +52,12 @@ class AggXform : public BaseXform {
  private:
   AggXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
 
-  void _initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath) final;
-  void _initFromJSONObj(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  void _initialize(const XformShPtr& ptr,
+                   const rapidjson::Value& obj,
+                   const rapidjson::Pointer& objPath) final;
+  void _initFromJSONObj(const XformShPtr& ptr,
+                        const rapidjson::Value& obj,
+                        const rapidjson::Pointer& objPath);
   void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final;
   void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;
 

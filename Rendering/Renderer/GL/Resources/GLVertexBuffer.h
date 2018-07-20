@@ -1,10 +1,10 @@
 #ifndef RENDERING_GL_RESOURCES_GLVERTEXBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLVERTEXBUFFER_H_
 
-#include "Types.h"
 #include "GLBufferLayout.h"
 #include "GLLayoutBuffer.h"
 #include "GLVertexArrayResource.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -17,7 +17,9 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
 
   size_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
-  void bufferData(void* data, const size_t numBytes, const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
+  void bufferData(void* data,
+                  const size_t numBytes,
+                  const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
   void bufferSubData(void* data,
                      const size_t numBytes,
                      const size_t offsetBytes,
@@ -42,17 +44,21 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                              const size_t numInstancesPerAttr = 0);
 
   void _layoutAddedCB(const BoundLayoutData& layoutData) final {}
-  void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData, const BoundLayoutData& postUpdateLayoutData) final {
+  void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,
+                        const BoundLayoutData& postUpdateLayoutData) final {
     _markVertexArraysDirty(preUpdateLayoutData.layoutPtr);
   }
   void _layoutReplacedCB(const BoundLayoutData& replacedLayoutData,
                          const BoundLayoutData& replacementLayoutData) final {
     _markVertexArraysDirty(replacedLayoutData.layoutPtr);
   }
-  void _layoutDeletedCB(const BoundLayoutData& layoutData) final { _markVertexArraysDirty(layoutData.layoutPtr); }
+  void _layoutDeletedCB(const BoundLayoutData& layoutData) final {
+    _markVertexArraysDirty(layoutData.layoutPtr);
+  }
   void _allLayoutsDeletedCB() final { _markVertexArraysDirty(nullptr); }
 
-  bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao, const GLBufferLayoutShPtr& layout) final;
+  bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao,
+                               const GLBufferLayoutShPtr& layout) final;
   bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) final;
   void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) final;
 

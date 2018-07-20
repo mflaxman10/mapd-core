@@ -1,12 +1,12 @@
 #ifndef RENDERING_GL_GLX_X11DISPLAYMANAGER_H_
 #define RENDERING_GL_GLX_X11DISPLAYMANAGER_H_
 
-#include "Types.h"
 #include <X11/Xresource.h>
-#include <string>
-#include <unordered_map>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <unordered_map>
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {

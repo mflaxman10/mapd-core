@@ -17,12 +17,12 @@
 #ifndef LEAFAGGREGATOR_H
 #define LEAFAGGREGATOR_H
 
-#include "LeafHostInfo.h"
 #include "../AggregatedResult.h"
+#include "DataMgr/MemoryLevel.h"
+#include "LeafHostInfo.h"
 #include "PersistentLeafClient.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #include "Shared/mapd_shared_mutex.h"
-#include "DataMgr/MemoryLevel.h"
 
 #include <cstdint>
 #include <memory>
@@ -37,7 +37,7 @@ class RenderInfo;
 
 namespace Catalog_Namespace {
 class SessionInfo;
-}  // Catalog_Namespace
+}  // namespace Catalog_Namespace
 
 namespace QueryRenderer {
 class QueryRenderManager;
@@ -56,34 +56,38 @@ class LeafAggregator {
                            RenderInfo* render_info = nullptr);
 
 #ifdef HAVE_RENDERING
-  QueryRenderer::RenderRequestInfo render(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                          const int64_t widget_id,
-                                          const std::string& vega_json,
-                                          const std::string& nonce,
-                                          Executor* executor,
-                                          QueryRenderer::QueryRenderManager* render_manager,
-                                          RenderInfo* render_info,
-                                          QueryRenderer::QueryParseCB query_parse_func,
-                                          QueryRenderer::QueryExecCB query_exec_func,
-                                          const int compress_level = -1,
-                                          const bool do_hit_test = false,
-                                          const bool do_depth_test = false);
+  QueryRenderer::RenderRequestInfo render(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int64_t widget_id,
+      const std::string& vega_json,
+      const std::string& nonce,
+      Executor* executor,
+      QueryRenderer::QueryRenderManager* render_manager,
+      RenderInfo* render_info,
+      QueryRenderer::QueryParseCB query_parse_func,
+      QueryRenderer::QueryExecCB query_exec_func,
+      const int compress_level = -1,
+      const bool do_hit_test = false,
+      const bool do_depth_test = false);
 #endif  // HAVE_RENDERING
 
-  TPixelTableRowResult getResultRowForPixel(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                            const int64_t widget_id,
-                                            const TPixel& pixel,
-                                            const std::map<std::string, std::vector<std::string>>& table_col_names,
-                                            const bool column_format,
-                                            const int32_t pixelRadius);
+  TPixelTableRowResult getResultRowForPixel(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int64_t widget_id,
+      const TPixel& pixel,
+      const std::map<std::string, std::vector<std::string>>& table_col_names,
+      const bool column_format,
+      const int32_t pixelRadius);
 
   // Used for DDL statements
-  std::vector<TQueryResult> forwardQueryToLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                 const std::string& query_str);
+  std::vector<TQueryResult> forwardQueryToLeaves(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const std::string& query_str);
 
-  TQueryResult forwardQueryToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                  const std::string& query_str,
-                                  const size_t leaf_idx);
+  TQueryResult forwardQueryToLeaf(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const std::string& query_str,
+      const size_t leaf_idx);
 
   void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                         const size_t leaf_idx,
@@ -117,22 +121,26 @@ class LeafAggregator {
 
   std::vector<TServerStatus> getLeafStatus(TSessionId session);
 
-  std::vector<TNodeMemoryInfo> getLeafMemoryInfo(TSessionId session, Data_Namespace::MemoryLevel memory_level);
+  std::vector<TNodeMemoryInfo> getLeafMemoryInfo(
+      TSessionId session,
+      Data_Namespace::MemoryLevel memory_level);
 
   TClusterHardwareInfo getHardwareInfo(TSessionId session);
 
  private:
-  std::vector<TPendingQuery> startQueryOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                const std::string& query_ra,
-                                                const bool just_explain);
+  std::vector<TPendingQuery> startQueryOnLeaves(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const std::string& query_ra,
+      const bool just_explain);
 
   void broadcastResultSet(const ResultSet* result_set,
                           const TRowDescriptor& row_desc,
                           const std::vector<TPendingQuery>& pending_queries) const;
 
-  std::vector<TPendingRenderQuery> startRenderOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                       const int64_t widget_id,
-                                                       const std::string& vega_json);
+  std::vector<TPendingRenderQuery> startRenderOnLeaves(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int64_t widget_id,
+      const std::string& vega_json);
 
   typedef std::map<TSessionId, std::vector<TSessionId>> SessionMap;
 

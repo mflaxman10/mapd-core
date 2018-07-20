@@ -1,11 +1,11 @@
 #include "PerGpuData.h"
-#include "Rendering/QueryFramebuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/QueryAccumTxPool.h"
-#include "Rendering/QueryRenderSMAAPass.h"
-#include "Rendering/DistributedRenderBufferCompositor.h"
 #include <Rendering/Renderer/GL/GLRenderer.h>
+#include "Rendering/DistributedRenderBufferCompositor.h"
+#include "Rendering/QueryAccumTxPool.h"
+#include "Rendering/QueryFramebuffer.h"
+#include "Rendering/QueryIdMapPboPool.h"
+#include "Rendering/QueryRenderCompositor.h"
+#include "Rendering/QueryRenderSMAAPass.h"
 
 namespace QueryRenderer {
 
@@ -53,7 +53,8 @@ void RootPerGpuData::resize(const size_t width,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
   CHECK(msFramebufferPtr);
 
-  ::Rendering::GL::GLRenderer* prevRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+  ::Rendering::GL::GLRenderer* prevRenderer =
+      ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
   bool reset = false;
 
   auto setRenderer = [prevRenderer, &reset](::Rendering::GL::GLRenderer* renderer) {
@@ -68,7 +69,8 @@ void RootPerGpuData::resize(const size_t width,
   const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
 
   // need to resize the compositor first
-  if (compositorPtr && (compositorPtr->getWidth() < widthToUse || compositorPtr->getHeight() < heightToUse)) {
+  if (compositorPtr && (compositorPtr->getWidth() < widthToUse ||
+                        compositorPtr->getHeight() < heightToUse)) {
     setRenderer(compositorPtr->getGLRenderer());
     compositorPtr->resize(widthToUse, heightToUse);
   }
@@ -79,17 +81,20 @@ void RootPerGpuData::resize(const size_t width,
     accumTxPoolPtr->resize(widthToUse, heightToUse);
   }
 
-  if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse || aaFramebufferPtr->getHeight() < heightToUse)) {
+  if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
+                           aaFramebufferPtr->getHeight() < heightToUse)) {
     setRenderer(aaFramebufferPtr->getGLRenderer());
     aaFramebufferPtr->resize(widthToUse, heightToUse);
   }
 
-  if (smaaPassPtr && (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
+  if (smaaPassPtr &&
+      (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
     setRenderer(smaaPassPtr->getGLRenderer());
     smaaPassPtr->resize(widthToUse, heightToUse);
   }
 
-  if (distCompPtr && (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
+  if (distCompPtr &&
+      (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
     setRenderer(distCompPtr->getGLRenderer());
     distCompPtr->resize(widthToUse, heightToUse);
   }
@@ -99,7 +104,8 @@ void RootPerGpuData::resize(const size_t width,
   }
 }
 
-QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(size_t width, size_t height) {
+QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(size_t width,
+                                                                      size_t height) {
   CHECK(pboPoolUIntPtr);
   return pboPoolUIntPtr->getInactiveRsrc(width, height);
 }
@@ -109,7 +115,8 @@ void RootPerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   pboPoolUIntPtr->setRsrcInactive(pbo);
 }
 
-QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(size_t width, size_t height) {
+QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(size_t width,
+                                                                       size_t height) {
   CHECK(pboPoolIntPtr);
   return pboPoolIntPtr->getInactiveRsrc(width, height);
 }
@@ -119,7 +126,8 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
+QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
+    QueryRenderCompositorShPtr& compositorPtr) {
   if (!accumTxPoolPtr) {
     auto glRenderer = std::dynamic_pointer_cast<::Rendering::GL::GLRenderer>(rendererPtr);
     CHECK(glRenderer);
@@ -156,7 +164,8 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 GpuId BasePerGpuData::getGpuId() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
 
-  RUNTIME_EX_ASSERT(qrmGpuDataShPtr, "Cannot get gpu id. Root gpu info has been deleted.");
+  RUNTIME_EX_ASSERT(qrmGpuDataShPtr,
+                    "Cannot get gpu id. Root gpu info has been deleted.");
   return qrmGpuDataShPtr->gpuId;
 }
 
@@ -223,7 +232,8 @@ QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() {
   return qrmGpuDataShPtr->getAntiAliasingFramebuffer();
 }
 
-QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(size_t width, size_t height) {
+QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(size_t width,
+                                                                      size_t height) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getInactiveRowIdMapPbo(width, height);
@@ -236,7 +246,8 @@ void BasePerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   }
 }
 
-QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(size_t width, size_t height) {
+QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(size_t width,
+                                                                       size_t height) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getInactiveTableIdMapPbo(width, height);
@@ -254,7 +265,8 @@ bool BasePerGpuData::hasAccumTxPool() const {
   return (qrmGpuDataShPtr != nullptr && qrmGpuDataShPtr->hasAccumTxPool());
 }
 
-QueryAccumTxPoolShPtr BasePerGpuData::getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr) {
+QueryAccumTxPoolShPtr BasePerGpuData::getAccumTxPool(
+    QueryRenderCompositorShPtr& compositorPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getAccumTxPool(compositorPtr);

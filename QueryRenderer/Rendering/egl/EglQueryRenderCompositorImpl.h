@@ -6,19 +6,19 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 
-#include <Rendering/Renderer/GL/egl/Types.h>
 #include <CudaMgr/CudaMgr.h>
+#include <Rendering/Renderer/GL/egl/Types.h>
 
-#include "../QueryRenderCompositor.h"
-#include "../../Scales/Types.h"
-#include "../../PerGpuData.h"
-#include <memory>
-#include <map>
-#include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/member.hpp>
+#include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/tag.hpp>
+#include <boost/multi_index_container.hpp>
+#include <map>
+#include <memory>
+#include "../../PerGpuData.h"
+#include "../../Scales/Types.h"
+#include "../QueryRenderCompositor.h"
 
 #ifndef HAVE_CUDA
 typedef int CUgraphicsResource;
@@ -28,7 +28,8 @@ namespace QueryRenderer {
 namespace Impl {
 namespace EGL {
 
-typedef std::unordered_map<::Rendering::GL::Resources::GLTexture2d*, ::Rendering::GL::Resources::GLTexture2dWkPtr>
+typedef std::unordered_map<::Rendering::GL::Resources::GLTexture2d*,
+                           ::Rendering::GL::Resources::GLTexture2dWkPtr>
     AccumulatorMap;
 typedef std::vector<AccumulatorMap> AccumulatorArray;
 
@@ -40,7 +41,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
 
     CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const ::Rendering::GL::GLRendererShPtr& rendererPtr, const CUcontext& ctx);
+    CudaStateGuard(const ::Rendering::GL::GLRendererShPtr& rendererPtr,
+                   const CUcontext& ctx);
     ~CudaStateGuard();
 
     void mapCudaRsrc(CUgraphicsResource& cudaRsrc);
@@ -51,17 +53,21 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ~EglQueryRenderCompositorImpl();
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(::Rendering::GL::GLRenderer* renderer,
-                                                                  FboColorBuffer texType) final;
+  ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboColorBuffer texType) final;
 
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(::Rendering::GL::GLRenderer* renderer,
-                                                                        FboRenderBuffer rboType) final;
+  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboRenderBuffer rboType) final;
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray) final;
 
-  void unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex, size_t accumIdx) final;
+  void unregisterAccumulatorTexture(
+      const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+      size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
   void render(QueryRenderer* queryRenderer,
@@ -69,7 +75,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
 
-  ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() final {
+  ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr()
+      final {
     return _accumulationTextureArray;
   }
 
@@ -142,7 +149,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     CUgraphicsResource txCudaRsrc;
 
     ConsumedRsrc() : txPtr(nullptr), txWkPtr(), txCudaRsrc(0) {}
-    ConsumedRsrc(::Rendering::GL::Resources::GLTexture2dShPtr& txShPtr) : txPtr(txShPtr.get()), txWkPtr(txShPtr) {}
+    ConsumedRsrc(::Rendering::GL::Resources::GLTexture2dShPtr& txShPtr)
+        : txPtr(txShPtr.get()), txWkPtr(txShPtr) {}
 
     void set(::Rendering::GL::Resources::GLTexture2dShPtr& tx) {
       txPtr = tx.get();
@@ -172,9 +180,10 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
       ConsumedRsrc,
       ::boost::multi_index::indexed_by<
           // hashed on resource pointer
-          ::boost::multi_index::hashed_unique<::boost::multi_index::member<ConsumedRsrc,
-                                                                           ::Rendering::GL::Resources::GLTexture2d*,
-                                                                           &ConsumedRsrc::txPtr>>,
+          ::boost::multi_index::hashed_unique<
+              ::boost::multi_index::member<ConsumedRsrc,
+                                           ::Rendering::GL::Resources::GLTexture2d*,
+                                           &ConsumedRsrc::txPtr>>,
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
       ConsumedRsrcMap;
 

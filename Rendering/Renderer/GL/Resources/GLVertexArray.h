@@ -1,12 +1,12 @@
 #ifndef RENDERING_GL_RESOURCES_GLVERTEXARRAY_H_
 #define RENDERING_GL_RESOURCES_GLVERTEXARRAY_H_
 
-#include "Types.h"
-#include "GLResource.h"
 #include <map>
-#include <vector>
-#include <string>
 #include <set>
+#include <string>
+#include <vector>
+#include "GLResource.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -94,7 +94,9 @@ class GLVertexArray : public GLResource {
       vboAndLayout.second.reset();
     }
 
-    void set(const size_t newCount, const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) {
+    void set(const size_t newCount,
+             const GLVertexBufferShPtr& vbo,
+             const GLBufferLayoutShPtr& layout) {
       count = newCount;
       vboAndLayout.first = vbo;
       vboAndLayout.second = layout;
@@ -143,8 +145,12 @@ class GLVertexArray : public GLResource {
                           const VboAttrToShaderAttrList& attrPairs,
                           const size_t numInstancesPerAttr = 0);
 
-  std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize(GLRenderer* renderer);
-  void _postInitialize(const GLIndexBufferShPtr& iboPtr, gl::GLint currVao, gl::GLint currVbo, gl::GLint currIbo);
+  std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize(
+      GLRenderer* renderer);
+  void _postInitialize(const GLIndexBufferShPtr& iboPtr,
+                       gl::GLint currVao,
+                       gl::GLint currVbo,
+                       gl::GLint currIbo);
   void _initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                    const GLIndexBufferShPtr& iboPtr,
                    GLRenderer* renderer);

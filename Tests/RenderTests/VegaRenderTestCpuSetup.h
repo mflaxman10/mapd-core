@@ -17,7 +17,9 @@ struct UniformRandomNumberGenerator {
   std::default_random_engine generator;
   std::uniform_real_distribution<T>* distribution;
 
-  UniformRandomNumberGenerator(int min, int max) { distribution = new std::uniform_real_distribution<T>(min, max); }
+  UniformRandomNumberGenerator(int min, int max) {
+    distribution = new std::uniform_real_distribution<T>(min, max);
+  }
   ~UniformRandomNumberGenerator() { delete distribution; }
 
   T operator()() { return (*this->distribution)(generator); }

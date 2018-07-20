@@ -1,17 +1,17 @@
 #include "Licensing/Licensing.h"
+#include <glog/logging.h>
+#include <boost/algorithm/string.hpp>
+#include <boost/algorithm/string/regex.hpp>
+#include <boost/filesystem.hpp>
 #include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <string>
-#include <boost/algorithm/string.hpp>
-#include <boost/algorithm/string/regex.hpp>
-#include <boost/filesystem.hpp>
-#include <glog/logging.h>
-#include "rapidjson/document.h"
-#include "rapidjson/prettywriter.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "libjwt.h"
+#include "rapidjson/document.h"
+#include "rapidjson/prettywriter.h"
 
 #define CLAIMS_HAS_MEMBER(member, exp) \
   if (document.HasMember(member)) {    \
@@ -27,10 +27,12 @@ License::License(const std::string& license_path) {
   updateClaimsFromPath(license_path_.string());
 }
 
-void License::setNewClaims(const std::string& token_in, const std::string& base_data_path) {
+void License::setNewClaims(const std::string& token_in,
+                           const std::string& base_data_path) {
 #ifdef HAVE_LICENSING
   license_path_ = boost::filesystem::path(base_data_path) / "mapd.license";
-  auto token = boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
+  auto token =
+      boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
   boost::trim_if(token, boost::is_any_of("."));
 
   updateClaims(token);
@@ -89,8 +91,9 @@ void License::updateClaims(const std::string& token) {
   std::string iss = document["iss"].GetString();
 
   if (cur_ts < nbf && iss != "MapD-QA-Override") {
-    throw std::runtime_error("license not valid yet: current time: " + std::to_string(cur_ts) +
-                             " not before: " + std::to_string(nbf));
+    throw std::runtime_error(
+        "license not valid yet: current time: " + std::to_string(cur_ts) +
+        " not before: " + std::to_string(nbf));
   } else if (cur_ts > exp && iss != "MapD-QA-Override") {
     throw std::runtime_error("license expired: current time: " + std::to_string(cur_ts) +
                              " expiration: " + std::to_string(exp));
@@ -128,9 +131,11 @@ void License::updateClaims(const std::string& token) {
   CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
   CLAIMS_HAS_MEMBER("num_nodes", claims_.num_nodes = document["num_nodes"].GetInt());
   CLAIMS_HAS_MEMBER("allow_ldap", claims_.allow_ldap = document["allow_ldap"].GetBool());
-  CLAIMS_HAS_MEMBER("allow_distributed", claims_.allow_distributed = document["allow_distributed"].GetBool());
+  CLAIMS_HAS_MEMBER("allow_distributed",
+                    claims_.allow_distributed = document["allow_distributed"].GetBool());
   CLAIMS_HAS_MEMBER("allow_ha", claims_.allow_ha = document["allow_ha"].GetBool());
-  CLAIMS_HAS_MEMBER("allow_rendering", claims_.allow_rendering = document["allow_rendering"].GetBool());
+  CLAIMS_HAS_MEMBER("allow_rendering",
+                    claims_.allow_rendering = document["allow_rendering"].GetBool());
   CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
 }
 
@@ -161,4 +166,4 @@ std::string License::getSignedClaims(const std::string& nonce) {
   return std::string(signed_token.r0);
 }
 
-}  // Licensing
+}  // namespace Licensing

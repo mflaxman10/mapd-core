@@ -1,7 +1,7 @@
 #include "BaseSettings.h"
-#include "../RenderError.h"
 #include <algorithm>
 #include <iostream>
+#include "../RenderError.h"
 
 namespace Rendering {
 
@@ -13,13 +13,15 @@ BaseSettings::BaseSettings(IntSettings intSettingsToUse, StrSettings strSettings
     for (const auto& itr : intSettingsToUse) {
       IntSetting setting = static_cast<IntSetting>(itr);
 
-      _intSettings.insert({{Rendering::Settings::to_string(setting), static_cast<int32_t>(IntConstant::DEFAULT)}});
+      _intSettings.insert({{Rendering::Settings::to_string(setting),
+                            static_cast<int32_t>(IntConstant::DEFAULT)}});
     }
   } else {
     for (std::size_t i = 0; i < static_cast<std::size_t>(IntSetting::ALL); ++i) {
       IntSetting setting = static_cast<IntSetting>(i);
 
-      _intSettings.insert({{Rendering::Settings::to_string(setting), static_cast<int32_t>(IntConstant::DEFAULT)}});
+      _intSettings.insert({{Rendering::Settings::to_string(setting),
+                            static_cast<int32_t>(IntConstant::DEFAULT)}});
     }
   }
 
@@ -43,8 +45,7 @@ BaseSettings::BaseSettings(const BaseSettings& baseSettings) {
   _strSettings = baseSettings._strSettings;
 }
 
-BaseSettings::~BaseSettings() {
-}
+BaseSettings::~BaseSettings() {}
 
 BaseSettings& BaseSettings::operator=(const BaseSettings& rhs) {
   _intSettings = rhs._intSettings;
@@ -81,7 +82,8 @@ void BaseSettings::setIntSetting(IntSetting setting, IntConstant val) {
 
 int32_t BaseSettings::getIntSetting(const std::string& setting) const {
   auto itr = _intSettings.find(setting);
-  RUNTIME_EX_ASSERT(itr != _intSettings.end(), setting + " is not a valid window int setting.");
+  RUNTIME_EX_ASSERT(itr != _intSettings.end(),
+                    setting + " is not a valid window int setting.");
 
   return itr->second;
 }
@@ -114,7 +116,8 @@ void BaseSettings::setStrSetting(StrSetting setting, const std::string& val) {
 
 std::string BaseSettings::getStrSetting(const std::string& setting) const {
   auto itr = _strSettings.find(setting);
-  RUNTIME_EX_ASSERT(itr != _strSettings.end(), "\"" + setting + "\" is not a valid window string setting.");
+  RUNTIME_EX_ASSERT(itr != _strSettings.end(),
+                    "\"" + setting + "\" is not a valid window string setting.");
 
   return itr->second;
 }
@@ -139,7 +142,9 @@ void BaseSettings::copyFrom(const BaseSettings& settings) {
   }
 }
 
-bool isSettingActive(const BaseSettings& settings, IntSetting isActiveSetting, bool defaultVal) {
+bool isSettingActive(const BaseSettings& settings,
+                     IntSetting isActiveSetting,
+                     bool defaultVal) {
   bool rtn = defaultVal;
   IntConstant isActive = settings.getIntSettingAsConstant(isActiveSetting);
   switch (isActive) {
@@ -152,8 +157,8 @@ bool isSettingActive(const BaseSettings& settings, IntSetting isActiveSetting, b
 
     default:
       // allow to pass thru
-      LOG(WARNING) << isActive << " is an invalid value for " << isActiveSetting << " setting. Using default ("
-                   << defaultVal << ").";
+      LOG(WARNING) << isActive << " is an invalid value for " << isActiveSetting
+                   << " setting. Using default (" << defaultVal << ").";
 
     case IntConstant::UNDEFINED:
     case IntConstant::DEFAULT:

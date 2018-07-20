@@ -26,16 +26,15 @@ WindowSettings::WindowSettings()
                     IntSetting::BITS_ACCUM_ALPHA,
                     IntSetting::NUM_SAMPLES_PER_PIXEL},
 
-                   {StrSetting::NAME, StrSetting::DISPLAY}),
-      _viewport() {
-}
+                   {StrSetting::NAME, StrSetting::DISPLAY})
+    , _viewport() {}
 
-WindowSettings::WindowSettings(const WindowSettings& windowSettings) : BaseSettings(windowSettings) {
+WindowSettings::WindowSettings(const WindowSettings& windowSettings)
+    : BaseSettings(windowSettings) {
   _viewport = windowSettings._viewport;
 }
 
-WindowSettings::~WindowSettings() {
-}
+WindowSettings::~WindowSettings() {}
 
 WindowSettings& WindowSettings::operator=(const WindowSettings& rhs) {
   BaseSettings::operator=(rhs);
@@ -86,7 +85,10 @@ void WindowSettings::setViewport(int x, int y, int w, int h) {
 }
 
 void WindowSettings::setViewport(const Objects::Viewport& viewport) {
-  setViewport(_viewport.getXPos(), _viewport.getYPos(), _viewport.getWidth(), _viewport.getHeight());
+  setViewport(_viewport.getXPos(),
+              _viewport.getYPos(),
+              _viewport.getWidth(),
+              _viewport.getHeight());
 }
 
 std::string WindowSettings::getName() const {
@@ -100,8 +102,8 @@ int32_t WindowSettings::getViewportSetting(const WindowSettings& settings,
   IntConstant val = convertToIntConstant(rtn);
   switch (val) {
     case IntConstant::OFF:
-      LOG(WARNING) << val << " is an invalid value for " << viewportSetting << " window setting. Using default ("
-                   << defaultVal << ").";
+      LOG(WARNING) << val << " is an invalid value for " << viewportSetting
+                   << " window setting. Using default (" << defaultVal << ").";
 
     case IntConstant::UNDEFINED:
     case IntConstant::DEFAULT:

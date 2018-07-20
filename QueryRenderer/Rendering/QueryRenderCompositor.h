@@ -1,17 +1,17 @@
 #ifndef QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 #define QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 
-#include "../Types.h"
-#include "Types.h"
-#include "QueryFramebuffer.h"
-#include "../Scales/Types.h"
 #include <Rendering/RenderError.h>
-#include <Rendering/Types.h>
-#include <Rendering/Renderer/GL/Types.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/GLRenderer.h>
-#include <unordered_set>
+#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/Renderer/GL/Types.h>
+#include <Rendering/Types.h>
 #include <memory>
+#include <unordered_set>
+#include "../Scales/Types.h"
+#include "../Types.h"
+#include "QueryFramebuffer.h"
+#include "Types.h"
 
 namespace QueryRenderer {
 
@@ -80,15 +80,20 @@ class QueryRenderCompositorImpl {
                                                 int width = -1,
                                                 int height = -1) {
     CHECK(_framebufferPtr);
-    return _framebufferPtr->readRowIdBuffer(leastSignificantBits, startx, starty, width, height);
+    return _framebufferPtr->readRowIdBuffer(
+        leastSignificantBits, startx, starty, width, height);
   }
 
-  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1) {
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
+                                         size_t starty = 0,
+                                         int width = -1,
+                                         int height = -1) {
     CHECK(_framebufferPtr);
     return _framebufferPtr->readTableIdBuffer(startx, starty, width, height);
   }
 
-  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits) {
+  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
+                            const bool leastSignificantBits) {
     CHECK(_framebufferPtr);
     _framebufferPtr->copyRowIdBufferToPbo(pbo, leastSignificantBits);
   }
@@ -98,18 +103,22 @@ class QueryRenderCompositorImpl {
     _framebufferPtr->copyTableIdBufferToPbo(pbo);
   }
 
-  virtual ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(::Rendering::GL::GLRenderer* renderer,
-                                                                          FboColorBuffer texType) = 0;
+  virtual ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboColorBuffer texType) = 0;
 
-  virtual ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(::Rendering::GL::GLRenderer* renderer,
-                                                                                FboRenderBuffer rboType) = 0;
+  virtual ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboRenderBuffer rboType) = 0;
 
-  virtual void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-                                          size_t accumIdx,
-                                          size_t numTexturesInArray) = 0;
+  virtual void registerAccumulatorTexture(
+      ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+      size_t accumIdx,
+      size_t numTexturesInArray) = 0;
 
-  virtual void unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-                                            size_t accumIdx) = 0;
+  virtual void unregisterAccumulatorTexture(
+      const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+      size_t accumIdx) = 0;
 
   virtual void unregisterAllAccumulatorTextures() = 0;
 
@@ -124,7 +133,8 @@ class QueryRenderCompositorImpl {
                       PerPassGpuCBFunc perPassGpuOverrideCB,
                       PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
-  virtual ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() = 0;
+  virtual ::Rendering::GL::Resources::GLTexture2dArrayShPtr
+  getAccumulationTextureArrayPtr() = 0;
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
@@ -137,10 +147,11 @@ class QueryRenderCompositorImpl {
                             const bool doStencil)
       : _renderManager(prnt), _framebufferPtr(nullptr) {
     CHECK(rendererPtr);
-    ::Rendering::GL::GLRenderer* renderer = dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get());
+    ::Rendering::GL::GLRenderer* renderer =
+        dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get());
     CHECK(renderer);
-    _framebufferPtr.reset(
-        new QueryFramebuffer(renderer, width, height, doHitTest, doDepthTest, doStencil, numSamples));
+    _framebufferPtr.reset(new QueryFramebuffer(
+        renderer, width, height, doHitTest, doDepthTest, doStencil, numSamples));
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -173,7 +184,10 @@ class QueryRenderCompositor {
                                PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
                                PassCompleteCBFunc passCompleteOverrideCB = nullptr);
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
+                                                 size_t starty = 0,
+                                                 int width = -1,
+                                                 int height = -1);
 
   std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
                                                 size_t startx = 0,
@@ -181,22 +195,30 @@ class QueryRenderCompositor {
                                                 int width = -1,
                                                 int height = -1);
 
-  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
+                                         size_t starty = 0,
+                                         int width = -1,
+                                         int height = -1);
 
-  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits = true);
+  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
+                            const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(::Rendering::GL::GLRenderer* renderer,
-                                                                  FboColorBuffer texType);
+  ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboColorBuffer texType);
 
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(::Rendering::GL::GLRenderer* renderer,
-                                                                        FboRenderBuffer rboType);
+  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
+      ::Rendering::GL::GLRenderer* renderer,
+      FboRenderBuffer rboType);
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray);
 
-  void unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex, size_t accumIdx);
+  void unregisterAccumulatorTexture(
+      const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+      size_t accumIdx);
   void unregisterAllAccumulatorTextures();
 
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();

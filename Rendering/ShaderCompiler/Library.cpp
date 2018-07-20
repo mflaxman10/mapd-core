@@ -3,11 +3,11 @@
 
 #include <rapidjson/document.h>
 
-#include <iostream>
+#include <algorithm>
 #include <array>
 #include <fstream>
+#include <iostream>
 #include <set>
-#include <algorithm>
 
 namespace Rendering {
 namespace ShaderCompiler {
@@ -39,7 +39,8 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
 
   // TODO(scb): schema for validation
   Document manifest;
-  RUNTIME_EX_ASSERT(!manifest.Parse(jsonStr.c_str()).HasParseError(), "Error parsing shader manifest.");
+  RUNTIME_EX_ASSERT(!manifest.Parse(jsonStr.c_str()).HasParseError(),
+                    "Error parsing shader manifest.");
 
   Value& sources = manifest["sources"];
   if (sources.IsArray()) {
@@ -48,13 +49,16 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
       Value& file_path = source["file_path"];
       Value& internal_path = source["internal_path"];
 
-      std::string internal_name(std::string(internal_path.GetString()) + name.GetString());
-      RUNTIME_EX_ASSERT(!contains(internal_name), "Shader already exists in library: " + internal_name);
+      std::string internal_name(std::string(internal_path.GetString()) +
+                                name.GetString());
+      RUNTIME_EX_ASSERT(!contains(internal_name),
+                        "Shader already exists in library: " + internal_name);
 
       std::string external_file(path + file_path.GetString() + "/" + name.GetString());
       std::string code = readFile(external_file);
 
-      RUNTIME_EX_ASSERT(!code.empty(), "Error reading shader file: \"" + external_file + "\".");
+      RUNTIME_EX_ASSERT(!code.empty(),
+                        "Error reading shader file: \"" + external_file + "\".");
 
       _map[internal_name] = code;
     }
@@ -62,7 +66,8 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
 }
 
 void Library::add(const std::string& internal_name, const std::string& code) {
-  RUNTIME_EX_ASSERT(!contains(internal_name), "shader already exists in library: " + internal_name);
+  RUNTIME_EX_ASSERT(!contains(internal_name),
+                    "shader already exists in library: " + internal_name);
   _map[internal_name] = code;
 }
 
@@ -72,10 +77,10 @@ bool Library::contains(const std::string& filename) const {
 
 const std::string& Library::get(const std::string& filename) const {
   auto itr = _map.find(filename);
-  RUNTIME_EX_ASSERT(itr != _map.cend(), "Failed to find shader " + filename + " in library.");
+  RUNTIME_EX_ASSERT(itr != _map.cend(),
+                    "Failed to find shader " + filename + " in library.");
   return itr->second;
 }
 
-
-}
-}  // namespaces
+}  // namespace ShaderCompiler
+}  // namespace Rendering

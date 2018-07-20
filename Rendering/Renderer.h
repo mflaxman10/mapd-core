@@ -1,10 +1,10 @@
 #ifndef RENDERING_RENDERER_H_
 #define RENDERING_RENDERER_H_
 
-#include "Types.h"
+#include <vector>
 #include "Colors/Types.h"
 #include "Settings/RendererSettings.h"
-#include <vector>
+#include "Types.h"
 
 namespace Rendering {
 
@@ -23,7 +23,10 @@ class Renderer {
 
   virtual void setClearColor(const Colors::ColorRGBA& color) = 0;
   virtual void setClearColor(const std::array<float, 4>& color) = 0;
-  virtual void setClearColor(const float r, const float g, const float b, const float a) = 0;
+  virtual void setClearColor(const float r,
+                             const float g,
+                             const float b,
+                             const float a) = 0;
   virtual void setClearDepth(const float depth) = 0;
 
   virtual void clearColor() = 0;

@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_RESOURCES_GLSHADERBLOCKLAYOUT_H_
 #define RENDERING_GL_RESOURCES_GLSHADERBLOCKLAYOUT_H_
 
+#include "Enums.h"
 #include "GLBufferLayout.h"
 #include "GLShader.h"
-#include "Enums.h"
 
 namespace Rendering {
 namespace GL {
@@ -21,26 +21,31 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
   ShaderBlockLayoutType getLayoutType() const { return _layoutType; }
   size_t getNumBytesInBlock() const {
-    CHECK(!_addingAttrs)
-        << "Please call the endAddingAttrs() method before calling methods requiring the all attributes to be added.";
+    CHECK(!_addingAttrs) << "Please call the endAddingAttrs() method before calling "
+                            "methods requiring the all attributes to be added.";
     return _itemByteSize;
   }
 
-  size_t getNumBytesPerItem() const final { return _itemByteSize; }  // instead of SSBO alignment
+  size_t getNumBytesPerItem() const final {
+    return _itemByteSize;
+  }  // instead of SSBO alignment
 
   void beginAddingAttrs();
   void endAddingAttrs();
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName) {
-    CHECK(_addingAttrs) << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-    RUNTIME_EX_ASSERT(
-        _layoutType == ShaderBlockLayoutType::STD140 || _layoutType == ShaderBlockLayoutType::STD430,
-        "Cannot add attribute " + attrName +
-            ". Attributes can only be added to a std140 or std430 shader block layout via this public interface.");
+    CHECK(_addingAttrs)
+        << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
+    RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::STD140 ||
+                          _layoutType == ShaderBlockLayoutType::STD430,
+                      "Cannot add attribute " + attrName +
+                          ". Attributes can only be added to a std140 or std430 shader "
+                          "block layout via this public interface.");
 
     RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                      "GLShaderBlockLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
+                      "GLShaderBlockLayout::addAttribute(): attribute " + attrName +
+                          " already exists in the layout.");
 
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
@@ -59,10 +64,12 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
   void addAttribute(const std::string& attrName, const GLBufferAttrType type);
 
-  // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix storage order, etc.)
-  std::string buildShaderBlockCode(const std::string& blockName,
-                                   const std::string& instanceName = "",
-                                   StorageQualifier storageQualifier = StorageQualifier::IN);
+  // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix
+  // storage order, etc.)
+  std::string buildShaderBlockCode(
+      const std::string& blockName,
+      const std::string& instanceName = "",
+      StorageQualifier storageQualifier = StorageQualifier::IN);
 
   static size_t getUniformBufferAlignmentBytes();
   static size_t getShaderStorageBufferAlignmentBytes();
@@ -87,16 +94,20 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {
-    CHECK(_addingAttrs) << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
+    CHECK(_addingAttrs)
+        << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
     RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                      "GLShaderBlockLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
+                      "GLShaderBlockLayout::addAttribute(): attribute " + attrName +
+                          " already exists in the layout.");
 
-    CHECK(attrIdx == _attrMap.size()) << "Trying to add an attribute " << attrName
-                                      << " to GLShaderBlockLayout, but it's being added out of order. It's index is "
-                                      << attrIdx << " but the attr with index " << _attrMap.size()
-                                      << " is next in line to be added.";
+    CHECK(attrIdx == _attrMap.size())
+        << "Trying to add an attribute " << attrName
+        << " to GLShaderBlockLayout, but it's being added out of order. It's index is "
+        << attrIdx << " but the attr with index " << _attrMap.size()
+        << " is next in line to be added.";
 
-    CHECK(_layoutType == ShaderBlockLayoutType::PACKED || _layoutType == ShaderBlockLayoutType::SHARED);
+    CHECK(_layoutType == ShaderBlockLayoutType::PACKED ||
+          _layoutType == ShaderBlockLayoutType::SHARED);
 
     // TODO(croot): does the appropriate context need to be active?
     GLShaderShPtr shader = _shaderPtr.lock();
@@ -108,12 +119,20 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     gl::GLint offset = -1;
     if (_bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
       const gl::GLenum property[1] = {gl::GL_OFFSET};
-      MAPD_CHECK_GL_ERROR(
-          glGetProgramResourceiv(shader->getId(), gl::GL_BUFFER_VARIABLE, attrIdx, 1, property, 1, nullptr, &offset));
+      MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(shader->getId(),
+                                                 gl::GL_BUFFER_VARIABLE,
+                                                 attrIdx,
+                                                 1,
+                                                 property,
+                                                 1,
+                                                 nullptr,
+                                                 &offset));
     } else if (_bufferType == GLBufferType::UNIFORM_BUFFER) {
-      MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
+      MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(
+          shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
     }
-    CHECK(offset >= 0) << "Attribute " << attrName << " not found. Cannot retrieve its offset.";
+    CHECK(offset >= 0) << "Attribute " << attrName
+                       << " not found. Cannot retrieve its offset.";
 
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);

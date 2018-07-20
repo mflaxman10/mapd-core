@@ -7,7 +7,9 @@ namespace QueryRenderer {
 
 class PointMark : public BaseMark {
  public:
-  PointMark(const rapidjson::Value& obj, const rapidjson::Pointer& objPath, const QueryRendererContextShPtr& ctx);
+  PointMark(const rapidjson::Value& obj,
+            const rapidjson::Pointer& objPath,
+            const QueryRendererContextShPtr& ctx);
   ~PointMark();
 
   bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;

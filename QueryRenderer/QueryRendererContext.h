@@ -1,17 +1,17 @@
 #ifndef QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 #define QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 
-#include "Types.h"
-#include "QueryRenderer.h"
-#include "Marks/Types.h"
-#include "Data/Types.h"
-#include "Projections/Types.h"
-#include "Scales/Types.h"
-#include "Utils/RapidJSONUtils.h"
-#include "Data/Transforms/Enums.h"
-#include <Rendering/ShaderCompiler/Types.h>
-#include <Rendering/Math/Matrix2d.h>
 #include <CudaMgr/CudaMgr.h>
+#include <Rendering/Math/Matrix2d.h>
+#include <Rendering/ShaderCompiler/Types.h>
+#include "Data/Transforms/Enums.h"
+#include "Data/Types.h"
+#include "Marks/Types.h"
+#include "Projections/Types.h"
+#include "QueryRenderer.h"
+#include "Scales/Types.h"
+#include "Types.h"
+#include "Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -37,13 +37,17 @@ class QueryRendererContext {
   ~QueryRendererContext();
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  const ::Rendering::ShaderCompiler::LibraryShPtr getShaderLibrary() const { return _shaderLibrary; }
-  
+  const ::Rendering::ShaderCompiler::LibraryShPtr getShaderLibrary() const {
+    return _shaderLibrary;
+  }
+
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
   void setWidthHeight(const size_t width, const size_t height);
 
-  const ::Rendering::Math::Matrix2d<float>& getViewProjMatrix() const { return _viewProjMatrix.getDataRef(); }
+  const ::Rendering::Math::Matrix2d<float>& getViewProjMatrix() const {
+    return _viewProjMatrix.getDataRef();
+  }
 
   const std::string& getUserId() const { return _userWidget.userId; }
   int getWidgetId() const { return _userWidget.widgetId; }
@@ -84,7 +88,8 @@ class QueryRendererContext {
   bool hasScale(const std::string& scaleConfigName) const;
   ScaleShPtr getScale(const std::string& scaleConfigName) const;
 
-  bool isJSONCacheUpToDate(const rapidjson::Pointer& objPath, const rapidjson::Value& obj);
+  bool isJSONCacheUpToDate(const rapidjson::Pointer& objPath,
+                           const rapidjson::Value& obj);
   const rapidjson::Value* getJSONObj(const rapidjson::Pointer& objPath);
 
   const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;
@@ -92,17 +97,23 @@ class QueryRendererContext {
   size_t getNumAggRenderableMarks() const;
   size_t getNumSoloAggRenderableMarks() const;
 
-  RefCallbackId subscribeToRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj, RefEventCallback cb);
-  void unsubscribeFromRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj, const RefCallbackId cbId);
+  RefCallbackId subscribeToRefEvent(const RefEventType eventType,
+                                    const RefObjShPtr& eventObj,
+                                    RefEventCallback cb);
+  void unsubscribeFromRefEvent(const RefEventType eventType,
+                               const RefObjShPtr& eventObj,
+                               const RefCallbackId cbId);
   void fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj);
   void fireRefEvent(const RefEventType eventType, const JSONRefObject* eventObj);
 
-  PropUpdateCallbackId subscribeToPropEvent(const std::string& propName,
-                                            std::function<void(const size_t, const size_t)> cbFunc);
+  PropUpdateCallbackId subscribeToPropEvent(
+      const std::string& propName,
+      std::function<void(const size_t, const size_t)> cbFunc);
 
   PropUpdateCallbackId subscribeToPropEvent(
       const std::string& propName,
-      std::function<void(const ::Rendering::Math::Matrix2d<float>&, const ::Rendering::Math::Matrix2d<float>&)> cbFunc);
+      std::function<void(const ::Rendering::Math::Matrix2d<float>&,
+                         const ::Rendering::Math::Matrix2d<float>&)> cbFunc);
 
   void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
@@ -124,7 +135,8 @@ class QueryRendererContext {
 
   DistribDataAggMode getCurrentAggWriteMode() const { return _currWriteMode; }
   bool hasAggData(const DistribDataAggMode aggMode) const;
-  bool hasAggData(const std::string& evaluatorName, const DistribDataAggMode aggMode) const;
+  bool hasAggData(const std::string& evaluatorName,
+                  const DistribDataAggMode aggMode) const;
   bool hasAggData(const std::string& evaluatorName,
                   const std::string& tableName,
                   const std::string& attrName,
@@ -156,7 +168,8 @@ class QueryRendererContext {
           // hashed on name
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<ProjectionName>,
-              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
+              boost::multi_index::
+                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
       ProjectionConfigMap;
   typedef ProjectionConfigMap::index<ProjectionName>::type ProjectionConfigMap_by_name;
 
@@ -169,7 +182,8 @@ class QueryRendererContext {
           // hashed on name
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<ScaleName>,
-              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
+              boost::multi_index::
+                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
       ScaleConfigMap;
 
   typedef ScaleConfigMap::index<ScaleName>::type ScaleConfigMap_by_name;
@@ -179,7 +193,8 @@ class QueryRendererContext {
     // result_type typedef required by boost
     typedef int result_type;
 
-    result_type operator()(const QueryDataTableJSONShPtr& table) const;  // operator() must be const
+    result_type operator()(
+        const QueryDataTableJSONShPtr& table) const;  // operator() must be const
   };
 
   struct DataTableName {};
@@ -192,9 +207,11 @@ class QueryRendererContext {
           // hashed on name
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<DataTableName>,
-              boost::multi_index::const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>,
+              boost::multi_index::
+                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>,
 
-          boost::multi_index::hashed_non_unique<boost::multi_index::tag<DataTableType>, DataTableTypeKey>>>
+          boost::multi_index::hashed_non_unique<boost::multi_index::tag<DataTableType>,
+                                                DataTableTypeKey>>>
       DataTableMap;
 
   typedef DataTableMap::index<DataTableName>::type DataTableMap_by_name;
@@ -203,7 +220,8 @@ class QueryRendererContext {
   typedef std::shared_ptr<BaseMark> GeomConfigShPtr;
 
   typedef std::unordered_map<RefCallbackId, RefEventCallback> EventCallbackMap;
-  typedef std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)> EventCallbacksArray;
+  typedef std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>
+      EventCallbacksArray;
 
   typedef std::unordered_map<std::string, EventCallbacksArray> EventCallbacksByNameMap;
   typedef std::unordered_map<int, EventCallbacksByNameMap> EventCallbacksMap;
@@ -244,7 +262,8 @@ class QueryRendererContext {
   AggDataMap _preAggData;
   AggDataMap _postAggData;
 
-  inline const AggDataMap* const _getAggMapFromMode(const DistribDataAggMode aggMode) const {
+  inline const AggDataMap* const _getAggMapFromMode(
+      const DistribDataAggMode aggMode) const {
     switch (aggMode) {
       case DistribDataAggMode::PRE_AGGREGATION:
         return &_preAggData;
@@ -255,7 +274,8 @@ class QueryRendererContext {
     return &_preAggData;
   }
 
-  inline std::pair<AggDataMap*, AggDataMap*> _getAggMapAndOppositeFromMode(const DistribDataAggMode aggMode) {
+  inline std::pair<AggDataMap*, AggDataMap*> _getAggMapAndOppositeFromMode(
+      const DistribDataAggMode aggMode) {
     switch (aggMode) {
       case DistribDataAggMode::PRE_AGGREGATION:
         return std::make_pair(&_preAggData, &_postAggData);
@@ -302,7 +322,9 @@ class QueryRendererContext {
       callbacks.insert({cbId, callback});
     }
 
-    bool removeCallback(const PropUpdateCallbackId cbId) { return callbacks.erase(cbId) > 0; }
+    bool removeCallback(const PropUpdateCallbackId cbId) {
+      return callbacks.erase(cbId) > 0;
+    }
 
    private:
     T currval;
@@ -313,6 +335,6 @@ class QueryRendererContext {
   EventedProperty<size_t> _height;
   EventedProperty<::Rendering::Math::Matrix2d<float>> _viewProjMatrix;
 };
-};  // QueryRenderer namespace
+};  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_QUERYRENDERERCONTEXT_H_

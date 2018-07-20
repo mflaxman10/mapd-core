@@ -44,7 +44,8 @@ class QueryRenderer {
   void setWidthHeight(size_t width, size_t height);
 
   void setJSONConfig(const std::string& configJSON, bool forceUpdate = false);
-  void setJSONDocument(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, bool forceUpdate = false);
+  void setJSONDocument(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
+                       bool forceUpdate = false);
 
   void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
@@ -57,7 +58,8 @@ class QueryRenderer {
   void render(bool inactivateRendererOnThread = true);
   RawRenderData renderRawData();
   PngData renderToPng(int compressionLevel = -1);
-  PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers, int compressionLevel);
+  PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
+                                   int compressionLevel);
 
   HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
   std::string getVegaTableNameFromIndex(const int8_t dataId) const;
@@ -85,7 +87,8 @@ class QueryRenderer {
   GpuId _pboGpu;
   QueryIdMapPixelBufferUIntShPtr _pbo1A;  // need a pbo for each of the id buffers
   QueryIdMapPixelBufferUIntWkPtr _pbo1Awk;
-  QueryIdMapPixelBufferUIntShPtr _pbo1B;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
+  QueryIdMapPixelBufferUIntShPtr
+      _pbo1B;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
   QueryIdMapPixelBufferUIntWkPtr _pbo1Bwk;
   QueryIdMapPixelBufferIntShPtr _pbo2;  // id buffers - this is for the table id
   QueryIdMapPixelBufferIntWkPtr _pbo2wk;
@@ -102,23 +105,32 @@ class QueryRenderer {
   void _clearGpuResources();
   void _clearAll(bool preserveDimensions = false);
 
-  void _initFromJSON(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, bool forceUpdate = false);
+  void _initFromJSON(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
+                     bool forceUpdate = false);
   void _initFromJSON(const std::string& configJSON, bool forceUpdate = false);
   void _resizeFramebuffers(int width, int height);
 
   void _update();
-  void _createPbo(const std::set<GpuId>& usedGpus, int width = -1, int height = -1, bool makeContextInactive = false);
+  void _createPbo(const std::set<GpuId>& usedGpus,
+                  int width = -1,
+                  int height = -1,
+                  bool makeContextInactive = false);
   void _releasePbo(bool makeContextInactive = false);
   void _updatePbo();
 
   void _releaseLineOrPolyBuffers();
 
-  void _render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread = true);
+  void _render(const std::set<GpuId>& usedGpus,
+               const bool inactivateRendererOnThread = true);
 
   bool _updateIdBuffers();
-  std::tuple<std::shared_ptr<Array2dui>, std::shared_ptr<Array2dui>, std::shared_ptr<Array2di>> _getIdBuffers();
+  std::tuple<std::shared_ptr<Array2dui>,
+             std::shared_ptr<Array2dui>,
+             std::shared_ptr<Array2di>>
+  _getIdBuffers();
 
-  QueryFramebufferShPtr _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData, QueryFramebufferShPtr& rndrFbo);
+  QueryFramebufferShPtr _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
+                                             QueryFramebufferShPtr& rndrFbo);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;

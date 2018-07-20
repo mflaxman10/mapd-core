@@ -17,28 +17,23 @@
 #ifndef _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_
 #define _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_
 
-#include <thrust/host_vector.h>
 #include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 
+#include <QueryRenderer/Interop/QueryBuffer.h>
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Shared/sqltypes.h>
-#include <QueryRenderer/Interop/QueryBuffer.h>
 
 namespace QueryEngine {
 namespace Rendering {
 namespace thrust {
 
 class PolygonDataConverter {
-
-public:
-
+ public:
   PolygonDataConverter() {}
   ~PolygonDataConverter() {}
 
-  enum class TransformMode {
-    kPassThrough,
-    kLonLatToMercator
-  };
+  enum class TransformMode { kPassThrough, kLonLatToMercator };
 
   //
   // Stage 1
@@ -78,7 +73,8 @@ public:
                      const EncodingType coords_encoding,
                      const std::vector<uint32_t> per_row_data_buffer_col_idxs,
                      const std::vector<uint32_t> per_row_data_buffer_col_offsets,
-                     const std::vector<::Rendering::GL::Resources::GLBufferAttrType> per_row_data_buffer_col_types,
+                     const std::vector<::Rendering::GL::Resources::GLBufferAttrType>
+                         per_row_data_buffer_col_types,
                      uint32_t per_row_data_buffer_stride,
                      const ::QueryRenderer::PolyCudaHandles& cuda_handles,
                      std::vector<uint32_t>& active_render_groups,
@@ -86,10 +82,9 @@ public:
                      std::vector<uint32_t>& num_polys_per_active_render_group);
 
   // vertex transform function pointer type
-  using TransformFunctionPtr = void(*)(double&, double&);
+  using TransformFunctionPtr = void (*)(double&, double&);
 
-private:
-
+ private:
   // device persistent between the two stages
   ::thrust::device_vector<uint32_t> d_sorted_row_index;
   ::thrust::device_vector<uint32_t> d_render_groups;
@@ -97,11 +92,10 @@ private:
   ::thrust::device_vector<uint32_t> d_num_polys_per_row;
   ::thrust::device_vector<uint32_t> d_first_vert_per_row;
   ::thrust::device_vector<uint32_t> d_first_poly_per_row;
-
 };
 
-} // namespace thrust
-} // namespace Rendering
-} // namespace QueryEngine
+}  // namespace thrust
+}  // namespace Rendering
+}  // namespace QueryEngine
 
-#endif // _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_
+#endif  // _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_

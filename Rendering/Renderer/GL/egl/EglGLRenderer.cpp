@@ -1,18 +1,18 @@
 #include <glbinding/Binding.h>
 
-#include "EglGLRenderer.h"
+#include <glbinding/gl/functions.h>
+#include "../MapDGL.h"
 #include "EglDisplayManager.h"
+#include "EglGLRenderer.h"
 #include "EglGLWindow.h"
 #include "MapDEGL.h"
-#include "../MapDGL.h"
-#include <glbinding/gl/functions.h>
 
 using namespace gl;
 
 namespace Rendering {
 
-using Settings::IntSetting;
 using Settings::IntConstant;
+using Settings::IntSetting;
 
 namespace GL {
 namespace EGL {
@@ -28,12 +28,15 @@ void makeWindowAndContextCurrent(const Rendering::Window* window,
 
   CHECK(dpyPtr != nullptr);
 
-  // TODO(croot): Should we make the opengl api current this every time this renderer is made current?
+  // TODO(croot): Should we make the opengl api current this every time this renderer is
+  // made current?
   MAPD_CHECK_EGL_ERROR(eglBindAPI(EGL_OPENGL_API));
   MAPD_CHECK_EGL_ERROR(eglMakeCurrent(dpyPtr->getEGLDisplay(), surface, surface, eglCtx));
 }
 
-void setupCoreProfileAttributes(std::vector<int>& attributes, bool useCoreProfile, bool useEglExt_KHR) {
+void setupCoreProfileAttributes(std::vector<int>& attributes,
+                                bool useCoreProfile,
+                                bool useEglExt_KHR) {
   if (useEglExt_KHR) {
     attributes.push_back(EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR);
     if (useCoreProfile) {
@@ -58,7 +61,8 @@ void setupCoreProfileAttributes(std::vector<int>& attributes, bool useCoreProfil
   }
 }
 
-EglGLRenderer::EglGLRenderer(const RendererSettings& settings) : GLRenderer(settings), _dpyPtr(nullptr), _eglCtx(0) {}
+EglGLRenderer::EglGLRenderer(const RendererSettings& settings)
+    : GLRenderer(settings), _dpyPtr(nullptr), _eglCtx(0) {}
 
 EglGLRenderer::~EglGLRenderer() {
   if (_eglCtx) {
@@ -67,7 +71,8 @@ EglGLRenderer::~EglGLRenderer() {
     // cleanup any resources
     _cleanupResources();
 
-    EGLBoolean rtn = MAPD_CHECK_EGL_ERROR(eglDestroyContext(_dpyPtr->getEGLDisplay(), _eglCtx));
+    EGLBoolean rtn =
+        MAPD_CHECK_EGL_ERROR(eglDestroyContext(_dpyPtr->getEGLDisplay(), _eglCtx));
     RUNTIME_EX_ASSERT(rtn == EGL_TRUE, "EGL error trying to destroy context.");
   }
 }
@@ -79,7 +84,8 @@ void EglGLRenderer::_makeActiveOnCurrentThreadImpl() {
 
 void EglGLRenderer::_makeInactiveImpl() {
   CHECK(_dpyPtr);
-  MAPD_CHECK_EGL_ERROR(eglMakeCurrent(_dpyPtr->getEGLDisplay(), EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+  MAPD_CHECK_EGL_ERROR(eglMakeCurrent(
+      _dpyPtr->getEGLDisplay(), EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
 }
 
 void EglGLRenderer::initializeGL() {
@@ -100,9 +106,10 @@ void EglGLRenderer::initializeGL() {
   // TODO(croot): do we need to do anything for RGBA16F/RGBA32F settings?
   std::vector<int> attributes;
 
-  // EGL 1.4 and EGL 1.5 handle OpenGL profiles differently. EGL 1.4 requires the EGL_KHR_create_context extension to
-  // properly pick the OpenGL core profile. EGL 1.5 does not require an extension, but sets different attributes when
-  // getting the OpenGL context.
+  // EGL 1.4 and EGL 1.5 handle OpenGL profiles differently. EGL 1.4 requires the
+  // EGL_KHR_create_context extension to properly pick the OpenGL core profile. EGL 1.5
+  // does not require an extension, but sets different attributes when getting the OpenGL
+  // context.
   bool useCoreProfile = isSettingActive(_settings, IntSetting::USE_CORE_PROFILE, true);
 
   const char* eglVersionStr = eglQueryString(dpy, EGL_VERSION);
@@ -110,10 +117,12 @@ void EglGLRenderer::initializeGL() {
   uint32_t eglMajorVersion, eglMinorVersion;
   sscanf(eglVersionStr, "%d.%d", &eglMajorVersion, &eglMinorVersion);
   RUNTIME_EX_ASSERT(eglMajorVersion == 1,
-                    "EGL version 1.x required. Current major version: " + std::to_string(eglMajorVersion));
-  RUNTIME_EX_ASSERT(eglMinorVersion > 3,
-                    "EGL version earlier than 1.4 are not supported. Current EGL version: " +
-                        std::to_string(eglMajorVersion) + "." + std::to_string(eglMinorVersion));
+                    "EGL version 1.x required. Current major version: " +
+                        std::to_string(eglMajorVersion));
+  RUNTIME_EX_ASSERT(
+      eglMinorVersion > 3,
+      "EGL version earlier than 1.4 are not supported. Current EGL version: " +
+          std::to_string(eglMajorVersion) + "." + std::to_string(eglMinorVersion));
   if (eglMinorVersion == 4) {
     // Earlier EGL version supports different attributes
     setupCoreProfileAttributes(attributes, useCoreProfile, true);
@@ -137,7 +146,8 @@ void EglGLRenderer::initializeGL() {
   // if (_parentWindowPtr->hasParent()) {
   //   const GlxGLWindow* prntGlxWindow = dynamic_cast<const GlxGLWindow*>(_prnt.get());
   //   RUNTIME_EX_ASSERT(prntGlxWindow != nullptr,
-  //                     "Error: GlxGLWindow: Cannot create shared GLX context. Parent window is not a GLX window.");
+  //                     "Error: GlxGLWindow: Cannot create shared GLX context. Parent
+  //                     window is not a GLX window.");
   //   shCtx = prntGlxWindow->getGLXContext();
   // }
 
@@ -153,14 +163,16 @@ void EglGLRenderer::initializeGL() {
         RUNTIME_EX_ASSERT(minorVersion >= 0,
                           std::to_string(minorVersion) + "is an invalid value for " +
                               Settings::to_string(IntSetting::OPENGL_MINOR) + " when " +
-                              Settings::to_string(IntSetting::OPENGL_MAJOR) + "is specified.");
+                              Settings::to_string(IntSetting::OPENGL_MAJOR) +
+                              "is specified.");
 
         break;
       }
 
       // let pass thru
-      LOG(WARNING) << "Invalid value for " << IntSetting::OPENGL_MAJOR << ". Using default (highest supported "
-                                                                          "version).";
+      LOG(WARNING) << "Invalid value for " << IntSetting::OPENGL_MAJOR
+                   << ". Using default (highest supported "
+                      "version).";
 
     case IntConstant::UNDEFINED:
     case IntConstant::DEFAULT:
@@ -172,7 +184,8 @@ void EglGLRenderer::initializeGL() {
       std::vector<int> attributes_tmp(attributes);
       attributes_tmp.push_back(EGL_NONE);
 
-      EGLContext tmpCtx = MAPD_CHECK_EGL_ERROR(eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, &attributes_tmp[0]));
+      EGLContext tmpCtx = MAPD_CHECK_EGL_ERROR(
+          eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, &attributes_tmp[0]));
 
       GLRenderer* currRenderer = GLRenderer::getCurrentThreadRenderer();
 
@@ -206,8 +219,9 @@ void EglGLRenderer::initializeGL() {
     } break;
   }
 
-  LOG(INFO) << "Renderer Setting: <" << IntSetting::OPENGL_MAJOR << ">.<" << IntSetting::OPENGL_MINOR
-            << ">: " << majorVersion << "." << minorVersion << ".";
+  LOG(INFO) << "Renderer Setting: <" << IntSetting::OPENGL_MAJOR << ">.<"
+            << IntSetting::OPENGL_MINOR << ">: " << majorVersion << "." << minorVersion
+            << ".";
 
   attributes.push_back(EGL_CONTEXT_MAJOR_VERSION);
   attributes.push_back(majorVersion);
@@ -226,7 +240,8 @@ void EglGLRenderer::initializeGL() {
 
   _eglCtx = MAPD_CHECK_EGL_ERROR(eglCreateContext(dpy, cfg, shCtx, &attributes[0]));
 
-  RUNTIME_EX_ASSERT(_eglCtx != EGL_NO_CONTEXT, "Error: EglGLRenderer: Context creation failed.");
+  RUNTIME_EX_ASSERT(_eglCtx != EGL_NO_CONTEXT,
+                    "Error: EglGLRenderer: Context creation failed.");
 
   _initGLLoader();
 }

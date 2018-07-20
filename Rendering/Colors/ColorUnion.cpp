@@ -21,7 +21,8 @@ static Rtn baseColorMemberFuncCall(const ColorType type,
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::Rendering::Colors::to_string(type) + " is not supported in a ColorUnion");
+      THROW_RUNTIME_EX("Color type " + ::Rendering::Colors::to_string(type) +
+                       " is not supported in a ColorUnion");
   }
 }
 
@@ -43,7 +44,8 @@ static Rtn baseColorMemberFuncCallConst(const ColorType type,
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::Rendering::Colors::to_string(type) + " is not supported in a ColorUnion");
+      THROW_RUNTIME_EX("Color type " + ::Rendering::Colors::to_string(type) +
+                       " is not supported in a ColorUnion");
   }
 }
 
@@ -82,7 +84,9 @@ static Rtn basePackedColorMemberFuncCallConst(const ColorType type,
 }
 
 template <typename ColorT>
-static void convertUnionColor(const ColorType type, ColorUnion::UnionColor& colorUnion, ColorT& color) {
+static void convertUnionColor(const ColorType type,
+                              ColorUnion::UnionColor& colorUnion,
+                              ColorT& color) {
   switch (type) {
     case ColorType::RGBA:
       convertColor(colorUnion.rgba, color);
@@ -99,7 +103,8 @@ static void convertUnionColor(const ColorType type, ColorUnion::UnionColor& colo
   }
 }
 
-ColorUnion::ColorUnion(const std::string& colorStr) : _tag(getColorTypeFromColorString(colorStr)) {
+ColorUnion::ColorUnion(const std::string& colorStr)
+    : _tag(getColorTypeFromColorString(colorStr)) {
   baseColorMemberFuncCall(_tag,
                           colorData,
                           &ColorRGBA::initFromCSSString,
@@ -115,8 +120,16 @@ ColorUnion::ColorUnion(const float chan0,
                        const float opacity,
                        const ColorType& type)
     : _tag(type) {
-  baseColorMemberFuncCall(
-      _tag, colorData, &ColorRGBA::set, &ColorHSL::set, &ColorLAB::set, &ColorHCL::set, chan0, chan1, chan2, opacity);
+  baseColorMemberFuncCall(_tag,
+                          colorData,
+                          &ColorRGBA::set,
+                          &ColorHSL::set,
+                          &ColorLAB::set,
+                          &ColorHCL::set,
+                          chan0,
+                          chan1,
+                          chan2,
+                          opacity);
 }
 
 ColorUnion::ColorUnion(const uint8_t c0,
@@ -128,7 +141,8 @@ ColorUnion::ColorUnion(const uint8_t c0,
   set(c0, c1, c2, opacity, type);
 }
 
-ColorUnion::ColorUnion(const std::array<uint8_t, 4>& color, const ColorType type) : ColorUnion() {
+ColorUnion::ColorUnion(const std::array<uint8_t, 4>& color, const ColorType type)
+    : ColorUnion() {
   set(color[0], color[1], color[2], color[3], type);
 }
 
@@ -176,15 +190,24 @@ void ColorUnion::set(const uint8_t c0,
                      const uint8_t c2,
                      const uint8_t opacity,
                      const ColorType type) {
-  basePackedColorMemberFuncCall(
-      type, colorData, &ColorRGBA::setFromPackedComponents, &ColorLAB::setFromPackedComponents, c0, c1, c2, opacity);
+  basePackedColorMemberFuncCall(type,
+                                colorData,
+                                &ColorRGBA::setFromPackedComponents,
+                                &ColorLAB::setFromPackedComponents,
+                                c0,
+                                c1,
+                                c2,
+                                opacity);
 
   _tag = type;
 }
 
 void ColorUnion::set(const uint32_t packedColor, const ColorType type) {
-  basePackedColorMemberFuncCall(
-      type, colorData, &ColorRGBA::setFromPackedColor, &ColorLAB::setFromPackedColor, packedColor);
+  basePackedColorMemberFuncCall(type,
+                                colorData,
+                                &ColorRGBA::setFromPackedColor,
+                                &ColorLAB::setFromPackedColor,
+                                packedColor);
 
   _tag = type;
 }
@@ -194,8 +217,16 @@ void ColorUnion::set(const float chan0,
                      const float chan2,
                      const float opacity,
                      const ColorType type) {
-  baseColorMemberFuncCall(
-      type, colorData, &ColorRGBA::set, &ColorHSL::set, &ColorLAB::set, &ColorHCL::set, chan0, chan1, chan2, opacity);
+  baseColorMemberFuncCall(type,
+                          colorData,
+                          &ColorRGBA::set,
+                          &ColorHSL::set,
+                          &ColorLAB::set,
+                          &ColorHCL::set,
+                          chan0,
+                          chan1,
+                          chan2,
+                          opacity);
 
   _tag = type;
 }
@@ -222,8 +253,12 @@ void ColorUnion::initFromPackedUInt(const uint32_t packedVal, const ColorType ty
 }
 
 float ColorUnion::opacity() const {
-  return baseColorMemberFuncCallConst(
-      _tag, colorData, &ColorRGBA::opacity, &ColorHSL::opacity, &ColorLAB::opacity, &ColorHCL::opacity);
+  return baseColorMemberFuncCallConst(_tag,
+                                      colorData,
+                                      &ColorRGBA::opacity,
+                                      &ColorHSL::opacity,
+                                      &ColorLAB::opacity,
+                                      &ColorHCL::opacity);
 }
 
 bool ColorUnion::operator==(const ColorUnion& other) const {
@@ -257,7 +292,8 @@ const std::array<float, 4>& ColorUnion::getColorArrayRef() const {
 }
 
 uint32_t ColorUnion::getPackedColor() const {
-  return basePackedColorMemberFuncCallConst(_tag, colorData, &ColorRGBA::getPackedColor, &ColorLAB::getPackedColor);
+  return basePackedColorMemberFuncCallConst(
+      _tag, colorData, &ColorRGBA::getPackedColor, &ColorLAB::getPackedColor);
 }
 
 void ColorUnion::convertToType(const ColorType colorType) {
@@ -287,8 +323,12 @@ bool ColorUnion::isValidPackedType(const ColorType colorType) {
 
 std::vector<std::string> ColorUnion::getPackedColorPrefixes() {
   std::vector<std::string> colorPrefixes;
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorRGBA::funcNames), std::end(ColorRGBA::funcNames));
-  colorPrefixes.insert(std::end(colorPrefixes), std::begin(ColorLAB::funcNames), std::end(ColorLAB::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorRGBA::funcNames),
+                       std::end(ColorRGBA::funcNames));
+  colorPrefixes.insert(std::end(colorPrefixes),
+                       std::begin(ColorLAB::funcNames),
+                       std::end(ColorLAB::funcNames));
   return colorPrefixes;
 }
 

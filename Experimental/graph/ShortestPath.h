@@ -1,11 +1,11 @@
 #ifndef _SHORTEST_PATH_H
 #define _SHORTEST_PATH_H
 
-#include <vector>
-#include <map>
-#include <string>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <string>
+#include <vector>
 using namespace std;
 
 enum Status { SUCCESS, NODE_NOT_FOUND, NO_PATH };
@@ -53,7 +53,8 @@ class ShortestPath {
     int round = 1;
     unsigned int edgeNulls = 0;
     unsigned int edgeTerminations = 0;
-    while (nodes[destNodeId] == MAX_UNSIGNED && edgeNulls + edgeTerminations < numEdges_) {
+    while (nodes[destNodeId] == MAX_UNSIGNED &&
+           edgeNulls + edgeTerminations < numEdges_) {
       edgeNulls = 0;
       edgeTerminations = 0;
       for (unsigned int e = 0; e != numEdges_; ++e) {

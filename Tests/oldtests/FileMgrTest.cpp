@@ -1,14 +1,14 @@
 #include "../FileMgr.h"
 
+#include <boost/filesystem.hpp>
 #include <cstdlib>
 #include <ctime>
-#include <vector>
 #include <iostream>
-#include <boost/filesystem.hpp>
+#include <vector>
 
-#include "gtest/gtest.h"
-#include <boost/timer/timer.hpp>
 #include <math.h>
+#include <boost/timer/timer.hpp>
+#include "gtest/gtest.h"
 
 using namespace File_Namespace;
 using namespace std;
@@ -121,7 +121,8 @@ TEST(FileMgr, deleteChunk) {
     FileMgr fm("data");
     try {
       AbstractBuffer* chunk1 = fm.getChunk(chunkKey1);
-      EXPECT_TRUE(1 == 2) << "getChunk succeeded on a chunk that was deleted after FileMgr reinstanciation";
+      EXPECT_TRUE(1 == 2) << "getChunk succeeded on a chunk that was deleted after "
+                             "FileMgr reinstanciation";
     } catch (std::runtime_error& error) {
       string expectedErrorString("Chunk does not exist.");
       EXPECT_EQ(error.what(), expectedErrorString);

@@ -36,7 +36,7 @@ using ::Rendering::GL::Resources::FboBind;
 
 static const GpuId EMPTY_GPUID = 1000000000;
 
-typedef ::Rendering::Objects::Array2d<float> Array2df;
+using Array2df = ::Rendering::Objects::Array2d<float>;
 
 static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
   // NOTE: it is reasonable to create the gaussian kernel as a 2D
@@ -59,7 +59,8 @@ static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
   // NOTE: kernel size will always be odd
   int halfKernelSize = kernelSize / 2;
   for (i = -halfKernelSize, j = 0; i <= halfKernelSize; ++i, ++j) {
-    kernel1d[j] = std::pow(M_E, -float(i * i) / stddevsq2x) / std::sqrt(M_PI * stddevsq2x);
+    kernel1d[j] =
+        std::pow(M_E, -float(i * i) / stddevsq2x) / std::sqrt(M_PI * stddevsq2x);
   }
 
   for (i = 0; i < kernelSize; ++i) {
@@ -71,7 +72,8 @@ static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
   return kernel;
 }
 
-static bool idCounterCompare(const std::pair<unsigned int, float>& a, const std::pair<unsigned int, float>& b) {
+static bool idCounterCompare(const std::pair<unsigned int, float>& a,
+                             const std::pair<unsigned int, float>& b) {
   return (a.second < b.second);
 }
 
@@ -82,9 +84,15 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
-    : _ctx(new QueryRendererContext(cudaMgr, userId, widgetId, qrmGpuCache, shaderLibrary, doHitTest, doDepthTest)),
-      _pboGpu(EMPTY_GPUID),
-      _idPixelsDirty(false) {}
+    : _ctx(new QueryRendererContext(cudaMgr,
+                                    userId,
+                                    widgetId,
+                                    qrmGpuCache,
+                                    shaderLibrary,
+                                    doHitTest,
+                                    doDepthTest))
+    , _pboGpu(EMPTY_GPUID)
+    , _idPixelsDirty(false) {}
 
 QueryRenderer::~QueryRenderer() {
   _clearAll();
@@ -100,8 +108,9 @@ void QueryRenderer::_clearGpuResources() {
 }
 
 void QueryRenderer::_clearAll(bool preserveDimensions) {
-  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that are cleared in `_clear()`.
-  // Therefore, we clear GPU resources first before destroying the QRC related information.
+  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that
+  // are cleared in `_clear()`. Therefore, we clear GPU resources first before destroying
+  // the QRC related information.
   _clearGpuResources();
   _clear(preserveDimensions);
 }
@@ -156,13 +165,16 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !objPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr("json offset: " + std::to_string(objPtr->GetErrorOffset()) +
-                                           ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
+      RapidJSONUtils::getJsonParseErrorStr(
+          "json offset: " + std::to_string(objPtr->GetErrorOffset()) +
+          ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
 
   _initFromJSON(objPtr);
 }
 
-void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, bool forceUpdate) {
+void QueryRenderer::_initFromJSON(
+    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
+    bool forceUpdate) {
   rapidjson::Pointer rootPath;
   rapidjson::Value* obj = jsonDocumentPtr.get();
 
@@ -173,40 +185,49 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
   if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr) {
     RUNTIME_EX_ASSERT(
         obj->IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), *obj, "Root object is not a JSON object."));
+        RapidJSONUtils::getJsonParseErrorStr(
+            _ctx->getUserWidgetIds(), *obj, "Root object is not a JSON object."));
 
     rapidjson::Value::ConstMemberIterator mitr;
     rapidjson::Value::ConstValueIterator vitr, vvitr;
 
-    RUNTIME_EX_ASSERT(
-        (mitr = obj->FindMember("width")) != obj->MemberEnd(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), *obj, "\"width\" is not defined."));
-    RUNTIME_EX_ASSERT(mitr->value.IsUint(),
+    RUNTIME_EX_ASSERT((mitr = obj->FindMember("width")) != obj->MemberEnd(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(), mitr->value, "\"width\" is not an unsigned integer."));
+                          _ctx->getUserWidgetIds(), *obj, "\"width\" is not defined."));
+    RUNTIME_EX_ASSERT(
+        mitr->value.IsUint(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                             mitr->value,
+                                             "\"width\" is not an unsigned integer."));
     size_t width = mitr->value.GetUint();
 
-    RUNTIME_EX_ASSERT(
-        (mitr = obj->FindMember("height")) != obj->MemberEnd(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(), *obj, "\"height\" is not defined."));
-    RUNTIME_EX_ASSERT(mitr->value.IsUint(),
+    RUNTIME_EX_ASSERT((mitr = obj->FindMember("height")) != obj->MemberEnd(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(), mitr->value, "\"height\" is not an unsigned integer."));
+                          _ctx->getUserWidgetIds(), *obj, "\"height\" is not defined."));
+    RUNTIME_EX_ASSERT(
+        mitr->value.IsUint(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+                                             mitr->value,
+                                             "\"height\" is not an unsigned integer."));
     size_t height = mitr->value.GetUint();
 
     setWidthHeight(width, height);
 
-    std::array<std::vector<QueryDataTableJSONShPtr>, static_cast<size_t>(RefEventType::ALL)> dataEvents;
+    std::array<std::vector<QueryDataTableJSONShPtr>,
+               static_cast<size_t>(RefEventType::ALL)>
+        dataEvents;
     std::string propName = "data";
     {
       mitr = obj->FindMember(propName.c_str());
       if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer dataPath = rootPath.Append(propName.c_str(), propName.length());
+        rapidjson::Pointer dataPath =
+            rootPath.Append(propName.c_str(), propName.length());
 
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsArray(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array."));
+        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(),
+                              mitr->value,
+                              "the \"" + propName + "\" member must be an array."));
 
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
@@ -229,26 +250,31 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             CHECK(dtPtr);
             _ctx->_dataTableMap.push_back(dtPtr);
           } else {
-            // TODO(croot): data table is changing. Need to validate any previously existing references.
-            // One way to do this is store a map of all objects changing in-place in order to
-            // validate.
-            if (dataTablePtr->getBaseType() != baseDataType || dataTablePtr->getType() != dataType) {
+            // TODO(croot): data table is changing. Need to validate any previously
+            // existing references. One way to do this is store a map of all objects
+            // changing in-place in order to validate.
+            if (dataTablePtr->getBaseType() != baseDataType ||
+                dataTablePtr->getType() != dataType) {
               // completely new data table type, so destroy previous one and
               // build a new one from scratch.
-              auto& nameLookup = _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
+              auto& nameLookup =
+                  _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
               auto itr = nameLookup.find(tableName);
               CHECK(itr != nameLookup.end());
               dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
-              auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
+              auto dtPtr =
+                  std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dtPtr);
               nameLookup.replace(itr, dtPtr);
 
               dataEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(dtPtr);
             } else {
-              auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
+              auto dataTableJSONPtr =
+                  std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dataTableJSONPtr);
               if (dataTableJSONPtr->updateFromJSONObj(obj, dataObjPath)) {
-                dataEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(dataTableJSONPtr);
+                dataEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
+                    dataTableJSONPtr);
               }
             }
           }
@@ -269,7 +295,9 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
           RUNTIME_EX_ASSERT(
               visitedNames.find(tableName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(), *vitr, "a data table with the name \"" + tableName + "\" already exists."));
+                  _ctx->getUserWidgetIds(),
+                  *vitr,
+                  "a data table with the name \"" + tableName + "\" already exists."));
 
           auto tableTypes = getDataTableTypesFromJSONObj(*vitr);
 
@@ -290,16 +318,21 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
                                 RapidJSONUtils::getJsonParseErrorStr(
                                     _ctx->getUserWidgetIds(),
                                     *vitr,
-                                    "Source data reference \"" + sourcedTableName + "\" does not exist in the vega."));
+                                    "Source data reference \"" + sourcedTableName +
+                                        "\" does not exist in the vega."));
 
               auto sourceTableTypes = getDataTableTypesFromJSONObj(*vvitr);
-              buildDataTable(
-                  *vvitr, sourceDataObjPath, sourcedTableName, sourceTableTypes.first, sourceTableTypes.second);
+              buildDataTable(*vvitr,
+                             sourceDataObjPath,
+                             sourcedTableName,
+                             sourceTableTypes.first,
+                             sourceTableTypes.second);
               sourcedNames.insert(sourcedTableName);
             }
           }
 
-          buildDataTable(*vitr, dataObjPath, tableName, tableTypes.first, tableTypes.second);
+          buildDataTable(
+              *vitr, dataObjPath, tableName, tableTypes.first, tableTypes.second);
         }
 
         // now remove any unused tables that may be lingering around
@@ -307,34 +340,41 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         for (const auto& itr : unvisitedNames) {
           auto dataPtr = _ctx->getDataTable(itr);
           dataPtr->_markForDeletion();
-          auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
+          auto dataTableJSONPtr =
+              std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
           CHECK(dataTableJSONPtr);
-          dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(dataTableJSONPtr);
+          dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+              dataTableJSONPtr);
           nameLookup.erase(itr);
         }
       } else {
         for (auto kv : _ctx->_dataTableMap) {
           auto dataPtr = _ctx->getDataTable(kv->getNameRef());
           dataPtr->_markForDeletion();
-          auto dataTableJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
+          auto dataTableJSONPtr =
+              std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
           CHECK(dataTableJSONPtr);
-          dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(dataTableJSONPtr);
+          dataEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+              dataTableJSONPtr);
         }
         _ctx->_dataTableMap.clear();
       }
     }
 
-    std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)> projectionEvents;
+    std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)>
+        projectionEvents;
     propName = "projections";
     {
       mitr = obj->FindMember(propName.c_str());
       if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer projPath = rootPath.Append(propName.c_str(), propName.length());
+        rapidjson::Pointer projPath =
+            rootPath.Append(propName.c_str(), propName.length());
 
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsArray(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array."));
+        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(),
+                              mitr->value,
+                              "the \"" + propName + "\" member must be an array."));
 
         ProjectionShPtr projPtr;
         std::unordered_set<std::string> visitedNames;
@@ -353,7 +393,8 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
                             RapidJSONUtils::getJsonParseErrorStr(
                                 _ctx->getUserWidgetIds(),
                                 *vitr,
-                                "a projection with the name \"" + projectionName + "\" already exists."));
+                                "a projection with the name \"" + projectionName +
+                                    "\" already exists."));
 
           projPtr = _ctx->getProjection(projectionName);
 
@@ -362,10 +403,11 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
             _ctx->_projectionConfigMap.push_back(projPtr);
           } else {
             // update from JSON obj
-            // TODO(adb): if we template the projection based on data type, we may need to match the scale ptr type
-            // checking below
+            // TODO(adb): if we template the projection based on data type, we may need to
+            // match the scale ptr type checking below
             if (projPtr->updateFromJSONObj(*vitr, projObjPath)) {
-              projectionEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(projPtr);
+              projectionEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
+                  projPtr);
             }
           }
 
@@ -373,7 +415,8 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
           visitedNames.insert(std::move(projectionName));
         }
         // remove any unused projections that may be lingering around
-        auto& projNameLookup = _ctx->_projectionConfigMap.get<QueryRendererContext::ProjectionName>();
+        auto& projNameLookup =
+            _ctx->_projectionConfigMap.get<QueryRendererContext::ProjectionName>();
         for (const auto& unvisitedName : unvisitedNames) {
           projPtr = _ctx->getProjection(unvisitedName);
           projNameLookup.erase(unvisitedName);
@@ -389,17 +432,20 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
       }
     }
 
-    std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)> scaleEvents;
+    std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)>
+        scaleEvents;
     propName = "scales";
     {
       mitr = obj->FindMember(propName.c_str());
       if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer scalePath = rootPath.Append(propName.c_str(), propName.length());
+        rapidjson::Pointer scalePath =
+            rootPath.Append(propName.c_str(), propName.length());
 
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsArray(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array."));
+        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(),
+                              mitr->value,
+                              "the \"" + propName + "\" member must be an array."));
 
         ScaleShPtr scalePtr;
         std::unordered_set<std::string> visitedNames;
@@ -417,7 +463,9 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
           RUNTIME_EX_ASSERT(
               visitedNames.find(scaleName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(), *vitr, "a scale with the name \"" + scaleName + "\" already exists."));
+                  _ctx->getUserWidgetIds(),
+                  *vitr,
+                  "a scale with the name \"" + scaleName + "\" already exists."));
 
           scalePtr = _ctx->getScale(scaleName);
 
@@ -427,21 +475,24 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
 
             // TODO(croot): add an Add event type?
           } else {
-            // TODO(croot): scale config is changing. Need to validate any previously existing references.
-            // One way to do this is store a map of all objects changing in-place in order to
-            // validate.
+            // TODO(croot): scale config is changing. Need to validate any previously
+            // existing references. One way to do this is store a map of all objects
+            // changing in-place in order to validate.
             auto currScaleType = getScaleTypeFromJSONObj(*vitr);
             QueryDataType rangeDataType;
             if (scalePtr->getType() != currScaleType ||
-                scalePtr->getDomainDataType() != getScaleDomainDataTypeFromJSONObj(*vitr, _ctx, currScaleType) ||
+                scalePtr->getDomainDataType() !=
+                    getScaleDomainDataTypeFromJSONObj(*vitr, _ctx, currScaleType) ||
                 (rangeDataType = scalePtr->getRangeDataType()) !=
                     getScaleRangeDataTypeFromJSONObj(*vitr, _ctx, currScaleType) ||
                 (rangeDataType == QueryDataType::COLOR &&
-                 getScaleRangeColorTypeFromJSONObj(*vitr).first != scalePtr->getRangeColorType())) {
+                 getScaleRangeColorTypeFromJSONObj(*vitr).first !=
+                     scalePtr->getRangeColorType())) {
               // completely new scale type, so destroy previous one and
               // build a new one from scratch.
 
-              auto& nameLookup = _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
+              auto& nameLookup =
+                  _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
               auto itr = nameLookup.find(scaleName);
               CHECK(itr != nameLookup.end());
               auto prevScalePtr = *itr;
@@ -452,7 +503,8 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
               scaleEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(scalePtr);
             } else {
               if (scalePtr->updateFromJSONObj(*vitr, scaleObjPath)) {
-                scaleEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(scalePtr);
+                scaleEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
+                    scalePtr);
               }
             }
           }
@@ -462,7 +514,8 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         }
 
         // now remove any unused scales that may be lingering around
-        auto& scaleNameLookup = _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
+        auto& scaleNameLookup =
+            _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
         for (const auto& unvisitedName : unvisitedNames) {
           scalePtr = _ctx->getScale(unvisitedName);
           scalePtr->_markForDeletion();
@@ -486,12 +539,14 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
     {
       mitr = obj->FindMember(propName.c_str());
       if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer markPath = rootPath.Append(propName.c_str(), propName.length());
+        rapidjson::Pointer markPath =
+            rootPath.Append(propName.c_str(), propName.length());
 
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsArray(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), mitr->value, "the \"" + propName + "\" member must be an array"));
+        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(),
+                              mitr->value,
+                              "the \"" + propName + "\" member must be an array"));
 
         size_t i;
         for (vitr = mitr->value.Begin(), i = 0; vitr != mitr->value.End(); ++vitr, ++i) {
@@ -550,10 +605,14 @@ void QueryRenderer::_initFromJSON(const std::shared_ptr<rapidjson::Document>& js
         if (activeAccumulator != currAccumulator) {
           activeAccumulator = currAccumulator;
           auto rtnPair = visitedAccumulators.insert(currAccumulator);
-          RUNTIME_EX_ASSERT(rtnPair.second,
-                            "Invalid render order. All geometry layers that use accumulator scales must be rendered "
-                            "one after the other. There are at least 2 layers using the accumulator scale \"" +
-                                currAccumulator + "\" that are separated by layers not using this accumulator.");
+          RUNTIME_EX_ASSERT(
+              rtnPair.second,
+              "Invalid render order. All geometry layers that use accumulator scales "
+              "must be rendered "
+              "one after the other. There are at least 2 layers using the accumulator "
+              "scale \"" +
+                  currAccumulator +
+                  "\" that are separated by layers not using this accumulator.");
         }
       } else {
         activeAccumulator = "";
@@ -581,8 +640,9 @@ size_t QueryRenderer::getHeight() {
 }
 
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
-  RUNTIME_EX_ASSERT(width >= 0 && height >= 0,
-                    to_string(_ctx->getUserWidgetIds()) + ": Cannot set a negative width/height.");
+  RUNTIME_EX_ASSERT(
+      width >= 0 && height >= 0,
+      to_string(_ctx->getUserWidgetIds()) + ": Cannot set a negative width/height.");
 
   _ctx->setWidthHeight(width, height);
   _resizeFramebuffers(width, height);
@@ -643,7 +703,9 @@ void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdat
   }
 }
 
-void QueryRenderer::setJSONDocument(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, bool forceUpdate) {
+void QueryRenderer::setJSONDocument(
+    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
+    bool forceUpdate) {
   try {
     _initFromJSON(jsonDocumentPtr, forceUpdate);
   } catch (const ::Rendering::OutOfGpuMemoryError& e) {
@@ -674,17 +736,19 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
   }
 }
 
-void QueryRenderer::setQueryExecutionParams(Executor* executor,
-                                            QueryParseCB parseFunc,
-                                            QueryExecCB execFunc,
-                                            std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
-                                            const int16_t nodeIdx) {
+void QueryRenderer::setQueryExecutionParams(
+    Executor* executor,
+    QueryParseCB parseFunc,
+    QueryExecCB execFunc,
+    std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
+    const int16_t nodeIdx) {
   _ctx->executor_ = executor;
   _ctx->parseFunc_ = parseFunc;
   _ctx->execFunc_ = execFunc;
   _ctx->renderTimer_ = renderTimer;
 
-  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX && nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
+  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX &&
+        nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
   _ctx->nodeIdx_ = nodeIdx;
 }
 
@@ -707,7 +771,10 @@ void QueryRenderer::_update() {
   _ctx->_update();
 }
 
-void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus, int width, int height, bool makeContextInactive) {
+void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus,
+                               int width,
+                               int height,
+                               bool makeContextInactive) {
   CHECK(!_pbo1A && !_pbo1B && !_pbo2);
 
   auto itr = usedGpus.begin();
@@ -752,7 +819,8 @@ void QueryRenderer::_releasePbo(bool makeContextInactive) {
 
       if (qrmPerGpuData) {
         auto itr = qrmPerGpuData->find(_pboGpu);
-        CHECK(itr != qrmPerGpuData->end()) << "Couldn't find gpu data for gpuid: " << _pboGpu << ". Can't release pb";
+        CHECK(itr != qrmPerGpuData->end())
+            << "Couldn't find gpu data for gpuid: " << _pboGpu << ". Can't release pb";
 
         (*itr)->makeActiveOnCurrentThread();
 
@@ -785,7 +853,8 @@ void QueryRenderer::_updatePbo() {
   if (_pbo1A || _pbo1B || _pbo2) {
     auto gpuIds = _ctx->getUsedGpus();
 
-    bool deletePBO = (!gpuIds.size() || (gpuIds.size() == 1 && _pboGpu != *gpuIds.begin()));
+    bool deletePBO =
+        (!gpuIds.size() || (gpuIds.size() == 1 && _pboGpu != *gpuIds.begin()));
     if (!deletePBO && gpuIds.size() > 1) {
       auto rootCache = _ctx->getRootGpuCache();
       CHECK(rootCache);
@@ -853,7 +922,14 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
         // finish the accumulation by running the blending pass
         // accumulationPassCompleteCB(scalePtr);
         if (passCompleteCB) {
-          passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+          passCompleteCB(usedGpus,
+                         passGpus,
+                         width,
+                         height,
+                         doHitTest,
+                         doDepthTest,
+                         passCnt++,
+                         activeScale);
         }
         prevScale = activeScale;
         passGpus.clear();
@@ -890,8 +966,8 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 
       RUNTIME_EX_ASSERT(framebufferPtr != nullptr,
                         "QueryRenderer " + to_string(ctx->getUserWidgetIds()) +
-                            ": The framebuffer is not initialized for gpu " + std::to_string(gpuId) +
-                            ". Cannot render.");
+                            ": The framebuffer is not initialized for gpu " +
+                            std::to_string(gpuId) + ". Cannot render.");
 
       // need to set the hit test / depth test before the bindToRenderer()
       // TODO(croot): may want to change this API
@@ -939,14 +1015,28 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 #endif
 
       if (perPassGpuCB) {
-        perPassGpuCB(
-            renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt++, activeScale, accumulatorCnt);
+        perPassGpuCB(renderer,
+                     framebufferPtr,
+                     width,
+                     height,
+                     doHitTest,
+                     doDepthTest,
+                     gpuCnt++,
+                     activeScale,
+                     accumulatorCnt);
       }
     }
 
     if (!activeScale) {
       if (passCompleteCB) {
-        passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+        passCompleteCB(usedGpus,
+                       passGpus,
+                       width,
+                       height,
+                       doHitTest,
+                       doDepthTest,
+                       passCnt++,
+                       activeScale);
       }
       passGpus.clear();
     }
@@ -958,7 +1048,14 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
     // finish the accumulation by running the blending pass
     // accumulationPassCompleteCB(scalePtr)
     if (passCompleteCB) {
-      passCompleteCB(usedGpus, passGpus, width, height, doHitTest, doDepthTest, passCnt++, activeScale);
+      passCompleteCB(usedGpus,
+                     passGpus,
+                     width,
+                     height,
+                     doHitTest,
+                     doDepthTest,
+                     passCnt++,
+                     activeScale);
     }
     passGpus.clear();
 
@@ -974,12 +1071,14 @@ void QueryRenderer::render(bool inactivateRendererOnThread) {
   _render(_ctx->getUsedGpus(), inactivateRendererOnThread);
 }
 
-void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactivateRendererOnThread) {
+void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
+                            const bool inactivateRendererOnThread) {
   try {
     // update everything marked dirty before rendering
     _update();
 
-    if (_ctx->doHitTest() && ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() &&
+        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
       _createPbo(usedGpus);
     }
 
@@ -1006,7 +1105,8 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
                                                 int,
                                                 ScaleShPtr& accumulatorScalePtr) {
                                       if (accumulatorScalePtr) {
-                                        accumulatorScalePtr->renderAccumulation(renderer, renderer->getGpuId());
+                                        accumulatorScalePtr->renderAccumulation(
+                                            renderer, renderer->getGpuId());
                                       }
                                     });
 
@@ -1016,7 +1116,8 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
         }
 
         if (_ctx->doHitTest()) {
-          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 && usedFbo->getGLRenderer()->getGpuId() == _pboGpu);
+          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
+                usedFbo->getGLRenderer()->getGpuId() == _pboGpu);
           usedFbo->copyRowIdBufferToPbo(_pbo1A, true);
           if (_id1BPixels && _pbo1B) {
             usedFbo->copyRowIdBufferToPbo(_pbo1B, false);
@@ -1039,7 +1140,8 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
         }
 
         if (_ctx->doHitTest()) {
-          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 && usedFbo->getGLRenderer()->getGpuId() == _pboGpu);
+          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
+                usedFbo->getGLRenderer()->getGpuId() == _pboGpu);
           auto renderer = usedFbo->getRenderer();
           renderer->makeActiveOnCurrentThread();
 
@@ -1073,8 +1175,9 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus, const bool inactiva
   }
 }
 
-QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
-                                                          QueryFramebufferShPtr& rndrFbo) {
+QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(
+    const RootPerGpuDataShPtr& gpuData,
+    QueryFramebufferShPtr& rndrFbo) {
   auto aaPassPtr = gpuData->getSMAAPassPtr();
   auto renderer = rndrFbo->getGLRenderer();
   auto outputFbo = gpuData->getAntiAliasingFramebuffer();
@@ -1101,7 +1204,8 @@ RawRenderData QueryRenderer::renderRawData() {
     _update();
 
     auto usedGpus = _ctx->getUsedGpus();
-    if (_ctx->doHitTest() && ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() &&
+        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
       _createPbo(usedGpus);
     }
 
@@ -1125,14 +1229,15 @@ RawRenderData QueryRenderer::renderRawData() {
             _ctx.get(),
             {(*qrmItr)->gpuId},
             nullptr,
-            [this, &qrmItr, &aaFbo, &renderer, &rtn, &usedFbo, &finalFboToUse](const std::set<GpuId>& renderUsedGpus,
-                                                                               const std::set<GpuId>& passUsedGpus,
-                                                                               size_t width,
-                                                                               size_t height,
-                                                                               bool doHitTest,
-                                                                               bool doDepthTest,
-                                                                               int passCnt,
-                                                                               ScaleShPtr& accumulatorScalePtr) {
+            [this, &qrmItr, &aaFbo, &renderer, &rtn, &usedFbo, &finalFboToUse](
+                const std::set<GpuId>& renderUsedGpus,
+                const std::set<GpuId>& passUsedGpus,
+                size_t width,
+                size_t height,
+                bool doHitTest,
+                bool doDepthTest,
+                int passCnt,
+                ScaleShPtr& accumulatorScalePtr) {
               QueryFramebufferShPtr fboToUse = usedFbo;
               if (passUsedGpus.size()) {
                 usedFbo->bindToRenderer(renderer);
@@ -1142,19 +1247,22 @@ RawRenderData QueryRenderer::renderRawData() {
                 std::shared_ptr<int32_t> tableId;
 
                 if (accumulatorScalePtr) {
-                  auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
+                  auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(
+                      renderer->getGpuId());
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
                   CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                      << width << " > " << txWidth << " or " << height << " > "
+                      << txHeight;
                   auto txArea = txWidth * txHeight;
                   std::vector<uint32_t> accumTextureData(txArea * textures.size());
                   uint32_t* rawDataPtr = &accumTextureData[0];
                   for (size_t i = 0; i < textures.size(); ++i, rawDataPtr += txArea) {
-                    CHECK(textures[i]->getWidth() == txWidth && textures[i]->getHeight() <= txHeight)
-                        << i << ": " << textures[i]->getWidth() << " != " << txWidth << " or "
-                        << textures[i]->getHeight() << " != " << txHeight;
+                    CHECK(textures[i]->getWidth() == txWidth &&
+                          textures[i]->getHeight() <= txHeight)
+                        << i << ": " << textures[i]->getWidth() << " != " << txWidth
+                        << " or " << textures[i]->getHeight() << " != " << txHeight;
                     textures[i]->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, rawDataPtr);
                   }
 
@@ -1193,7 +1301,8 @@ RawRenderData QueryRenderer::renderRawData() {
                     tableId = fboToUse->readTableIdBuffer(0, 0, width, height);
                   }
                   auto pixels = aaFbo->readColorBuffer(0, 0, width, height);
-                  rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
+                  rtn.addColorRenderPass(
+                      passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                 }
                 renderer->setClearColor(0, 0, 0, 0);
                 renderer->clearAll();
@@ -1218,14 +1327,15 @@ RawRenderData QueryRenderer::renderRawData() {
             this,
             usedGpus,
             nullptr,
-            [this, &qrmItr, &rtn, &aaFbo, &compositorPtr](const std::set<GpuId>& renderUsedGpus,
-                                                          const std::set<GpuId>& passUsedGpus,
-                                                          size_t width,
-                                                          size_t height,
-                                                          bool doHitTest,
-                                                          bool doDepthTest,
-                                                          int passCnt,
-                                                          ScaleShPtr& accumulatorScalePtr) {
+            [this, &qrmItr, &rtn, &aaFbo, &compositorPtr](
+                const std::set<GpuId>& renderUsedGpus,
+                const std::set<GpuId>& passUsedGpus,
+                size_t width,
+                size_t height,
+                bool doHitTest,
+                bool doDepthTest,
+                int passCnt,
+                ScaleShPtr& accumulatorScalePtr) {
               if (passUsedGpus.size()) {
                 auto renderer = compositorPtr->getGLRenderer();
                 renderer->makeActiveOnCurrentThread();
@@ -1242,14 +1352,17 @@ RawRenderData QueryRenderer::renderRawData() {
                   auto txHeight = textureArray->getHeight();
                   auto txDepth = textureArray->getDepth();
                   CHECK(width <= txWidth && height <= txHeight)
-                      << width << " > " << txWidth << " or " << height << " > " << txHeight;
+                      << width << " > " << txWidth << " or " << height << " > "
+                      << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
-                  textureArray->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
+                  textureArray->getPixels(
+                      GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
 
                   if (fboToUse->getNumSamples() > 1) {
                     if (doHitTest) {
                       // only need to blit the id buffers
-                      fboToUse->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+                      fboToUse->blitToFramebuffer(
+                          *aaFbo, 0, 0, width, height, false, true, false);
                     }
                     fboToUse = aaFbo;
                   }
@@ -1260,8 +1373,16 @@ RawRenderData QueryRenderer::renderRawData() {
                     tableId = fboToUse->readTableIdBuffer(0, 0, width, height);
                   }
 
-                  rtn.addAccumulationRenderPass(
-                      passCnt, width, height, txWidth, txHeight, txDepth, textureArrayData, rowIdA, rowIdB, tableId);
+                  rtn.addAccumulationRenderPass(passCnt,
+                                                width,
+                                                height,
+                                                txWidth,
+                                                txHeight,
+                                                txDepth,
+                                                textureArrayData,
+                                                rowIdA,
+                                                rowIdB,
+                                                tableId);
                 } else {
                   aaFbo = _runAntialiasingPass(*qrmItr, fboToUse);
                   auto pixels = aaFbo->readColorBuffer(0, 0, width, height);
@@ -1273,7 +1394,8 @@ RawRenderData QueryRenderer::renderRawData() {
                     rowIdB = fboToUse->readRowIdBuffer(false, 0, 0, width, height);
                     tableId = fboToUse->readTableIdBuffer(0, 0, width, height);
                   }
-                  rtn.addColorRenderPass(passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
+                  rtn.addColorRenderPass(
+                      passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                 }
                 renderer->setClearColor(0, 0, 0, 0);
                 renderer->clearAll();
@@ -1285,7 +1407,8 @@ RawRenderData QueryRenderer::renderRawData() {
             // only need to blit the id buffers
             auto renderer = finalFboToUse->getGLRenderer();
             renderer->makeActiveOnCurrentThread();
-            finalFboToUse->blitToFramebuffer(*aaFbo, 0, 0, _ctx->getWidth(), _ctx->getHeight(), false, true, false);
+            finalFboToUse->blitToFramebuffer(
+                *aaFbo, 0, 0, _ctx->getWidth(), _ctx->getHeight(), false, true, false);
           }
           finalFboToUse = aaFbo;
         }
@@ -1294,7 +1417,8 @@ RawRenderData QueryRenderer::renderRawData() {
       }
 
       if (finalFboToUse && _ctx->doHitTest()) {
-        CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 && finalFboToUse->getGLRenderer()->getGpuId() == _pboGpu);
+        CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
+              finalFboToUse->getGLRenderer()->getGpuId() == _pboGpu);
         auto renderer = finalFboToUse->getRenderer();
         renderer->makeActiveOnCurrentThread();
 
@@ -1322,9 +1446,11 @@ RawRenderData QueryRenderer::renderRawData() {
 
 PngData QueryRenderer::renderToPng(int compressionLevel) {
   RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + ": Invalid compression level " +
+                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                        ": Invalid compression level " +
                         std::to_string(compressionLevel) + ". It must be a " +
-                        "value between 0 (no zlib compression) to 9 (most zlib compression), or -1 (use default).");
+                        "value between 0 (no zlib compression) to 9 (most zlib "
+                        "compression), or -1 (use default).");
 
   auto usedGpus = _ctx->getUsedGpus();
   {
@@ -1385,7 +1511,8 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
         renderer->makeInactive();
       }
     } else if (width > 0 && height > 0) {
-      pixelsPtr.reset(new unsigned char[width * height * 4], std::default_delete<unsigned char[]>());
+      pixelsPtr.reset(new unsigned char[width * height * 4],
+                      std::default_delete<unsigned char[]>());
       std::memset(pixelsPtr.get(), 0, width * height * 4 * sizeof(unsigned char));
 
       if (_ctx->doHitTest()) {
@@ -1415,11 +1542,14 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
   }
 }
 
-PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers, int compressionLevel) {
+PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
+                                                int compressionLevel) {
   RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + ": Invalid compression level " +
+                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                        ": Invalid compression level " +
                         std::to_string(compressionLevel) + ". It must be a " +
-                        "value between 0 (no zlib compression) to 9 (most zlib compression), or -1 (use default).");
+                        "value between 0 (no zlib compression) to 9 (most zlib "
+                        "compression), or -1 (use default).");
 
   try {
     // update everything marked dirty before rendering
@@ -1438,7 +1568,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     }
 
     setWidthHeight(width, height);
-    if (_ctx->doHitTest() && ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() &&
+        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
       _createPbo({renderer->getGpuId()}, width, height);
     }
 
@@ -1456,7 +1587,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         CHECK(fbo && fbo->getNumSamples() == 1);
         if (_ctx->doHitTest()) {
           // copy row/table id data over to the pbos for lazy device->host transfer
-          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 && renderer->getGpuId() == _pboGpu);
+          CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
+                renderer->getGpuId() == _pboGpu);
           fbo->copyRowIdBufferToPbo(_pbo1A, true);
           if (_id1BPixels && _pbo1B) {
             fbo->copyRowIdBufferToPbo(_pbo1B, false);
@@ -1470,7 +1602,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         // mark the host row id/table id caches as dirty.
         _idPixelsDirty = true;
       } else {
-        pixelsPtr.reset(new unsigned char[width * height * 4], std::default_delete<unsigned char[]>());
+        pixelsPtr.reset(new unsigned char[width * height * 4],
+                        std::default_delete<unsigned char[]>());
         std::memset(pixelsPtr.get(), 0, width * height * 4 * sizeof(unsigned char));
         if (_ctx->doHitTest()) {
           // clear out the id buffer
@@ -1501,8 +1634,8 @@ bool QueryRenderer::_updateIdBuffers() {
     if (_idPixelsDirty) {
       size_t width = _ctx->getWidth();
       size_t height = _ctx->getHeight();
-      CHECK(_id1APixels->getWidth() == width && _id1APixels->getHeight() == height && _id2Pixels->getWidth() == width &&
-            _id2Pixels->getHeight() == height);
+      CHECK(_id1APixels->getWidth() == width && _id1APixels->getHeight() == height &&
+            _id2Pixels->getWidth() == width && _id2Pixels->getHeight() == height);
 
       unsigned int* rawIds1A = _id1APixels->getDataPtr();
       int* rawIds2 = _id2Pixels->getDataPtr();
@@ -1533,7 +1666,8 @@ bool QueryRenderer::_updateIdBuffers() {
 
 HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   RUNTIME_EX_ASSERT(_ctx->doHitTest(),
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) + " was not initialized for hit-testing.");
+                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                        " was not initialized for hit-testing.");
 
   try {
     uint64_t id = 0;
@@ -1559,7 +1693,10 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
           size_t pixelRadius2xPlus1 = pixelRadius * 2 + 1;
           auto itr = gaussKernels.find(pixelRadius);
           if (itr == gaussKernels.end()) {
-            itr = gaussKernels.insert(itr, std::make_pair(pixelRadius, createGaussianKernel(pixelRadius2xPlus1, 0.75)));
+            itr = gaussKernels.insert(
+                itr,
+                std::make_pair(pixelRadius,
+                               createGaussianKernel(pixelRadius2xPlus1, 0.75)));
           }
 
           const Array2df& kernel = itr->second;
@@ -1597,7 +1734,8 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                    ::Rendering::Objects::WrapType::USE_DEFAULT);
 
           // build up the counter
-          std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>> idCounterMap;
+          std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>>
+              idCounterMap;
           decltype(idCounterMap)::iterator tableIdItr;
           std::unordered_map<uint64_t, float>::iterator idItr;
           for (size_t i = 0; i < pixelRadius2xPlus1; ++i) {
@@ -1607,10 +1745,14 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
               tableId = ids2[i][j];
 
               // TODO(croot): what about cases where there's no table id defined?
-              if (id > 0 && kernel[i][j] > 0) {  // don't include empty pixels or gaussian distro outliers
+              if (id > 0 &&
+                  kernel[i][j] >
+                      0) {  // don't include empty pixels or gaussian distro outliers
                 if ((tableIdItr = idCounterMap.find(tableId)) == idCounterMap.end()) {
                   tableIdItr = idCounterMap.insert(
-                      tableIdItr, std::make_pair(tableId, std::unordered_map<uint64_t, float>({{id, 0.0}})));
+                      tableIdItr,
+                      std::make_pair(tableId,
+                                     std::unordered_map<uint64_t, float>({{id, 0.0}})));
                 }
 
                 if ((idItr = tableIdItr->second.find(id)) == tableIdItr->second.end()) {
@@ -1629,22 +1771,27 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
             if (tableIdItr->second.size() == 1) {
               id = tableIdItr->second.begin()->first;
             } else {
-              idItr = std::max_element(tableIdItr->second.begin(), tableIdItr->second.end(), idCounterCompare);
+              idItr = std::max_element(
+                  tableIdItr->second.begin(), tableIdItr->second.end(), idCounterCompare);
               id = idItr->first;
             }
             tableId = tableIdItr->first;
           } else {
-            std::vector<std::tuple<unsigned int, uint64_t, float>> flattened(idCounterMap.size());
+            std::vector<std::tuple<unsigned int, uint64_t, float>> flattened(
+                idCounterMap.size());
 
             size_t idx = 0;
-            std::for_each(idCounterMap.begin(), idCounterMap.end(), [&flattened, &idx](auto& item) {
-              auto itr = std::max_element(item.second.begin(), item.second.end(), idCounterCompare);
-              flattened[idx++] = std::make_tuple(item.first, itr->first, itr->second);
-            });
+            std::for_each(
+                idCounterMap.begin(), idCounterMap.end(), [&flattened, &idx](auto& item) {
+                  auto itr = std::max_element(
+                      item.second.begin(), item.second.end(), idCounterCompare);
+                  flattened[idx++] = std::make_tuple(item.first, itr->first, itr->second);
+                });
 
-            auto itr = std::max_element(flattened.begin(), flattened.end(), [](auto& item, auto& item2) {
-              return std::get<2>(item) < std::get<2>(item2);
-            });
+            auto itr = std::max_element(
+                flattened.begin(), flattened.end(), [](auto& item, auto& item2) {
+                  return std::get<2>(item) < std::get<2>(item2);
+                });
             id = std::get<1>(*itr);
             tableId = std::get<0>(*itr);
           }
@@ -1652,7 +1799,8 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
       }
     }
 
-    auto rtnTableId = static_cast<TableId>((std::abs(tableId) >> 17) * (std::signbit(tableId) ? -1 : 1));
+    auto rtnTableId = static_cast<TableId>((std::abs(tableId) >> 17) *
+                                           (std::signbit(tableId) ? -1 : 1));
     auto dataId = static_cast<uint8_t>((std::abs(tableId) >> 12) & 31);
     auto nodeIdx = static_cast<int16_t>(std::abs(tableId) & 4095);
     return HitInfo(rtnTableId, id, dataId, nodeIdx);
@@ -1676,7 +1824,8 @@ std::string QueryRenderer::getVegaTableNameFromIndex(const int8_t dataId) const 
   return _ctx->_dataTableMap[dataId]->getName();
 }
 
-QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(const TableId tableId) const {
+QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
+    const TableId tableId) const {
   RUNTIME_EX_ASSERT(tableId != NonProjectionRenderQueryCacheMap::emptyTableId,
                     "TableId " + std::to_string(tableId) + " is not a valid table id.");
 
@@ -1685,25 +1834,31 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(const TableId 
   // I don't expect the number of tables in a vega to be very many, so just iterating
   // over them all shouldn't be a big deal for now.
   QueryDataTableBaseType baseType = QueryDataTableBaseType::UNSUPPORTED;
-  std::for_each(_ctx->_dataTableMap.begin(), _ctx->_dataTableMap.end(), [&](const auto& dataTablePtr) {
-    auto sqlTablePtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
-    if (sqlTablePtr && sqlTablePtr->getPrimaryTableId() == tableId) {
-      auto baseTablePtr = std::dynamic_pointer_cast<BaseQueryDataTable>(dataTablePtr);
-      CHECK(baseTablePtr);
-      if (baseType == QueryDataTableBaseType::UNSUPPORTED) {
-        baseType = baseTablePtr->getBaseType();
-      } else {
-        RUNTIME_EX_ASSERT(baseTablePtr->getBaseType() == baseType,
-                          to_string(_ctx->getUserWidgetIds()) +
-                              ": There is more than 1 table in the vega with the same table id, but the tables have "
-                              "differing table types. Cannot distinguish the table type for table id " +
-                              std::to_string(tableId));
-      }
-    }
-  });
+  std::for_each(
+      _ctx->_dataTableMap.begin(),
+      _ctx->_dataTableMap.end(),
+      [&](const auto& dataTablePtr) {
+        auto sqlTablePtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
+        if (sqlTablePtr && sqlTablePtr->getPrimaryTableId() == tableId) {
+          auto baseTablePtr = std::dynamic_pointer_cast<BaseQueryDataTable>(dataTablePtr);
+          CHECK(baseTablePtr);
+          if (baseType == QueryDataTableBaseType::UNSUPPORTED) {
+            baseType = baseTablePtr->getBaseType();
+          } else {
+            RUNTIME_EX_ASSERT(baseTablePtr->getBaseType() == baseType,
+                              to_string(_ctx->getUserWidgetIds()) +
+                                  ": There is more than 1 table in the vega with the "
+                                  "same table id, but the tables have "
+                                  "differing table types. Cannot distinguish the table "
+                                  "type for table id " +
+                                  std::to_string(tableId));
+          }
+        }
+      });
 
   RUNTIME_EX_ASSERT(baseType != QueryDataTableBaseType::UNSUPPORTED,
-                    to_string(_ctx->getUserWidgetIds()) + ": The table id " + std::to_string(tableId) +
+                    to_string(_ctx->getUserWidgetIds()) + ": The table id " +
+                        std::to_string(tableId) +
                         " is not used by any of the vega tables.");
 
   return baseType;
@@ -1722,10 +1877,11 @@ size_t QueryRenderer::getNumSoloAggRenderableMarks() const {
 }
 
 void QueryRenderer::applyProjectionTransforms() const {
-  // TODO(adb): for now, we will just apply a transform to each data table for each mark. In the future, we will need to
-  // be smarter about not applying the same transform twice. In the distant future, we will also need to be smarter
-  // about dealing with the case where two marks with different projections reference the same data (not allowed, for
-  // now)
+  // TODO(adb): for now, we will just apply a transform to each data table for each mark.
+  // In the future, we will need to be smarter about not applying the same transform
+  // twice. In the distant future, we will also need to be smarter about dealing with the
+  // case where two marks with different projections reference the same data (not allowed,
+  // for now)
 
   for (const auto mark_ptr : _ctx->_geomConfigs) {
     if (mark_ptr->hasProjection()) {
@@ -1733,12 +1889,14 @@ void QueryRenderer::applyProjectionTransforms() const {
       CHECK(data_ptr);
       const auto proj_ptr = mark_ptr->getProjection();
       CHECK(proj_ptr);
-// TODO(adb): support spatial projections w/ cuda. We error out here because we can easily catch the exception and
-// gracefully stop the Render request.
+// TODO(adb): support spatial projections w/ cuda. We error out here because we can easily
+// catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
-      proj_ptr->applyProjectionTransformToData(data_ptr, _ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+      proj_ptr->applyProjectionTransformToData(
+          data_ptr, _ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
 #else
-      THROW_RUNTIME_EX("Spatial projection currently not supported in CUDA-disabled builds.");
+      THROW_RUNTIME_EX(
+          "Spatial projection currently not supported in CUDA-disabled builds.");
 #endif  // HAVE_CUDA
     }
   }
@@ -1749,7 +1907,8 @@ AggDataMap QueryRenderer::getAggDataMapAndClearOpp() const {
 }
 
 void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
-  _ctx->setAggDataMap(mergedData, QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+  _ctx->setAggDataMap(mergedData,
+                      QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
 }
 
 std::string QueryRenderer::getVegaMetaData() const {

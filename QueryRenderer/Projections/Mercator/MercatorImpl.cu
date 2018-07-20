@@ -1,5 +1,5 @@
-#include "MercatorPolicy.h"
 #include "../thrust/SpatialProjectionTransform.h"
+#include "MercatorPolicy.h"
 
 #include <Rendering/Math/Constants.h>
 
@@ -26,13 +26,15 @@ struct y_functor : thrust::ThrustProjectionFunctor {
 void MercatorTransformationPolicy::x(void* handle,
                                      unsigned int num_bytes,
                                      const GLBufferLayoutShPtr& data_layout) const {
-  thrust::ThrustProjectionTransform::transform(handle, num_bytes, "x", data_layout, x_functor());
+  thrust::ThrustProjectionTransform::transform(
+      handle, num_bytes, "x", data_layout, x_functor());
 }
 
 void MercatorTransformationPolicy::y(void* handle,
                                      unsigned int num_bytes,
                                      const GLBufferLayoutShPtr& data_layout) const {
-  thrust::ThrustProjectionTransform::transform(handle, num_bytes, "y", data_layout, y_functor());
+  thrust::ThrustProjectionTransform::transform(
+      handle, num_bytes, "y", data_layout, y_functor());
 }
 
 double MercatorTransformationPolicy::transformX(double x) {

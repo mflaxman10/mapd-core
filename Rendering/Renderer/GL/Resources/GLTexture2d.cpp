@@ -1,8 +1,8 @@
 #include "GLTexture2d.h"
+#include <glbinding/gl/functions.h>
+#include "../GLRenderer.h"
 #include "../MapDGL.h"
 #include "GLPixelBuffer2d.h"
-#include "../GLRenderer.h"
-#include <glbinding/gl/functions.h>
 
 using namespace gl;
 
@@ -25,29 +25,32 @@ static void resizeTexture2d(GLenum& target,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize));
 
   RUNTIME_EX_ASSERT(width <= maxSize,
-                    "Cannot resize texture with width " + std::to_string(width) + ". It exceeds the max width of " +
-                        std::to_string(maxSize));
+                    "Cannot resize texture with width " + std::to_string(width) +
+                        ". It exceeds the max width of " + std::to_string(maxSize));
   RUNTIME_EX_ASSERT(height <= maxSize,
-                    "Cannot resize texture with height " + std::to_string(height) + ". It exceeds the max height of " +
-                        std::to_string(maxSize));
+                    "Cannot resize texture with height " + std::to_string(height) +
+                        ". It exceeds the max height of " + std::to_string(maxSize));
 
   int maxSamples = -1;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &maxSamples));
   RUNTIME_EX_ASSERT(numSamples <= maxSamples,
                     "Cannot resize texture with " + std::to_string(numSamples) +
-                        " samples. The render context only supports " + std::to_string(maxSamples) + " samples.");
+                        " samples. The render context only supports " +
+                        std::to_string(maxSamples) + " samples.");
 
   GLenum bindingTarget = GL_TEXTURE_BINDING_2D;
 
   CHECK(numSamples > 0);
 
-  RUNTIME_EX_ASSERT(!pixelData || numSamples == 1,
-                    "Initializing a multisampled 2D texture with pixel data is unsupported.");
+  RUNTIME_EX_ASSERT(
+      !pixelData || numSamples == 1,
+      "Initializing a multisampled 2D texture with pixel data is unsupported.");
 
   if (numSamples > 1) {
     if (target != GL_TEXTURE_2D_MULTISAMPLE) {
       LOG(WARNING) << "resizeTexture2d(): target " << target
-                   << " is the wrong type for a 2D texture with multisampling. Changing the target to "
+                   << " is the wrong type for a 2D texture with multisampling. Changing "
+                      "the target to "
                    << GL_TEXTURE_2D_MULTISAMPLE << ".";
       target = GL_TEXTURE_2D_MULTISAMPLE;
     }
@@ -55,7 +58,8 @@ static void resizeTexture2d(GLenum& target,
     bindingTarget = GL_TEXTURE_BINDING_2D_MULTISAMPLE;
   } else if (target != GL_TEXTURE_2D) {
     LOG(WARNING) << "resizeTexture2d(): target " << target
-                 << " is the wrong type for a 2D texture without multisampling. Changing the target to "
+                 << " is the wrong type for a 2D texture without multisampling. Changing "
+                    "the target to "
                  << GL_TEXTURE_2D << ".";
     target = GL_TEXTURE_2D;
   }
@@ -72,9 +76,11 @@ static void resizeTexture2d(GLenum& target,
   }
 
   if (numSamples > 1) {
-    MAPD_CHECK_GL_ERROR(glTexImage2DMultisample(target, numSamples, internalFormat, width, height, GL_TRUE));
+    MAPD_CHECK_GL_ERROR(glTexImage2DMultisample(
+        target, numSamples, internalFormat, width, height, GL_TRUE));
   } else {
-    MAPD_CHECK_GL_ERROR(glTexImage2D(target, 0, internalFormat, width, height, 0, pixelFormat, pixelType, pixelData));
+    MAPD_CHECK_GL_ERROR(glTexImage2D(
+        target, 0, internalFormat, width, height, 0, pixelFormat, pixelType, pixelData));
   }
 
   if (currTex != static_cast<GLint>(tex)) {
@@ -84,7 +90,10 @@ static void resizeTexture2d(GLenum& target,
 }
 
 GLTexture2dSampleProps::GLTexture2dSampleProps()
-    : minFilter(GL_NEAREST), magFilter(GL_LINEAR), wrapS(GL_CLAMP_TO_EDGE), wrapT(GL_CLAMP_TO_EDGE) {}
+    : minFilter(GL_NEAREST)
+    , magFilter(GL_LINEAR)
+    , wrapS(GL_CLAMP_TO_EDGE)
+    , wrapT(GL_CLAMP_TO_EDGE) {}
 
 GLTexture2dSampleProps::GLTexture2dSampleProps(const GLenum minFilter,
                                                const GLenum magFilter,
@@ -93,23 +102,28 @@ GLTexture2dSampleProps::GLTexture2dSampleProps(const GLenum minFilter,
     : minFilter(minFilter), magFilter(magFilter), wrapS(wrapS), wrapT(wrapT) {}
 
 GLTexture2dSampleProps::GLTexture2dSampleProps(const GLTexture2dSampleProps& props)
-    : minFilter(props.minFilter), magFilter(props.magFilter), wrapS(props.wrapS), wrapT(props.wrapT) {}
+    : minFilter(props.minFilter)
+    , magFilter(props.magFilter)
+    , wrapS(props.wrapS)
+    , wrapT(props.wrapT) {}
 
 GLTexture2dSampleProps::GLTexture2dSampleProps(GLTexture2dSampleProps&& props)
-    : minFilter(std::move(props.minFilter)),
-      magFilter(std::move(props.magFilter)),
-      wrapS(std::move(props.wrapS)),
-      wrapT(std::move(props.wrapT)) {}
+    : minFilter(std::move(props.minFilter))
+    , magFilter(std::move(props.magFilter))
+    , wrapS(std::move(props.wrapS))
+    , wrapT(std::move(props.wrapT)) {}
 
 bool GLTexture2dSampleProps::operator==(const GLTexture2dSampleProps& rhs) const {
-  return (minFilter == rhs.minFilter && magFilter == rhs.magFilter && wrapS == rhs.wrapS && wrapT == rhs.wrapT);
+  return (minFilter == rhs.minFilter && magFilter == rhs.magFilter &&
+          wrapS == rhs.wrapS && wrapT == rhs.wrapT);
 }
 
 bool GLTexture2dSampleProps::operator!=(const GLTexture2dSampleProps& rhs) const {
   return !(operator==(rhs));
 }
 
-GLTexture2dSampleProps& GLTexture2dSampleProps::operator=(const GLTexture2dSampleProps& rhs) {
+GLTexture2dSampleProps& GLTexture2dSampleProps::operator=(
+    const GLTexture2dSampleProps& rhs) {
   minFilter = rhs.minFilter;
   magFilter = rhs.magFilter;
   wrapS = rhs.wrapS;
@@ -134,16 +148,17 @@ GLTexture2d::GLTexture2d(const RendererWkPtr& rendererPtr,
                          size_t numSamples,
                          const GLTexture2dSampleProps& sampleProps,
                          const GLvoid* pixelData)
-    : GLResource(rendererPtr, GLResourceType::TEXTURE_2D),
-      _width(width),
-      _height(height),
-      _internalFormat(internalFormat),
-      _pixelFormat(pixelFormat),
-      _pixelType(pixelType),
-      _sampleProps(sampleProps),
-      _numSamples(numSamples),
-      _textureId(0) {
-  RUNTIME_EX_ASSERT(width > 0 && height > 0, "Invalid dimensions for the texture. Dimensions must be > 0");
+    : GLResource(rendererPtr, GLResourceType::TEXTURE_2D)
+    , _width(width)
+    , _height(height)
+    , _internalFormat(internalFormat)
+    , _pixelFormat(pixelFormat)
+    , _pixelType(pixelType)
+    , _sampleProps(sampleProps)
+    , _numSamples(numSamples)
+    , _textureId(0) {
+  RUNTIME_EX_ASSERT(width > 0 && height > 0,
+                    "Invalid dimensions for the texture. Dimensions must be > 0");
   _initResource(pixelData);
 }
 
@@ -154,7 +169,8 @@ GLTexture2d::~GLTexture2d() {
 void GLTexture2d::_initResource(const GLvoid* pixelData) {
   validateRenderer(__FILE__, __LINE__);
 
-  RUNTIME_EX_ASSERT(_numSamples > 0, "Invalid number of samples " + std::to_string(_numSamples));
+  RUNTIME_EX_ASSERT(_numSamples > 0,
+                    "Invalid number of samples " + std::to_string(_numSamples));
 
   if (_numSamples > 1) {
     _target = GL_TEXTURE_2D_MULTISAMPLE;
@@ -195,7 +211,8 @@ void GLTexture2d::_makeEmpty() {
 void GLTexture2d::resize(size_t width, size_t height) {
   if (width != _width || height != _height) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,
-                      "Invalid dimensions " + std::to_string(width) + "x" + std::to_string(height) +
+                      "Invalid dimensions " + std::to_string(width) + "x" +
+                          std::to_string(height) +
                           " for the texture. Dimensions must be > 0");
 
     validateUsability(__FILE__, __LINE__);
@@ -205,8 +222,15 @@ void GLTexture2d::resize(size_t width, size_t height) {
 
     // TODO(croot): do we need to supply the sample props down on a resize or will
     // the stay intact?
-    resizeTexture2d(
-        _target, _textureId, _width, _height, _internalFormat, _pixelFormat, _pixelType, _numSamples, &_sampleProps);
+    resizeTexture2d(_target,
+                    _textureId,
+                    _width,
+                    _height,
+                    _internalFormat,
+                    _pixelFormat,
+                    _pixelType,
+                    _numSamples,
+                    &_sampleProps);
   }
 }
 
@@ -215,27 +239,32 @@ void GLTexture2d::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
                                             int starty,
                                             int width,
                                             int height) {
-  RUNTIME_EX_ASSERT(_numSamples == 1, "Cannot copy pixels from a pixel buffer to a multi-sampled 2d texture");
+  RUNTIME_EX_ASSERT(
+      _numSamples == 1,
+      "Cannot copy pixels from a pixel buffer to a multi-sampled 2d texture");
 
-  RUNTIME_EX_ASSERT(pbo->getPixelFormat() == _pixelFormat && pbo->getPixelType() == _pixelType,
-                    "Cannot copy contents of the pixel buffer to the texture. The pixel formats/types do not match - "
-                    "pixel buffer: format: " +
-                        std::to_string(static_cast<int>(pbo->getPixelFormat())) + ", type: " +
-                        std::to_string(static_cast<int>(pbo->getPixelType())) + ", texture: format: " +
-                        std::to_string(static_cast<int>(_pixelFormat)) + ", type: " +
-                        std::to_string(static_cast<int>(_pixelType)));
+  RUNTIME_EX_ASSERT(
+      pbo->getPixelFormat() == _pixelFormat && pbo->getPixelType() == _pixelType,
+      "Cannot copy contents of the pixel buffer to the texture. The pixel formats/types "
+      "do not match - "
+      "pixel buffer: format: " +
+          std::to_string(static_cast<int>(pbo->getPixelFormat())) +
+          ", type: " + std::to_string(static_cast<int>(pbo->getPixelType())) +
+          ", texture: format: " + std::to_string(static_cast<int>(_pixelFormat)) +
+          ", type: " + std::to_string(static_cast<int>(_pixelType)));
 
   size_t widthToUse = (width < 0 ? pbo->getWidth() : static_cast<size_t>(width));
   size_t heightToUse = (height < 0 ? pbo->getHeight() : static_cast<size_t>(height));
   size_t myWidth = getWidth();
   size_t myHeight = getHeight();
 
-  RUNTIME_EX_ASSERT(static_cast<size_t>(startx) < myWidth && startx + widthToUse <= myWidth &&
-                        static_cast<size_t>(starty) < myHeight && starty + heightToUse <= myHeight,
-                    "The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
-                        " starting at [" + std::to_string(startx) + ", " + std::to_string(starty) +
-                        "] extends beyond the bounds of the GLTexture2D: " + std::to_string(myWidth) + "x" +
-                        std::to_string(myHeight) + ".");
+  RUNTIME_EX_ASSERT(
+      static_cast<size_t>(startx) < myWidth && startx + widthToUse <= myWidth &&
+          static_cast<size_t>(starty) < myHeight && starty + heightToUse <= myHeight,
+      "The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
+          " starting at [" + std::to_string(startx) + ", " + std::to_string(starty) +
+          "] extends beyond the bounds of the GLTexture2D: " + std::to_string(myWidth) +
+          "x" + std::to_string(myHeight) + ".");
 
   // NOTE: Renderer needs to be properly activated before calling this function
   GLRenderer* glRenderer = getGLRenderer();
@@ -249,8 +278,15 @@ void GLTexture2d::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
 
   // TODO(croot): support mipmaps
   // TODO(croot): support byte offset into pbo data?
-  MAPD_CHECK_GL_ERROR(
-      glTexSubImage2D(_target, 0, startx, starty, widthToUse, heightToUse, _pixelFormat, _pixelType, nullptr));
+  MAPD_CHECK_GL_ERROR(glTexSubImage2D(_target,
+                                      0,
+                                      startx,
+                                      starty,
+                                      widthToUse,
+                                      heightToUse,
+                                      _pixelFormat,
+                                      _pixelType,
+                                      nullptr));
 
   if (currTex != static_cast<GLint>(_textureId)) {
     // now reset the context bound state back
@@ -272,17 +308,22 @@ void GLTexture2d::uploadPixelsToTexture(const size_t width,
   // the internal format of the GLTexture2dArray
   CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
 
-  RUNTIME_EX_ASSERT(_numSamples == 1, "Cannot copy pixels from to a multi-sampled 2d texture");
+  RUNTIME_EX_ASSERT(_numSamples == 1,
+                    "Cannot copy pixels from to a multi-sampled 2d texture");
 
   auto myWidth = getWidth();
   auto myHeight = getHeight();
-  RUNTIME_EX_ASSERT(startx < myWidth && startx + width <= myWidth && starty < myHeight && starty + height <= myHeight,
-                    "The area of pixels to set: " + std::to_string(width) + "x" + std::to_string(height) +
-                        " starting at [" + std::to_string(startx) + ", " + std::to_string(starty) +
-                        "] extends beyond the bounds of the textures in the GLTexture2d: " + std::to_string(myWidth) +
-                        "x" + std::to_string(myHeight) + ".");
+  RUNTIME_EX_ASSERT(
+      startx < myWidth && startx + width <= myWidth && starty < myHeight &&
+          starty + height <= myHeight,
+      "The area of pixels to set: " + std::to_string(width) + "x" +
+          std::to_string(height) + " starting at [" + std::to_string(startx) + ", " +
+          std::to_string(starty) +
+          "] extends beyond the bounds of the textures in the GLTexture2d: " +
+          std::to_string(myWidth) + "x" + std::to_string(myHeight) + ".");
 
-  // TODO(croot): do something to verify that the pixel format uploaded matches that of the internal texture?
+  // TODO(croot): do something to verify that the pixel format uploaded matches that of
+  // the internal texture?
 
   // TODO(croot): support mipmaps
   // TODO(croot): support byte offset into pbo data?
@@ -291,7 +332,8 @@ void GLTexture2d::uploadPixelsToTexture(const size_t width,
   GLint currTex;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureId));
-  MAPD_CHECK_GL_ERROR(glTexSubImage2D(_target, 0, startx, starty, width, height, _pixelFormat, _pixelType, pixelData));
+  MAPD_CHECK_GL_ERROR(glTexSubImage2D(
+      _target, 0, startx, starty, width, height, _pixelFormat, _pixelType, pixelData));
 
   if (currTex != static_cast<GLint>(_textureId)) {
     // now reset the context bound state back
@@ -299,7 +341,9 @@ void GLTexture2d::uploadPixelsToTexture(const size_t width,
   }
 }
 
-void GLTexture2d::getPixels(const GLenum pixelFormat, const GLenum pixelType, GLvoid* pixelData) {
+void GLTexture2d::getPixels(const GLenum pixelFormat,
+                            const GLenum pixelType,
+                            GLvoid* pixelData) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
   CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
@@ -310,7 +354,8 @@ void GLTexture2d::getPixels(const GLenum pixelFormat, const GLenum pixelType, GL
   // If not, a crash will likely ensue.
 
   // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
-  RUNTIME_EX_ASSERT(_numSamples == 1, "Cannot get pixels from a multi-sampled 2d texture");
+  RUNTIME_EX_ASSERT(_numSamples == 1,
+                    "Cannot get pixels from a multi-sampled 2d texture");
 
   CHECK(_target == GL_TEXTURE_2D);
   GLint currTex;

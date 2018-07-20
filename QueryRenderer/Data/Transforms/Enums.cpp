@@ -1,6 +1,6 @@
 #include "Enums.h"
-#include "../../Utils/StringUtils.h"
 #include <Rendering/RenderError.h>
+#include "../../Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -30,8 +30,9 @@ int convertStringToXformTypeEnum(const std::string& val) {
 }
 
 std::string getXformTypesAsStr() {
-  return enum_to_string<XformType>(
-      static_cast<XformType>(0), XformType::MAX_XFORM_TYPE, static_cast<std::string (*)(XformType)>(&to_string));
+  return enum_to_string<XformType>(static_cast<XformType>(0),
+                                   XformType::MAX_XFORM_TYPE,
+                                   static_cast<std::string (*)(XformType)>(&to_string));
 }
 
 std::string to_string(const OpType value) {
@@ -163,10 +164,11 @@ bool isClientFacingOpType(const OpType opType) {
 }
 
 std::string getAggOpsAsStr() {
-  return enum_to_string<OpType>(static_cast<OpType>(0),
-                                OpType::MAX_OP_TYPE,
-                                static_cast<std::string (*)(OpType)>(&to_string),
-                                [](const OpType val) { return isClientFacingOpType(val) && isAggOpType(val); });
+  return enum_to_string<OpType>(
+      static_cast<OpType>(0),
+      OpType::MAX_OP_TYPE,
+      static_cast<std::string (*)(OpType)>(&to_string),
+      [](const OpType val) { return isClientFacingOpType(val) && isAggOpType(val); });
 }
 
 }  // namespace QueryRenderer

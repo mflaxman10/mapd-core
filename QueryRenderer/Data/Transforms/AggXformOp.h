@@ -189,7 +189,8 @@ class AggMissingOp : public AggOp {
     OpType getOpType() const final { return operatorType(); }
 
    private:
-    Evaluator(const AggMissingOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggMissingOp* prnt_xform_op)
+        : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
     Evaluator(const AggMissingOp* prnt_xform_op, const int64_t invalid_key)
         : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
 
@@ -432,10 +433,13 @@ class AggSqDiffSumOp : public AggDepOp {
     OpType getOpType() const final { return operatorType(); }
 
    private:
-    Evaluator(const AggSqDiffSumOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggSqDiffSumOp* prnt_xform_op)
+        : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
     Evaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key)
         : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
-    Evaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key, const OpEvaluatorShPtr& avgOp);
+    Evaluator(const AggSqDiffSumOp* prnt_xform_op,
+              const int64_t invalid_key,
+              const OpEvaluatorShPtr& avgOp);
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -477,7 +481,9 @@ class AggVarianceOp : public AggDepOp {
     _validateInputBuffers();
   }
   ~AggVarianceOp() {}
-  static OpType operatorType(const bool is_pop) { return (is_pop ? OpType::VARIANCEP : OpType::VARIANCE); }
+  static OpType operatorType(const bool is_pop) {
+    return (is_pop ? OpType::VARIANCEP : OpType::VARIANCE);
+  }
   OpType getOpType() const { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
   ::Rendering::GL::Resources::GLBufferAttrType getOutputGLType() const final {
@@ -495,11 +501,14 @@ class AggVarianceOp : public AggDepOp {
         const XformOp::EvaluatedDepOpMap& dependencyResults,
         const std::string& countattr,
         const std::string& sqdiffsumattr,
-        const bool is_pop);  // if true, calculate population variance, otherwise sample variance
+        const bool
+            is_pop);  // if true, calculate population variance, otherwise sample variance
 
    protected:
-    Evaluator(const AggVarianceOp* prnt_xform_op) : OpEvaluator(prnt_xform_op), is_pop_(false) {}
-    Evaluator(const AggVarianceOp* prnt_xform_op, const bool is_pop) : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
+    Evaluator(const AggVarianceOp* prnt_xform_op)
+        : OpEvaluator(prnt_xform_op), is_pop_(false) {}
+    Evaluator(const AggVarianceOp* prnt_xform_op, const bool is_pop)
+        : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
 
    private:
     const bool is_pop_;
@@ -541,7 +550,9 @@ class AggStdDevOp : public AggDepOp {
     _validateInputBuffers();
   }
   virtual ~AggStdDevOp() {}
-  static OpType operatorType(const bool is_pop) { return (is_pop ? OpType::STDDEVP : OpType::STDDEV); }
+  static OpType operatorType(const bool is_pop) {
+    return (is_pop ? OpType::STDDEVP : OpType::STDDEV);
+  }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
   ::Rendering::GL::Resources::GLBufferAttrType getOutputGLType() const final {
@@ -559,8 +570,10 @@ class AggStdDevOp : public AggDepOp {
                                    const bool is_pop);
 
    protected:
-    Evaluator(const AggStdDevOp* prnt_xform_op) : OpEvaluator(prnt_xform_op), is_pop_(false) {}
-    Evaluator(const AggStdDevOp* prnt_xform_op, const bool is_pop) : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
+    Evaluator(const AggStdDevOp* prnt_xform_op)
+        : OpEvaluator(prnt_xform_op), is_pop_(false) {}
+    Evaluator(const AggStdDevOp* prnt_xform_op, const bool is_pop)
+        : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
 
    private:
     const bool is_pop_;
@@ -569,9 +582,10 @@ class AggStdDevOp : public AggDepOp {
  private:
   static const DepOpDefsMap depoutputs;
 
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      CudaMappedBuffers* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) override;
+  const XformOp::EvalResult _evaluate(
+      const std::string& evaluatorName,
+      CudaMappedBuffers* mappedBuffers,
+      const EvaluatedDepOpMap& dependencyResults) override;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const override;
   const DepOpDefsMap* _getDepOpDefsMap() const override { return &depoutputs; }
@@ -606,7 +620,8 @@ class AggDistinctOp : public AggOp {
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static OpEvaluatorShPtr mergeEvaluators(
+        std::vector<OpEvaluatorShPtr>& evaluator_data);
     static void validateData(const AggDataList& data);
 
    private:
@@ -695,11 +710,13 @@ class AggDistinctHistogramOp : public AggOp {
     const bool approximate;
     const size_t num_bins;
 
-    Props(const bool in_approximate = defaultApproximate(), const size_t in_num_bins = defaultNumBins())
+    Props(const bool in_approximate = defaultApproximate(),
+          const size_t in_num_bins = defaultNumBins())
         : approximate(in_approximate), num_bins(in_num_bins) {
       _validate();
     }
-    Props(const rapidjson::Value& json) : Props(getApproximateFromJSONObj(json), getNumBinsFromJSONObj(json)) {}
+    Props(const rapidjson::Value& json)
+        : Props(getApproximateFromJSONObj(json), getNumBinsFromJSONObj(json)) {}
     Props(const std::vector<AnyDataType>& deserializedProps);
 
     void serialize(std::stringstream& ss) const;
@@ -740,18 +757,23 @@ class AggDistinctHistogramOp : public AggOp {
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static OpEvaluatorShPtr mergeEvaluators(
+        std::vector<OpEvaluatorShPtr>& evaluator_data);
     static void validateData(const AggDataList& data);
 
    private:
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0), props_() {}
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op)
+        : ThrustOpEvaluator(prnt_xform_op, 0), props_() {}
     Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key)
         : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_() {}
 
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key, const Props& props)
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op,
+              const int64_t invalid_key,
+              const Props& props)
         : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_(props) {}
 
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const std::vector<AnyDataType>& deserializedProps)
+    Evaluator(const AggDistinctHistogramOp* prnt_xform_op,
+              const std::vector<AnyDataType>& deserializedProps)
         : ThrustOpEvaluator(prnt_xform_op, 0), props_(deserializedProps) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -776,11 +798,15 @@ class AggDistinctHistogramOp : public AggOp {
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
-  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return Props::deserialize(ss); }
-  static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json);
+  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
+    return Props::deserialize(ss);
+  }
+  static void serializePropsFromJSONObj(std::stringstream& ss,
+                                        const rapidjson::Value& json);
 
   const Props props_;
-  friend XformOp;  // friending XformOp to expose the deserializeProps/serializePropsFromJSONObj static functions
+  friend XformOp;  // friending XformOp to expose the
+                   // deserializeProps/serializePropsFromJSONObj static functions
 };
 
 template <>
@@ -799,23 +825,25 @@ class AggQuantileOp : public AggDepOp {
           const bool in_include_extrema = defaultIncludeExtrema(),
           const bool in_approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
           const size_t in_num_bins = AggDistinctHistogramOp::Props::defaultNumBins())
-        : AggDistinctHistogramOp::Props(in_approximate, in_num_bins),
-          num_quantiles(in_num_quantiles),
-          include_extrema(in_include_extrema) {
+        : AggDistinctHistogramOp::Props(in_approximate, in_num_bins)
+        , num_quantiles(in_num_quantiles)
+        , include_extrema(in_include_extrema) {
       _validate();
     }
     Props(const rapidjson::Value& json)
-        : AggDistinctHistogramOp::Props(json),
-          num_quantiles(getNumQuantilesFromJSONObj(json)),
-          include_extrema(getIncludeExtremaFromJSONObj(json)) {
+        : AggDistinctHistogramOp::Props(json)
+        , num_quantiles(getNumQuantilesFromJSONObj(json))
+        , include_extrema(getIncludeExtremaFromJSONObj(json)) {
       _validate();
     }
 
     void serialize(std::stringstream& ss) const;
     static std::vector<AnyDataType> deserialize(std::istringstream& ss);
 
-    static decltype(num_quantiles) getNumQuantilesFromJSONObj(const rapidjson::Value& json);
-    static decltype(include_extrema) getIncludeExtremaFromJSONObj(const rapidjson::Value& json);
+    static decltype(num_quantiles) getNumQuantilesFromJSONObj(
+        const rapidjson::Value& json);
+    static decltype(include_extrema) getIncludeExtremaFromJSONObj(
+        const rapidjson::Value& json);
 
     static inline decltype(num_quantiles) defaultNumQuantiles() { return 2; }
     static inline decltype(include_extrema) defaultIncludeExtrema() { return false; }
@@ -828,19 +856,21 @@ class AggQuantileOp : public AggDepOp {
     }
   };
 
-  AggQuantileOp(const XformShPtr& prntXform,
-                const CudaMappedBuffers::InputInfo& inputInfo,
-                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-                const uint16_t num_quantiles,
-                const bool include_extrema = Props::defaultIncludeExtrema(),
-                const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
-                const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
+  AggQuantileOp(
+      const XformShPtr& prntXform,
+      const CudaMappedBuffers::InputInfo& inputInfo,
+      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+      const uint16_t num_quantiles,
+      const bool include_extrema = Props::defaultIncludeExtrema(),
+      const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
+      const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
-  AggQuantileOp(const XformShPtr& prntXform,
-                const CudaMappedBuffers::InputInfo& inputInfo,
-                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-                const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
-                const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
+  AggQuantileOp(
+      const XformShPtr& prntXform,
+      const CudaMappedBuffers::InputInfo& inputInfo,
+      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+      const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
+      const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
   AggQuantileOp(const XformShPtr& prntXform,
                 const CudaMappedBuffers::InputInfo& inputInfo,
@@ -849,7 +879,9 @@ class AggQuantileOp : public AggDepOp {
 
   ~AggQuantileOp() {}
 
-  static OpType operatorType(const bool is_median) { return (is_median ? OpType::MEDIAN : OpType::QUANTILE); }
+  static OpType operatorType(const bool is_median) {
+    return (is_median ? OpType::MEDIAN : OpType::QUANTILE);
+  }
   OpType getOpType() const final { return operatorType(is_median_); }
 
   // NOTE: quantile is a floating-pt value to properly handle the case
@@ -865,21 +897,25 @@ class AggQuantileOp : public AggDepOp {
 
   class Evaluator : public thrust::ThrustDepResultOpEvaluator {
    public:
-    OpType getOpType() const final { return operatorType(props_.num_quantiles == 2 && !props_.include_extrema); }
+    OpType getOpType() const final {
+      return operatorType(props_.num_quantiles == 2 && !props_.include_extrema);
+    }
     static OpEvaluatorShPtr create(const AggQuantileOp* prnt_xform_op,
                                    const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& distincthistogramattr,
                                    const Props& props);
 
    protected:
-    Evaluator(const AggQuantileOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), props_() {}
+    Evaluator(const AggQuantileOp* prnt_xform_op)
+        : ThrustDepResultOpEvaluator(prnt_xform_op), props_() {}
     Evaluator(const AggQuantileOp* prnt_xform_op, const Props& props)
         : ThrustDepResultOpEvaluator(prnt_xform_op), props_(props) {}
 
    private:
     const Props props_;
 
-    void runOpFromHistogramResults(const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
+    void runOpFromHistogramResults(
+        const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
     void initWithEmptyData() final {
       // this should not be called
       CHECK(false);
@@ -895,14 +931,18 @@ class AggQuantileOp : public AggDepOp {
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs_; }
 
   void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
-  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return Props::deserialize(ss); }
-  static void serializePropsFromJSONObj(std::stringstream& ss, const rapidjson::Value& json);
+  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
+    return Props::deserialize(ss);
+  }
+  static void serializePropsFromJSONObj(std::stringstream& ss,
+                                        const rapidjson::Value& json);
 
   const bool is_median_;
   const Props props_;
   DepOpDefsMap depoutputs_;
 
-  friend XformOp;  // friending XformOp to expose the deserializeProps/serializePropsFromJSONObj static functions
+  friend XformOp;  // friending XformOp to expose the
+                   // deserializeProps/serializePropsFromJSONObj static functions
 };
 
 template <>
@@ -929,7 +969,9 @@ class AggTopBottomKOp : public AggDepOp {
   }
   ~AggTopBottomKOp() {}
 
-  static OpType operatorType(const bool asc) { return (asc ? OpType::BOTTOMK : OpType::TOPK); }
+  static OpType operatorType(const bool asc) {
+    return (asc ? OpType::BOTTOMK : OpType::TOPK);
+  }
   OpType getOpType() const final { return operatorType(asc_); }
 
   DepOpInfoMap getRequiredDependencyInfo() const final;
@@ -938,12 +980,16 @@ class AggTopBottomKOp : public AggDepOp {
   class Evaluator : public thrust::ThrustDepResultOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(asc_); }
-    static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
+    static OpEvaluatorShPtr mergeEvaluators(
+        std::vector<OpEvaluatorShPtr>& evaluator_data);
     static void validateData(const AggDataList& data);
 
    private:
-    Evaluator(const AggTopBottomKOp* prnt_xform_op) : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(false), k_(0) {}
-    Evaluator(const AggTopBottomKOp* prnt_xform_op, const bool ascending, const uint16_t k)
+    Evaluator(const AggTopBottomKOp* prnt_xform_op)
+        : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(false), k_(0) {}
+    Evaluator(const AggTopBottomKOp* prnt_xform_op,
+              const bool ascending,
+              const uint16_t k)
         : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(ascending), k_(k) {}
 
     void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;

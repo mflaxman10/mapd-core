@@ -6,9 +6,9 @@
  */
 
 #include "LdapServer.h"
-#include "Catalog/Catalog.h"
-#include <boost/regex.hpp>
 #include <lber.h>
+#include <boost/regex.hpp>
+#include "Catalog/Catalog.h"
 
 LdapServer::LdapServer() {
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";
@@ -52,13 +52,17 @@ void LdapServer::perform_ldap_login(const std::string& dbname,
 
   auto cat = Catalog_Namespace::Catalog::get(dbname);
   if (cat == nullptr) {
-    cat = std::make_shared<Catalog_Namespace::Catalog>(
-        syscat.basePath_, db_meta, syscat.dataMgr_, *syscat.string_dict_hosts_, syscat.calciteMgr_);
+    cat = std::make_shared<Catalog_Namespace::Catalog>(syscat.basePath_,
+                                                       db_meta,
+                                                       syscat.dataMgr_,
+                                                       *syscat.string_dict_hosts_,
+                                                       syscat.calciteMgr_);
     Catalog_Namespace::Catalog::set(dbname, cat);
   }
 
   std::string& superUserRoleName = get_superuser_rolename();
-  bool superuser = std::find(ldap_roles.begin(), ldap_roles.end(), superUserRoleName) != ldap_roles.end();
+  bool superuser = std::find(ldap_roles.begin(), ldap_roles.end(), superUserRoleName) !=
+                   ldap_roles.end();
 
   Catalog_Namespace::UserMetadata user_meta;
   bool userPresent = syscat.getMetadataForUser(username, user_meta);
@@ -84,7 +88,9 @@ void LdapServer::perform_ldap_login(const std::string& dbname,
   // first remove obsolete ones
   for (auto& current_role_name : current_roles) {
     if (current_role_name != username) {
-      bool is_in_ldap_roles = std::find(ldap_roles.begin(), ldap_roles.end(), current_role_name) != ldap_roles.end();
+      bool is_in_ldap_roles =
+          std::find(ldap_roles.begin(), ldap_roles.end(), current_role_name) !=
+          ldap_roles.end();
       if (!is_in_ldap_roles) {
         syscat.revokeRole(current_role_name, username);
       }
@@ -110,7 +116,8 @@ bool LdapServer::authenticate_user(const std::string& userName,
   char bind_dn[maxLength];
 
   boost::regex usernameRE("\\$USERNAME");
-  std::string userDN = boost::regex_replace(authMetadata_.distinguishedName, usernameRE, userName);
+  std::string userDN =
+      boost::regex_replace(authMetadata_.distinguishedName, usernameRE, userName);
   snprintf(bind_dn, maxLength, userDN.c_str(), userName.c_str());
   LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
 
@@ -140,7 +147,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
     // code evolved from https://gist.github.com/syzdek/1470233
 
     /// @brief stores data for interactive SASL authentication
-    typedef struct ldapexample_auth LDAPAuth;
+    using LDAPAuth = struct ldapexample_auth;
     struct ldapexample_auth {
       const char* dn;        ///< DN to use for simple bind
       const char* saslmech;  ///< SASL mechanism to use for authentication
@@ -152,7 +159,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
 
     /// @brief stores data for interactive SASL authentication
 
-    typedef struct ldapexample_config LDAPConfig;
+    using LDAPConfig = struct ldapexample_config;
     struct ldapexample_config {
       int verbose;
       char ldap_url[10240];
@@ -184,7 +191,8 @@ bool LdapServer::authenticate_user(const std::string& userName,
     memset(&config, 0, sizeof(LDAPConfig));
 
     // add the search portion to the URI
-    std::string fullURI = boost::regex_replace(authMetadata_.ldapQueryUrl, usernameRE, userName);
+    std::string fullURI =
+        boost::regex_replace(authMetadata_.ldapQueryUrl, usernameRE, userName);
     strncpy(config.ldap_url, fullURI.c_str(), 10240);
 
     config.ldap_version = LDAP_VERSION3;
@@ -195,8 +203,12 @@ bool LdapServer::authenticate_user(const std::string& userName,
       return false;
     };
 
-    snprintf(
-        config.ldap_url, 10240, "%s://%s:%i", config.ludp->lud_scheme, config.ludp->lud_host, config.ludp->lud_port);
+    snprintf(config.ldap_url,
+             10240,
+             "%s://%s:%i",
+             config.ludp->lud_scheme,
+             config.ludp->lud_host,
+             config.ludp->lud_port);
 
     ldap_search_ext(ldp,                      // LDAP            * ld
                     config.ludp->lud_dn,      // char            * base
@@ -209,7 +221,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
                     timeoutp,                 // struct timeval  * timeout
                     config.search_limit,      // int               sizelimit
                     &msgid                    // int             * msgidp
-                    );
+    );
 
     // loops through results from search
     msgtype = LDAP_RES_SEARCH_ENTRY;
@@ -232,8 +244,9 @@ bool LdapServer::authenticate_user(const std::string& userName,
 
       // determines result type
       msgtype = ldap_msgtype(res);
-      if (msgtype != LDAP_RES_SEARCH_ENTRY)
+      if (msgtype != LDAP_RES_SEARCH_ENTRY) {
         continue;
+      }
 
       // loops through attributes and values
       attribute = ldap_first_attribute(ldp, res, &ber);

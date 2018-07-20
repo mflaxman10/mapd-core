@@ -1,7 +1,7 @@
-#include "gtest/gtest.h"
-#include "../GpuCudaBufferMgr.h"
-#include "../../CpuBufferMgr/CpuBufferMgr.h"
 #include "../../../../CudaMgr/CudaMgr.h"
+#include "../../CpuBufferMgr/CpuBufferMgr.h"
+#include "../GpuCudaBufferMgr.h"
+#include "gtest/gtest.h"
 
 #include <boost/timer/timer.hpp>
 
@@ -22,7 +22,8 @@ class GpuCudaBufferMgrTest : public ::testing::Test {
   virtual void SetUp() {
     cudaMgr = new CudaMgr_Namespace::CudaMgr();
     cpuBufferMgr = new CpuBufferMgr(0, memSize, cudaMgr);
-    gpuBufferMgr = new GpuCudaBufferMgr(memSize, 0, cudaMgr, slabSize, pageSize, cpuBufferMgr);
+    gpuBufferMgr =
+        new GpuCudaBufferMgr(memSize, 0, cudaMgr, slabSize, pageSize, cpuBufferMgr);
   }
 
   virtual void TearDown() {
@@ -194,7 +195,8 @@ TEST_F(GpuCudaBufferMgrTest, appendTest) {
     EXPECT_EQ(data2[i], data1[i]);
   }
 
-  chunk1->append((int8_t*)data1 + numInts * sizeof(int), chunk1Size, Data_Namespace::CPU_BUFFER);
+  chunk1->append(
+      (int8_t*)data1 + numInts * sizeof(int), chunk1Size, Data_Namespace::CPU_BUFFER);
   chunk1->read((int8_t*)data2, chunk1Size * 2, Data_Namespace::CPU_BUFFER, 0);
   for (int i = 0; i < numInts * 2; ++i) {
     EXPECT_EQ(data1[i], data2[i]);

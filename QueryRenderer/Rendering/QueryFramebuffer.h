@@ -1,18 +1,24 @@
 #ifndef QUERYRENDERER_QUERYFRAMEBUFFER_H_
 #define QUERYRENDERER_QUERYFRAMEBUFFER_H_
 
-#include "Types.h"
 #include <Rendering/Renderer.h>
-#include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/Renderer/GL/Types.h>
 #include <glbinding/gl/types.h>
+#include "Types.h"
 
 namespace QueryRenderer {
 
 class QueryRenderCompositor;
 
-enum class FboColorBuffer { COLOR_BUFFER = 0, ID1A_BUFFER, ID1B_BUFFER, ID2_BUFFER, MAX_TEXTURE_BUFFERS = ID2_BUFFER };
+enum class FboColorBuffer {
+  COLOR_BUFFER = 0,
+  ID1A_BUFFER,
+  ID1B_BUFFER,
+  ID2_BUFFER,
+  MAX_TEXTURE_BUFFERS = ID2_BUFFER
+};
 enum class FboRenderBuffer {
   DEPTH_BUFFER = 0,
   DEPTH_AND_STENCIL_BUFFER,
@@ -46,19 +52,29 @@ class QueryFramebuffer {
 
   void resize(int width, int height);
 
-  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>> getEnabledDisabledAttachments() const;
-  void bindToRenderer(
-      ::Rendering::GL::GLRenderer* renderer,
-      ::Rendering::GL::Resources::FboBind bindType = ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
+  getEnabledDisabledAttachments() const;
+  void bindToRenderer(::Rendering::GL::GLRenderer* renderer,
+                      ::Rendering::GL::Resources::FboBind bindType =
+                          ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
+                                                 size_t starty = 0,
+                                                 int width = -1,
+                                                 int height = -1);
   std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
                                                 size_t startx = 0,
                                                 size_t starty = 0,
                                                 int width = -1,
                                                 int height = -1);
-  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
-  std::shared_ptr<float> readDepthBuffer(size_t startx = 0, size_t starty = 0, int width = -1, int height = -1);
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
+                                         size_t starty = 0,
+                                         int width = -1,
+                                         int height = -1);
+  std::shared_ptr<float> readDepthBuffer(size_t startx = 0,
+                                         size_t starty = 0,
+                                         int width = -1,
+                                         int height = -1);
 
   void blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                          const size_t startx,
@@ -69,7 +85,8 @@ class QueryFramebuffer {
                          const bool doHit = true,
                          const bool doDepth = true);
 
-  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo, const bool leastSignificantBits = true);
+  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
+                            const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
   size_t getWidth() const;
@@ -86,8 +103,10 @@ class QueryFramebuffer {
   ::Rendering::GL::GLRenderer* getGLRenderer();
 
   ::Rendering::GL::Resources::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
-  ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(FboColorBuffer texType) const;
-  ::Rendering::GL::Resources::GLRenderbufferShPtr getGLRenderbuffer(FboRenderBuffer rboType) const;
+  ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(
+      FboColorBuffer texType) const;
+  ::Rendering::GL::Resources::GLRenderbufferShPtr getGLRenderbuffer(
+      FboRenderBuffer rboType) const;
 
   gl::GLuint getId(FboColorBuffer buffer);
   gl::GLuint getId(FboRenderBuffer buffer);
@@ -117,8 +136,14 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLRenderbufferShPtr _rbo;
   ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
 
-  void _init(::Rendering::GL::GLRenderer* renderer, int width, int height, size_t numSamples, const bool useInt64Id);
-  void _init(QueryRenderCompositor* compositor, ::Rendering::GL::GLRenderer* renderer, const bool useInt64Id);
+  void _init(::Rendering::GL::GLRenderer* renderer,
+             int width,
+             int height,
+             size_t numSamples,
+             const bool useInt64Id);
+  void _init(QueryRenderCompositor* compositor,
+             ::Rendering::GL::GLRenderer* renderer,
+             const bool useInt64Id);
 };
 
 typedef std::unique_ptr<QueryFramebuffer> QueryFramebufferUqPtr;

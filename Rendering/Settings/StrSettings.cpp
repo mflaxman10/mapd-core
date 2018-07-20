@@ -5,9 +5,12 @@ namespace Rendering {
 
 namespace Settings {
 
-void setSetting(StrSettingsMap& settings, const std::string& setting, const std::string& val) {
+void setSetting(StrSettingsMap& settings,
+                const std::string& setting,
+                const std::string& val) {
   auto itr = settings.find(setting);
-  RUNTIME_EX_ASSERT(itr != settings.end(), setting + " is not a valid window string setting.");
+  RUNTIME_EX_ASSERT(itr != settings.end(),
+                    setting + " is not a valid window string setting.");
 
   itr->second = val;
 }

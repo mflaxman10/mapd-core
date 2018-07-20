@@ -1,15 +1,15 @@
 #include "EglGLWindow.h"
+#include <string>
 #include "EglDisplayManager.h"
 #include "EglGLRenderer.h"
 #include "EglUtils.h"
 #include "MapDEGL.h"
-#include <string>
 
 namespace Rendering {
 
-using Settings::StrSetting;
 using Settings::IntConstant;
 using Settings::IntSetting;
+using Settings::StrSetting;
 
 namespace GL {
 namespace EGL {
@@ -29,7 +29,8 @@ EglGLWindow::~EglGLWindow() {
 
 size_t EglGLWindow::getGpuId() const {
   RUNTIME_EX_ASSERT(_gpuId >= 0 && _dpyPtr,
-                    "The GLWindow has not been initialized yet. Cannot get the Gpu ID associated with it.");
+                    "The GLWindow has not been initialized yet. Cannot get the Gpu ID "
+                    "associated with it.");
   return _gpuId;
 }
 
@@ -40,14 +41,16 @@ void EglGLWindow::_initEGLDisplay(EglDisplayManager& displayMgr) {
   }
 
   _dpyPtr = displayMgr.connectToDisplay(gpuId);
-  RUNTIME_EX_ASSERT(_dpyPtr, "EglGLWindow: Cannot connect to device " + std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(_dpyPtr,
+                    "EglGLWindow: Cannot connect to device " + std::to_string(gpuId));
 
   _gpuId = gpuId;
 }
 
 void EglGLWindow::_init(RendererShPtr rendererPtr) {
   EglGLRenderer* eglRenderer = dynamic_cast<EglGLRenderer*>(rendererPtr.get());
-  RUNTIME_EX_ASSERT(eglRenderer != nullptr, "Cannot initialize EglGLWindow. Renderer is not a EglGLRenderer.");
+  RUNTIME_EX_ASSERT(eglRenderer != nullptr,
+                    "Cannot initialize EglGLWindow. Renderer is not a EglGLRenderer.");
 
   // TODO(croot): Do we need to do anything special about initializing
   // for multiple threads?
@@ -76,14 +79,16 @@ EGLConfig EglGLWindow::_chooseEGLConfig(EglGLRenderer* renderer) {
   attributes.push_back(EGL_OPENGL_BIT);
 
   // // Setup the drawable type.
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   switch (drawableType) {
     case IntConstant::PBUFFER:
       attributes.push_back(EGL_SURFACE_TYPE);
       attributes.push_back(EGL_PBUFFER_BIT);
       break;
     default:
-      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using " << IntConstant::WINDOW << " as default.";
+      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using "
+                   << IntConstant::WINDOW << " as default.";
     case IntConstant::DEFAULT:
     case IntConstant::AUTO:
     case IntConstant::ON:
@@ -100,10 +105,11 @@ EGLConfig EglGLWindow::_chooseEGLConfig(EglGLRenderer* renderer) {
       break;
   }
 
-  // TODO(croot): what about EGL_MULTISAMPLE_RESOLVE_BOX_BIT, EGL_SWAP_BEHAVIOR_PRESERVED_BIT
-  // for EGL_SURFACE_TYPE?
+  // TODO(croot): what about EGL_MULTISAMPLE_RESOLVE_BOX_BIT,
+  // EGL_SWAP_BEHAVIOR_PRESERVED_BIT for EGL_SURFACE_TYPE?
 
-  LOG(INFO) << "Window Setting: " << IntSetting::DRAWABLE_TYPE << ": " << drawableType << ".";
+  LOG(INFO) << "Window Setting: " << IntSetting::DRAWABLE_TYPE << ": " << drawableType
+            << ".";
 
   // // handles setting up attributes for the color and ancillary buffers
   appendFbAttrs(renderer, drawableType, _settings, attributes);
@@ -114,9 +120,11 @@ EGLConfig EglGLWindow::_chooseEGLConfig(EglGLRenderer* renderer) {
   int numCfgs;
   EGLConfig cfg;
 
-  EGLBoolean rtn = MAPD_CHECK_EGL_ERROR(eglChooseConfig(dpy, &attributes[0], &cfg, 1, &numCfgs));
+  EGLBoolean rtn =
+      MAPD_CHECK_EGL_ERROR(eglChooseConfig(dpy, &attributes[0], &cfg, 1, &numCfgs));
 
-  RUNTIME_EX_ASSERT(rtn == EGL_TRUE && numCfgs > 0, "Error trying to choose an EGL config for window.");
+  RUNTIME_EX_ASSERT(rtn == EGL_TRUE && numCfgs > 0,
+                    "Error trying to choose an EGL config for window.");
 
   return cfg;
 }
@@ -128,10 +136,12 @@ void EglGLWindow::_initSurface(EglGLRenderer* renderer, EGLConfig& cfg) {
   std::vector<int> attributes;
 
   // handle double buffering
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   if (drawableType != IntConstant::PBUFFER) {
     attributes.push_back(EGL_RENDER_BUFFER);
-    bool doDoubleBuffering = isSettingActive(_settings, IntSetting::USE_DOUBLEBUFFER, true);
+    bool doDoubleBuffering =
+        isSettingActive(_settings, IntSetting::USE_DOUBLEBUFFER, true);
     if (!doDoubleBuffering) {
       attributes.push_back(EGL_SINGLE_BUFFER);
       LOG(INFO) << "Window Setting: " << IntSetting::USE_DOUBLEBUFFER << ": False.";
@@ -160,7 +170,8 @@ void EglGLWindow::_initSurface(EglGLRenderer* renderer, EGLConfig& cfg) {
       _surface = MAPD_CHECK_EGL_ERROR(eglCreatePbufferSurface(dpy, cfg, &attributes[0]));
     } break;
     default:
-      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using " << IntConstant::WINDOW << " as default.";
+      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using "
+                   << IntConstant::WINDOW << " as default.";
     case IntConstant::DEFAULT:
     case IntConstant::AUTO:
     case IntConstant::ON:
@@ -172,8 +183,10 @@ void EglGLWindow::_initSurface(EglGLRenderer* renderer, EGLConfig& cfg) {
       // finish the attributes off
       attributes.push_back(EGL_NONE);
 
-      _surface = MAPD_CHECK_EGL_ERROR(eglCreateWindowSurface(dpy, cfg, 0, &attributes[0]));
-      // _surface = MAPD_CHECK_EGL_ERROR(eglCreatePlatformWindowSurface(dpy, cfg, 0, &attributes[0]));
+      _surface =
+          MAPD_CHECK_EGL_ERROR(eglCreateWindowSurface(dpy, cfg, 0, &attributes[0]));
+      // _surface = MAPD_CHECK_EGL_ERROR(eglCreatePlatformWindowSurface(dpy, cfg, 0,
+      // &attributes[0]));
       break;
     case IntConstant::FBO:
       // TODO(croot): need a way to use a platform-specific pixmap
@@ -181,13 +194,16 @@ void EglGLWindow::_initSurface(EglGLRenderer* renderer, EGLConfig& cfg) {
       // finish the attributes off
       attributes.push_back(EGL_NONE);
 
-      _surface = MAPD_CHECK_EGL_ERROR(eglCreatePixmapSurface(dpy, cfg, 0, &attributes[0]));
-      // _surface = MAPD_CHECK_EGL_ERROR(eglCreatePlatformPixmapSurface(dpy, cfg, 0, &attributes[0]));
+      _surface =
+          MAPD_CHECK_EGL_ERROR(eglCreatePixmapSurface(dpy, cfg, 0, &attributes[0]));
+      // _surface = MAPD_CHECK_EGL_ERROR(eglCreatePlatformPixmapSurface(dpy, cfg, 0,
+      // &attributes[0]));
       break;
   }
 
-  // TODO(croot): should we deal with EGL_GL_COLORSPACE? It defaults to EGL_GL_COLORSPACE_LINEAR
-  // and that's what we want, but we may want to support sRGB at some point.
+  // TODO(croot): should we deal with EGL_GL_COLORSPACE? It defaults to
+  // EGL_GL_COLORSPACE_LINEAR and that's what we want, but we may want to support sRGB at
+  // some point.
 }
 
 void EglGLWindow::_initRenderer(EglGLRenderer* renderer) {
@@ -198,7 +214,8 @@ void EglGLWindow::_initRenderer(EglGLRenderer* renderer) {
 
 void EglGLWindow::_initSwap(EglGLRenderer* renderer) {
   CHECK(_dpyPtr != nullptr);
-  EGLBoolean hasErrors = MAPD_CHECK_EGL_ERROR(eglSwapInterval(_dpyPtr->getEGLDisplay(), 1));
+  EGLBoolean hasErrors =
+      MAPD_CHECK_EGL_ERROR(eglSwapInterval(_dpyPtr->getEGLDisplay(), 1));
   RUNTIME_EX_ASSERT(hasErrors == EGL_TRUE, "EGL error setting swap interval");
 }
 
@@ -206,7 +223,8 @@ void EglGLWindow::swapBuffers() {
   CHECK(_dpyPtr != nullptr);
   CHECK(_surface);
 
-  EGLBoolean hasErrors = MAPD_CHECK_EGL_ERROR(eglSwapBuffers(_dpyPtr->getEGLDisplay(), _surface));
+  EGLBoolean hasErrors =
+      MAPD_CHECK_EGL_ERROR(eglSwapBuffers(_dpyPtr->getEGLDisplay(), _surface));
   RUNTIME_EX_ASSERT(hasErrors == EGL_TRUE, "EGL error trying to swap buffers.");
 }
 

@@ -1,9 +1,9 @@
 #ifndef RENDERING_GL_RESOURCES_GLUNIFORMBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLUNIFORMBUFFER_H_
 
-#include "Types.h"
-#include "GLBlockBuffer.h"
 #include "../TypeGL.h"
+#include "GLBlockBuffer.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {

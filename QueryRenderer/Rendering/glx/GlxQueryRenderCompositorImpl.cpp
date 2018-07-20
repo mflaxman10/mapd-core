@@ -1,20 +1,20 @@
+#include "GlxQueryRenderCompositorImpl.h"
+#include <Rendering/RenderError.h>
+#include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <Rendering/Renderer/GL/Resources/GLTexture2d.h>
+#include <Rendering/Renderer/GL/glx/GlxGLRenderer.h>
+#include <Rendering/Renderer/GL/glx/GlxUtils.h>
+#include <Rendering/Renderer/GL/glx/X11DisplayManager.h>
+#include <Rendering/ShaderCompiler/Library.h>
 #include "../../PngData.h"
 #include "../../QueryRenderManager.h"
 #include "../../QueryRendererContext.h"
 #include "../../Scales/Scale.h"
-#include <Rendering/Renderer/GL/glx/GlxGLRenderer.h>
 #include "../QueryFramebuffer.h"
-#include "GlxQueryRenderCompositorImpl.h"
-#include <Rendering/RenderError.h>
-#include <Rendering/ShaderCompiler/Library.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
-#include <Rendering/Renderer/GL/Resources/GLTexture2d.h>
-#include <Rendering/Renderer/GL/glx/X11DisplayManager.h>
-#include <Rendering/Renderer/GL/glx/GlxUtils.h>
 
-#include <boost/algorithm/string/replace.hpp>
 #include <GL/glx.h>
+#include <boost/algorithm/string/replace.hpp>
 
 namespace QueryRenderer {
 namespace Impl {
@@ -26,31 +26,40 @@ using ::Rendering::GL::GLX::X11DisplayShPtr;
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 
-using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
+using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLShaderShPtr;
-using ::Rendering::GL::Resources::GLTexture2dShPtr;
 using ::Rendering::GL::Resources::GLTexture2dArrayShPtr;
-using ::Rendering::GL::Resources::GLVertexBufferShPtr;
+using ::Rendering::GL::Resources::GLTexture2dShPtr;
 using ::Rendering::GL::Resources::GLVertexArrayShPtr;
+using ::Rendering::GL::Resources::GLVertexBufferShPtr;
 
 using ::Rendering::GL::Resources::GLTexture2dSampleProps;
 
 const int GlxQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
-    BaseScale::convertNumAccumTexturesToNumAccumVals(BaseScale::maxAccumTextures, AccumulatorType::BLEND));
+    BaseScale::convertNumAccumTexturesToNumAccumVals(BaseScale::maxAccumTextures,
+                                                     AccumulatorType::BLEND));
 
-GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(QueryRenderManager* prnt,
-                                                           ::Rendering::RendererShPtr& rendererPtr,
-                                                           const size_t width,
-                                                           const size_t height,
-                                                           const size_t numSamples,
-                                                           const bool doHitTest,
-                                                           const bool doDepthTest,
-                                                           const bool doStencil,
-                                                           const bool supportsInt64)
-    : QueryRenderCompositorImpl(prnt, rendererPtr, width, height, numSamples, doHitTest, doDepthTest, doStencil),
-      _rendererPtr(rendererPtr) {
+GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(
+    QueryRenderManager* prnt,
+    ::Rendering::RendererShPtr& rendererPtr,
+    const size_t width,
+    const size_t height,
+    const size_t numSamples,
+    const bool doHitTest,
+    const bool doDepthTest,
+    const bool doStencil,
+    const bool supportsInt64)
+    : QueryRenderCompositorImpl(prnt,
+                                rendererPtr,
+                                width,
+                                height,
+                                numSamples,
+                                doHitTest,
+                                doDepthTest,
+                                doStencil)
+    , _rendererPtr(rendererPtr) {
   CHECK(rendererPtr);
   _renderer = dynamic_cast<GlxGLRenderer*>(rendererPtr.get());
   CHECK(_renderer != nullptr);
@@ -60,35 +69,44 @@ GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(QueryRenderManager* p
 
   RUNTIME_EX_ASSERT(
       Rendering::GL::GLX::supportsGlxExtension(dpyPtr.get(), screen, "GLX_NV_copy_image"),
-      "NV_copy_image GLX extension is not supported. Cannot initialize compositor for multi-gpu rendering.");
+      "NV_copy_image GLX extension is not supported. Cannot initialize compositor for "
+      "multi-gpu rendering.");
 
   _initResources(prnt, supportsInt64);
 }
 
-void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRenderManager, const bool supportsInt64) {
+void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRenderManager,
+                                                  const bool supportsInt64) {
   _renderer->makeActiveOnCurrentThread();
   GLResourceManagerShPtr rsrcMgr = _renderer->getResourceManager();
   Rendering::ShaderCompiler::LibraryShPtr shaderLib = _renderer->getShaderLibrary();
 
   // create a rectangle vertex buffer that will cover the entire buffer
   // and textured with the textures from all the gpus
-  GLInterleavedBufferLayoutShPtr bufferLayout(new GLInterleavedBufferLayout(_renderer->getSupportedExtensions()));
+  GLInterleavedBufferLayoutShPtr bufferLayout(
+      new GLInterleavedBufferLayout(_renderer->getSupportedExtensions()));
   bufferLayout->addAttribute<float, 2>("pos");
-  _rectvbo = rsrcMgr->createVertexBuffer<float>({-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
+  _rectvbo = rsrcMgr->createVertexBuffer<float>(
+      {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
   std::string fragSrc = shaderLib->get("Rendering/multiGpuComposite.frag");
   bool doMultiSample = (getNumSamples() > 1);
   boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
-  _shader = rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
+  _shader =
+      rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
   _renderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
-  _shader->setSamplerTextureImageUnit("rgbaArraySampler", static_cast<gl::GLenum>(GL_TEXTURE0));
-  _shader->setSamplerTextureImageUnit("id1AArraySampler", static_cast<gl::GLenum>(GL_TEXTURE1));
-  _shader->setSamplerTextureImageUnit("id1BArraySampler", static_cast<gl::GLenum>(GL_TEXTURE2));
-  _shader->setSamplerTextureImageUnit("id2ArraySampler", static_cast<gl::GLenum>(GL_TEXTURE3));
+  _shader->setSamplerTextureImageUnit("rgbaArraySampler",
+                                      static_cast<gl::GLenum>(GL_TEXTURE0));
+  _shader->setSamplerTextureImageUnit("id1AArraySampler",
+                                      static_cast<gl::GLenum>(GL_TEXTURE1));
+  _shader->setSamplerTextureImageUnit("id1BArraySampler",
+                                      static_cast<gl::GLenum>(GL_TEXTURE2));
+  _shader->setSamplerTextureImageUnit("id2ArraySampler",
+                                      static_cast<gl::GLenum>(GL_TEXTURE3));
 
   _vao = rsrcMgr->createVertexArray({{_rectvbo, {}}});
 
@@ -102,18 +120,22 @@ void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   GLTexture2dSampleProps sampleProps;
   size_t numSamples = getNumSamples();
 
-  _rgbaTextureArray =
-      rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_RGBA8), numSamples, sampleProps);
+  _rgbaTextureArray = rsrcMgr->createTexture2dArray(
+      width, height, depth, static_cast<gl::GLenum>(GL_RGBA8), numSamples, sampleProps);
 
   if (doHitTest()) {
-    _id1ATextureArray =
-        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI), numSamples, sampleProps);
+    _id1ATextureArray = rsrcMgr->createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI), numSamples, sampleProps);
     if (supportsInt64) {
-      _id1BTextureArray = rsrcMgr->createTexture2dArray(
-          width, height, depth, static_cast<gl::GLenum>(GL_R32UI), numSamples, sampleProps);
+      _id1BTextureArray = rsrcMgr->createTexture2dArray(width,
+                                                        height,
+                                                        depth,
+                                                        static_cast<gl::GLenum>(GL_R32UI),
+                                                        numSamples,
+                                                        sampleProps);
     }
-    _id2TextureArray =
-        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32I), numSamples, sampleProps);
+    _id2TextureArray = rsrcMgr->createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32I), numSamples, sampleProps);
   }
 }
 
@@ -161,15 +183,17 @@ void GlxQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
   }
 }
 
-GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(::Rendering::GL::GLRenderer* renderer,
-                                                                  FboColorBuffer texType) {
+GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(
+    ::Rendering::GL::GLRenderer* renderer,
+    FboColorBuffer texType) {
   size_t width = getWidth();
   size_t height = getHeight();
   size_t numSamples = getNumSamples();
 
   GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
-  GLTexture2dShPtr tex = QueryFramebuffer::createFboTexture2d(rsrcMgr, texType, width, height, numSamples);
+  GLTexture2dShPtr tex =
+      QueryFramebuffer::createFboTexture2d(rsrcMgr, texType, width, height, numSamples);
 
   switch (texType) {
     case FboColorBuffer::COLOR_BUFFER:
@@ -191,22 +215,26 @@ GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(::Rendering::G
   return tex;
 }
 
-GLRenderbufferShPtr GlxQueryRenderCompositorImpl::createFboRenderbuffer(::Rendering::GL::GLRenderer* renderer,
-                                                                        FboRenderBuffer rboType) {
+GLRenderbufferShPtr GlxQueryRenderCompositorImpl::createFboRenderbuffer(
+    ::Rendering::GL::GLRenderer* renderer,
+    FboRenderBuffer rboType) {
   size_t width = getWidth();
   size_t height = getHeight();
   size_t numSamples = getNumSamples();
 
   GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
 
-  GLRenderbufferShPtr rbo = QueryFramebuffer::createFboRenderbuffer(rsrcMgr, rboType, width, height, numSamples);
+  GLRenderbufferShPtr rbo = QueryFramebuffer::createFboRenderbuffer(
+      rsrcMgr, rboType, width, height, numSamples);
 
   _rbos.insert(rbo.get());
 
   return rbo;
 }
 
-void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t height, size_t depth) {
+void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width,
+                                                       size_t height,
+                                                       size_t depth) {
   GLResourceManagerShPtr rsrcMgr = nullptr;
   CHECK(!_rendererPtr.expired());
 
@@ -223,12 +251,13 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     rsrcMgr = _renderer->getResourceManager();
     ::Rendering::ShaderCompiler::LibraryShPtr shaderLib = _renderer->getShaderLibrary();
 
-    _accumulationCpTextureArray =
-        rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
-    _accumulationTextureArray = rsrcMgr->createTexture2dArray(width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
-    _accumulatorShader =
-        rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), 
-                              shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
+    _accumulationCpTextureArray = rsrcMgr->createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
+    _accumulationTextureArray = rsrcMgr->createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
+    _accumulatorShader = rsrcMgr->createShader(
+        shaderLib->get("Rendering/multiGpuComposite.vert"),
+        shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
     ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
     _clearPboPtr = rsrcMgr->createPixelBuffer2d(width,
                                                 height,
@@ -241,9 +270,12 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width, size_t heig
     _accumulationTextureArray->resize(depth);
   }
 
-  CHECK(_accumulationCpTextureArray && _accumulationTextureArray && _accumulatorShader && _clearPboPtr &&
-        _accumulationCpTextureArray->getWidth() == _accumulationTextureArray->getWidth() &&
-        _accumulationCpTextureArray->getHeight() == _accumulationTextureArray->getHeight() &&
+  CHECK(_accumulationCpTextureArray && _accumulationTextureArray && _accumulatorShader &&
+        _clearPboPtr &&
+        _accumulationCpTextureArray->getWidth() ==
+            _accumulationTextureArray->getWidth() &&
+        _accumulationCpTextureArray->getHeight() ==
+            _accumulationTextureArray->getHeight() &&
         _accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
 
   if (resetRenderer) {
@@ -312,8 +344,9 @@ void GlxQueryRenderCompositorImpl::registerAccumulatorTexture(GLTexture2dShPtr& 
   _registeredAccumTxts[accumIdx].emplace(tex.get(), tex);
 }
 
-void GlxQueryRenderCompositorImpl::unregisterAccumulatorTexture(const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-                                                                size_t accumIdx) {
+void GlxQueryRenderCompositorImpl::unregisterAccumulatorTexture(
+    const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+    size_t accumIdx) {
   // TODO(croot): if the tex is not found at the accumIdx, should we indicate where it
   // can be found?
 
@@ -338,15 +371,16 @@ void GlxQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
   // Until then, this is a noop as this object's destructor will clean up the resources
 }
 
-void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer* renderer,
-                                                     QueryFramebufferShPtr& framebufferPtr,
-                                                     const size_t width,
-                                                     const size_t height,
-                                                     const bool doHitTest,
-                                                     const bool doDepthTest,
-                                                     const int gpuCnt,
-                                                     ScaleShPtr& accumulatorScalePtr,
-                                                     const int accumulatorCnt) {
+void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(
+    ::Rendering::GL::GLRenderer* renderer,
+    QueryFramebufferShPtr& framebufferPtr,
+    const size_t width,
+    const size_t height,
+    const bool doHitTest,
+    const bool doDepthTest,
+    const int gpuCnt,
+    ScaleShPtr& accumulatorScalePtr,
+    const int accumulatorCnt) {
   auto myGlxCtx = reinterpret_cast<GLXContext>(_renderer->getGLXContext());
   X11DisplayShPtr myDisplayPtr = _renderer->getXDisplayPtr();
 
@@ -360,24 +394,29 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
   const std::string funcName = "glXCopyImageSubDataNV";
   PFNGLXCOPYIMAGESUBDATANVPROC glXCopyImageSubDataNV =
-      (PFNGLXCOPYIMAGESUBDATANVPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+      (PFNGLXCOPYIMAGESUBDATANVPROC)glXGetProcAddress(
+          reinterpret_cast<const GLubyte*>(funcName.c_str()));
   CHECK(glXCopyImageSubDataNV);
 
   // TODO(croot): do we need to do a flush/finish before copying?
   // or will the copy take care of that for us?
 
   if (accumulatorScalePtr) {
-    CHECK(_accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
+    CHECK(_accumulationCpTextureArray->getDepth() ==
+          _accumulationTextureArray->getDepth());
 
-    auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
+    auto& textures =
+        accumulatorScalePtr->getAccumulatorTextureArrayRef(renderer->getGpuId());
     CHECK(textures.size() <= _accumulationCpTextureArray->getDepth());
 
     for (int i = 0; i < static_cast<int>(textures.size()); ++i) {
       auto txWidth = textures[i]->getWidth();
       auto txHeight = textures[i]->getHeight();
       CHECK(txWidth <= _accumulationCpTextureArray->getWidth() &&
-            txHeight <= _accumulationCpTextureArray->getHeight() && txWidth <= _accumulationTextureArray->getWidth() &&
-            txHeight <= _accumulationTextureArray->getHeight() && width <= txWidth && height <= txHeight);
+            txHeight <= _accumulationCpTextureArray->getHeight() &&
+            txWidth <= _accumulationTextureArray->getWidth() &&
+            txHeight <= _accumulationTextureArray->getHeight() && width <= txWidth &&
+            height <= txHeight);
       glXCopyImageSubDataNV(displayPtr.get(),
                             glxCtx,
                             static_cast<GLenum>(textures[i]->getId()),
@@ -412,9 +451,12 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
 
     _framebufferPtr->bindToRenderer(_renderer);
     _renderer->bindShader(_accumulatorShader);
-    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", static_cast<gl::GLenum>(GL_TEXTURE0));
-    _accumulatorShader->setSamplerAttribute("accumulatorSampler", _accumulationCpTextureArray);
-    _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter", _accumulationTextureArray);
+    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler",
+                                                   static_cast<gl::GLenum>(GL_TEXTURE0));
+    _accumulatorShader->setSamplerAttribute("accumulatorSampler",
+                                            _accumulationCpTextureArray);
+    _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                   _accumulationTextureArray);
     _accumulatorShader->setUniformAttribute("numAccumTextures", textures.size());
     _renderer->bindVertexArray(_vao);
 
@@ -422,7 +464,8 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
     _renderer->disable(static_cast<gl::GLenum>(GL_BLEND));
 
     // no multisampling, so force-disable any sample shading
-    const auto multisampleEnabled = _renderer->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    const auto multisampleEnabled =
+        _renderer->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
     _renderer->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
 
     _renderer->setViewport(0, 0, width, height);
@@ -533,12 +576,20 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(::Rendering::GL::GLRenderer
   }
 
   // if (doDepthTest) {
-  //   depthRbo = itr->second.framebufferPtr->getRenderbuffer(FboRenderBuffer::DEPTH_BUFFER);
+  //   depthRbo =
+  //   itr->second.framebufferPtr->getRenderbuffer(FboRenderBuffer::DEPTH_BUFFER);
   // }
 
   if (_perPassGpuOverrideCB) {
-    _perPassGpuOverrideCB(
-        renderer, framebufferPtr, width, height, doHitTest, doDepthTest, gpuCnt, accumulatorScalePtr, accumulatorCnt);
+    _perPassGpuOverrideCB(renderer,
+                          framebufferPtr,
+                          width,
+                          height,
+                          doHitTest,
+                          doDepthTest,
+                          gpuCnt,
+                          accumulatorScalePtr,
+                          accumulatorCnt);
   }
 }
 
@@ -569,10 +620,12 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     // NOTE: the blend equations should have been set in QueryRenderer
     _renderer->enable(static_cast<gl::GLenum>(GL_BLEND));
     _renderer->setBlendEquation(static_cast<gl::GLenum>(GL_FUNC_ADD));
-    _renderer->setBlendFunc(static_cast<gl::GLenum>(GL_ONE), static_cast<gl::GLenum>(GL_ONE_MINUS_SRC_ALPHA));
+    _renderer->setBlendFunc(static_cast<gl::GLenum>(GL_ONE),
+                            static_cast<gl::GLenum>(GL_ONE_MINUS_SRC_ALPHA));
 
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->renderAccumulation(_renderer, _renderer->getGpuId(), _accumulationTextureArray);
+      accumulatorScalePtr->renderAccumulation(
+          _renderer, _renderer->getGpuId(), _accumulationTextureArray);
     }
 
     if (!doHitTest) {
@@ -581,8 +634,14 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
       // other things need to be rendered with an accumulation
       // Depth? Alternate rendering styles (i.e. stroking?)
       if (_passCompleteOverrideCB) {
-        _passCompleteOverrideCB(
-            renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+        _passCompleteOverrideCB(renderUsedGpus,
+                                passUsedGpus,
+                                width,
+                                height,
+                                doHitTest,
+                                doDepthTest,
+                                passCnt,
+                                accumulatorScalePtr);
       }
       return;
     }
@@ -616,19 +675,27 @@ void GlxQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     }
     _shader->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
     _shader->setUniformAttribute("idArraySize", renderUsedGpus.size());
-    _shader->setUniformAttribute("idBArraySize", (_id1BTextureArray ? renderUsedGpus.size() : 0));
+    _shader->setUniformAttribute("idBArraySize",
+                                 (_id1BTextureArray ? renderUsedGpus.size() : 0));
   } else {
     _shader->setUniformAttribute("idArraySize", 0);
   }
 
   _shader->setUniformAttribute("passIdx", passCnt);
 
-  _shader->setSubroutine("Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
+  _shader->setSubroutine(
+      "Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
   _renderer->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
 
   if (_passCompleteOverrideCB) {
-    _passCompleteOverrideCB(
-        renderUsedGpus, passUsedGpus, width, height, doHitTest, doDepthTest, passCnt, accumulatorScalePtr);
+    _passCompleteOverrideCB(renderUsedGpus,
+                            passUsedGpus,
+                            width,
+                            height,
+                            doHitTest,
+                            doDepthTest,
+                            passCnt,
+                            accumulatorScalePtr);
   }
 }
 
@@ -673,7 +740,8 @@ void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     if (_id2TextureArray->getDepth() != _id2Textures.size()) {
       _renderer->makeActiveOnCurrentThread();
       _id2TextureArray->resize(_id2Textures.size());
-      CHECK(_id2Textures.size() == _id2TextureArray->getDepth() && _id1ATextures.size() == _id2Textures.size());
+      CHECK(_id2Textures.size() == _id2TextureArray->getDepth() &&
+            _id1ATextures.size() == _id2Textures.size());
     }
   }
   // if (doDepthTest) {

@@ -1,32 +1,32 @@
 #ifndef QUERYRENDERER_QUERYRENDERMANAGER_H_
 #define QUERYRENDERER_QUERYRENDERMANAGER_H_
 
-#include "Types.h"
-#include "Interop/Types.h"
-#include "QueryDataLayout.h"
-#include "Interop/QueryBuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/ShaderCompiler/Types.h"
-#include "PngData.h"
-#include "RootCache.h"
-#include <Rendering/Types.h>
-#include <CudaMgr/CudaMgr.h>
 #include <Catalog/TableDescriptor.h>
+#include <CudaMgr/CudaMgr.h>
+#include <Rendering/Types.h>
+#include "Interop/QueryBuffer.h"
+#include "Interop/Types.h"
+#include "PngData.h"
+#include "QueryDataLayout.h"
+#include "Rendering/QueryIdMapPboPool.h"
+#include "Rendering/QueryRenderCompositor.h"
+#include "Rendering/ShaderCompiler/Types.h"
+#include "RootCache.h"
+#include "Types.h"
 
 #include "rapidjson/document.h"
 
-#include <unordered_map>
-#include <map>
-#include <utility>  // std::pair
-#include <mutex>
 #include <chrono>
+#include <map>
+#include <mutex>
+#include <unordered_map>
+#include <utility>  // std::pair
 
 #include <boost/multi_index/composite_key.hpp>
 #include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/sequenced_index.hpp>
-#include <boost/multi_index/member.hpp>
 #include <boost/multi_index/mem_fun.hpp>
+#include <boost/multi_index/member.hpp>
+#include <boost/multi_index/sequenced_index.hpp>
 
 class Executor;
 class RenderInfo;
@@ -61,8 +61,13 @@ class QueryRenderManager {
   bool hasUserWidget(const std::string& userId, int widgetId) const;
   bool hasUserWidget(const UserWidgetPair& userWidgetPair) const;
 
-  void addUserWidget(const std::string& userId, int widgetId, bool doHitTest = false, bool doDepthTest = false);
-  void addUserWidget(const UserWidgetPair& userWidgetPair, bool doHitTest = false, bool doDepthTest = false);
+  void addUserWidget(const std::string& userId,
+                     int widgetId,
+                     bool doHitTest = false,
+                     bool doDepthTest = false);
+  void addUserWidget(const UserWidgetPair& userWidgetPair,
+                     bool doHitTest = false,
+                     bool doDepthTest = false);
 
   void removeUserWidget(const std::string& userId, int widgetId);
   void removeUserWidget(const UserWidgetPair& userWidgetPair);
@@ -80,11 +85,16 @@ class QueryRenderManager {
   size_t getRenderMemorySizeInBytes() const { return _renderMemBytes; }
 
   CudaHandle getCudaHandle(size_t gpuIdx);
-  void setCudaHandleUsedBytes(size_t gpuIdx, size_t numUsedBytes, const QueryDataLayoutShPtr& vertLayoutPtr);
+  void setCudaHandleUsedBytes(size_t gpuIdx,
+                              size_t numUsedBytes,
+                              const QueryDataLayoutShPtr& vertLayoutPtr);
 
   // Cuda-disabled Rendering
   void resetQueryResultVertexBuffer(const size_t gpuIdx);
-  void bufferVboData(int8_t* data, const size_t numDataBytes, const size_t vboBufferOffset, const size_t gpuIdx);
+  void bufferVboData(int8_t* data,
+                     const size_t numDataBytes,
+                     const size_t vboBufferOffset,
+                     const size_t gpuIdx);
 
   void setRenderBufferDataLayout(const size_t gpuIdx,
                                  const size_t offsetBytes,
@@ -99,8 +109,11 @@ class QueryRenderManager {
   //
 
   bool hasPolyTableGpuCache(const std::string& polyTableName, const size_t gpuIdx) const;
-  bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr) const;
-  bool hasPolyTableGpuCache(const std::string& polyTableName, const std::string& sqlStr, const size_t gpuIdx) const;
+  bool hasPolyTableGpuCache(const std::string& polyTableName,
+                            const std::string& sqlStr) const;
+  bool hasPolyTableGpuCache(const std::string& polyTableName,
+                            const std::string& sqlStr,
+                            const size_t gpuIdx) const;
   int getPolyTableCacheGpuIdx(const std::string& polyTableName);
   PolyTableByteData getPolyTableCacheByteInfo(const std::string& polyTableName,
                                               const std::string& queryStr,
@@ -108,7 +121,8 @@ class QueryRenderManager {
   PolyTableDataInfo getPolyTableCacheDataInfo(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx) const;
-  PolyTableLayoutInfo getPolyTableCacheLayoutInfo(const std::string& polyTableName, const std::string& queryStr) const;
+  PolyTableLayoutInfo getPolyTableCacheLayoutInfo(const std::string& polyTableName,
+                                                  const std::string& queryStr) const;
   void createPolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const std::shared_ptr<ResultSet>& queryResults,
@@ -123,21 +137,24 @@ class QueryRenderManager {
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
                             const QueryDataLayoutShPtr& vertLayoutPtr);
-  void deletePolyTableCache(const std::string& polyTableName, const std::string& queryStr = "");
+  void deletePolyTableCache(const std::string& polyTableName,
+                            const std::string& queryStr = "");
   void deleteAllPolyTableCaches();
 
   // data for poly draw that is added to the cache after creation
-  void setPolyTableCacheRowsAndPolysPerRenderGroup(const std::string& polyTableName,
-                                                   const std::string& queryStr,
-                                                   const size_t gpuIdx,
-                                                   const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+  void setPolyTableCacheRowsAndPolysPerRenderGroup(
+      const std::string& polyTableName,
+      const std::string& queryStr,
+      const size_t gpuIdx,
+      const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
   void setPolyTableCacheFirstVertPerRow(const std::string& polyTableName,
                                         const size_t gpuIdx,
                                         FirstVertPerRow&& firstVertPerRowMoved);
 
   // accessor for some of that data (the other is pulled by the mark directly)
-  const FirstVertPerRow& getPolyTableCacheFirstVertPerRow(const std::string& polyTableName,
-                                                          const size_t gpuIdx) const;
+  const FirstVertPerRow& getPolyTableCacheFirstVertPerRow(
+      const std::string& polyTableName,
+      const size_t gpuIdx) const;
 
   // switch poly cache to GL mode for rendering
   void releasePolyTableCacheForRendering(const std::string& polyTableName,
@@ -153,13 +170,15 @@ class QueryRenderManager {
                                       const ssize_t numVertexDataBytes);
 
   // push the cached indirect draw buffers
-  void bufferPolyTableCacheDrawData(const std::string& polyTableName,
-                                    const std::string& queryStr,
-                                    const size_t gpuIdx,
-                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
-                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
-                                    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& boundsDrawData,
-                                    const PolyTableByteData& polyByteData);
+  void bufferPolyTableCacheDrawData(
+      const std::string& polyTableName,
+      const std::string& queryStr,
+      const size_t gpuIdx,
+      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
+      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
+      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>&
+          boundsDrawData,
+      const PolyTableByteData& polyByteData);
 
   // push the cached SSBO
   void bufferPolyTableCachePerRowData(const std::string& polyTableName,
@@ -179,18 +198,21 @@ class QueryRenderManager {
                                               const PolyTableByteData& initTableData);
 
   // switch buffers to CUDA mode for Thrust population
-  PolyCudaHandles getPolyTableInSituBuffersCudaHandles(const PolyBufferPtrs& buffers, const size_t gpuIdx);
+  PolyCudaHandles getPolyTableInSituBuffersCudaHandles(const PolyBufferPtrs& buffers,
+                                                       const size_t gpuIdx);
 
   // data for poly draw that is added after buffer creation
-  void setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(const std::string& polyTableName,
-                                                           const size_t gpuIdx,
-                                                           const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+  void setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+      const std::string& polyTableName,
+      const size_t gpuIdx,
+      const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
 
   // release in-situ poly buffers for rendering (INCOMPLETE)
-  void releasePolyTableInSituBuffersForRendering(const PolyBufferPtrs& buffers,
-                                                 const size_t gpuIdx,
-                                                 const QueryDataLayoutShPtr& vertLayoutPtr,
-                                                 const QueryDataLayoutShPtr& ssboLayoutPtr);
+  void releasePolyTableInSituBuffersForRendering(
+      const PolyBufferPtrs& buffers,
+      const size_t gpuIdx,
+      const QueryDataLayoutShPtr& vertLayoutPtr,
+      const QueryDataLayoutShPtr& ssboLayoutPtr);
 
   //
   // lines
@@ -198,7 +220,8 @@ class QueryRenderManager {
 
   void bufferLineData(
       const std::string& vega_data_table_name,
-      const std::vector<::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData>& lineDrawBufferDataVec,
+      const std::vector<::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData>&
+          lineDrawBufferDataVec,
       const ::QueryRenderer::QueryDataLayout::LayoutType& vertex_layout,
       const std::unique_ptr<char[]>& renderQueryResultData,
       const size_t numRenderDataBytes,
@@ -212,34 +235,37 @@ class QueryRenderManager {
       const size_t gpuIdx);
 
   /* Deprecated render API */
-  void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr, Executor* executor = nullptr);
+  void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
+                       Executor* executor = nullptr);
   void render();
   RawRenderData renderAndGetPixelData();
   PngData renderToPng(const int compressionLevel = -1);
 
   /* Updated render API */
-  RenderRequestInfo runCustomRenderRequest(const std::string& userId,
-                                           const int widgetId,
-                                           const std::string& jsonStr,
-                                           Executor* executor,
-                                           RenderInfo* renderInfo,
-                                           QueryParseCB queryParseFunc,
-                                           QueryExecCB queryExecFunc,
-                                           QueryRenderCB queryRenderFunc,
-                                           const bool doHitTest = false,
-                                           const bool doDepthTest = false,
-                                           const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
+  RenderRequestInfo runCustomRenderRequest(
+      const std::string& userId,
+      const int widgetId,
+      const std::string& jsonStr,
+      Executor* executor,
+      RenderInfo* renderInfo,
+      QueryParseCB queryParseFunc,
+      QueryExecCB queryExecFunc,
+      QueryRenderCB queryRenderFunc,
+      const bool doHitTest = false,
+      const bool doDepthTest = false,
+      const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
-  RenderRequestInfo runCustomRenderRequest(const UserWidgetPair& userWidgetPair,
-                                           const std::string& jsonStr,
-                                           Executor* executor,
-                                           RenderInfo* renderInfo,
-                                           QueryParseCB queryParseFunc,
-                                           QueryExecCB queryExecFunc,
-                                           QueryRenderCB queryRenderFunc,
-                                           const bool doHitTest = false,
-                                           const bool doDepthTest = false,
-                                           const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
+  RenderRequestInfo runCustomRenderRequest(
+      const UserWidgetPair& userWidgetPair,
+      const std::string& jsonStr,
+      Executor* executor,
+      RenderInfo* renderInfo,
+      QueryParseCB queryParseFunc,
+      QueryExecCB queryExecFunc,
+      QueryRenderCB queryRenderFunc,
+      const bool doHitTest = false,
+      const bool doDepthTest = false,
+      const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
   RenderRequestInfo runPixelDataRenderRequest(const std::string& userId,
                                               const int widgetId,
@@ -286,14 +312,20 @@ class QueryRenderManager {
   std::string getVegaMetaData(const std::string& userId, const int widgetId) const;
 
   // get the id at a specific pixel
-  std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
+  std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x,
+                                                             size_t y,
+                                                             size_t pixelRadius = 0);
 
   bool isPolyQueryCache(const TableId tableId) const;
   std::string getQueryForQueryCache(const TableId tableId) const;
   const DBTableInfo& getPrimaryQueryCacheTableInfoRef(const TableId tableId) const;
-  std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(const TableId tableId) const;
+  std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(
+      const TableId tableId) const;
 
-  const std::set<std::string>& getSupportedExtensions() const { CHECK(_gpuCache); return _gpuCache->supportedExtensions; }
+  const std::set<std::string>& getSupportedExtensions() const {
+    CHECK(_gpuCache);
+    return _gpuCache->supportedExtensions;
+  }
 
  private:
   struct UserId {};
@@ -324,12 +356,15 @@ class QueryRenderManager {
               ::boost::multi_index::tag<UserWidgetIds>,
               ::boost::multi_index::composite_key<
                   SessionData,
-                  ::boost::multi_index::member<SessionData, std::string, &SessionData::userId>,
-                  ::boost::multi_index::member<SessionData, int, &SessionData::widgetId>>>,
+                  ::boost::multi_index::
+                      member<SessionData, std::string, &SessionData::userId>,
+                  ::boost::multi_index::
+                      member<SessionData, int, &SessionData::widgetId>>>,
 
           ::boost::multi_index::ordered_non_unique<
               ::boost::multi_index::tag<UserId>,
-              ::boost::multi_index::member<SessionData, std::string, &SessionData::userId>>,
+              ::boost::multi_index::
+                  member<SessionData, std::string, &SessionData::userId>>,
 
           ::boost::multi_index::sequenced<::boost::multi_index::tag<LastRenderTime>>>>
       RendererMap;
@@ -374,7 +409,8 @@ class QueryRenderManager {
   void _removeUserWidgetInternal(const std::string& userId, int widgetId);
   void _removeUserInternal(const std::string& userId);
   void _setActiveUserWidgetInternal(const std::string& userId, int widgetId) const;
-  void _configureRenderInternal(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr);
+  void _configureRenderInternal(
+      const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr);
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
   PngData _renderToPngInternal(int compressionLevel = -1);
@@ -387,42 +423,51 @@ class QueryRenderManager {
 
   void _applyProjectionTransform();
 
-  RenderRequestInfo _executeRender(const std::string& userId,
-                                   const int widgetId,
-                                   const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
-                                   QueryRenderCB queryRenderFunc);
+  RenderRequestInfo _executeRender(
+      const std::string& userId,
+      const int widgetId,
+      const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+      QueryRenderCB queryRenderFunc);
 
   void _cleanupDistributedRender(const std::string& userId, const int widgetId);
-  void _setDistributedExecutionParamsInternal(const std::string& userId,
-                                              const int widgetId,
-                                              Executor* executor,
-                                              QueryParseCB queryParseFunc,
-                                              QueryExecCB queryExecFunc,
-                                              std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
-                                              const int16_t nodeIdx,
-                                              const bool doHitTest,
-                                              const bool doDepthTest);
-  void _executeDistributedParseInternal(const std::string& userId,
-                                        const int widgetId,
-                                        const std::string& jsonStr,
-                                        RenderInfo* renderInfo,
-                                        std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
-  AggDataMap _getDistributedMergeData(const std::string& userId, const int widgetId) const;
-  void _setDistributedMergeData(const std::string& userId, const int widgetId, const AggDataMap& mergedData);
-  RenderRequestInfo _executeDistributedRenderInternal(const std::string& userId,
-                                                      const int widgetId,
-                                                      const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+  void _setDistributedExecutionParamsInternal(
+      const std::string& userId,
+      const int widgetId,
+      Executor* executor,
+      QueryParseCB queryParseFunc,
+      QueryExecCB queryExecFunc,
+      std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
+      const int16_t nodeIdx,
+      const bool doHitTest,
+      const bool doDepthTest);
+  void _executeDistributedParseInternal(
+      const std::string& userId,
+      const int widgetId,
+      const std::string& jsonStr,
+      RenderInfo* renderInfo,
+      std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
+  AggDataMap _getDistributedMergeData(const std::string& userId,
+                                      const int widgetId) const;
+  void _setDistributedMergeData(const std::string& userId,
+                                const int widgetId,
+                                const AggDataMap& mergedData);
+  RenderRequestInfo _executeDistributedRenderInternal(
+      const std::string& userId,
+      const int widgetId,
+      const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
   RenderRequestInfo _executeCustomDistributedRenderInternal(
       const std::string& userId,
       const int widgetId,
       QueryRenderCB queryRenderFunc,
       const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
-  PngData _executeDistributedCompositeRenderInternal(const std::string& userId,
-                                                     const int widgetId,
-                                                     const std::string& jsonStr,
-                                                     const std::vector<RawRenderData>& buffers,
-                                                     const int compressionLevel = -1);
-  std::string _getDistributedVegaMetaData(const std::string& userId, const int widgetId) const;
+  PngData _executeDistributedCompositeRenderInternal(
+      const std::string& userId,
+      const int widgetId,
+      const std::string& jsonStr,
+      const std::vector<RawRenderData>& buffers,
+      const int compressionLevel = -1);
+  std::string _getDistributedVegaMetaData(const std::string& userId,
+                                          const int widgetId) const;
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

@@ -13,10 +13,11 @@ namespace GL {
 
 namespace Resources {
 
-// TODO(croot): make this a Sampler resource object (see www.opengl.org/wiki/Sampler_Object)?
-// However, would doing so mess with the "completeness"/"consistency" of the texture?
-// A texture needs to be consistent (have texture sampling properties defined) for things
-// like glXCopyImageSubDataNV(), for example.
+// TODO(croot): make this a Sampler resource object (see
+// www.opengl.org/wiki/Sampler_Object)? However, would doing so mess with the
+// "completeness"/"consistency" of the texture? A texture needs to be consistent (have
+// texture sampling properties defined) for things like glXCopyImageSubDataNV(), for
+// example.
 struct GLTexture2dSampleProps {
   gl::GLenum minFilter;
   gl::GLenum magFilter;
@@ -70,18 +71,21 @@ class GLTexture2d : public GLResource {
                              const size_t startx = 0,
                              const size_t starty = 0);
 
-  void getPixels(const gl::GLenum pixelFormat, const gl::GLenum pixelType, gl::GLvoid* pixelData);
+  void getPixels(const gl::GLenum pixelFormat,
+                 const gl::GLenum pixelType,
+                 gl::GLvoid* pixelData);
 
  private:
-  explicit GLTexture2d(const RendererWkPtr& rendererPtr,
-                       size_t width,
-                       size_t height,
-                       gl::GLenum internalFormat,
-                       gl::GLenum pixelFormat,
-                       gl::GLenum pixelType,
-                       size_t numSamples = 1,
-                       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
-                       const gl::GLvoid* pixelData = nullptr);
+  explicit GLTexture2d(
+      const RendererWkPtr& rendererPtr,
+      size_t width,
+      size_t height,
+      gl::GLenum internalFormat,
+      gl::GLenum pixelFormat,
+      gl::GLenum pixelType,
+      size_t numSamples = 1,
+      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
+      const gl::GLvoid* pixelData = nullptr);
 
   void _initResource(const gl::GLvoid* pixelData);
   void _cleanupResource() final;

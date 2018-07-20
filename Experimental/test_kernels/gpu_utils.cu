@@ -51,7 +51,8 @@ template void allocateGpuMem<unsigned int>(unsigned int*& devMem, const size_t n
 template void allocateGpuMem<float>(float*& devMem, const size_t numElems);
 template void allocateGpuMem<double>(double*& devMem, const size_t numElems);
 
-template unsigned int* copyFromGpu<unsigned int>(const unsigned int* devPtr, const size_t numeElems);
+template unsigned int* copyFromGpu<unsigned int>(const unsigned int* devPtr,
+                                                 const size_t numeElems);
 template int* copyFromGpu<int>(const int* devPtr, const size_t numeElems);
 
 template char* copyToGpu<char>(const vector<char>& data);

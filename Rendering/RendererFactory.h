@@ -1,12 +1,12 @@
 #ifndef RENDERING_RENDERERFACTORY_H_
 #define RENDERING_RENDERERFACTORY_H_
 
-#include "Types.h"
-#include "Settings/Types.h"
-#include "ShaderCompiler/Types.h"
 #include <string>
 #include <thread>
 #include <utility>
+#include "Settings/Types.h"
+#include "ShaderCompiler/Types.h"
+#include "Types.h"
 
 namespace Rendering {
 
@@ -22,7 +22,7 @@ class BaseRendererFactoryImpl {
   virtual ~BaseRendererFactoryImpl() {}
 
  protected:
-  BaseRendererFactoryImpl() = default;  
+  BaseRendererFactoryImpl() = default;
 
   virtual std::string getName() const = 0;
   virtual size_t getNumGpus() const { return 0; }
@@ -43,7 +43,7 @@ class RendererFactory {
   size_t getNumGpus() const;
   size_t getNumGpus(const Settings::WindowSettings& settings) const;
 
-  RendererShPtr createRenderer(const Settings::WindowSettings& windowSettings, 
+  RendererShPtr createRenderer(const Settings::WindowSettings& windowSettings,
                                const Settings::RendererSettings& rendererSettings,
                                ShaderCompiler::LibraryShPtr shaderLibrary);
 

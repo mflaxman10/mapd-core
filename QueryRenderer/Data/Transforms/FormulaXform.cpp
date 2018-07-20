@@ -1,18 +1,21 @@
 #include "FormulaXform.h"
-#include "FormulaXformOp.h"
-#include "../../Utils/StringUtils.h"
 #include <muparserx/mpParser.h>
+#include "../../Utils/StringUtils.h"
+#include "FormulaXformOp.h"
 
 namespace QueryRenderer {
 
+using ::Rendering::GL::Resources::GLBufferAttrType;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLBufferAttrType;
 
-FormulaXform::FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr)
+FormulaXform::FormulaXform(const QueryRendererContextShPtr& ctx,
+                           const QueryDataTableShPtr& dataPtr)
     : BaseXform(ctx, dataPtr) {}
 
-void FormulaXform::_initialize(const XformShPtr& ptr, const rapidjson::Value& obj, const rapidjson::Pointer& objPath) {
+void FormulaXform::_initialize(const XformShPtr& ptr,
+                               const rapidjson::Value& obj,
+                               const rapidjson::Pointer& objPath) {
   _initFromJSONObj(ptr, obj, objPath);
 }
 
@@ -25,7 +28,8 @@ bool FormulaXform::hasOutput(const std::string& output) const {
   if (prnt) {
     return prnt->hasOutput(output);
   }
-  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON objects
+  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
+  // objects
 
   return false;
 }
@@ -39,10 +43,11 @@ const XformOpShPtr FormulaXform::getOutputOp(const std::string& output) const {
   if (prnt) {
     return prnt->getOutputOp(output);
   }
-  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON objects
-  // using thrust/cuda or executing a subquery
+  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
+  // objects using thrust/cuda or executing a subquery
 
-  THROW_RUNTIME_EX(std::string(*this) + ": Transform does not have output \"" + output + "\".");
+  THROW_RUNTIME_EX(std::string(*this) + ": Transform does not have output \"" + output +
+                   "\".");
   return nullptr;
 }
 
@@ -52,7 +57,8 @@ std::set<std::string> FormulaXform::getAllOutputNames() const {
   if (prnt) {
     rtn = prnt->getAllOutputNames();
   }
-  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON objects
+  // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
+  // objects
 
   rtn.insert(_myoutput);
   return rtn;
@@ -61,8 +67,10 @@ std::set<std::string> FormulaXform::getAllOutputNames() const {
 FormulaXform::operator std::string() const {
   std::vector<std::string> outputstrs;
   auto outputs = getAllOutputNames();
-  std::transform(
-      outputs.begin(), outputs.end(), std::back_inserter(outputstrs), [](const auto& output) { return output; });
+  std::transform(outputs.begin(),
+                 outputs.end(),
+                 std::back_inserter(outputstrs),
+                 [](const auto& output) { return output; });
   return "[" + _printInfo() + ", outputs: " + to_string(outputstrs) + "]";
 }
 
@@ -73,47 +81,57 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
 
   RUNTIME_EX_ASSERT(
       _dataPtr->getType() == QueryDataTableType::TRANSFORMED,
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                           obj,
-                                           "Formula transform objects only currently support expressions run against "
-                                           "other transform data table inputs. The input data table is of type " +
-                                               to_string(_dataPtr->getType()) + "."));
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(),
+          obj,
+          "Formula transform objects only currently support expressions run against "
+          "other transform data table inputs. The input data table is of type " +
+              to_string(_dataPtr->getType()) + "."));
 
   auto prnt = dynamic_cast<BaseXform*>(_dataPtr.get());
   CHECK(prnt);
 
   RUNTIME_EX_ASSERT(
-      prnt->getXformType() == XformType::AGGREGATE || prnt->getXformType() == XformType::FORMULA,
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                           obj,
-                                           "Formula transform objects only currently support expressions run against "
-                                           "aggregate/formula transform inputs. The input transform table is of type " +
-                                               to_string(prnt->getXformType()) + "."));
+      prnt->getXformType() == XformType::AGGREGATE ||
+          prnt->getXformType() == XformType::FORMULA,
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(),
+          obj,
+          "Formula transform objects only currently support expressions run against "
+          "aggregate/formula transform inputs. The input transform table is of type " +
+              to_string(prnt->getXformType()) + "."));
 
   rapidjson::Value::ConstMemberIterator exprItr, asItr;
   const std::string exprProp = "expr", asProp = "as";
 
-  RUNTIME_EX_ASSERT((exprItr = obj.FindMember(exprProp.c_str())) != obj.MemberEnd() && exprItr->value.IsString(),
-                    RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                         obj,
-                                                         "Formula transform object must contain an \"" + exprProp +
-                                                             "\" property and it must be a string."));
-
-  RUNTIME_EX_ASSERT((asItr = obj.FindMember(asProp.c_str())) != obj.MemberEnd() && asItr->value.IsString(),
-                    RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
-                                                         obj,
-                                                         "Formula transform object must contain an \"" + asProp +
-                                                             "\" property and it must be a string."));
-
-  const auto &exprStr = std::string(exprItr->value.GetString()), &asStr = std::string(asItr->value.GetString());
-
-  RUNTIME_EX_ASSERT(!prnt->hasOutput(asStr),
+  RUNTIME_EX_ASSERT((exprItr = obj.FindMember(exprProp.c_str())) != obj.MemberEnd() &&
+                        exprItr->value.IsString(),
                     RapidJSONUtils::getJsonParseErrorStr(
                         _ctx->getUserWidgetIds(),
                         obj,
-                        "The formula transform object already has the output \"" + asStr + "\" specified by the \"" +
-                            asProp + "\" property. A unique name must be used. The existing outputs are " +
-                            to_string(prnt->getAllOutputNames())));
+                        "Formula transform object must contain an \"" + exprProp +
+                            "\" property and it must be a string."));
+
+  RUNTIME_EX_ASSERT((asItr = obj.FindMember(asProp.c_str())) != obj.MemberEnd() &&
+                        asItr->value.IsString(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        _ctx->getUserWidgetIds(),
+                        obj,
+                        "Formula transform object must contain an \"" + asProp +
+                            "\" property and it must be a string."));
+
+  const auto &exprStr = std::string(exprItr->value.GetString()),
+             &asStr = std::string(asItr->value.GetString());
+
+  RUNTIME_EX_ASSERT(
+      !prnt->hasOutput(asStr),
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getUserWidgetIds(),
+          obj,
+          "The formula transform object already has the output \"" + asStr +
+              "\" specified by the \"" + asProp +
+              "\" property. A unique name must be used. The existing outputs are " +
+              to_string(prnt->getAllOutputNames())));
 
   ::mup::ParserX p(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   ::mup::var_maptype vmap;
@@ -124,34 +142,41 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         _ctx->getUserWidgetIds(),
         obj,
-        "Could not properly compile the expression \"" + exprStr + "\". Error: " + err.GetMsg()));
+        "Could not properly compile the expression \"" + exprStr +
+            "\". Error: " + err.GetMsg()));
   } catch (std::exception& err) {
     CHECK(false) << err.what();
   }
 
   XformOp::DepOpMap depops;
-  std::for_each(vmap.begin(), vmap.end(), [this, &exprProp, &prnt, &obj, &depops](const auto& item) {
-    RUNTIME_EX_ASSERT(
-        prnt->hasOutput(item.first),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
-            obj,
-            "The expression variable \"" + item.first + "\" cannot be found. The \"" + exprProp +
-                "\" property is invalid. The available variable names are " + to_string(prnt->getAllOutputNames())));
+  std::for_each(
+      vmap.begin(),
+      vmap.end(),
+      [this, &exprProp, &prnt, &obj, &depops](const auto& item) {
+        RUNTIME_EX_ASSERT(
+            prnt->hasOutput(item.first),
+            RapidJSONUtils::getJsonParseErrorStr(
+                _ctx->getUserWidgetIds(),
+                obj,
+                "The expression variable \"" + item.first + "\" cannot be found. The \"" +
+                    exprProp +
+                    "\" property is invalid. The available variable names are " +
+                    to_string(prnt->getAllOutputNames())));
 
-    auto outputOp = prnt->getOutputOp(item.first);
-    CHECK(outputOp) << "Issue with op: " << item.first;
+        auto outputOp = prnt->getOutputOp(item.first);
+        CHECK(outputOp) << "Issue with op: " << item.first;
 
-    RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
-                          obj,
-                          "The expression variable \"" + item.first +
-                              "\" results in an array. Arrays cannot be used in expressions. The \"" + exprProp +
-                              "\" property is invalid."));
+        RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
+                          RapidJSONUtils::getJsonParseErrorStr(
+                              _ctx->getUserWidgetIds(),
+                              obj,
+                              "The expression variable \"" + item.first +
+                                  "\" results in an array. Arrays cannot be used in "
+                                  "expressions. The \"" +
+                                  exprProp + "\" property is invalid."));
 
-    depops.insert({item.first, prnt->getOutputOp(item.first)});
-  });
+        depops.insert({item.first, prnt->getOutputOp(item.first)});
+      });
 
   _myoutput = asStr;
   _myop.reset(new FormulaXformOp(ptr, exprStr, depops));

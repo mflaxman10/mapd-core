@@ -1,14 +1,14 @@
 #include "GlxUtils.h"
-#include "GlxGLRenderer.h"
-#include "../../../RenderError.h"
-#include <vector>
 #include <GL/glx.h>
+#include <vector>
+#include "../../../RenderError.h"
+#include "GlxGLRenderer.h"
 
 namespace Rendering {
 
 using Settings::BaseSettings;
-using Settings::IntSetting;
 using Settings::IntConstant;
+using Settings::IntSetting;
 
 namespace GL {
 namespace GLX {
@@ -53,7 +53,8 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
   // attributes for choosing an fb config
 
   // Setup the color profile
-  int32_t colorSize = settings.getIntSetting(IntSetting::BITS_RGBA);  // number of bits per color channel
+  int32_t colorSize =
+      settings.getIntSetting(IntSetting::BITS_RGBA);  // number of bits per color channel
   IntConstant colorConstant = Settings::convertToIntConstant(colorSize);
   if (colorConstant != IntConstant::OFF) {
     if (drawableType == IntConstant::FBO || drawableType == IntConstant::UNDEFINED) {
@@ -64,9 +65,11 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
       switch (colorConstant) {
         case IntConstant::RGBA16F:
         case IntConstant::RGBA32F:
-          RUNTIME_EX_ASSERT(supportsGlxExtension(
-                                renderer->getXDisplayPtr().get(), renderer->getXScreenId(), "GLX_ARB_fbconfig_float"),
-                            "Error: GlxGLWindow: GLX framebuffer doesn't support floats.");
+          RUNTIME_EX_ASSERT(
+              supportsGlxExtension(renderer->getXDisplayPtr().get(),
+                                   renderer->getXScreenId(),
+                                   "GLX_ARB_fbconfig_float"),
+              "Error: GlxGLWindow: GLX framebuffer doesn't support floats.");
           attributes.push_back(GLX_RENDER_TYPE);
 #ifdef GLX_RGBA_FLOAT_BIT_ARB
           attributes.push_back(GLX_RGBA_FLOAT_BIT_ARB);
@@ -86,7 +89,8 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
     }
 
     RUNTIME_EX_ASSERT(colorSize > 0,
-                      "GLX Setting: " + std::to_string(colorSize) + " is an invalid value for the BITS_RGBA setting");
+                      "GLX Setting: " + std::to_string(colorSize) +
+                          " is an invalid value for the BITS_RGBA setting");
 
     attributes.push_back(GLX_RED_SIZE);
     attributes.push_back(colorSize);
@@ -111,14 +115,16 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
         alphaSize = colorSize;  // do not break. Let pass thru
       default:
         if (alphaSize < 0) {
-          LOG(WARNING) << "GLX Setting: " << alphaSize << " is an invalid value for BITS_ALPHA setting. Using "
+          LOG(WARNING) << "GLX Setting: " << alphaSize
+                       << " is an invalid value for BITS_ALPHA setting. Using "
                        << colorSize << ".";
           alphaSize = colorSize;
         }
         attributes.push_back(GLX_ALPHA_SIZE);
         attributes.push_back(alphaSize);
 
-        LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ALPHA << " = " << alphaSize << ".";
+        LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ALPHA << " = " << alphaSize
+                  << ".";
         break;
     }
   }
@@ -144,7 +150,8 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
     }
     attributes.push_back(GLX_STENCIL_SIZE);
     attributes.push_back(stencilSize);  // TODO(croot): expose a default stencil size
-    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_STENCIL << " = " << stencilSize << ".";
+    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_STENCIL << " = " << stencilSize
+              << ".";
   }
 
   // handle accum buffer
@@ -166,26 +173,30 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
     attributes.push_back(GLX_ACCUM_BLUE_SIZE);
     attributes.push_back(accumSize);
 
-    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_RGBA << " = " << accumSize << ".";
+    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_RGBA << " = " << accumSize
+              << ".";
 
-    if (accumAlphaConstant == IntConstant::AUTO || accumAlphaConstant == IntConstant::ON ||
+    if (accumAlphaConstant == IntConstant::AUTO ||
+        accumAlphaConstant == IntConstant::ON ||
         accumAlphaConstant == IntConstant::DEFAULT) {
       accumAlphaSize = accumSize;
     } else if (accumAlphaSize < 0) {
-      LOG(WARNING) << accumAlphaSize << " is an invalid value for " << IntSetting::BITS_ACCUM_ALPHA
-                   << " window setting. Using default.";
+      LOG(WARNING) << accumAlphaSize << " is an invalid value for "
+                   << IntSetting::BITS_ACCUM_ALPHA << " window setting. Using default.";
       accumAlphaSize = accumSize;
     }
 
     attributes.push_back(GLX_ACCUM_ALPHA_SIZE);
     attributes.push_back(accumAlphaSize);
 
-    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_ALPHA << " = " << accumAlphaSize << ".";
+    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_ALPHA << " = "
+              << accumAlphaSize << ".";
   } else if (accumAlphaSize > 0) {
     attributes.push_back(GLX_ACCUM_ALPHA_SIZE);
     attributes.push_back(accumAlphaSize);
 
-    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_ALPHA << " = " << accumAlphaSize << ".";
+    LOG(INFO) << "GLX Setting: " << IntSetting::BITS_ACCUM_ALPHA << " = "
+              << accumAlphaSize << ".";
   }
 
   // handle multi-sampling
@@ -200,7 +211,8 @@ void appendFbBufferAttrs(GlxGLRenderer* renderer,
     attributes.push_back(GLX_SAMPLES);
     attributes.push_back(sampleSize);
 
-    LOG(INFO) << "GLX Setting: " << IntSetting::NUM_SAMPLES_PER_PIXEL << " = " << sampleSize << ".";
+    LOG(INFO) << "GLX Setting: " << IntSetting::NUM_SAMPLES_PER_PIXEL << " = "
+              << sampleSize << ".";
   }
 }
 

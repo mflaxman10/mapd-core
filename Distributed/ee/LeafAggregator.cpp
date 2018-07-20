@@ -1,47 +1,51 @@
 #include "LeafAggregator.h"
-#include "MapDServer.h"
-#include "ThriftHandler/MapDHandler.h"
-#include "Catalog/Catalog.h"
-#include "QueryEngine/RelAlgExecutor.h"
-#include "QueryEngine/ResultSet.h"
-#include "Shared/scope.h"
+#include <glog/logging.h>
 #include <boost/make_shared.hpp>
 #include <boost/make_unique.hpp>
 #include <boost/range/adaptor/reversed.hpp>
-#include <glog/logging.h>
 #include <future>
+#include "Catalog/Catalog.h"
+#include "MapDServer.h"
+#include "QueryEngine/RelAlgExecutor.h"
+#include "QueryEngine/ResultSet.h"
+#include "Shared/scope.h"
+#include "ThriftHandler/MapDHandler.h"
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/QueryRenderManager.h>
-#include <QueryRenderer/ThriftUtils.h>
-#include <QueryRenderer/QueryRenderer.h>
 #include <QueryRenderer/Data/Transforms/Enums.h>
+#include <QueryRenderer/QueryRenderManager.h>
+#include <QueryRenderer/QueryRenderer.h>
+#include <QueryRenderer/ThriftUtils.h>
 #endif  // HAVE_RENDERING
 
 using apache::thrift::TException;
 
-AggregatedColRange column_ranges_from_thrift(const std::vector<TColumnRange>& thrift_column_ranges) {
+AggregatedColRange column_ranges_from_thrift(
+    const std::vector<TColumnRange>& thrift_column_ranges) {
   AggregatedColRange column_ranges;
   for (const auto& thrift_column_range : thrift_column_ranges) {
     PhysicalInput phys_input{thrift_column_range.col_id, thrift_column_range.table_id};
     switch (thrift_column_range.type) {
       case TExpressionRangeType::INTEGER:
-        column_ranges.setColRange(phys_input,
-                                  ExpressionRange::makeIntRange(thrift_column_range.int_min,
-                                                                thrift_column_range.int_max,
-                                                                thrift_column_range.bucket,
-                                                                thrift_column_range.has_nulls));
+        column_ranges.setColRange(
+            phys_input,
+            ExpressionRange::makeIntRange(thrift_column_range.int_min,
+                                          thrift_column_range.int_max,
+                                          thrift_column_range.bucket,
+                                          thrift_column_range.has_nulls));
         break;
       case TExpressionRangeType::FLOAT:
         column_ranges.setColRange(
             phys_input,
-            ExpressionRange::makeFloatRange(
-                thrift_column_range.fp_min, thrift_column_range.fp_max, thrift_column_range.has_nulls));
+            ExpressionRange::makeFloatRange(thrift_column_range.fp_min,
+                                            thrift_column_range.fp_max,
+                                            thrift_column_range.has_nulls));
         break;
       case TExpressionRangeType::DOUBLE:
         column_ranges.setColRange(
             phys_input,
-            ExpressionRange::makeDoubleRange(
-                thrift_column_range.fp_min, thrift_column_range.fp_max, thrift_column_range.has_nulls));
+            ExpressionRange::makeDoubleRange(thrift_column_range.fp_min,
+                                             thrift_column_range.fp_max,
+                                             thrift_column_range.has_nulls));
         break;
       case TExpressionRangeType::INVALID:
         column_ranges.setColRange(phys_input, ExpressionRange::makeInvalidRange());
@@ -56,9 +60,11 @@ AggregatedColRange column_ranges_from_thrift(const std::vector<TColumnRange>& th
 StringDictionaryGenerations string_dictionary_generations_from_thrift(
     const std::vector<TDictionaryGeneration>& thrift_string_dictionary_generations) {
   StringDictionaryGenerations string_dictionary_generations;
-  for (const auto& thrift_string_dictionary_generation : thrift_string_dictionary_generations) {
-    string_dictionary_generations.setGeneration(thrift_string_dictionary_generation.dict_id,
-                                                thrift_string_dictionary_generation.entry_count);
+  for (const auto& thrift_string_dictionary_generation :
+       thrift_string_dictionary_generations) {
+    string_dictionary_generations.setGeneration(
+        thrift_string_dictionary_generation.dict_id,
+        thrift_string_dictionary_generation.entry_count);
   }
   return string_dictionary_generations;
 }
@@ -96,47 +102,58 @@ bool input_is_replicated(const RelAlgNode* ra) {
   return table_is_replicated(inputs.front());
 }
 
-typedef std::vector<TTableGeneration> TTableGenerations;
+using TTableGenerations = std::vector<TTableGeneration>;
 
-const TTableGeneration& find_table_generation(const TTableGenerations& table_generations, const int table_id) {
-  const auto it = std::find_if(table_generations.begin(),
-                               table_generations.end(),
-                               [table_id](const TTableGeneration& needle) { return table_id == needle.table_id; });
+const TTableGeneration& find_table_generation(const TTableGenerations& table_generations,
+                                              const int table_id) {
+  const auto it = std::find_if(
+      table_generations.begin(),
+      table_generations.end(),
+      [table_id](const TTableGeneration& needle) { return table_id == needle.table_id; });
   CHECK(it != table_generations.end());
   return *it;
 }
 
-typedef std::vector<TColumnRange> TColumnRanges;
+using TColumnRanges = std::vector<TColumnRange>;
 
-const TColumnRange& find_column_range(const TColumnRanges& column_ranges, const int col_id, const int table_id) {
-  const auto it = std::find_if(column_ranges.begin(), column_ranges.end(), [col_id, table_id](const TColumnRange& r) {
-    return r.col_id == col_id && r.table_id == table_id;
-  });
+const TColumnRange& find_column_range(const TColumnRanges& column_ranges,
+                                      const int col_id,
+                                      const int table_id) {
+  const auto it = std::find_if(column_ranges.begin(),
+                               column_ranges.end(),
+                               [col_id, table_id](const TColumnRange& r) {
+                                 return r.col_id == col_id && r.table_id == table_id;
+                               });
   CHECK(it != column_ranges.end());
   return *it;
 }
 
-TColumnRanges aggregate_two_leaf_ranges(const TColumnRanges& acc_ranges,
-                                        const size_t leaf_idx,
-                                        const Catalog_Namespace::Catalog& cat,
-                                        const std::vector<TPendingQuery>& pending_queries) {
+TColumnRanges aggregate_two_leaf_ranges(
+    const TColumnRanges& acc_ranges,
+    const size_t leaf_idx,
+    const Catalog_Namespace::Catalog& cat,
+    const std::vector<TPendingQuery>& pending_queries) {
   CHECK_GT(leaf_idx, 0);
   CHECK_LT(leaf_idx, pending_queries.size());
   const auto& leaf_ranges = pending_queries[leaf_idx].column_ranges;
   CHECK_EQ(acc_ranges.size(), leaf_ranges.size());
   TColumnRanges result;
   for (const auto& lhs_column_range : acc_ranges) {
-    const auto it = std::find_if(leaf_ranges.begin(), leaf_ranges.end(), [&lhs_column_range](const TColumnRange& r) {
-      return r.col_id == lhs_column_range.col_id && r.table_id == lhs_column_range.table_id;
-    });
+    const auto it = std::find_if(leaf_ranges.begin(),
+                                 leaf_ranges.end(),
+                                 [&lhs_column_range](const TColumnRange& r) {
+                                   return r.col_id == lhs_column_range.col_id &&
+                                          r.table_id == lhs_column_range.table_id;
+                                 });
     CHECK(it != leaf_ranges.end());
     const auto& rhs_column_range = *it;
     CHECK_EQ(lhs_column_range.type, rhs_column_range.type);
     const auto td = cat.getMetadataForTable(lhs_column_range.table_id);
     CHECK(td);
     if (table_is_replicated(td)) {
-      result.push_back(
-          find_column_range(pending_queries[0].column_ranges, lhs_column_range.col_id, lhs_column_range.table_id));
+      result.push_back(find_column_range(pending_queries[0].column_ranges,
+                                         lhs_column_range.col_id,
+                                         lhs_column_range.table_id));
       continue;
     }
     TColumnRange column_range;
@@ -158,21 +175,25 @@ TColumnRanges aggregate_two_leaf_ranges(const TColumnRanges& acc_ranges,
         CHECK_EQ(lhs_column_range.bucket, rhs_column_range.bucket);
         column_range.bucket = lhs_column_range.bucket;
         int64_t start_rowid{0};
-        const auto cd = cat.getMetadataForColumn(column_range.table_id, column_range.col_id);
+        const auto cd =
+            cat.getMetadataForColumn(column_range.table_id, column_range.col_id);
         CHECK(cd);
         if (cd && cd->isVirtualCol) {
           CHECK(cd->columnName == "rowid");
           CHECK_EQ(kBIGINT, cd->columnType.get_type());
-          const auto& table_generation =
-              find_table_generation(pending_queries[leaf_idx].table_generations, column_range.table_id);
-          const auto& acc_table_generation =
-              find_table_generation(pending_queries[0].table_generations, column_range.table_id);
-          // The first leaf rowid's always start from 0, makes this range aggregation logic easier.
+          const auto& table_generation = find_table_generation(
+              pending_queries[leaf_idx].table_generations, column_range.table_id);
+          const auto& acc_table_generation = find_table_generation(
+              pending_queries[0].table_generations, column_range.table_id);
+          // The first leaf rowid's always start from 0, makes this range aggregation
+          // logic easier.
           CHECK_EQ(0, acc_table_generation.start_rowid);
           start_rowid = table_generation.start_rowid;
         }
-        column_range.int_min = std::min(lhs_column_range.int_min, rhs_column_range.int_min + start_rowid);
-        column_range.int_max = std::max(lhs_column_range.int_max, rhs_column_range.int_max + start_rowid);
+        column_range.int_min =
+            std::min(lhs_column_range.int_min, rhs_column_range.int_min + start_rowid);
+        column_range.int_max =
+            std::max(lhs_column_range.int_max, rhs_column_range.int_max + start_rowid);
         column_range.has_nulls = lhs_column_range.has_nulls || rhs_column_range.has_nulls;
         break;
       }
@@ -207,50 +228,58 @@ TColumnRanges aggregate_leaf_ranges(const Catalog_Namespace::Catalog& cat,
   CHECK(!pending_queries.empty());
   auto aggregated_ranges = pending_queries.front().column_ranges;
   for (size_t i = 1; i < pending_queries.size(); ++i) {
-    aggregated_ranges = aggregate_two_leaf_ranges(aggregated_ranges, i, cat, pending_queries);
+    aggregated_ranges =
+        aggregate_two_leaf_ranges(aggregated_ranges, i, cat, pending_queries);
   }
   return aggregated_ranges;
 }
 
-typedef std::vector<TDictionaryGeneration> TDictionaryGenerations;
+using TDictionaryGenerations = std::vector<TDictionaryGeneration>;
 
-TDictionaryGenerations aggregate_two_leaf_dictionary_generations(const TDictionaryGenerations& lhs,
-                                                                 const TDictionaryGenerations& rhs) {
+TDictionaryGenerations aggregate_two_leaf_dictionary_generations(
+    const TDictionaryGenerations& lhs,
+    const TDictionaryGenerations& rhs) {
   CHECK_EQ(lhs.size(), rhs.size());
   TDictionaryGenerations result;
   for (const auto& lhs_dictionary_generation : lhs) {
-    const auto it = std::find_if(rhs.begin(), rhs.end(), [&lhs_dictionary_generation](const TDictionaryGeneration& r) {
-      return r.dict_id == lhs_dictionary_generation.dict_id;
-    });
+    const auto it =
+        std::find_if(rhs.begin(),
+                     rhs.end(),
+                     [&lhs_dictionary_generation](const TDictionaryGeneration& r) {
+                       return r.dict_id == lhs_dictionary_generation.dict_id;
+                     });
     CHECK(it != rhs.end());
     const auto& rhs_dictionary_generation = *it;
     TDictionaryGeneration dictionary_generation;
     dictionary_generation.dict_id = lhs_dictionary_generation.dict_id;
-    dictionary_generation.entry_count =
-        std::min(lhs_dictionary_generation.entry_count, rhs_dictionary_generation.entry_count);
+    dictionary_generation.entry_count = std::min(lhs_dictionary_generation.entry_count,
+                                                 rhs_dictionary_generation.entry_count);
     result.push_back(dictionary_generation);
   }
   return result;
 }
 
-TDictionaryGenerations aggregate_dictionary_generations(const std::vector<TPendingQuery>& pending_queries) {
+TDictionaryGenerations aggregate_dictionary_generations(
+    const std::vector<TPendingQuery>& pending_queries) {
   CHECK(!pending_queries.empty());
   auto dictionary_generations = pending_queries.front().dictionary_generations;
   for (size_t i = 1; i < pending_queries.size(); ++i) {
-    dictionary_generations =
-        aggregate_two_leaf_dictionary_generations(dictionary_generations, pending_queries[i].dictionary_generations);
+    dictionary_generations = aggregate_two_leaf_dictionary_generations(
+        dictionary_generations, pending_queries[i].dictionary_generations);
   }
   return dictionary_generations;
 }
 
-TTableGenerations aggregate_two_leaf_table_generations(const TTableGenerations& lhs,
-                                                       const TTableGenerations& rhs,
-                                                       const Catalog_Namespace::Catalog& cat,
-                                                       const int64_t start_rowid) {
+TTableGenerations aggregate_two_leaf_table_generations(
+    const TTableGenerations& lhs,
+    const TTableGenerations& rhs,
+    const Catalog_Namespace::Catalog& cat,
+    const int64_t start_rowid) {
   CHECK_EQ(lhs.size(), rhs.size());
   TTableGenerations result;
   for (const auto& lhs_table_generation : lhs) {
-    const auto& rhs_table_generation = find_table_generation(rhs, lhs_table_generation.table_id);
+    const auto& rhs_table_generation =
+        find_table_generation(rhs, lhs_table_generation.table_id);
     const auto td = cat.getMetadataForTable(lhs_table_generation.table_id);
     CHECK(td);
     TTableGeneration table_generation;
@@ -263,7 +292,8 @@ TTableGenerations aggregate_two_leaf_table_generations(const TTableGenerations& 
 #ifdef HAVE_RENDERING
       table_generation.start_rowid = start_rowid;
 #else
-      table_generation.start_rowid = lhs_table_generation.start_rowid + lhs_table_generation.tuple_count;
+      table_generation.start_rowid =
+          lhs_table_generation.start_rowid + lhs_table_generation.tuple_count;
 #endif  // HAVE_RENDERING
     }
     result.push_back(table_generation);
@@ -271,7 +301,8 @@ TTableGenerations aggregate_two_leaf_table_generations(const TTableGenerations& 
   return result;
 }
 
-void aggregate_table_generations(std::vector<TPendingQuery>& pending_queries, const Catalog_Namespace::Catalog& cat) {
+void aggregate_table_generations(std::vector<TPendingQuery>& pending_queries,
+                                 const Catalog_Namespace::Catalog& cat) {
   CHECK(!pending_queries.empty());
   for (size_t i = 1; i < pending_queries.size(); ++i) {
     pending_queries[i].table_generations =
@@ -282,7 +313,8 @@ void aggregate_table_generations(std::vector<TPendingQuery>& pending_queries, co
   }
 }
 
-void check_leaf_layout_consistency(const std::vector<std::shared_ptr<ResultSet>>& leaf_results) {
+void check_leaf_layout_consistency(
+    const std::vector<std::shared_ptr<ResultSet>>& leaf_results) {
   if (leaf_results.empty()) {
     return;
   }
@@ -312,7 +344,8 @@ void check_leaf_layout_consistency(const std::vector<std::shared_ptr<ResultSet>>
     CHECK_EQ(ref_layout.bucket, layout.bucket);
     CHECK_EQ(ref_layout.has_nulls, layout.has_nulls);
     CHECK(ref_layout.sharing == layout.sharing);
-    CHECK_EQ(ref_layout.count_distinct_descriptors_.size(), layout.count_distinct_descriptors_.size());
+    CHECK_EQ(ref_layout.count_distinct_descriptors_.size(),
+             layout.count_distinct_descriptors_.size());
     // Count distinct descriptors can legitimately differ in device only.
     for (size_t i = 0; i < ref_layout.count_distinct_descriptors_.size(); ++i) {
       auto ref_count_distinct_desc = ref_layout.count_distinct_descriptors_[i];
@@ -336,9 +369,11 @@ void check_replicated_table_consistency(const std::vector<TPendingQuery>& pendin
   if (!table_is_replicated(td)) {
     return;
   }
-  const auto& ref_table_generation = find_table_generation(pending_queries.front().table_generations, table_id);
+  const auto& ref_table_generation =
+      find_table_generation(pending_queries.front().table_generations, table_id);
   for (const auto& pending_query : pending_queries) {
-    const auto& crt_table_generation = find_table_generation(pending_query.table_generations, table_id);
+    const auto& crt_table_generation =
+        find_table_generation(pending_query.table_generations, table_id);
     if (crt_table_generation.tuple_count != ref_table_generation.tuple_count) {
       throw std::runtime_error("Inconsistent size for replicated table " + td->tableName +
                                " across leaves not supported yet");
@@ -346,8 +381,9 @@ void check_replicated_table_consistency(const std::vector<TPendingQuery>& pendin
   }
 }
 
-void check_replicated_tables_consistency(const std::vector<TPendingQuery>& pending_queries,
-                                         const Catalog_Namespace::Catalog& cat) {
+void check_replicated_tables_consistency(
+    const std::vector<TPendingQuery>& pending_queries,
+    const Catalog_Namespace::Catalog& cat) {
   CHECK(!pending_queries.empty());
   const TPendingQuery& pending_query = pending_queries.front();
   for (const TTableGeneration& table_generation : pending_query.table_generations) {
@@ -358,23 +394,27 @@ void check_replicated_tables_consistency(const std::vector<TPendingQuery>& pendi
 }  // namespace
 
 // TODO(alex): split and clean-up this method
-AggregatedResult LeafAggregator::execute(Executor* executor,
-                                         const Catalog_Namespace::SessionInfo& parent_session_info,
-                                         const std::string& query_ra,
-                                         const ExecutionOptions& eo,
-                                         RenderInfo* render_info) {
+AggregatedResult LeafAggregator::execute(
+    Executor* executor,
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const std::string& query_ra,
+    const ExecutionOptions& eo,
+    RenderInfo* render_info) {
   CHECK(executor);
   const auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
-  auto pending_queries = startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
+  auto pending_queries =
+      startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
   // Don't support inconsistent replicated table size across leaves, we need to
   // add an API for retrieving tables at a given generation in the fragmenter.
   check_replicated_tables_consistency(pending_queries, parent_session_info.get_catalog());
   aggregate_table_generations(pending_queries, parent_session_info.get_catalog());
-  const auto column_ranges = aggregate_leaf_ranges(parent_session_info.get_catalog(), pending_queries);
-  const auto string_dictionary_generations = aggregate_dictionary_generations(pending_queries);
+  const auto column_ranges =
+      aggregate_leaf_ranges(parent_session_info.get_catalog(), pending_queries);
+  const auto string_dictionary_generations =
+      aggregate_dictionary_generations(pending_queries);
   for (auto& pending_query : pending_queries) {
     pending_query.column_ranges = column_ranges;
     pending_query.dictionary_generations = string_dictionary_generations;
@@ -385,9 +425,10 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
   const auto& cat = parent_session_info.get_catalog();
   std::lock_guard<std::mutex> lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat);
-  ra_executor.prepareLeafExecution(column_ranges_from_thrift(column_ranges),
-                                   string_dictionary_generations_from_thrift(string_dictionary_generations),
-                                   {});
+  ra_executor.prepareLeafExecution(
+      column_ranges_from_thrift(column_ranges),
+      string_dictionary_generations_from_thrift(string_dictionary_generations),
+      {});
   ScopeGuard row_set_holder = [&ra_executor, &executor, &render_info] {
     if (render_info) {
       // need to hold onto the RowSetMemOwner for potential
@@ -395,7 +436,7 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
       render_info->row_set_mem_owner = executor->row_set_mem_owner_;
     }
     ra_executor.cleanupPostExecution();
-  };                                 
+  };
   const auto ra = deserialize_ra_dag(query_ra, cat, &ra_executor);
 
   executor->catalog_ = &cat;
@@ -424,33 +465,34 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
     std::vector<TargetInfo> target_infos;
     std::vector<std::future<std::unique_ptr<ResultSet>>> leaf_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(std::async(std::launch::async,
-                                           [&execution_finished,
-                                            &leaves_mutex,
-                                            &merge_type,
-                                            &node_id,
-                                            &pending_queries,
-                                            &query_ra,
-                                            &ra_executor,
-                                            &row_desc,
-                                            &target_infos,
-                                            leaf_idx,
-                                            this] {
-                                             TStepResult step_result;
-                                             const auto& leaf = leaves_[leaf_idx];
-                                             leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
-                                             auto result_set = ResultSet::unserialize(step_result.serialized_rows,
-                                                                                      ra_executor.getExecutor());
-                                             std::lock_guard<std::mutex> lock(leaves_mutex);
-                                             target_infos = result_set->getTargetInfos();
-                                             if (leaf_idx == 0) {
-                                               execution_finished = step_result.execution_finished;
-                                               merge_type = step_result.merge_type;
-                                               row_desc = step_result.row_desc;
-                                               node_id = step_result.node_id;
-                                             }
-                                             return result_set;
-                                           }));
+      leaf_futures.emplace_back(
+          std::async(std::launch::async,
+                     [&execution_finished,
+                      &leaves_mutex,
+                      &merge_type,
+                      &node_id,
+                      &pending_queries,
+                      &query_ra,
+                      &ra_executor,
+                      &row_desc,
+                      &target_infos,
+                      leaf_idx,
+                      this] {
+                       TStepResult step_result;
+                       const auto& leaf = leaves_[leaf_idx];
+                       leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
+                       auto result_set = ResultSet::unserialize(
+                           step_result.serialized_rows, ra_executor.getExecutor());
+                       std::lock_guard<std::mutex> lock(leaves_mutex);
+                       target_infos = result_set->getTargetInfos();
+                       if (leaf_idx == 0) {
+                         execution_finished = step_result.execution_finished;
+                         merge_type = step_result.merge_type;
+                         row_desc = step_result.row_desc;
+                         node_id = step_result.node_id;
+                       }
+                       return result_set;
+                     }));
     }
     for (auto& leaf_future : leaf_futures) {
       leaf_future.wait();
@@ -471,8 +513,8 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
       }
     }
     QueryMemoryDescriptor empty_query_mem_desc{};
-    auto empty_result_set =
-        std::make_shared<ResultSet>(target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
+    auto empty_result_set = std::make_shared<ResultSet>(
+        target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
     std::shared_ptr<ResultSet> reduced_rs;
     if (merge_type == TMergeType::UNION) {
       if (leaf_results.empty()) {
@@ -502,13 +544,15 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
     }
     const auto target_meta_infos = target_meta_infos_from_thrift(row_desc);
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
-    CompilationOptions co = {ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, false};
+    CompilationOptions co = {
+        ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, false};
     if (crt_subquery_idx >= static_cast<ssize_t>(subqueries.size())) {
       CHECK_EQ(static_cast<ssize_t>(subqueries.size()), crt_subquery_idx);
       CHECK(execution_finished);
       ra_executor.addLeafResult(node_id, leaves_result);
       auto ed_list = get_execution_descriptors(ra.get());
-      const auto aggregated_result = ra_executor.executeRelAlgSeq(ed_list, co, eo, render_info, 0);
+      const auto aggregated_result =
+          ra_executor.executeRelAlgSeq(ed_list, co, eo, render_info, 0);
       auto aggregated_result_rows = aggregated_result.getRows();
       if (aggregated_result_rows->definitelyHasNoRows()) {
         aggregated_result_rows = empty_result_set;
@@ -521,8 +565,8 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
       RelAlgExecutor subquery_executor(executor, cat);
       subquery_executor.addLeafResult(node_id, leaves_result);
       auto current_subquery = subqueries[crt_subquery_idx];
-      auto aggregated_result =
-          std::make_shared<ExecutionResult>(subquery_executor.executeRelAlgSubQuery(current_subquery, co, eo));
+      auto aggregated_result = std::make_shared<ExecutionResult>(
+          subquery_executor.executeRelAlgSubQuery(current_subquery, co, eo));
       current_subquery->setExecutionResult(aggregated_result);
       auto aggregated_result_rows = aggregated_result->getRows();
       if (aggregated_result_rows->definitelyHasNoRows()) {
@@ -538,15 +582,20 @@ AggregatedResult LeafAggregator::execute(Executor* executor,
 #ifdef HAVE_RENDERING
 namespace {
 
-QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelData& thrift_raw_pixel_data) {
-  QueryRenderer::RawRenderData rtn_render_data(thrift_raw_pixel_data.width, thrift_raw_pixel_data.height);
+QueryRenderer::RawRenderData unserialize_raw_render_data(
+    const TRawPixelData& thrift_raw_pixel_data) {
+  QueryRenderer::RawRenderData rtn_render_data(thrift_raw_pixel_data.width,
+                                               thrift_raw_pixel_data.height);
   for (auto& pass_itr : thrift_raw_pixel_data.render_pass_map) {
     std::vector<uint8_t> rowIdsA(pass_itr.second.row_ids_A.size());
     std::vector<uint8_t> rowIdsB(pass_itr.second.row_ids_B.size());
     std::vector<uint8_t> tableIds(pass_itr.second.table_ids.size());
-    memcpy(&rowIdsA[0], pass_itr.second.row_ids_A.data(), pass_itr.second.row_ids_A.size());
-    memcpy(&rowIdsB[0], pass_itr.second.row_ids_B.data(), pass_itr.second.row_ids_B.size());
-    memcpy(&tableIds[0], pass_itr.second.table_ids.data(), pass_itr.second.table_ids.size());
+    memcpy(
+        &rowIdsA[0], pass_itr.second.row_ids_A.data(), pass_itr.second.row_ids_A.size());
+    memcpy(
+        &rowIdsB[0], pass_itr.second.row_ids_B.data(), pass_itr.second.row_ids_B.size());
+    memcpy(
+        &tableIds[0], pass_itr.second.table_ids.data(), pass_itr.second.table_ids.size());
 
     if (pass_itr.second.pixels.size()) {
       std::vector<uint8_t> pixels(pass_itr.second.pixels.size());
@@ -561,7 +610,9 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelData& th
                                                    std::move(tableIds));
     } else {
       std::vector<uint8_t> accumData(pass_itr.second.accum_data.size());
-      memcpy(&accumData[0], pass_itr.second.accum_data.data(), pass_itr.second.accum_data.size());
+      memcpy(&accumData[0],
+             pass_itr.second.accum_data.data(),
+             pass_itr.second.accum_data.size());
       rtn_render_data.addCompressedAccumulationRenderPass(pass_itr.first,
                                                           thrift_raw_pixel_data.width,
                                                           thrift_raw_pixel_data.height,
@@ -576,18 +627,19 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(const TRawPixelData& th
 
 }  // namespace
 
-QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                        const int64_t widget_id,
-                                                        const std::string& vega_json,
-                                                        const std::string& nonce,
-                                                        Executor* executor,
-                                                        QueryRenderer::QueryRenderManager* render_manager,
-                                                        RenderInfo* render_info,
-                                                        QueryRenderer::QueryParseCB query_parse_func,
-                                                        QueryRenderer::QueryExecCB query_exec_func,
-                                                        const int compress_level,
-                                                        const bool do_hit_test,
-                                                        const bool do_depth_test) {
+QueryRenderer::RenderRequestInfo LeafAggregator::render(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int64_t widget_id,
+    const std::string& vega_json,
+    const std::string& nonce,
+    Executor* executor,
+    QueryRenderer::QueryRenderManager* render_manager,
+    RenderInfo* render_info,
+    QueryRenderer::QueryParseCB query_parse_func,
+    QueryRenderer::QueryExecCB query_exec_func,
+    const int compress_level,
+    const bool do_hit_test,
+    const bool do_depth_test) {
   // Note: not doing the typical locking of execution_mutex_ & leaf_sessions_mutex_
   // upfront here because they could be needed doing when executing aggregation queries.
   // These locks will be acquired later on when rendering on the leaves is requested.
@@ -601,40 +653,50 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
   // TODO(croot): re-use PendingRenderClosure class specialized for aggregator renders?
   std::lock_guard<std::mutex> render_lock(render_manager->_renderMtx);
   ScopeGuard renderCleanup = [&render_manager, &render_info] {
-    render_manager->_cleanupDistributedRender(render_info->session_id, render_info->render_widget_id);
+    render_manager->_cleanupDistributedRender(render_info->session_id,
+                                              render_info->render_widget_id);
   };
 
   auto render_timer = std::make_shared<::QueryRenderer::RenderQueryExecuteTimer>();
 
-  render_manager->_setDistributedExecutionParamsInternal(render_info->session_id,
-                                                         render_info->render_widget_id,
-                                                         executor,
-                                                         query_parse_func,
-                                                         query_exec_func,
-                                                         render_timer,
-                                                         ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX,
-                                                         true,
-                                                         false);
-  render_manager->_executeDistributedParseInternal(
-      render_info->session_id, render_info->render_widget_id, vega_json, render_info, render_timer);
+  render_manager->_setDistributedExecutionParamsInternal(
+      render_info->session_id,
+      render_info->render_widget_id,
+      executor,
+      query_parse_func,
+      query_exec_func,
+      render_timer,
+      ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX,
+      true,
+      false);
+  render_manager->_executeDistributedParseInternal(render_info->session_id,
+                                                   render_info->render_widget_id,
+                                                   vega_json,
+                                                   render_info,
+                                                   render_timer);
 
   auto render_result = render_manager->_executeCustomDistributedRenderInternal(
       render_info->session_id,
       render_info->render_widget_id,
-      [&compress_level, &run_leaf_renders, &rerun_agg_render](const QueryRenderer::QueryRendererUqPtr& active_scene) {
+      [&compress_level, &run_leaf_renders, &rerun_agg_render](
+          const QueryRenderer::QueryRendererUqPtr& active_scene) {
         auto num_agg_layers = active_scene->getNumAggRenderableMarks();
         auto num_agg_solo_layers =
-            active_scene->getNumSoloAggRenderableMarks();  // retrieves the number of aggregator marks that only
-                                                           // reference agg data. A mark that uses aggregated query data
-                                                           // could also reference non-agg query data via a data
-                                                           // reference in a scale.
+            active_scene
+                ->getNumSoloAggRenderableMarks();  // retrieves the number of aggregator
+                                                   // marks that only reference agg data.
+                                                   // A mark that uses aggregated query
+                                                   // data could also reference non-agg
+                                                   // query data via a data reference in a
+                                                   // scale.
         auto num_total_layers = active_scene->getNumTotalMarks();
         CHECK_LE(num_agg_solo_layers, num_agg_layers);
         rerun_agg_render = num_agg_solo_layers < num_agg_layers;
         if (num_agg_layers && !rerun_agg_render) {
           if (num_agg_layers < num_total_layers) {
             run_leaf_renders = true;
-            return QueryRenderer::RenderRequestInfo::RenderOutput(active_scene->renderRawData());
+            return QueryRenderer::RenderRequestInfo::RenderOutput(
+                active_scene->renderRawData());
           } else {
             auto pngdata = active_scene->renderToPng(compress_level);
             return QueryRenderer::RenderRequestInfo::RenderOutput(
@@ -661,31 +723,42 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
   std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
   auto merged_data = std::unique_ptr<TRenderAggDataMap>(new TRenderAggDataMap());
   const auto map_byte_sz = convertAggDataMapForThrift(
-      *merged_data, render_manager->_getDistributedMergeData(render_info->session_id, render_info->render_widget_id));
+      *merged_data,
+      render_manager->_getDistributedMergeData(render_info->session_id,
+                                               render_info->render_widget_id));
   if (map_byte_sz) {
     if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
       throw std::runtime_error(
-          "Render aggregator data map is too big to transfer to leaves. Data size: " + std::to_string(map_byte_sz) +
-          " bytes. Max size: " + std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+          "Render aggregator data map is too big to transfer to leaves. Data size: " +
+          std::to_string(map_byte_sz) + " bytes. Max size: " +
+          std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
     }
-    LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz << " on aggregator.";
+    LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
+              << " on aggregator.";
   }
   while (!render_finished) {
     std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_parse_futures.emplace_back(std::async(
-          std::launch::async, [&render_finished, &leaves_mutex, &pending_renders, &merged_data, leaf_idx, this] {
-            TRenderStepResult step_result;
-            const auto& leaf = leaves_[leaf_idx];
-            leaf->execute_next_render_step(step_result, pending_renders[leaf_idx], *merged_data);
-            std::lock_guard<std::mutex> lock(leaves_mutex);
-            if (leaf_idx == 0) {
-              if (!step_result.merge_data.size()) {
-                render_finished = true;
-              }
-            }
-            return step_result;
-          }));
+      leaf_parse_futures.emplace_back(
+          std::async(std::launch::async,
+                     [&render_finished,
+                      &leaves_mutex,
+                      &pending_renders,
+                      &merged_data,
+                      leaf_idx,
+                      this] {
+                       TRenderStepResult step_result;
+                       const auto& leaf = leaves_[leaf_idx];
+                       leaf->execute_next_render_step(
+                           step_result, pending_renders[leaf_idx], *merged_data);
+                       std::lock_guard<std::mutex> lock(leaves_mutex);
+                       if (leaf_idx == 0) {
+                         if (!step_result.merge_data.size()) {
+                           render_finished = true;
+                         }
+                       }
+                       return step_result;
+                     }));
     }
     for (auto& leaf_future : leaf_parse_futures) {
       leaf_future.wait();
@@ -699,7 +772,8 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
         leaf_execute_times[leaf_idx] += leaf_render_step_data.execution_time_ms;
         leaf_render_times[leaf_idx] += leaf_render_step_data.render_time_ms;
 
-        leaf_pixel_buffers.push_back(unserialize_raw_render_data(leaf_render_step_data.raw_pixel_data));
+        leaf_pixel_buffers.push_back(
+            unserialize_raw_render_data(leaf_render_step_data.raw_pixel_data));
       }
     } else {
       std::vector<TRenderStepResult> leaf_render_steps_data;
@@ -708,39 +782,56 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(const Catalog_Namespace:
         leaf_execute_times[leaf_idx] += leaf_render_steps_data.back().execution_time_ms;
         leaf_render_times[leaf_idx] += leaf_render_steps_data.back().render_time_ms;
       }
-      merged_data = ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
+      merged_data =
+          ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
     }
 
     render_manager->_setDistributedMergeData(
-        render_info->session_id, render_info->render_widget_id, ::QueryRenderer::convertThriftAggDataMap(*merged_data));
+        render_info->session_id,
+        render_info->render_widget_id,
+        ::QueryRenderer::convertThriftAggDataMap(*merged_data));
   }
 
-  auto max_render_time_itr = std::max_element(leaf_render_times.begin(), leaf_render_times.end());
-  auto max_leaf_render_time = (max_render_time_itr != leaf_render_times.end() ? *max_render_time_itr : 0);
-  auto max_execute_time_itr = std::max_element(leaf_execute_times.begin(), leaf_execute_times.end());
-  auto max_leaf_execute_time = (max_execute_time_itr != leaf_execute_times.end() ? *max_execute_time_itr : 0);
+  auto max_render_time_itr =
+      std::max_element(leaf_render_times.begin(), leaf_render_times.end());
+  auto max_leaf_render_time =
+      (max_render_time_itr != leaf_render_times.end() ? *max_render_time_itr : 0);
+  auto max_execute_time_itr =
+      std::max_element(leaf_execute_times.begin(), leaf_execute_times.end());
+  auto max_leaf_execute_time =
+      (max_execute_time_itr != leaf_execute_times.end() ? *max_execute_time_itr : 0);
   if (run_leaf_renders) {
     if (rerun_agg_render) {
       render_result = render_manager->_executeDistributedRenderInternal(
           render_info->session_id, render_info->render_widget_id, render_timer);
     }
 
-    if (auto agg_render_raw_data = boost::get<QueryRenderer::RawRenderData>(&(render_result.renderData))) {
+    if (auto agg_render_raw_data =
+            boost::get<QueryRenderer::RawRenderData>(&(render_result.renderData))) {
       leaf_pixel_buffers.push_back(*agg_render_raw_data);
     }
 
     clock_begin = timer_start();
     const auto png_data = render_manager->_executeDistributedCompositeRenderInternal(
-        render_info->session_id, render_info->render_widget_id, vega_json, leaf_pixel_buffers, compress_level);
+        render_info->session_id,
+        render_info->render_widget_id,
+        vega_json,
+        leaf_pixel_buffers,
+        compress_level);
     CHECK(png_data.pngDataPtr);
     CHECK(png_data.pngSize);
-    auto total_render_time = timer_stop(clock_begin) + render_result.total_render_time_ms + max_leaf_render_time;
-    auto total_execute_time = render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
+    auto total_render_time = timer_stop(clock_begin) +
+                             render_result.total_render_time_ms + max_leaf_render_time;
+    auto total_execute_time =
+        render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
     render_result = QueryRenderer::RenderRequestInfo(
-        std::string(png_data.pngDataPtr.get(), png_data.pngSize), total_execute_time, total_render_time);
+        std::string(png_data.pngDataPtr.get(), png_data.pngSize),
+        total_execute_time,
+        total_render_time);
   } else {
     auto total_render_time = render_result.total_render_time_ms + max_leaf_render_time;
-    auto total_execute_time = render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
+    auto total_execute_time =
+        render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
     render_result.total_execution_time_ms = total_execute_time;
     render_result.total_render_time_ms = total_render_time;
   }
@@ -762,20 +853,27 @@ TPixelTableRowResult LeafAggregator::getResultRowForPixel(
   auto& leaf_session_ids = session_it->second;
   std::vector<std::future<TPixelTableRowResult>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(
-        std::launch::async,
-        [&leaf_session_ids, &pixel, &table_col_names, column_format, leaf_idx, pixel_radius, widget_id, this] {
-          TPixelTableRowResult lookup_result;
-          leaves_[leaf_idx]->get_result_row_for_pixel(lookup_result,
-                                                      leaf_session_ids[leaf_idx],
-                                                      widget_id,
-                                                      pixel,
-                                                      table_col_names,
-                                                      column_format,
-                                                      pixel_radius,
-                                                      "");
-          return lookup_result;
-        }));
+    leaf_futures.emplace_back(std::async(std::launch::async,
+                                         [&leaf_session_ids,
+                                          &pixel,
+                                          &table_col_names,
+                                          column_format,
+                                          leaf_idx,
+                                          pixel_radius,
+                                          widget_id,
+                                          this] {
+                                           TPixelTableRowResult lookup_result;
+                                           leaves_[leaf_idx]->get_result_row_for_pixel(
+                                               lookup_result,
+                                               leaf_session_ids[leaf_idx],
+                                               widget_id,
+                                               pixel,
+                                               table_col_names,
+                                               column_format,
+                                               pixel_radius,
+                                               "");
+                                           return lookup_result;
+                                         }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
@@ -802,11 +900,13 @@ std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
   auto& leaf_session_ids = session_it->second;
   std::vector<std::future<TQueryResult>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [&leaf_session_ids, &query_str, leaf_idx, this] {
-      TQueryResult query_result;
-      leaves_[leaf_idx]->sql_execute(query_result, leaf_session_ids[leaf_idx], query_str, true, "");
-      return query_result;
-    }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [&leaf_session_ids, &query_str, leaf_idx, this] {
+          TQueryResult query_result;
+          leaves_[leaf_idx]->sql_execute(
+              query_result, leaf_session_ids[leaf_idx], query_str, true, "");
+          return query_result;
+        }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
@@ -818,41 +918,47 @@ std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
   return results;
 }
 
-TQueryResult LeafAggregator::forwardQueryToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                const std::string& query_str,
-                                                const size_t leaf_idx) {
+TQueryResult LeafAggregator::forwardQueryToLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const std::string& query_str,
+    const size_t leaf_idx) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);  // feels like overkill
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_LT(leaf_idx, leaves_.size());
   TQueryResult query_result;
-  leaves_[leaf_idx]->sql_execute(query_result, leaf_session_ids[leaf_idx], query_str, true, "");
+  leaves_[leaf_idx]->sql_execute(
+      query_result, leaf_session_ids[leaf_idx], query_str, true, "");
   return query_result;
 }
 
-void LeafAggregator::insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                      const size_t leaf_idx,
-                                      const TInsertData& thrift_insert_data) {
+void LeafAggregator::insertDataToLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const size_t leaf_idx,
+    const TInsertData& thrift_insert_data) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_LT(leaf_idx, leaves_no_timeout_.size());
-  leaves_no_timeout_[leaf_idx]->insert_data(leaf_session_ids[leaf_idx], thrift_insert_data);
+  leaves_no_timeout_[leaf_idx]->insert_data(leaf_session_ids[leaf_idx],
+                                            thrift_insert_data);
 }
 
-void LeafAggregator::checkpointLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                    const int32_t db_id,
-                                    const int32_t table_id) {
+void LeafAggregator::checkpointLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int32_t db_id,
+    const int32_t table_id) {
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
-      const auto& leaf = leaves_[leaf_idx];
-      leaf->checkpoint(leaf_session_ids[leaf_idx], db_id, table_id);
-    }));
+    leaf_futures.emplace_back(std::async(
+        std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          leaf->checkpoint(leaf_session_ids[leaf_idx], db_id, table_id);
+        }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
@@ -862,18 +968,20 @@ void LeafAggregator::checkpointLeaf(const Catalog_Namespace::SessionInfo& parent
   }
 }
 
-int32_t LeafAggregator::get_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                            const int32_t db_id,
-                                            const int32_t table_id) {
+int32_t LeafAggregator::get_table_epochLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int32_t db_id,
+    const int32_t table_id) {
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<int32_t>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
-      const auto& leaf = leaves_[leaf_idx];
-      return leaf->get_table_epoch(leaf_session_ids[leaf_idx], db_id, table_id);
-    }));
+    leaf_futures.emplace_back(std::async(
+        std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          return leaf->get_table_epoch(leaf_session_ids[leaf_idx], db_id, table_id);
+        }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
@@ -888,8 +996,9 @@ int32_t LeafAggregator::get_table_epochLeaf(const Catalog_Namespace::SessionInfo
     } else {
       if (leaf_epoch != epoch) {
         // oh dear the leaves do not agree on the epoch for this table
-        LOG(ERROR) << "Epochs on leaves do not all agree on table id " << table_id << " db id  " << db_id << " epoch "
-                   << epoch << " leaf_epoch " << leaf_epoch;
+        LOG(ERROR) << "Epochs on leaves do not all agree on table id " << table_id
+                   << " db id  " << db_id << " epoch " << epoch << " leaf_epoch "
+                   << leaf_epoch;
         return -1;
       }
     }
@@ -898,17 +1007,19 @@ int32_t LeafAggregator::get_table_epochLeaf(const Catalog_Namespace::SessionInfo
   return epoch;
 }
 
-void LeafAggregator::set_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                         const int32_t db_id,
-                                         const int32_t table_id,
-                                         const int32_t new_epoch) {
+void LeafAggregator::set_table_epochLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int32_t db_id,
+    const int32_t table_id,
+    const int32_t new_epoch) {
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(
-        std::async(std::launch::async, [db_id, table_id, new_epoch, &leaf_session_ids, leaf_idx, this] {
+    leaf_futures.emplace_back(std::async(
+        std::launch::async,
+        [db_id, table_id, new_epoch, &leaf_session_ids, leaf_idx, this] {
           const auto& leaf = leaves_[leaf_idx];
           leaf->set_table_epoch(leaf_session_ids[leaf_idx], db_id, table_id, new_epoch);
         }));
@@ -918,26 +1029,36 @@ void LeafAggregator::set_table_epochLeaf(const Catalog_Namespace::SessionInfo& p
   }
 }
 
-std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
-                                                              const std::string& query_ra,
-                                                              const bool just_explain) {
+std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const std::string& query_ra,
+    const bool just_explain) {
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<TPendingQuery>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(std::async(
-        std::launch::async, [just_explain, leaf_idx, &leaf_session_ids, &parent_session_info, &query_ra, this] {
+        std::launch::async,
+        [just_explain,
+         leaf_idx,
+         &leaf_session_ids,
+         &parent_session_info,
+         &query_ra,
+         this] {
           TPendingQuery pending_query;
           try {
-            leaves_[leaf_idx]->start_query(pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
+            leaves_[leaf_idx]->start_query(
+                pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
           } catch (const TException&) {
-            const auto credentials_it = session_credentials_.find(parent_session_info.get_session_id());
+            const auto credentials_it =
+                session_credentials_.find(parent_session_info.get_session_id());
             CHECK(credentials_it != session_credentials_.end());
             const auto& credentials = credentials_it->second;
-            leaf_session_ids[leaf_idx] =
-                leaves_[leaf_idx]->connect(credentials.user, credentials.passwd, credentials.dbname);
-            leaves_[leaf_idx]->start_query(pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
+            leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
+                credentials.user, credentials.passwd, credentials.dbname);
+            leaves_[leaf_idx]->start_query(
+                pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
           }
           return pending_query;
         }));
@@ -963,19 +1084,32 @@ std::vector<TPendingRenderQuery> LeafAggregator::startRenderOnLeaves(
   std::vector<std::future<TPendingRenderQuery>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(std::async(
-        std::launch::async, [leaf_idx, &leaf_session_ids, &parent_session_info, &widget_id, &vega_json, this] {
+        std::launch::async,
+        [leaf_idx,
+         &leaf_session_ids,
+         &parent_session_info,
+         &widget_id,
+         &vega_json,
+         this] {
           TPendingRenderQuery pending_render;
           try {
-            leaves_[leaf_idx]->start_render_query(
-                pending_render, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
+            leaves_[leaf_idx]->start_render_query(pending_render,
+                                                  leaf_session_ids[leaf_idx],
+                                                  widget_id,
+                                                  leaf_idx,
+                                                  vega_json);
           } catch (const TException&) {
-            const auto credentials_it = session_credentials_.find(parent_session_info.get_session_id());
+            const auto credentials_it =
+                session_credentials_.find(parent_session_info.get_session_id());
             CHECK(credentials_it != session_credentials_.end());
             const auto& credentials = credentials_it->second;
-            leaf_session_ids[leaf_idx] =
-                leaves_[leaf_idx]->connect(credentials.user, credentials.passwd, credentials.dbname);
-            leaves_[leaf_idx]->start_render_query(
-                pending_render, leaf_session_ids[leaf_idx], widget_id, leaf_idx, vega_json);
+            leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
+                credentials.user, credentials.passwd, credentials.dbname);
+            leaves_[leaf_idx]->start_render_query(pending_render,
+                                                  leaf_session_ids[leaf_idx],
+                                                  widget_id,
+                                                  leaf_idx,
+                                                  vega_json);
           }
           return pending_render;
         }));
@@ -1000,12 +1134,13 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
     leaf_session_ids.push_back(leaf->connect(user, passwd, dbname));
   }
   {
-    const auto it_ok = leaf_sessions_.emplace(parent_session_info.get_session_id(), leaf_session_ids);
+    const auto it_ok =
+        leaf_sessions_.emplace(parent_session_info.get_session_id(), leaf_session_ids);
     CHECK(it_ok.second);
   }
   {
-    const auto it_ok =
-        session_credentials_.emplace(parent_session_info.get_session_id(), Credentials{user, passwd, dbname});
+    const auto it_ok = session_credentials_.emplace(parent_session_info.get_session_id(),
+                                                    Credentials{user, passwd, dbname});
     CHECK(it_ok.second);
   }
 }
@@ -1034,7 +1169,8 @@ void LeafAggregator::interrupt(const TSessionId session) {
   }
 }
 
-void LeafAggregator::set_execution_mode(const TSessionId session, const TExecuteMode::type mode) {
+void LeafAggregator::set_execution_mode(const TSessionId session,
+                                        const TExecuteMode::type mode) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(session);
   const auto& leaf_session_ids = session_it->second;
@@ -1072,8 +1208,9 @@ std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
   return results;
 }
 
-std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(TSessionId session,
-                                                               Data_Namespace::MemoryLevel memory_level) {
+std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(
+    TSessionId session,
+    Data_Namespace::MemoryLevel memory_level) {
   const auto session_it = getSessionIterator(session);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
@@ -1081,10 +1218,11 @@ std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(TSessionId sessio
   std::vector<TNodeMemoryInfo> results;
   std::vector<std::future<std::vector<TNodeMemoryInfo>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [leaf_idx, leaf_session_ids, memory_level, this] {
-      const auto& leaf = leaves_[leaf_idx];
-      return leaf->get_Leaf_memory(leaf_session_ids[leaf_idx], memory_level);
-    }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, leaf_session_ids, memory_level, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          return leaf->get_Leaf_memory(leaf_session_ids[leaf_idx], memory_level);
+        }));
   }
 
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1104,31 +1242,35 @@ TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
   TClusterHardwareInfo result;
   std::vector<std::future<TClusterHardwareInfo>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [leaf_idx, leaf_session_ids, this] {
-      const auto& leaf = leaves_[leaf_idx];
-      return leaf->get_hardware_info(leaf_session_ids[leaf_idx]);
-    }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, leaf_session_ids, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          return leaf->get_hardware_info(leaf_session_ids[leaf_idx]);
+        }));
   }
 
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures[leaf_idx].wait();
     auto nodeInfo = leaf_futures[leaf_idx].get();
-    result.hardware_info.insert(
-        result.hardware_info.end(), nodeInfo.hardware_info.begin(), nodeInfo.hardware_info.end());
+    result.hardware_info.insert(result.hardware_info.end(),
+                                nodeInfo.hardware_info.begin(),
+                                nodeInfo.hardware_info.end());
   }
 
   return result;
 }
 
-void LeafAggregator::broadcastResultSet(const ResultSet* result_set,
-                                        const TRowDescriptor& row_desc,
-                                        const std::vector<TPendingQuery>& pending_queries) const {
+void LeafAggregator::broadcastResultSet(
+    const ResultSet* result_set,
+    const TRowDescriptor& row_desc,
+    const std::vector<TPendingQuery>& pending_queries) const {
   CHECK_EQ(leaves_.size(), pending_queries.size());
   const auto serialized_result_set = result_set->serialize();
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(
-        std::async(std::launch::async, [&pending_queries, &row_desc, &serialized_result_set, leaf_idx, this] {
+    leaf_futures.emplace_back(std::async(
+        std::launch::async,
+        [&pending_queries, &row_desc, &serialized_result_set, leaf_idx, this] {
           const auto& leaf = leaves_[leaf_idx];
           const auto query_id = pending_queries[leaf_idx].id;
           leaf->broadcast_serialized_rows(serialized_result_set, row_desc, query_id);
@@ -1142,7 +1284,8 @@ void LeafAggregator::broadcastResultSet(const ResultSet* result_set,
   }
 }
 
-LeafAggregator::SessionMap::iterator LeafAggregator::getSessionIterator(const TSessionId session) {
+LeafAggregator::SessionMap::iterator LeafAggregator::getSessionIterator(
+    const TSessionId session) {
   auto session_it = leaf_sessions_.find(session);
   if (session_it == leaf_sessions_.end()) {
     TMapDException ex;

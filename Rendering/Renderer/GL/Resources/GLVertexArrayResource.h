@@ -1,8 +1,8 @@
 #ifndef RENDERING_GL_RESOURCES_GLVERTEXARRAYRESOURCE_H_
 #define RENDERING_GL_RESOURCES_GLVERTEXARRAYRESOURCE_H_
 
-#include "GLVertexArray.h"
 #include "../TypeGL.h"
+#include "GLVertexArray.h"
 
 namespace Rendering {
 namespace GL {
@@ -25,7 +25,8 @@ class GLVertexArrayResource {
     _cleanupVaoRefs();
     auto sz = _vaoRefs.size();
     CHECK(!sz || !_vaoRefs.begin()->second.expired());
-    return sz == 0 || (sz == 1 && _doesVaoUseThisResource(_vaoRefs.begin()->second.lock(), args...));
+    return sz == 0 ||
+           (sz == 1 && _doesVaoUseThisResource(_vaoRefs.begin()->second.lock(), args...));
   }
 
   void _markVertexArraysDirty(Args... args) {

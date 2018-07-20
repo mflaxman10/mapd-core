@@ -1,11 +1,11 @@
-#include "../MapDGL.h"
 #include "GLShader.h"
-#include "GLShaderBlockLayout.h"
-#include "../GLResourceManager.h"
-#include "../GLRenderer.h"
 #include <glbinding/ContextInfo.h>
 #include <glbinding/gl/extension.h>
 #include <boost/algorithm/string/predicate.hpp>
+#include "../GLRenderer.h"
+#include "../GLResourceManager.h"
+#include "../MapDGL.h"
+#include "GLShaderBlockLayout.h"
 
 using namespace gl;
 
@@ -13,177 +13,226 @@ namespace Rendering {
 namespace GL {
 namespace Resources {
 
-static std::unique_ptr<detail::UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
-                                                                         const GLint size,
-                                                                         const GLuint location);
+static std::unique_ptr<detail::UniformAttrInfo>
+createUniformAttrInfoPtr(const GLenum type, const GLint size, const GLuint location);
 
 namespace detail {
 
 struct Uniform1uiAttr : UniformAttrInfo {
-  Uniform1uiAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1uiAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform1uiv(location, attrSize, static_cast<const GLuint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1uiv(location, attrSize, static_cast<const GLuint*>(data)));
   }
 };
 
 struct Uniform2uiAttr : UniformAttrInfo {
-  Uniform2uiAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform2uiAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform2uiv(location, attrSize, static_cast<const GLuint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2uiv(location, attrSize, static_cast<const GLuint*>(data)));
   }
 };
 
 struct Uniform3uiAttr : UniformAttrInfo {
-  Uniform3uiAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform3uiAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform3uiv(location, attrSize, static_cast<const GLuint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3uiv(location, attrSize, static_cast<const GLuint*>(data)));
   }
 };
 
 struct Uniform4uiAttr : UniformAttrInfo {
-  Uniform4uiAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform4uiAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform4uiv(location, attrSize, static_cast<const GLuint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4uiv(location, attrSize, static_cast<const GLuint*>(data)));
   }
 };
 
 struct Uniform1iAttr : UniformAttrInfo {
-  Uniform1iAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1iAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform1iv(location, attrSize, static_cast<const GLint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1iv(location, attrSize, static_cast<const GLint*>(data)));
   }
 };
 
 struct Uniform2iAttr : UniformAttrInfo {
-  Uniform2iAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform2iAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform2iv(location, attrSize, static_cast<const GLint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2iv(location, attrSize, static_cast<const GLint*>(data)));
   }
 };
 
 struct Uniform3iAttr : UniformAttrInfo {
-  Uniform3iAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform3iAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform3iv(location, attrSize, static_cast<const GLint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3iv(location, attrSize, static_cast<const GLint*>(data)));
   }
 };
 
 struct Uniform4iAttr : UniformAttrInfo {
-  Uniform4iAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform4iAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform4iv(location, attrSize, static_cast<const GLint*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4iv(location, attrSize, static_cast<const GLint*>(data)));
   }
 };
 
 struct Uniform1ui64Attr : UniformAttrInfo {
-  Uniform1ui64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1ui64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform1ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
   }
 };
 
 struct Uniform2ui64Attr : UniformAttrInfo {
-  Uniform2ui64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform2ui64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform2ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
   }
 };
 
 struct Uniform3ui64Attr : UniformAttrInfo {
-  Uniform3ui64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform3ui64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform3ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
   }
 };
 
 struct Uniform4ui64Attr : UniformAttrInfo {
-  Uniform4ui64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform4ui64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform4ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
   }
 };
 
 struct Uniform1i64Attr : UniformAttrInfo {
-  Uniform1i64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1i64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform1i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
   }
 };
 
 struct Uniform2i64Attr : UniformAttrInfo {
-  Uniform2i64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform2i64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform2i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
   }
 };
 
 struct Uniform3i64Attr : UniformAttrInfo {
-  Uniform3i64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform3i64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform3i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
   }
 };
 
 struct Uniform4i64Attr : UniformAttrInfo {
-  Uniform4i64Attr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform4i64Attr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit}));
-    MAPD_CHECK_GL_ERROR(glUniform4i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
+    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+                                  {GLextension::GL_NV_vertex_attrib_integer_64bit}));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
   }
 };
 
 struct Uniform1fAttr : UniformAttrInfo {
-  Uniform1fAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1fAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform1fv(location, attrSize, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1fv(location, attrSize, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct Uniform2fAttr : UniformAttrInfo {
-  Uniform2fAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform2fAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform2fv(location, attrSize, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2fv(location, attrSize, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct Uniform3fAttr : UniformAttrInfo {
-  Uniform3fAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform3fAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform3fv(location, attrSize, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3fv(location, attrSize, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct Uniform4fAttr : UniformAttrInfo {
-  Uniform4fAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform4fAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform4fv(location, attrSize, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4fv(location, attrSize, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct Uniform1dAttr : UniformAttrInfo {
-  Uniform1dAttr(const GLenum t, const GLint s, const GLuint l) : UniformAttrInfo(t, s, l) {}
+  Uniform1dAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform1dv(location, attrSize, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform1dv(location, attrSize, static_cast<const GLdouble*>(data)));
   }
 };
 
@@ -191,7 +240,8 @@ struct Uniform2dAttr : UniformAttrInfo {
   Uniform2dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform2dv(location, attrSize, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform2dv(location, attrSize, static_cast<const GLdouble*>(data)));
   }
 };
 
@@ -199,7 +249,8 @@ struct Uniform3dAttr : UniformAttrInfo {
   Uniform3dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform3dv(location, attrSize, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform3dv(location, attrSize, static_cast<const GLdouble*>(data)));
   }
 };
 
@@ -207,151 +258,188 @@ struct Uniform4dAttr : UniformAttrInfo {
   Uniform4dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(glUniform4dv(location, attrSize, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniform4dv(location, attrSize, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix2x2fAttr : UniformMatrixAttr {
-  UniformMatrix2x2fAttr(const GLenum t, const GLint s, const GLuint l) : UniformMatrixAttr(t, s, l, 2, 2) {}
+  UniformMatrix2x2fAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 2) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 4);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniformMatrix2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix3x3fAttr : UniformMatrixAttr {
-  UniformMatrix3x3fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 3) {}
+  UniformMatrix3x3fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 9);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniformMatrix3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix4x4fAttr : UniformMatrixAttr {
-  UniformMatrix4x4fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 4) {}
+  UniformMatrix4x4fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 16);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(
+        glUniformMatrix4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix2x3fAttr : UniformMatrixAttr {
-  UniformMatrix2x3fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 2, 3) {}
+  UniformMatrix2x3fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix3x2fAttr : UniformMatrixAttr {
-  UniformMatrix3x2fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 2) {}
+  UniformMatrix3x2fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 2) {}
   void setAttr(const void* data, GLint const attrSize) {
     CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix2x4fAttr : UniformMatrixAttr {
-  UniformMatrix2x4fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 2, 4) {}
+  UniformMatrix2x4fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix4x2fAttr : UniformMatrixAttr {
-  UniformMatrix4x2fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 2) {}
+  UniformMatrix4x2fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 2) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix3x4fAttr : UniformMatrixAttr {
-  UniformMatrix3x4fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 4) {}
+  UniformMatrix3x4fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix4x3fAttr : UniformMatrixAttr {
-  UniformMatrix4x3fAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 3) {}
+  UniformMatrix4x3fAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3fv(
+        location, size, transpose, static_cast<const GLfloat*>(data)));
   }
 };
 
 struct UniformMatrix2x2dAttr : UniformMatrixAttr {
-  UniformMatrix2x2dAttr(const GLenum t, const GLint s, const GLuint l) : UniformMatrixAttr(t, s, l, 2, 2) {}
+  UniformMatrix2x2dAttr(const GLenum t, const GLint s, const GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 2) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 4);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix3x3dAttr : UniformMatrixAttr {
-  UniformMatrix3x3dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 3) {}
+  UniformMatrix3x3dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 9);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix4x4dAttr : UniformMatrixAttr {
-  UniformMatrix4x4dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 4) {}
+  UniformMatrix4x4dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 16);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix2x3dAttr : UniformMatrixAttr {
-  UniformMatrix2x3dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 2, 3) {}
+  UniformMatrix2x3dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix3x2dAttr : UniformMatrixAttr {
-  UniformMatrix3x2dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 2) {}
+  UniformMatrix3x2dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 2) {}
   void setAttr(const void* data, GLint const attrSize) {
     CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix2x4dAttr : UniformMatrixAttr {
-  UniformMatrix2x4dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 2, 4) {}
+  UniformMatrix2x4dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 2, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix4x2dAttr : UniformMatrixAttr {
-  UniformMatrix4x2dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 2) {}
+  UniformMatrix4x2dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 2) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix3x4dAttr : UniformMatrixAttr {
-  UniformMatrix3x4dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 3, 4) {}
+  UniformMatrix3x4dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 3, 4) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
 struct UniformMatrix4x3dAttr : UniformMatrixAttr {
-  UniformMatrix4x3dAttr(const GLenum t, const GLint s, GLuint l) : UniformMatrixAttr(t, s, l, 4, 3) {}
+  UniformMatrix4x3dAttr(const GLenum t, const GLint s, GLuint l)
+      : UniformMatrixAttr(t, s, l, 4, 3) {}
   void setAttr(const void* data, const GLint attrSize) {
     CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3dv(location, size, transpose, static_cast<const GLdouble*>(data)));
+    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3dv(
+        location, size, transpose, static_cast<const GLdouble*>(data)));
   }
 };
 
@@ -366,8 +454,10 @@ void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
   CHECK(attrSize <= size);
 
   // TODO(croot): throw an warning for 2 samplers bound to the same texture unit?
-  RUNTIME_EX_ASSERT(static_cast<unsigned int>(startTexImgUnit) >= static_cast<unsigned int>(GL_TEXTURE0),
-                    "Uniform sampler2d has not been properly initialized with a texture image unit.");
+  RUNTIME_EX_ASSERT(
+      static_cast<unsigned int>(startTexImgUnit) >=
+          static_cast<unsigned int>(GL_TEXTURE0),
+      "Uniform sampler2d has not been properly initialized with a texture image unit.");
 
   // NOTE: callers of this function will need to update the state to match the
   // texture bind that is done here.
@@ -396,7 +486,8 @@ void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
     // TODO(croot): Is there ever a case where we want to keep these bindings->active
     // texture unit alive? If so, we need to build a more appropriate API to handle
     // texture image units-to-texture bindings
-    MAPD_CHECK_GL_ERROR(glBindTextureUnit(static_cast<int>(texunit) - static_cast<int>(GL_TEXTURE0), 0));
+    MAPD_CHECK_GL_ERROR(
+        glBindTextureUnit(static_cast<int>(texunit) - static_cast<int>(GL_TEXTURE0), 0));
 
     // now bind the texture to the active texture unit
     MAPD_CHECK_GL_ERROR(glBindTexture(target, textureIds[i]));
@@ -405,17 +496,20 @@ void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
 
 GLenum UniformSamplerAttr::setTexImgUnit(const GLenum texImgUnit, const int numElems) {
   GLint maxTexImgUnits;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTexImgUnits));
+  MAPD_CHECK_GL_ERROR(
+      glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTexImgUnits));
 
   const int sizeToUse = (numElems >= 0 ? std::min(numElems, size) : size);
   CHECK_GT(sizeToUse, 0);
 
-  RUNTIME_EX_ASSERT(texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
-                    "Invalid start texture image unit set for uniform sampler attr. Start texture image unit: " +
-                        std::to_string(static_cast<int>(texImgUnit)) +
-                        " + number of samplers: " + std::to_string(size) +
-                        " is not in the texture image unit range: [" + std::to_string(static_cast<int>(GL_TEXTURE0)) +
-                        ", " + std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
+  RUNTIME_EX_ASSERT(
+      texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
+      "Invalid start texture image unit set for uniform sampler attr. Start texture "
+      "image unit: " +
+          std::to_string(static_cast<int>(texImgUnit)) + " + number of samplers: " +
+          std::to_string(size) + " is not in the texture image unit range: [" +
+          std::to_string(static_cast<int>(GL_TEXTURE0)) + ", " +
+          std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
 
   GLint lastUsedUnit = static_cast<int>(texImgUnit);
   std::vector<GLint> usedImgUnits(sizeToUse);
@@ -423,8 +517,9 @@ GLenum UniformSamplerAttr::setTexImgUnit(const GLenum texImgUnit, const int numE
     return lastUsedUnit++ - static_cast<int>(GL_TEXTURE0);
   });
 
-  // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint *textures​) instead as
-  // described here: https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
+  // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint
+  // *textures​) instead as described here:
+  // https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
   MAPD_CHECK_GL_ERROR(glUniform1iv(location, sizeToUse, &usedImgUnits[0]));
 
   startTexImgUnit = texImgUnit;
@@ -438,11 +533,11 @@ UniformImageLoadStoreAttr::UniformImageLoadStoreAttr(const GLenum t,
                                                      const GLenum access,
                                                      const bool isMultisampled,
                                                      const GLint startImgUnit)
-    : UniformAttrInfo(t, s, l),
-      format(format),
-      access(access),
-      isMultisampled(isMultisampled),
-      startImgUnit(startImgUnit) {}
+    : UniformAttrInfo(t, s, l)
+    , format(format)
+    , access(access)
+    , isMultisampled(isMultisampled)
+    , startImgUnit(startImgUnit) {}
 
 void UniformImageLoadStoreAttr::setAttr(const void* data, const GLint attrSize) {
   setAttr(data, attrSize, false, 0);
@@ -455,8 +550,9 @@ void UniformImageLoadStoreAttr::setAttr(const void* data,
   CHECK(attrSize <= size);
 
   // TODO(croot): throw an warning for 2 samplers bound to the same texture unit?
-  RUNTIME_EX_ASSERT(startImgUnit >= 0,
-                    "Uniform image load store has not been properly initialized with an image unit.");
+  RUNTIME_EX_ASSERT(
+      startImgUnit >= 0,
+      "Uniform image load store has not been properly initialized with an image unit.");
 
   const GLuint* textureIds = static_cast<const GLuint*>(data);
   for (int i = 0; i < attrSize; ++i) {
@@ -465,7 +561,8 @@ void UniformImageLoadStoreAttr::setAttr(const void* data,
     // or will doing that once always keep it set for the shader?
 
     // TODO(croot): support mipmaps
-    MAPD_CHECK_GL_ERROR(glBindImageTexture(startImgUnit + i, textureIds[i], 0, layered, layerIdx, access, format));
+    MAPD_CHECK_GL_ERROR(glBindImageTexture(
+        startImgUnit + i, textureIds[i], 0, layered, layerIdx, access, format));
   }
 }
 
@@ -479,14 +576,18 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
 
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_IMAGE_UNITS, &maxImgUnits));
 
-  RUNTIME_EX_ASSERT(imgUnit >= 0 && imgUnit + size <= maxImgUnits,
-                    "Invalid start image unit set for uniform image load store attr. Start image unit: " +
-                        std::to_string(imgUnit) + " + number of image load stores in attr: " + std::to_string(size) +
-                        " is not in the image unit range: [0, " + std::to_string(maxImgUnits) + "]");
+  RUNTIME_EX_ASSERT(
+      imgUnit >= 0 && imgUnit + size <= maxImgUnits,
+      "Invalid start image unit set for uniform image load store attr. Start image "
+      "unit: " +
+          std::to_string(imgUnit) +
+          " + number of image load stores in attr: " + std::to_string(size) +
+          " is not in the image unit range: [0, " + std::to_string(maxImgUnits) + "]");
 
   for (int i = 0; i < attrSize; ++i) {
-    // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint *textures​) instead as
-    // described here: https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
+    // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint
+    // *textures​) instead as described here:
+    // https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
     MAPD_CHECK_GL_ERROR(glUniform1i(location, imgUnit + i));
   }
 
@@ -501,14 +602,19 @@ ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
                                          const GLint bufferSize,
                                          const GLint bufferBindingIndex,
                                          const ShaderBlockLayoutType layoutType)
-    : bufferType(bufferType),
-      blockName(blockName),
-      blockIndex(blockIndex),
-      bufferSize(bufferSize),
-      bufferBindingIndex(bufferBindingIndex),
-      blockLayoutPtr(new GLShaderBlockLayout(supportedExtensions, bufferType, layoutType, shaderPtr, bufferSize)) {}
+    : bufferType(bufferType)
+    , blockName(blockName)
+    , blockIndex(blockIndex)
+    , bufferSize(bufferSize)
+    , bufferBindingIndex(bufferBindingIndex)
+    , blockLayoutPtr(new GLShaderBlockLayout(supportedExtensions,
+                                             bufferType,
+                                             layoutType,
+                                             shaderPtr,
+                                             bufferSize)) {}
 
-void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId, const GLint bindingIndex) {
+void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId,
+                                           const GLint bindingIndex) {
   // TODO(croot): check that this binding index isn't in use elsewhere?
   // What happens in that case?
   switch (bufferType) {
@@ -516,7 +622,8 @@ void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId, const GLint b
       MAPD_CHECK_GL_ERROR(glUniformBlockBinding(programId, blockIndex, bindingIndex));
       break;
     case GLBufferType::SHADER_STORAGE_BUFFER:
-      MAPD_CHECK_GL_ERROR(glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
+      MAPD_CHECK_GL_ERROR(
+          glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
       break;
     default:
       CHECK(false);
@@ -529,27 +636,34 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId) {
   // TODO(croot): what about buffer size?
   switch (bufferType) {
     case GLBufferType::UNIFORM_BUFFER:
-      MAPD_CHECK_GL_ERROR(glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId));
+      MAPD_CHECK_GL_ERROR(
+          glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId));
       break;
     case GLBufferType::SHADER_STORAGE_BUFFER:
-      MAPD_CHECK_GL_ERROR(glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId));
+      MAPD_CHECK_GL_ERROR(
+          glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId));
       break;
     default:
       CHECK(false);
   }
 }
 
-void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId, const size_t offsetBytes, const size_t sizeBytes) {
+void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId,
+                                     const size_t offsetBytes,
+                                     const size_t sizeBytes) {
   // TODO(croot): check that the buffer is valid...
   // TODO(croot): what about buffer size?
   switch (bufferType) {
     case GLBufferType::UNIFORM_BUFFER:
-      MAPD_CHECK_GL_ERROR(
-          glBindBufferRange(gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
+      MAPD_CHECK_GL_ERROR(glBindBufferRange(
+          gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
       break;
     case GLBufferType::SHADER_STORAGE_BUFFER:
-      MAPD_CHECK_GL_ERROR(
-          glBindBufferRange(gl::GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
+      MAPD_CHECK_GL_ERROR(glBindBufferRange(gl::GL_SHADER_STORAGE_BUFFER,
+                                            bufferBindingIndex,
+                                            bufferId,
+                                            offsetBytes,
+                                            sizeBytes));
       break;
     default:
       CHECK(false);
@@ -564,11 +678,13 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
 
   ShaderBlockLayoutType layoutType = blockLayoutPtr->getLayoutType();
   bool usePublicAddAttr = false;
-  if (layoutType == ShaderBlockLayoutType::STD140 || layoutType == ShaderBlockLayoutType::STD430) {
+  if (layoutType == ShaderBlockLayoutType::STD140 ||
+      layoutType == ShaderBlockLayoutType::STD430) {
     usePublicAddAttr = true;
   }
 
-  if (glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit})) {
+  if (glbinding::ContextInfo::supported(
+          {GLextension::GL_NV_vertex_attrib_integer_64bit})) {
     switch (type) {
       case GL_INT64_NV:
         if (usePublicAddAttr) {
@@ -626,7 +742,8 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
           blockLayoutPtr->addAttribute<uint64_t, 4>(attrName, idx);
         }
         return;
-      default: {}  // let pass thru. Error will be thrown by default catch in later switch.
+      default: {
+      }  // let pass thru. Error will be thrown by default catch in later switch.
     }
   }
 
@@ -747,63 +864,65 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
       }
       return;
 
-    // case GL_SAMPLER_1D:
-    // case GL_SAMPLER_1D_ARRAY:
+      // case GL_SAMPLER_1D:
+      // case GL_SAMPLER_1D_ARRAY:
 
-    // case GL_SAMPLER_1D_SHADOW:
-    // case GL_SAMPLER_1D_ARRAY_SHADOW:
+      // case GL_SAMPLER_1D_SHADOW:
+      // case GL_SAMPLER_1D_ARRAY_SHADOW:
 
-    // case GL_INT_SAMPLER_1D:
-    // case GL_INT_SAMPLER_1D_ARRAY:
+      // case GL_INT_SAMPLER_1D:
+      // case GL_INT_SAMPLER_1D_ARRAY:
 
-    // case GL_UNSIGNED_INT_SAMPLER_1D:
-    // case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY:
+      // case GL_UNSIGNED_INT_SAMPLER_1D:
+      // case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY:
 
-    // TODO(croot): for samplers, the texture image unit can be set according to
-    // https://www.opengl.org/wiki/Sampler_(GLSL)#Version_4.20_binding
-    // i.e. layout(binding=0) uniform sampler2D diffuseTex;
-    // but I can't determine how to find out what that binding is with any
-    // of the opengl program introspection methods. So, I may need to do
-    // a scan of the shader source myself to determine that.
-    // case GL_SAMPLER_2D:
-    // case GL_SAMPLER_2D_ARRAY:
-    // case GL_SAMPLER_2D_MULTISAMPLE:
-    // case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
+      // TODO(croot): for samplers, the texture image unit can be set according to
+      // https://www.opengl.org/wiki/Sampler_(GLSL)#Version_4.20_binding
+      // i.e. layout(binding=0) uniform sampler2D diffuseTex;
+      // but I can't determine how to find out what that binding is with any
+      // of the opengl program introspection methods. So, I may need to do
+      // a scan of the shader source myself to determine that.
+      // case GL_SAMPLER_2D:
+      // case GL_SAMPLER_2D_ARRAY:
+      // case GL_SAMPLER_2D_MULTISAMPLE:
+      // case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
 
-    // case GL_SAMPLER_2D_SHADOW:
-    // case GL_SAMPLER_2D_ARRAY_SHADOW:
+      // case GL_SAMPLER_2D_SHADOW:
+      // case GL_SAMPLER_2D_ARRAY_SHADOW:
 
-    // case GL_INT_SAMPLER_2D:
-    // case GL_INT_SAMPLER_2D_ARRAY:
-    // case GL_INT_SAMPLER_2D_MULTISAMPLE:
-    // case GL_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
+      // case GL_INT_SAMPLER_2D:
+      // case GL_INT_SAMPLER_2D_ARRAY:
+      // case GL_INT_SAMPLER_2D_MULTISAMPLE:
+      // case GL_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
 
-    // case GL_UNSIGNED_INT_SAMPLER_2D:
-    // case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
-    // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
-    // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
+      // case GL_UNSIGNED_INT_SAMPLER_2D:
+      // case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
+      // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
+      // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
 
-    // case GL_SAMPLER_3D:
-    // case GL_INT_SAMPLER_3D:
-    // case GL_UNSIGNED_INT_SAMPLER_3D:
+      // case GL_SAMPLER_3D:
+      // case GL_INT_SAMPLER_3D:
+      // case GL_UNSIGNED_INT_SAMPLER_3D:
 
-    // case GL_SAMPLER_CUBE:
-    // case GL_SAMPLER_CUBE_SHADOW:
-    // case GL_INT_SAMPLER_CUBE:
-    // case GL_UNSIGNED_INT_SAMPLER_CUBE:
+      // case GL_SAMPLER_CUBE:
+      // case GL_SAMPLER_CUBE_SHADOW:
+      // case GL_INT_SAMPLER_CUBE:
+      // case GL_UNSIGNED_INT_SAMPLER_CUBE:
 
-    // case GL_SAMPLER_BUFFER:
-    // case GL_INT_SAMPLER_BUFFER:
-    // case GL_UNSIGNED_INT_SAMPLER_BUFFER:
+      // case GL_SAMPLER_BUFFER:
+      // case GL_INT_SAMPLER_BUFFER:
+      // case GL_UNSIGNED_INT_SAMPLER_BUFFER:
 
-    // case GL_SAMPLER_2D_RECT:
-    // case GL_SAMPLER_2D_RECT_SHADOW:
-    // case GL_INT_SAMPLER_2D_RECT:
-    // case GL_UNSIGNED_INT_SAMPLER_2D_RECT:
+      // case GL_SAMPLER_2D_RECT:
+      // case GL_SAMPLER_2D_RECT_SHADOW:
+      // case GL_INT_SAMPLER_2D_RECT:
+      // case GL_UNSIGNED_INT_SAMPLER_2D_RECT:
 
     default:
       // TODO(croot): throw an error instead?
-      LOG(WARNING) << "GL type: " << type << " is not a currently supported type for buffer-backed uniform block.";
+      LOG(WARNING)
+          << "GL type: " << type
+          << " is not a currently supported type for buffer-backed uniform block.";
   }
 }
 
@@ -828,21 +947,23 @@ UniformSubroutineAttrInfo::UniformSubroutineAttrInfo(
     const GLint index,
     const GLenum shaderStage,
     const std::unordered_map<std::string, GLuint>& compatibleSubroutines)
-    : UniformAttrInfo(getSubroutineType(shaderStage), sz, loc),
-      subroutineName(subroutineName),
-      index(index),
-      shaderStage(shaderStage),
-      compatibleSubroutines(compatibleSubroutines) {}
+    : UniformAttrInfo(getSubroutineType(shaderStage), sz, loc)
+    , subroutineName(subroutineName)
+    , index(index)
+    , shaderStage(shaderStage)
+    , compatibleSubroutines(compatibleSubroutines) {}
 
 void UniformSubroutineAttrInfo::setAttr(const void* data, const GLint attrSize) {
   THROW_RUNTIME_EX("UniformSubroutineAttrInfo::setAttr() is not implemented yet.");
 }
 
-GLuint UniformSubroutineAttrInfo::getCompatibleSubroutineIndex(const std::string& compatibleSubroutine) {
+GLuint UniformSubroutineAttrInfo::getCompatibleSubroutineIndex(
+    const std::string& compatibleSubroutine) {
   auto itr = compatibleSubroutines.find(compatibleSubroutine);
   RUNTIME_EX_ASSERT(itr != compatibleSubroutines.end(),
                     "The GLSL function/subroutine \"" + compatibleSubroutine +
-                        "\" either does not exist or is not compatible with the uniform subroutine attr \"" +
+                        "\" either does not exist or is not compatible with the uniform "
+                        "subroutine attr \"" +
                         subroutineName + "\".");
 
   // TODO(croot): As indicated here:
@@ -860,56 +981,58 @@ GLuint UniformSubroutineAttrInfo::getCompatibleSubroutineIndex(const std::string
 }  // namespace detail
 
 using detail::AttrInfo;
-using detail::UniformAttrInfo;
-using detail::Uniform1uiAttr;
-using detail::Uniform2uiAttr;
-using detail::Uniform3uiAttr;
-using detail::Uniform4uiAttr;
-using detail::Uniform1iAttr;
-using detail::Uniform2iAttr;
-using detail::Uniform3iAttr;
-using detail::Uniform4iAttr;
-using detail::Uniform1ui64Attr;
-using detail::Uniform2ui64Attr;
-using detail::Uniform3ui64Attr;
-using detail::Uniform4ui64Attr;
-using detail::Uniform1i64Attr;
-using detail::Uniform2i64Attr;
-using detail::Uniform3i64Attr;
-using detail::Uniform4i64Attr;
-using detail::Uniform1fAttr;
-using detail::Uniform2fAttr;
-using detail::Uniform3fAttr;
-using detail::Uniform4fAttr;
-using detail::Uniform1dAttr;
-using detail::Uniform2dAttr;
-using detail::Uniform3dAttr;
-using detail::Uniform4dAttr;
-using detail::UniformMatrix2x2fAttr;
-using detail::UniformMatrix3x3fAttr;
-using detail::UniformMatrix4x4fAttr;
-using detail::UniformMatrix2x3fAttr;
-using detail::UniformMatrix3x2fAttr;
-using detail::UniformMatrix2x4fAttr;
-using detail::UniformMatrix4x2fAttr;
-using detail::UniformMatrix3x4fAttr;
-using detail::UniformMatrix4x3fAttr;
-using detail::UniformMatrix2x2dAttr;
-using detail::UniformMatrix3x3dAttr;
-using detail::UniformMatrix4x4dAttr;
-using detail::UniformMatrix2x3dAttr;
-using detail::UniformMatrix3x2dAttr;
-using detail::UniformMatrix2x4dAttr;
-using detail::UniformMatrix4x2dAttr;
-using detail::UniformMatrix3x4dAttr;
-using detail::UniformMatrix4x3dAttr;
-using detail::UniformSamplerAttr;
-using detail::UniformImageLoadStoreAttr;
-using detail::UniformBlockAttrInfo;
-using detail::UniformSubroutineAttrInfo;
 using detail::ShaderStorageBlockAttrInfo;
+using detail::Uniform1dAttr;
+using detail::Uniform1fAttr;
+using detail::Uniform1i64Attr;
+using detail::Uniform1iAttr;
+using detail::Uniform1ui64Attr;
+using detail::Uniform1uiAttr;
+using detail::Uniform2dAttr;
+using detail::Uniform2fAttr;
+using detail::Uniform2i64Attr;
+using detail::Uniform2iAttr;
+using detail::Uniform2ui64Attr;
+using detail::Uniform2uiAttr;
+using detail::Uniform3dAttr;
+using detail::Uniform3fAttr;
+using detail::Uniform3i64Attr;
+using detail::Uniform3iAttr;
+using detail::Uniform3ui64Attr;
+using detail::Uniform3uiAttr;
+using detail::Uniform4dAttr;
+using detail::Uniform4fAttr;
+using detail::Uniform4i64Attr;
+using detail::Uniform4iAttr;
+using detail::Uniform4ui64Attr;
+using detail::Uniform4uiAttr;
+using detail::UniformAttrInfo;
+using detail::UniformBlockAttrInfo;
+using detail::UniformImageLoadStoreAttr;
+using detail::UniformMatrix2x2dAttr;
+using detail::UniformMatrix2x2fAttr;
+using detail::UniformMatrix2x3dAttr;
+using detail::UniformMatrix2x3fAttr;
+using detail::UniformMatrix2x4dAttr;
+using detail::UniformMatrix2x4fAttr;
+using detail::UniformMatrix3x2dAttr;
+using detail::UniformMatrix3x2fAttr;
+using detail::UniformMatrix3x3dAttr;
+using detail::UniformMatrix3x3fAttr;
+using detail::UniformMatrix3x4dAttr;
+using detail::UniformMatrix3x4fAttr;
+using detail::UniformMatrix4x2dAttr;
+using detail::UniformMatrix4x2fAttr;
+using detail::UniformMatrix4x3dAttr;
+using detail::UniformMatrix4x3fAttr;
+using detail::UniformMatrix4x4dAttr;
+using detail::UniformMatrix4x4fAttr;
+using detail::UniformSamplerAttr;
+using detail::UniformSubroutineAttrInfo;
 
-static GLint compileShader(const GLuint& shaderId, const std::string& shaderSrc, std::string& errStr) {
+static GLint compileShader(const GLuint& shaderId,
+                           const std::string& shaderSrc,
+                           std::string& errStr) {
   GLint compiled;
   const GLchar* shaderSrcCode = shaderSrc.c_str();
 
@@ -961,7 +1084,8 @@ static GLint linkProgram(const GLuint& programId, std::string& errStr) {
 static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
                                                                  const GLint size,
                                                                  const GLuint location) {
-  if (glbinding::ContextInfo::supported({GLextension::GL_NV_vertex_attrib_integer_64bit})) {
+  if (glbinding::ContextInfo::supported(
+          {GLextension::GL_NV_vertex_attrib_integer_64bit})) {
     switch (type) {
       case GL_INT64_NV:
         return std::make_unique<Uniform1i64Attr>(type, size, location);
@@ -1032,134 +1156,151 @@ static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum ty
     case GL_DOUBLE_VEC4:
       return std::make_unique<Uniform4dAttr>(type, size, location);
 
-    // case GL_SAMPLER_1D:
-    // case GL_IMAGE_1D:
-    // case GL_SAMPLER_1D_ARRAY:
-    // case GL_IMAGE_1D_ARRAY:
+      // case GL_SAMPLER_1D:
+      // case GL_IMAGE_1D:
+      // case GL_SAMPLER_1D_ARRAY:
+      // case GL_IMAGE_1D_ARRAY:
 
-    // case GL_SAMPLER_1D_SHADOW:
-    // case GL_SAMPLER_1D_ARRAY_SHADOW:
+      // case GL_SAMPLER_1D_SHADOW:
+      // case GL_SAMPLER_1D_ARRAY_SHADOW:
 
-    // case GL_INT_SAMPLER_1D:
-    // case GL_INT_IMAGE_1D:
-    // case GL_INT_SAMPLER_1D_ARRAY:
-    // case GL_INT_IMAGE_1D_ARRAY:
+      // case GL_INT_SAMPLER_1D:
+      // case GL_INT_IMAGE_1D:
+      // case GL_INT_SAMPLER_1D_ARRAY:
+      // case GL_INT_IMAGE_1D_ARRAY:
 
-    // case GL_UNSIGNED_INT_SAMPLER_1D:
-    // case GL_UNSIGNED_INT_IMAGE_1D:
-    // case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY:
-    // case GL_UNSIGNED_INT_IMAGE_1D_ARRAY:
+      // case GL_UNSIGNED_INT_SAMPLER_1D:
+      // case GL_UNSIGNED_INT_IMAGE_1D:
+      // case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY:
+      // case GL_UNSIGNED_INT_IMAGE_1D_ARRAY:
 
-    // TODO(croot): for samplers, the texture image unit can be set according to
-    // https://www.opengl.org/wiki/Sampler_(GLSL)#Version_4.20_binding
-    // i.e. layout(binding=0) uniform sampler2D diffuseTex;
-    // but I can't determine how to find out what that binding is with any
-    // of the opengl program introspection methods. So, I may need to do
-    // a scan of the shader source myself to determine that.
+      // TODO(croot): for samplers, the texture image unit can be set according to
+      // https://www.opengl.org/wiki/Sampler_(GLSL)#Version_4.20_binding
+      // i.e. layout(binding=0) uniform sampler2D diffuseTex;
+      // but I can't determine how to find out what that binding is with any
+      // of the opengl program introspection methods. So, I may need to do
+      // a scan of the shader source myself to determine that.
 
-    // TODO(croot): for image load store attrs, the format, access type, and
-    // the image unit can be set according to
-    // https://www.opengl.org/wiki/Image_Load_Store#Images_in_the_context
-    // i.e. layout(r32ui, binding=0) uniform coherent image2D image;
-    // but I can't determine how to find out what the format, access type,
-    // or binding is with any of the opengl program introspection methods.
-    // So, I may need to do a scan of the shader source myself to determine that.
-    //
-    // One possible way to do that is pass in the line from the shader
-    // src that defines this attr and do the scan internally for the
-    // attr types that require it.
+      // TODO(croot): for image load store attrs, the format, access type, and
+      // the image unit can be set according to
+      // https://www.opengl.org/wiki/Image_Load_Store#Images_in_the_context
+      // i.e. layout(r32ui, binding=0) uniform coherent image2D image;
+      // but I can't determine how to find out what the format, access type,
+      // or binding is with any of the opengl program introspection methods.
+      // So, I may need to do a scan of the shader source myself to determine that.
+      //
+      // One possible way to do that is pass in the line from the shader
+      // src that defines this attr and do the scan internally for the
+      // attr types that require it.
 
     case GL_SAMPLER_2D:
       return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D);
     // case GL_IMAGE_2D:
     //   break;
     case GL_SAMPLER_2D_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_ARRAY);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_ARRAY);
     // case GL_IMAGE_2D_ARRAY:
     //   break;
     case GL_SAMPLER_2D_MULTISAMPLE:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
     // case GL_IMAGE_2D_MULTISAMPLE:
     //   break;
     case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
-    // case GL_IMAGE_2D_MULTISAMPLE_ARRAY:
-    //   break;
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
+      // case GL_IMAGE_2D_MULTISAMPLE_ARRAY:
+      //   break;
 
-    // case GL_SAMPLER_2D_SHADOW:
-    // case GL_SAMPLER_2D_ARRAY_SHADOW:
+      // case GL_SAMPLER_2D_SHADOW:
+      // case GL_SAMPLER_2D_ARRAY_SHADOW:
 
     case GL_INT_SAMPLER_2D:
       return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D);
     case GL_INT_IMAGE_2D:
-      // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
+      // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding
+      // attrs
+      return std::make_unique<UniformImageLoadStoreAttr>(
+          type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
     case GL_INT_SAMPLER_2D_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_ARRAY);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_ARRAY);
     case GL_INT_IMAGE_2D_ARRAY:
-      // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
+      // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding
+      // attrs
+      return std::make_unique<UniformImageLoadStoreAttr>(
+          type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
     case GL_INT_SAMPLER_2D_MULTISAMPLE:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
     case GL_INT_IMAGE_2D_MULTISAMPLE:
       break;
     case GL_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
     case GL_INT_IMAGE_2D_MULTISAMPLE_ARRAY:
       break;
 
     case GL_UNSIGNED_INT_SAMPLER_2D:
       return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D);
     case GL_UNSIGNED_INT_IMAGE_2D:
-      // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
+      // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding
+      // attrs
+      return std::make_unique<UniformImageLoadStoreAttr>(
+          type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
     case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_ARRAY);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_ARRAY);
     case GL_UNSIGNED_INT_IMAGE_2D_ARRAY:
-      // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
+      // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding
+      // attrs
+      return std::make_unique<UniformImageLoadStoreAttr>(
+          type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
     case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
     case GL_UNSIGNED_INT_IMAGE_2D_MULTISAMPLE:
       break;
     case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
-      return std::make_unique<UniformSamplerAttr>(type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
+      return std::make_unique<UniformSamplerAttr>(
+          type, size, location, GL_TEXTURE_2D_MULTISAMPLE_ARRAY);
     case GL_UNSIGNED_INT_IMAGE_2D_MULTISAMPLE_ARRAY:
       break;
 
-    // case GL_SAMPLER_3D:
-    // case GL_IMAGE_3D:
-    // case GL_INT_SAMPLER_3D:
-    // case GL_INT_IMAGE_3D:
-    // case GL_UNSIGNED_INT_SAMPLER_3D:
-    // case GL_UNSIGNED_INT_IMAGE_3D:
+      // case GL_SAMPLER_3D:
+      // case GL_IMAGE_3D:
+      // case GL_INT_SAMPLER_3D:
+      // case GL_INT_IMAGE_3D:
+      // case GL_UNSIGNED_INT_SAMPLER_3D:
+      // case GL_UNSIGNED_INT_IMAGE_3D:
 
-    // case GL_SAMPLER_CUBE:
-    // case GL_IMAGE_CUBE:
-    // case GL_SAMPLER_CUBE_SHADOW:
-    // case GL_INT_SAMPLER_CUBE:
-    // case GL_INT_IMAGE_CUBE:
-    // case GL_UNSIGNED_INT_SAMPLER_CUBE:
-    // case GL_UNSIGNED_INT_IMAGE_CUBE:
+      // case GL_SAMPLER_CUBE:
+      // case GL_IMAGE_CUBE:
+      // case GL_SAMPLER_CUBE_SHADOW:
+      // case GL_INT_SAMPLER_CUBE:
+      // case GL_INT_IMAGE_CUBE:
+      // case GL_UNSIGNED_INT_SAMPLER_CUBE:
+      // case GL_UNSIGNED_INT_IMAGE_CUBE:
 
-    // case GL_SAMPLER_BUFFER:
-    // case GL_INT_SAMPLER_BUFFER:
-    // case GL_UNSIGNED_INT_SAMPLER_BUFFER:
+      // case GL_SAMPLER_BUFFER:
+      // case GL_INT_SAMPLER_BUFFER:
+      // case GL_UNSIGNED_INT_SAMPLER_BUFFER:
 
-    // case GL_SAMPLER_2D_RECT:
-    // case GL_IMAGE_2D_RECT:
-    // case GL_SAMPLER_2D_RECT_SHADOW:
-    // case GL_INT_SAMPLER_2D_RECT:
-    // case GL_INT_IMAGE_2D_RECT:
-    // case GL_UNSIGNED_INT_SAMPLER_2D_RECT:
-    // case GL_UNSIGNED_INT_IMAGE_2D_RECT:
+      // case GL_SAMPLER_2D_RECT:
+      // case GL_IMAGE_2D_RECT:
+      // case GL_SAMPLER_2D_RECT_SHADOW:
+      // case GL_INT_SAMPLER_2D_RECT:
+      // case GL_INT_IMAGE_2D_RECT:
+      // case GL_UNSIGNED_INT_SAMPLER_2D_RECT:
+      // case GL_UNSIGNED_INT_IMAGE_2D_RECT:
 
-    // case GL_IMAGE_BUFFER:
-    // case GL_INT_IMAGE_BUFFER:
-    // case GL_UNSIGNED_INT_IMAGE_BUFFER:
-    // case GL_IMAGE_CUBE_MAP_ARRAY:
-    // case GL_INT_IMAGE_CUBE_MAP_ARRAY:
-    // case GL_UNSIGNED_INT_IMAGE_CUBE_MAP_ARRAY:
+      // case GL_IMAGE_BUFFER:
+      // case GL_INT_IMAGE_BUFFER:
+      // case GL_UNSIGNED_INT_IMAGE_BUFFER:
+      // case GL_IMAGE_CUBE_MAP_ARRAY:
+      // case GL_INT_IMAGE_CUBE_MAP_ARRAY:
+      // case GL_UNSIGNED_INT_IMAGE_CUBE_MAP_ARRAY:
 
     case GL_FLOAT_MAT2x3:
       return std::make_unique<UniformMatrix2x3fAttr>(type, size, location);
@@ -1200,7 +1341,8 @@ static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum ty
       return std::make_unique<UniformMatrix4x4dAttr>(type, size, location);
 
     default:
-      THROW_RUNTIME_EX("createUniformAttrPtr(): GL type " + std::to_string(static_cast<int>(type)) +
+      THROW_RUNTIME_EX("createUniformAttrPtr(): GL type " +
+                       std::to_string(static_cast<int>(type)) +
                        " is not yet a supported type.");
       break;
   }
@@ -1209,7 +1351,9 @@ static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum ty
 }
 
 // TODO(croot): move strsplit() functions into a string utility somewhere
-static std::vector<std::string>& strsplit(const std::string& s, const char delim, std::vector<std::string>& elems) {
+static std::vector<std::string>& strsplit(const std::string& s,
+                                          const char delim,
+                                          std::vector<std::string>& elems) {
   std::stringstream ss(s);
   std::string item;
   while (std::getline(ss, item, delim)) {
@@ -1227,17 +1371,19 @@ static std::vector<std::string> strsplit(const std::string& s, const char delim)
 }
 
 GLShader::GLShader(const RendererWkPtr& rendererPtr)
-    : GLResource(rendererPtr, GLResourceType::SHADER),
-      _vertShaderId(0),
-      _geomShaderId(0),
-      _fragShaderId(0),
-      _programId(0) {}
+    : GLResource(rendererPtr, GLResourceType::SHADER)
+    , _vertShaderId(0)
+    , _geomShaderId(0)
+    , _fragShaderId(0)
+    , _programId(0) {}
 
 GLShader::~GLShader() {
   cleanupResource();
 }
 
-void GLShader::_initResource(const std::string& vertSrc, const std::string& fragSrc, const std::string& geomSrc) {
+void GLShader::_initResource(const std::string& vertSrc,
+                             const std::string& fragSrc,
+                             const std::string& geomSrc) {
   std::string errStr;
 
   validateRenderer(__FILE__, __LINE__);
@@ -1247,25 +1393,29 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
 
   if (!compileShader(_vertShaderId, vertSrc, errStr)) {
     _cleanupResource();
-    THROW_RUNTIME_EX("Error compiling vertex shader: " + errStr + ".\n\nVertex shader src:\n\n" + vertSrc);
+    THROW_RUNTIME_EX("Error compiling vertex shader: " + errStr +
+                     ".\n\nVertex shader src:\n\n" + vertSrc);
   }
 
   if (geomSrc.length()) {
     MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
     if (!compileShader(_geomShaderId, geomSrc, errStr)) {
       _cleanupResource();
-      THROW_RUNTIME_EX("Error compiling geometry shader: " + errStr + ".\n\nGeometry shader src:\n\n" + geomSrc);
+      THROW_RUNTIME_EX("Error compiling geometry shader: " + errStr +
+                       ".\n\nGeometry shader src:\n\n" + geomSrc);
     }
   }
 
   MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
   if (!compileShader(_fragShaderId, fragSrc, errStr)) {
     _cleanupResource();
-    THROW_RUNTIME_EX("Error compiling fragment shader: " + errStr + ".\n\nFragment shader src:\n\n" + fragSrc);
+    THROW_RUNTIME_EX("Error compiling fragment shader: " + errStr +
+                     ".\n\nFragment shader src:\n\n" + fragSrc);
   }
 
   MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
-  RUNTIME_EX_ASSERT(_programId != 0, "An error occurred trying to create a shader program");
+  RUNTIME_EX_ASSERT(_programId != 0,
+                    "An error occurred trying to create a shader program");
 
   MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
   if (_geomShaderId) {
@@ -1275,8 +1425,8 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   if (!linkProgram(_programId, errStr)) {
     // clean out the shader references
     _cleanupResource();
-    THROW_RUNTIME_EX("Error linking the shader: " + errStr + "\n\nVertex Shader Src:\n" + vertSrc +
-                     "\n\nFragment shader src:\n" + fragSrc +
+    THROW_RUNTIME_EX("Error linking the shader: " + errStr + "\n\nVertex Shader Src:\n" +
+                     vertSrc + "\n\nFragment shader src:\n" + fragSrc +
                      (geomSrc.length() ? "\n\nGeometry Shader Src:\n" + geomSrc : ""));
   }
 
@@ -1304,18 +1454,22 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     std::string attrBlockName(attrName);
 
     GLint bufSz;
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_DATA_SIZE, &bufSz));
+    MAPD_CHECK_GL_ERROR(
+        glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_DATA_SIZE, &bufSz));
 
     GLint activeBlockUniforms;
-    MAPD_CHECK_GL_ERROR(
-        glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS, &activeBlockUniforms));
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(
+        _programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS, &activeBlockUniforms));
 
     std::vector<GLint> activeBlockUniformIndices(activeBlockUniforms);
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(
-        _programId, i, GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES, &activeBlockUniformIndices[0]));
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(_programId,
+                                                  i,
+                                                  GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES,
+                                                  &activeBlockUniformIndices[0]));
 
     GLint bindingIndex;
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(_programId, i, GL_UNIFORM_BLOCK_BINDING, &bindingIndex));
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(
+        _programId, i, GL_UNIFORM_BLOCK_BINDING, &bindingIndex));
 
     // TODO(croot): support different layouts for shader blocks. I don't think there's
     // a way to query this using the program introspection API, so we'll need to parse the
@@ -1324,15 +1478,15 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     // TODO(croot): I think we'll need to add the order the attributes are added to the
     // shader block layout by parsing the block as well, so we'll need to manually parse
     // the block code
-    auto blockItr = _uniformBlockAttrs.insert(
-        make_pair(attrBlockName,
-                  std::make_unique<UniformBlockAttrInfo>(getGLRenderer()->getSupportedExtensions(),
-                                                         myRsrc,
-                                                         attrBlockName,
-                                                         i,
-                                                         bufSz,
-                                                         bindingIndex,
-                                                         ShaderBlockLayoutType::STD140)));
+    auto blockItr = _uniformBlockAttrs.insert(make_pair(
+        attrBlockName,
+        std::make_unique<UniformBlockAttrInfo>(getGLRenderer()->getSupportedExtensions(),
+                                               myRsrc,
+                                               attrBlockName,
+                                               i,
+                                               bufSz,
+                                               bindingIndex,
+                                               ShaderBlockLayoutType::STD140)));
 
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
 
@@ -1348,14 +1502,17 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
     std::string attrNameStr(attrName);
 
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_TYPE, &attrType));
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_SIZE, &attrSz));
+    MAPD_CHECK_GL_ERROR(
+        glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_TYPE, &attrType));
+    MAPD_CHECK_GL_ERROR(
+        glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_SIZE, &attrSz));
 
     if (uniformBlockAttrIndices.erase(i) > 0) {
       std::vector<std::string> dotSepNames = strsplit(attrNameStr, '.');
 
       // TODO(croot): handle blocks within blocks?
-      RUNTIME_EX_ASSERT(dotSepNames.size() == 2, "Currently not supporting shader blocks within shader blocks.");
+      RUNTIME_EX_ASSERT(dotSepNames.size() == 2,
+                        "Currently not supporting shader blocks within shader blocks.");
 
       auto blockItr = _uniformBlockAttrs.find(dotSepNames[0]);
       RUNTIME_EX_ASSERT(blockItr != _uniformBlockAttrs.end(),
@@ -1365,12 +1522,14 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
       // and verify that attrs added to a GLShaderBlockLayout have the same
       // offset after adding. One approach.
       // GLint attrOffset;
-      // MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_OFFSET, &attrOffset));
+      // MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_OFFSET,
+      // &attrOffset));
 
       // TODO(croot): it turns out adding attrs to the block in their location order is
       // not the right order the attrs are defined in the block
       // we may need to parse the block in the src line-by-line to get the right order
-      blockItr->second->addActiveAttr(dotSepNames[1], static_cast<GLenum>(attrType), attrSz, i);
+      blockItr->second->addActiveAttr(
+          dotSepNames[1], static_cast<GLenum>(attrType), attrSz, i);
     } else {
       attrLoc = MAPD_CHECK_GL_ERROR(glGetUniformLocation(_programId, attrName));
 
@@ -1378,8 +1537,9 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
         attrNameStr.erase(attrNameStr.size() - 3, 3);
       }
 
-      _uniformAttrs.insert(
-          make_pair(attrNameStr, createUniformAttrInfoPtr(static_cast<GLenum>(attrType), attrSz, attrLoc)));
+      _uniformAttrs.insert(make_pair(
+          attrNameStr,
+          createUniformAttrInfoPtr(static_cast<GLenum>(attrType), attrSz, attrLoc)));
     }
   }
 
@@ -1395,17 +1555,20 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   // setup the shader storage blocks
   _shaderStorageBlockAttrs.clear();
   std::map<GLint, std::string> shaderStorageBlockAttrIndices;
-  MAPD_CHECK_GL_ERROR(glGetProgramInterfaceiv(_programId, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &numAttrs));
+  MAPD_CHECK_GL_ERROR(glGetProgramInterfaceiv(
+      _programId, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &numAttrs));
   for (GLint i = 0; i < numAttrs; ++i) {
     // get block name
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceName(_programId, GL_SHADER_STORAGE_BLOCK, i, 512, nullptr, attrName));
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
+        _programId, GL_SHADER_STORAGE_BLOCK, i, 512, nullptr, attrName));
     std::string attrBlockName(attrName);
 
     // get block stats
-    const GLenum properties[3] = {GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE, GL_NUM_ACTIVE_VARIABLES};
+    const GLenum properties[3] = {
+        GL_BUFFER_BINDING, GL_BUFFER_DATA_SIZE, GL_NUM_ACTIVE_VARIABLES};
     GLint values[3];
-    MAPD_CHECK_GL_ERROR(
-        glGetProgramResourceiv(_programId, GL_SHADER_STORAGE_BLOCK, i, 3, properties, 3, nullptr, values));
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(
+        _programId, GL_SHADER_STORAGE_BLOCK, i, 3, properties, 3, nullptr, values));
     GLint bindingIndex = values[0];
     GLint bufferSize = values[1];
     GLint numActiveVariables = values[2];
@@ -1425,13 +1588,14 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     // store
     auto blockItr = _shaderStorageBlockAttrs.insert(
         make_pair(attrBlockName,
-                  std::make_unique<ShaderStorageBlockAttrInfo>(getGLRenderer()->getSupportedExtensions(),
-                                                               myRsrc,
-                                                               attrBlockName,
-                                                               i,
-                                                               bufferSize,
-                                                               bindingIndex,
-                                                               ShaderBlockLayoutType::STD430)));
+                  std::make_unique<ShaderStorageBlockAttrInfo>(
+                      getGLRenderer()->getSupportedExtensions(),
+                      myRsrc,
+                      attrBlockName,
+                      i,
+                      bufferSize,
+                      bindingIndex,
+                      ShaderBlockLayoutType::STD430)));
 
     // start adding block elements
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
@@ -1448,15 +1612,21 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     std::string blockName = indexItr.second;
 
     // get name
-    MAPD_CHECK_GL_ERROR(
-        glGetProgramResourceName(_programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
+        _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
     std::string attrNameStr(attrName);
 
     // get type and size
     const GLenum properties3[2] = {GL_TYPE, GL_ARRAY_SIZE};
     GLint values[2];
-    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(
-        _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 2, properties3, 2, nullptr, values));
+    MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_programId,
+                                               GL_BUFFER_VARIABLE,
+                                               bufferVariableIndex,
+                                               2,
+                                               properties3,
+                                               2,
+                                               nullptr,
+                                               values));
     GLenum attrType = (GLenum)values[0];
     GLint attrSz = values[1];
 
@@ -1467,24 +1637,28 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
     std::vector<std::string> dotSepNames = strsplit(attrNameStr, '.');
 
     // TODO(croot): handle blocks within blocks?
-    RUNTIME_EX_ASSERT(dotSepNames.size() == 2, "Currently not supporting shader blocks within shader blocks.");
+    RUNTIME_EX_ASSERT(dotSepNames.size() == 2,
+                      "Currently not supporting shader blocks within shader blocks.");
 
     auto blockItr = _shaderStorageBlockAttrs.find(blockName);
     RUNTIME_EX_ASSERT(blockItr != _shaderStorageBlockAttrs.end(),
                       "Could not find shader storage block " + blockName + " in shader.");
 
     // add element
-    blockItr->second->addActiveAttr(dotSepNames[1], attrType, attrSz, bufferVariableIndex);
+    blockItr->second->addActiveAttr(
+        dotSepNames[1], attrType, attrSz, bufferVariableIndex);
   }
 
   // verify that the SSBO was built properly
   for (const auto& shaderStorageBlockItr : _shaderStorageBlockAttrs) {
     shaderStorageBlockItr.second->blockLayoutPtr->endAddingAttrs();
-    // NOTE(adb): it is possible that the buffer size returned by GL does not match the computed number of bytes in the
-    // block -- but the buffer should at least be larger than the number of bytes in the block.
+    // NOTE(adb): it is possible that the buffer size returned by GL does not match the
+    // computed number of bytes in the block -- but the buffer should at least be larger
+    // than the number of bytes in the block.
     CHECK_GE(static_cast<size_t>(shaderStorageBlockItr.second->bufferSize),
              shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
-        << shaderStorageBlockItr.second->blockName << ": " << shaderStorageBlockItr.second->bufferSize
+        << shaderStorageBlockItr.second->blockName << ": "
+        << shaderStorageBlockItr.second->bufferSize
         << " != " << shaderStorageBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
   }
 
@@ -1492,12 +1666,14 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   _vertexAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_ATTRIBUTES, &numAttrs));
   for (int i = 0; i < numAttrs; ++i) {
-    MAPD_CHECK_GL_ERROR(glGetActiveAttrib(_programId, i, 512, NULL, &attrSz, (GLenum*)&attrType, attrName));
+    MAPD_CHECK_GL_ERROR(glGetActiveAttrib(
+        _programId, i, 512, NULL, &attrSz, (GLenum*)&attrType, attrName));
     MAPD_CHECK_GL_ERROR((attrLoc = glGetAttribLocation(_programId, attrName)));
 
     _vertexAttrs.insert(
         std::make_pair(std::string(attrName),
-                       std::unique_ptr<AttrInfo>(new AttrInfo(static_cast<GLenum>(attrType), attrSz, attrLoc))));
+                       std::unique_ptr<AttrInfo>(new AttrInfo(
+                           static_cast<GLenum>(attrType), attrSz, attrLoc))));
   }
 
   std::vector<GLenum> supportedStages = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
@@ -1508,35 +1684,48 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
   GLint numSubroutines, numCompatibleSubroutines;
   std::unordered_map<GLenum, std::vector<GLuint>>::iterator itr;
   for (auto stage : supportedStages) {
-    MAPD_CHECK_GL_ERROR(glGetProgramStageiv(_programId, stage, GL_ACTIVE_SUBROUTINE_UNIFORMS, &numSubroutines));
+    MAPD_CHECK_GL_ERROR(glGetProgramStageiv(
+        _programId, stage, GL_ACTIVE_SUBROUTINE_UNIFORMS, &numSubroutines));
 
     if (numSubroutines > 0) {
-      itr = _activeSubroutines.emplace(std::make_pair(GLenum(stage), std::vector<GLuint>(numSubroutines))).first;
+      itr =
+          _activeSubroutines
+              .emplace(std::make_pair(GLenum(stage), std::vector<GLuint>(numSubroutines)))
+              .first;
     }
 
     for (int i = 0; i < numSubroutines; ++i) {
-      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformiv(
-          _programId, stage, i, GL_NUM_COMPATIBLE_SUBROUTINES, &numCompatibleSubroutines));
-      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformiv(_programId, stage, i, GL_UNIFORM_SIZE, &attrSz));
+      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformiv(_programId,
+                                                         stage,
+                                                         i,
+                                                         GL_NUM_COMPATIBLE_SUBROUTINES,
+                                                         &numCompatibleSubroutines));
+      MAPD_CHECK_GL_ERROR(
+          glGetActiveSubroutineUniformiv(_programId, stage, i, GL_UNIFORM_SIZE, &attrSz));
 
-      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformName(_programId, stage, i, 512, NULL, attrName));
+      MAPD_CHECK_GL_ERROR(
+          glGetActiveSubroutineUniformName(_programId, stage, i, 512, NULL, attrName));
       std::string attrNameStr(attrName);
 
-      attrLoc = MAPD_CHECK_GL_ERROR(glGetSubroutineUniformLocation(_programId, stage, attrName));
+      attrLoc = MAPD_CHECK_GL_ERROR(
+          glGetSubroutineUniformLocation(_programId, stage, attrName));
 
       std::vector<GLint> compatibleSubroutinesIdxs(numCompatibleSubroutines);
       std::unordered_map<std::string, GLuint> compatibleSubroutines;
 
-      RUNTIME_EX_ASSERT(
-          numCompatibleSubroutines > 0,
-          "Invalid subroutine attribute \"" + attrNameStr + "\". It does not have any compatible subroutines.");
+      RUNTIME_EX_ASSERT(numCompatibleSubroutines > 0,
+                        "Invalid subroutine attribute \"" + attrNameStr +
+                            "\". It does not have any compatible subroutines.");
 
-      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformiv(
-          _programId, stage, i, GL_COMPATIBLE_SUBROUTINES, &compatibleSubroutinesIdxs[0]));
+      MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformiv(_programId,
+                                                         stage,
+                                                         i,
+                                                         GL_COMPATIBLE_SUBROUTINES,
+                                                         &compatibleSubroutinesIdxs[0]));
 
       for (int j = 0; j < numCompatibleSubroutines; ++j) {
-        MAPD_CHECK_GL_ERROR(
-            glGetActiveSubroutineName(_programId, stage, compatibleSubroutinesIdxs[j], 512, NULL, attrName));
+        MAPD_CHECK_GL_ERROR(glGetActiveSubroutineName(
+            _programId, stage, compatibleSubroutinesIdxs[j], 512, NULL, attrName));
         std::string subroutineName(attrName);
         compatibleSubroutines.emplace(subroutineName, compatibleSubroutinesIdxs[j]);
         if (j == 0) {
@@ -1544,12 +1733,14 @@ void GLShader::_initResource(const std::string& vertSrc, const std::string& frag
         }
       }
 
-      _uniformSubroutineAttrs.emplace(attrNameStr,
-                                      std::unique_ptr<UniformSubroutineAttrInfo>(new UniformSubroutineAttrInfo(
-                                          attrName, attrSz, attrLoc, i, stage, compatibleSubroutines)));
+      _uniformSubroutineAttrs.emplace(
+          attrNameStr,
+          std::unique_ptr<UniformSubroutineAttrInfo>(new UniformSubroutineAttrInfo(
+              attrName, attrSz, attrLoc, i, stage, compatibleSubroutines)));
     }
 
-    // MAPD_CHECK_GL_ERROR(glGetProgramStageiv(_programId, stage, GL_ACTIVE_SUBROUTINES, &numSubroutines));
+    // MAPD_CHECK_GL_ERROR(glGetProgramStageiv(_programId, stage, GL_ACTIVE_SUBROUTINES,
+    // &numSubroutines));
 
     // for (int i = 0; i < numSubroutines; ++i) {
     //   index = MAPD_CHECK_GL_ERROR(glGetSubroutineIndex(_programId, stage, ));
@@ -1594,7 +1785,9 @@ UniformAttrInfo* GLShader::_validateAttr(const std::string& attrName) {
   auto itr = _uniformAttrs.find(attrName);
 
   // TODO(croot): check if bound
-  RUNTIME_EX_ASSERT(itr != _uniformAttrs.end(), "Uniform attribute \"" + attrName + "\" is not defined in the shader.");
+  RUNTIME_EX_ASSERT(
+      itr != _uniformAttrs.end(),
+      "Uniform attribute \"" + attrName + "\" is not defined in the shader.");
 
   return itr->second.get();
 }
@@ -1603,16 +1796,20 @@ UniformSamplerAttr* GLShader::_validateSamplerAttr(const std::string& attrName) 
   UniformAttrInfo* info = _validateAttr(attrName);
   UniformSamplerAttr* samplerAttr = dynamic_cast<UniformSamplerAttr*>(info);
 
-  RUNTIME_EX_ASSERT(samplerAttr != nullptr, "Uniform attribute: " + attrName + " is not a sampler attribute.");
+  RUNTIME_EX_ASSERT(samplerAttr != nullptr,
+                    "Uniform attribute: " + attrName + " is not a sampler attribute.");
 
   return samplerAttr;
 }
 
-UniformImageLoadStoreAttr* GLShader::_validateImageLoadStoreAttr(const std::string& attrName) {
+UniformImageLoadStoreAttr* GLShader::_validateImageLoadStoreAttr(
+    const std::string& attrName) {
   UniformAttrInfo* info = _validateAttr(attrName);
   UniformImageLoadStoreAttr* imgAttr = dynamic_cast<UniformImageLoadStoreAttr*>(info);
 
-  RUNTIME_EX_ASSERT(imgAttr != nullptr, "Uniform attribute: " + attrName + " is not an image load store attribute.");
+  RUNTIME_EX_ASSERT(
+      imgAttr != nullptr,
+      "Uniform attribute: " + attrName + " is not an image load store attribute.");
 
   return imgAttr;
 }
@@ -1628,41 +1825,47 @@ UniformBlockAttrInfo* GLShader::_validateUniformBlockAttr(const std::string& blo
   RUNTIME_EX_ASSERT(itr != _uniformBlockAttrs.end(),
                     "Uniform block \"" + blockName + "\" is not defined in the shader.");
 
-  RUNTIME_EX_ASSERT(ubo != nullptr, "Uniform buffer object is null. Cannot bind it to the block " + blockName + ".");
+  RUNTIME_EX_ASSERT(
+      ubo != nullptr,
+      "Uniform buffer object is null. Cannot bind it to the block " + blockName + ".");
 
   GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
   // this should've already passed via the validateUsability() method above.
   CHECK(renderer);
   RUNTIME_EX_ASSERT(renderer->getBoundUniformBuffer() == ubo,
-                    "The uniform buffer object is not currently bound to the active renderer. Bind the UBO first.");
+                    "The uniform buffer object is not currently bound to the active "
+                    "renderer. Bind the UBO first.");
 
-  RUNTIME_EX_ASSERT(
-      idx < (int)ubo->numItems(),
-      "Index " + std::to_string(idx) + " out of bounds. Ubo has only " + std::to_string(ubo->numItems()) + " blocks.");
+  RUNTIME_EX_ASSERT(idx < (int)ubo->numItems(),
+                    "Index " + std::to_string(idx) + " out of bounds. Ubo has only " +
+                        std::to_string(ubo->numItems()) + " blocks.");
 
   return itr->second.get();
 }
 
-ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(const std::string& blockName,
-                                                                      const GLShaderStorageBufferShPtr& ssbo,
-                                                                      const int idx) {
+ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(
+    const std::string& blockName,
+    const GLShaderStorageBufferShPtr& ssbo,
+    const int idx) {
   validateUsability(__FILE__, __LINE__);
 
   auto itr = _shaderStorageBlockAttrs.find(blockName);
 
   // TODO(croot): check if bound
-  RUNTIME_EX_ASSERT(itr != _shaderStorageBlockAttrs.end(),
-                    "Shader storage block \"" + blockName + "\" is not defined in the shader.");
+  RUNTIME_EX_ASSERT(
+      itr != _shaderStorageBlockAttrs.end(),
+      "Shader storage block \"" + blockName + "\" is not defined in the shader.");
 
   RUNTIME_EX_ASSERT(ssbo != nullptr,
-                    "Shader storage buffer object is null. Cannot bind it to the block " + blockName + ".");
+                    "Shader storage buffer object is null. Cannot bind it to the block " +
+                        blockName + ".");
 
   GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
   // this should've already passed via the validateUsability() method above.
   CHECK(renderer);
-  RUNTIME_EX_ASSERT(
-      renderer->getBoundShaderStorageBuffer() == ssbo,
-      "The shader storage buffer object is not currently bound to the active renderer. Bind the SSBO first.");
+  RUNTIME_EX_ASSERT(renderer->getBoundShaderStorageBuffer() == ssbo,
+                    "The shader storage buffer object is not currently bound to the "
+                    "active renderer. Bind the SSBO first.");
 
   RUNTIME_EX_ASSERT(idx < (int)ssbo->numItems(),
                     "Index " + std::to_string(idx) + " out of bounds. SSBO has only " +
@@ -1671,7 +1874,8 @@ ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(const std:
   return itr->second.get();
 }
 
-UniformSubroutineAttrInfo* GLShader::_validateSubroutineAttr(const std::string& attrName) {
+UniformSubroutineAttrInfo* GLShader::_validateSubroutineAttr(
+    const std::string& attrName) {
   validateUsability(__FILE__, __LINE__);
 
   auto itr = _uniformSubroutineAttrs.find(attrName);
@@ -1679,7 +1883,8 @@ UniformSubroutineAttrInfo* GLShader::_validateSubroutineAttr(const std::string& 
   // TODO(croot): check if bound
   RUNTIME_EX_ASSERT(
       itr != _uniformSubroutineAttrs.end(),
-      "Uniform subroutine \"" + attrName + "\" is not defined in the shader, or does not have compatible subroutines.");
+      "Uniform subroutine \"" + attrName +
+          "\" is not defined in the shader, or does not have compatible subroutines.");
 
   return itr->second.get();
 }
@@ -1714,31 +1919,36 @@ bool GLShader::hasSubroutine(const std::string& attrName) {
 GLenum GLShader::getUniformAttributeGLType(const std::string& attrName) {
   UniformAttrMap::const_iterator iter = _uniformAttrs.find(attrName);
 
-  RUNTIME_EX_ASSERT(
-      iter != _uniformAttrs.end(),
-      "GLShader::getUniformAttributeGLType(): uniform attribute \"" + attrName + "\" does not exist in shader.");
+  RUNTIME_EX_ASSERT(iter != _uniformAttrs.end(),
+                    "GLShader::getUniformAttributeGLType(): uniform attribute \"" +
+                        attrName + "\" does not exist in shader.");
 
   return iter->second->type;
 }
 
 namespace {
 
-void bindTextureSamplerRsrc(const std::string& attrName, UniformSamplerAttr* samplerAttr, const GLResourceShPtr& rsrc) {
+void bindTextureSamplerRsrc(const std::string& attrName,
+                            UniformSamplerAttr* samplerAttr,
+                            const GLResourceShPtr& rsrc) {
   RUNTIME_EX_ASSERT(samplerAttr->size == 1,
                     "The sampler attribute \"" + attrName + "\" is an array of size " +
                         std::to_string(samplerAttr->size) +
                         " and must be set using a vector, not a single texture resource");
 
   RUNTIME_EX_ASSERT(samplerAttr->target == rsrc->getTarget(),
-                    "Attr mismatch. Sampler expects a " + std::to_string(static_cast<int>(samplerAttr->target)) +
-                        " but the texture is a " + std::to_string(static_cast<int>(rsrc->getTarget())));
+                    "Attr mismatch. Sampler expects a " +
+                        std::to_string(static_cast<int>(samplerAttr->target)) +
+                        " but the texture is a " +
+                        std::to_string(static_cast<int>(rsrc->getTarget())));
   GLuint id = rsrc->getId();
   samplerAttr->setAttr((void*)(&id), 1);
 }
 
 }  // namespace
 
-void GLShader::setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc) {
+void GLShader::setSamplerAttribute(const std::string& attrName,
+                                   const GLResourceShPtr& rsrc) {
   auto renderer = getGLRenderer();
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   switch (rsrc->getResourceType()) {
@@ -1772,25 +1982,34 @@ void GLShader::setSamplerAttribute(const std::string& attrName, const GLResource
       renderer->bindTexture2dArray(tex2darrayrsrc);
     } break;
     default:
-      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " + to_string(rsrc->getResourceType()));
+      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
+                       to_string(rsrc->getResourceType()));
   }
 }
 
-void GLShader::setSamplerArrayAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& textures) {
+void GLShader::setSamplerArrayAttribute(const std::string& attrName,
+                                        const std::vector<GLTexture2dShPtr>& textures) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
-  RUNTIME_EX_ASSERT(textures.size(), "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
+  RUNTIME_EX_ASSERT(
+      textures.size(),
+      "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
   RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textures.size()),
-                    "The sampler attribute \"" + attrName + "\" is of size " + std::to_string(samplerAttr->size) +
-                        " and the number of textures to set is " + std::to_string(textures.size()) +
-                        ". The number of textures must be less than or equal to the sampler array size.");
+                    "The sampler attribute \"" + attrName + "\" is of size " +
+                        std::to_string(samplerAttr->size) +
+                        " and the number of textures to set is " +
+                        std::to_string(textures.size()) +
+                        ". The number of textures must be less than or equal to the "
+                        "sampler array size.");
 
   std::vector<GLuint> rsrcIds(textures.size());
   for (size_t i = 0; i < textures.size(); ++i) {
     RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
-                      "Attr mismatch. Sampler expects a " + std::to_string(static_cast<int>(samplerAttr->target)) +
+                      "Attr mismatch. Sampler expects a " +
+                          std::to_string(static_cast<int>(samplerAttr->target)) +
                           " target but at least one texture in the texture array is a " +
-                          std::to_string(static_cast<int>(textures[i]->getTarget())) + ".");
+                          std::to_string(static_cast<int>(textures[i]->getTarget())) +
+                          ".");
     rsrcIds[i] = textures[i]->getId();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
@@ -1807,22 +2026,30 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName, const std::
   renderer->bindTexture2d(textures.back());
 }
 
-void GLShader::setSamplerArrayAttribute(const std::string& attrName,
-                                        const std::vector<GLTexture2dArrayShPtr>& textures) {
+void GLShader::setSamplerArrayAttribute(
+    const std::string& attrName,
+    const std::vector<GLTexture2dArrayShPtr>& textures) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
-  RUNTIME_EX_ASSERT(textures.size(), "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
+  RUNTIME_EX_ASSERT(
+      textures.size(),
+      "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
   RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textures.size()),
-                    "The sampler attribute \"" + attrName + "\" is of size " + std::to_string(samplerAttr->size) +
-                        " and the number of textures to set is " + std::to_string(textures.size()) +
-                        ". The number of textures must be less than or equal to the sampler array size.");
+                    "The sampler attribute \"" + attrName + "\" is of size " +
+                        std::to_string(samplerAttr->size) +
+                        " and the number of textures to set is " +
+                        std::to_string(textures.size()) +
+                        ". The number of textures must be less than or equal to the "
+                        "sampler array size.");
 
   std::vector<GLuint> rsrcIds(textures.size());
   for (size_t i = 0; i < textures.size(); ++i) {
     RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
-                      "Attr mismatch. Sampler expects a " + std::to_string(static_cast<int>(samplerAttr->target)) +
+                      "Attr mismatch. Sampler expects a " +
+                          std::to_string(static_cast<int>(samplerAttr->target)) +
                           " target but at least one texture in the texture array is a " +
-                          std::to_string(static_cast<int>(textures[i]->getTarget())) + ".");
+                          std::to_string(static_cast<int>(textures[i]->getTarget())) +
+                          ".");
     rsrcIds[i] = textures[i]->getId();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
@@ -1839,13 +2066,15 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
   renderer->bindTexture2dArray(textures.back());
 }
 
-void GLShader::setSamplerTextureImageUnit(const std::string& attrName, const GLenum startTexImageUnit) {
+void GLShader::setSamplerTextureImageUnit(const std::string& attrName,
+                                          const GLenum startTexImageUnit) {
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
 
-  RUNTIME_EX_ASSERT(samplerAttr->size == 1,
-                    "The sampler attribute \"" + attrName + "\" is an array of size " +
-                        std::to_string(samplerAttr->size) +
-                        " and its image unit must be set using setSamplerArrayTextureImageUnit()");
+  RUNTIME_EX_ASSERT(
+      samplerAttr->size == 1,
+      "The sampler attribute \"" + attrName + "\" is an array of size " +
+          std::to_string(samplerAttr->size) +
+          " and its image unit must be set using setSamplerArrayTextureImageUnit()");
 
   samplerAttr->setTexImgUnit(startTexImageUnit);
 }
@@ -1857,26 +2086,31 @@ GLenum GLShader::setSamplerArrayTextureImageUnit(const std::string& attrName,
   return samplerAttr->setTexImgUnit(startTexImageUnit, numElemsToSet);
 }
 
-void GLShader::setImageLoadStoreAttribute(const std::string& attrName, const GLResource* rsrc, const int layerIdx) {
+void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
+                                          const GLResource* rsrc,
+                                          const int layerIdx) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
-  // TODO(croot): validate compatability between the texture/texture array/texture cube/texture rect
-  // object's internal format and num samples
+  // TODO(croot): validate compatability between the texture/texture array/texture
+  // cube/texture rect object's internal format and num samples
   switch (rsrc->getResourceType()) {
     case GLResourceType::TEXTURE_2D_ARRAY: {
       auto tex2dArrayRsrc = dynamic_cast<const GLTexture2dArray*>(rsrc);
       CHECK(tex2dArrayRsrc);
 
-      RUNTIME_EX_ASSERT(imgAttr->size == 1,
-                        "The image load store attribute \"" + attrName + "\" is an array of size " +
-                            std::to_string(imgAttr->size) +
-                            " and must be set using a vector, not a single texture resource");
+      RUNTIME_EX_ASSERT(
+          imgAttr->size == 1,
+          "The image load store attribute \"" + attrName + "\" is an array of size " +
+              std::to_string(imgAttr->size) +
+              " and must be set using a vector, not a single texture resource");
 
-      RUNTIME_EX_ASSERT(imgAttr->format == tex2dArrayRsrc->getInternalFormat(),
-                        "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
-                            std::to_string(static_cast<int>(imgAttr->format)) +
-                            " formatted image but the image rsrc has a " +
-                            std::to_string(static_cast<int>(tex2dArrayRsrc->getInternalFormat())) + " format.");
+      RUNTIME_EX_ASSERT(
+          imgAttr->format == tex2dArrayRsrc->getInternalFormat(),
+          "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
+              std::to_string(static_cast<int>(imgAttr->format)) +
+              " formatted image but the image rsrc has a " +
+              std::to_string(static_cast<int>(tex2dArrayRsrc->getInternalFormat())) +
+              " format.");
 
       GLuint id = rsrc->getId();
       imgAttr->setAttr((void*)(&id), 1, true, layerIdx);
@@ -1885,22 +2119,26 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName, const GLR
       auto tex2dRsrc = dynamic_cast<const GLTexture2d*>(rsrc);
       CHECK(tex2dRsrc);
 
-      RUNTIME_EX_ASSERT(imgAttr->size == 1,
-                        "The image load store attribute \"" + attrName + "\" is an array of size " +
-                            std::to_string(imgAttr->size) +
-                            " and must be set using a vector, not a single texture resource");
+      RUNTIME_EX_ASSERT(
+          imgAttr->size == 1,
+          "The image load store attribute \"" + attrName + "\" is an array of size " +
+              std::to_string(imgAttr->size) +
+              " and must be set using a vector, not a single texture resource");
 
-      RUNTIME_EX_ASSERT(imgAttr->format == tex2dRsrc->getInternalFormat(),
-                        "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
-                            std::to_string(static_cast<int>(imgAttr->format)) +
-                            " formatted image but the image rsrc has a " +
-                            std::to_string(static_cast<int>(tex2dRsrc->getInternalFormat())) + " format.");
+      RUNTIME_EX_ASSERT(
+          imgAttr->format == tex2dRsrc->getInternalFormat(),
+          "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
+              std::to_string(static_cast<int>(imgAttr->format)) +
+              " formatted image but the image rsrc has a " +
+              std::to_string(static_cast<int>(tex2dRsrc->getInternalFormat())) +
+              " format.");
 
       GLuint id = rsrc->getId();
       imgAttr->setAttr((void*)(&id), 1, false, layerIdx);
     } break;
     default:
-      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " + to_string(rsrc->getResourceType()));
+      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
+                       to_string(rsrc->getResourceType()));
   }
 }
 
@@ -1910,24 +2148,29 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
   setImageLoadStoreAttribute(attrName, rsrc.get(), layerIdx);
 }
 
-void GLShader::setImageLoadStoreAttribute(const std::string& attrName, const std::vector<GLTexture2dShPtr>& rsrcs) {
+void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
+                                          const std::vector<GLTexture2dShPtr>& rsrcs) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
-  // TODO(croot): validate compatability between the texture/texture array/texture cube/texture rect
-  // object's internal format and num samples
+  // TODO(croot): validate compatability between the texture/texture array/texture
+  // cube/texture rect object's internal format and num samples
 
   RUNTIME_EX_ASSERT(imgAttr->size == static_cast<int>(rsrcs.size()),
-                    "Array sizes do not match. Cannot set an array of image load store attributes. The \"" + attrName +
-                        "\" shader attribute is size " + std::to_string(imgAttr->size) +
-                        " and the size of the vector of textures is size " + std::to_string(rsrcs.size()));
+                    "Array sizes do not match. Cannot set an array of image load store "
+                    "attributes. The \"" +
+                        attrName + "\" shader attribute is size " +
+                        std::to_string(imgAttr->size) +
+                        " and the size of the vector of textures is size " +
+                        std::to_string(rsrcs.size()));
 
   std::vector<GLuint> ids;
   for (auto& texPtr : rsrcs) {
-    RUNTIME_EX_ASSERT(imgAttr->format == texPtr->getInternalFormat(),
-                      "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
-                          std::to_string(static_cast<int>(imgAttr->format)) +
-                          " formatted image but the image rsrc has a " +
-                          std::to_string(static_cast<int>(texPtr->getInternalFormat())) + " format.");
+    RUNTIME_EX_ASSERT(
+        imgAttr->format == texPtr->getInternalFormat(),
+        "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
+            std::to_string(static_cast<int>(imgAttr->format)) +
+            " formatted image but the image rsrc has a " +
+            std::to_string(static_cast<int>(texPtr->getInternalFormat())) + " format.");
 
     ids.push_back(texPtr->getId());
   }
@@ -1935,21 +2178,26 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName, const std
   imgAttr->setAttr((void*)(&ids[0]), rsrcs.size(), false, 0);
 }
 
-void GLShader::setImageLoadStoreImageUnit(const std::string& attrName, const int startImgUnit) {
+void GLShader::setImageLoadStoreImageUnit(const std::string& attrName,
+                                          const int startImgUnit) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
   imgAttr->setImgUnit(startImgUnit, imgAttr->size);
 }
 
-void GLShader::setSubroutine(const std::string& subroutineAttrName, const std::string& compatibleSubroutineName) {
+void GLShader::setSubroutine(const std::string& subroutineAttrName,
+                             const std::string& compatibleSubroutineName) {
   auto renderer = getGLRenderer();
   auto boundShader = renderer->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
-                    "Cannot set subroutine uniforms for shader. The shader must be bound to the renderer first.");
+                    "Cannot set subroutine uniforms for shader. The shader must be bound "
+                    "to the renderer first.");
 
   UniformSubroutineAttrInfo* subAttr = _validateSubroutineAttr(subroutineAttrName);
   RUNTIME_EX_ASSERT(subAttr->size == 1,
-                    "Subroutine array sizes do not match. Cannot set an array of  subroutine attributes. The \"" +
-                        subroutineAttrName + "\" shader attribute is size " + std::to_string(subAttr->size) +
+                    "Subroutine array sizes do not match. Cannot set an array of  "
+                    "subroutine attributes. The \"" +
+                        subroutineAttrName + "\" shader attribute is size " +
+                        std::to_string(subAttr->size) +
                         " and trying to set a subroutine for only 1.");
 
   auto shaderStage = subAttr->shaderStage;
@@ -1969,14 +2217,16 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName, const std::s
   // sync in that way, particularly if there's ever a case where
   // the state is saved/restored.
 
-  MAPD_CHECK_GL_ERROR(glUniformSubroutinesuiv(shaderStage, itr->second.size(), &(itr->second[0])));
+  MAPD_CHECK_GL_ERROR(
+      glUniformSubroutinesuiv(shaderStage, itr->second.size(), &(itr->second[0])));
 }
 
 void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
   auto renderer = getGLRenderer();
   auto boundShader = renderer->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
-                    "Cannot set subroutine uniforms for shader. The shader must be bound to the renderer first.");
+                    "Cannot set subroutine uniforms for shader. The shader must be bound "
+                    "to the renderer first.");
 
   UniformSubroutineAttrInfo* subAttr;
 
@@ -1986,16 +2236,20 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
   }
 
   RUNTIME_EX_ASSERT(subroutineVals.size() == cnt,
-                    "setSubroutines() requires all subroutine uniform attributes to be set for the entire shader "
+                    "setSubroutines() requires all subroutine uniform attributes to be "
+                    "set for the entire shader "
                     "program. The user supplied " +
-                        std::to_string(subroutineVals.size()) + " subroutines to set but there are " +
-                        std::to_string(cnt) + " uniform subroutines to set in the shader.");
+                        std::to_string(subroutineVals.size()) +
+                        " subroutines to set but there are " + std::to_string(cnt) +
+                        " uniform subroutines to set in the shader.");
 
   for (auto itr : subroutineVals) {
     subAttr = _validateSubroutineAttr(itr.first);
     RUNTIME_EX_ASSERT(subAttr->size == 1,
-                      "Subroutine array sizes do not match. Cannot set an array of  subroutine attributes. The \"" +
-                          itr.first + "\" shader attribute is size " + std::to_string(subAttr->size) +
+                      "Subroutine array sizes do not match. Cannot set an array of  "
+                      "subroutine attributes. The \"" +
+                          itr.first + "\" shader attribute is size " +
+                          std::to_string(subAttr->size) +
                           " and trying to set a subroutine for only 1.");
 
     auto shaderStage = subAttr->shaderStage;
@@ -2017,7 +2271,8 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
   // the state is saved/restored.
 
   for (auto itr : _activeSubroutines) {
-    MAPD_CHECK_GL_ERROR(glUniformSubroutinesuiv(itr.first, itr.second.size(), &(itr.second[0])));
+    MAPD_CHECK_GL_ERROR(
+        glUniformSubroutinesuiv(itr.first, itr.second.size(), &(itr.second[0])));
   }
 }
 
@@ -2034,10 +2289,12 @@ bool GLShader::hasUniformBlockAttribute(const std::string& attrName) const {
 
   return false;
 }
-GLShaderBlockLayoutShPtr GLShader::getUniformBlockLayout(const std::string& blockName) const {
+GLShaderBlockLayoutShPtr GLShader::getUniformBlockLayout(
+    const std::string& blockName) const {
   const auto itr = _uniformBlockAttrs.find(blockName);
 
-  RUNTIME_EX_ASSERT(itr != _uniformBlockAttrs.end(), "Uniform block \"" + blockName + "\" does not exist in shader.");
+  RUNTIME_EX_ASSERT(itr != _uniformBlockAttrs.end(),
+                    "Uniform block \"" + blockName + "\" does not exist in shader.");
 
   return itr->second->blockLayoutPtr;
 }
@@ -2070,11 +2327,13 @@ bool GLShader::hasShaderStorageBlockAttribute(const std::string& attrName) const
   return false;
 }
 
-GLShaderBlockLayoutShPtr GLShader::getShaderStorageBlockLayout(const std::string& blockName) const {
+GLShaderBlockLayoutShPtr GLShader::getShaderStorageBlockLayout(
+    const std::string& blockName) const {
   const auto itr = _shaderStorageBlockAttrs.find(blockName);
 
-  RUNTIME_EX_ASSERT(itr != _shaderStorageBlockAttrs.end(),
-                    "Shader storage block \"" + blockName + "\" does not exist in shader.");
+  RUNTIME_EX_ASSERT(
+      itr != _shaderStorageBlockAttrs.end(),
+      "Shader storage block \"" + blockName + "\" does not exist in shader.");
 
   return itr->second->blockLayoutPtr;
 }
@@ -2083,7 +2342,8 @@ void GLShader::bindShaderStorageBufferToBlock(const std::string& blockName,
                                               const GLShaderStorageBufferShPtr& ssbo,
                                               const int idx,
                                               const GLShaderBlockLayoutShPtr& layoutPtr) {
-  ShaderStorageBlockAttrInfo* blockAttr = _validateShaderStorageBlockAttr(blockName, ssbo, idx);
+  ShaderStorageBlockAttrInfo* blockAttr =
+      _validateShaderStorageBlockAttr(blockName, ssbo, idx);
   if (idx < 0) {
     blockAttr->bindBuffer(ssbo->getId());
   } else {
@@ -2102,7 +2362,8 @@ GLuint GLShader::getVertexAttributeLocation(const std::string& attrName) const {
   AttrMap::const_iterator iter = _vertexAttrs.find(attrName);
 
   RUNTIME_EX_ASSERT(iter != _vertexAttrs.end(),
-                    "Attribute \"" + attrName + "\" does not exist in shader. Cannot get attribute location.");
+                    "Attribute \"" + attrName +
+                        "\" does not exist in shader. Cannot get attribute location.");
 
   AttrInfo* info = iter->second.get();
 

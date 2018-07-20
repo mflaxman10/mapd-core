@@ -37,7 +37,8 @@ std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType)
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refEventType) {
+std::ostream& operator<<(std::ostream& os,
+                         const QueryRenderer::RefEventType refEventType) {
   os << QueryRenderer::to_string(refEventType);
   return os;
 }

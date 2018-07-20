@@ -1,7 +1,7 @@
 #include "LeafHostInfo.h"
-#include "QueryEngine/JsonAccessors.h"
 #include <rapidjson/filereadstream.h>
 #include <cstdio>
+#include "QueryEngine/JsonAccessors.h"
 
 namespace {
 
@@ -33,7 +33,8 @@ NodeRole parse_role(const std::string& str) {
 std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& file_path) {
   ReadOnlyFileStream file_stream(file_path);
   char read_buffer[65536];
-  rapidjson::FileReadStream json_stream(file_stream.getStream(), read_buffer, sizeof(read_buffer));
+  rapidjson::FileReadStream json_stream(
+      file_stream.getStream(), read_buffer, sizeof(read_buffer));
   rapidjson::Document cluster_json;
   cluster_json.ParseStream(json_stream);
   CHECK(cluster_json.IsArray());

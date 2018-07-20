@@ -5,13 +5,15 @@
 #define INDENT "  "
 #define NEWLINE "\n"
 
-#include <string>
-#include <stack>
 #include <iostream>
+#include <stack>
+#include <string>
 
 class XMLWriter {
  public:
-  XMLWriter(std::ostream& os) : _os(os), _tag_open(false), _new_line(true) { os << HEADER; }
+  XMLWriter(std::ostream& os) : _os(os), _tag_open(false), _new_line(true) {
+    os << HEADER;
+  }
   ~XMLWriter() {}
 
   void setPrefix(const std::string& s) { _prefix = s; }
@@ -72,7 +74,9 @@ class XMLWriter {
     return *this;
   }
 
-  XMLWriter& attr(const char* key, const std::string& val) { return attr(key, val.c_str()); }
+  XMLWriter& attr(const char* key, const std::string& val) {
+    return attr(key, val.c_str());
+  }
 
   XMLWriter& content(const char* val) {
     this->closeTag();

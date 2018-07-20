@@ -1,11 +1,11 @@
 #ifndef RENDERING_MATH_AABOX_H_
 #define RENDERING_MATH_AABOX_H_
 
-#include "Point.h"
-#include <array>
 #include <algorithm>
-#include <string>
+#include <array>
 #include <limits>
+#include <string>
+#include "Point.h"
 
 namespace Rendering {
 
@@ -71,7 +71,8 @@ class AABox {
    * Initializes the bounding box starting at a specific pt and extending outward
    * by a size defined in each dimension.
    */
-  AABox<T, DIMS>& initSizeFromLocation(const Point<T, DIMS>& pt, const std::array<T, DIMS>& sizes) {
+  AABox<T, DIMS>& initSizeFromLocation(const Point<T, DIMS>& pt,
+                                       const std::array<T, DIMS>& sizes) {
     std::size_t i, j;
     for (i = 0, j = DIMS; i < DIMS; ++i, ++j) {
       if (sizes[i] < 0) {
@@ -85,7 +86,8 @@ class AABox {
     return *this;
   }
 
-  AABox<T, DIMS>& initSizeFromLocation(const std::array<T, DIMS>& pt, const std::array<T, DIMS>& sizes) {
+  AABox<T, DIMS>& initSizeFromLocation(const std::array<T, DIMS>& pt,
+                                       const std::array<T, DIMS>& sizes) {
     std::size_t i, j;
     for (i = 0, j = DIMS; i < DIMS; ++i, ++j) {
       if (sizes[i] < 0) {
@@ -100,11 +102,13 @@ class AABox {
   }
 
   /**
-   * Initializes the bounding box by its center pt and extending outward by an extent size in
-   * each dimension. For example, a 2D aabox with the center set to (0, 0), and extents set to (5,5)
-   * will result in a bounds centered at the origin with a size of 10 in both the X and Y dimensions.
+   * Initializes the bounding box by its center pt and extending outward by an extent size
+   * in each dimension. For example, a 2D aabox with the center set to (0, 0), and extents
+   * set to (5,5) will result in a bounds centered at the origin with a size of 10 in both
+   * the X and Y dimensions.
    */
-  AABox<T, DIMS>& initCenterExtents(const Point<T, DIMS>& center, const std::array<T, DIMS>& extents) {
+  AABox<T, DIMS>& initCenterExtents(const Point<T, DIMS>& center,
+                                    const std::array<T, DIMS>& extents) {
     std::size_t i, j;
     for (i = 0, j = DIMS; i < DIMS; ++i, ++j) {
       if (extents[i] < 0) {
@@ -335,12 +339,15 @@ class AABox {
   }
 
   // AABox<T, DIMS>& transform(const AffineMatrix<T, DIMS+1>& transformMat);
-  // friend AABox<T, DIMS> operator*(const AffineMatrix<T, DIMS+1>& transformMat, const AABox<T, DIMS>& aabox);
+  // friend AABox<T, DIMS> operator*(const AffineMatrix<T, DIMS+1>& transformMat, const
+  // AABox<T, DIMS>& aabox);
 
   /**
    * Extends a bounding box so that it would contain a specific point.
    */
-  AABox<T, DIMS>& encapsulate(const Point<T, DIMS>& pt) { return encapsulate(std::array<T, DIMS>(pt)); }
+  AABox<T, DIMS>& encapsulate(const Point<T, DIMS>& pt) {
+    return encapsulate(std::array<T, DIMS>(pt));
+  }
 
   AABox<T, DIMS>& encapsulate(const std::array<T, DIMS>& pt) {
     std::size_t minIndex, maxIndex;
@@ -375,7 +382,9 @@ class AABox {
 
     return _data[i];
   }
-  T& operator[](std::size_t i) { return const_cast<T&>(static_cast<const AABox&>(*this)[i]); }
+  T& operator[](std::size_t i) {
+    return const_cast<T&>(static_cast<const AABox&>(*this)[i]);
+  }
 
   /**
    * Equality operator
@@ -415,7 +424,7 @@ const T AABox<T, DIMS>::pos_infinity = std::numeric_limits<T>::infinity();
 template <typename T, int DIMS>
 const T AABox<T, DIMS>::neg_infinity = -std::numeric_limits<T>::infinity();
 
-}  // namespace math
+}  // namespace Math
 
 }  // namespace Rendering
 

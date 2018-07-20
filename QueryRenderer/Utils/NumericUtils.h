@@ -10,13 +10,15 @@ namespace QueryRenderer {
 
 template <typename T>
 T getNullValue() {
-  THROW_RUNTIME_EX("Values for nulls of type " + std::string(typeid(T).name()) + " is not currently supported.");
+  THROW_RUNTIME_EX("Values for nulls of type " + std::string(typeid(T).name()) +
+                   " is not currently supported.");
   return T();
 }
 
 template <typename T>
 T getNullValue(const SQLTypeInfo& type_info) {
-  // TODO(croot): make specializations so that larger integral types cannot be converted to smaller ones
+  // TODO(croot): make specializations so that larger integral types cannot be converted
+  // to smaller ones
   switch (type_info.get_type()) {
     case kBOOLEAN:
       return static_cast<T>(NULL_BOOLEAN);
@@ -32,8 +34,8 @@ T getNullValue(const SQLTypeInfo& type_info) {
       return static_cast<T>(NULL_BIGINT);
     default:
 #ifndef __CUDACC__
-      THROW_RUNTIME_EX("Converting integral null values to SQL type " + type_info.get_type_name() +
-                       " is not currently supported.");
+      THROW_RUNTIME_EX("Converting integral null values to SQL type " +
+                       type_info.get_type_name() + " is not currently supported.");
 #else
       CHECK(false) << type_info.get_type();
 #endif  // not __CUDACC__
@@ -46,7 +48,8 @@ bool isNullValue(const T val) {
   return val == getNullValue<T>();
 }
 
-template <typename T, typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+template <typename T,
+          typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
 struct FloatingPtTypeSelector {
   using type = float;
 };

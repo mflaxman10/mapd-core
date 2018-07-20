@@ -1,9 +1,9 @@
 #ifndef RENDERING_SETTINGS_STRSETTINGS_H_
 #define RENDERING_SETTINGS_STRSETTINGS_H_
 
-#include <string>
 #include <ostream>
 #include <set>
+#include <string>
 #include <unordered_map>
 
 namespace Rendering {
@@ -37,7 +37,9 @@ enum class StrSetting {
 typedef std::set<StrSetting> StrSettings;
 typedef std::unordered_map<std::string, std::string> StrSettingsMap;
 
-void setSetting(StrSettingsMap& settings, const std::string& setting, const std::string& val);
+void setSetting(StrSettingsMap& settings,
+                const std::string& setting,
+                const std::string& val);
 
 std::string to_string(const StrSetting value);
 

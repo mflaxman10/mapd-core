@@ -8,9 +8,9 @@
 #ifndef STRINGDICTIONARY_LRUCACHE_HPP
 #define STRINGDICTIONARY_LRUCACHE_HPP
 
-#include <unordered_map>
-#include <list>
 #include <cstddef>
+#include <list>
+#include <unordered_map>
 
 template <typename key_t, typename value_t>
 class LruCache {

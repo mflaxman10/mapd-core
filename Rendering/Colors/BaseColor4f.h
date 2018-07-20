@@ -1,9 +1,9 @@
 #ifndef RENDERING_COLORS_BASECOLOR4f_H_
 #define RENDERING_COLORS_BASECOLOR4f_H_
 
+#include "../RenderError.h"
 #include "Types.h"
 #include "Utils.h"
-#include "../RenderError.h"
 
 #ifdef MAPDGL
 #include "../Renderer/GL/TypeGL.h"
@@ -38,7 +38,8 @@ template <class C0Validator = Validators::PassThruValidation<float>,
 class BaseColor4f : BaseOpacityValidator {
  public:
 #ifdef MAPDGL
-  static bool isValidTypeGL(const ::Rendering::GL::TypeGLShPtr& typeGL, bool floatArrayOnly = false) {
+  static bool isValidTypeGL(const ::Rendering::GL::TypeGLShPtr& typeGL,
+                            bool floatArrayOnly = false) {
     CHECK(typeGL);
     auto num = typeGL->numComponents();
     auto baseType = typeGL->baseGLType();
@@ -46,11 +47,14 @@ class BaseColor4f : BaseOpacityValidator {
     return (num == 4 && baseType == gl::GL_FLOAT);
   }
 
-  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(const std::set<std::string>& supportedExtensions) {
+  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(
+      const std::set<std::string>& supportedExtensions) {
     return ::Rendering::GL::TypeGL<float, 4>(supportedExtensions);
   }
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
+      const std::set<std::string>& supportedExtensions) {
+    return ::Rendering::GL::TypeGLShPtr(
+        new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
   }
 #endif  // MAPDGL
 
@@ -63,12 +67,21 @@ class BaseColor4f : BaseOpacityValidator {
                        const C0Validator& c0Validate = C0Validator(),
                        const C1Validator& c1Validate = C1Validator(),
                        const C2Validator& c2Validate = C2Validator())
-      : _colorArray({{c0Validate(c0), c1Validate(c1), c2Validate(c2), opacityValidator(opacity)}}) {}
+      : _colorArray({{c0Validate(c0),
+                      c1Validate(c1),
+                      c2Validate(c2),
+                      opacityValidator(opacity)}}) {}
   explicit BaseColor4f(const std::array<float, 4>& color,
                        const C0Validator& c0Validate = C0Validator(),
                        const C1Validator& c1Validate = C1Validator(),
                        const C2Validator& c2Validate = C2Validator())
-      : BaseColor4f(color[0], color[1], color[2], color[3], c0Validate, c1Validate, c2Validate) {}
+      : BaseColor4f(color[0],
+                    color[1],
+                    color[2],
+                    color[3],
+                    c0Validate,
+                    c1Validate,
+                    c2Validate) {}
 
   BaseColor4f(const BaseColor4f& color) : _colorArray(color._colorArray) {}
   BaseColor4f(const BaseColor4f&& color) : _colorArray(std::move(color._colorArray)) {}
@@ -92,18 +105,24 @@ class BaseColor4f : BaseOpacityValidator {
     _colorArray[3] = opacityValidator(opacity);
   }
 
-  void setFromColor(const ColorUnion& color) { THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS"); }
+  void setFromColor(const ColorUnion& color) {
+    THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS");
+  }
 
   float operator[](unsigned int channel) const { return _colorArray[channel]; }
 
-  void initFromCSSString(const std::string& colorStr) { THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS"); }
+  void initFromCSSString(const std::string& colorStr) {
+    THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS");
+  }
 
   float opacity() const { return _colorArray[3]; }
 
   std::array<float, 4> getColorArray() const { return _colorArray; }
   const std::array<float, 4>& getColorArrayRef() const { return _colorArray; }
 
-  static bool isColorString(const std::string& colorStr) { THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS"); }
+  static bool isColorString(const std::string& colorStr) {
+    THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS");
+  }
 
   operator std::string() const {
     std::ostringstream s;
@@ -124,12 +143,17 @@ class BaseColor4f : BaseOpacityValidator {
   // static const std::array<> funcNames
   // static const std::array<> argRegexStrs
 
-  static bool getNonFuncMatch(const std::string& colorStr, std::smatch& nonFuncMatch) { return false; }
+  static bool getNonFuncMatch(const std::string& colorStr, std::smatch& nonFuncMatch) {
+    return false;
+  }
 
-  void initFromFuncArgs(const std::smatch& argMatch) { THROW_RUNTIME_EX("NEEDS TO BE OVERRIDDEN BY DERIVED CLASS"); }
+  void initFromFuncArgs(const std::smatch& argMatch) {
+    THROW_RUNTIME_EX("NEEDS TO BE OVERRIDDEN BY DERIVED CLASS");
+  }
   void initFromNonFunc(const std::string& colorStr, const std::smatch& nonFuncMatch) {
     // TODO(croot): Give a more detailed reason as to why
-    THROW_RUNTIME_EX("Cannot initialize a Color object from the string \"" + colorStr + "\"");
+    THROW_RUNTIME_EX("Cannot initialize a Color object from the string \"" + colorStr +
+                     "\"");
   }
 
   friend ColorInitializer;
@@ -149,7 +173,8 @@ template <class C0ConvertToFloatChannel,
           class C0Validator = Validators::PassThruValidation<float>,
           class C1Validator = Validators::PassThruValidation<float>,
           class C2Validator = Validators::PassThruValidation<float>>
-class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C0Validator, C1Validator, C2Validator> {
+class BaseColorPacked4f : public BaseOpacityConvertToFloat,
+                          public BaseColor4f<C0Validator, C1Validator, C2Validator> {
  public:
 #ifdef MAPDGL
   static bool isValidTypeGL(const ::Rendering::GL::TypeGLShPtr& typeGL) {
@@ -158,23 +183,28 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C
     auto baseType = typeGL->baseGLType();
 
     return (num == 4 && baseType == gl::GL_FLOAT) ||
-           (num == 1 && (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT || baseType == gl::GL_INT64_NV ||
-                         baseType == gl::GL_UNSIGNED_INT64_NV));
+           (num == 1 &&
+            (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT ||
+             baseType == gl::GL_INT64_NV || baseType == gl::GL_UNSIGNED_INT64_NV));
   }
 
   static bool isPackedTypeGL(const ::Rendering::GL::TypeGLShPtr& typeGL) {
     CHECK(typeGL);
     auto num = typeGL->numComponents();
     auto baseType = typeGL->baseGLType();
-    return (num == 1 && (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT || baseType == gl::GL_INT64_NV ||
-                         baseType == gl::GL_UNSIGNED_INT64_NV));
+    return (num == 1 &&
+            (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT ||
+             baseType == gl::GL_INT64_NV || baseType == gl::GL_UNSIGNED_INT64_NV));
   }
 
-  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(const std::set<std::string>& supportedExtensions) {
+  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(
+      const std::set<std::string>& supportedExtensions) {
     return ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions);
   }
-  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions));
+  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(
+      const std::set<std::string>& supportedExtensions) {
+    return ::Rendering::GL::TypeGLShPtr(
+        new ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions));
   }
 #endif  // MAPDGL
 
@@ -187,53 +217,67 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C
                              const C0Validator& c0Validate = C0Validator(),
                              const C1Validator& c1Validate = C1Validator(),
                              const C2Validator& c2Validate = C2Validator())
-      : BaseColor4f<C0Validator, C1Validator, C2Validator>(c0, c1, c2, opacity, c0Validate, c1Validate, c2Validate) {}
+      : BaseColor4f<C0Validator, C1Validator, C2Validator>(c0,
+                                                           c1,
+                                                           c2,
+                                                           opacity,
+                                                           c0Validate,
+                                                           c1Validate,
+                                                           c2Validate) {}
   explicit BaseColorPacked4f(const std::array<float, 4>& color,
                              const C0Validator& c0Validate = C0Validator(),
                              const C1Validator& c1Validate = C1Validator(),
                              const C2Validator& c2Validate = C2Validator())
-      : BaseColor4f<C0Validator, C1Validator, C2Validator>(color, c0Validate, c1Validate, c2Validate) {}
-
-  explicit BaseColorPacked4f(const uint8_t c0,
-                             const uint8_t c1,
-                             const uint8_t c2,
-                             const uint8_t opacity = 255,
-                             const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                             const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                             const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
-                             const C0Validator& c0Validate = C0Validator(),
-                             const C1Validator& c1Validate = C1Validator(),
-                             const C2Validator& c2Validate = C2Validator())
-      : BaseColor4f<C0Validator, C1Validator, C2Validator>(c0ConvertToFloatChannel(c0),
-                                                           c1ConvertToFloatChannel(c1),
-                                                           c2ConvertToFloatChannel(c2),
-                                                           opacityConvertToFloatChannel(opacity),
+      : BaseColor4f<C0Validator, C1Validator, C2Validator>(color,
                                                            c0Validate,
                                                            c1Validate,
                                                            c2Validate) {}
 
-  explicit BaseColorPacked4f(const std::array<uint8_t, 4>& color,
-                             const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                             const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                             const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
-                             const C0Validator& c0Validate = C0Validator(),
-                             const C1Validator& c1Validate = C1Validator(),
-                             const C2Validator& c2Validate = C2Validator())
-      : BaseColor4f<C0Validator, C1Validator, C2Validator>(c0ConvertToFloatChannel(color[0]),
-                                                           c1ConvertToFloatChannel(color[1]),
-                                                           c2ConvertToFloatChannel(color[2]),
-                                                           opacityConvertToFloatChannel(color[3]),
-                                                           c0Validate,
-                                                           c1Validate,
-                                                           c2Validate) {}
+  explicit BaseColorPacked4f(
+      const uint8_t c0,
+      const uint8_t c1,
+      const uint8_t c2,
+      const uint8_t opacity = 255,
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
+      const C0Validator& c0Validate = C0Validator(),
+      const C1Validator& c1Validate = C1Validator(),
+      const C2Validator& c2Validate = C2Validator())
+      : BaseColor4f<C0Validator, C1Validator, C2Validator>(
+            c0ConvertToFloatChannel(c0),
+            c1ConvertToFloatChannel(c1),
+            c2ConvertToFloatChannel(c2),
+            opacityConvertToFloatChannel(opacity),
+            c0Validate,
+            c1Validate,
+            c2Validate) {}
 
-  explicit BaseColorPacked4f(const uint32_t packedColor,
-                             const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                             const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                             const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
-                             const C0Validator& c0Validate = C0Validator(),
-                             const C1Validator& c1Validate = C1Validator(),
-                             const C2Validator& c2Validate = C2Validator())
+  explicit BaseColorPacked4f(
+      const std::array<uint8_t, 4>& color,
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
+      const C0Validator& c0Validate = C0Validator(),
+      const C1Validator& c1Validate = C1Validator(),
+      const C2Validator& c2Validate = C2Validator())
+      : BaseColor4f<C0Validator, C1Validator, C2Validator>(
+            c0ConvertToFloatChannel(color[0]),
+            c1ConvertToFloatChannel(color[1]),
+            c2ConvertToFloatChannel(color[2]),
+            opacityConvertToFloatChannel(color[3]),
+            c0Validate,
+            c1Validate,
+            c2Validate) {}
+
+  explicit BaseColorPacked4f(
+      const uint32_t packedColor,
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
+      const C0Validator& c0Validate = C0Validator(),
+      const C1Validator& c1Validate = C1Validator(),
+      const C2Validator& c2Validate = C2Validator())
       : BaseColor4f<C0Validator, C1Validator, C2Validator>(
             c0ConvertToFloatChannel(static_cast<uint8_t>((packedColor >> 24) & 0xFF)),
             c1ConvertToFloatChannel(static_cast<uint8_t>((packedColor >> 16) & 0xFF)),
@@ -244,32 +288,35 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C
             c2Validate) {}
 
   ~BaseColorPacked4f() {}
-  void setFromPackedComponents(const uint8_t c0,
-                               const uint8_t c1,
-                               const uint8_t c2,
-                               const uint8_t opacity = 255,
-                               const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                               const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                               const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
-                               const C0Validator& c0Validate = C0Validator(),
-                               const C1Validator& c1Validate = C1Validator(),
-                               const C2Validator& c2Validate = C2Validator()) {
-    BaseColor4f<C0Validator, C1Validator, C2Validator>::set(c0ConvertToFloatChannel(c0),
-                                                            c1ConvertToFloatChannel(c1),
-                                                            c2ConvertToFloatChannel(c2),
-                                                            opacityConvertToFloatChannel(opacity),
-                                                            c0Validate,
-                                                            c1Validate,
-                                                            c2Validate);
+  void setFromPackedComponents(
+      const uint8_t c0,
+      const uint8_t c1,
+      const uint8_t c2,
+      const uint8_t opacity = 255,
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
+      const C0Validator& c0Validate = C0Validator(),
+      const C1Validator& c1Validate = C1Validator(),
+      const C2Validator& c2Validate = C2Validator()) {
+    BaseColor4f<C0Validator, C1Validator, C2Validator>::set(
+        c0ConvertToFloatChannel(c0),
+        c1ConvertToFloatChannel(c1),
+        c2ConvertToFloatChannel(c2),
+        opacityConvertToFloatChannel(opacity),
+        c0Validate,
+        c1Validate,
+        c2Validate);
   }
 
-  void setFromPackedColor(const uint32_t packedColor,
-                          const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                          const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                          const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
-                          const C0Validator& c0Validate = C0Validator(),
-                          const C1Validator& c1Validate = C1Validator(),
-                          const C2Validator& c2Validate = C2Validator()) {
+  void setFromPackedColor(
+      const uint32_t packedColor,
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel(),
+      const C0Validator& c0Validate = C0Validator(),
+      const C1Validator& c1Validate = C1Validator(),
+      const C2Validator& c2Validate = C2Validator()) {
     BaseColor4f<C0Validator, C1Validator, C2Validator>::set(
         c0ConvertToFloatChannel(static_cast<uint8_t>((packedColor >> 24) & 0xFF)),
         c1ConvertToFloatChannel(static_cast<uint8_t>((packedColor >> 16) & 0xFF)),
@@ -280,9 +327,11 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat, public BaseColor4f<C
         c2Validate);
   }
 
-  uint32_t getPackedColor(const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
-                          const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
-                          const C2ConvertToFloatChannel& c2ConvertToFloatChannel = C2ConvertToFloatChannel()) const {
+  uint32_t getPackedColor(
+      const C0ConvertToFloatChannel& c0ConvertToFloatChannel = C0ConvertToFloatChannel(),
+      const C1ConvertToFloatChannel& c1ConvertToFloatChannel = C1ConvertToFloatChannel(),
+      const C2ConvertToFloatChannel& c2ConvertToFloatChannel =
+          C2ConvertToFloatChannel()) const {
     uint32_t rtn(0);
     auto& colorArray = BaseColor4f<C0Validator, C1Validator, C2Validator>::_colorArray;
 

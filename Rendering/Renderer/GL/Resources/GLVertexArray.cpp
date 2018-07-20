@@ -1,8 +1,8 @@
 #include "GLVertexArray.h"
-#include "GLVertexBuffer.h"
-#include "GLIndexBuffer.h"
 #include "../GLRenderer.h"
 #include "../GLResourceManager.h"
+#include "GLIndexBuffer.h"
+#include "GLVertexBuffer.h"
 
 using namespace gl;
 
@@ -22,9 +22,10 @@ GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
   _initialize(vboAttrToShaderAttrMap, iboPtr, getGLRenderer());
 }
 
-GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
-                             const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                             const GLIndexBufferShPtr& iboPtr)
+GLVertexArray::GLVertexArray(
+    const RendererWkPtr& rendererPtr,
+    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
+    const GLIndexBufferShPtr& iboPtr)
     : GLVertexArray(rendererPtr) {
   _initialize(vboLayoutAttrToShaderAttrMap, iboPtr, getGLRenderer());
 }
@@ -35,7 +36,11 @@ GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
                              const size_t numInstancesPerAttr,
                              const GLIndexBufferShPtr& instancedIboPtr)
     : GLVertexArray(rendererPtr) {
-  _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr, getGLRenderer());
+  _initialize(instancedAttrMap,
+              instancesAttrMap,
+              numInstancesPerAttr,
+              instancedIboPtr,
+              getGLRenderer());
 }
 
 GLVertexArray::~GLVertexArray() {
@@ -101,23 +106,29 @@ void GLVertexArray::validateBuffers() {
       if (!vbo->hasBufferLayout(boundLayoutData.first)) {
         layoutToUse = vbo->getBufferLayoutAtOffset(boundLayoutData.second.second);
         if (!layoutToUse || *layoutToUse != *boundLayoutData.first) {
-          THROW_RUNTIME_EX("A buffer layout that is used by vertex array " + ::Rendering::GL::to_string(getRsrcId()) +
-                           " is no longer attached to the vertex buffer associated with it. The vertex array is now "
-                           "unusable. The vertex array will need to be re-initialized to be usable.");
+          THROW_RUNTIME_EX(
+              "A buffer layout that is used by vertex array " +
+              ::Rendering::GL::to_string(getRsrcId()) +
+              " is no longer attached to the vertex buffer associated with it. The "
+              "vertex array is now "
+              "unusable. The vertex array will need to be re-initialized to be usable.");
 
           setUnusable();
           break;
         }
-        bufferReplacements.emplace_back(std::make_pair(boundLayoutData.first, layoutToUse));
+        bufferReplacements.emplace_back(
+            std::make_pair(boundLayoutData.first, layoutToUse));
       } else {
         layoutToUse = boundLayoutData.first;
       }
 
       layoutData = vbo->getBufferLayoutData(layoutToUse);
       if (layoutData.second != boundLayoutData.second.second) {
-        THROW_RUNTIME_EX("A buffer layout used by vertex array " + ::Rendering::GL::to_string(getRsrcId()) +
-                         " has had its offset changed. The vertex array is now "
-                         "unusable. The vertex array will need to be re-initialized to be usable.");
+        THROW_RUNTIME_EX(
+            "A buffer layout used by vertex array " +
+            ::Rendering::GL::to_string(getRsrcId()) +
+            " has had its offset changed. The vertex array is now "
+            "unusable. The vertex array will need to be re-initialized to be usable.");
 
         setUnusable();
         break;
@@ -165,7 +176,8 @@ void GLVertexArray::validateBuffers() {
 
   if (_boundIboPtr.ibo_real_ptr && _boundIboPtr.ibo_wk_ptr.expired()) {
     THROW_RUNTIME_EX("The ibo used by vertex array " + std::to_string(getId()) +
-                     " has been removed. The vertex array is now unusable. The vertex array will need to be "
+                     " has been removed. The vertex array is now unusable. The vertex "
+                     "array will need to be "
                      "re-initialized to be usable.");
     setUnusable();
   }
@@ -177,7 +189,8 @@ void GLVertexArray::validateBuffers() {
   _setDirtyFlag(false);
 }
 
-bool GLVertexArray::usesVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const {
+bool GLVertexArray::usesVbo(const GLVertexBufferShPtr& vbo,
+                            const GLBufferLayoutShPtr& layout) const {
   if (!vbo) {
     return false;
   }
@@ -185,7 +198,8 @@ bool GLVertexArray::usesVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayout
   return usesVbo(vbo.get(), layout);
 }
 
-bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const {
+bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
+                            const GLBufferLayoutShPtr& layout) const {
   auto itr = _usedVbos.find(vbo);
   if (itr != _usedVbos.end() && !itr->second.vboPtr.expired()) {
     if (!layout) {
@@ -266,9 +280,10 @@ void GLVertexArray::initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttr
   }
 }
 
-void GLVertexArray::initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                               const GLIndexBufferShPtr& iboPtr,
-                               GLRenderer* renderer) {
+void GLVertexArray::initialize(
+    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
+    const GLIndexBufferShPtr& iboPtr,
+    GLRenderer* renderer) {
   GLRenderer* rendererToUse = renderer;
   GLRenderer* myRenderer = dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
 
@@ -298,9 +313,11 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
                                        const size_t numInstancesPerAttr) {
   auto vbo = vboLayout.first;
   auto layout = vboLayout.second;
-  RUNTIME_EX_ASSERT(vboLayout.second != nullptr || vboLayout.first->getNumBufferLayouts() == 1,
-                    "Cannot initialize vertex array - the vbo must have exactly 1 layout attached, but it has " +
-                        std::to_string(vboLayout.first->getNumBufferLayouts()) + " buffer layouts");
+  RUNTIME_EX_ASSERT(
+      vboLayout.second != nullptr || vboLayout.first->getNumBufferLayouts() == 1,
+      "Cannot initialize vertex array - the vbo must have exactly 1 layout attached, but "
+      "it has " +
+          std::to_string(vboLayout.first->getNumBufferLayouts()) + " buffer layouts");
 
   if (layout == nullptr) {
     layout = vbo->getBufferLayoutAtIndex(0);
@@ -313,7 +330,8 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
     vbo->_bindToShaderInternal(shader, layout, "", "", numInstancesPerAttr);
   } else {
     for (auto& attrPair : attrPairs) {
-      vbo->_bindToShaderInternal(shader, layout, attrPair.first, attrPair.second, numInstancesPerAttr);
+      vbo->_bindToShaderInternal(
+          shader, layout, attrPair.first, attrPair.second, numInstancesPerAttr);
     }
   }
 
@@ -323,12 +341,14 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
   _boundVboPtr.second = layout;
 }
 
-std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize(GLRenderer* renderer) {
+std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize(
+    GLRenderer* renderer) {
   // TODO(croot): make this thread safe?
   validateRenderer(__FILE__, __LINE__, renderer);
 
   RUNTIME_EX_ASSERT(renderer->hasBoundShader(),
-                    "Cannot initialize vertex array object. A shader needs to be bound to the renderer for vertex "
+                    "Cannot initialize vertex array object. A shader needs to be bound "
+                    "to the renderer for vertex "
                     "array initialization.");
 
   GLShaderShPtr shaderPtr = renderer->getBoundShader();
@@ -345,7 +365,10 @@ std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize(GLR
   return std::make_tuple(shaderPtr, currVao, currVbo, currIbo);
 }
 
-void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr, GLint currVao, GLint currVbo, GLint currIbo) {
+void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr,
+                                    GLint currVao,
+                                    GLint currVbo,
+                                    GLint currIbo) {
   if (iboPtr) {
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboPtr->getId()));
   }
@@ -374,13 +397,17 @@ void GLVertexArray::_initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAtt
     _setVboLayoutAttrs(shader.get(), std::make_pair(vbo, nullptr), attrPairs);
   }
 
-  _postInitialize(iboPtr, std::get<1>(preInitData), std::get<2>(preInitData), std::get<3>(preInitData));
+  _postInitialize(iboPtr,
+                  std::get<1>(preInitData),
+                  std::get<2>(preInitData),
+                  std::get<3>(preInitData));
   _setDirtyFlag(false);
 }
 
-void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                                const GLIndexBufferShPtr& iboPtr,
-                                GLRenderer* renderer) {
+void GLVertexArray::_initialize(
+    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
+    const GLIndexBufferShPtr& iboPtr,
+    GLRenderer* renderer) {
   auto preInitData = _preInitialize(renderer);
   auto shader = std::get<0>(preInitData);
 
@@ -388,7 +415,10 @@ void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAtt
     _setVboLayoutAttrs(shader.get(), item.first, item.second);
   }
 
-  _postInitialize(iboPtr, std::get<1>(preInitData), std::get<2>(preInitData), std::get<3>(preInitData));
+  _postInitialize(iboPtr,
+                  std::get<1>(preInitData),
+                  std::get<2>(preInitData),
+                  std::get<3>(preInitData));
   _setDirtyFlag(false);
 }
 
@@ -408,7 +438,10 @@ void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAtt
     _setVboLayoutAttrs(shader.get(), item.first, item.second, numInstancesPerAttr);
   }
 
-  _postInitialize(instancedIboPtr, std::get<1>(preInitData), std::get<2>(preInitData), std::get<3>(preInitData));
+  _postInitialize(instancedIboPtr,
+                  std::get<1>(preInitData),
+                  std::get<2>(preInitData),
+                  std::get<3>(preInitData));
   _setDirtyFlag(false);
 }
 
@@ -422,8 +455,9 @@ void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo,
     CHECK(isInstancesBuffer == itr->second.isInstancesVbo);
     itr->second.layouts.insert({layout, std::move(data)});
   } else {
-    auto emplacertn =
-        _usedVbos.emplace(std::piecewise_construct, std::forward_as_tuple(vbo.get()), std::forward_as_tuple());
+    auto emplacertn = _usedVbos.emplace(std::piecewise_construct,
+                                        std::forward_as_tuple(vbo.get()),
+                                        std::forward_as_tuple());
     CHECK(emplacertn.second);
     emplacertn.first->second.vboPtr = vbo;
     emplacertn.first->second.layouts.insert({layout, std::move(data)});

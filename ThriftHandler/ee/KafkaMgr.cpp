@@ -9,25 +9,26 @@
 
 #include "KafkaMgr.h"
 
+#include <getopt.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include <cstdio>
-#include <cstring>
-#include <getopt.h>
-#include <unistd.h>
-#include <sys/time.h>
 #include <thread>
 #include "rapidjson/document.h"
-#include "rapidjson/writer.h"
-#include "rapidjson/stringbuffer.h"
 #include "rapidjson/error/en.h"
+#include "rapidjson/stringbuffer.h"
+#include "rapidjson/writer.h"
 
 #include <glog/logging.h>
 
 template <typename K>
 inline K deserializeThrift(const char* cstr, size_t len, K obj) {
-  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>((uint8_t*)cstr, len);
+  auto buffer =
+      mapd::make_shared<apache::thrift::transport::TMemoryBuffer>((uint8_t*)cstr, len);
   auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   K t;
   t.read(proto.get());
@@ -43,8 +44,9 @@ KafkaMgr::KafkaMgr(std::string topic,
 };
 
 KafkaMgr::~KafkaMgr() {
-  for (auto& t : kafka_threads_)
+  for (auto& t : kafka_threads_) {
     t.join();
+  }
 
   while (producer_->outq_len() > 0) {
     LOG(ERROR) << "Waiting for " << producer_->outq_len();
@@ -99,7 +101,8 @@ void KafkaMgr::create_producer() {
 // we send a message to kafka and then wait to get that message back from consumer
 // this means we are up to date on the queue and can execute this operation
 // currently expect to see message within 30 secs
-bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid, const std::string msg) {
+bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid,
+                                                  const std::string msg) {
   // send the message
   producer_->poll(0);
 
@@ -112,13 +115,14 @@ bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid, const 
   /*
    * Produce message
    */
-  RdKafka::ErrorCode resp = producer_->produce(topicHandle_,
-                                               partition_,
-                                               RdKafka::Producer::RK_MSG_COPY /* Copy payload */,
-                                               const_cast<char*>(msg.c_str()),
-                                               msg.size(),
-                                               &uuid,
-                                               NULL);
+  RdKafka::ErrorCode resp =
+      producer_->produce(topicHandle_,
+                         partition_,
+                         RdKafka::Producer::RK_MSG_COPY /* Copy payload */,
+                         const_cast<char*>(msg.c_str()),
+                         msg.size(),
+                         &uuid,
+                         NULL);
 
   if (resp != RdKafka::ERR_NO_ERROR) {
     LOG(ERROR) << " Produce failed: " << RdKafka::err2str(resp);
@@ -135,11 +139,13 @@ bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid, const 
   {
     std::unique_lock<std::mutex> lk(cv_m);
     std::chrono::seconds wait_time(30);  // MAT make this configurable TODO.
-    // This is the max time we can accept for a local message to become  visible on the local server
-    // The assumption here is that processing of larger loads etc are async only ctas is a risk
+    // This is the max time we can accept for a local message to become  visible on the
+    // local server The assumption here is that processing of larger loads etc are async
+    // only ctas is a risk
 
     if (cv.wait_for(lk, wait_time, [&] {
-          return (list_recv_uuid_.end() != std::find(list_recv_uuid_.begin(), list_recv_uuid_.end(), uuid));
+          return (list_recv_uuid_.end() !=
+                  std::find(list_recv_uuid_.begin(), list_recv_uuid_.end(), uuid));
         })) {
       VLOG(1) << "UUID " << uuid << " matches continue and execute local ";
       auto it = std::find(list_recv_uuid_.begin(), list_recv_uuid_.end(), uuid);
@@ -181,16 +187,18 @@ class EventCb : public RdKafka::EventCb {
         break;
 
       case RdKafka::Event::EVENT_LOG:
-        LOG(INFO) << "LOG-" << event.severity() << "-" << event.fac().c_str() << ":" << event.str().c_str();
+        LOG(INFO) << "LOG-" << event.severity() << "-" << event.fac().c_str() << ":"
+                  << event.str().c_str();
         break;
 
       case RdKafka::Event::EVENT_THROTTLE:
-        LOG(INFO) << "THROTTLED: " << event.throttle_time() << "ms by " << event.broker_name() << " id "
-                  << (int)event.broker_id();
+        LOG(INFO) << "THROTTLED: " << event.throttle_time() << "ms by "
+                  << event.broker_name() << " id " << (int)event.broker_id();
         break;
 
       default:
-        LOG(INFO) << "EVENT " << event.type() << " (" << RdKafka::err2str(event.err()) << "): " << event.str();
+        LOG(INFO) << "EVENT " << event.type() << " (" << RdKafka::err2str(event.err())
+                  << "): " << event.str();
         break;
     }
   }
@@ -199,8 +207,10 @@ class EventCb : public RdKafka::EventCb {
 class RebalanceCb : public RdKafka::RebalanceCb {
  private:
   static void part_list_print(const std::vector<RdKafka::TopicPartition*>& partitions) {
-    for (unsigned int i = 0; i < partitions.size(); i++)
-      LOG(INFO) << "\t" << partitions[i]->topic() << "[" << partitions[i]->partition() << "]";
+    for (unsigned int i = 0; i < partitions.size(); i++) {
+      LOG(INFO) << "\t" << partitions[i]->topic() << "[" << partitions[i]->partition()
+                << "]";
+    }
   }
 
  public:
@@ -235,26 +245,32 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
       ts = message->timestamp();
       if (ts.type != RdKafka::MessageTimestamp::MSG_TIMESTAMP_NOT_AVAILABLE) {
         std::string tsname = "?";
-        if (ts.type == RdKafka::MessageTimestamp::MSG_TIMESTAMP_CREATE_TIME)
+        if (ts.type == RdKafka::MessageTimestamp::MSG_TIMESTAMP_CREATE_TIME) {
           tsname = "create time";
-        else if (ts.type == RdKafka::MessageTimestamp::MSG_TIMESTAMP_LOG_APPEND_TIME)
+        } else if (ts.type == RdKafka::MessageTimestamp::MSG_TIMESTAMP_LOG_APPEND_TIME) {
           tsname = "log append time";
+        }
         VLOG(1) << "Timestamp: " << tsname << " " << ts.timestamp << std::endl;
       }
 
       char buffer[message->len() + 1];
-      sprintf(buffer, "%.*s\n", static_cast<int>(message->len()), static_cast<const char*>(message->payload()));
+      sprintf(buffer,
+              "%.*s\n",
+              static_cast<int>(message->len()),
+              static_cast<const char*>(message->payload()));
       VLOG(1) << "Full Message received is :'" << buffer << "'";
 
       if (message->key()) {
         VLOG(1) << "Key: " << *message->key();
       } else {
-        LOG(ERROR) << "NO KEY: This message has no key, all messages should have a key this is a bad message";
+        LOG(ERROR) << "NO KEY: This message has no key, all messages should have a key "
+                      "this is a bad message";
         LOG(ERROR) << "NO KEY: ignoring this message";
         return;
       }
 
-      rapidjson::Document document;  // Default template parameter uses UTF8 and MemoryPoolAllocator.
+      rapidjson::Document
+          document;  // Default template parameter uses UTF8 and MemoryPoolAllocator.
       document.Parse(buffer);
 
       if (document.HasParseError()) {
@@ -269,7 +285,8 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
       bool process_interactive = false;
       {
         std::lock_guard<std::mutex> lk(KafkaMgr::cv_m);
-        auto it = std::find(list_sent_uuid_.begin(), list_sent_uuid_.end(), *message->key());
+        auto it =
+            std::find(list_sent_uuid_.begin(), list_sent_uuid_.end(), *message->key());
         if (it != list_sent_uuid_.end()) {
           list_recv_uuid_.erase(it);
 
@@ -430,7 +447,8 @@ void KafkaMgr::work() {
    */
   RdKafka::ErrorCode err = consumer->subscribe(topics);
   if (err) {
-    LOG(FATAL) << "Failed to subscribe to " << topics.size() << " topics: " << RdKafka::err2str(err);
+    LOG(FATAL) << "Failed to subscribe to " << topics.size()
+               << " topics: " << RdKafka::err2str(err);
   }
 
   /*
@@ -479,7 +497,8 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
 
 void KafkaMgr::create_frontend_view(const rapidjson::Document& document) {
   TSessionId session;
-  mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+  mapd_handler_->internal_connect(
+      session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
   mapd_handler_->create_frontend_view(session,
                                       document[K_VIEW_NAME].GetString(),
                                       document[K_VIEW_STATE].GetString(),
@@ -491,7 +510,8 @@ void KafkaMgr::create_frontend_view(const rapidjson::Document& document) {
 void KafkaMgr::create_table(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TRowDescriptor row_desc;
     for (auto& v : document[K_TROWDESCRIPTOR].GetArray()) {
       v.GetString();
@@ -500,13 +520,16 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
       row_desc.push_back(t);
     }
 
-    TTableType::type table_type = static_cast<TTableType::type>(document[K_TABLE_TYPE].GetInt());
+    TTableType::type table_type =
+        static_cast<TTableType::type>(document[K_TABLE_TYPE].GetInt());
 
     TCreateParams create_params;
-    create_params =
-        deserializeThrift(document[K_TCREATEPARAMS].GetString(), document[K_TCREATEPARAMS].GetStringLength(), create_params);
+    create_params = deserializeThrift(document[K_TCREATEPARAMS].GetString(),
+                                      document[K_TCREATEPARAMS].GetStringLength(),
+                                      create_params);
 
-    mapd_handler_->create_table(session, document[K_TABLE_NAME].GetString(), row_desc, table_type, create_params);
+    mapd_handler_->create_table(
+        session, document[K_TABLE_NAME].GetString(), row_desc, table_type, create_params);
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
@@ -517,13 +540,17 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
 void KafkaMgr::import_table(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TCopyParams copy_params;
-    copy_params =
-        deserializeThrift(document[K_TCOPYPARAMS].GetString(), document[K_TCOPYPARAMS].GetStringLength(), copy_params);
+    copy_params = deserializeThrift(document[K_TCOPYPARAMS].GetString(),
+                                    document[K_TCOPYPARAMS].GetStringLength(),
+                                    copy_params);
 
-    mapd_handler_->import_table(
-        session, document[K_TABLE_NAME].GetString(), document[K_FILE_NAME].GetString(), copy_params);
+    mapd_handler_->import_table(session,
+                                document[K_TABLE_NAME].GetString(),
+                                document[K_FILE_NAME].GetString(),
+                                copy_params);
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
@@ -534,16 +561,20 @@ void KafkaMgr::import_table(const rapidjson::Document& document) {
 void KafkaMgr::create_link(const rapidjson::Document& document) {
   TSessionId session;
   std::string _return;
-  mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-  mapd_handler_->create_link(
-      _return, session, document[K_VIEW_STATE].GetString(), document[K_VIEW_METADATA].GetString());
+  mapd_handler_->internal_connect(
+      session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+  mapd_handler_->create_link(_return,
+                             session,
+                             document[K_VIEW_STATE].GetString(),
+                             document[K_VIEW_METADATA].GetString());
   mapd_handler_->disconnect(session);
 }
 
 void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     std::vector<TRow> rows;
     for (auto& v : document[K_TROW_VECTOR].GetArray()) {
       v.GetString();
@@ -565,7 +596,8 @@ void KafkaMgr::import_geo_table(const rapidjson::Document& document){};
 void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
     mapd_handler_->delete_frontend_view(session, document[K_VIEW_NAME].GetString());
 
@@ -578,9 +610,11 @@ void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
 void KafkaMgr::sql_execute(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TQueryResult tret;
-    mapd_handler_->sql_execute(tret, session, document[K_QUERY].GetString(), true, "", -1, -1);
+    mapd_handler_->sql_execute(
+        tret, session, document[K_QUERY].GetString(), true, "", -1, -1);
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
@@ -621,5 +655,6 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
       import_table(document);
       return;
   }
-  LOG(FATAL) << "Unknown message type recieved on HA queue :" << msg_type << "UUID " << document[K_UUID].GetString();
+  LOG(FATAL) << "Unknown message type recieved on HA queue :" << msg_type << "UUID "
+             << document[K_UUID].GetString();
 };

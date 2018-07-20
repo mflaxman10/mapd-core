@@ -10,44 +10,69 @@ namespace GL {
 namespace Resources {
 
 static void initializeAttrTypes(
-    std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>& attrTypeInfo,
+    std::array<TypeGLUqPtr,
+               static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>&
+        attrTypeInfo,
     const std::set<std::string>& ext) {
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT)].reset(new TypeGL<unsigned int, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI)].reset(new TypeGL<unsigned int, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI)].reset(new TypeGL<unsigned int, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI)].reset(new TypeGL<unsigned int, 4>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT)].reset(
+      new TypeGL<unsigned int, 1>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI)].reset(
+      new TypeGL<unsigned int, 2>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI)].reset(
+      new TypeGL<unsigned int, 3>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI)].reset(
+      new TypeGL<unsigned int, 4>(ext));
   attrTypeInfo[static_cast<int>(GLBufferAttrType::INT)].reset(new TypeGL<int, 1>(ext));
   attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I)].reset(new TypeGL<int, 2>(ext));
   attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I)].reset(new TypeGL<int, 3>(ext));
   attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I)].reset(new TypeGL<int, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::FLOAT)].reset(new TypeGL<float, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2F)].reset(new TypeGL<float, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3F)].reset(new TypeGL<float, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4F)].reset(new TypeGL<float, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::DOUBLE)].reset(new TypeGL<double, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2D)].reset(new TypeGL<double, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3D)].reset(new TypeGL<double, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4D)].reset(new TypeGL<double, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT64)].reset(new TypeGL<uint64_t, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI64)].reset(new TypeGL<uint64_t, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI64)].reset(new TypeGL<uint64_t, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI64)].reset(new TypeGL<uint64_t, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT64)].reset(new TypeGL<int64_t, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I64)].reset(new TypeGL<int64_t, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I64)].reset(new TypeGL<int64_t, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I64)].reset(new TypeGL<int64_t, 4>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::FLOAT)].reset(
+      new TypeGL<float, 1>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2F)].reset(
+      new TypeGL<float, 2>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3F)].reset(
+      new TypeGL<float, 3>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4F)].reset(
+      new TypeGL<float, 4>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::DOUBLE)].reset(
+      new TypeGL<double, 1>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2D)].reset(
+      new TypeGL<double, 2>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3D)].reset(
+      new TypeGL<double, 3>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4D)].reset(
+      new TypeGL<double, 4>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT64)].reset(
+      new TypeGL<uint64_t, 1>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI64)].reset(
+      new TypeGL<uint64_t, 2>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI64)].reset(
+      new TypeGL<uint64_t, 3>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI64)].reset(
+      new TypeGL<uint64_t, 4>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT64)].reset(
+      new TypeGL<int64_t, 1>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I64)].reset(
+      new TypeGL<int64_t, 2>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I64)].reset(
+      new TypeGL<int64_t, 3>(ext));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I64)].reset(
+      new TypeGL<int64_t, 4>(ext));
 };
 
 std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>
     GLBaseBufferLayout::attrTypeInfo;
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const unsigned int a, const int numComponents) {
-  RUNTIME_EX_ASSERT(numComponents == 1, "Only 1 component of unsigned ints are currently supported.");
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const unsigned int a,
+                                                       const int numComponents) {
+  RUNTIME_EX_ASSERT(numComponents == 1,
+                    "Only 1 component of unsigned ints are currently supported.");
 
   return GLBufferAttrType::UINT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int a, const int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int a,
+                                                       const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::INT;
@@ -58,13 +83,15 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int a, const int nu
     case 4:
       return GLBufferAttrType::VEC4I;
     default:
-      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) + ". Need 1-4 components.");
+      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
+                       ". Need 1-4 components.");
   }
 
   return GLBufferAttrType::INT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const float a, const int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const float a,
+                                                       const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::FLOAT;
@@ -75,13 +102,15 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const float a, const int 
     case 4:
       return GLBufferAttrType::VEC4F;
     default:
-      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) + ". Need 1-4 components.");
+      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
+                       ". Need 1-4 components.");
   }
 
   return GLBufferAttrType::FLOAT;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const double a, const int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const double a,
+                                                       const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::DOUBLE;
@@ -92,13 +121,15 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const double a, const int
     case 4:
       return GLBufferAttrType::VEC4D;
     default:
-      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) + ". Need 1-4 components.");
+      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
+                       ". Need 1-4 components.");
   }
 
   return GLBufferAttrType::DOUBLE;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const uint64_t a, const int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const uint64_t a,
+                                                       const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::UINT64;
@@ -109,13 +140,15 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const uint64_t a, const i
     case 4:
       return GLBufferAttrType::VEC4UI64;
     default:
-      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) + ". Need 1-4 components.");
+      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
+                       ". Need 1-4 components.");
   }
 
   return GLBufferAttrType::UINT64;
 }
 
-GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int64_t a, const int numComponents) {
+GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int64_t a,
+                                                       const int numComponents) {
   switch (numComponents) {
     case 1:
       return GLBufferAttrType::INT64;
@@ -126,16 +159,20 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const int64_t a, const in
     case 4:
       return GLBufferAttrType::VEC4I64;
     default:
-      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) + ". Need 1-4 components.");
+      THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
+                       ". Need 1-4 components.");
   }
 
   return GLBufferAttrType::INT64;
 }
 
 GLBaseBufferLayout::GLBaseBufferLayout(const GLBaseBufferLayout& layout)
-    : _layoutType(layout._layoutType), _attrMap(layout._attrMap), _itemByteSize(layout._itemByteSize) {}
+    : _layoutType(layout._layoutType)
+    , _attrMap(layout._attrMap)
+    , _itemByteSize(layout._itemByteSize) {}
 
-GLBaseBufferLayout::GLBaseBufferLayout(const std::set<std::string>& supportedExtensions, GLBufferLayoutType layoutType)
+GLBaseBufferLayout::GLBaseBufferLayout(const std::set<std::string>& supportedExtensions,
+                                       GLBufferLayoutType layoutType)
     : _layoutType(layoutType), _itemByteSize(0) {
   if (attrTypeInfo.size() && !attrTypeInfo[0]) {
     initializeAttrTypes(attrTypeInfo, supportedExtensions);
@@ -152,7 +189,8 @@ TypeGLShPtr GLBaseBufferLayout::getAttributeTypeGL(const std::string& attrName) 
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
-                    "GLBaseBufferLayout::getAttributeTypeGL(): attribute " + attrName + " does not exist in layout.");
+                    "GLBaseBufferLayout::getAttributeTypeGL(): attribute " + attrName +
+                        " does not exist in layout.");
 
   return itr->typeInfo->clone();
 }
@@ -164,19 +202,22 @@ GLBufferAttrType GLBaseBufferLayout::getAttributeType(const std::string& attrNam
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
-                    "GLBaseBufferLayout::getAttributeType(): attribute \"" + attrName + "\" does not exist in layout.");
+                    "GLBaseBufferLayout::getAttributeType(): attribute \"" + attrName +
+                        "\" does not exist in layout.");
 
   return itr->type;
 }
 
-const GLBufferAttrInfo& GLBaseBufferLayout::getAttributeInfo(const std::string& attrName) const {
+const GLBufferAttrInfo& GLBaseBufferLayout::getAttributeInfo(
+    const std::string& attrName) const {
   // TODO(croot): consolidate this code with those in the above two functions
   // into a single getBufferAttrInfo func or something.
   const BufferAttrMap_by_name& nameLookup = _attrMap.get<name>();
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
-                    "GLBaseBufferLayout::getAttributeInfo(): attribute " + attrName + " does not exist in layout.");
+                    "GLBaseBufferLayout::getAttributeInfo(): attribute " + attrName +
+                        " does not exist in layout.");
 
   return *itr;
 }
@@ -203,26 +244,34 @@ bool GLBaseBufferLayout::operator==(const GLBaseBufferLayout& layoutPtr) const {
 }
 
 const GLBufferAttrInfo& GLBaseBufferLayout::operator[](const size_t i) const {
-  RUNTIME_EX_ASSERT(i < _attrMap.size(),
-                    "GLBaseBufferLayout::operator[]: cannot retrieve attribute info at index: " + std::to_string(i) +
-                        ". The layout only has " + std::to_string(_attrMap.size()) + " attributes.");
+  RUNTIME_EX_ASSERT(
+      i < _attrMap.size(),
+      "GLBaseBufferLayout::operator[]: cannot retrieve attribute info at index: " +
+          std::to_string(i) + ". The layout only has " + std::to_string(_attrMap.size()) +
+          " attributes.");
 
   return _attrMap[i];
 }
 
-void GLCustomBufferLayout::addAttribute(const std::string& attrName, GLBufferAttrType type, int stride, int offset) {
+void GLCustomBufferLayout::addAttribute(const std::string& attrName,
+                                        GLBufferAttrType type,
+                                        int stride,
+                                        int offset) {
   RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                    "GLCustomBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
-  _attrMap.emplace_back(attrName, type, attrTypeInfo[static_cast<int>(type)].get(), stride, offset);
+                    "GLCustomBufferLayout::addAttribute(): attribute " + attrName +
+                        " already exists in the layout.");
+  _attrMap.emplace_back(
+      attrName, type, attrTypeInfo[static_cast<int>(type)].get(), stride, offset);
 
   int enumVal = static_cast<int>(type);
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
 
-void GLInterleavedBufferLayout::addAttribute(const std::string& attrName, const GLBufferAttrType type) {
-  RUNTIME_EX_ASSERT(
-      !hasAttribute(attrName) && attrName.length(),
-      "GLInterleavedBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
+void GLInterleavedBufferLayout::addAttribute(const std::string& attrName,
+                                             const GLBufferAttrType type) {
+  RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
+                    "GLInterleavedBufferLayout::addAttribute(): attribute " + attrName +
+                        " already exists in the layout.");
 
   // TODO(croot), set the stride of all currently existing attrs, or leave
   // that for when the layout is bound to the renderer/shader/VAO
@@ -257,8 +306,10 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
     BufferAttrMap_by_name::iterator itr;
 
     RUNTIME_EX_ASSERT((itr = nameLookup.find(attr)) != nameLookup.end(),
-                      "GLInterleavedBufferLayout::bindToShader(): attribute " + attr + " does not exist in layout.");
-    attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : itr->name);
+                      "GLInterleavedBufferLayout::bindToShader(): attribute " + attr +
+                          " does not exist in layout.");
+    attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr
+                                                                           : itr->name);
     attrPtr = itr->typeInfo;
     attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + itr->offset);
 
@@ -268,13 +319,15 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
   }
 }
 
-void GLSequentialBufferLayout::addAttribute(const std::string& attrName, GLBufferAttrType type) {
-  RUNTIME_EX_ASSERT(
-      !hasAttribute(attrName) && attrName.length(),
-      "GLSequentialBufferLayout::addAttribute(): attribute " + attrName + " already exists in the layout.");
+void GLSequentialBufferLayout::addAttribute(const std::string& attrName,
+                                            GLBufferAttrType type) {
+  RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
+                    "GLSequentialBufferLayout::addAttribute(): attribute " + attrName +
+                        " already exists in the layout.");
 
   int enumVal = static_cast<int>(type);
-  _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1);
+  _attrMap.emplace_back(
+      attrName, type, attrTypeInfo[enumVal].get(), attrTypeInfo[enumVal]->numBytes(), -1);
 
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
@@ -307,13 +360,15 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
     }
   } else {
     RUNTIME_EX_ASSERT(hasAttribute(attr),
-                      "GLSequentialBufferLayout::bindToRenderer(): attribute " + attr + " doesn't exist in layout.");
+                      "GLSequentialBufferLayout::bindToRenderer(): attribute " + attr +
+                          " doesn't exist in layout.");
 
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
       attrPtr = itr->typeInfo;
 
       if (itr->name == attr) {
-        attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr : itr->name);
+        attrLoc = activeShader->getVertexAttributeLocation(
+            shaderAttr.length() ? shaderAttr : itr->name);
         attrPtr->bind(attrLoc, itr->stride, offset);
         MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
 

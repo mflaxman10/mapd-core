@@ -1,23 +1,23 @@
 #include "GlxGLWindow.h"
+#include <X11/Xatom.h>
+#include <X11/Xlib.h>
+#include <assert.h>
 #include "GlxGLRenderer.h"
 #include "GlxUtils.h"
 #include "X11DisplayManager.h"
-#include <assert.h>
-#include <X11/Xlib.h>
-#include <X11/Xatom.h>
 
 #define GLX_GLXEXT_PROTOTYPES  // for GLX extensions
 #include <GL/glx.h>
 #include <GL/glxext.h>
 
-#include <vector>
 #include <string>
+#include <vector>
 #include "../../../RenderError.h"
 
 namespace Rendering {
 
-using Settings::IntSetting;
 using Settings::IntConstant;
+using Settings::IntSetting;
 using Settings::StrSetting;
 
 namespace GL {
@@ -50,7 +50,8 @@ GlxGLWindow::~GlxGLWindow() {
 
     Display* dpy = _dpyConnection.first.get();
 
-    const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+    const IntConstant drawableType =
+        _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
     switch (drawableType) {
       case IntConstant::PBUFFER:
         glXDestroyPbuffer(dpy, _xDrawable);
@@ -67,7 +68,8 @@ GlxGLWindow::~GlxGLWindow() {
 
 size_t GlxGLWindow::getGpuId() const {
   RUNTIME_EX_ASSERT(_dpyConnection.second >= 0,
-                    "The GLWindow has not been initialized yet. Cannot get the Gpu ID associated with it.");
+                    "The GLWindow has not been initialized yet. Cannot get the Gpu ID "
+                    "associated with it.");
   return _dpyConnection.second;
 }
 
@@ -116,7 +118,8 @@ void GlxGLWindow::_setXDrawable(X11ID xDrawable) {
 
   // TODO(croot): retrieve render type from settings or argument
 
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
 
   if (drawableType != IntConstant::OFF) {
     _initEventHandler();
@@ -135,7 +138,8 @@ void GlxGLWindow::_setXDrawable(X11ID xDrawable) {
       // TODO(croot): make sure pixel viewport has a valid area here.
       // } else {
       if (1) {
-        THROW_RUNTIME_EX("Error: GlxGLWindow: Unknown drawable type: " + std::to_string(xDrawable));
+        THROW_RUNTIME_EX("Error: GlxGLWindow: Unknown drawable type: " +
+                         std::to_string(xDrawable));
       }
       break;
 
@@ -168,7 +172,8 @@ void GlxGLWindow::_setXDrawable(X11ID xDrawable) {
 
 void GlxGLWindow::_init(RendererShPtr renderer) {
   GlxGLRenderer* glxRenderer = dynamic_cast<GlxGLRenderer*>(renderer.get());
-  RUNTIME_EX_ASSERT(glxRenderer != nullptr, "Cannot initialize GlxGLWindow. Renderer is not a GlxGLRenderer.");
+  RUNTIME_EX_ASSERT(glxRenderer != nullptr,
+                    "Cannot initialize GlxGLWindow. Renderer is not a GlxGLRenderer.");
 
   FbConfigShPtr fbConfigPtr = _chooseFbConfig(glxRenderer);
   // FbConfigShPtr fbConfigPtr = glxRenderer->getFbConfigPtr();
@@ -200,13 +205,15 @@ FbConfigShPtr GlxGLWindow::_chooseFbConfig(GlxGLRenderer* renderer) {
 
   int major, minor;
   glXQueryVersion(dpy, &major, &minor);
-  RUNTIME_EX_ASSERT((major == 1 && minor >= 3) || supportsGlxExtension(dpy, screen, "GLX_SGIX_fbconfig"),
+  RUNTIME_EX_ASSERT((major == 1 && minor >= 3) ||
+                        supportsGlxExtension(dpy, screen, "GLX_SGIX_fbconfig"),
                     "Error: GlxGLWindow: GLX framebuffer config support required!");
 
   std::vector<int> attributes;
 
   // Setup the drawable type.
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   switch (drawableType) {
     case IntConstant::PBUFFER:
       attributes.push_back(GLX_DRAWABLE_TYPE);
@@ -214,20 +221,23 @@ FbConfigShPtr GlxGLWindow::_chooseFbConfig(GlxGLRenderer* renderer) {
       break;
 
     default:
-      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using " << IntConstant::WINDOW << " as default.";
+      LOG(WARNING) << "Unknown drawable type: " << drawableType << ". Using "
+                   << IntConstant::WINDOW << " as default.";
 
     case IntConstant::DEFAULT:
     case IntConstant::AUTO:
     case IntConstant::ON:
     case IntConstant::OFF:
-    case IntConstant::FBO:  // this is not a bug. FBO needs an fbConfig with a visual for a dummy window
+    case IntConstant::FBO:  // this is not a bug. FBO needs an fbConfig with a visual for
+                            // a dummy window
     case IntConstant::WINDOW:
       attributes.push_back(GLX_X_RENDERABLE);
       attributes.push_back(True);
       break;
   }
 
-  LOG(INFO) << "Window Setting: " << IntSetting::DRAWABLE_TYPE << ": " << drawableType << ".";
+  LOG(INFO) << "Window Setting: " << IntSetting::DRAWABLE_TYPE << ": " << drawableType
+            << ".";
 
   // handles setting up attributes for the color and ancillary buffers
   appendFbBufferAttrs(renderer, drawableType, _settings, attributes);
@@ -255,31 +265,34 @@ FbConfigShPtr GlxGLWindow::_chooseFbConfig(GlxGLRenderer* renderer) {
 
   // Now choose an fb config given the set of attributes
 
-  // NOTE: the default screen will be that which is set in the GPU_ID setting of the window
-  // settings.
+  // NOTE: the default screen will be that which is set in the GPU_ID setting of the
+  // window settings.
   int nConfigs = 0;
 
   // make a unique ptr to the config ptrs created in the above chooseFBConfig() call
   // to ensure it gets freed at all possible return locations.
   FbConfigShPtr fbConfigPtr;
   if (major == 1 && minor >= 3) {
-    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfig(dpy, screen, &attributes[0], &nConfigs)),
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(
+                          glXChooseFBConfig(dpy, screen, &attributes[0], &nConfigs)),
                       freeGLXFBConfig);
   } else {
     const std::string funcName = "glXChooseFBConfigSGIX";
     PFNGLXCHOOSEFBCONFIGSGIXPROC glXChooseFBConfigSGIX =
-        (PFNGLXCHOOSEFBCONFIGSGIXPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+        (PFNGLXCHOOSEFBCONFIGSGIXPROC)glXGetProcAddress(
+            reinterpret_cast<const GLubyte*>(funcName.c_str()));
     CHECK(glXChooseFBConfigSGIX);
-    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(glXChooseFBConfigSGIX(dpy, screen, &attributes[0], &nConfigs)),
+    fbConfigPtr.reset(reinterpret_cast<ContextConfig*>(
+                          glXChooseFBConfigSGIX(dpy, screen, &attributes[0], &nConfigs)),
                       freeGLXFBConfig);
   }
 
-  // if couldn't find configs, remove backoff attrs 1 by 1, looking for configs that may work
-  // See: Equalizer:src/eq/glx/Window.cpp, lines: 312-324
+  // if couldn't find configs, remove backoff attrs 1 by 1, looking for configs that may
+  // work See: Equalizer:src/eq/glx/Window.cpp, lines: 312-324
 
-  RUNTIME_EX_ASSERT(
-      nConfigs != 0,
-      "Error: GlxGLWindow: cannot find a framebuffer configuration matching the window settings supplied.");
+  RUNTIME_EX_ASSERT(nConfigs != 0,
+                    "Error: GlxGLWindow: cannot find a framebuffer configuration "
+                    "matching the window settings supplied.");
 
   return fbConfigPtr;
 }
@@ -290,13 +303,15 @@ void GlxGLWindow::_initRenderer(GlxGLRenderer* renderer) {
   }
 }
 
-void GlxGLWindow::_initXDrawable(GlxGLRenderer* renderer, const FbConfigShPtr& fbConfigPtr) {
+void GlxGLWindow::_initXDrawable(GlxGLRenderer* renderer,
+                                 const FbConfigShPtr& fbConfigPtr) {
   CHECK(fbConfigPtr != nullptr);
 
   // TODO(croot): retrieve render type from settings or argument
   bool success = false;
   X11ID drawable = 0;
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
 
   switch (drawableType) {
     case IntConstant::PBUFFER:
@@ -337,7 +352,8 @@ void GlxGLWindow::_initSwap(GlxGLRenderer* renderer) {
 
   // TODO(croot): get swap interval from settings?
 
-  const IntConstant drawableType = _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
+  const IntConstant drawableType =
+      _settings.getIntSettingAsConstant(IntSetting::DRAWABLE_TYPE);
   if (drawableType == IntConstant::PBUFFER) {
     // no swapping for pbuffers
     return;
@@ -348,15 +364,22 @@ void GlxGLWindow::_initSwap(GlxGLRenderer* renderer) {
 
   const std::string funcName = "glXSwapIntervalSGI";
   PFNGLXSWAPINTERVALSGIPROC glXSwapIntervalSGI =
-      (PFNGLXSWAPINTERVALSGIPROC)glXGetProcAddress(reinterpret_cast<const GLubyte*>(funcName.c_str()));
+      (PFNGLXSWAPINTERVALSGIPROC)glXGetProcAddress(
+          reinterpret_cast<const GLubyte*>(funcName.c_str()));
   if (glXSwapIntervalSGI) {
-    glXSwapIntervalSGI(swapInterval < 0 ? 1 : swapInterval);  // TODO(croot): set a default swap interval somewhere
+    glXSwapIntervalSGI(
+        swapInterval < 0
+            ? 1
+            : swapInterval);  // TODO(croot): set a default swap interval somewhere
   } else {
-    LOG(WARNING) << "GLX_SGI_swap_control not supported. Ignoring swap interval in settings.";
+    LOG(WARNING)
+        << "GLX_SGI_swap_control not supported. Ignoring swap interval in settings.";
   }
 }
 
-bool GlxGLWindow::_configureWindow(GlxGLRenderer* renderer, const FbConfigShPtr& fbConfigPtr, X11ID& drawable) {
+bool GlxGLWindow::_configureWindow(GlxGLRenderer* renderer,
+                                   const FbConfigShPtr& fbConfigPtr,
+                                   X11ID& drawable) {
   CHECK(_dpyConnection.first != nullptr);
   Display* dpy = _dpyConnection.first.get();
 
@@ -380,9 +403,9 @@ bool GlxGLWindow::_configureWindow(GlxGLRenderer* renderer, const FbConfigShPtr&
   //   y = 0;
   // }
 
-  // TODO(croot): where do we put the setViewport()? On the window or on the renderer? Perhaps in both places - the
-  // window viewport controls the full window size, but the rendererer would handle sub-views in the window?
-  // setViewport(x, y, w, h);
+  // TODO(croot): where do we put the setViewport()? On the window or on the renderer?
+  // Perhaps in both places - the window viewport controls the full window size, but the
+  // rendererer would handle sub-views in the window? setViewport(x, y, w, h);
 
   drawable = _createGlxWindow(renderer, fbConfigPtr, x, y, w, h);
 
@@ -404,8 +427,8 @@ bool GlxGLWindow::_configureWindow(GlxGLRenderer* renderer, const FbConfigShPtr&
     // On the surface, it seems to enable keyboard events only for the
     // new window created, leaving it impossible to interact with any
     // other windows. There must be something being done in equalizer
-    // with window events to properly handle things, or the intent is to never leave fullscreen
-    // when the window is set to be fullscreen. This might be the case for
+    // with window events to properly handle things, or the intent is to never leave
+    // fullscreen when the window is set to be fullscreen. This might be the case for
     // fullscreen games. Until I investigate more, leave this commented out.
     // XGrabKeyboard(dpy, drawable, true, GrabModeAsync, GrabModeAsync, CurrentTime);
   }
@@ -430,12 +453,14 @@ X11ID GlxGLWindow::_createGlxWindow(GlxGLRenderer* renderer,
 
   int major, minor;
   glXQueryVersion(dpy, &major, &minor);
-  std::unique_ptr<XVisualInfo, int (*)(void*)> visInfoUqPtr((major == 1 && minor >= 3)
-                                                                ? glXGetVisualFromFBConfig(dpy, fbConfig[0])
-                                                                : glXGetVisualFromFBConfigSGIX(dpy, fbConfig[0]),
-                                                            XFree);
+  std::unique_ptr<XVisualInfo, int (*)(void*)> visInfoUqPtr(
+      (major == 1 && minor >= 3) ? glXGetVisualFromFBConfig(dpy, fbConfig[0])
+                                 : glXGetVisualFromFBConfigSGIX(dpy, fbConfig[0]),
+      XFree);
 
-  RUNTIME_EX_ASSERT(visInfoUqPtr != nullptr, "Error: GlxGLWindow: No visual for fb config. Window creation failed.");
+  RUNTIME_EX_ASSERT(
+      visInfoUqPtr != nullptr,
+      "Error: GlxGLWindow: No visual for fb config. Window creation failed.");
   XVisualInfo* visInfo = visInfoUqPtr.get();
 
   // NOTE: the default screen will be that set with the GPU_ID of the window settings
@@ -445,12 +470,14 @@ X11ID GlxGLWindow::_createGlxWindow(GlxGLRenderer* renderer,
   wa.colormap = XCreateColormap(dpy, prnt, visInfo->visual, AllocNone);
   wa.background_pixmap = None;
   wa.border_pixel = 0;
-  wa.event_mask = StructureNotifyMask | VisibilityChangeMask | ExposureMask | KeyPressMask | KeyReleaseMask |
-                  PointerMotionMask | ButtonPressMask | ButtonReleaseMask;
+  wa.event_mask = StructureNotifyMask | VisibilityChangeMask | ExposureMask |
+                  KeyPressMask | KeyReleaseMask | PointerMotionMask | ButtonPressMask |
+                  ButtonReleaseMask;
 
-  bool showDecoration = isSettingActive(_settings,
-                                        IntSetting::USE_DECORATION,
-                                        true);  // TODO(croot): expose window setting defaults somewhere
+  bool showDecoration =
+      isSettingActive(_settings,
+                      IntSetting::USE_DECORATION,
+                      true);  // TODO(croot): expose window setting defaults somewhere
 
   bool isFullscreen = isSettingActive(_settings, IntSetting::USE_FULLSCREEN, false);
 
@@ -460,18 +487,19 @@ X11ID GlxGLWindow::_createGlxWindow(GlxGLRenderer* renderer,
     wa.override_redirect = True;
   }
 
-  ::Window window = XCreateWindow(dpy,
-                                  prnt,
-                                  x,
-                                  y,
-                                  w,
-                                  h,
-                                  0,
-                                  visInfo->depth,
-                                  InputOutput,
-                                  visInfo->visual,
-                                  CWBackPixmap | CWBorderPixel | CWEventMask | CWColormap | CWOverrideRedirect,
-                                  &wa);
+  ::Window window = XCreateWindow(
+      dpy,
+      prnt,
+      x,
+      y,
+      w,
+      h,
+      0,
+      visInfo->depth,
+      InputOutput,
+      visInfo->visual,
+      CWBackPixmap | CWBorderPixel | CWEventMask | CWColormap | CWOverrideRedirect,
+      &wa);
 
   RUNTIME_EX_ASSERT(window, "Error: GlxGLWindow: Failed creating X11 window.");
 
@@ -488,14 +516,22 @@ X11ID GlxGLWindow::_createGlxWindow(GlxGLRenderer* renderer,
 
   if (isFullscreen) {
     Atom atoms[2] = {XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False), None};
-    XChangeProperty(
-        dpy, window, XInternAtom(dpy, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, (unsigned char*)atoms, 1);
+    XChangeProperty(dpy,
+                    window,
+                    XInternAtom(dpy, "_NET_WM_STATE", False),
+                    XA_ATOM,
+                    32,
+                    PropModeReplace,
+                    (unsigned char*)atoms,
+                    1);
   }
 
   return window;
 }
 
-bool GlxGLWindow::_configurePBuffer(GlxGLRenderer* renderer, const FbConfigShPtr& fbConfigPtr, X11ID& drawable) {
+bool GlxGLWindow::_configurePBuffer(GlxGLRenderer* renderer,
+                                    const FbConfigShPtr& fbConfigPtr,
+                                    X11ID& drawable) {
   CHECK(_dpyConnection.first != nullptr);
   Display* dpy = _dpyConnection.first.get();
 
@@ -508,8 +544,15 @@ bool GlxGLWindow::_configurePBuffer(GlxGLRenderer* renderer, const FbConfigShPtr
   w = vp.getWidth();
   h = vp.getHeight();
 
-  std::vector<int> attributes = {
-      GLX_PBUFFER_WIDTH, w, GLX_PBUFFER_HEIGHT, h, GLX_LARGEST_PBUFFER, True, GLX_PRESERVED_CONTENTS, True, None};
+  std::vector<int> attributes = {GLX_PBUFFER_WIDTH,
+                                 w,
+                                 GLX_PBUFFER_HEIGHT,
+                                 h,
+                                 GLX_LARGEST_PBUFFER,
+                                 True,
+                                 GLX_PRESERVED_CONTENTS,
+                                 True,
+                                 None};
 
   drawable = glXCreatePbuffer(dpy, fbConfig[0], &attributes[0]);
   RUNTIME_EX_ASSERT(drawable != 0, "GlxGLWindow error creating pbuffer.");
@@ -524,7 +567,8 @@ void GlxGLWindow::_initEventHandler() {
 }
 
 void GlxGLWindow::_exitEventHandler() {
-  // TODO(croot): destory whatever event handler object(s) were created in the _initEventHandler() func
+  // TODO(croot): destory whatever event handler object(s) were created in the
+  // _initEventHandler() func
 }
 
 }  // namespace GLX

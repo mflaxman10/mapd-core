@@ -1,9 +1,9 @@
-#include "GlxGLRenderer.h"
 #include "X11RendererFactory.h"
+#include <X11/Xresource.h>
+#include "../../../RenderError.h"
+#include "GlxGLRenderer.h"
 #include "GlxGLWindow.h"
 #include "X11DisplayManager.h"
-#include "../../../RenderError.h"
-#include <X11/Xresource.h>
 
 namespace Rendering {
 namespace GL {
@@ -12,8 +12,8 @@ namespace GLX {
 static int internalX11ErrorHandler(Display* dpy, XErrorEvent* errEvt) {
   char errtext[1024];
   XGetErrorText(dpy, errEvt->error_code, errtext, 1024);
-  THROW_RUNTIME_EX("X11/Glx error caught on resource id: " + std::to_string(errEvt->resourceid) +
-                   ". Error text: " + errtext);
+  THROW_RUNTIME_EX("X11/Glx error caught on resource id: " +
+                   std::to_string(errEvt->resourceid) + ". Error text: " + errtext);
   return errEvt->error_code;
 }
 
@@ -30,7 +30,8 @@ size_t X11RendererFactoryImpl::getNumGpus() const {
   return _displayMgr.getNumGpus();
 }
 
-size_t X11RendererFactoryImpl::getNumGpus(const Settings::WindowSettings& settings) const {
+size_t X11RendererFactoryImpl::getNumGpus(
+    const Settings::WindowSettings& settings) const {
   std::string displayStr = settings.getStrSetting(Settings::StrSetting::DISPLAY);
   return _displayMgr.getNumGpus(displayStr);
 }

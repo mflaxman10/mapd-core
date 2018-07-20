@@ -1,7 +1,7 @@
 #include "AnyDataType.h"
-#include "../Marks/Enums.h"
-#include <Rendering/Colors/Utils.h>
 #include <Rendering/Colors/ColorUnion.h>
+#include <Rendering/Colors/Utils.h>
+#include "../Marks/Enums.h"
 
 namespace QueryRenderer {
 
@@ -17,7 +17,8 @@ void AnyDataType::convertToType(const QueryDataType newType) {
   }
 
   RUNTIME_EX_ASSERT(isArithmeticQueryDataType(newType),
-                    "Cannot convert from data type: " + to_string(_type) + " to data type: " + to_string(_type) +
+                    "Cannot convert from data type: " + to_string(_type) +
+                        " to data type: " + to_string(_type) +
                         ". Can only convert between numeric types.");
 
   switch (newType) {
@@ -46,14 +47,16 @@ void AnyDataType::convertToType(const QueryDataType newType) {
 }
 
 std::string AnyDataType::getStringVal() const {
-  RUNTIME_EX_ASSERT(
-      _sz == -1,
-      "Can only call getStringVal() on a singular value AnyDataType string. This particular type is a vector of size " +
-          std::to_string(_sz) + " of type " + to_string(_type) + ".");
+  RUNTIME_EX_ASSERT(_sz == -1,
+                    "Can only call getStringVal() on a singular value AnyDataType "
+                    "string. This particular type is a vector of size " +
+                        std::to_string(_sz) + " of type " + to_string(_type) + ".");
 
   // TODO(croot): support converting any type to a string
-  RUNTIME_EX_ASSERT(_type == QueryDataType::STRING,
-                    "Cannot extract a string from the AnyDataType object. It is marked as a " + to_string(_type) + ".");
+  RUNTIME_EX_ASSERT(
+      _type == QueryDataType::STRING,
+      "Cannot extract a string from the AnyDataType object. It is marked as a " +
+          to_string(_type) + ".");
   if (_val.empty()) {
     return "";
   }
@@ -62,7 +65,8 @@ std::string AnyDataType::getStringVal() const {
     return boost::any_cast<std::string>(_val);
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
-        "Cannot get a string value of the AnyDataType. Its internals have gotten out of sync. It's labeled as a " +
+        "Cannot get a string value of the AnyDataType. Its internals have gotten out of "
+        "sync. It's labeled as a " +
         to_string(_type) + " but its value is not.");
   }
 }
@@ -81,12 +85,14 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
         if (_sz == -1) {
           return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
         } else {
-          return boost::any_cast<const std::vector<int>&>(_val) == boost::any_cast<const std::vector<int>&>(other._val);
+          return boost::any_cast<const std::vector<int>&>(_val) ==
+                 boost::any_cast<const std::vector<int>&>(other._val);
         }
       }
       case QueryDataType::UINT: {
         if (_sz == -1) {
-          return boost::any_cast<unsigned int>(_val) == boost::any_cast<unsigned int>(other._val);
+          return boost::any_cast<unsigned int>(_val) ==
+                 boost::any_cast<unsigned int>(other._val);
         } else {
           return boost::any_cast<const std::vector<unsigned int>&>(_val) ==
                  boost::any_cast<const std::vector<unsigned int>&>(other._val);
@@ -129,15 +135,19 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
         if (_sz == -1) {
           return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
         } else {
-          return boost::any_cast<const std::vector<int>&>(_val) == boost::any_cast<const std::vector<int>&>(other._val);
+          return boost::any_cast<const std::vector<int>&>(_val) ==
+                 boost::any_cast<const std::vector<int>&>(other._val);
         }
       }
       case QueryDataType::COLOR: {
         if (_sz == -1) {
-          return getColorRef<::Rendering::Colors::ColorUnion>() == other.getColorRef<::Rendering::Colors::ColorUnion>();
+          return getColorRef<::Rendering::Colors::ColorUnion>() ==
+                 other.getColorRef<::Rendering::Colors::ColorUnion>();
         } else {
-          return boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(_val) ==
-                 boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(other._val);
+          return boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(
+                     _val) ==
+                 boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(
+                     other._val);
         }
       }
       case QueryDataType::STRING: {
@@ -163,26 +173,31 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
     }
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
-        "Cannot compare AnyDataTypes. The internals of one of the objects have gotten out of sync. The object left "
+        "Cannot compare AnyDataTypes. The internals of one of the objects have gotten "
+        "out of sync. The object left "
         "of the operand is labeled as a " +
         to_string(_type) + " and its value is a " + _val.type().name() +
-        ". The object to the right of the operand is labeled as a " + to_string(other._type) + " and its value is a " +
-        other._val.type().name() + ".");
+        ". The object to the right of the operand is labeled as a " +
+        to_string(other._type) + " and its value is a " + other._val.type().name() + ".");
   }
 
   return false;
 }
 
 AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
-  RUNTIME_EX_ASSERT(
-      _sz == -1 && other._sz == -1,
-      "Cannot perform operator += on AnyDataType array objects. The object left of the operand is of size " +
-          std::to_string(_sz) + ". And the object to the right of the operand is of size " + std::to_string(other._sz));
+  RUNTIME_EX_ASSERT(_sz == -1 && other._sz == -1,
+                    "Cannot perform operator += on AnyDataType array objects. The object "
+                    "left of the operand is of size " +
+                        std::to_string(_sz) +
+                        ". And the object to the right of the operand is of size " +
+                        std::to_string(other._sz));
 
   RUNTIME_EX_ASSERT(_type == other._type,
-                    "Cannot perform operator += on AnyDataType objects of different types. The object left of the "
+                    "Cannot perform operator += on AnyDataType objects of different "
+                    "types. The object left of the "
                     "operand is labeled as a " +
-                        to_string(_type) + ". The object to the right of the operand is labeled as a " +
+                        to_string(_type) +
+                        ". The object to the right of the operand is labeled as a " +
                         to_string(other._type) + ".");
   if (_val.empty()) {
     _val = other._val;
@@ -193,7 +208,8 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
           _val = boost::any_cast<int>(_val) + boost::any_cast<int>(other._val);
           break;
         case QueryDataType::UINT:
-          _val = boost::any_cast<unsigned int>(_val) + boost::any_cast<unsigned int>(other._val);
+          _val = boost::any_cast<unsigned int>(_val) +
+                 boost::any_cast<unsigned int>(other._val);
           break;
         case QueryDataType::FLOAT:
           _val = boost::any_cast<float>(_val) + boost::any_cast<float>(other._val);
@@ -220,12 +236,14 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
       }
     } catch (boost::bad_any_cast& err) {
       THROW_RUNTIME_EX(
-          "Cannot perform operator += on AnyDataTypes. The internals of one of the objects have gotten out of sync. "
+          "Cannot perform operator += on AnyDataTypes. The internals of one of the "
+          "objects have gotten out of sync. "
           "The object left "
           "of the operand is labeled as a " +
           to_string(_type) + " and its value is a " + _val.type().name() +
-          ". The object to the right of the operand is labeled as a " + to_string(other._type) +
-          " and its value is a " + other._val.type().name() + ".");
+          ". The object to the right of the operand is labeled as a " +
+          to_string(other._type) + " and its value is a " + other._val.type().name() +
+          ".");
     }
   }
 
@@ -233,24 +251,30 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
 }
 
 bool AnyDataType::operator<(const AnyDataType& other) const {
-  RUNTIME_EX_ASSERT(
-      _sz == -1 && other._sz == -1,
-      "Cannot perform operator < on AnyDataType array objects. The object left of the operand is of size " +
-          std::to_string(_sz) + ". And the object to the right of the operand is of size " + std::to_string(other._sz));
+  RUNTIME_EX_ASSERT(_sz == -1 && other._sz == -1,
+                    "Cannot perform operator < on AnyDataType array objects. The object "
+                    "left of the operand is of size " +
+                        std::to_string(_sz) +
+                        ". And the object to the right of the operand is of size " +
+                        std::to_string(other._sz));
 
   RUNTIME_EX_ASSERT(_type == other._type,
-                    "Cannot perform operator < on AnyDataType objects of different types. The object left of the "
+                    "Cannot perform operator < on AnyDataType objects of different "
+                    "types. The object left of the "
                     "operand is labeled as a " +
-                        to_string(_type) + ". The object to the right of the operand is labeled as a " +
+                        to_string(_type) +
+                        ". The object to the right of the operand is labeled as a " +
                         to_string(other._type) + ".");
 
-  RUNTIME_EX_ASSERT(!_val.empty() && !other._val.empty(), "Cannot perform operator < on empty AnyDataType objects.");
+  RUNTIME_EX_ASSERT(!_val.empty() && !other._val.empty(),
+                    "Cannot perform operator < on empty AnyDataType objects.");
   try {
     switch (_type) {
       case QueryDataType::INT:
         return boost::any_cast<int>(_val) < boost::any_cast<int>(other._val);
       case QueryDataType::UINT:
-        return boost::any_cast<unsigned int>(_val) < boost::any_cast<unsigned int>(other._val);
+        return boost::any_cast<unsigned int>(_val) <
+               boost::any_cast<unsigned int>(other._val);
       case QueryDataType::FLOAT:
         return boost::any_cast<float>(_val) < boost::any_cast<float>(other._val);
       case QueryDataType::INT64:
@@ -271,12 +295,13 @@ bool AnyDataType::operator<(const AnyDataType& other) const {
     }
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
-        "Cannot perform operator += on AnyDataTypes. The internals of one of the objects have gotten out of sync. "
+        "Cannot perform operator += on AnyDataTypes. The internals of one of the objects "
+        "have gotten out of sync. "
         "The object left "
         "of the operand is labeled as a " +
         to_string(_type) + " and its value is a " + _val.type().name() +
-        ". The object to the right of the operand is labeled as a " + to_string(other._type) + " and its value is a " +
-        other._val.type().name() + ".");
+        ". The object to the right of the operand is labeled as a " +
+        to_string(other._type) + " and its value is a " + other._val.type().name() + ".");
   }
 
   return false;
@@ -331,11 +356,13 @@ AnyDataType::operator std::string() const {
       }
     } catch (boost::bad_any_cast& err) {
       THROW_RUNTIME_EX(
-          "Cannot convert AnyDataType to a string. Its internals have gotten out of sync. It's labeled as a " +
+          "Cannot convert AnyDataType to a string. Its internals have gotten out of "
+          "sync. It's labeled as a " +
           to_string(_type) + " but its value is not.");
     }
 
-    THROW_RUNTIME_EX("Conversion of AnyDataType type " + to_string(_type) + " to a string is not yet supported");
+    THROW_RUNTIME_EX("Conversion of AnyDataType type " + to_string(_type) +
+                     " to a string is not yet supported");
   } else {
     rtn += "vector of size " + std::to_string(_sz);
   }

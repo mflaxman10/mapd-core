@@ -94,8 +94,8 @@ class GLVertexArray;
 typedef std::weak_ptr<GLVertexArray> GLVertexArrayWkPtr;
 typedef std::shared_ptr<GLVertexArray> GLVertexArrayShPtr;
 
-}  // namespace GL
 }  // namespace Resources
+}  // namespace GL
 }  // namespace Rendering
 
 #endif  // RENDERING_GL_RESOURCES_TYPES_H_

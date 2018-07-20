@@ -14,10 +14,10 @@ const ClampL ColorHCL::validateL = ClampL();
 
 const std::array<std::string, 2> ColorHCL::funcNames = {"hcl", "hcla"};
 const std::array<std::string, 2> ColorHCL::argRegexStrs = {
-    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*",
-    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
-        regexStr0to1 +
-        "\\s*"};
+    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
+        regexStrAllFloat + "\\s*",
+    "\\s*" + regexStrAllFloat + "\\s*,\\s*" + regexStrAllFloat + "\\s*,\\s*" +
+        regexStrAllFloat + "\\s*,\\s*" + regexStr0to1 + "\\s*"};
 
 ColorHCL& ColorHCL::operator=(const ColorUnion& rhs) {
   return operator=(rhs.get<ColorHCL>());
@@ -28,10 +28,12 @@ void ColorHCL::initFromCSSString(const std::string& colorStr) {
 }
 
 bool ColorHCL::isColorString(const std::string& colorStr) {
-  static const std::regex hclRegex("^" + funcNames[0] + "\\s*\\(" + argRegexStrs[0] + "\\)\\s*$",
-                                   std::regex_constants::icase);
-  static const std::regex hclaRegex("^" + funcNames[1] + "\\s*\\(" + argRegexStrs[1] + "\\)\\s*$",
-                                    std::regex_constants::icase);
+  static const std::regex hclRegex(
+      "^" + funcNames[0] + "\\s*\\(" + argRegexStrs[0] + "\\)\\s*$",
+      std::regex_constants::icase);
+  static const std::regex hclaRegex(
+      "^" + funcNames[1] + "\\s*\\(" + argRegexStrs[1] + "\\)\\s*$",
+      std::regex_constants::icase);
   return (std::regex_match(colorStr, hclRegex) || std::regex_match(colorStr, hclaRegex));
 }
 
@@ -50,5 +52,5 @@ void ColorHCL::initFromFuncArgs(const std::smatch& argMatch) {
   set(h, c, l, opacity);
 }
 
-}  // namespace GL
+}  // namespace Colors
 }  // namespace Rendering

@@ -1,13 +1,13 @@
 #ifndef QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 #define QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 
-#include "../Utils/TimeUtils.h"
 #include <Rendering/RenderError.h>
 #include <Rendering/Renderer/GL/Types.h>
+#include "../Utils/TimeUtils.h"
 
-#include <boost/multi_index_container.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
+#include <boost/multi_index_container.hpp>
 #include <list>
 #include <mutex>
 
@@ -16,7 +16,8 @@ namespace QueryRenderer {
 template <typename T, size_t maxInactiveTime, class... InitTypes>
 class BaseQueryRsrcPool {
  public:
-  BaseQueryRsrcPool(::Rendering::GL::GLRendererShPtr& renderer) : _rendererPtr(renderer) {}
+  BaseQueryRsrcPool(::Rendering::GL::GLRendererShPtr& renderer)
+      : _rendererPtr(renderer) {}
   virtual ~BaseQueryRsrcPool() {}
 
   std::weak_ptr<T> getInactiveRsrc(InitTypes... args) {
@@ -83,7 +84,8 @@ class BaseQueryRsrcPool {
  private:
   void _flushInactiveQueue() {
     // delete rsrcs that have been inactive for a while
-    static const std::chrono::milliseconds maxRsrcIdleTime = std::chrono::milliseconds(maxInactiveTime);
+    static const std::chrono::milliseconds maxRsrcIdleTime =
+        std::chrono::milliseconds(maxInactiveTime);
     std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxRsrcIdleTime;
 
     while (_inactiveRsrcQueue.begin() != _inactiveRsrcQueue.end()) {
@@ -108,7 +110,9 @@ class BaseQueryRsrcPool {
     std::shared_ptr<T> rsrcPtr;
     std::chrono::milliseconds lastUsedTime;
 
-    RsrcContainer(const std::shared_ptr<T>& rsrcPtr) : rsrcPtr(rsrcPtr) { lastUsedTime = getCurrentTimeMS(); }
+    RsrcContainer(const std::shared_ptr<T>& rsrcPtr) : rsrcPtr(rsrcPtr) {
+      lastUsedTime = getCurrentTimeMS();
+    }
   };
 
   struct ChangeLastUsedTime {
@@ -122,7 +126,8 @@ class BaseQueryRsrcPool {
   typedef ::boost::multi_index_container<
       RsrcContainer,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
-          ::boost::multi_index::member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrcPtr>>>>
+          ::boost::multi_index::
+              member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrcPtr>>>>
       RsrcMap;
 
   RsrcMap _rsrcMap;

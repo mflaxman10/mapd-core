@@ -1,10 +1,10 @@
 #ifndef RENDERING_GL_RESOURCES_GLINDEXBUFFER_H_
 #define RENDERING_GL_RESOURCES_GLINDEXBUFFER_H_
 
-#include "Types.h"
-#include "GLBaseBuffer.h"
 #include "../TypeGL.h"
+#include "GLBaseBuffer.h"
 #include "GLVertexArrayResource.h"
+#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -24,7 +24,9 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
   size_t numItems() const { return _numItems; }
   size_t getIndexTypeByteSize() const;
 
-  void bufferData(const void* data, size_t numBytes, gl::GLenum altTarget = gl::GL_ZERO) final;
+  void bufferData(const void* data,
+                  size_t numBytes,
+                  gl::GLenum altTarget = gl::GL_ZERO) final;
   void bufferData(const std::vector<unsigned char>& indices);
   void bufferData(const std::vector<unsigned short>& indices);
   void bufferData(const std::vector<unsigned int>& indices);
@@ -74,6 +76,7 @@ std::string to_string(const GLIndexBuffer::IndexType value);
 }  // namespace GL
 }  // namespace Rendering
 
-std::ostream& operator<<(std::ostream& os, const Rendering::GL::Resources::GLIndexBuffer::IndexType value);
+std::ostream& operator<<(std::ostream& os,
+                         const Rendering::GL::Resources::GLIndexBuffer::IndexType value);
 
 #endif  // RENDERING_GL_RESOURCES_GLINDEXBUFFER_H_

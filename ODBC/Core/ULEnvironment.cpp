@@ -14,22 +14,20 @@
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 
-// Public ==========================================================================================
+// Public
+// ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULEnvironment::ULEnvironment(IDriver* in_driver) : DSIEnvironment(in_driver)
-{
-    ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULEnvironment", "ULEnvironment");
+ULEnvironment::ULEnvironment(IDriver* in_driver) : DSIEnvironment(in_driver) {
+  ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULEnvironment", "ULEnvironment");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULEnvironment::~ULEnvironment()
-{
-    ; // Do nothing.
+ULEnvironment::~ULEnvironment() {
+  ;  // Do nothing.
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-IConnection* ULEnvironment::CreateConnection()
-{
-    ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULEnvironment", "CreateConnection");
-    return new ULConnection(this);
+IConnection* ULEnvironment::CreateConnection() {
+  ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULEnvironment", "CreateConnection");
+  return new ULConnection(this);
 }

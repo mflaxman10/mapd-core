@@ -20,9 +20,13 @@ struct vbo_column_iterator_base {
   typedef typename ::thrust::iterator_reference<TypedIterator>::type reference;
   typedef std::ptrdiff_t difference_type;
 
-  typedef ::thrust::
-      iterator_facade<vbo_column_iterator<T, numElems>, Value, System, traversal, reference, std::ptrdiff_t>
-          type;
+  typedef ::thrust::iterator_facade<vbo_column_iterator<T, numElems>,
+                                    Value,
+                                    System,
+                                    traversal,
+                                    reference,
+                                    std::ptrdiff_t>
+      type;
 };  // end vbo_column_iterator_base
 
 template <typename T, int numElems = 1>
@@ -30,7 +34,8 @@ class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
  public:
   __host__ __device__ vbo_column_iterator() {}
 
-  __host__ __device__ explicit vbo_column_iterator(::thrust::device_ptr<T> const& iter) : m_iterator(iter) {}
+  __host__ __device__ explicit vbo_column_iterator(::thrust::device_ptr<T> const& iter)
+      : m_iterator(iter) {}
 
   vbo_column_iterator(const ::thrust::device_ptr<int8_t>& first,
                       const std::ptrdiff_t offset,
@@ -45,7 +50,9 @@ class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
 
  private:
   // __thrust_exec_check_disable__
-  __host__ __device__ typename super_t::reference dereference() const { return *m_iterator; }
+  __host__ __device__ typename super_t::reference dereference() const {
+    return *m_iterator;
+  }
 
   // __thrust_exec_check_disable__
   template <typename TT, int NE>
@@ -56,7 +63,8 @@ class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
   // __thrust_exec_check_disable__
   __host__ __device__ void increment() {
     T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride;
+    auto byteptr =
+        ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride;
     int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
     m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
   }
@@ -64,7 +72,8 @@ class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
   // __thrust_exec_check_disable__
   __host__ __device__ void decrement() {
     T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) - m_stride;
+    auto byteptr =
+        ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) - m_stride;
     int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
     m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
   }
@@ -72,19 +81,23 @@ class vbo_column_iterator : public vbo_column_iterator_base<T, numElems>::type {
   // __thrust_exec_check_disable__
   __host__ __device__ void advance(typename super_t::difference_type n) {
     T* typeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto byteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride * n;
+    auto byteptr =
+        ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(typeptr)) + m_stride * n;
     int8_t* bytetypeptr = ::thrust::raw_pointer_cast(byteptr);
     m_iterator = ::thrust::device_pointer_cast(reinterpret_cast<T*>(bytetypeptr));
   }
 
   // __thrust_exec_check_disable__
   // template<typename TT, int NE>
-  __host__ __device__ typename super_t::difference_type distance_to(vbo_column_iterator<T, numElems> const& y) const {
+  __host__ __device__ typename super_t::difference_type distance_to(
+      vbo_column_iterator<T, numElems> const& y) const {
     T* theirtypeptr = ::thrust::raw_pointer_cast(y.m_iterator);
-    auto theirbyteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(theirtypeptr));
+    auto theirbyteptr =
+        ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(theirtypeptr));
 
     T* ourtypeptr = ::thrust::raw_pointer_cast(m_iterator);
-    auto ourbyteptr = ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(ourtypeptr));
+    auto ourbyteptr =
+        ::thrust::device_pointer_cast(reinterpret_cast<int8_t*>(ourtypeptr));
 
     return (theirbyteptr - ourbyteptr) / m_stride;
   }
@@ -137,11 +150,13 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
-      throw std::runtime_error("Cannot build a thrust vbo column iterator from layout of type " +
-                               ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
+      throw std::runtime_error(
+          "Cannot build a thrust vbo column iterator from layout of type " +
+          ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
   }
   const auto numverts = numbytes / dataLayout->getNumBytesPerItem();
-  return std::make_shared<ThrustVboColumn<T, numElems>>(thrustDataPtr, offset, stride, numverts);
+  return std::make_shared<ThrustVboColumn<T, numElems>>(
+      thrustDataPtr, offset, stride, numverts);
 }
 
 template <typename T, int numElems = 1>
@@ -158,13 +173,15 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
-      throw std::runtime_error("Cannot build a thrust vbo column iterator from layout of type " +
-                               ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
+      throw std::runtime_error(
+          "Cannot build a thrust vbo column iterator from layout of type " +
+          ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
   }
-  return std::make_shared<ThrustVboColumn<T, numElems>>(thrustDataPtr, offset, stride, numRows);
+  return std::make_shared<ThrustVboColumn<T, numElems>>(
+      thrustDataPtr, offset, stride, numRows);
 }
 
-} // namespace thrust
-} // namespace QueryRenderer
+}  // namespace thrust
+}  // namespace QueryRenderer
 
-#endif // QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_
+#endif  // QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_

@@ -35,6 +35,7 @@ static void buildInstancedGeomData(::Rendering::GL::GLRenderer* renderer,
                                    ::Rendering::GL::Resources::GLIndexBufferShPtr& instancedGeomIboPtr,
                                    std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& geomFillData,
                                    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& geomStrokeData) {
+  // clang-format off
   if (!instancedGeomVboPtr) {
     std::vector<float> rectData({
         -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
@@ -77,6 +78,7 @@ static void buildInstancedGeomData(::Rendering::GL::GLRenderer* renderer,
         57, 58, 59, 57, 59, 60, 57, 60, 62, 62, 60, 61,                          // hexagon-horiz
         71, 66, 70, 66, 69, 70, 66, 67, 69, 67, 68, 69,                          // hexagon-vert
     });
+    // clang-format on
 
     if (!geomFillData.size()) {
       geomFillData = {{6, 0}, {6, 6}, {18, 12}, {6, 30}, {3, 36}, {3, 39}, {3, 42}, {3, 45}, {12, 48}, {12, 60}};

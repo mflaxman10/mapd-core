@@ -37,7 +37,12 @@ GLBufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::strin
   } else if (ti.is_integer() || ti.is_boolean() || ti.is_decimal()) {
     return GLBufferAttrType::INT64;
   } else if (ti.is_string()) {
-    CHECK_EQ(kENCODING_DICT, ti.get_compression());
+    if (ti.get_compression() != kENCODING_DICT) {
+      throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
+                               ti.get_type_name() +
+                               " which is not supported in render queries. String "
+                               "columns must be dictionary encoded.");
+    }
     return GLBufferAttrType::INT64;
   }
   throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +

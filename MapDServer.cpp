@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
                          po::value<bool>(&g_enable_debug_timer)
                              ->default_value(g_enable_debug_timer)
                              ->implicit_value(true),
-                         "Enable dynamic watchdog");
+                         "Enable debug timer logging");
   desc_adv.add_options()("trivial-loop-join-threshold",
                          po::value<unsigned>(&g_trivial_loop_join_threshold)
                              ->default_value(g_trivial_loop_join_threshold)
@@ -517,7 +517,7 @@ int main(int argc, char** argv) {
   desc_adv.add_options()(
       "auth-rest-token",
       po::value<std::string>(&authMetadata.restToken)->default_value(std::string("")),
-      "tokan for REST-based authentication. Enterprise only.");
+      "Token for REST-based authentication. Enterprise only.");
   desc_adv.add_options()(
       "auth-rest-url",
       po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),

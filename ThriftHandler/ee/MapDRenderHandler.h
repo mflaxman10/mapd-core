@@ -66,6 +66,9 @@ class MapDRenderHandler {
       const int32_t pixelRadius,
       const std::string& nonce);
 
+  void clear_gpu_memory();
+  void clear_cpu_memory();
+
   ::QueryRenderer::QueryRenderManager* get_render_manager();
 
   std::mutex render_mutex_;

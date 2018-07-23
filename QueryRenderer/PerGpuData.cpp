@@ -161,6 +161,40 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
   _tmpRowsAndPolysPerRenderGroupMap.clear();
 }
 
+void RootPerGpuData::_clearResources() {
+  makeActiveOnCurrentThread();
+  CHECK_LE(smaaPassPtr.use_count(), 1);
+  smaaPassPtr.reset();
+  _tmpLineBufferWkPtrMap.clear();
+  _tmpPolyBufferWkPtrMap.clear();
+  CHECK_LE(indiboBufferPoolPtr.use_count(), 1);
+  indiboBufferPoolPtr.reset();
+  CHECK_LE(indvboBufferPoolPtr.use_count(), 1);
+  indvboBufferPoolPtr.reset();
+  CHECK_LE(ssboBufferPoolPtr.use_count(), 1);
+  ssboBufferPoolPtr.reset();
+  CHECK_LE(iboBufferPoolPtr.use_count(), 1);
+  iboBufferPoolPtr.reset();
+  CHECK_LE(iboBufferPoolPtr.use_count(), 1);
+  iboBufferPoolPtr.reset();
+  CHECK_LE(vboBufferPoolPtr.use_count(), 1);
+  vboBufferPoolPtr.reset();
+  CHECK_LE(accumTxPoolPtr.use_count(), 1);
+  accumTxPoolPtr.reset();
+  CHECK_LE(pboPoolIntPtr.use_count(), 1);
+  pboPoolIntPtr.reset();
+  CHECK_LE(pboPoolUIntPtr.use_count(), 1);
+  pboPoolUIntPtr.reset();
+  CHECK_LE(pboPoolUIntPtr.use_count(), 1);
+  pboPoolUIntPtr.reset();
+  CHECK_LE(aaFramebufferPtr.use_count(), 1);
+  aaFramebufferPtr.reset();
+  CHECK_LE(msFramebufferPtr.use_count(), 1);
+  msFramebufferPtr.reset();
+  CHECK_LE(queryResultBufferPtr.use_count(), 1);
+  queryResultBufferPtr.reset();
+}
+
 GpuId BasePerGpuData::getGpuId() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
 

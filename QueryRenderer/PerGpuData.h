@@ -117,6 +117,7 @@ struct RootPerGpuData {
   void releaseLineAndPolyBuffers();
 
  private:
+  void _clearResources();
   friend struct RootCache;
 };
 

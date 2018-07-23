@@ -238,7 +238,7 @@ class QueryRenderCompositor {
 
   bool _doHitTest, _doDepthTest;
 
-  friend class ::QueryRenderer::QueryRenderManager;
+  friend struct ::QueryRenderer::RootCache;
 };
 
 }  // namespace QueryRenderer

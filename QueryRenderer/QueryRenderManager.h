@@ -1,32 +1,13 @@
 #ifndef QUERYRENDERER_QUERYRENDERMANAGER_H_
 #define QUERYRENDERER_QUERYRENDERMANAGER_H_
 
-#include <Catalog/TableDescriptor.h>
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/Types.h>
-#include "Interop/QueryBuffer.h"
-#include "Interop/Types.h"
+#include <Rendering/RendererFactory.h>
 #include "PngData.h"
-#include "QueryDataLayout.h"
-#include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Rendering/ShaderCompiler/Types.h"
 #include "RootCache.h"
 #include "Types.h"
 
-#include "rapidjson/document.h"
-
-#include <chrono>
-#include <map>
-#include <mutex>
-#include <unordered_map>
-#include <utility>  // std::pair
-
 #include <boost/multi_index/composite_key.hpp>
-#include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/mem_fun.hpp>
-#include <boost/multi_index/member.hpp>
-#include <boost/multi_index/sequenced_index.hpp>
 
 class Executor;
 class RenderInfo;
@@ -82,7 +63,10 @@ class QueryRenderManager {
   std::vector<GpuId> getAllGpuIds() const;
   RootPerGpuDataMap* getPerGpuData() { return _gpuCache->perGpuData.get(); }
 
-  size_t getRenderMemorySizeInBytes() const { return _renderMemBytes; }
+  size_t getRenderMemorySizeInBytes() const {
+    CHECK(_gpuCache);
+    return _gpuCache->renderMemBytes;
+  }
 
   CudaHandle getCudaHandle(size_t gpuIdx);
   void setCudaHandleUsedBytes(size_t gpuIdx,
@@ -327,6 +311,12 @@ class QueryRenderManager {
     return _gpuCache->supportedExtensions;
   }
 
+  /**
+   * Utility functions to clear gpu/cpu memory as much as possible
+   */
+  void clearGpuMemory();
+  void clearCpuMemory();
+
  private:
   struct UserId {};
   struct UserWidgetIds {};
@@ -373,22 +363,16 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  size_t _renderMemBytes;  // For non-CUDA rendering
   std::shared_ptr<RootCache> _gpuCache;
-  ::Rendering::ShaderCompiler::LibraryShPtr _shaderLibrary;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
   std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
   std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
+  ::Rendering::RendererFactory rendererFactory;
 
-  void _initialize(Rendering::RendererFactory& rendererFactory,
-                   int numGpus,
-                   int startGpu,
-                   const size_t renderMemBytes,
-                   const size_t renderPolyCacheBytes,
-                   const size_t numSamples);
+  void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;
 
   void _setCudaContext(const size_t gpuIdx) const;

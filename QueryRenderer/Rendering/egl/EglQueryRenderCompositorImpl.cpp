@@ -409,7 +409,98 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
 EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
   // need to make the renderer active to properly delete the GL resources
   // TODO(croot): reset to previously active renderer?
+
+#ifdef HAVE_CUDA
+  const auto doMultiSample = (getNumSamples() > 1);
+  auto qrmPerGpuDataPtr = _renderManager->getPerGpuData();
+  auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
+  for (auto& itr : _consumedRsrcs) {
+    auto perGpuItem = qrmPerGpuDataPtr->find(itr.first);
+    if (perGpuItem == qrmPerGpuDataPtr->end()) {
+      std::cerr << itr.first << " " << qrmPerGpuDataPtr->size();
+      for (const auto& myitr : *qrmPerGpuDataPtr) {
+        std::cerr << " " << myitr->gpuId;
+      }
+      CHECK(false);
+    }
+    CHECK(perGpuItem != qrmPerGpuDataPtr->end())
+        << itr.first << " " << qrmPerGpuDataPtr->size() << " "
+        << (*qrmPerGpuDataPtr->begin())->gpuId;
+    (*perGpuItem)->makeActiveOnCurrentThread();
+
+    auto gpuIdx = itr.first - _startGpuId;
+    CudaStateGuard cudaStateGuard((*perGpuItem)->getGLRendererShPtr(),
+                                  cudaCtxVector[gpuIdx]);
+
+    if (doMultiSample) {
+      for (auto& rsrc : itr.second.rgbaSamplesRsrcs) {
+        destroyCudaGraphicsResource(itr.first, rsrc);
+      }
+      if (itr.second.id1ABlitRsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id1ABlitRsrc);
+      }
+      if (itr.second.id1BBlitRsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id1BBlitRsrc);
+      }
+      if (itr.second.id2BlitRsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id2BlitRsrc);
+      }
+    } else {
+      CUgraphicsResource tmp;
+      for (auto& rsrc : itr.second.rgbaTextures) {
+        tmp = rsrc.txCudaRsrc;
+        destroyCudaGraphicsResource(itr.first, tmp);
+      }
+
+      for (auto& rsrc : itr.second.id1ATextures) {
+        tmp = rsrc.txCudaRsrc;
+        destroyCudaGraphicsResource(itr.first, tmp);
+      }
+
+      for (auto& rsrc : itr.second.id1BTextures) {
+        tmp = rsrc.txCudaRsrc;
+        destroyCudaGraphicsResource(itr.first, tmp);
+      }
+
+      for (auto& rsrc : itr.second.id2Textures) {
+        tmp = rsrc.txCudaRsrc;
+        destroyCudaGraphicsResource(itr.first, tmp);
+      }
+
+      // TODO(croot): handle depth
+    }
+  }
+
   _rendererPtr->makeActiveOnCurrentThread();
+  auto gpuId = _rendererPtr->getGpuId();
+  CudaStateGuard cudaStateGuard(this);
+  if (_rgbaTextureArrays.size()) {
+    CHECK_EQ(_rgbaTextureArrays.size(), _rgbaRsrcs.size());
+    for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
+      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
+    }
+  }
+
+  if (_id1ATextureArray) {
+    destroyCudaGraphicsResource(gpuId, _id1ARsrc);
+  }
+
+  if (_id1BTextureArray) {
+    destroyCudaGraphicsResource(gpuId, _id1BRsrc);
+  }
+
+  if (_id2TextureArray) {
+    destroyCudaGraphicsResource(gpuId, _id2Rsrc);
+  }
+
+  // TODO(croot): do depth
+
+  if (_accumulationCpTextureArray) {
+    destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
+  }
+#else
+  _rendererPtr->makeActiveOnCurrentThread();
+#endif
 }
 
 void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {

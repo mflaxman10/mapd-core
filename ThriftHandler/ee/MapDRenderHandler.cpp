@@ -1385,6 +1385,22 @@ void MapDRenderHandler::get_result_row_for_pixel(
 #endif  // HAVE_RENDERING
 }
 
+void MapDRenderHandler::clear_gpu_memory() {
+#ifdef HAVE_RENDERING
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  CHECK(render_manager_);
+  render_manager_->clearGpuMemory();
+#endif  // HAVE_RENDERING
+}
+
+void MapDRenderHandler::clear_cpu_memory() {
+#ifdef HAVE_RENDERING
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  CHECK(render_manager_);
+  render_manager_->clearCpuMemory();
+#endif  // HAVE_RENDERING
+}
+
 ::QueryRenderer::QueryRenderManager* MapDRenderHandler::get_render_manager() {
 #ifdef HAVE_RENDERING
   return render_manager_.get();

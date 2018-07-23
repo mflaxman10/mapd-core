@@ -6,6 +6,7 @@
 #include "PerGpuData.h"
 #include "QueryEngine/ResultSet.h"
 #include "Rendering/QueryBufferPool.h"
+#include "Rendering/ShaderCompiler/Types.h"
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
@@ -342,6 +343,7 @@ class NonProjectionRenderQueryCacheMap {
 
   NPRQueryCacheShPtr removeQueryResultsFromCache(const TableId tableId);
   NPRQueryCacheShPtr removeQueryResultsFromCache(const std::string& sqlStr);
+  void clear();
 
   bool hasQueryCache(const std::string& sqlStr);
   bool hasQueryCache(const TableId tableId);
@@ -408,37 +410,62 @@ class NonProjectionRenderQueryCacheMap {
 };
 
 struct RootCache {
+  ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary;
   std::shared_ptr<RootPerGpuDataMap> perGpuData;
   QueryRenderCompositorShPtr compositorPtr;
   DistributedRenderBufferCompositorShPtr distCompPtr;
 
-  std::set<std::string> supportedExtensions;
+  const std::set<std::string> supportedExtensions;
 
   std::shared_ptr<SqlPolyQueryCacheMap> polyCacheMap;
 
-  size_t numSamples;
+  const int numGpus;
+  const int startGpu;
+  const size_t renderMemBytes;
+  const size_t renderPolyCacheBytes;
+  const size_t numSamples;
   NonProjectionRenderQueryCacheMap renderQueryCacheMap;
 
-  RootCache(const size_t numSamples, const size_t maxCacheSize = 250000000)
-      : perGpuData(new RootPerGpuDataMap())
-      , numSamples(numSamples)
-      , renderQueryCacheMap(maxCacheSize) {}
+  RootCache(const int numGpus,
+            const int startGpu,
+            const size_t renderMemBytes,
+            const size_t renderPolyCacheBytes,
+            const size_t numSamples,
+            const size_t maxCacheSize = 250000000);
   ~RootCache();
 
+  bool isInitialized() const;
+  void init(QueryRenderManager* qrm, Rendering::RendererFactory& rendererFactory);
+  void initCachesAndRsrcs(QueryRenderManager* qrm);
+  void clearGpuMemory();
+  void clearCpuMemory();
+
   bool hasPolyTableGpuCache(const std::string& tableName) {
+    if (!polyCacheMap) {
+      return false;
+    }
     return polyCacheMap->hasCache(tableName);
   }
   bool hasPolyTableGpuCache(const std::string& tableName, const GpuId gpuId) {
+    if (!polyCacheMap) {
+      return false;
+    }
     return polyCacheMap->hasCache(tableName, gpuId);
   }
 
   bool hasPolyTableGpuCache(const std::string& tableName, const std::string& sqlStr) {
+    if (!polyCacheMap) {
+      return false;
+    }
     return polyCacheMap->hasCache(tableName, sqlStr);
   }
 
   bool hasPolyTableGpuCache(const std::string& tableName,
                             const std::string& sqlStr,
                             const GpuId gpuId) {
+    if (!polyCacheMap) {
+      return false;
+    }
     return polyCacheMap->hasCache(tableName, sqlStr, gpuId);
   }
 

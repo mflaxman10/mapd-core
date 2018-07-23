@@ -232,7 +232,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
       case QueryDataType::INT64:
       case QueryDataType::UINT:
       case QueryDataType::UINT64: {
-        const auto val = depDataResults[0]->getVal<int>();
+        const auto val = depDataResults[0]->getVal<int64_t>();
         if (isNullValue(val)) {
           has_null = true;
         } else if (!std::isfinite(val)) {
@@ -285,7 +285,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
               std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
         }
         evalop->results_ = {std::make_shared<AnyDataType>(
-            QueryDataType::INT, has_null ? getNullValue<int>() : val)};
+            QueryDataType::INT64, has_null ? getNullValue<int64_t>() : val)};
       } break;
       case 'f': {
         auto val = result.GetFloat();

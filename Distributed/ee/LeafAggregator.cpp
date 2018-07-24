@@ -322,41 +322,17 @@ void check_leaf_layout_consistency(
   const auto& ref_layout = leaf_result->getQueryMemDesc();
   for (const auto& rs : leaf_results) {
     const auto& layout = rs->getQueryMemDesc();
-    CHECK(ref_layout.hash_type == layout.hash_type);
-    CHECK_EQ(ref_layout.keyless_hash, layout.keyless_hash);
-    CHECK(!layout.interleaved_bins_on_gpu);
-    CHECK_EQ(ref_layout.idx_target_as_key, layout.idx_target_as_key);
-    CHECK_EQ(ref_layout.init_val, layout.init_val);
-    CHECK(ref_layout.group_col_widths == layout.group_col_widths);
-#ifdef ENABLE_KEY_COMPACTION
-    CHECK_EQ(ref_layout.group_col_compact_width, layout.group_col_compact_width);
-#endif  // ENABLE_KEY_COMPACTION
-    CHECK(ref_layout.agg_col_widths == layout.agg_col_widths);
-    CHECK(ref_layout.target_groupby_indices == layout.target_groupby_indices);
-    if (layout.hash_type != GroupByColRangeType::MultiCol &&
-        layout.hash_type != GroupByColRangeType::OneColGuessedRange &&
-        layout.hash_type != GroupByColRangeType::Projection) {
-      CHECK_EQ(ref_layout.entry_count, layout.entry_count);
+    CHECK(ref_layout == layout);
+    if (layout.getGroupByColRangeType() != GroupByColRangeType::MultiCol &&
+        layout.getGroupByColRangeType() != GroupByColRangeType::OneColGuessedRange &&
+        layout.getGroupByColRangeType() != GroupByColRangeType::Projection) {
+      CHECK_EQ(ref_layout.getEntryCount(), layout.getEntryCount());
     }
-    CHECK_EQ(ref_layout.entry_count_small, layout.entry_count_small);
-    CHECK_EQ(ref_layout.min_val, layout.min_val);
-    CHECK_EQ(ref_layout.max_val, layout.max_val);
-    CHECK_EQ(ref_layout.bucket, layout.bucket);
-    CHECK_EQ(ref_layout.has_nulls, layout.has_nulls);
-    CHECK(ref_layout.sharing == layout.sharing);
-    CHECK_EQ(ref_layout.count_distinct_descriptors_.size(),
-             layout.count_distinct_descriptors_.size());
-    // Count distinct descriptors can legitimately differ in device only.
-    for (size_t i = 0; i < ref_layout.count_distinct_descriptors_.size(); ++i) {
-      auto ref_count_distinct_desc = ref_layout.count_distinct_descriptors_[i];
-      auto count_distinct_desc = layout.count_distinct_descriptors_[i];
-      count_distinct_desc.device_type = ref_count_distinct_desc.device_type;
-      CHECK(ref_count_distinct_desc == count_distinct_desc);
-    }
-    CHECK(!layout.sort_on_gpu_);
-    CHECK(!layout.output_columnar);
-    CHECK(ref_layout.key_column_pad_bytes == layout.key_column_pad_bytes);
-    CHECK(ref_layout.target_column_pad_bytes == layout.target_column_pad_bytes);
+    // TODO(adb): the below check might be unnecessary since presumably the `ref_layout`
+    // sets all these properties appropriately.
+    CHECK(!layout.hasInterleavedBinsOnGpu());
+    CHECK(!layout.sortOnGpu());
+    CHECK(!layout.didOutputColumnar());
   }
 }
 

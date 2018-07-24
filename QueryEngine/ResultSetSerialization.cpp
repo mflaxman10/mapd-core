@@ -4,6 +4,7 @@
 #include "ResultSet.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
+#include "ThriftSerializers.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
@@ -12,304 +13,10 @@
 
 #include <future>
 
-namespace {
-
-#define THRIFT_LAYOUT_CASE(layout)  \
-  case GroupByColRangeType::layout: \
-    return TResultSetLayout::layout;
-
-TResultSetLayout::type layout_to_thrift(const GroupByColRangeType layout) {
-  switch (layout) {
-    THRIFT_LAYOUT_CASE(OneColKnownRange)
-    THRIFT_LAYOUT_CASE(MultiColPerfectHash)
-    THRIFT_LAYOUT_CASE(MultiCol)
-    THRIFT_LAYOUT_CASE(Projection)
-    THRIFT_LAYOUT_CASE(Scan)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef THRIFT_LAYOUT_CASE
-
-#define UNTHRIFT_LAYOUT_CASE(layout) \
-  case TResultSetLayout::layout:     \
-    return GroupByColRangeType::layout;
-
-GroupByColRangeType layout_from_thrift(const TResultSetLayout::type layout) {
-  switch (layout) {
-    UNTHRIFT_LAYOUT_CASE(OneColKnownRange)
-    UNTHRIFT_LAYOUT_CASE(MultiColPerfectHash)
-    UNTHRIFT_LAYOUT_CASE(MultiCol)
-    UNTHRIFT_LAYOUT_CASE(Projection)
-    UNTHRIFT_LAYOUT_CASE(Scan)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef UNTHRIFT_LAYOUT_CASE
-
-#define THRIFT_AGGKIND_CASE(kind) \
-  case k##kind:                   \
-    return TAggKind::kind;
-
-TAggKind::type agg_kind_to_thrift(const SQLAgg agg) {
-  switch (agg) {
-    THRIFT_AGGKIND_CASE(AVG)
-    THRIFT_AGGKIND_CASE(COUNT)
-    THRIFT_AGGKIND_CASE(MAX)
-    THRIFT_AGGKIND_CASE(MIN)
-    THRIFT_AGGKIND_CASE(SUM)
-    THRIFT_AGGKIND_CASE(APPROX_COUNT_DISTINCT)
-    THRIFT_AGGKIND_CASE(LAST_SAMPLE)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef THRIFT_AGGKIND_CASE
-
-#define UNTHRIFT_AGGKIND_CASE(kind) \
-  case TAggKind::kind:              \
-    return k##kind;
-
-SQLAgg agg_kind_from_thrift(const TAggKind::type agg) {
-  switch (agg) {
-    UNTHRIFT_AGGKIND_CASE(AVG)
-    UNTHRIFT_AGGKIND_CASE(COUNT)
-    UNTHRIFT_AGGKIND_CASE(MAX)
-    UNTHRIFT_AGGKIND_CASE(MIN)
-    UNTHRIFT_AGGKIND_CASE(SUM)
-    UNTHRIFT_AGGKIND_CASE(APPROX_COUNT_DISTINCT)
-    UNTHRIFT_AGGKIND_CASE(LAST_SAMPLE)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef UNTHRIFT_AGGKIND_CASE
-
-TTypeInfo type_info_to_thrift(const SQLTypeInfo& ti) {
-  TTypeInfo thrift_ti;
-  thrift_ti.type =
-      ti.is_array() ? type_to_thrift(ti.get_elem_type()) : type_to_thrift(ti);
-  thrift_ti.encoding = encoding_to_thrift(ti);
-  thrift_ti.nullable = !ti.get_notnull();
-  thrift_ti.is_array = ti.is_array();
-  thrift_ti.precision = ti.get_precision();
-  thrift_ti.scale = ti.get_scale();
-  thrift_ti.comp_param = ti.get_comp_param();
-  thrift_ti.size = ti.get_size();
-  return thrift_ti;
-}
-
-bool takes_arg(const TargetInfo& target_info) {
-  return target_info.is_agg &&
-         (target_info.agg_kind != kCOUNT || is_distinct_target(target_info));
-}
-
-TTargetInfo target_info_to_thrift(const TargetInfo& target_info) {
-  TTargetInfo thrift_target_info;
-  thrift_target_info.is_agg = target_info.is_agg;
-  thrift_target_info.kind = agg_kind_to_thrift(target_info.agg_kind);
-  thrift_target_info.type = type_info_to_thrift(target_info.sql_type);
-  thrift_target_info.arg_type = takes_arg(target_info)
-                                    ? type_info_to_thrift(target_info.agg_arg_type)
-                                    : thrift_target_info.type;
-  thrift_target_info.skip_nulls = target_info.skip_null_val;
-  thrift_target_info.is_distinct = target_info.is_distinct;
-  return thrift_target_info;
-}
-
-TargetInfo target_info_from_thrift(const TTargetInfo& thrift_target_info) {
-  TargetInfo target_info;
-  target_info.is_agg = thrift_target_info.is_agg;
-  target_info.agg_kind = agg_kind_from_thrift(thrift_target_info.kind);
-  target_info.sql_type = type_info_from_thrift(thrift_target_info.type);
-  target_info.is_distinct = thrift_target_info.is_distinct;
-  target_info.agg_arg_type = takes_arg(target_info)
-                                 ? type_info_from_thrift(thrift_target_info.arg_type)
-                                 : SQLTypeInfo(kNULLT, false);
-  target_info.skip_null_val = thrift_target_info.skip_nulls;
-  return target_info;
-}
-
-std::vector<TTargetInfo> target_infos_to_thrift(const std::vector<TargetInfo>& targets) {
-  std::vector<TTargetInfo> thrift_targets;
-  for (const auto& target_info : targets) {
-    thrift_targets.push_back(target_info_to_thrift(target_info));
-  }
-  return thrift_targets;
-}
-
-std::vector<TargetInfo> target_infos_from_thrift(
-    const std::vector<TTargetInfo>& thrift_targets) {
-  std::vector<TargetInfo> targets;
-  for (const auto& thrift_target_info : thrift_targets) {
-    targets.push_back(target_info_from_thrift(thrift_target_info));
-    if (targets.back().agg_kind == kLAST_SAMPLE &&
-        targets.back().sql_type.get_type() == kTEXT &&
-        targets.back().sql_type.get_compression() == kENCODING_NONE) {
-      throw std::runtime_error(
-          "Serializing none encoded string columns inside a LAST_SAMPLE aggregate is "
-          "currently not supported.");
-    }
-  }
-  return targets;
-}
-
-#define THRIFT_COUNTDESCRIPTORIMPL_CASE(kind) \
-  case CountDistinctImplType::kind:           \
-    return TCountDistinctImplType::kind;
-
-TCountDistinctImplType::type count_distinct_impl_type_to_thrift(
-    const CountDistinctImplType impl_type) {
-  switch (impl_type) {
-    THRIFT_COUNTDESCRIPTORIMPL_CASE(Invalid)
-    THRIFT_COUNTDESCRIPTORIMPL_CASE(Bitmap)
-    THRIFT_COUNTDESCRIPTORIMPL_CASE(StdSet)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef THRIFT_COUNTDESCRIPTORIMPL_CASE
-
-TCountDistinctDescriptor count_distinct_descriptor_to_thrift(
-    const CountDistinctDescriptor& count_distinct_descriptor) {
-  TCountDistinctDescriptor thrift_count_distinct_descriptor;
-  thrift_count_distinct_descriptor.impl_type =
-      count_distinct_impl_type_to_thrift(count_distinct_descriptor.impl_type_);
-  thrift_count_distinct_descriptor.min_val = count_distinct_descriptor.min_val;
-  thrift_count_distinct_descriptor.bitmap_sz_bits =
-      count_distinct_descriptor.bitmap_sz_bits;
-  thrift_count_distinct_descriptor.approximate = count_distinct_descriptor.approximate;
-  thrift_count_distinct_descriptor.device_type =
-      count_distinct_descriptor.device_type == ExecutorDeviceType::GPU ? TDeviceType::GPU
-                                                                       : TDeviceType::CPU;
-  thrift_count_distinct_descriptor.sub_bitmap_count =
-      count_distinct_descriptor.sub_bitmap_count;
-  return thrift_count_distinct_descriptor;
-}
-
-#define UNTHRIFT_COUNTDESCRIPTORIMPL_CASE(kind) \
-  case TCountDistinctImplType::kind:            \
-    return CountDistinctImplType::kind;
-
-CountDistinctImplType count_distinct_impl_type_from_thrift(
-    const TCountDistinctImplType::type impl_type) {
-  switch (impl_type) {
-    UNTHRIFT_COUNTDESCRIPTORIMPL_CASE(Invalid)
-    UNTHRIFT_COUNTDESCRIPTORIMPL_CASE(Bitmap)
-    UNTHRIFT_COUNTDESCRIPTORIMPL_CASE(StdSet)
-    default:
-      CHECK(false);
-  }
-  abort();
-}
-
-#undef UNTHRIFT_COUNTDESCRIPTORIMPL_CASE
-
-CountDistinctDescriptor count_distinct_descriptor_from_thrift(
-    const TCountDistinctDescriptor& thrift_count_distinct_descriptor) {
-  CountDistinctDescriptor count_distinct_descriptor;
-  count_distinct_descriptor.impl_type_ =
-      count_distinct_impl_type_from_thrift(thrift_count_distinct_descriptor.impl_type);
-  count_distinct_descriptor.min_val = thrift_count_distinct_descriptor.min_val;
-  count_distinct_descriptor.bitmap_sz_bits =
-      thrift_count_distinct_descriptor.bitmap_sz_bits;
-  count_distinct_descriptor.approximate = thrift_count_distinct_descriptor.approximate;
-  count_distinct_descriptor.device_type =
-      thrift_count_distinct_descriptor.device_type == TDeviceType::GPU
-          ? ExecutorDeviceType::GPU
-          : ExecutorDeviceType::CPU;
-  count_distinct_descriptor.sub_bitmap_count =
-      thrift_count_distinct_descriptor.sub_bitmap_count;
-  return count_distinct_descriptor;
-}
-
-TResultSetBufferDescriptor query_mem_desc_to_thrift(
-    const QueryMemoryDescriptor& query_mem_desc) {
-  TResultSetBufferDescriptor thrift_query_mem_desc;
-  thrift_query_mem_desc.layout = layout_to_thrift(query_mem_desc.hash_type);
-  thrift_query_mem_desc.keyless = query_mem_desc.keyless_hash;
-  thrift_query_mem_desc.entry_count = query_mem_desc.entry_count;
-  thrift_query_mem_desc.idx_target_as_key = query_mem_desc.idx_target_as_key;
-  thrift_query_mem_desc.init_val = query_mem_desc.init_val;
-  thrift_query_mem_desc.min_val = query_mem_desc.min_val;
-  thrift_query_mem_desc.max_val = query_mem_desc.max_val;
-  thrift_query_mem_desc.bucket = query_mem_desc.bucket;
-  thrift_query_mem_desc.force_4byte_float = query_mem_desc.force_4byte_float_;
-  for (const auto group_col_width : query_mem_desc.group_col_widths) {
-    thrift_query_mem_desc.group_col_widths.push_back(group_col_width);
-  }
-#ifdef ENABLE_KEY_COMPACTION
-  thrift_query_mem_desc.key_bytewidth = query_mem_desc.group_col_compact_width;
-#endif  // ENABLE_KEY_COMPACTION
-  for (const auto& agg_col_width : query_mem_desc.agg_col_widths) {
-    TColWidths col_widths;
-    col_widths.actual = agg_col_width.actual;
-    col_widths.compact = agg_col_width.compact;
-    thrift_query_mem_desc.agg_col_widths.emplace_back(col_widths);
-  }
-  for (const auto target_groupby_index : query_mem_desc.target_groupby_indices) {
-    thrift_query_mem_desc.target_groupby_indices.push_back(target_groupby_index);
-  }
-  for (const auto& count_distinct_descriptor :
-       query_mem_desc.count_distinct_descriptors_) {
-    thrift_query_mem_desc.count_distinct_descriptors.push_back(
-        count_distinct_descriptor_to_thrift(count_distinct_descriptor));
-  }
-  return thrift_query_mem_desc;
-}
-
-QueryMemoryDescriptor query_mem_desc_from_thrift(
-    const TResultSetBufferDescriptor& thrift_query_mem_desc) {
-  QueryMemoryDescriptor query_mem_desc;
-  query_mem_desc.hash_type = layout_from_thrift(thrift_query_mem_desc.layout);
-  query_mem_desc.keyless_hash = thrift_query_mem_desc.keyless;
-  query_mem_desc.interleaved_bins_on_gpu = false;
-  query_mem_desc.entry_count = thrift_query_mem_desc.entry_count;
-  query_mem_desc.entry_count_small = 0;
-  query_mem_desc.idx_target_as_key = thrift_query_mem_desc.idx_target_as_key;
-  query_mem_desc.init_val = thrift_query_mem_desc.init_val;
-  query_mem_desc.min_val = thrift_query_mem_desc.min_val;
-  query_mem_desc.max_val = thrift_query_mem_desc.max_val;
-  query_mem_desc.bucket = thrift_query_mem_desc.bucket;
-  query_mem_desc.force_4byte_float_ = thrift_query_mem_desc.force_4byte_float;
-  for (const auto group_col_width : thrift_query_mem_desc.group_col_widths) {
-    query_mem_desc.group_col_widths.push_back(group_col_width);
-  }
-#ifdef ENABLE_KEY_COMPACTION
-  query_mem_desc.group_col_compact_width = thrift_query_mem_desc.key_bytewidth;
-#endif  // ENABLE_KEY_COMPACTION
-  for (const auto& agg_col_width : thrift_query_mem_desc.agg_col_widths) {
-    query_mem_desc.agg_col_widths.emplace_back(
-        ColWidths{static_cast<int8_t>(agg_col_width.actual),
-                  static_cast<int8_t>(agg_col_width.compact)});
-  }
-  for (const auto target_groupby_index : thrift_query_mem_desc.target_groupby_indices) {
-    query_mem_desc.target_groupby_indices.push_back(target_groupby_index);
-  }
-  for (const auto& thrift_count_distinct_descriptor :
-       thrift_query_mem_desc.count_distinct_descriptors) {
-    query_mem_desc.count_distinct_descriptors_.push_back(
-        count_distinct_descriptor_from_thrift(thrift_count_distinct_descriptor));
-  }
-  return query_mem_desc;
-}
-
-}  // namespace
-
 std::string ResultSet::serialize() const {
-  if (!just_explain_ && (query_mem_desc_.hash_type == GroupByColRangeType::Projection ||
-                         !permutation_.empty())) {
+  if (!just_explain_ &&
+      (query_mem_desc_.getGroupByColRangeType() == GroupByColRangeType::Projection ||
+       !permutation_.empty())) {
     return serializeProjection();
   }
   auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
@@ -324,8 +31,8 @@ std::string ResultSet::serialize() const {
       serialized_rows.target_init_vals = storage_->target_init_vals_;
       serializeCountDistinctColumns(serialized_rows);
     }
-    serialized_rows.descriptor = query_mem_desc_to_thrift(query_mem_desc_);
-    serialized_rows.targets = target_infos_to_thrift(targets_);
+    serialized_rows.descriptor = QueryMemoryDescriptor::toThrift(query_mem_desc_);
+    serialized_rows.targets = ThriftSerializers::target_infos_to_thrift(targets_);
   } else {
     serialized_rows.explanation = explanation_;
   }
@@ -445,22 +152,21 @@ std::string ResultSet::serializeProjection() const {
   ScopeGuard restore_cursor = [this] { moveToBegin(); };
   size_t one_row_size{8};  // Store the index of the row for now, although it's
                            // redundant since we only serialize non-empty entries.
+
   auto proj_query_mem_desc = query_mem_desc_;
-  proj_query_mem_desc.hash_type = GroupByColRangeType::Projection;
-  proj_query_mem_desc.keyless_hash = false;
-  proj_query_mem_desc.output_columnar = false;
-  proj_query_mem_desc.group_col_widths = {8};
-  proj_query_mem_desc.target_groupby_indices.clear();
-  proj_query_mem_desc.agg_col_widths.clear();
+  proj_query_mem_desc.setGroupByColRangeType(GroupByColRangeType::Projection);
+  proj_query_mem_desc.setHasKeylessHash(false);
+  proj_query_mem_desc.resetGroupColWidths({8});
+  proj_query_mem_desc.clearTargetGroupbyIndices();
+  proj_query_mem_desc.clearAggColWidths();
 
   // Note: When projecting columns, floats are serialized in 4 bytes as opposed to 8 bytes
   // coming from the executor. For now we add an override.
-  proj_query_mem_desc.force_4byte_float_ = true;
+  proj_query_mem_desc.setForceFourByteFloat(true);
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);
     const int8_t logical_size = get_projected_size(ti);
-    proj_query_mem_desc.agg_col_widths.emplace_back(
-        ColWidths{logical_size, logical_size});
+    proj_query_mem_desc.addAggColWidth(ColWidths{logical_size, logical_size});
     one_row_size += logical_size;
   }
   std::unique_ptr<int8_t[]> serialized_storage(new int8_t[one_row_size * entryCount()]);
@@ -483,12 +189,12 @@ std::string ResultSet::serializeProjection() const {
     ++row_count;
     row_ptr += one_row_size;
   }
-  proj_query_mem_desc.entry_count = row_count;
+  proj_query_mem_desc.setEntryCount(row_count);
   TSerializedRows serialized_rows;
   serialized_rows.buffer = std::string(
       reinterpret_cast<const char*>(serialized_storage.get()), one_row_size * row_count);
-  serialized_rows.descriptor = query_mem_desc_to_thrift(proj_query_mem_desc);
-  serialized_rows.targets = target_infos_to_thrift(targets_);
+  serialized_rows.descriptor = QueryMemoryDescriptor::toThrift(proj_query_mem_desc);
+  serialized_rows.targets = ThriftSerializers::target_infos_to_thrift(targets_);
   serialized_rows.none_encoded_strings.swap(none_encoded_strings);
   auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
   auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
@@ -579,11 +285,11 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
 
 void ResultSet::create_active_buffer_set(
     BufferSet& count_distinct_active_buffer_set) const {
-  if (query_mem_desc_.output_columnar) {
+  if (query_mem_desc_.didOutputColumnar()) {
     LOG(FATAL) << "Trying to serialize leaf results sets, columnar layout not supported "
                   "currently";
   }
-  for (size_t i = 0; i < query_mem_desc_.entry_count; ++i) {
+  for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
     const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
     const auto storage = storage_lookup_result.storage_ptr;
     const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
@@ -642,14 +348,15 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
   if (!serialized_rows.explanation.empty()) {
     return boost::make_unique<ResultSet>(serialized_rows.explanation);
   }
-  const auto target_infos = target_infos_from_thrift(serialized_rows.targets);
-  auto query_mem_desc = query_mem_desc_from_thrift(serialized_rows.descriptor);
+  const auto target_infos =
+      ThriftSerializers::target_infos_from_thrift(serialized_rows.targets);
+  auto query_mem_desc = QueryMemoryDescriptor(serialized_rows.descriptor);
   CHECK(executor);
   auto row_set_mem_owner = executor->getRowSetMemoryOwner();
   CHECK(row_set_mem_owner);
   auto result_set = boost::make_unique<ResultSet>(
       target_infos, ExecutorDeviceType::CPU, query_mem_desc, row_set_mem_owner, executor);
-  if (query_mem_desc.entry_count) {
+  if (query_mem_desc.getEntryCount()) {
     auto storage = result_set->allocateStorage(serialized_rows.target_init_vals);
     auto storage_buff = storage->getUnderlyingBuffer();
     memcpy(storage_buff, serialized_rows.buffer.data(), serialized_rows.buffer.size());
@@ -705,16 +412,18 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
 }
 
 void ResultSet::fixupCountDistinctPointers() {
-  CHECK_EQ(size_t(0), query_mem_desc_.entry_count_small);
-  if (query_mem_desc_.entry_count > 100000) {
+  CHECK_EQ(size_t(0), query_mem_desc_.getEntryCountSmall());
+  if (query_mem_desc_.getEntryCount() > 100000) {
     const size_t worker_count = cpu_threads();
     std::vector<std::future<void>> fixup_threads;
-    for (size_t i = 0,
-                start_entry = 0,
-                stride = (query_mem_desc_.entry_count + worker_count - 1) / worker_count;
-         i < worker_count && start_entry < query_mem_desc_.entry_count;
+    for (size_t
+             i = 0,
+             start_entry = 0,
+             stride = (query_mem_desc_.getEntryCount() + worker_count - 1) / worker_count;
+         i < worker_count && start_entry < query_mem_desc_.getEntryCount();
          ++i, start_entry += stride) {
-      const auto end_entry = std::min(start_entry + stride, query_mem_desc_.entry_count);
+      const auto end_entry =
+          std::min(start_entry + stride, query_mem_desc_.getEntryCount());
       fixup_threads.push_back(std::async(std::launch::async,
                                          [this](const size_t start, const size_t end) {
                                            for (size_t i = start; i < end; ++i) {
@@ -728,7 +437,7 @@ void ResultSet::fixupCountDistinctPointers() {
       child.get();
     }
   } else {
-    for (size_t i = 0; i < query_mem_desc_.entry_count; ++i) {
+    for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
       getRowAt(i, false, false, true);
     }
   }

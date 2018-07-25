@@ -397,7 +397,13 @@ StringDictionaryProxy* getStringDictProxyForRendering(
         dict_enc_str_col + "\".");
   }
 
-  auto sdp = executor->getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
+  StringDictionaryProxy* sdp(nullptr);
+  if (!dict_id) {
+    sdp = row_set_mem_owner_to_use->getLiteralStringDictProxy();
+  } else {
+    sdp = executor->getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
+  }
+
   if (!sdp) {
     throw std::runtime_error("The string dictionary for dictionary id " +
                              std::to_string(dict_id) +

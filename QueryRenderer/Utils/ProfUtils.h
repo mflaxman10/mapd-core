@@ -1,12 +1,14 @@
 #ifndef QUERYRENDERER_PROFUTILS_H_
 #define QUERYRENDERER_PROFUTILS_H_
 
+#if defined(ENABLE_RENDERING) && defined(ENABLE_RENDERER_PROFILING)
+
 #include <chrono>
 #include <string>
 
-#include "Shared/measure.h"
+#include <Rendering/Renderer/GL/GLRenderer.h>
+#include <Shared/measure.h>
 
-#if defined(ENABLE_RENDERER_PROFILING)
 #define START_RENDERER_TIMER(name) auto name = timer_start()
 #define STOP_RENDERER_TIMER(name, renderer, loglevel, prefix)              \
   if (renderer)                                                            \

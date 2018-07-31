@@ -43,7 +43,7 @@ const int GlxQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
 
 GlxQueryRenderCompositorImpl::GlxQueryRenderCompositorImpl(
     QueryRenderManager* prnt,
-    ::Rendering::RendererShPtr& rendererPtr,
+    ::Rendering::RendererShPtr rendererPtr,
     const size_t width,
     const size_t height,
     const size_t numSamples,

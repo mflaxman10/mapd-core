@@ -1,8 +1,9 @@
 #include "Scale.h"
-#include "../Rendering/QueryAccumTxPool.h"
-#include "../Utils/ShaderUtils.h"
 #include "ScaleRef.h"
 #include "Utils.h"
+
+#include "../Rendering/QueryAccumTxPool.h"
+#include "../Utils/ShaderUtils.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
@@ -89,29 +90,27 @@ size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxt
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT>::type>::getTypeGLPtr(rootGpuCache->supportedExtensions);
+            QueryDataType::UINT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       case QueryDataType::INT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT>::type>::getTypeGLPtr(rootGpuCache->supportedExtensions);
+            QueryDataType::INT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       case QueryDataType::FLOAT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::FLOAT>::type>::getTypeGLPtr(rootGpuCache->supportedExtensions);
+            QueryDataType::FLOAT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       case QueryDataType::DOUBLE:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::DOUBLE>::type>::getTypeGLPtr(rootGpuCache
-                                                            ->supportedExtensions);
+            QueryDataType::DOUBLE>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       case QueryDataType::UINT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT64>::type>::getTypeGLPtr(rootGpuCache
-                                                            ->supportedExtensions);
+            QueryDataType::UINT64>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       case QueryDataType::INT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT64>::type>::getTypeGLPtr(rootGpuCache->supportedExtensions);
+            QueryDataType::INT64>::type>::getTypeGLPtr(rootGpuCache->useInt64);
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -818,7 +817,7 @@ void BaseScale::_bindUniformsToRenderer(
     const bool ignoreAccumAttrs,
     const bool ignoreAccum) {
   if (!ignoreAccum && hasAccumulator()) {
-    auto gpuId = activeShader->getGLRenderer()->getGpuId();
+    auto gpuId = activeShader->getRenderer()->getGpuId();
     auto itr = this->_perGpuData.find(gpuId);
     CHECK(itr != this->_perGpuData.end());
     activeShader->setImageLoadStoreAttribute("inTxPixelCounter",
@@ -889,7 +888,6 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
     return;
   }
 
-  ::Rendering::GL::GLRenderer* renderer;
   ::Rendering::GL::GLResourceManagerShPtr rsrcMgr;
 
   size_t textureArraySize = getNumAccumulatorTextures();
@@ -905,9 +903,9 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
     auto qrmPerGpuDataPtr = rootGpuCache->perGpuData;
     CHECK(qrmPerGpuDataPtr);
 
-    ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr bufferLayout(
-        new ::Rendering::GL::Resources::GLInterleavedBufferLayout(
-            rootGpuCache->supportedExtensions));
+    auto bufferLayout =
+        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(
+            rootGpuCache->useInt64);
     bufferLayout->addAttribute<float, 2>("pos");
 
     for (auto& itr : *qrmPerGpuDataPtr) {
@@ -916,19 +914,18 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
                                      std::forward_as_tuple(itr));
       auto& gpuData = rtn.first->second;
 
-      itr->makeActiveOnCurrentThread();
-      renderer = itr->getGLRenderer();
+      auto renderer = itr->getRendererShPtr().get();
       CHECK(renderer);
-
-      rsrcMgr = renderer->getResourceManager();
-
+      auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
+      rsrcMgr = glRenderer->getResourceManager();
+      ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
       gpuData.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
 
       gpuData.rectvbo = rsrcMgr->createVertexBuffer<float>(
           {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-      renderer->bindShader(gpuData.accumulator2ndPassShaderPtr);
+      glRenderer->bindShader(gpuData.accumulator2ndPassShaderPtr);
       gpuData.vao = rsrcMgr->createVertexArray({{gpuData.rectvbo, {}}});
     }
 
@@ -937,9 +934,10 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
   } else if (!_justBuilt &&
              (hasNumAccumulatorValsChanged() || hasAccumulatorTypeChanged())) {
     for (auto& gpuItr : _perGpuData) {
-      gpuItr.second.makeActiveOnCurrentThread();
-
-      rsrcMgr = gpuItr.second.getGLRenderer()->getResourceManager();
+      auto renderer = gpuItr.second.getRendererShPtr().get();
+      ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+      rsrcMgr =
+          dynamic_cast<::Rendering::GL::GLRenderer*>(renderer)->getResourceManager();
       gpuItr.second.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
     }
@@ -1081,21 +1079,13 @@ std::string BaseScale::_getDomainOverrideTableName() const {
 
 void BaseScale::_clearResources() {
   // need to clear out the accumulation buffers if we still have them checked out
-  auto currRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
-      gpuData.second.makeActiveOnCurrentThread();
+      ctx_guard.activate(gpuData.second.getRendererShPtr().get());
       auto compositorPtr = _ctx->getCompositorPtr();
       auto accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool->setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
-    }
-  }
-  if (currRenderer) {
-    currRenderer->makeActiveOnCurrentThread();
-  } else {
-    currRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    if (currRenderer) {
-      currRenderer->makeInactive();
     }
   }
 }

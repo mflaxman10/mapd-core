@@ -306,10 +306,7 @@ class QueryRenderManager {
   std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(
       const TableId tableId) const;
 
-  const std::set<std::string>& getSupportedExtensions() const {
-    CHECK(_gpuCache);
-    return _gpuCache->supportedExtensions;
-  }
+  bool supportsInt64() { return _gpuCache->useInt64; }
 
   /**
    * Utility functions to clear gpu/cpu memory as much as possible

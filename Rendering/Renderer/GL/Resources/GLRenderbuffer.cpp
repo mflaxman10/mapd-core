@@ -74,7 +74,7 @@ GLRenderbuffer::~GLRenderbuffer() {
 }
 
 void GLRenderbuffer::_initResource() {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   MAPD_CHECK_GL_ERROR(glGenRenderbuffers(1, &_bufferId));
 
@@ -111,10 +111,9 @@ void GLRenderbuffer::resize(size_t width, size_t height) {
   }
 }
 
-void GLRenderbuffer::bindToRenderer(GLRenderer* renderer) {
-  // TODO(croot): perhaps write a "don't check renderer" version?
+// TODO(scb) Why is this here instead of just using BindState?
+void GLRenderbuffer::bindToRenderer() {
   validateUsability(__FILE__, __LINE__);
-
   MAPD_CHECK_GL_ERROR(glBindRenderbuffer(GL_RENDERBUFFER, _bufferId));
 }
 

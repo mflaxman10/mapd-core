@@ -14,37 +14,28 @@ RootPerGpuData::RootPerGpuData(GpuId gpuId) : gpuId(gpuId) {}
 RootPerGpuData::~RootPerGpuData() {
   // need to make active to properly destroy gpu resources
   // TODO(croot): reset to previously active renderer?
-  makeActiveOnCurrentThread();
+
+  // TODO(scb): explictly null shared pointers so we can
+  // bind and lock the context during shutdown
+  ::Rendering::Renderer::ContextGuard ctx_guard(rendererPtr.get(), false);
 }
 
-void RootPerGpuData::makeActiveOnCurrentThread() const {
+::Rendering::RendererShPtr RootPerGpuData::getRendererShPtr() {
+  return rendererPtr;
+}
+
+::Rendering::GL::GLResourceManagerShPtr RootPerGpuData::getResourceManagerShPtr() {
   CHECK(rendererPtr);
-  rendererPtr->makeActiveOnCurrentThread();
+  return dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get())
+      ->getResourceManager();
 }
 
-void RootPerGpuData::makeInactive() const {
-  CHECK(rendererPtr);
-  rendererPtr->makeInactive();
-}
-
-::Rendering::Renderer* RootPerGpuData::getRenderer() {
-  if (rendererPtr) {
-    return rendererPtr.get();
-  }
-  return nullptr;
-}
-
-::Rendering::GL::GLRenderer* RootPerGpuData::getGLRenderer() {
+::Rendering::GL::GLRenderer* RootPerGpuData::getGLRenderer_deprecate() {
   if (rendererPtr) {
     ::Rendering::Renderer* renderer = rendererPtr.get();
     return dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
   }
-
   return nullptr;
-}
-
-::Rendering::GL::GLRendererShPtr RootPerGpuData::getGLRendererShPtr() {
-  return std::dynamic_pointer_cast<::Rendering::GL::GLRenderer>(rendererPtr);
 }
 
 void RootPerGpuData::resize(const size_t width,
@@ -53,17 +44,7 @@ void RootPerGpuData::resize(const size_t width,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
   CHECK(msFramebufferPtr);
 
-  ::Rendering::GL::GLRenderer* prevRenderer =
-      ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-  bool reset = false;
-
-  auto setRenderer = [prevRenderer, &reset](::Rendering::GL::GLRenderer* renderer) {
-    CHECK(renderer);
-    if (!reset && renderer != prevRenderer) {
-      reset = true;
-      renderer->makeActiveOnCurrentThread();
-    }
-  };
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
 
   const auto widthToUse = std::max(width, msFramebufferPtr->getWidth());
   const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
@@ -71,7 +52,9 @@ void RootPerGpuData::resize(const size_t width,
   // need to resize the compositor first
   if (compositorPtr && (compositorPtr->getWidth() < widthToUse ||
                         compositorPtr->getHeight() < heightToUse)) {
-    setRenderer(compositorPtr->getGLRenderer());
+    auto renderer = compositorPtr->getRenderer();
+    CHECK(renderer);
+    ctx_guard.activate(renderer);
     compositorPtr->resize(widthToUse, heightToUse);
   }
 
@@ -83,24 +66,20 @@ void RootPerGpuData::resize(const size_t width,
 
   if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
                            aaFramebufferPtr->getHeight() < heightToUse)) {
-    setRenderer(aaFramebufferPtr->getGLRenderer());
+    ctx_guard.activate(aaFramebufferPtr->getRenderer());
     aaFramebufferPtr->resize(widthToUse, heightToUse);
   }
 
   if (smaaPassPtr &&
       (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
-    setRenderer(smaaPassPtr->getGLRenderer());
+    ctx_guard.activate(smaaPassPtr->getRendererShPtr().get());
     smaaPassPtr->resize(widthToUse, heightToUse);
   }
 
   if (distCompPtr &&
       (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
-    setRenderer(distCompPtr->getGLRenderer());
+    ctx_guard.activate(distCompPtr->getRenderer());
     distCompPtr->resize(widthToUse, heightToUse);
-  }
-
-  if (reset) {
-    prevRenderer->makeActiveOnCurrentThread();
   }
 }
 
@@ -162,7 +141,8 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 }
 
 void RootPerGpuData::_clearResources() {
-  makeActiveOnCurrentThread();
+  ::Rendering::Renderer::ContextGuard ctx_guard(rendererPtr.get(), false);
+
   CHECK_LE(smaaPassPtr.use_count(), 1);
   smaaPassPtr.reset();
   _tmpLineBufferWkPtrMap.clear();
@@ -203,42 +183,22 @@ GpuId BasePerGpuData::getGpuId() const {
   return qrmGpuDataShPtr->gpuId;
 }
 
-void BasePerGpuData::makeActiveOnCurrentThread() const {
+::Rendering::RendererShPtr BasePerGpuData::getRendererShPtr() {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->makeActiveOnCurrentThread();
-  }
-}
-
-void BasePerGpuData::makeInactive() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->makeInactive();
-  }
-}
-
-::Rendering::Renderer* BasePerGpuData::getRenderer() {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    return qrmGpuDataShPtr->getRenderer();
+    return qrmGpuDataShPtr->getRendererShPtr();
   }
 
   return nullptr;
 }
 
-::Rendering::GL::GLRenderer* BasePerGpuData::getGLRenderer() {
+::Rendering::GL::GLResourceManagerShPtr BasePerGpuData::getResourceManagerShPtr() {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   if (qrmGpuDataShPtr) {
-    return qrmGpuDataShPtr->getGLRenderer();
-  }
-
-  return nullptr;
-}
-
-::Rendering::GL::GLRendererShPtr BasePerGpuData::getGLRendererShPtr() {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    return qrmGpuDataShPtr->getGLRendererShPtr();
+    auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(
+        qrmGpuDataShPtr->getRendererShPtr().get());
+    CHECK(glRenderer);
+    return glRenderer->getResourceManager();
   }
 
   return nullptr;

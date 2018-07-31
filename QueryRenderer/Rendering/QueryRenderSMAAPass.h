@@ -13,7 +13,7 @@ class QueryRenderSMAAPass {
   enum class SMAA_EDGE_DETECTION_TYPE { LUMA = 0, COLOR, DEPTH };
 
   QueryRenderSMAAPass(
-      ::Rendering::GL::GLRendererShPtr& rendererPtr,
+      ::Rendering::RendererShPtr renderer,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -29,7 +29,7 @@ class QueryRenderSMAAPass {
     return _separateMSTexs;
   }
 
-  ::Rendering::GL::GLRenderer* getGLRenderer() { return _rendererPtr.get(); }
+  ::Rendering::RendererShPtr getRendererShPtr();
 
   void setQuality(SMAA_QUALITY_PRESET quality);
   SMAA_QUALITY_PRESET getQuality() const { return _qualityPreset; }
@@ -64,7 +64,7 @@ class QueryRenderSMAAPass {
   }
 
  private:
-  ::Rendering::GL::GLRendererShPtr _rendererPtr;
+  ::Rendering::RendererWkPtr _rendererPtr;
 
   ::Rendering::GL::Resources::GLTexture2dShPtr _edgeDetectionTex;
   ::Rendering::GL::Resources::GLFramebufferShPtr _edgeDetectionFbo;
@@ -94,8 +94,11 @@ class QueryRenderSMAAPass {
   bool _useReprojection;  // TODO(croot)
   size_t _numSamples;
 
-  void _initializeRsrcs(const size_t width, const size_t height);
+  void _initializeRsrcs(const size_t width,
+                        const size_t height,
+                        ::Rendering::RendererShPtr rendererPtr);
   void _buildShaders(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr);
+  ::Rendering::GL::GLRenderer* _getGLRenderer_deprecated();
 };
 
 }  // namespace QueryRenderer

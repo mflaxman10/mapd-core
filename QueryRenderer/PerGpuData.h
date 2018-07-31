@@ -7,7 +7,6 @@
 #include "Rendering/Types.h"
 #include "Types.h"
 
-#include <Rendering/Renderer/GL/Types.h>
 #include <Rendering/Types.h>
 
 #include <boost/multi_index/ordered_index.hpp>
@@ -86,12 +85,9 @@ struct RootPerGpuData {
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
 
-  void makeActiveOnCurrentThread() const;
-  void makeInactive() const;
-
-  ::Rendering::Renderer* getRenderer();
-  ::Rendering::GL::GLRenderer* getGLRenderer();
-  ::Rendering::GL::GLRendererShPtr getGLRendererShPtr();
+  ::Rendering::RendererShPtr getRendererShPtr();
+  ::Rendering::GL::GLRenderer* getGLRenderer_deprecate();
+  ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
   void resize(const size_t width,
               const size_t height,
@@ -159,13 +155,9 @@ struct BasePerGpuData {
 
   GpuId getGpuId() const;
   RootPerGpuDataShPtr getRootPerGpuData() const { return rootPerGpuData.lock(); }
+  ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
-  void makeActiveOnCurrentThread() const;
-  void makeInactive() const;
-
-  ::Rendering::Renderer* getRenderer();
-  ::Rendering::GL::GLRenderer* getGLRenderer();
-  ::Rendering::GL::GLRendererShPtr getGLRendererShPtr();
+  ::Rendering::RendererShPtr getRendererShPtr();
 
   virtual void resize(size_t width,
                       size_t height,

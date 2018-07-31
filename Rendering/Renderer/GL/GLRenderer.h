@@ -3,14 +3,18 @@
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
+
 #include <cstdint>
 #include <mutex>
 #include <vector>
+
 #include "../../Objects/Viewport.h"
 #include "../../Renderer.h"
 #include "../../ShaderCompiler/Types.h"
+
 #include "Resources/Types.h"
 #include "State/GLBindState.h"
+
 #include "Types.h"
 
 namespace Rendering {
@@ -21,10 +25,13 @@ class GLRenderer : public Renderer {
  public:
   virtual ~GLRenderer() {}
 
+  // from Renderer
   void initialize() final;
-  void makeActiveOnCurrentThread() final;
-  void makeInactive() final;
-  bool isActiveOnCurrentThread() final;
+
+  size_t getGpuId() const final;
+  bool queryDeviceCapability(const DeviceCapability cap) const final;
+
+  // GLRenderer
 
   // TODO(croot): add a renderer type enum and get the renderer type?
   bool isGLRenderer() final { return true; }
@@ -33,12 +40,8 @@ class GLRenderer : public Renderer {
 
   const GLWindow* getGLWindow() const;
   GLWindow* getGLWindow();
-  size_t getGpuId() const;
 
-  const std::set<std::string>& getSupportedExtensions() const;
-  bool supportsExtension(const std::string& extStr) const;
-
-  /** State related functions **/
+  // State related functions
 
   // TODO(croot): Eventually put in a state machine class
   // that could handle push/pop of state for passes
@@ -249,8 +252,6 @@ class GLRenderer : public Renderer {
                                     const gl::GLenum type,
                                     gl::GLvoid* data);
 
-  static GLRenderer* getCurrentThreadRenderer();
-
   // force completion on current thread, for timing purposes
   void finish();
 
@@ -263,10 +264,7 @@ class GLRenderer : public Renderer {
 
  protected:
   GLRenderer(const RendererSettings& settings)
-      : Renderer(settings), _glloaderInitialized(false), _bindState(this) {}
-
-  virtual void _makeActiveOnCurrentThreadImpl() = 0;
-  virtual void _makeInactiveImpl() = 0;
+      : Renderer(settings), _glloaderInitialized(false), _bindState() {}
 
   void _initGLLoader();
   void _cleanupResources();
@@ -280,7 +278,8 @@ class GLRenderer : public Renderer {
   struct TypeToGLGetSelector {};
 
   virtual void initializeGL() = 0;
-  void _initExtensions();
+  void _initExtensionsAndCapabilities();
+  bool _supportsExtension(const std::string& extStr) const;
 
   void setResourceManager(const GLResourceManagerShPtr& glRsrcMgr);
   void setShaderLibrary(ShaderCompiler::LibraryShPtr shaderLibrary);
@@ -288,9 +287,8 @@ class GLRenderer : public Renderer {
   bool _glloaderInitialized;
 
   std::set<std::string> _supportedExtensions;
+  std::set<DeviceCapability> _deviceCapabilities;
   State::GLBindState _bindState;
-
-  static std::mutex _currRendererMtx;
 
   friend class GLWindow;
   friend class ::Rendering::RendererFactory;

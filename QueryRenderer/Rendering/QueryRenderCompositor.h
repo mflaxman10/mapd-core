@@ -1,17 +1,16 @@
 #ifndef QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 #define QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
 
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <Rendering/Renderer/GL/Types.h>
-#include <Rendering/Types.h>
-#include <memory>
-#include <unordered_set>
 #include "../Scales/Types.h"
 #include "../Types.h"
 #include "QueryFramebuffer.h"
 #include "Types.h"
+
+#include <Rendering/RenderError.h>
+#include <Rendering/Renderer/GL/GLRenderer.h>
+
+#include <memory>
+#include <unordered_set>
 
 namespace QueryRenderer {
 
@@ -57,11 +56,6 @@ class QueryRenderCompositorImpl {
   ::Rendering::Renderer* getRenderer() {
     CHECK(_framebufferPtr);
     return _framebufferPtr->getRenderer();
-  }
-
-  ::Rendering::GL::GLRenderer* getGLRenderer() {
-    CHECK(_framebufferPtr);
-    return _framebufferPtr->getGLRenderer();
   }
 
   QueryFramebufferShPtr getFramebuffer() { return _framebufferPtr; }
@@ -138,7 +132,7 @@ class QueryRenderCompositorImpl {
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
-                            ::Rendering::RendererShPtr rendererPtr,
+                            ::Rendering::RendererShPtr renderer,
                             const size_t width,
                             const size_t height,
                             const size_t numSamples,
@@ -146,12 +140,9 @@ class QueryRenderCompositorImpl {
                             const bool doDepthTest,
                             const bool doStencil)
       : _renderManager(prnt), _framebufferPtr(nullptr) {
-    CHECK(rendererPtr);
-    ::Rendering::GL::GLRenderer* renderer =
-        dynamic_cast<::Rendering::GL::GLRenderer*>(rendererPtr.get());
     CHECK(renderer);
-    _framebufferPtr.reset(new QueryFramebuffer(
-        renderer, width, height, doHitTest, doDepthTest, doStencil, numSamples));
+    _framebufferPtr = std::make_shared<QueryFramebuffer>(
+        renderer.get(), width, height, doHitTest, doDepthTest, doStencil, numSamples);
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -174,7 +165,6 @@ class QueryRenderCompositor {
   bool doDepthTest() const;
   bool doStencil() const;
   ::Rendering::Renderer* getRenderer();
-  ::Rendering::GL::GLRenderer* getGLRenderer();
   QueryFramebufferShPtr getFramebuffer();
 
   void resize(size_t width, size_t height);

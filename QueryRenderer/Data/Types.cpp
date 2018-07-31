@@ -101,9 +101,8 @@ QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<unsigned int>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<unsigned int, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<unsigned int, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
@@ -111,9 +110,8 @@ QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<int, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
@@ -121,9 +119,8 @@ QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
@@ -131,9 +128,8 @@ QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<uint64_t, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<uint64_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
@@ -141,9 +137,8 @@ QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<int64_t, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<int64_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
@@ -151,9 +146,8 @@ QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<double, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<double, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
@@ -161,9 +155,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
@@ -171,9 +164,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
@@ -181,9 +173,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
@@ -191,9 +182,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
@@ -201,9 +191,8 @@ QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
@@ -211,9 +200,8 @@ QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
 }
 
 ::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
-    const std::set<std::string>& supportedExtensions) {
-  return ::Rendering::GL::TypeGLShPtr(
-      new ::Rendering::GL::TypeGL<int, 1>(supportedExtensions));
+    const bool useInt64) {
+  return std::make_shared<::Rendering::GL::TypeGL<int, 1>>(useInt64);
 }
 
 bool isArithmeticQueryDataType(const QueryDataType type) {

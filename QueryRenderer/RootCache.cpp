@@ -5,7 +5,6 @@
 #include <Rendering/Settings/RendererSettings.h>
 #include <Rendering/Settings/WindowSettings.h>
 #include <Rendering/ShaderCompiler/Library.h>
-#include <Shared/scope.h>
 #include "QueryRenderManager.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryFramebuffer.h"
@@ -185,7 +184,8 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(
 
   if (force || numBytes >= diff) {
     if (polyCaches.size() || sqlCaches.size()) {
-      gpuData->makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(gpuData->getRendererShPtr().get(),
+                                                    true);
       numBytes = 0;
       for (auto& itr : polyCaches) {
         polyTableMap->erase((*itr)->polyTableName);
@@ -218,7 +218,6 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(
       CHECK_LE(gpuData->totalCachedUsedBytes, gpuData->totalUsedBytes);
       gpuData->totalCachedUsedBytes -= numBytes;
       gpuData->totalUsedBytes -= numBytes;
-      gpuData->makeInactive();
     }
     return true;
   }
@@ -231,7 +230,8 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
   size_t numbytes = 0;
   for (auto& item : gpuData->overflowPolyMap) {
     auto ptr = item;
-    gpuData->makeActiveOnCurrentThread();
+    ::Rendering::Renderer::ContextGuard ctx_guard(gpuData->getRendererShPtr().get(),
+                                                  true);
     numbytes += _inactivatePolyVertCache(gpuData, ptr, false);
     PolyCache_by_ptr& polyLookup = polyTableMap.get<CachePolyPtrTag>();
     if (polyLookup.erase(item)) {
@@ -240,7 +240,6 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
         polyTableMap.insert(*itr);
       }
     }
-    gpuData->makeInactive();
   }
   gpuData->overflowPolyMap.clear();
   CHECK_LE(numbytes, gpuData->totalUsedBytes);
@@ -581,7 +580,7 @@ void SqlPolyQueryCacheMap::updateCache(
     return bytediff;
   };
 
-  gpuData.makeActiveOnCurrentThread();
+  ::Rendering::Renderer::ContextGuard ctx_guard(gpuData.getRendererShPtr().get(), true);
 
   int64_t accumByteDiff = 0;
   for (int i = 0; i < BufferType::END; ++i) {
@@ -589,10 +588,8 @@ void SqlPolyQueryCacheMap::updateCache(
     if (i == BufferType::VBO) {
       if (polyCache->vbo) {
         if (vertLayoutPtr) {
-          polyCache->vbo->setQueryDataLayout(qrmGpuCache->supportedExtensions,
-                                             vertLayoutPtr,
-                                             initTableData.numVertBytes,
-                                             0);
+          polyCache->vbo->setQueryDataLayout(
+              qrmGpuCache->useInt64, vertLayoutPtr, initTableData.numVertBytes, 0);
         }
         sqlPolyCache->setVboLayout(vertLayoutPtr ? vertLayoutPtr
                                                  : polyCache->vbo->getQueryDataLayout());
@@ -620,10 +617,8 @@ void SqlPolyQueryCacheMap::updateCache(
       cachedBuffers->vbo = polyCache->vbo;
     } else if (i == BufferType::SSBO) {
       if (ssboLayoutPtr && cachedBuffers->ssbo) {
-        cachedBuffers->ssbo->setQueryDataLayout(prntGpuCache->supportedExtensions,
-                                                ssboLayoutPtr,
-                                                initTableData.numDataBytes,
-                                                0);
+        cachedBuffers->ssbo->setQueryDataLayout(
+            prntGpuCache->useInt64, ssboLayoutPtr, initTableData.numDataBytes, 0);
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }
@@ -640,8 +635,6 @@ void SqlPolyQueryCacheMap::updateCache(
         << "Poly cache on gpu " << gpuId << " now using " << gpuData.totalCachedUsedBytes
         << " of " << _maxCacheBytes << " bytes.";
   }
-
-  gpuData.makeInactive();
 }
 
 void SqlPolyQueryCacheMap::clearOverflowBuffers() {
@@ -668,7 +661,7 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName,
     // the delete.
     return;
   }
-  gpuPtr->makeActiveOnCurrentThread();
+  ::Rendering::Renderer::ContextGuard ctx_guard(gpuPtr->getRendererShPtr().get(), true);
 
   size_t numBytes(0);
   if (queryStr.length()) {
@@ -700,8 +693,6 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName,
   CHECK_LE(gpuPtr->totalCachedUsedBytes, gpuPtr->totalUsedBytes);
   gpuPtr->totalCachedUsedBytes -= numBytes;
   gpuPtr->totalUsedBytes -= numBytes;
-
-  gpuPtr->makeInactive();
 }
 
 std::tuple<bool,
@@ -1002,7 +993,7 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
     // cache for the poly table, then we can remove the full cache for the poly table.
     size_t numBytes;
 
-    gpuPtr->makeActiveOnCurrentThread();
+    ::Rendering::Renderer::ContextGuard ctx_guard(gpuPtr->getRendererShPtr().get(), true);
 
     auto ptr = sqlitr->sqlPolyDataTablePtr;
     if (!swapQueryStr) {
@@ -1036,8 +1027,6 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
     CHECK_LE(gpuPtr->totalCachedUsedBytes, gpuPtr->totalUsedBytes);
     gpuPtr->totalCachedUsedBytes -= numBytes;
     gpuPtr->totalUsedBytes -= numBytes;
-
-    gpuPtr->makeInactive();
   }
 }
 
@@ -1472,14 +1461,14 @@ RootCache::RootCache(const int numGpus,
 RootCache::~RootCache() {
   // clear out the compositors first
   if (compositorPtr.use_count() == 1) {
-    auto renderer = compositorPtr->getGLRenderer();
-    renderer->makeActiveOnCurrentThread();
+    auto renderer = compositorPtr->getRenderer();
+    ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
     compositorPtr = nullptr;
   }
 
   if (distCompPtr.use_count() == 1) {
-    auto renderer = distCompPtr->getGLRenderer();
-    renderer->makeActiveOnCurrentThread();
+    auto renderer = distCompPtr->getRenderer();
+    ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
     distCompPtr = nullptr;
   }
 }
@@ -1546,13 +1535,15 @@ void RootCache::init(QueryRenderManager* qrm,
   size_t endDevice = startGpu + numGpus;
   size_t startDevice = startGpu;
 
-  std::unordered_map<std::string, bool> extensionsToUse = {
-      {"GL_NV_vertex_attrib_integer_64bit", false}};
-  auto& writableExtensions = const_cast<std::set<std::string>&>(supportedExtensions);
+  // Device querying needs to be moved into a global graphics system manager class and
+  // queried from there.
+  useInt64 = true;  // assume support, clear flag if any device doesn't support it
 
   // first build out the rendering contexts on each GPU and build up the supported
   // extensions
   for (size_t i = startDevice; i < endDevice; ++i) {
+    ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+
     windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
     windowSettings.setIntSetting(IntSetting::GPU_ID, i);
 
@@ -1562,10 +1553,10 @@ void RootCache::init(QueryRenderManager* qrm,
     gpuDataPtr->rendererPtr =
         rendererFactory.createRenderer(windowSettings, rendererSettings, shaderLibrary);
 
-    auto renderer = gpuDataPtr->getGLRenderer();
+    auto renderer = gpuDataPtr->rendererPtr;
     CHECK(renderer != nullptr);
 
-    gpuDataPtr->makeActiveOnCurrentThread();
+    ctx_guard.activate(renderer.get());
 
 #if defined(HAVE_CUDA) && defined(MAPDGL)
     cuGLGetDevices(&cudaDeviceCount, &cudaDevices[0], 32, CU_GL_DEVICE_LIST_ALL);
@@ -1575,27 +1566,10 @@ void RootCache::init(QueryRenderManager* qrm,
                       "There's a synchronization issue between CUDA/OpenGL devices");
 #endif
 
-    // now check extensions
-    if (i == startDevice) {
-      for (auto& item : extensionsToUse) {
-        if (renderer->supportsExtension(item.first)) {
-          writableExtensions.insert(item.first);
-          item.second = true;
-        } else {
-          item.second = false;
-        }
-      }
-    } else {
-      for (auto& item : extensionsToUse) {
-        if (item.second && !renderer->supportsExtension(item.first)) {
-          writableExtensions.erase(item.first);
-          item.second = false;
-        }
-      }
+    if (!renderer->queryDeviceCapability(
+            ::Rendering::DeviceCapability::Int64VertexAttribs)) {
+      useInt64 = false;
     }
-
-    // make sure to clear the renderer from the current thread
-    gpuDataPtr->makeInactive();
   }
 
   initCachesAndRsrcs(qrm);
@@ -1610,13 +1584,8 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   const auto defaultWidth = getDefaultWidth();
   const auto defaultHeight = getDefaultHeight();
 
-  ScopeGuard unset_renderer = [] {
-    ::Rendering::GL::GLRenderer* renderer =
-        ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    if (renderer) {
-      renderer->makeInactive();
-    }
-  };
+  // deactivate renderer after initialization
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
 
   // now build the global gpu resources. This is done after all contexts have been built
   // so we know what extensions are supported on all.
@@ -1630,10 +1599,12 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     CHECK(itr != perGpuData->end());
     gpuDataPtr = *itr;
 
-    auto renderer = gpuDataPtr->getGLRendererShPtr();
-    CHECK(renderer != nullptr);
+    CHECK(gpuDataPtr->rendererPtr != nullptr);
 
-    gpuDataPtr->makeActiveOnCurrentThread();
+    auto renderer = gpuDataPtr->rendererPtr.get();
+    auto rsrcMgr =
+        dynamic_cast<::Rendering::GL::GLRenderer*>(renderer)->getResourceManager();
+    ::Rendering::Renderer::ContextGuard ctx_guard(renderer, true);
 
     if (i == startDevice && numGpus > 1) {
       compositorPtr.reset(new QueryRenderCompositor(
@@ -1646,11 +1617,11 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
           // TODO(croot): do depth testing/stenciling in the compositor.
           false,
           false,
-          supportsInt64()));
+          useInt64));
     }
 
-    gpuDataPtr->queryResultBufferPtr.reset(
-        new QueryResultVertexBuffer(renderer.get(), renderMemBytes));
+    gpuDataPtr->queryResultBufferPtr =
+        std::make_shared<QueryResultVertexBuffer>(rsrcMgr.get(), renderMemBytes);
 
     // create a framebuffer for anti-aliasing.
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
@@ -1662,47 +1633,45 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     // by the EGL compositor when multi-sampling is enabled. This is because
     // the EGL compositor uses these resources to blit/sample multi-sampled textures
     // because the EGL compositor does not support multi-sampled textures
-    gpuDataPtr->aaFramebufferPtr.reset(new QueryFramebuffer(
-        renderer.get(), defaultWidth, defaultHeight, true, false, false, 1));
+    gpuDataPtr->aaFramebufferPtr = std::make_shared<QueryFramebuffer>(
+        renderer, defaultWidth, defaultHeight, true, false, false, 1);
 
-    gpuDataPtr->smaaPassPtr.reset(
-        new QueryRenderSMAAPass(renderer,
-                                defaultWidth,
-                                defaultHeight,
-                                numSamples,
-                                QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
-                                QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
+    gpuDataPtr->smaaPassPtr = std::make_shared<QueryRenderSMAAPass>(
+        gpuDataPtr->rendererPtr,
+        defaultWidth,
+        defaultHeight,
+        numSamples,
+        QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
+        QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA);
 
     if (compositorPtr) {
       const bool overrideCompositorDepth = true;
       const bool overrideCompositorStencil = true;
-      gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(compositorPtr.get(),
-                               renderer.get(),
-                               true,
-                               &overrideCompositorDepth,
-                               &overrideCompositorStencil));
+      gpuDataPtr->msFramebufferPtr =
+          std::make_shared<QueryFramebuffer>(compositorPtr.get(),
+                                             renderer,
+                                             true,
+                                             &overrideCompositorDepth,
+                                             &overrideCompositorStencil);
     } else {
-      gpuDataPtr->msFramebufferPtr.reset(new QueryFramebuffer(
-          renderer.get(), defaultWidth, defaultHeight, true, true, true, numSamples));
+      gpuDataPtr->msFramebufferPtr = std::make_shared<QueryFramebuffer>(
+          renderer, defaultWidth, defaultHeight, true, true, true, numSamples);
     }
 
-    gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
-    gpuDataPtr->pboPoolIntPtr.reset(new QueryIdMapPboPool<int>(renderer));
+    gpuDataPtr->pboPoolUIntPtr =
+        std::make_shared<QueryIdMapPboPool<unsigned int>>(rsrcMgr);
+    gpuDataPtr->pboPoolIntPtr = std::make_shared<QueryIdMapPboPool<int>>(rsrcMgr);
 
-    gpuDataPtr->vboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultVertexBuffer>(renderer));
-    gpuDataPtr->iboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndexBuffer>(renderer));
-    gpuDataPtr->ssboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
-    gpuDataPtr->indiboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndirectIbo>(renderer));
-    gpuDataPtr->indvboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndirectVbo>(renderer));
-
-    // make sure to clear the renderer from the current thread
-    gpuDataPtr->makeInactive();
+    gpuDataPtr->vboBufferPoolPtr =
+        std::make_shared<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);
+    gpuDataPtr->iboBufferPoolPtr =
+        std::make_shared<QueryBufferPool<QueryResultIndexBuffer>>(rsrcMgr);
+    gpuDataPtr->ssboBufferPoolPtr =
+        std::make_shared<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrcMgr);
+    gpuDataPtr->indiboBufferPoolPtr =
+        std::make_shared<QueryBufferPool<QueryResultIndirectIbo>>(rsrcMgr);
+    gpuDataPtr->indvboBufferPoolPtr =
+        std::make_shared<QueryBufferPool<QueryResultIndirectVbo>>(rsrcMgr);
   }
 
   // now initialize the query caches now that everything's been initialized
@@ -1751,16 +1720,6 @@ void RootCache::clearCpuMemory() {
   renderQueryCacheMap.clear();
 }
 
-bool RootCache::supportsInt64() const {
-  if (!_supportsInt64Ptr) {
-    _supportsInt64Ptr.reset(
-        new bool(supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") !=
-                 supportedExtensions.end()));
-  }
-
-  return *_supportsInt64Ptr;
-}
-
 GpuId RootCache::getStartGpuId() const {
   RootPerGpuDataMap_in_order& inOrder = perGpuData->get<inorder>();
   CHECK(inOrder.size());
@@ -1785,7 +1744,7 @@ DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() 
                       "to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) +
                           " samples. It needs to be a 1 sample fbo.");
-    distCompPtr.reset(new DistributedRenderBufferCompositor(fbo, supportsInt64()));
+    distCompPtr.reset(new DistributedRenderBufferCompositor(fbo, useInt64));
   }
   return distCompPtr;
 }
@@ -1794,7 +1753,7 @@ GpuId RootCache::getCompositorGpuId() const {
   RUNTIME_EX_ASSERT(compositorPtr != nullptr,
                     "Cannot get the compositor gpu id. The compositor is uninitialized.");
 
-  ::Rendering::GL::GLRenderer* renderer = compositorPtr->getGLRenderer();
+  auto renderer = compositorPtr->getRenderer();
   CHECK(renderer);
   return renderer->getGpuId();
 }

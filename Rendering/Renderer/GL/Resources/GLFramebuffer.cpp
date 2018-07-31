@@ -229,7 +229,7 @@ GLFramebuffer::~GLFramebuffer() {
 }
 
 void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments) {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   GLint currReadFbo;
   GLint currDrawFbo;
@@ -571,7 +571,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  GLRenderer* renderer = getGLRenderer();
+  GLRendererShPtr renderer = getGLRendererShPtr_deprecated();
   GLPixelBuffer2dShPtr pbo = renderer->getBoundWritePixelBuffer();
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
@@ -621,7 +621,7 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
                                             GLenum format,
                                             GLenum type,
                                             GLPixelBuffer2dShPtr& pbo) {
-  GLRenderer* renderer = getGLRenderer();
+  GLRendererShPtr renderer = getGLRendererShPtr_deprecated();
   GLPixelBuffer2dShPtr currPbo = renderer->getBoundReadPixelBuffer();
 
   renderer->bindWritePixelBuffer(pbo);
@@ -708,19 +708,6 @@ GLResourceShPtr GLFramebuffer::getAttachmentResource(GLenum attachment) {
 void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
   _attachmentManager.enableGLAttachments();
 }
-
-// void GLFramebuffer::bindToRenderer(GLRenderer* renderer, FboBind bindType) {
-//   // TODO(croot): perhaps write a "don't check renderer" version?
-//   validateUsability(renderer);
-
-//   MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<int>(bindType), _fbo));
-//   // _attachmentManager.enableGLAttachments();
-
-//   // TODO(croot): How do we properly deal with the state machine
-//   // if (_attachmentManager.hasAttachment(GL_DEPTH_ATTACHMENT)) {
-//   //   MAPD_CHECK_GL_ERROR(glEnable(GL_DEPTH_TEST));
-//   // }
-// }
 
 }  // namespace Resources
 }  // namespace GL

@@ -39,10 +39,6 @@ namespace State {
 using Resources::BufferAccessFreq;
 using Resources::BufferAccessType;
 
-GLBindState::GLBindState(GLRenderer* prntRenderer) : _prntRenderer(prntRenderer) {}
-
-GLBindState::~GLBindState() {}
-
 void GLBindState::bindResource(const Resources::GLResourceShPtr& rsrc) {
   Resources::GLResourceType type = rsrc->getResourceType();
   switch (type) {
@@ -102,7 +98,7 @@ void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
 
   if (bind) {
     if (texRsrc) {
-      texRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      texRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, multiSampleTexId));
@@ -143,7 +139,7 @@ void GLBindState::bindTexture2dArray(
 
   if (bind) {
     if (texArrayRsrc) {
-      texArrayRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      texArrayRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, multiSampleTexId));
@@ -163,7 +159,7 @@ void GLBindState::bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc
 
   if (bind) {
     if (vboRsrc) {
-      vboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      vboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vboId));
@@ -196,7 +192,7 @@ void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc,
 
   if (bindRead || bindDraw) {
     if (fbRsrc) {
-      fbRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      fbRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<GLenum>(bindType), fboId));
@@ -224,7 +220,7 @@ void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
 
   if (bind) {
     if (shaderRsrc) {
-      shaderRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      shaderRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glUseProgram(programId));
@@ -249,7 +245,7 @@ void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) 
 
   if (bind) {
     if (vaoRsrc) {
-      vaoRsrc->validateUsability(__FILE__, __LINE__, _prntRenderer);
+      vaoRsrc->validateUsability(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindVertexArray(vao));
@@ -267,7 +263,7 @@ void GLBindState::bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc
 
   if (bind) {
     if (rboRsrc) {
-      rboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      rboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindRenderbuffer(GL_RENDERBUFFER, rbo));
@@ -285,7 +281,7 @@ void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pbo
 
   if (bind) {
     if (pboRsrc) {
-      pboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
       BufferAccessType accessType = pboRsrc->getAccessType();
       RUNTIME_EX_ASSERT(accessType == BufferAccessType::READ ||
@@ -311,7 +307,7 @@ void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pb
 
   if (bind) {
     if (pboRsrc) {
-      pboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
       BufferAccessType accessType = pboRsrc->getAccessType();
       RUNTIME_EX_ASSERT(accessType == BufferAccessType::WRITE ||
@@ -336,7 +332,7 @@ void GLBindState::bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRs
 
   if (bind) {
     if (uboRsrc) {
-      uboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      uboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_UNIFORM_BUFFER, ubo));
@@ -354,7 +350,7 @@ void GLBindState::bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc) 
 
   if (bind) {
     if (iboRsrc) {
-      iboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      iboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo));
@@ -374,7 +370,7 @@ void GLBindState::bindIndirectDrawBuffer(
 
   if (bind) {
     if (indirectRsrc) {
-      indirectRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      indirectRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect));
@@ -393,7 +389,7 @@ void GLBindState::bindShaderStorageBuffer(
 
   if (bind) {
     if (ssboRsrc) {
-      ssboRsrc->validateRenderer(__FILE__, __LINE__, _prntRenderer);
+      ssboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo));

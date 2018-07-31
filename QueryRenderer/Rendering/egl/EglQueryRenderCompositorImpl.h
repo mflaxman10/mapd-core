@@ -9,16 +9,18 @@
 #include <CudaMgr/CudaMgr.h>
 #include <Rendering/Renderer/GL/egl/Types.h>
 
+#include "../../PerGpuData.h"
+#include "../../Scales/Types.h"
+#include "../QueryRenderCompositor.h"
+
+#include <map>
+#include <memory>
+
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
-#include <map>
-#include <memory>
-#include "../../PerGpuData.h"
-#include "../../Scales/Types.h"
-#include "../QueryRenderCompositor.h"
 
 #ifndef HAVE_CUDA
 typedef int CUgraphicsResource;
@@ -36,13 +38,12 @@ typedef std::vector<AccumulatorMap> AccumulatorArray;
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
-    ::Rendering::GL::GLRendererShPtr renderer;
+    ::Rendering::RendererShPtr rendererPtr;
     CUcontext ctx;
     std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
 
     CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const ::Rendering::GL::GLRendererShPtr& rendererPtr,
-                   const CUcontext& ctx);
+    CudaStateGuard(const ::Rendering::RendererShPtr rendererPtr, const CUcontext& ctx);
     ~CudaStateGuard();
 
     void mapCudaRsrc(CUgraphicsResource& cudaRsrc);
@@ -84,7 +85,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   static const int maxAccumColors;
 
   EglQueryRenderCompositorImpl(QueryRenderManager* prnt,
-                               ::Rendering::RendererShPtr& rendererPtr,
+                               ::Rendering::RendererShPtr rendererPtr,
                                const size_t width,
                                const size_t height,
                                const size_t numSamples,
@@ -98,7 +99,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   void _cleanupAccumResources();
   void _initResources(QueryRenderManager* queryRenderer, const bool supportsInt64);
 
-  void _postPassPerGpuCB(::Rendering::GL::GLRenderer* renderer,
+  void _postPassPerGpuCB(::Rendering::Renderer* srcRenderer,
                          QueryFramebufferShPtr& framebufferPtr,
                          const size_t width,
                          const size_t height,
@@ -120,7 +121,13 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   GpuId _startGpuId;
   const CudaMgr_Namespace::CudaMgr* _cudaMgr;
 
-  ::Rendering::GL::GLRendererShPtr _rendererPtr;
+  // TODO(scb) ownership policy consistency
+  // glxCompositor stores a weak_ptr, and we probably should here too
+  // but I want to more carefully audit startup/shutdown ownership at the
+  // system level before changing.
+  // NOTE that CudaStateGuard also stores a shared_ptr
+  ::Rendering::RendererShPtr _rendererPtr;
+  ::Rendering::GL::GLRenderer* _glRenderer;
   ::Rendering::GL::Resources::GLVertexBufferShPtr _rectvbo;
   ::Rendering::GL::Resources::GLShaderShPtr _shader;
   ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;

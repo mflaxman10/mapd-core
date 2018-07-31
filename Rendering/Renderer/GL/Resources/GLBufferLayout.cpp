@@ -9,56 +9,36 @@ namespace GL {
 
 namespace Resources {
 
+// clang-format off
 static void initializeAttrTypes(
-    std::array<TypeGLUqPtr,
-               static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>&
-        attrTypeInfo,
-    const std::set<std::string>& ext) {
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT)].reset(
-      new TypeGL<unsigned int, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI)].reset(
-      new TypeGL<unsigned int, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI)].reset(
-      new TypeGL<unsigned int, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI)].reset(
-      new TypeGL<unsigned int, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT)].reset(new TypeGL<int, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I)].reset(new TypeGL<int, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I)].reset(new TypeGL<int, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I)].reset(new TypeGL<int, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::FLOAT)].reset(
-      new TypeGL<float, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2F)].reset(
-      new TypeGL<float, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3F)].reset(
-      new TypeGL<float, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4F)].reset(
-      new TypeGL<float, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::DOUBLE)].reset(
-      new TypeGL<double, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2D)].reset(
-      new TypeGL<double, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3D)].reset(
-      new TypeGL<double, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4D)].reset(
-      new TypeGL<double, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT64)].reset(
-      new TypeGL<uint64_t, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI64)].reset(
-      new TypeGL<uint64_t, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI64)].reset(
-      new TypeGL<uint64_t, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI64)].reset(
-      new TypeGL<uint64_t, 4>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT64)].reset(
-      new TypeGL<int64_t, 1>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I64)].reset(
-      new TypeGL<int64_t, 2>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I64)].reset(
-      new TypeGL<int64_t, 3>(ext));
-  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I64)].reset(
-      new TypeGL<int64_t, 4>(ext));
+    std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>& attrTypeInfo,
+    const bool useInt64) {
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT)].reset(new TypeGL<unsigned int, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI)].reset(new TypeGL<unsigned int, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI)].reset(new TypeGL<unsigned int, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI)].reset(new TypeGL<unsigned int, 4>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT)].reset(new TypeGL<int, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I)].reset(new TypeGL<int, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I)].reset(new TypeGL<int, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I)].reset(new TypeGL<int, 4>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::FLOAT)].reset(new TypeGL<float, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2F)].reset(new TypeGL<float, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3F)].reset(new TypeGL<float, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4F)].reset(new TypeGL<float, 4>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::DOUBLE)].reset(new TypeGL<double, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2D)].reset(new TypeGL<double, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3D)].reset(new TypeGL<double, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4D)].reset(new TypeGL<double, 4>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::UINT64)].reset(new TypeGL<uint64_t, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2UI64)].reset(new TypeGL<uint64_t, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3UI64)].reset(new TypeGL<uint64_t, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4UI64)].reset(new TypeGL<uint64_t, 4>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::INT64)].reset(new TypeGL<int64_t, 1>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC2I64)].reset(new TypeGL<int64_t, 2>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC3I64)].reset(new TypeGL<int64_t, 3>(useInt64));
+  attrTypeInfo[static_cast<int>(GLBufferAttrType::VEC4I64)].reset(new TypeGL<int64_t, 4>(useInt64));
 };
+// clang-format on
 
 std::array<TypeGLUqPtr, static_cast<size_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>
     GLBaseBufferLayout::attrTypeInfo;
@@ -171,11 +151,10 @@ GLBaseBufferLayout::GLBaseBufferLayout(const GLBaseBufferLayout& layout)
     , _attrMap(layout._attrMap)
     , _itemByteSize(layout._itemByteSize) {}
 
-GLBaseBufferLayout::GLBaseBufferLayout(const std::set<std::string>& supportedExtensions,
-                                       GLBufferLayoutType layoutType)
+GLBaseBufferLayout::GLBaseBufferLayout(const bool useInt64, GLBufferLayoutType layoutType)
     : _layoutType(layoutType), _itemByteSize(0) {
   if (attrTypeInfo.size() && !attrTypeInfo[0]) {
-    initializeAttrTypes(attrTypeInfo, supportedExtensions);
+    initializeAttrTypes(attrTypeInfo, useInt64);
   }
 }
 

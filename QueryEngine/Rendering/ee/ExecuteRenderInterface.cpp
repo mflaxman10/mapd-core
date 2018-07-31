@@ -2055,8 +2055,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
 
     // get the SSBO layout for the per-row buffer
     CHECK(data_query_result.render_data_layout);
+
+    // TODO(scb) remove supportsInt64 call - should be a property of initialized
+    // render_data_layout
     auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout(
-        render_manager_->getSupportedExtensions());
+        render_manager_->supportsInt64());
     CHECK(pSSBOLayout);
 
     // the simple data we need to pass to Stage 2 to describe the SSBO

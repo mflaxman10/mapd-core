@@ -33,18 +33,15 @@ class GLVertexArray : public GLResource {
   gl::GLenum getTarget() const final { return gl::GL_VERTEX_ARRAY; }
 
   void initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                  const GLIndexBufferShPtr& iboPtr = nullptr,
-                  GLRenderer* renderer = nullptr);
+                  const GLIndexBufferShPtr& iboPtr = nullptr);
 
   void initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                  const GLIndexBufferShPtr& iboPtr = nullptr,
-                  GLRenderer* renderer = nullptr);
+                  const GLIndexBufferShPtr& iboPtr = nullptr);
 
   void initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                   const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                   const size_t numInstancesPerAttr = 1,
-                  const GLIndexBufferShPtr& instancedIboPtr = nullptr,
-                  GLRenderer* renderer = nullptr);
+                  const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
   void validateBuffers();
 
@@ -145,25 +142,22 @@ class GLVertexArray : public GLResource {
                           const VboAttrToShaderAttrList& attrPairs,
                           const size_t numInstancesPerAttr = 0);
 
-  std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize(
-      GLRenderer* renderer);
+  // returns shader, currVao, currVbo, currIbo
+  std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize();
   void _postInitialize(const GLIndexBufferShPtr& iboPtr,
                        gl::GLint currVao,
                        gl::GLint currVbo,
                        gl::GLint currIbo);
   void _initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                   const GLIndexBufferShPtr& iboPtr,
-                   GLRenderer* renderer);
+                   const GLIndexBufferShPtr& iboPtr);
 
   void _initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                   const GLIndexBufferShPtr& iboPtr,
-                   GLRenderer* renderer);
+                   const GLIndexBufferShPtr& iboPtr);
 
   void _initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                    const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                    const size_t numInstancesPerAttr,
-                   const GLIndexBufferShPtr& instancedIboPtr,
-                   GLRenderer* renderer);
+                   const GLIndexBufferShPtr& instancedIboPtr);
 
   void _setDirtyFlag(const bool dirtyFlag) { _dirty = dirtyFlag; }
   void _addVertexBuffer(const GLVertexBufferShPtr& vbo,

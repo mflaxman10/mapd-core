@@ -80,6 +80,7 @@ EglGLRenderer::~EglGLRenderer() {
 void EglGLRenderer::_makeActiveOnCurrentThreadImpl() {
   CHECK(_dpyPtr && _eglCtx);
   makeWindowAndContextCurrent(_windowPtr.get(), _dpyPtr, _eglCtx);
+  ::glbinding::Binding::useCurrentContext();
 }
 
 void EglGLRenderer::_makeInactiveImpl() {
@@ -186,8 +187,8 @@ void EglGLRenderer::initializeGL() {
 
       EGLContext tmpCtx = MAPD_CHECK_EGL_ERROR(
           eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, &attributes_tmp[0]));
-
-      GLRenderer* currRenderer = GLRenderer::getCurrentThreadRenderer();
+      // TODO(scb): ContextGuard?
+      Renderer* prevRenderer = Renderer::getCurrentThreadRenderer();
 
       // TODO(croot): should we check for the current bound context and set it back
       // to the original when we're done?
@@ -212,8 +213,8 @@ void EglGLRenderer::initializeGL() {
       // was prior to this code? Not sure that's necessary because
       // we set this soon to be build context current upon building
       _makeInactiveImpl();
-      if (currRenderer) {
-        currRenderer->makeInactive();
+      if (prevRenderer) {
+        prevRenderer->makeInactive();
       }
 
     } break;

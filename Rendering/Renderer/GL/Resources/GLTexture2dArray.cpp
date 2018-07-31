@@ -143,7 +143,7 @@ GLTexture2dArray::~GLTexture2dArray() {
 }
 
 void GLTexture2dArray::_initResource() {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   RUNTIME_EX_ASSERT(_numSamples > 0,
                     "Invalid number of samples " + std::to_string(_numSamples));
@@ -172,17 +172,17 @@ void GLTexture2dArray::_cleanupResource() {
 void GLTexture2dArray::_validateTexture(const GLTexture2dShPtr& texture) {
   // TODO(croot): verify that the texture is either created from the same
   // renderer or a sharable renderer
-  RUNTIME_EX_ASSERT(getGLRenderer() == texture->getGLRenderer() &&
-                        texture->getWidth() == _width &&
-                        texture->getHeight() == _height &&
-                        texture->getInternalFormat() == _internalFormat &&
-                        texture->getSamplingProps() == _sampleProps &&
-                        texture->getNumSamples() == _numSamples,
-                    "Cannot add texture to GLTexture2dArray. It does not meet the "
-                    "validation requirements. It must "
-                    "have the same width, height, internal format, number of samples, "
-                    "sampling properties, and be from "
-                    "the same renderer.");
+  RUNTIME_EX_ASSERT(
+      getGLRendererShPtr_deprecated() == texture->getGLRendererShPtr_deprecated() &&
+          texture->getWidth() == _width && texture->getHeight() == _height &&
+          texture->getInternalFormat() == _internalFormat &&
+          texture->getSamplingProps() == _sampleProps &&
+          texture->getNumSamples() == _numSamples,
+      "Cannot add texture to GLTexture2dArray. It does not meet the validation "
+      "requirements. It must "
+      "have the same width, height, internal format, number of samples, sampling "
+      "properties, and be from "
+      "the same renderer.");
 }
 
 void GLTexture2dArray::_makeEmpty() {
@@ -265,7 +265,7 @@ void GLTexture2dArray::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo
           std::to_string(myWidth) + "x" + std::to_string(myHeight) + ".");
 
   // NOTE: Renderer needs to be properly activated before calling this function
-  GLRenderer* glRenderer = getGLRenderer();
+  auto glRenderer = getGLRendererShPtr_deprecated();
 
   glRenderer->bindReadPixelBuffer(pbo);
 

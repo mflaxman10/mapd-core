@@ -252,12 +252,9 @@ QueryDataLayout::QueryDataLayout(
   }
 }
 
-GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
-    const std::set<std::string>& supportedExtensions) {
+GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const bool useInt64) {
   if (!_convertedLayout) {
     int dummyCnt = 0;
-    bool supportsInt64 = supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") !=
-                         supportedExtensions.end();
     switch (layoutType) {
       case LayoutType::INTERLEAVED: {
         // TODO(croot): make a base interleaved/sequential buffer class
@@ -265,7 +262,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
         // so we don't have to duplicate code here.
         // And support adding the attrnames and types in a constructor of
         // that base class?
-        _convertedLayout.reset(new GLInterleavedBufferLayout(supportedExtensions));
+        _convertedLayout = std::make_shared<GLInterleavedBufferLayout>(useInt64);
         GLInterleavedBufferLayout* layout =
             dynamic_cast<GLInterleavedBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
@@ -273,11 +270,11 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
           if (attrinfo.typeInfo.is_array()) {
             CHECK(gltype == GLBufferAttrType::INT64 ||
                   gltype == GLBufferAttrType::DOUBLE);
-            CHECK(supportsInt64);
+            CHECK(useInt64);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
           } else if (gltype == GLBufferAttrType::INT64) {
-            if (supportsInt64) {
+            if (useInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
               layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT);
@@ -285,7 +282,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
                                    GLBufferAttrType::INT);
             }
           } else if (gltype == GLBufferAttrType::UINT64) {
-            if (supportsInt64) {
+            if (useInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
               layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::UINT);
@@ -298,7 +295,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
         }
       } break;
       case LayoutType::SEQUENTIAL: {
-        _convertedLayout.reset(new GLSequentialBufferLayout(supportedExtensions));
+        _convertedLayout = std::make_shared<GLSequentialBufferLayout>(useInt64);
         GLSequentialBufferLayout* layout =
             dynamic_cast<GLSequentialBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
@@ -306,11 +303,11 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
           if (attrinfo.typeInfo.is_array()) {
             CHECK(gltype == GLBufferAttrType::INT64 ||
                   gltype == GLBufferAttrType::DOUBLE);
-            CHECK(supportsInt64);
+            CHECK(useInt64);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
           } else if (gltype == GLBufferAttrType::INT64) {
-            if (supportsInt64) {
+            if (useInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
               layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT);
@@ -318,7 +315,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
                                    GLBufferAttrType::INT);
             }
           } else if (gltype == GLBufferAttrType::UINT64) {
-            if (supportsInt64) {
+            if (useInt64) {
               layout->addAttribute(attrinfo.attrAlias, gltype);
             } else {
               layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::UINT);
@@ -339,16 +336,13 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(
   return _convertedLayout;
 }
 
-GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(
-    const std::set<std::string>& supportedExtensions) {
+GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const bool useInt64) {
   if (!_convertedLayout) {
     int dummyCnt = 0;
-    bool supportsInt64 = supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") !=
-                         supportedExtensions.end();
-    _convertedLayout.reset(new GLShaderBlockLayout(
-        supportedExtensions,
+    _convertedLayout = std::make_shared<GLShaderBlockLayout>(
+        useInt64,
         Rendering::GL::Resources::GLBufferType::SHADER_STORAGE_BUFFER,
-        Rendering::GL::Resources::ShaderBlockLayoutType::STD430));
+        Rendering::GL::Resources::ShaderBlockLayoutType::STD430);
     GLShaderBlockLayout* layout =
         dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
 
@@ -357,7 +351,7 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(
       auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
       CHECK(!attrinfo.typeInfo.is_array());
       if (gltype == GLBufferAttrType::INT64) {
-        if (supportsInt64) {
+        if (useInt64) {
           layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT64);
         } else {
           layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT);
@@ -365,7 +359,7 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(
                                GLBufferAttrType::INT);
         }
       } else if (gltype == GLBufferAttrType::UINT64) {
-        if (supportsInt64) {
+        if (useInt64) {
           layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::UINT64);
         } else {
           layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::UINT);

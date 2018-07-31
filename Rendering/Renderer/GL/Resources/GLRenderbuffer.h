@@ -27,7 +27,7 @@ class GLRenderbuffer : public GLResource {
 
   void resize(size_t width, size_t height);
 
-  void bindToRenderer(GLRenderer* renderer) final;
+  void bindToRenderer();
 
  private:
   explicit GLRenderbuffer(const RendererWkPtr& rendererPtr,

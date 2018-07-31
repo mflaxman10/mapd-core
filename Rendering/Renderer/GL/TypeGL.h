@@ -1,15 +1,17 @@
 #ifndef RENDERING_GL_TYPEGL_H_
 #define RENDERING_GL_TYPEGL_H_
 
+#include "MapDGL.h"
+#include "Types.h"
+
 #include <glbinding/gl/functions.h>
+
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <set>
 #include <sstream>
 #include <string>
-#include "MapDGL.h"
-#include "Types.h"
 
 namespace Rendering {
 namespace GL {
@@ -17,8 +19,9 @@ namespace GL {
 std::string gl_type_to_string(const gl::GLenum glType);
 
 struct BaseTypeGL {
-  static std::string getTypeDefinesMacroForShader();
-  static std::string getExtensionStr();
+  static std::string getTypeDefinesMacroForShader(
+      const bool useInt64);              // TODO(scb): move
+  static std::string getExtensionStr();  // TODO(scb): move to renderer/device/elsewhere
 
   template <class T>
   struct is_convertible_to_float
@@ -145,9 +148,9 @@ TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const;
 
 template <typename T, int componentCnt, class Enable = void>
 struct TypeGL : TypeGLMiddleLayer<T> {
-  TypeGL(const std::set<std::string>& supportedExtensions);
+  TypeGL(const bool useInt64);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
-  ~TypeGL() {}
+  ~TypeGL() = default;
 
   TypeGLShPtr clone() const { return TypeGLShPtr(new TypeGL<T, componentCnt>(*this)); }
 
@@ -162,11 +165,11 @@ struct TypeGL<
     componentCnt,
     typename std::enable_if<BaseTypeGL::is_convertible_to_float<T>::value>::type>
     : TypeGLMiddleLayer<T> {
-  TypeGL(const std::set<std::string>& supportedExtensions,
-         bool useAsFloat = false,
-         bool normalize = false);
+  TypeGL(const bool useInt64,
+         const bool useAsFloat = false,
+         const bool normalize = false);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
-  ~TypeGL() {}
+  ~TypeGL() = default;
 
   TypeGLShPtr clone() const { return TypeGLShPtr(new TypeGL<T, componentCnt>(*this)); }
 
@@ -184,124 +187,116 @@ struct TypeGL<
 // BOOL:
 
 template <>
-TypeGL<bool, 1>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<bool, 1>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<bool, 2>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<bool, 2>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<bool, 3>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<bool, 3>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<bool, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<bool, 4>::TypeGL(const bool useInt64);
 
 // UNSIGNED INT:
 
 template <>
-TypeGL<unsigned int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize);
+TypeGL<unsigned int, 1>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize);
 
 template <>
-TypeGL<unsigned int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize);
+TypeGL<unsigned int, 2>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize);
 
 template <>
-TypeGL<unsigned int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize);
+TypeGL<unsigned int, 3>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize);
 
 template <>
-TypeGL<unsigned int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize);
+TypeGL<unsigned int, 4>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize);
 
 // INT:
 
 template <>
-TypeGL<int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize);
+TypeGL<int, 1>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize);
+TypeGL<int, 2>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize);
+TypeGL<int, 3>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize);
+TypeGL<int, 4>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
 
 // FLOAT
 
 template <>
-TypeGL<float, 1>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<float, 1>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<float, 2>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<float, 2>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<float, 3>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<float, 3>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<float, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<float, 4>::TypeGL(const bool useInt64);
 
 // DOUBLE
 
 template <>
-TypeGL<double, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize);
+TypeGL<double, 1>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize);
 
 template <>
-TypeGL<double, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize);
+TypeGL<double, 2>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize);
 
 template <>
-TypeGL<double, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize);
+TypeGL<double, 3>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize);
 
 template <>
-TypeGL<double, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize);
+TypeGL<double, 4>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize);
 
 // UINT64
 
 template <>
-TypeGL<uint64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<uint64_t, 1>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<uint64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<uint64_t, 2>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<uint64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<uint64_t, 3>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<uint64_t, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<uint64_t, 4>::TypeGL(const bool useInt64);
 
 // INT64
 
 template <>
-TypeGL<int64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<int64_t, 1>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<int64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<int64_t, 2>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<int64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<int64_t, 3>::TypeGL(const bool useInt64);
 
 template <>
-TypeGL<int64_t, 4>::TypeGL(const std::set<std::string>& supportedExtensions);
+TypeGL<int64_t, 4>::TypeGL(const bool useInt64);
 
 }  // namespace GL
 }  // namespace Rendering

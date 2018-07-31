@@ -1,10 +1,12 @@
 #ifndef QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
 #define QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <array>
-#include "../RenderQueryExecuteTypes.h"
 #include "QueryFramebuffer.h"
+
+#include <Rendering/Renderer/GL/Resources/Types.h>
+#include "../RenderQueryExecuteTypes.h"
+
+#include <array>
 
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
@@ -13,7 +15,7 @@ class DistributedRenderBufferCompositor {
                                     const bool supportsInt64);
   ~DistributedRenderBufferCompositor();
 
-  ::Rendering::GL::GLRenderer* getGLRenderer();
+  ::Rendering::Renderer* getRenderer();
   QueryFramebufferShPtr getFramebufferPtr() { return _framebufferPtr; }
 
   size_t getWidth() const;
@@ -44,7 +46,7 @@ class DistributedRenderBufferCompositor {
 
   void _initResources(const bool supportsInt64);
   void _combineAccumulationLayers(
-      ::Rendering::GL::GLRenderer* renderer,
+      ::Rendering::Renderer* renderer,
       const std::vector<RawRenderData>::const_iterator& startDataItr,
       const std::vector<RawRenderData>::const_iterator& endDataItr,
       const RawPassData& startAccumPassData,

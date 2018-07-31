@@ -1,11 +1,14 @@
 #include "GLShader.h"
-#include <glbinding/ContextInfo.h>
-#include <glbinding/gl/extension.h>
-#include <boost/algorithm/string/predicate.hpp>
+#include "GLShaderBlockLayout.h"
+
 #include "../GLRenderer.h"
 #include "../GLResourceManager.h"
 #include "../MapDGL.h"
-#include "GLShaderBlockLayout.h"
+
+#include <glbinding/ContextInfo.h>
+#include <glbinding/gl/extension.h>
+
+#include <boost/algorithm/string/predicate.hpp>
 
 using namespace gl;
 
@@ -595,7 +598,7 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
 }
 
 ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
-                                         const std::set<std::string>& supportedExtensions,
+                                         const bool useInt64,
                                          const GLShaderShPtr& shaderPtr,
                                          const std::string& blockName,
                                          const GLint blockIndex,
@@ -607,7 +610,7 @@ ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
     , blockIndex(blockIndex)
     , bufferSize(bufferSize)
     , bufferBindingIndex(bufferBindingIndex)
-    , blockLayoutPtr(new GLShaderBlockLayout(supportedExtensions,
+    , blockLayoutPtr(new GLShaderBlockLayout(useInt64,
                                              bufferType,
                                              layoutType,
                                              shaderPtr,
@@ -1386,7 +1389,7 @@ void GLShader::_initResource(const std::string& vertSrc,
                              const std::string& geomSrc) {
   std::string errStr;
 
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
@@ -1449,6 +1452,8 @@ void GLShader::_initResource(const std::string& vertSrc,
   _uniformBlockAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
+  bool useInt64 =
+      getRenderer()->queryDeviceCapability(DeviceCapability::Int64VertexAttribs);
   for (GLint i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockName(_programId, i, 512, NULL, attrName));
     std::string attrBlockName(attrName);
@@ -1478,15 +1483,15 @@ void GLShader::_initResource(const std::string& vertSrc,
     // TODO(croot): I think we'll need to add the order the attributes are added to the
     // shader block layout by parsing the block as well, so we'll need to manually parse
     // the block code
-    auto blockItr = _uniformBlockAttrs.insert(make_pair(
-        attrBlockName,
-        std::make_unique<UniformBlockAttrInfo>(getGLRenderer()->getSupportedExtensions(),
-                                               myRsrc,
-                                               attrBlockName,
-                                               i,
-                                               bufSz,
-                                               bindingIndex,
-                                               ShaderBlockLayoutType::STD140)));
+    auto blockItr = _uniformBlockAttrs.insert(
+        make_pair(attrBlockName,
+                  std::make_unique<UniformBlockAttrInfo>(useInt64,
+                                                         myRsrc,
+                                                         attrBlockName,
+                                                         i,
+                                                         bufSz,
+                                                         bindingIndex,
+                                                         ShaderBlockLayoutType::STD140)));
 
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
 
@@ -1586,16 +1591,15 @@ void GLShader::_initResource(const std::string& vertSrc,
                                                &activeVariableIndices[0]));
 
     // store
-    auto blockItr = _shaderStorageBlockAttrs.insert(
-        make_pair(attrBlockName,
-                  std::make_unique<ShaderStorageBlockAttrInfo>(
-                      getGLRenderer()->getSupportedExtensions(),
-                      myRsrc,
-                      attrBlockName,
-                      i,
-                      bufferSize,
-                      bindingIndex,
-                      ShaderBlockLayoutType::STD430)));
+    auto blockItr = _shaderStorageBlockAttrs.insert(make_pair(
+        attrBlockName,
+        std::make_unique<ShaderStorageBlockAttrInfo>(useInt64,
+                                                     myRsrc,
+                                                     attrBlockName,
+                                                     i,
+                                                     bufferSize,
+                                                     bindingIndex,
+                                                     ShaderBlockLayoutType::STD430)));
 
     // start adding block elements
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
@@ -1829,10 +1833,12 @@ UniformBlockAttrInfo* GLShader::_validateUniformBlockAttr(const std::string& blo
       ubo != nullptr,
       "Uniform buffer object is null. Cannot bind it to the block " + blockName + ".");
 
-  GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
+  Renderer* renderer = Renderer::getCurrentThreadRenderer();
+
   // this should've already passed via the validateUsability() method above.
-  CHECK(renderer);
-  RUNTIME_EX_ASSERT(renderer->getBoundUniformBuffer() == ubo,
+  CHECK(renderer && renderer->isGLRenderer());
+  GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
+  RUNTIME_EX_ASSERT(glRenderer->getBoundUniformBuffer() == ubo,
                     "The uniform buffer object is not currently bound to the active "
                     "renderer. Bind the UBO first.");
 
@@ -1860,10 +1866,12 @@ ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(
                     "Shader storage buffer object is null. Cannot bind it to the block " +
                         blockName + ".");
 
-  GLRenderer* renderer = GLRenderer::getCurrentThreadRenderer();
+  Renderer* renderer = Renderer::getCurrentThreadRenderer();
+
   // this should've already passed via the validateUsability() method above.
-  CHECK(renderer);
-  RUNTIME_EX_ASSERT(renderer->getBoundShaderStorageBuffer() == ssbo,
+  CHECK(renderer && renderer->isGLRenderer());
+  GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
+  RUNTIME_EX_ASSERT(glRenderer->getBoundShaderStorageBuffer() == ssbo,
                     "The shader storage buffer object is not currently bound to the "
                     "active renderer. Bind the SSBO first.");
 
@@ -1890,12 +1898,12 @@ UniformSubroutineAttrInfo* GLShader::_validateSubroutineAttr(
 }
 
 std::string GLShader::getVertexSource() const {
-  validateUsability(__FILE__, __LINE__);
+  isUsable(__FILE__, __LINE__);
   return getShaderSource(_vertShaderId);
 }
 
 std::string GLShader::getGeometrySource() const {
-  validateUsability(__FILE__, __LINE__);
+  isUsable(__FILE__, __LINE__);
   if (_geomShaderId) {
     return getShaderSource(_geomShaderId);
   }
@@ -1903,7 +1911,7 @@ std::string GLShader::getGeometrySource() const {
 }
 
 std::string GLShader::getFragmentSource() const {
-  validateUsability(__FILE__, __LINE__);
+  isUsable(__FILE__, __LINE__);
   return getShaderSource(_fragShaderId);
 }
 
@@ -1949,7 +1957,7 @@ void bindTextureSamplerRsrc(const std::string& attrName,
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
                                    const GLResourceShPtr& rsrc) {
-  auto renderer = getGLRenderer();
+  auto renderer = getGLRendererShPtr_deprecated();
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   switch (rsrc->getResourceType()) {
     case GLResourceType::TEXTURE_2D: {
@@ -2021,7 +2029,7 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto renderer = getGLRenderer();
+  auto renderer = getGLRendererShPtr_deprecated();
   renderer->unbindAllTextureResources();
   renderer->bindTexture2d(textures.back());
 }
@@ -2061,7 +2069,7 @@ void GLShader::setSamplerArrayAttribute(
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto renderer = getGLRenderer();
+  auto renderer = getGLRendererShPtr_deprecated();
   renderer->unbindAllTextureResources();
   renderer->bindTexture2dArray(textures.back());
 }
@@ -2186,7 +2194,7 @@ void GLShader::setImageLoadStoreImageUnit(const std::string& attrName,
 
 void GLShader::setSubroutine(const std::string& subroutineAttrName,
                              const std::string& compatibleSubroutineName) {
-  auto renderer = getGLRenderer();
+  auto renderer = getGLRendererShPtr_deprecated();
   auto boundShader = renderer->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
@@ -2222,7 +2230,7 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName,
 }
 
 void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
-  auto renderer = getGLRenderer();
+  auto renderer = getGLRendererShPtr_deprecated();
   auto boundShader = renderer->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "

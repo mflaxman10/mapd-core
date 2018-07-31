@@ -32,28 +32,22 @@ using Resources::GLTexture2dShPtr;
 using Resources::GLUniformBufferShPtr;
 using Resources::GLVertexArrayShPtr;
 
-thread_local GLRenderer* _currentRenderer;
-thread_local Window* _currentWindow;
-
-std::mutex GLRenderer::_currRendererMtx;
-
-GLRenderer* GLRenderer::getCurrentThreadRenderer() {
-  return _currentRenderer;
-}
+const std::vector<std::string> requiredGLExtensions = {
+    "GL_NV_vertex_attrib_integer_64bit"};
 
 void GLRenderer::initialize() {
   CHECK(!isInitialized());
 
   // call the derived class's initialize
   initializeGL();
-  _initExtensions();
+  _initExtensionsAndCapabilities();
 
   enableProfiling();
 
   setInitialized();
 }
 
-void GLRenderer::_initExtensions() {
+void GLRenderer::_initExtensionsAndCapabilities() {
   _supportedExtensions.clear();
   int numExts = 0;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &numExts));
@@ -61,60 +55,24 @@ void GLRenderer::_initExtensions() {
     _supportedExtensions.emplace(
         (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
   }
+
+  if (_supportsExtension("GL_NV_vertex_attrib_integer_64bit")) {
+    _deviceCapabilities.insert(DeviceCapability::Int64VertexAttribs);
+  }
 }
 
-const std::set<std::string>& GLRenderer::getSupportedExtensions() const {
-  return _supportedExtensions;
+bool GLRenderer::queryDeviceCapability(const DeviceCapability cap) const {
+  return _deviceCapabilities.find(cap) != _deviceCapabilities.end();
 }
 
-bool GLRenderer::supportsExtension(const std::string& extStr) const {
+bool GLRenderer::_supportsExtension(const std::string& extStr) const {
   return _supportedExtensions.find(extStr) != _supportedExtensions.end();
-}
-
-void GLRenderer::makeActiveOnCurrentThread() {
-  // lock access to the current renderer / current window
-  std::lock_guard<std::mutex> thread_lock(_currRendererMtx);
-  Window* win = _windowPtr.get();
-
-  if (_currentRenderer == this && _currentWindow == win) {
-    // already active
-    return;
-  }
-
-  _makeActiveOnCurrentThreadImpl();
-  ::glbinding::Binding::useCurrentContext();
-
-  _currentRenderer = this;
-  _currentWindow = win;
-}
-
-void GLRenderer::makeInactive() {
-  std::lock_guard<std::mutex> thread_lock(_currRendererMtx);
-
-  if (_currentRenderer == this) {
-    _makeInactiveImpl();
-
-    _currentRenderer = nullptr;
-    _currentWindow = nullptr;
-  }
-
-  // TODO(croot): should I throw an error or log a warning
-  // if this renderer isn't current?
-}
-
-bool GLRenderer::isActiveOnCurrentThread() {
-  std::lock_guard<std::mutex> thread_lock(_currRendererMtx);
-
-  if (_currentRenderer != this || _currentWindow != _windowPtr.get()) {
-    return false;
-  }
-  return true;
 }
 
 ShaderCompiler::LibraryShPtr GLRenderer::getShaderLibrary() const {
   RUNTIME_EX_ASSERT(
       _shaderLibraryPtr != nullptr,
-      "The renderer has not been properly created. Cannon get shader library.");
+      "The renderer has not been properly created. Cannot get shader library.");
   return _shaderLibraryPtr;
 }
 
@@ -844,28 +802,17 @@ void GLRenderer::_initGLLoader() {
     return;
   }
 
-  makeActiveOnCurrentThread();
+  _makeActiveOnCurrentThread();
   ::glbinding::Binding::initialize(false);
   _glloaderInitialized = true;
 }
 
 void GLRenderer::_cleanupResources() {
   // need to make ourselves current to cleanup resources
-  GLRenderer* currRenderer = nullptr;
-  if (!isActiveOnCurrentThread()) {
-    currRenderer = getCurrentThreadRenderer();
-  }
-
-  makeActiveOnCurrentThread();
+  Renderer::ContextGuard ctx_guard(this, true);
   _glRsrcMgrPtr->_cleanupResources();
   ::glbinding::Binding::releaseCurrentContext();
   _glloaderInitialized = false;
-
-  if (currRenderer) {
-    currRenderer->makeActiveOnCurrentThread();
-  } else {
-    makeInactive();
-  }
 }
 
 void GLRenderer::finish() {

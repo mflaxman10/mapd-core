@@ -693,9 +693,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (vertLayoutPtr) {
       itr->second.vbo->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions),
-          usedBytes,
-          0);
+          vertLayoutPtr->convertToBufferLayout(qrmGpuCache->useInt64), usedBytes, 0);
     }
   }
 
@@ -705,9 +703,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (ssboLayoutPtr) {
       itr->second.ssbo->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(qrmGpuCache->supportedExtensions),
-          usedBytes,
-          0);
+          ssboLayoutPtr->convertToSSBOLayout(qrmGpuCache->useInt64), usedBytes, 0);
     }
   }
 
@@ -736,7 +732,7 @@ void SqlQueryPolyDataTableCache::setVboLayout(const QueryDataLayoutShPtr& vboLay
   if (!_cachedVboQueryDataLayoutPtr->hasBeenConverted()) {
     auto qrmGpuCache = _qrmGpuCache.lock();
     CHECK(qrmGpuCache);
-    _cachedVboQueryDataLayoutPtr->convertToBufferLayout(qrmGpuCache->supportedExtensions);
+    _cachedVboQueryDataLayoutPtr->convertToBufferLayout(qrmGpuCache->useInt64);
   }
 }
 
@@ -746,7 +742,7 @@ void SqlQueryPolyDataTableCache::setSsboLayout(const QueryDataLayoutShPtr& ssboL
   if (!_cachedSsboQueryDataLayoutPtr->hasBeenConverted()) {
     auto qrmGpuCache = _qrmGpuCache.lock();
     CHECK(qrmGpuCache);
-    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout(qrmGpuCache->supportedExtensions);
+    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout(qrmGpuCache->useInt64);
   }
 }
 
@@ -1315,7 +1311,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
           << (*_allTableInfo)[0].tableName
           << ". Using the table referenced in the query.";
 
-      _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(tableInfo)));
+      _allTableInfo = std::make_shared<std::vector<DBTableInfo>>(std::move(tableInfo));
 
       if (!force && _isInternalCacheUpToDate()) {
         // grab data from existing poly cache rather than re-running query
@@ -1611,7 +1607,7 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
   int numTotalBytes = numTotalVerts * dataSz * 2;
 
   // now we can make the output buffer
-  byteDataPtr.reset(new char[numTotalBytes]);
+  byteDataPtr = std::make_unique<char[]>(numTotalBytes);
   char* byteData = byteDataPtr.get();
   CHECK(byteData);
   memset(byteData, 0x0, numTotalBytes);
@@ -1787,8 +1783,8 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
         RapidJSONUtils::getJsonParseErrorStr(
             dataArray, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
-    polyDataColumnPtr.reset(new TDataColumn<PolyData2dDS>(
-        columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
+    polyDataColumnPtr = std::make_unique<TDataColumn<PolyData2dDS>>(
+        columnName, dataArray, DataColumn::InitType::ROW_MAJOR);
     auto polyDataColumn =
         dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumnPtr.get());
     CHECK(polyDataColumn != nullptr);
@@ -2144,31 +2140,29 @@ DataColumnShPtr PolyDataTable::_getPolyDataColumn() const {
 
 void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
-    gpuData.makeActiveOnCurrentThread();
-
     RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
     CHECK(qrmGpuData && qrmGpuData->rendererPtr);
-    GLRenderer* renderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    CHECK(renderer != nullptr);
+    ::Rendering::Renderer::ContextGuard ctx_guard(qrmGpuData->rendererPtr.get(), false);
+    auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
 
     auto vboData = _createVBOData();
-    gpuData.vbo.reset(new QueryVertexBuffer(renderer));
+    gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);
     gpuData.vbo->bufferData(
         std::get<1>(vboData).get(), std::get<2>(vboData), std::get<0>(vboData));
 
     auto ssboData = _createSSBOData();
-    gpuData.ssbo.reset(new QueryShaderStorageBuffer(renderer));
+    gpuData.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrcMgr);
     gpuData.ssbo->bufferData(
         std::get<1>(ssboData).get(), std::get<2>(ssboData), std::get<0>(ssboData));
 
     auto lineData = _createLineDrawData();
-    gpuData.ivbo_lines.reset(new QueryIndirectVbo(renderer, lineData));
+    gpuData.ivbo_lines = std::make_shared<QueryIndirectVbo>(rsrcMgr, lineData);
 
     auto polyData = _createPolyDrawData();
-    gpuData.ivbo_polys.reset(new QueryIndirectVbo(renderer, polyData));
+    gpuData.ivbo_polys = std::make_shared<QueryIndirectVbo>(rsrcMgr, polyData);
 
     auto boundsData = _createBoundsDrawData();
-    gpuData.ivbo_bounds.reset(new QueryIndirectVbo(renderer, boundsData));
+    gpuData.ivbo_bounds = std::make_shared<QueryIndirectVbo>(rsrcMgr, boundsData);
   }
 }
 
@@ -2184,7 +2178,7 @@ PolyDataTable::_createVBOData() const {
 
   switch (_vboType) {
     case DataTable::VboType::SEQUENTIAL: {
-      vboLayoutPtr.reset(new GLSequentialBufferLayout(qrmGpuCache->supportedExtensions));
+      vboLayoutPtr = std::make_shared<GLSequentialBufferLayout>(qrmGpuCache->useInt64);
       auto vboLayout = dynamic_cast<GLSequentialBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -2219,7 +2213,7 @@ PolyDataTable::_createVBOData() const {
     } break;
 
     case DataTable::VboType::INTERLEAVED: {
-      vboLayoutPtr.reset(new GLInterleavedBufferLayout(qrmGpuCache->supportedExtensions));
+      vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>(qrmGpuCache->useInt64);
       auto vboLayout = dynamic_cast<GLInterleavedBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -2270,10 +2264,10 @@ PolyDataTable::_createSSBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr(
-      new GLShaderBlockLayout(qrmGpuCache->supportedExtensions,
-                              GLBufferType::SHADER_STORAGE_BUFFER,
-                              ShaderBlockLayoutType::STD430));
+  GLShaderBlockLayoutShPtr blockLayoutPtr =
+      std::make_shared<GLShaderBlockLayout>(qrmGpuCache->useInt64,
+                                            GLBufferType::SHADER_STORAGE_BUFFER,
+                                            ShaderBlockLayoutType::STD430);
 
   ColumnMap::iterator itr;
 
@@ -2324,7 +2318,7 @@ PolyDataTable::_createSSBOData() const {
   size_t bytesInBlock = blockLayoutPtr->getNumBytesInBlock();
   size_t numBytes = bytesInBlock * _numRows;
 
-  std::unique_ptr<char[]> byteDataPtr(new char[numBytes]);
+  std::unique_ptr<char[]> byteDataPtr = std::make_unique<char[]>(numBytes);
   char* byteData = byteDataPtr.get();
   memset(byteData, 0x0, numBytes);
 

@@ -57,18 +57,10 @@ CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
 
 CudaMappedBuffers::~CudaMappedBuffers() {
 #ifdef HAVE_CUDA
-  auto prevrenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-  ScopeGuard atexit = [this, &prevrenderer] {
+  ScopeGuard atexit = [this] {
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
-    if (prevrenderer) {
-      prevrenderer->makeActiveOnCurrentThread();
-    } else {
-      auto currrenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-      if (currrenderer) {
-        currrenderer->makeInactive();
-      }
-    }
   };
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
 
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& item : mapped_buffers) {
@@ -78,9 +70,9 @@ CudaMappedBuffers::~CudaMappedBuffers() {
       if (bufitem.second.mapped) {
         if (!rendereractive) {
           auto buf = bufitem.first->getGLBufferPtr();
-          auto renderer = buf->getGLRenderer();
+          auto renderer = buf->getRenderer();
           CHECK(renderer);
-          renderer->makeActiveOnCurrentThread();
+          ctx_guard.activate(renderer);
           rendereractive = true;
         }
         bufitem.first->unsetCudaHandleForRenderUse();
@@ -138,7 +130,9 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
             if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
               auto perGpuItr = _rootCache->perGpuData->find(gpuId);
               CHECK(perGpuItr != _rootCache->perGpuData->end());
-              (*perGpuItr)->makeActiveOnCurrentThread();
+              // TODO(scb) pull this out and capture in the lambda instead?
+              ::Rendering::Renderer::ContextGuard ctx_guard(
+                  (*perGpuItr)->getRendererShPtr().get(), false);
               auto cudaHandle = buffer->getCudaHandleForCudaUse();
               auto insert = itr->second.insert({buffer, cudaHandle});
               CHECK(insert.second);

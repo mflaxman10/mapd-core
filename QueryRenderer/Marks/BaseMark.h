@@ -142,7 +142,7 @@ class BaseMark {
     ~PerGpuData() {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active renderer?
-      makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

@@ -1,5 +1,4 @@
 #include "QueryIdMapPixelBuffer.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
 
 using namespace gl;
@@ -7,11 +6,10 @@ using namespace gl;
 namespace QueryRenderer {
 
 template <>
-void QueryIdMapPixelBuffer<unsigned int>::_init(::Rendering::GL::GLRenderer* renderer,
-                                                size_t width,
-                                                size_t height) {
-  ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
-
+void QueryIdMapPixelBuffer<unsigned int>::_init(
+    ::Rendering::GL::GLResourceManager* rsrcMgr,
+    size_t width,
+    size_t height) {
   _pbo = rsrcMgr->createPixelBuffer2d(
       width,
       height,
@@ -30,11 +28,9 @@ void QueryIdMapPixelBuffer<unsigned int>::readIdBuffer(int width,
 }
 
 template <>
-void QueryIdMapPixelBuffer<int>::_init(::Rendering::GL::GLRenderer* renderer,
+void QueryIdMapPixelBuffer<int>::_init(::Rendering::GL::GLResourceManager* rsrcMgr,
                                        size_t width,
                                        size_t height) {
-  ::Rendering::GL::GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
-
   _pbo = rsrcMgr->createPixelBuffer2d(
       width,
       height,

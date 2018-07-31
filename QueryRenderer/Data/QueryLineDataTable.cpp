@@ -1424,34 +1424,32 @@ DataColumnShPtr LineDataTable::_getLineDataColumn() const {
 
 void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
-    gpuData.makeActiveOnCurrentThread();
-
     RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
     CHECK(qrmGpuData && qrmGpuData->rendererPtr);
-    GLRenderer* renderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    CHECK(renderer != nullptr);
+    ::Rendering::Renderer::ContextGuard ctx_guard(qrmGpuData->rendererPtr.get(), false);
+    auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
 
     // TODO(adb): flag whether or not to use index buffer
     auto vboData = _createVBOData();
-    gpuData.vbo.reset(new QueryVertexBuffer(renderer));
+    gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);
     gpuData.vbo->bufferData(std::get<1>(vboData).get(),
                             _numVerts * std::get<2>(vboData),
                             std::get<0>(vboData));
 
     auto ssboData = _createSSBOData();
-    gpuData.ssbo.reset(new QueryShaderStorageBuffer(renderer));
+    gpuData.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrcMgr);
     gpuData.ssbo->bufferData(std::get<1>(ssboData).get(),
                              _numRows * std::get<2>(ssboData),
                              std::get<0>(ssboData));
 
     auto iboData = _createIBOData();
-    gpuData.ibo.reset(new QueryIndexBuffer(renderer, iboData));
+    gpuData.ibo = std::make_shared<QueryIndexBuffer>(rsrcMgr, iboData);
 
     auto lineVertexData = _createLineVertexData();
-    gpuData.indvbo.reset(new QueryIndirectVbo(renderer, lineVertexData));
+    gpuData.indvbo = std::make_shared<QueryIndirectVbo>(rsrcMgr, lineVertexData);
 
     auto lineIndexData = _createLineIndexData();
-    gpuData.indibo.reset(new QueryIndirectIbo(renderer, lineIndexData));
+    gpuData.indibo = std::make_shared<QueryIndirectIbo>(rsrcMgr, lineIndexData);
   }
 }
 
@@ -1467,7 +1465,7 @@ LineDataTable::_createVBOData() const {
 
   switch (_vboType) {
     case DataTable::VboType::SEQUENTIAL: {
-      vboLayoutPtr.reset(new GLSequentialBufferLayout(qrmGpuCache->supportedExtensions));
+      vboLayoutPtr = std::make_shared<GLSequentialBufferLayout>(qrmGpuCache->useInt64);
       auto vboLayout = dynamic_cast<GLSequentialBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -1502,7 +1500,7 @@ LineDataTable::_createVBOData() const {
     } break;
 
     case DataTable::VboType::INTERLEAVED: {
-      vboLayoutPtr.reset(new GLInterleavedBufferLayout(qrmGpuCache->supportedExtensions));
+      vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>(qrmGpuCache->useInt64);
       auto vboLayout = dynamic_cast<GLInterleavedBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -1550,10 +1548,10 @@ LineDataTable::_createSSBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr(
-      new GLShaderBlockLayout(qrmGpuCache->supportedExtensions,
-                              GLBufferType::SHADER_STORAGE_BUFFER,
-                              ShaderBlockLayoutType::STD430));
+  GLShaderBlockLayoutShPtr blockLayoutPtr =
+      std::make_shared<GLShaderBlockLayout>(qrmGpuCache->useInt64,
+                                            GLBufferType::SHADER_STORAGE_BUFFER,
+                                            ShaderBlockLayoutType::STD430);
 
   ColumnMap::iterator itr;
 

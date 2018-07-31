@@ -6,9 +6,6 @@
 #include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Shared/measure.h>
 #include <Shared/scope.h>
-#include "QueryRenderer.h"
-#include "Rendering/QueryRenderSMAAPass.h"
-#include "Utils/TimeUtils.h"
 
 #ifdef HAVE_BLOSC
 #include <blosc.h>
@@ -19,6 +16,8 @@ namespace QueryRenderer {
 using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLRendererShPtr;
 using ::Rendering::GL::GLResourceManagerShPtr;
+
+using ::Rendering::Renderer;
 
 class QueryRenderManager::RenderCmdQueue {
  public:
@@ -151,8 +150,8 @@ class QueryRenderManager::RenderCmdExecutor {
       }
       try {
         ScopeGuard unset_renderer = [&cmd] {
-          ::Rendering::GL::GLRenderer* renderer =
-              ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+          ::Rendering::Renderer* renderer =
+              ::Rendering::Renderer::getCurrentThreadRenderer();
           if (renderer) {
             renderer->makeInactive();
           }
@@ -179,8 +178,8 @@ void runInternalExternalRenderCommand(
     QueryRenderManager::RenderCmdQueue::CleanupFunc cleanFunc = nullptr) {
   if (std::this_thread::get_id() == rndrCmdExecutor.getId()) {
     ScopeGuard reset_renderer = [cleanFunc] {
-      ::Rendering::GL::GLRenderer* renderer =
-          ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
+      // TODO(scb): ContextGuard
+      ::Rendering::Renderer* renderer = ::Rendering::Renderer::getCurrentThreadRenderer();
       if (renderer) {
         renderer->makeInactive();
       }
@@ -249,11 +248,10 @@ LineBufferPtrs createTheLineTableBuffers(const std::string& data_table_name,
   return rtn;
 }
 
-void setTheLineTableBuffersReadyForRender(
-    const LineBufferPtrs& lineBufferShPtrs,
-    const QueryDataLayoutShPtr& ssboLayoutPtr,
-    const QueryDataLayoutShPtr& vertLayoutPtr,
-    const std::set<std::string>& supportedExtensions) {
+void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs,
+                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
+                                          const QueryDataLayoutShPtr& vertLayoutPtr,
+                                          const bool useInt64) {
   // NOTE: it is assumed that all bytes allocated are used
   if (lineBufferShPtrs.verts) {
     auto usedBytes = lineBufferShPtrs.verts->getNumBytes();
@@ -261,7 +259,7 @@ void setTheLineTableBuffersReadyForRender(
 
     if (vertLayoutPtr) {
       lineBufferShPtrs.verts->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(supportedExtensions), usedBytes, 0);
+          vertLayoutPtr->convertToBufferLayout(useInt64), usedBytes, 0);
     }
   }
 
@@ -271,7 +269,7 @@ void setTheLineTableBuffersReadyForRender(
 
     if (ssboLayoutPtr) {
       lineBufferShPtrs.perRowData->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(supportedExtensions), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, 0);
     }
   }
 
@@ -357,11 +355,10 @@ void setThePolyTableRowsAndPolysPerRenderGroup(
       std::make_pair(data_table_name, rowsAndPolysPerRenderGroup));
 }
 
-void setThePolyTableBuffersReadyForRender(
-    const PolyBufferPtrs& polyBufferShPtrs,
-    const QueryDataLayoutShPtr& vertLayoutPtr,
-    const QueryDataLayoutShPtr& ssboLayoutPtr,
-    const std::set<std::string>& supportedExtensions) {
+void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs,
+                                          const QueryDataLayoutShPtr& vertLayoutPtr,
+                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
+                                          const bool useInt64) {
   // NOTE: it is assumed that all bytes allocated are used
   if (polyBufferShPtrs.verts) {
     auto usedBytes = polyBufferShPtrs.verts->getNumBytes();
@@ -369,7 +366,7 @@ void setThePolyTableBuffersReadyForRender(
 
     if (vertLayoutPtr) {
       polyBufferShPtrs.verts->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(supportedExtensions), usedBytes, 0);
+          vertLayoutPtr->convertToBufferLayout(useInt64), usedBytes, 0);
     }
   }
 
@@ -379,7 +376,7 @@ void setThePolyTableBuffersReadyForRender(
 
     if (ssboLayoutPtr) {
       polyBufferShPtrs.perRowData->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(supportedExtensions), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, 0);
     }
   }
 
@@ -477,243 +474,6 @@ void QueryRenderManager::_initGpuRsrcMgr() {
     _gpuCache->initCachesAndRsrcs(this);
   }
 }
-
-#if 0
-void QueryRenderManager::_initialize(Rendering::RendererFactory& rendererFactory,
-                                     int numGpus,
-                                     int startGpu,
-                                     const size_t renderMemBytes,
-                                     const size_t renderPolyCacheBytes,
-                                     const size_t numSamples) {
-#ifdef HAVE_CUDA
-  CHECK(_cudaMgr);
-  unsigned int cudaDeviceCount;
-  std::vector<CUdevice> cudaDevices(32);
-#endif
-
-  int maxNumGpus = rendererFactory.getNumGpus();
-
-  if (numGpus <= 0) {
-    numGpus = maxNumGpus - startGpu;
-    startGpu = 0;  // if using all available gpus, we must start on gpu 0
-  } else {
-    RUNTIME_EX_ASSERT(startGpu < maxNumGpus,
-                      "QueryRenderManager initialization - Invalid start GPU: " +
-                          std::to_string(startGpu) + ". There is only " +
-                          std::to_string(maxNumGpus) + " GPU" +
-                          (maxNumGpus > 1 ? "s" : "") + " available.");
-    RUNTIME_EX_ASSERT(numGpus <= maxNumGpus,
-                      "QueryRenderManager initialization is requesting the use of " +
-                          std::to_string(numGpus) + "GPU" + (maxNumGpus > 1 ? "s" : "") +
-                          " but only " + std::to_string(maxNumGpus) +
-                          " are available for rendering.");
-  }
-
-  if (_cudaMgr) {
-    RUNTIME_EX_ASSERT(
-        numGpus <= static_cast<int>(_cudaMgr->deviceProperties.size()),
-        "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-            std::to_string(_cudaMgr->deviceProperties.size()) +
-            ", num GL devices: " + std::to_string(numGpus));
-  }
-
-  // initialize the shader compiler
-  _shaderLibrary = std::make_shared<::Rendering::ShaderCompiler::Library>();
-
-#ifdef HOTLOAD_SHADER_TEMPLATE_FILES
-  _shaderLibrary->addFromManifestFile("ShaderManifest.json",
-                                      std::string(QUERY_RENDERER_SOURCE_PATH));
-#else
-  ShaderLibraryAutoGenerated::add_all_to_library(
-      [&](const std::string& path, const std::string& name) {
-        _shaderLibrary->add(path, name);
-      });
-#endif
-
-  int defaultWidth = 1024,
-      defaultHeight = 1024;  // TODO(croot): expose as a static somewhere?
-
-  // setup the window settings
-  WindowSettings windowSettings;
-  windowSettings.setViewport(0, 0, defaultWidth, defaultHeight);
-
-  // use a pbuffer as the draw type. This will essentiall create an offline window
-  // that isn't dependent on a window server.
-  windowSettings.setIntSetting(IntSetting::DRAWABLE_TYPE, IntConstant::PBUFFER);
-  std::string windowName = "QueryRenderer on GPU ";
-
-  // create renderer settings that will be compatible with the window's settings.
-  RendererSettings rendererSettings(windowSettings);
-
-  GLRendererShPtr renderer;
-  GLResourceManagerShPtr rsrcMgrPtr;
-  RootPerGpuDataShPtr gpuDataPtr;
-  size_t endDevice = startGpu + numGpus;
-  size_t startDevice = startGpu;
-
-  std::unordered_map<std::string, bool> extensionsToUse = {
-      {"GL_NV_vertex_attrib_integer_64bit", false}};
-
-  ScopeGuard unset_renderer = [] {
-    ::Rendering::GL::GLRenderer* renderer =
-        ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    if (renderer) {
-      renderer->makeInactive();
-    }
-  };
-
-  // first build out the rendering contexts on each GPU and build up the supported
-  // extensions
-  for (size_t i = startDevice; i < endDevice; ++i) {
-    windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
-    windowSettings.setIntSetting(IntSetting::GPU_ID, i);
-
-    auto itr = _gpuCache->perGpuData->emplace(new RootPerGpuData(i));
-
-    gpuDataPtr = *itr.first;
-    gpuDataPtr->rendererPtr =
-        rendererFactory.createRenderer(windowSettings, rendererSettings, _shaderLibrary);
-
-    renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
-    CHECK(renderer != nullptr);
-
-    gpuDataPtr->makeActiveOnCurrentThread();
-
-#if defined(HAVE_CUDA) && defined(MAPDGL)
-    cuGLGetDevices(&cudaDeviceCount, &cudaDevices[0], 32, CU_GL_DEVICE_LIST_ALL);
-    CHECK(cudaDeviceCount == 1) << "Expected 1 compatible cuda device for gl context "
-                                << i << " but got " << cudaDeviceCount;
-    RUNTIME_EX_ASSERT(
-        cudaDevices[0] == _cudaMgr->deviceProperties[i - startDevice].device,
-        "There's a synchronization issue between CUDA/OpenGL devices");
-#endif
-
-    // now check extensions
-    if (i == startDevice) {
-      for (auto& item : extensionsToUse) {
-        if (renderer->supportsExtension(item.first)) {
-          _gpuCache->supportedExtensions.insert(item.first);
-          item.second = true;
-        } else {
-          item.second = false;
-        }
-      }
-    } else {
-      for (auto& item : extensionsToUse) {
-        if (item.second && !renderer->supportsExtension(item.first)) {
-          _gpuCache->supportedExtensions.erase(item.first);
-          item.second = false;
-        }
-      }
-    }
-
-    // make sure to clear the renderer from the current thread
-    gpuDataPtr->makeInactive();
-  }
-
-  bool supportsInt64 = _gpuCache->supportsInt64();
-
-  // now build the global gpu resources. This is done after all contexts have been built
-  // so we know what extensions are supported on all.
-  for (size_t i = startDevice; i < endDevice; ++i) {
-    if (_cudaMgr) {
-      // need to set a cuda context before creating gl/cuda interop buffers
-      _cudaMgr->setContext(i - startDevice);
-    }
-
-    auto itr = _gpuCache->perGpuData->find(i);
-    CHECK(itr != _gpuCache->perGpuData->end());
-    gpuDataPtr = *itr;
-
-    renderer = std::dynamic_pointer_cast<GLRenderer>(gpuDataPtr->rendererPtr);
-    CHECK(renderer != nullptr);
-
-    gpuDataPtr->makeActiveOnCurrentThread();
-
-    if (i == startDevice && numGpus > 1) {
-      _gpuCache->compositorPtr.reset(new QueryRenderCompositor(
-          this,
-          gpuDataPtr->rendererPtr,
-          defaultWidth,
-          defaultHeight,
-          numSamples,
-          true,
-          // TODO(croot): do depth testing/stenciling in the compositor.
-          false,
-          false,
-          supportsInt64));
-    }
-
-    gpuDataPtr->queryResultBufferPtr.reset(
-        new QueryResultVertexBuffer(renderer.get(), renderMemBytes));
-
-    // create a framebuffer for anti-aliasing.
-    // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
-    // into Otherwise it's used to store the output of an anti-aliasing post-processing
-    // pass
-
-    // NOTE: the anti-aliasing framebuffer and smaa pass need to be built before the
-    // compositor. This is because the aaFramebuffer and the smaa pass is used
-    // by the EGL compositor when multi-sampling is enabled. This is because
-    // the EGL compositor uses these resources to blit/sample multi-sampled textures
-    // because the EGL compositor does not support multi-sampled textures
-    gpuDataPtr->aaFramebufferPtr.reset(new QueryFramebuffer(
-        renderer.get(), defaultWidth, defaultHeight, true, false, false, 1));
-
-    gpuDataPtr->smaaPassPtr.reset(
-        new QueryRenderSMAAPass(renderer,
-                                defaultWidth,
-                                defaultHeight,
-                                numSamples,
-                                QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
-                                QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA));
-
-    if (_gpuCache->compositorPtr) {
-      const bool overrideCompositorDepth = true;
-      const bool overrideCompositorStencil = true;
-      gpuDataPtr->msFramebufferPtr.reset(
-          new QueryFramebuffer(_gpuCache->compositorPtr.get(),
-                               renderer.get(),
-                               true,
-                               &overrideCompositorDepth,
-                               &overrideCompositorStencil));
-    } else {
-      gpuDataPtr->msFramebufferPtr.reset(new QueryFramebuffer(
-          renderer.get(), defaultWidth, defaultHeight, true, true, true, numSamples));
-    }
-
-    gpuDataPtr->pboPoolUIntPtr.reset(new QueryIdMapPboPool<unsigned int>(renderer));
-    gpuDataPtr->pboPoolIntPtr.reset(new QueryIdMapPboPool<int>(renderer));
-
-    gpuDataPtr->vboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultVertexBuffer>(renderer));
-    gpuDataPtr->iboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndexBuffer>(renderer));
-    gpuDataPtr->ssboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
-    gpuDataPtr->indiboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndirectIbo>(renderer));
-    gpuDataPtr->indvboBufferPoolPtr.reset(
-        new QueryBufferPool<QueryResultIndirectVbo>(renderer));
-
-    // make sure to clear the renderer from the current thread
-    gpuDataPtr->makeInactive();
-  }
-
-  // now initialize the query caches now that everything's been initialized
-  _gpuCache->polyCacheMap.reset(
-      new SqlPolyQueryCacheMap(_gpuCache.get(), renderPolyCacheBytes));
-
-  LOG(INFO) << "QueryRenderManager initialized for rendering...";
-  LOG(INFO) << "  Start GPU          " << startDevice;
-  LOG(INFO) << "  Num GPUs           " << numGpus;
-  LOG(INFO) << "  Render Cache Limit " << _renderCacheLimit;
-  LOG(INFO) << "  Render Mem (bytes) " << renderMemBytes;
-  LOG(INFO) << "  Poly Cache (bytes) " << renderPolyCacheBytes;
-}
-#endif  // leaving old _initialize code for easier rebasing for engineers doing refactors
-        // in this area. All code under this if can be removed once rebased code is
-        // checked in.
 
 void QueryRenderManager::_resetQueryResultBuffers() noexcept {
   CHECK(_gpuCache->polyCacheMap);
@@ -952,7 +712,7 @@ CudaHandle QueryRenderManager::getCudaHandle(size_t gpuIdx) {
   CudaHandle rtn;
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     inOrder[gpuIdx]->queryResultBufferPtr->reset();
     rtn = inOrder[gpuIdx]->queryResultBufferPtr->getCudaHandlePreQuery();
   });
@@ -981,12 +741,12 @@ void QueryRenderManager::setCudaHandleUsedBytes(
 
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
 
     if (vertLayoutPtr) {
       inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
-          _gpuCache->supportedExtensions, vertLayoutPtr, numUsedBytes);
+          _gpuCache->useInt64, vertLayoutPtr, numUsedBytes);
     } else if (!numUsedBytes) {
       inOrder[gpuIdx]->queryResultBufferPtr->deleteAllQueryDataLayouts();
     }
@@ -1008,7 +768,7 @@ void QueryRenderManager::resetQueryResultVertexBuffer(const size_t gpuIdx) {
 
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     inOrder[gpuIdx]->queryResultBufferPtr->reset();
   });
 }
@@ -1027,7 +787,7 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     auto queryResultBufferPtr = inOrder[gpuIdx]->queryResultBufferPtr;
     auto vbo = queryResultBufferPtr->getGLVertexBufferPtr();
     vbo->bufferSubData(
@@ -1053,16 +813,18 @@ void QueryRenderManager::setRenderBufferDataLayout(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
+// TODO(scb): ContextGuard?
 #ifdef HAVE_CUDA
   inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
-      _gpuCache->supportedExtensions, vertLayoutPtr, numUsedBytes, offsetBytes);
+      _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
 #else   // !HAVE_CUDA
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    ::Rendering::Renderer::ContextGuard ctx_guard(
+        inOrder[gpuIdx]->getRendererShPtr().get(), false);
     inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
 
     inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
-        _gpuCache->supportedExtensions, vertLayoutPtr, numUsedBytes, offsetBytes);
+        _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
   });
 #endif  // HAVE_CUDA
 }
@@ -1080,7 +842,7 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) cons
   int numBytes(-1);
   runInternalExternalRenderCommand(
       *_rndrCmdQueue, *_rndrCmdExecutor, [&inOrder, &gpuIdx, &numBytes] {
-        inOrder[gpuIdx]->makeActiveOnCurrentThread();
+        Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
         numBytes = ::Rendering::GL::Resources::GLShaderBlockLayout::
             getUniformBufferAlignmentBytes();
       });
@@ -1100,7 +862,7 @@ int QueryRenderManager::getShaderStorageBufferAlignmentBytes(const size_t gpuIdx
   int numBytes(-1);
   runInternalExternalRenderCommand(
       *_rndrCmdQueue, *_rndrCmdExecutor, [&inOrder, &gpuIdx, &numBytes] {
-        inOrder[gpuIdx]->makeActiveOnCurrentThread();
+        Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
         numBytes = ::Rendering::GL::Resources::GLShaderBlockLayout::
             getShaderStorageBufferAlignmentBytes();
       });
@@ -1209,7 +971,7 @@ void QueryRenderManager::createPolyTableCache(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     try {
       _gpuCache->polyCacheMap->updateCache(_gpuCache,
@@ -1248,7 +1010,7 @@ void QueryRenderManager::updatePolyTableCache(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     try {
       _gpuCache->polyCacheMap->updateCache(_gpuCache,
@@ -1285,7 +1047,7 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     try {
       _gpuCache->polyCacheMap->setRowsAndPolysPerRenderGroup(_gpuCache,
@@ -1371,7 +1133,7 @@ void QueryRenderManager::releasePolyTableCacheForRendering(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _cudaMgr->setContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     try {
       _gpuCache->polyCacheMap->updateCachePostQuery(
           inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr);
@@ -1400,7 +1162,7 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
 #ifdef HAVE_CUDA
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     PolyCudaHandles polyCudaHandles;
     try {
@@ -1419,7 +1181,7 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
   });
 #else   // !HAVE_CUDA
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     PolyBufferPtrs polyBufferPtrs;
     try {
@@ -1459,7 +1221,7 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
@@ -1529,7 +1291,7 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
   CHECK(_gpuCache->polyCacheMap);
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
@@ -1584,7 +1346,7 @@ PolyBufferPtrs QueryRenderManager::createPolyTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _cudaMgr->setContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     rtn = createThePolyTableBuffers(polyTableName, initTableData, inOrder[gpuIdx]);
   });
   return rtn;
@@ -1606,7 +1368,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _cudaMgr->setContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     if (buffers.verts) {
       rtn.verts = buffers.verts->getCudaHandlePreQuery();
     }
@@ -1662,9 +1424,9 @@ void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _cudaMgr->setContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     setThePolyTableBuffersReadyForRender(
-        buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache->supportedExtensions);
+        buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache->useInt64);
   });
 }
 
@@ -1698,7 +1460,7 @@ void QueryRenderManager::bufferLineData(
 
   runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
     _setCudaContext(gpuIdx);
-    inOrder[gpuIdx]->makeActiveOnCurrentThread();
+    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
 
     auto lineDataBufferPtrs =
         createTheLineTableBuffers(vega_data_table_name, lineByteData, inOrder[gpuIdx]);
@@ -1818,7 +1580,7 @@ void QueryRenderManager::bufferLineData(
     }
 #endif  // HAVE_CUDA
     setTheLineTableBuffersReadyForRender(
-        lineDataBufferPtrs, ssboLayoutPtr, vertLayoutPtr, _gpuCache->supportedExtensions);
+        lineDataBufferPtrs, ssboLayoutPtr, vertLayoutPtr, _gpuCache->useInt64);
   });
 }
 

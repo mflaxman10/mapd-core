@@ -167,7 +167,7 @@ GLTexture2d::~GLTexture2d() {
 }
 
 void GLTexture2d::_initResource(const GLvoid* pixelData) {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   RUNTIME_EX_ASSERT(_numSamples > 0,
                     "Invalid number of samples " + std::to_string(_numSamples));
@@ -267,7 +267,7 @@ void GLTexture2d::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
           "x" + std::to_string(myHeight) + ".");
 
   // NOTE: Renderer needs to be properly activated before calling this function
-  GLRenderer* glRenderer = getGLRenderer();
+  auto glRenderer = getGLRendererShPtr_deprecated();
 
   glRenderer->bindReadPixelBuffer(pbo);
 

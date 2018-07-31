@@ -103,7 +103,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

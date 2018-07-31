@@ -1,16 +1,19 @@
 #ifndef RENDERING_GL_RESOURCES_GLBUFFERLAYOUT_H_
 #define RENDERING_GL_RESOURCES_GLBUFFERLAYOUT_H_
 
-#include <array>
+#include "Enums.h"
+#include "Types.h"
+
+#include "../../../RenderError.h"
+#include "../TypeGL.h"
+#include "../Types.h"
+
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
-#include "../../../RenderError.h"
-#include "../TypeGL.h"
-#include "../Types.h"
-#include "Enums.h"
-#include "Types.h"
+
+#include <array>
 
 namespace Rendering {
 namespace GL {
@@ -73,8 +76,7 @@ class GLBaseBufferLayout {
 
  protected:
   GLBaseBufferLayout(const GLBaseBufferLayout& layout);
-  GLBaseBufferLayout(const std::set<std::string>& supportedExtensions,
-                     GLBufferLayoutType layoutType);
+  GLBaseBufferLayout(const bool useInt64, GLBufferLayoutType layoutType);
 
   // tags for boost::multi_index_container
   struct name {};
@@ -126,8 +128,8 @@ class GLBaseBufferLayout {
 class GLCustomBufferLayout : public GLBaseBufferLayout {
  public:
   GLCustomBufferLayout(const GLCustomBufferLayout& layout) : GLBaseBufferLayout(layout) {}
-  GLCustomBufferLayout(const std::set<std::string>& supportedExtensions)
-      : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::CUSTOM) {}
+  GLCustomBufferLayout(const bool useInt64)
+      : GLBaseBufferLayout(useInt64, GLBufferLayoutType::CUSTOM) {}
   ~GLCustomBufferLayout() {}
 
   void addAttribute(const std::string& attrName,
@@ -151,8 +153,8 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
  public:
   GLInterleavedBufferLayout(const GLInterleavedBufferLayout& layout)
       : GLBaseBufferLayout(layout) {}
-  GLInterleavedBufferLayout(const std::set<std::string>& supportedExtensions)
-      : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED) {}
+  GLInterleavedBufferLayout(const bool useInt64)
+      : GLBaseBufferLayout(useInt64, GLBufferLayoutType::INTERLEAVED) {}
 
   void addAttribute(const std::string& attrName, const GLBufferAttrType type);
 
@@ -183,8 +185,8 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
  public:
   GLSequentialBufferLayout(const GLSequentialBufferLayout& layout)
       : GLBaseBufferLayout(layout) {}
-  GLSequentialBufferLayout(const std::set<std::string>& supportedExtensions)
-      : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::SEQUENTIAL) {}
+  GLSequentialBufferLayout(const bool useInt64)
+      : GLBaseBufferLayout(useInt64, GLBufferLayoutType::SEQUENTIAL) {}
 
   void addAttribute(const std::string& attrName, GLBufferAttrType type);
 

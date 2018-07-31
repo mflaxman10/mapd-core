@@ -1,25 +1,51 @@
 #ifndef RENDERING_RENDERER_H_
 #define RENDERING_RENDERER_H_
 
-#include <vector>
+#include "Types.h"
+
 #include "Colors/Types.h"
 #include "Settings/RendererSettings.h"
-#include "Types.h"
+
+#include <mutex>
+#include <vector>
 
 namespace Rendering {
 
 using Settings::RendererSettings;
 
+enum class DeviceCapability { Int64VertexAttribs = 0 };
+
 class Renderer {
  public:
+  class ContextGuard {
+   public:
+    explicit ContextGuard(Renderer* renderer, bool doRestoreOnDelete = false);
+    ~ContextGuard();
+
+    // activate a different context but don't change any other state. Allows
+    // sequential activation of multiple contexts while returning to the initial
+    // construction state.
+    void activate(Renderer* renderer);
+
+    ContextGuard() = delete;
+    ContextGuard(const ContextGuard&) = delete;
+    ContextGuard& operator=(const ContextGuard&) = delete;
+
+   private:
+    Renderer* _prevRenderer = nullptr;
+    bool _doRestoreOnDelete = false;
+  };
+
   virtual ~Renderer();
 
   virtual void initialize() = 0;
 
-  virtual void makeActiveOnCurrentThread() = 0;
+  virtual size_t getGpuId() const = 0;
+  virtual bool queryDeviceCapability(const DeviceCapability cap) const = 0;
 
-  virtual void makeInactive() = 0;
-  virtual bool isActiveOnCurrentThread() = 0;
+  static Renderer* getCurrentThreadRenderer();
+  bool isActiveOnCurrentThread();
+  void makeInactive();
 
   virtual void setClearColor(const Colors::ColorRGBA& color) = 0;
   virtual void setClearColor(const std::array<float, 4>& color) = 0;
@@ -66,8 +92,14 @@ class Renderer {
    */
   void detachWindow();
 
+  void _makeActiveOnCurrentThread();
+
+  virtual void _makeActiveOnCurrentThreadImpl() = 0;
+  virtual void _makeInactiveImpl() = 0;
+
  private:
-  static RendererId rendererCnt;
+  static RendererId _rendererCreateCount;
+  static std::mutex _currRendererMtx;
 
   /** Verifies that a window is attachable. This is called
    * during the attachWindow() method and should be overridden

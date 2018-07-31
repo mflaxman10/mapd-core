@@ -33,6 +33,7 @@ class EglGLRenderer : public GLRenderer {
   EGLContext _eglCtx;
 
   friend class EglRendererFactoryImpl;
+  friend class EglGLWindow;
 };
 
 }  // namespace EGL

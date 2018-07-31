@@ -1,8 +1,10 @@
 #ifndef QUERYRENDERER_QUERYDATATABLE_H_
 #define QUERYRENDERER_QUERYDATATABLE_H_
 
+#include <Rendering/Renderer.h>
 #include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+
 #include "../PerGpuData.h"
 #include "../Utils/RapidJSONUtils.h"
 #include "BaseQueryDataTable.h"
@@ -46,9 +48,9 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
         : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)) {}
 
     ~PerGpuData() {
-      // need to make active to properly delete gpu resources
-      // TODO(croot): reset to previously active renderer?
-      makeActiveOnCurrentThread();
+      // TODO(scb) yes this is slightly obnoxious for now, but need to get context binding
+      // working through a single RAII class. More localized refactors to come later
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

@@ -42,7 +42,7 @@ QueryRendererContext::QueryRendererContext(
     , _userWidget(userId, widgetId)
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
-    , _supportsInt64(qrmGpuCache->supportsInt64())
+    , _supportsInt64(qrmGpuCache->useInt64)
     , _jsonCache(nullptr)
     , _currCbId(0)
     , _currPropCbId(0)

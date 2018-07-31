@@ -802,11 +802,9 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
     qrmGpuData = itr.second.getRootPerGpuData();
     CHECK(qrmGpuData);
 
-    qrmGpuData->makeActiveOnCurrentThread();
-
     currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
     CHECK(currRenderer != nullptr);
-
+    ::Rendering::Renderer::ContextGuard ctx_guard(currRenderer, false);
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
 
     bool deleteVao = true;
@@ -850,9 +848,6 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   auto qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
   CHECK(qrmPerGpuDataPtr);
 
-  ::Rendering::GL::GLRenderer* renderer;
-  ::Rendering::GL::GLResourceManagerShPtr rsrcMgr;
-
   int numGpus = _perGpuData.size();
   bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr ||
                                  _perGpuData.begin()->second.strokeShaderPtr));
@@ -880,7 +875,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         }
         CHECK(beginItr != _perGpuData.end());
 
-        beginItr->second.makeActiveOnCurrentThread();
+        // TODO(scb): restore state?
+        ::Rendering::Renderer::ContextGuard ctx_guard(
+            beginItr->second.getRendererShPtr().get(), false);
 
         std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -918,10 +915,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
         }
 
-        (*qrmItr)->makeActiveOnCurrentThread();
-        renderer = (*qrmItr)->getGLRenderer();
+        auto renderer = (*qrmItr)->getRendererShPtr();
         CHECK(renderer);
-        rsrcMgr = renderer->getResourceManager();
+        ctx_guard.activate(renderer.get());
+        auto rsrcMgr = dynamic_cast<GLRenderer*>(renderer.get())->getResourceManager();
 
         if (beginItr->second.shaderPtr) {
           // TODO(croot): make resource copy constructors which appropriately
@@ -981,7 +978,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           }
           CHECK(beginItr != _perGpuData.end() && beginItr->second.shaderPtr);
 
-          beginItr->second.makeActiveOnCurrentThread();
+          // TODO(scb): restore state?
+          ::Rendering::Renderer::ContextGuard ctx_guard(
+              beginItr->second.getRendererShPtr().get(), false);
 
           std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -1021,11 +1020,11 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
                 beginItr->second.extraStrokeShaders[i]->getGeometrySource();
           }
 
-          (*qrmItr)->makeActiveOnCurrentThread();
-          renderer = (*qrmItr)->getGLRenderer();
+          auto renderer = (*qrmItr)->getRendererShPtr();
           CHECK(renderer);
+          ctx_guard.activate(renderer.get());
 
-          rsrcMgr = renderer->getResourceManager();
+          auto rsrcMgr = (*qrmItr)->getResourceManagerShPtr().get();
 
           if (beginItr->second.shaderPtr) {
             // TODO(croot): make resource copy constructors which appropriately
@@ -1088,23 +1087,23 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   if (createdNewGpuRsrc) {
     for (auto& itr : _perGpuData) {
       if (!itr.second.vaoPtr) {
-        itr.second.makeActiveOnCurrentThread();
-        renderer = itr.second.getGLRenderer();
+        auto renderer = itr.second.getRendererShPtr();
         CHECK(renderer);
-
-        rsrcMgr = renderer->getResourceManager();
+        auto glRenderer = dynamic_cast<GLRenderer*>(renderer.get());
+        auto rsrcMgr = glRenderer->getResourceManager();
+        ::Rendering::Renderer::ContextGuard ctx_guard(glRenderer, false);
 
         if (itr.second.shaderPtr) {
-          renderer->bindShader(itr.second.shaderPtr);
-          _buildFillVAO(itr.first, renderer, rsrcMgr, itr.second);
+          glRenderer->bindShader(itr.second.shaderPtr);
+          _buildFillVAO(itr.first, glRenderer, rsrcMgr, itr.second);
         } else {
           itr.second.vaoPtr = nullptr;
           itr.second.extraFillVaos.clear();
         }
 
         if (itr.second.strokeShaderPtr) {
-          renderer->bindShader(itr.second.strokeShaderPtr);
-          _buildStrokeVAO(itr.first, renderer, rsrcMgr, itr.second);
+          glRenderer->bindShader(itr.second.strokeShaderPtr);
+          _buildStrokeVAO(itr.first, glRenderer, rsrcMgr, itr.second);
         } else {
           itr.second.strokeVaoPtr = nullptr;
           itr.second.extraStrokeVaos.clear();

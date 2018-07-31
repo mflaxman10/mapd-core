@@ -1,14 +1,17 @@
 #ifndef RENDERING_GL_RESOURCES_GLRESOURCE_H_
 #define RENDERING_GL_RESOURCES_GLRESOURCE_H_
 
-#include <glbinding/gl/types.h>
-#include <glog/logging.h>
-#include <thread>
 #include "../../../RenderError.h"
-#include "../State/GLBindState.h"
 #include "../Types.h"
+
 #include "Enums.h"
 #include "Types.h"
+
+#include <glbinding/gl/types.h>
+#include "../State/GLBindState.h"
+
+#include <glog/logging.h>
+#include <thread>
 
 namespace Rendering {
 namespace GL {
@@ -25,29 +28,29 @@ class GLResource {
 
   bool isUsable() const;
   bool isUsableOnThread() const;
-  const Renderer* getRenderer() const;
-  Renderer* getRenderer();
-  GLRenderer* getGLRenderer();
-  GLRendererShPtr getGLRendererShPtr();
+
+  GLRendererShPtr getGLRendererShPtr_deprecated();
   GLResourceManagerShPtr getGLResourceManager();
+
+  Renderer* getRenderer();
 
  protected:
   GLResource(const RendererWkPtr& rendererPtr, GLResourceType rsrcType);
 
   RendererWkPtr _rendererPtr;
 
+  GLRenderer* getGLRenderer();
+
   void setUsable() { _usable = true; }
   void setUnusable() { _usable = false; }
 
-  void validateRenderer(const char* filename,
-                        int lineno,
-                        GLRenderer* renderer = nullptr,
-                        bool checkThread = true) const;
+  void validateRenderer_maybe_deprecate(const char* filename,
+                                        int lineno,
+                                        bool checkThread = true);
+  void validateUsability(const char* filename, int lineno, bool checkThread = true);
 
-  void validateUsability(const char* filename,
-                         int lineno,
-                         GLRenderer* renderer = nullptr,
-                         bool checkThread = true) const;
+  // Does not check renderer or thread
+  void isUsable(const char* filename, int lineno) const;
 
   void cleanupResource();
 
@@ -60,10 +63,6 @@ class GLResource {
   }
 
  private:
-  virtual void bindToRenderer(GLRenderer* renderer) {
-    THROW_RUNTIME_EX("The resource's generic bindToResource() method is not defined.");
-  }
-
   virtual void _cleanupResource() = 0;
 
   /**

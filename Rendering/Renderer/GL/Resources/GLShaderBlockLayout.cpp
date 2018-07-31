@@ -15,10 +15,10 @@ int GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
-GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
                                          GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType)
-    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED)
+    : GLBaseBufferLayout(useInt64, GLBufferLayoutType::INTERLEAVED)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _addingAttrs(false) {
@@ -30,12 +30,12 @@ GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedE
   _itemByteSize = 0;
 }
 
-GLShaderBlockLayout::GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
                                          GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType,
                                          const GLShaderShPtr& shaderPtr,
                                          size_t blockByteSize)
-    : GLBaseBufferLayout(supportedExtensions, GLBufferLayoutType::INTERLEAVED)
+    : GLBaseBufferLayout(useInt64, GLBufferLayoutType::INTERLEAVED)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _shaderPtr(shaderPtr)

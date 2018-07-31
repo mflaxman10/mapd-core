@@ -8,6 +8,7 @@
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
+
 #include <list>
 #include <mutex>
 
@@ -16,8 +17,8 @@ namespace QueryRenderer {
 template <typename T, size_t maxInactiveTime, class... InitTypes>
 class BaseQueryRsrcPool {
  public:
-  BaseQueryRsrcPool(::Rendering::GL::GLRendererShPtr& renderer)
-      : _rendererPtr(renderer) {}
+  BaseQueryRsrcPool(const ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr)
+      : _rsrcMgrPtr(rsrcMgr) {}
   virtual ~BaseQueryRsrcPool() {}
 
   std::weak_ptr<T> getInactiveRsrc(InitTypes... args) {
@@ -79,7 +80,7 @@ class BaseQueryRsrcPool {
   virtual void _updateRsrc(std::shared_ptr<T>& rsrcPtr, InitTypes... args) = 0;
   virtual void _inactivateRsrc(T* inactivatedRsrcPtr) noexcept {}
   virtual void _deleteRsrc(const T* deletedRsrcPtr) {}
-  ::Rendering::GL::GLRendererWkPtr _rendererPtr;
+  ::Rendering::GL::GLResourceManagerWkPtr _rsrcMgrPtr;
 
  private:
   void _flushInactiveQueue() {

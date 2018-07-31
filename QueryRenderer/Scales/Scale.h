@@ -293,7 +293,7 @@ class BaseScale : public JSONRefObject {
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
-      makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

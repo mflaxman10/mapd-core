@@ -64,7 +64,7 @@ void EglGLWindow::_init(RendererShPtr rendererPtr) {
   // this window's going to attach to is initialized.
   _initRenderer(eglRenderer);
 
-  eglRenderer->makeActiveOnCurrentThread();
+  eglRenderer->_makeActiveOnCurrentThread();
   _initSwap(eglRenderer);
 }
 

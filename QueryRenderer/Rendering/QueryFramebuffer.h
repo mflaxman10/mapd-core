@@ -34,7 +34,7 @@ enum class FboRenderBuffer {
 
 class QueryFramebuffer {
  public:
-  QueryFramebuffer(::Rendering::GL::GLRenderer* renderer,
+  QueryFramebuffer(::Rendering::Renderer* renderer,
                    int width,
                    int height,
                    bool doHitTest = false,
@@ -44,7 +44,7 @@ class QueryFramebuffer {
                    const bool useInt64Id = true);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
-                   ::Rendering::GL::GLRenderer* renderer,
+                   Rendering::Renderer* renderer,
                    const bool useInt64Id = true,
                    const bool* overrideDepth = nullptr,
                    const bool* overrideStencil = nullptr);
@@ -54,7 +54,7 @@ class QueryFramebuffer {
 
   std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
   getEnabledDisabledAttachments() const;
-  void bindToRenderer(::Rendering::GL::GLRenderer* renderer,
+  void bindToRenderer(::Rendering::Renderer* renderer,
                       ::Rendering::GL::Resources::FboBind bindType =
                           ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
 
@@ -100,7 +100,6 @@ class QueryFramebuffer {
   void setDepthTest(bool doDepthTest);
 
   ::Rendering::Renderer* getRenderer();
-  ::Rendering::GL::GLRenderer* getGLRenderer();
 
   ::Rendering::GL::Resources::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
   ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(
@@ -136,18 +135,18 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLRenderbufferShPtr _rbo;
   ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
 
-  void _init(::Rendering::GL::GLRenderer* renderer,
+  void _init(::Rendering::Renderer* renderer,
              int width,
              int height,
              size_t numSamples,
              const bool useInt64Id);
   void _init(QueryRenderCompositor* compositor,
-             ::Rendering::GL::GLRenderer* renderer,
+             ::Rendering::Renderer* renderer,
              const bool useInt64Id);
 };
 
-typedef std::unique_ptr<QueryFramebuffer> QueryFramebufferUqPtr;
-typedef std::shared_ptr<QueryFramebuffer> QueryFramebufferShPtr;
+using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;
+using QueryFramebufferShPtr = std::shared_ptr<QueryFramebuffer>;
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_QUERYFRAMEBUFFER_H_

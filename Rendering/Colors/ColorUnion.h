@@ -1,13 +1,12 @@
 #ifndef RENDERING_COLORS_COLORUNION_H_
 #define RENDERING_COLORS_COLORUNION_H_
 
-#include "../RenderError.h"
 #include "ColorHCL.h"
 #include "ColorHSL.h"
 #include "ColorLAB.h"
 #include "ColorRGBA.h"
-#include "Types.h"
-#include "Utils.h"
+
+#include "../RenderError.h"
 
 #ifdef MAPDGL
 #include "../Renderer/GL/TypeGL.h"
@@ -122,24 +121,19 @@ class ColorUnion {
     return ColorRGBA::isPackedTypeGL(typeGL);
   }
 
-  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGL<float, 4>(supportedExtensions);
+  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(const bool useInt64) {
+    return ::Rendering::GL::TypeGL<float, 4>(useInt64);
   }
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
+    return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(useInt64));
   }
 
-  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions);
+  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(const bool useInt64) {
+    return ::Rendering::GL::TypeGL<uint32_t, 1>(useInt64);
   }
-  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(
-      const std::set<std::string>& supportedExtensions) {
+  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(const bool useInt64) {
     return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions));
+        new ::Rendering::GL::TypeGL<uint32_t, 1>(useInt64));
   }
 #endif  // MAPDGL
 

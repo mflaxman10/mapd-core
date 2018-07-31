@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_RENDERING_TYPES_H_
 #define QUERYRENDERER_RENDERING_TYPES_H_
 
-#include <Rendering/Renderer/GL/Types.h>
+#include <Rendering/Types.h>
 #include <functional>
 #include <memory>
 #include <set>
@@ -42,7 +42,7 @@ class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor>
     DistributedRenderBufferCompositorShPtr;
 
-typedef std::function<void(::Rendering::GL::GLRenderer*,
+typedef std::function<void(::Rendering::Renderer*,
                            QueryFramebufferShPtr&,
                            const size_t,
                            const size_t,

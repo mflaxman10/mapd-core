@@ -1,4 +1,5 @@
 #include "GLResource.h"
+
 #include "../../../Window.h"
 #include "../GLRenderer.h"
 #include "../GLResourceManager.h"
@@ -16,11 +17,10 @@ GLResource::GLResource(const RendererWkPtr& rendererPtr, GLResourceType rsrcType
 }
 
 UniqueResourceId GLResource::getRsrcId() const {
-  auto rndr = getRenderer();
   RUNTIME_EX_ASSERT(
-      rndr != nullptr,
+      !_rendererPtr.expired(),
       "The renderer for the resource has been deleted. Cannot retrieve its unique id.");
-  return std::make_pair(rndr->getId(), _rsrcId);
+  return std::make_pair(_rendererPtr.lock()->getId(), _rsrcId);
 }
 
 bool GLResource::isUsable() const {
@@ -32,17 +32,6 @@ bool GLResource::isUsableOnThread() const {
           _rendererPtr.lock()->isActiveOnCurrentThread());
 }
 
-const Renderer* GLResource::getRenderer() const {
-  if (_rendererPtr.expired()) {
-    return nullptr;
-  }
-  return _rendererPtr.lock().get();
-}
-
-Renderer* GLResource::getRenderer() {
-  return const_cast<Renderer*>(static_cast<const GLResource&>(*this).getRenderer());
-}
-
 GLRenderer* GLResource::getGLRenderer() {
   if (_rendererPtr.expired()) {
     return nullptr;
@@ -50,27 +39,37 @@ GLRenderer* GLResource::getGLRenderer() {
   return dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
 }
 
-GLRendererShPtr GLResource::getGLRendererShPtr() {
+GLRendererShPtr GLResource::getGLRendererShPtr_deprecated() {
   if (_rendererPtr.expired()) {
     return nullptr;
   }
   return std::dynamic_pointer_cast<GLRenderer>(_rendererPtr.lock());
 }
 
+Renderer* GLResource::getRenderer() {
+  if (_rendererPtr.expired()) {
+    return nullptr;
+  }
+  return (_rendererPtr.lock().get());
+}
+
+// TODO(scb) abstract ResourceManager and push getter into Renderer
 GLResourceManagerShPtr GLResource::getGLResourceManager() {
-  auto renderer = getGLRenderer();
-  if (renderer) {
-    return renderer->getResourceManager();
+  auto glRenderer = getGLRenderer();
+  if (glRenderer != nullptr) {
+    return glRenderer->getResourceManager();
   }
   return nullptr;
 }
 
-void GLResource::validateRenderer(const char* filename,
-                                  int lineno,
-                                  GLRenderer* renderer,
-                                  bool checkThread) const {
-  GLRenderer* currRenderer = renderer;
-
+void GLResource::validateRenderer_maybe_deprecate(const char* filename,
+                                                  int lineno,
+                                                  bool checkThread) {
+  // TODO(scb): The Renderer(context/device) should own the Resource's shared_ptr
+  // (directcly or via RsrcMgr, so unless an object that outlives the Renderer has a
+  // pointer to the resource we should never get in a state where the resource is
+  // orphaned. Given the current level of resource exposure I'm not convinced we are
+  // inthat safe zone yet.
   RUNTIME_EX_ASSERT(!_rendererPtr.expired(),
                     std::string(filename) + ":" + std::to_string(lineno) +
                         " The renderer for a resource of type " +
@@ -80,13 +79,15 @@ void GLResource::validateRenderer(const char* filename,
   // TODO(croot): check that the renderer is a valid renderer for this resource.
   // That means the renderer is the ownere of this resource or is a renderer
   // this resource is shared with.
-  if (!currRenderer) {
-    currRenderer = dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
-  }
-  CHECK(currRenderer);
+  Renderer* renderer = getRenderer();
+  CHECK(renderer);
 
-  if (checkThread && !currRenderer->isActiveOnCurrentThread()) {
-    GLRenderer* currentRenderer = GLRenderer::getCurrentThreadRenderer();
+  // TODO(scb):validateRenderer can't be const due to weak_ptr conversion. This would be
+  // fixable by having a way to check the active renderer without using shared/weak ptrs
+  // again, but that requires confidence that the owning renderer can't exprire while a
+  // resource is alive
+  if (checkThread && !renderer->isActiveOnCurrentThread()) {
+    Renderer* activeRenderer = Renderer::getCurrentThreadRenderer();
 
     std::stringstream ss;
 
@@ -94,19 +95,20 @@ void GLResource::validateRenderer(const char* filename,
        << getResourceType()
        << " hasn't been properly activated on the current thread - threadId: "
        << std::this_thread::get_id() << " Cannot use resource. Renderer : " << std::hex
-       << currRenderer << " - gpuId : " << currRenderer->getGpuId()
-       << ". Current active renderer: " << std::hex << currentRenderer
-       << " - gpuId: " << (currentRenderer ? currentRenderer->getGpuId() : -1);
+       << renderer << " - gpuId : " << renderer->getGpuId()
+       << ". Current active renderer: " << std::hex << activeRenderer
+       << " - gpuId: " << (activeRenderer ? activeRenderer->getGpuId() : -1);
 
     THROW_RUNTIME_EX(ss.str());
   }
 }
 
-void GLResource::validateUsability(const char* filename,
-                                   int lineno,
-                                   GLRenderer* renderer,
-                                   bool checkThread) const {
-  validateRenderer(filename, lineno, renderer, checkThread);
+void GLResource::validateUsability(const char* filename, int lineno, bool checkThread) {
+  validateRenderer_maybe_deprecate(filename, lineno, checkThread);
+  isUsable(filename, lineno);
+}
+
+void GLResource::isUsable(const char* filename, int lineno) const {
   RUNTIME_EX_ASSERT(
       _usable == true,
       std::string(filename) + ":" + std::to_string(lineno) + " The resource of type " +

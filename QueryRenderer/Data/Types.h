@@ -92,85 +92,73 @@ struct TypeToQueryDataTypeSelector {};
 template <>
 struct TypeToQueryDataTypeSelector<unsigned int> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<float> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<uint64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<double> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorRGBA> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHSL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorLAB> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHCL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorUnion> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<std::string> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions);
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);

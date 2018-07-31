@@ -287,33 +287,15 @@ void PointMark::_updateShader() {
 
   BaseMark::_updateShader(shaderSrcs[0], shaderSrcs[1]);
 
-  // TODO(croot): How would we share shaders across different
-  // query renderers?
-
-  // TODO(croot): Make thread safe?
-
-  GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
-  GLRenderer* currRenderer = nullptr;
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    qrmGpuData->makeActiveOnCurrentThread();
-    currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-
+    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
+    ctx_guard.activate(currRenderer);
     itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
         ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
         ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
-
-    // TODO(croot): should I make make the current thread
-    // have an inactive renderer?
-  }
-
-  if (currRenderer && prevRenderer != currRenderer) {
-    if (prevRenderer) {
-      prevRenderer->makeActiveOnCurrentThread();
-    } else {
-      currRenderer->makeInactive();
-    }
   }
 
   _shaderDirty = false;

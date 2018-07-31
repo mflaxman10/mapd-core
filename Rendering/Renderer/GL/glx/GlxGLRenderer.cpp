@@ -55,6 +55,7 @@ void GlxGLRenderer::_makeActiveOnCurrentThreadImpl() {
   CHECK(_dpyConnection.first && _glxContext);
   makeWindowAndContextCurrent(
       _windowPtr.get(), _dpyConnection.first, reinterpret_cast<GLXContext>(_glxContext));
+  ::glbinding::Binding::useCurrentContext();
 }
 
 void GlxGLRenderer::_makeInactiveImpl() {

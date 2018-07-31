@@ -3,11 +3,13 @@
 
 #include "../../../RenderError.h"
 #include "../Types.h"
+
 #include "GLResource.h"
 #include "Types.h"
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
+
 #include <memory>
 #include <set>
 #include <string>
@@ -97,7 +99,7 @@ struct ShaderBlockAttrInfo {
 
   ShaderBlockAttrInfo(
       const GLBufferType bufferType,
-      const std::set<std::string>& supportedExtensions,
+      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -120,7 +122,7 @@ struct ShaderBlockAttrInfo {
 // subclass for UBOs
 struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
   UniformBlockAttrInfo(
-      const std::set<std::string>& supportedExtensions,
+      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -128,7 +130,7 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
       const gl::GLint bufferBindingIndex,
       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED)
       : ShaderBlockAttrInfo(GLBufferType::UNIFORM_BUFFER,
-                            supportedExtensions,
+                            useInt64,
                             shaderPtr,
                             blockName,
                             blockIndex,
@@ -140,7 +142,7 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
 // subclass for SSBOs
 struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
   ShaderStorageBlockAttrInfo(
-      const std::set<std::string>& supportedExtensions,
+      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -148,7 +150,7 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
       const gl::GLint bufferBindingIndex,
       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD430)
       : ShaderBlockAttrInfo(GLBufferType::SHADER_STORAGE_BUFFER,
-                            supportedExtensions,
+                            useInt64,
                             shaderPtr,
                             blockName,
                             blockIndex,

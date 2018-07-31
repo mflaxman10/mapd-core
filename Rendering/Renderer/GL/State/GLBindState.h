@@ -26,7 +26,7 @@ class GLBindState {
   Resources::GLIndirectDrawBufferWkPtr boundIndirectBuffer;
   Resources::GLShaderStorageBufferWkPtr boundSsbo;
 
-  ~GLBindState();
+  ~GLBindState() = default;
 
   void bindResource(const Resources::GLResourceShPtr& rsrc);
   void unbindAllTextureResources();
@@ -92,9 +92,7 @@ class GLBindState {
   bool hasBoundShaderStorageBuffer() const;
 
  private:
-  GLBindState(GLRenderer* prntRenderer);
-
-  GLRenderer* _prntRenderer;
+  GLBindState() = default;
 
   friend class ::Rendering::GL::GLRenderer;
 };

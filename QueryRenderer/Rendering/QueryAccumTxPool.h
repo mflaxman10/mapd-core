@@ -1,14 +1,16 @@
 #ifndef QUERYRENDERER_QUERYACCUMTXPOOL_H_
 #define QUERYRENDERER_QUERYACCUMTXPOOL_H_
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <Rendering/Renderer/GL/Types.h>
 #include "../Utils/TimeUtils.h"
 #include "Types.h"
+
+#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/Renderer/GL/Types.h>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
+
 #include <mutex>
 #include <set>
 

@@ -31,7 +31,7 @@ GLBaseBuffer::~GLBaseBuffer() {
 }
 
 void GLBaseBuffer::_initResource() {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   if (!_bufferId) {
     MAPD_CHECK_GL_ERROR(glGenBuffers(1, &_bufferId));
@@ -76,7 +76,9 @@ void GLBaseBuffer::bufferData(const void* data, size_t numBytes, GLenum altTarge
   // https://www.opengl.org/wiki/Buffer_Object_Streaming
   // Gonna start with an orphaning technique/re-specification
 
-  validateRenderer(__FILE__, __LINE__);
+  // TODO(scb): Performance log this
+
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   // don't mess with the current state
   // TODO(croot): Apply some kind of push-pop state system
@@ -132,7 +134,7 @@ void GLBaseBuffer::bufferSubData(const void* data,
                         " as it would overrun the buffer of " +
                         std::to_string(_numBytes) + " bytes.");
 
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   // don't mess with the current state
   // TODO(croot): Apply some kind of push-pop state system

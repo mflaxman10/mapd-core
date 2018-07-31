@@ -167,7 +167,7 @@ class BaseRenderProperty {
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
       // TODO(croot): reset to previously active renderer?
-      makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -271,10 +271,8 @@ class RenderProperty : public BaseRenderProperty {
     _resetValue();
     auto rootGpuCache = ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    _inType.reset(
-        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
-    _outType.reset(
-        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+    _inType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+    _outType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
   }
 
   virtual ~RenderProperty() {}
@@ -347,7 +345,7 @@ class RenderProperty : public BaseRenderProperty {
   ::Rendering::GL::TypeGLShPtr _createDefaultType(
       const RootCacheShPtr& rootGpuCache) const final {
     return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->supportedExtensions));
+        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
   }
 
  private:
@@ -598,7 +596,7 @@ class RenderProperty : public BaseRenderProperty {
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
         typeToUse.reset(
-            new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->supportedExtensions));
+            new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->useInt64, false, false));
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);

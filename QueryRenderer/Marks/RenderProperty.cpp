@@ -697,14 +697,14 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
 
   auto rootGpuCache = ctx->getRootGpuCache();
   CHECK(rootGpuCache);
-  _inType = ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
-  _outType = ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
+  _inType = ColorUnion::getTypeGLPtr(rootGpuCache->useInt64);
+  _outType = ColorUnion::getTypeGLPtr(rootGpuCache->useInt64);
 }
 
 template <>
 ::Rendering::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
     const RootCacheShPtr& rootGpuCache) const {
-  return ColorUnion::getTypeGLPtr(rootGpuCache->supportedExtensions);
+  return ColorUnion::getTypeGLPtr(rootGpuCache->useInt64);
 }
 
 template <>

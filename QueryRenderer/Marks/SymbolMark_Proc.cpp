@@ -642,13 +642,12 @@ void SymbolMark_Proc::_updateShader() {
 
   BaseMark::_updateShader(shaderSrcs[0], shaderSrcs[1]);
 
-  GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
-  GLRenderer* currRenderer = nullptr;
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, false);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    qrmGpuData->makeActiveOnCurrentThread();
-    currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
+    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
+    ctx_guard.activate(currRenderer);
 
     itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
         ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
@@ -660,14 +659,6 @@ void SymbolMark_Proc::_updateShader() {
     // is fixed to parse the shader code to add uniform interface block
     // attrs in the order they're defined in the shader because there
     // doesn't seem to be an opengl api to get those in order.
-  }
-
-  if (currRenderer && prevRenderer != currRenderer) {
-    if (prevRenderer) {
-      prevRenderer->makeActiveOnCurrentThread();
-    } else {
-      currRenderer->makeInactive();
-    }
   }
 
   _shaderDirty = false;

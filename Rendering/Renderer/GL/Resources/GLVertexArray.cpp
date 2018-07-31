@@ -19,7 +19,7 @@ GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
                              const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                              const GLIndexBufferShPtr& iboPtr)
     : GLVertexArray(rendererPtr) {
-  _initialize(vboAttrToShaderAttrMap, iboPtr, getGLRenderer());
+  _initialize(vboAttrToShaderAttrMap, iboPtr);
 }
 
 GLVertexArray::GLVertexArray(
@@ -27,7 +27,7 @@ GLVertexArray::GLVertexArray(
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
     const GLIndexBufferShPtr& iboPtr)
     : GLVertexArray(rendererPtr) {
-  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr, getGLRenderer());
+  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
 }
 
 GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
@@ -36,11 +36,7 @@ GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
                              const size_t numInstancesPerAttr,
                              const GLIndexBufferShPtr& instancedIboPtr)
     : GLVertexArray(rendererPtr) {
-  _initialize(instancedAttrMap,
-              instancesAttrMap,
-              numInstancesPerAttr,
-              instancedIboPtr,
-              getGLRenderer());
+  _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr);
 }
 
 GLVertexArray::~GLVertexArray() {
@@ -48,7 +44,7 @@ GLVertexArray::~GLVertexArray() {
 }
 
 void GLVertexArray::_initResource() {
-  validateRenderer(__FILE__, __LINE__);
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
   if (!_vao) {
     MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &_vao));
@@ -255,18 +251,8 @@ size_t GLVertexArray::numIndices() const {
 }
 
 void GLVertexArray::initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                               const GLIndexBufferShPtr& iboPtr,
-                               GLRenderer* renderer) {
-  GLRenderer* rendererToUse = renderer;
-  GLRenderer* myRenderer = dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
-
-  if (!rendererToUse) {
-    rendererToUse = myRenderer;
-  }
-
-  CHECK(rendererToUse);
-
-  _initialize(vboAttrToShaderAttrMap, iboPtr, rendererToUse);
+                               const GLIndexBufferShPtr& iboPtr) {
+  _initialize(vboAttrToShaderAttrMap, iboPtr);
 
   auto myRsrc = getSharedResourceFromTypePtr(this);
   CHECK(myRsrc && myRsrc.get() == this);
@@ -282,18 +268,8 @@ void GLVertexArray::initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttr
 
 void GLVertexArray::initialize(
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    const GLIndexBufferShPtr& iboPtr,
-    GLRenderer* renderer) {
-  GLRenderer* rendererToUse = renderer;
-  GLRenderer* myRenderer = dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
-
-  if (!rendererToUse) {
-    rendererToUse = myRenderer;
-  }
-
-  CHECK(rendererToUse);
-
-  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr, rendererToUse);
+    const GLIndexBufferShPtr& iboPtr) {
+  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
 
   auto myRsrc = getSharedResourceFromTypePtr(this);
   CHECK(myRsrc && myRsrc.get() == this);
@@ -341,11 +317,10 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
   _boundVboPtr.second = layout;
 }
 
-std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize(
-    GLRenderer* renderer) {
-  // TODO(croot): make this thread safe?
-  validateRenderer(__FILE__, __LINE__, renderer);
+std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize() {
+  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
 
+  auto renderer = getGLRendererShPtr_deprecated();
   RUNTIME_EX_ASSERT(renderer->hasBoundShader(),
                     "Cannot initialize vertex array object. A shader needs to be bound "
                     "to the renderer for vertex "
@@ -385,9 +360,8 @@ void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr,
 }
 
 void GLVertexArray::_initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                                const GLIndexBufferShPtr& iboPtr,
-                                GLRenderer* renderer) {
-  auto preInitData = _preInitialize(renderer);
+                                const GLIndexBufferShPtr& iboPtr) {
+  auto preInitData = _preInitialize();
   auto shader = std::get<0>(preInitData);
 
   for (auto& item : vboAttrToShaderAttrMap) {
@@ -406,9 +380,8 @@ void GLVertexArray::_initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAtt
 
 void GLVertexArray::_initialize(
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    const GLIndexBufferShPtr& iboPtr,
-    GLRenderer* renderer) {
-  auto preInitData = _preInitialize(renderer);
+    const GLIndexBufferShPtr& iboPtr) {
+  auto preInitData = _preInitialize();
   auto shader = std::get<0>(preInitData);
 
   for (auto& item : vboLayoutAttrToShaderAttrMap) {
@@ -425,9 +398,8 @@ void GLVertexArray::_initialize(
 void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                                 const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                                 const size_t numInstancesPerAttr,
-                                const GLIndexBufferShPtr& instancedIboPtr,
-                                GLRenderer* renderer) {
-  auto preInitData = _preInitialize(renderer);
+                                const GLIndexBufferShPtr& instancedIboPtr) {
+  auto preInitData = _preInitialize();
   auto shader = std::get<0>(preInitData);
 
   for (auto& item : instancedAttrMap) {

@@ -1,8 +1,9 @@
 #ifndef QUERYRENDERER_SCALES_SCALEDOMAINRANGEDATA_H_
 #define QUERYRENDERER_SCALES_SCALEDOMAINRANGEDATA_H_
 
-#include <Rendering/Renderer/GL/TypeGL.h>
-#include <vector>
+#include "Types.h"
+#include "Utils.h"
+
 #include "../Data/QueryDataTable.h"
 #include "../Data/QuerySourceDataTable.h"
 #include "../Data/Types.h"
@@ -11,8 +12,10 @@
 #include "../Types.h"
 #include "../Utils/NumericUtils.h"
 #include "../Utils/StringUtils.h"
-#include "Types.h"
-#include "Utils.h"
+
+#include <Rendering/Renderer/GL/TypeGL.h>
+
+#include <vector>
 
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
@@ -296,7 +299,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       auto rootGpuCache = _ctx->getRootGpuCache();
       CHECK(rootGpuCache);
       _cachedTypeGL =
-          TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->supportedExtensions);
+          TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->useInt64);
     }
     return _cachedTypeGL;
   }

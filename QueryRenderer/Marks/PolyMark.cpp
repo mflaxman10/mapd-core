@@ -513,18 +513,12 @@ void PolyMark::_updateShader() {
     _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
   }
 
-  // now build the shader object
-  // TODO(croot): How would we share shaders across different
-  // query renderers?
-
-  // TODO(croot): Make thread safe?
-  GLRenderer* prevRenderer = GLRenderer::getCurrentThreadRenderer();
-  GLRenderer* currRenderer = nullptr;
   RootPerGpuDataShPtr qrmGpuData;
+  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    qrmGpuData->makeActiveOnCurrentThread();
-    currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
+    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
+    ctx_guard.activate(currRenderer);
 
     GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
 
@@ -550,17 +544,6 @@ void PolyMark::_updateShader() {
     // is fixed to parse the shader code to add uniform interface block
     // attrs in the order they're defined in the shader because there
     // doesn't seem to be an opengl api to get those in order.
-
-    // TODO(croot): should I make make the current thread
-    // have an inactive renderer?
-  }
-
-  if (currRenderer && prevRenderer != currRenderer) {
-    if (prevRenderer) {
-      prevRenderer->makeActiveOnCurrentThread();
-    } else {
-      currRenderer->makeInactive();
-    }
   }
 
   _shaderDirty = false;

@@ -27,28 +27,23 @@ DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
 DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
   // make our renderer active on the current thread to ensure
   // all resources are properly deleted
-  auto renderer = _framebufferPtr->getGLRenderer();
-  renderer->makeActiveOnCurrentThread();
+  auto renderer = _framebufferPtr->getRenderer();
+  ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
 }
 
 void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64) {
-  auto renderer = _framebufferPtr->getGLRenderer();
+  auto renderer = _framebufferPtr->getRenderer();
 
-  ::Rendering::GL::GLRenderer* currRenderer = nullptr;
-  bool reset = false;
+  ::Rendering::Renderer::ContextGuard ctx_guard(renderer, true);
 
-  if (!renderer->isActiveOnCurrentThread()) {
-    currRenderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    renderer->makeActiveOnCurrentThread();
-    reset = true;
-  }
-
-  auto rsrcMgr = renderer->getResourceManager();
-  auto shaderLib = renderer->getShaderLibrary();
+  auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
+  auto rsrcMgr = glRenderer->getResourceManager();
+  auto shaderLib = glRenderer->getShaderLibrary();  // TODO(scb) move library
 
   // create a rectangle vertex buffer that will cover the entire buffer
   GLInterleavedBufferLayoutShPtr bufferLayout(
-      new GLInterleavedBufferLayout(renderer->getSupportedExtensions()));
+      new GLInterleavedBufferLayout(renderer->queryDeviceCapability(
+          ::Rendering::DeviceCapability::Int64VertexAttribs)));
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>(
       {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
@@ -56,7 +51,7 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   std::string fragSrc(shaderLib->get("Rendering/distributedCompositor.frag"));
   _shader =
       rsrcMgr->createShader(shaderLib->get("Rendering/multiGpuComposite.vert"), fragSrc);
-  renderer->bindShader(_shader);
+  glRenderer->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
   _shader->setSamplerTextureImageUnit("rgbaSampler", GL_TEXTURE0);
@@ -79,16 +74,10 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   }
   _id2Texture = QueryFramebuffer::createFboTexture2d(
       rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, 1);
-
-  if (currRenderer) {
-    currRenderer->makeActiveOnCurrentThread();
-  } else if (reset) {
-    renderer->makeInactive();
-  }
 }
 
-::Rendering::GL::GLRenderer* DistributedRenderBufferCompositor::getGLRenderer() {
-  return _framebufferPtr->getGLRenderer();
+::Rendering::Renderer* DistributedRenderBufferCompositor::getRenderer() {
+  return _framebufferPtr->getRenderer();
 }
 
 size_t DistributedRenderBufferCompositor::getWidth() const {
@@ -113,7 +102,7 @@ void DistributedRenderBufferCompositor::resize(const size_t width, const size_t 
 }
 
 void DistributedRenderBufferCompositor::_combineAccumulationLayers(
-    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::Renderer* renderer,
     const std::vector<RawRenderData>::const_iterator& startDataItr,
     const std::vector<RawRenderData>::const_iterator& endDataItr,
     const RawPassData& startAccumPassData,
@@ -123,9 +112,10 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   auto accumData = startAccumPassData.getUncompressedAccumData(width, height);
   auto depth = accumData.size() / (width * height);
 
+  auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
   if (!_accumulationCpTextureArray) {
-    auto rsrcMgr = renderer->getResourceManager();
-    auto shaderLib = renderer->getShaderLibrary();
+    auto rsrcMgr = glRenderer->getResourceManager();
+    auto shaderLib = glRenderer->getShaderLibrary();
 
     _accumulationCpTextureArray =
         rsrcMgr->createTexture2dArray(width, height, depth, GL_R32UI);
@@ -166,7 +156,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebufferPtr->setDepthTest(false);
 
   _framebufferPtr->bindToRenderer(renderer);
-  renderer->bindShader(_accumulatorShader);
+  glRenderer->bindShader(_accumulatorShader);
 
   _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
   _accumulatorShader->setSamplerAttribute("accumulatorSampler",
@@ -174,17 +164,17 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
                                                  _accumulationTextureArray);
   _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
-  renderer->bindVertexArray(_vao);
+  glRenderer->bindVertexArray(_vao);
 
   // NOTE: the blend equations should have been set in QueryRenderer
-  renderer->enable(GL_BLEND);
+  glRenderer->enable(GL_BLEND);
 
   // no multisampling, so force-disable any sample shading
-  const auto multisampleEnabled = renderer->getAttr<bool>(GL_MULTISAMPLE);
+  const auto multisampleEnabled = glRenderer->getAttr<bool>(GL_MULTISAMPLE);
 
-  renderer->setViewport(0, 0, width, height);
+  glRenderer->setViewport(0, 0, width, height);
 
-  renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glRenderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   for (auto itr = startDataItr + 1; itr != endDataItr; itr++) {
     auto passItr = itr->passData.find(layerIdx);
@@ -201,11 +191,11 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
                                               GL_RED_INTEGER,
                                               GL_UNSIGNED_INT,
                                               &passAccumData[0]);
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glRenderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
   // TODO(croot): push/pop state
-  renderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+  glRenderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   // reset framebuffer hit/depth settings
   _framebufferPtr->setHitTest(currHitTest);
@@ -215,8 +205,10 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 void DistributedRenderBufferCompositor::render(
     const QueryRendererContextShPtr& ctx,
     const std::vector<RawRenderData>& pixelData) {
-  auto renderer = _framebufferPtr->getGLRenderer();
-  renderer->makeActiveOnCurrentThread();
+  auto renderer = _framebufferPtr->getRenderer();
+  auto glRenderer = dynamic_cast<Rendering::GL::GLRenderer*>(renderer);
+  // TODO(scb): restore state?
+  ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
 
   bool doHitTest = false;
   bool doDepthTest = false;
@@ -262,16 +254,16 @@ void DistributedRenderBufferCompositor::render(
   _framebufferPtr->setHitTest(doHitTest);
   _framebufferPtr->setDepthTest(doDepthTest);
   _framebufferPtr->bindToRenderer(renderer);
-  renderer->enable(GL_BLEND);
-  renderer->setBlendEquation(GL_FUNC_ADD);
-  renderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  renderer->setViewport(0, 0, width, height);
-  renderer->setClearColor(0, 0, 0, 0);
-  renderer->clearAll();
-  renderer->disable(GL_DEPTH_TEST);
+  glRenderer->enable(GL_BLEND);
+  glRenderer->setBlendEquation(GL_FUNC_ADD);
+  glRenderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  glRenderer->setViewport(0, 0, width, height);
+  glRenderer->setClearColor(0, 0, 0, 0);
+  glRenderer->clearAll();
+  glRenderer->disable(GL_DEPTH_TEST);
 
-  renderer->bindShader(_shader);
-  renderer->bindVertexArray(_vao);
+  glRenderer->bindShader(_shader);
+  glRenderer->bindVertexArray(_vao);
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
     bool passFound = false;
@@ -299,26 +291,30 @@ void DistributedRenderBufferCompositor::render(
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), false);
 
-              renderer->bindFramebuffer(
+              glRenderer->bindFramebuffer(
                   rndrFbo, ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
               rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
               rndrFbo->activateEnabledAttachmentsForDrawing();
               renderer->clearAll();
               scalePtr->renderAccumulation(
-                  renderer, renderer->getGpuId(), _accumulationTextureArray);
+                  glRenderer, renderer->getGpuId(), _accumulationTextureArray);
 
               // run an antialiasing pass only for accumulation layers
               // all other layers should have been anti-aliased at the
               // leaf level
               auto outFbo = _framebufferPtr->getGLFramebuffer();
-              aaPassPtr->runPass(
-                  bufferData.width, bufferData.height, renderer, rndrFbo, outFbo, false);
+              aaPassPtr->runPass(bufferData.width,
+                                 bufferData.height,
+                                 glRenderer,
+                                 rndrFbo,
+                                 outFbo,
+                                 false);
 
               _framebufferPtr->setHitTest(doHitTest);
               _framebufferPtr->setDepthTest(doDepthTest);
               _framebufferPtr->bindToRenderer(renderer);
-              renderer->bindShader(_shader);
-              renderer->bindVertexArray(_vao);
+              glRenderer->bindShader(_shader);
+              glRenderer->bindVertexArray(_vao);
               _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
 
               // reset state on the fbo we've hijacked
@@ -375,7 +371,7 @@ void DistributedRenderBufferCompositor::render(
           }
 
           if (doHitTest || !isAccumPass) {
-            renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+            glRenderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
           }
         }
       }

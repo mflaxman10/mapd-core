@@ -43,7 +43,9 @@ QueryAccumTxPool::~QueryAccumTxPool() {
     GLRendererShPtr renderer = _rendererPtr.lock();
     if (renderer) {
       // make the renderer active to delete all the resources
-      renderer->makeActiveOnCurrentThread();
+      // TODO(scb): get control of resource teardown. The owner of the shared resource
+      // objects and pools needs to explictly trigger their destruction.
+      ::Rendering::Renderer::ContextGuard ctx_guard(renderer.get(), false);
     }
   }
 }
@@ -380,9 +382,10 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
     CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
     auto rsrcMgr = renderer->getResourceManager();
 
-    ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr bufferLayout(
-        new ::Rendering::GL::Resources::GLInterleavedBufferLayout(
-            renderer->getSupportedExtensions()));
+    const bool useInt64 = renderer->queryDeviceCapability(
+        ::Rendering::DeviceCapability::Int64VertexAttribs);
+    auto bufferLayout =
+        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(useInt64);
     bufferLayout->addAttribute<float, 2>("pos");
 
     rectvbo = rsrcMgr->createVertexBuffer<float>(

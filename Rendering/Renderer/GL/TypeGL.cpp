@@ -1,20 +1,16 @@
 #include "TypeGL.h"
-#include <glbinding/ContextInfo.h>
-#include <glbinding/gl/extension.h>
-#include "../../RenderError.h"
 #include "GLRenderer.h"
 #include "MapDGL.h"
+
+#include "../../RenderError.h"
+
+#include <glbinding/ContextInfo.h>
+#include <glbinding/gl/extension.h>
 
 using namespace gl;
 
 namespace Rendering {
 namespace GL {
-
-static bool supports64Ints() {
-  CHECK(GLRenderer::getCurrentThreadRenderer());
-  return glbinding::ContextInfo::supported(
-      {GLextension::GL_NV_vertex_attrib_integer_64bit});
-}
 
 std::string gl_type_to_string(const GLenum glType) {
   switch (glType) {
@@ -81,7 +77,7 @@ std::string gl_type_to_string(const GLenum glType) {
   return "undefined gl type: " + std::to_string(static_cast<unsigned int>(glType));
 }
 
-std::string BaseTypeGL::getTypeDefinesMacroForShader() {
+std::string BaseTypeGL::getTypeDefinesMacroForShader(const bool useInt64) {
   // creates all the macros for the GL types to be used
   // in shaders that need pre-processing of types in #if/#elif
   // This must be called with a gl context active
@@ -149,7 +145,7 @@ std::string BaseTypeGL::getTypeDefinesMacroForShader() {
       "\n"
       "#define UNSIGNED_INT_VEC4 " +
       std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
-  if (supports64Ints()) {
+  if (useInt64) {
     rtn +=
         ""
         "#define UNSIGNED_INT64_NV " +
@@ -266,19 +262,19 @@ TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const {
  *****************/
 
 template <>
-TypeGL<bool, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<bool, 1>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL, "bool") {}
 
 template <>
-TypeGL<bool, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<bool, 2>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC2, "bvec2") {}
 
 template <>
-TypeGL<bool, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<bool, 3>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC3, "bvec3") {}
 
 template <>
-TypeGL<bool, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<bool, 4>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC4, "bvec4") {}
 
 /*****************
@@ -286,9 +282,9 @@ TypeGL<bool, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
  *****************/
 
 template <>
-TypeGL<unsigned int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize)
+TypeGL<unsigned int, 1>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize)
     : TypeGLMiddleLayer<unsigned int>(GL_UNSIGNED_INT,
                                       GL_UNSIGNED_INT,
                                       "uint",
@@ -296,9 +292,9 @@ TypeGL<unsigned int, 1>::TypeGL(const std::set<std::string>& supportedExtensions
                                       normalize) {}
 
 template <>
-TypeGL<unsigned int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize)
+TypeGL<unsigned int, 2>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize)
     : TypeGLMiddleLayer<unsigned int>(GL_UNSIGNED_INT,
                                       GL_UNSIGNED_INT_VEC2,
                                       "uvec2",
@@ -306,9 +302,9 @@ TypeGL<unsigned int, 2>::TypeGL(const std::set<std::string>& supportedExtensions
                                       normalize) {}
 
 template <>
-TypeGL<unsigned int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize)
+TypeGL<unsigned int, 3>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize)
     : TypeGLMiddleLayer<unsigned int>(GL_UNSIGNED_INT,
                                       GL_UNSIGNED_INT_VEC3,
                                       "uvec3",
@@ -316,9 +312,9 @@ TypeGL<unsigned int, 3>::TypeGL(const std::set<std::string>& supportedExtensions
                                       normalize) {}
 
 template <>
-TypeGL<unsigned int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                                bool useAsFloat,
-                                bool normalize)
+TypeGL<unsigned int, 4>::TypeGL(const bool useInt64,
+                                const bool useAsFloat,
+                                const bool normalize)
     : TypeGLMiddleLayer<unsigned int>(GL_UNSIGNED_INT,
                                       GL_UNSIGNED_INT_VEC4,
                                       "uvec4",
@@ -330,27 +326,19 @@ TypeGL<unsigned int, 4>::TypeGL(const std::set<std::string>& supportedExtensions
  *****************/
 
 template <>
-TypeGL<int, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize)
+TypeGL<int, 1>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize)
     : TypeGLMiddleLayer<int>(GL_INT, GL_INT, "int", useAsFloat, normalize) {}
 
 template <>
-TypeGL<int, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize)
+TypeGL<int, 2>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize)
     : TypeGLMiddleLayer<int>(GL_INT, GL_INT_VEC2, "ivec2", useAsFloat, normalize) {}
 
 template <>
-TypeGL<int, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize)
+TypeGL<int, 3>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize)
     : TypeGLMiddleLayer<int>(GL_INT, GL_INT_VEC3, "ivec3", useAsFloat, normalize) {}
 
 template <>
-TypeGL<int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                       bool useAsFloat,
-                       bool normalize)
+TypeGL<int, 4>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize)
     : TypeGLMiddleLayer<int>(GL_INT, GL_INT_VEC4, "ivec4", useAsFloat, normalize) {}
 
 /*****************
@@ -358,19 +346,19 @@ TypeGL<int, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
  *****************/
 
 template <>
-TypeGL<float, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<float, 1>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT, "float") {}
 
 template <>
-TypeGL<float, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<float, 2>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC2, "vec2") {}
 
 template <>
-TypeGL<float, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<float, 3>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC3, "vec3") {}
 
 template <>
-TypeGL<float, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<float, 4>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC4, "vec4") {}
 
 /*****************
@@ -378,15 +366,15 @@ TypeGL<float, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
  *****************/
 
 template <>
-TypeGL<double, 1>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize)
+TypeGL<double, 1>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize)
     : TypeGLMiddleLayer<double>(GL_DOUBLE, GL_DOUBLE, "double", useAsFloat, normalize) {}
 
 template <>
-TypeGL<double, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize)
+TypeGL<double, 2>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize)
     : TypeGLMiddleLayer<double>(GL_DOUBLE,
                                 GL_DOUBLE_VEC2,
                                 "dvec2",
@@ -394,9 +382,9 @@ TypeGL<double, 2>::TypeGL(const std::set<std::string>& supportedExtensions,
                                 normalize) {}
 
 template <>
-TypeGL<double, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize)
+TypeGL<double, 3>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize)
     : TypeGLMiddleLayer<double>(GL_DOUBLE,
                                 GL_DOUBLE_VEC3,
                                 "dvec3",
@@ -404,9 +392,9 @@ TypeGL<double, 3>::TypeGL(const std::set<std::string>& supportedExtensions,
                                 normalize) {}
 
 template <>
-TypeGL<double, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
-                          bool useAsFloat,
-                          bool normalize)
+TypeGL<double, 4>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize)
     : TypeGLMiddleLayer<double>(GL_DOUBLE,
                                 GL_DOUBLE_VEC4,
                                 "dvec4",
@@ -417,15 +405,10 @@ TypeGL<double, 4>::TypeGL(const std::set<std::string>& supportedExtensions,
  * UINT64
  *****************/
 
-static bool supports64Ints(const std::set<std::string>& supportedExtensions) {
-  return supportedExtensions.find("GL_NV_vertex_attrib_integer_64bit") !=
-         supportedExtensions.end();
-}
-
 template <>
-TypeGL<uint64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<uint64_t, 1>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT, "uint") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_UNSIGNED_INT64_NV;
     _glslGLType = GL_UNSIGNED_INT64_NV;
     _glslType = "uint64_t";
@@ -433,9 +416,9 @@ TypeGL<uint64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<uint64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<uint64_t, 2>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC2, "uvec2") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_UNSIGNED_INT64_NV;
     _glslGLType = GL_UNSIGNED_INT64_VEC2_NV;
     _glslType = "u64vec2";
@@ -443,9 +426,9 @@ TypeGL<uint64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<uint64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<uint64_t, 3>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC3, "uvec3") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_UNSIGNED_INT64_NV;
     _glslGLType = GL_UNSIGNED_INT64_VEC3_NV;
     _glslType = "u64vec3";
@@ -453,9 +436,9 @@ TypeGL<uint64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<uint64_t, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<uint64_t, 4>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC4, "uvec4") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_UNSIGNED_INT64_NV;
     _glslGLType = GL_UNSIGNED_INT64_VEC4_NV;
     _glslType = "u64vec4";
@@ -467,9 +450,9 @@ TypeGL<uint64_t, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
  *****************/
 
 template <>
-TypeGL<int64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<int64_t, 1>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT, "int") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_INT64_NV;
     _glslGLType = GL_INT64_NV;
     _glslType = "int64_t";
@@ -477,9 +460,9 @@ TypeGL<int64_t, 1>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<int64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<int64_t, 2>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC2, "ivec2") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_INT64_NV;
     _glslGLType = GL_INT64_VEC2_NV;
     _glslType = "i64vec2";
@@ -487,9 +470,9 @@ TypeGL<int64_t, 2>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<int64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<int64_t, 3>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC3, "ivec3") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_INT64_NV;
     _glslGLType = GL_INT64_VEC3_NV;
     _glslType = "i64vec3";
@@ -497,9 +480,9 @@ TypeGL<int64_t, 3>::TypeGL(const std::set<std::string>& supportedExtensions)
 }
 
 template <>
-TypeGL<int64_t, 4>::TypeGL(const std::set<std::string>& supportedExtensions)
+TypeGL<int64_t, 4>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC4, "ivec4") {
-  if (supports64Ints(supportedExtensions)) {
+  if (useInt64) {
     _baseGLType = GL_INT64_NV;
     _glslGLType = GL_INT64_VEC4_NV;
     _glslType = "i64vec4";

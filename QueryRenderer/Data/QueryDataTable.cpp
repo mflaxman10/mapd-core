@@ -710,15 +710,15 @@ DataColumnShPtr DataTable::getColumn(const std::string& columnName) {
 
 void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const {
   if (perGpuData.vbo == nullptr) {
-    perGpuData.makeActiveOnCurrentThread();
-
-    auto renderer = perGpuData.getGLRenderer();
+    auto renderer = perGpuData.getRendererShPtr().get();
     CHECK(renderer != nullptr);
+    ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
 
     std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
         _createVBOData();
 
-    perGpuData.vbo.reset(new QueryVertexBuffer(renderer));
+    perGpuData.vbo =
+        std::make_shared<QueryVertexBuffer>(perGpuData.getResourceManagerShPtr().get());
     perGpuData.vbo->bufferData(
         vboData.second.first.get(), _numRows * vboData.second.second, vboData.first);
   }
@@ -734,7 +734,7 @@ DataTable::_createVBOData() const {
   switch (_vboType) {
     case VboType::SEQUENTIAL: {
       GLSequentialBufferLayout* vboLayout =
-          new GLSequentialBufferLayout(rootGpuCache->supportedExtensions);
+          new GLSequentialBufferLayout(rootGpuCache->useInt64);
 
       ColumnMap::iterator itr;
       int numBytes = 0;
@@ -799,7 +799,7 @@ DataTable::_createVBOData() const {
 
     case VboType::INTERLEAVED: {
       GLInterleavedBufferLayout* vboLayout =
-          new GLInterleavedBufferLayout(rootGpuCache->supportedExtensions);
+          new GLInterleavedBufferLayout(rootGpuCache->useInt64);
 
       ColumnMap::iterator itr;
       int numBytes = 0;

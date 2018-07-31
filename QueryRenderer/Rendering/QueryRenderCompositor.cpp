@@ -86,11 +86,6 @@ bool QueryRenderCompositor::doStencil() const {
   return _implPtr->getRenderer();
 }
 
-::Rendering::GL::GLRenderer* QueryRenderCompositor::getGLRenderer() {
-  CHECK(_implPtr);
-  return _implPtr->getGLRenderer();
-}
-
 QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() {
   CHECK(_implPtr);
   return _implPtr->getFramebuffer();

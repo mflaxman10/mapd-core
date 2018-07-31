@@ -105,7 +105,8 @@ void ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty&
 std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(
     const std::string& shaderSrc) {
   // add the type defines at the head of vert shaders
-  RUNTIME_EX_ASSERT(::Rendering::GL::GLRenderer::getCurrentThreadRenderer(),
+  auto rendererPtr = ::Rendering::Renderer::getCurrentThreadRenderer();
+  RUNTIME_EX_ASSERT(rendererPtr,
                     "A renderer needs to be active to call BaseTypeGL::getExtensionStr & "
                     "BaseTypeGL::getTypeDefinesMacroForShader()");
 
@@ -118,9 +119,11 @@ std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(
   }
 
   std::string rtn = shaderSrc;
+  const bool useInt64 = rendererPtr->queryDeviceCapability(
+      ::Rendering::DeviceCapability::Int64VertexAttribs);
   rtn.insert(idx,
              ::Rendering::GL::BaseTypeGL::getExtensionStr() + "\n" +
-                 ::Rendering::GL::BaseTypeGL::getTypeDefinesMacroForShader());
+                 ::Rendering::GL::BaseTypeGL::getTypeDefinesMacroForShader(useInt64));
   return rtn;
 }
 

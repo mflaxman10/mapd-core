@@ -194,8 +194,6 @@ class GLFramebuffer : public GLResource {
   void _cleanupResource() final;
   void _makeEmpty() final;
 
-  // void bindToRenderer(GLRenderer* renderer, FboBind bindType = FboBind::READ_AND_DRAW);
-
   friend void ::Rendering::GL::State::GLBindState::bindFramebuffer(
       const ::Rendering::GL::Resources::GLFramebufferShPtr&,
       ::Rendering::GL::Resources::FboBind);

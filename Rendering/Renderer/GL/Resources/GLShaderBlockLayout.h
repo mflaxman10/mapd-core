@@ -11,7 +11,7 @@ namespace Resources {
 
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
-  GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+  GLShaderBlockLayout(const bool useInt64,
                       GLBufferType bufferType,
                       ShaderBlockLayoutType layoutType);
   ~GLShaderBlockLayout();
@@ -75,7 +75,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   static size_t getShaderStorageBufferAlignmentBytes();
 
  private:
-  GLShaderBlockLayout(const std::set<std::string>& supportedExtensions,
+  GLShaderBlockLayout(const bool useInt64,
                       GLBufferType bufferType,
                       ShaderBlockLayoutType layoutType,
                       const GLShaderShPtr& shaderPtr,

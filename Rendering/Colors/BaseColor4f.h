@@ -1,9 +1,10 @@
 #ifndef RENDERING_COLORS_BASECOLOR4f_H_
 #define RENDERING_COLORS_BASECOLOR4f_H_
 
-#include "../RenderError.h"
 #include "Types.h"
 #include "Utils.h"
+
+#include "../RenderError.h"
 
 #ifdef MAPDGL
 #include "../Renderer/GL/TypeGL.h"
@@ -47,14 +48,11 @@ class BaseColor4f : BaseOpacityValidator {
     return (num == 4 && baseType == gl::GL_FLOAT);
   }
 
-  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGL<float, 4>(supportedExtensions);
+  static ::Rendering::GL::TypeGL<float, 4> getTypeGL(const bool useInt64) {
+    return ::Rendering::GL::TypeGL<float, 4>(useInt64);
   }
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<float, 4>(supportedExtensions));
+  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
+    return ::Rendering::GL::TypeGLShPtr(new ::Rendering::GL::TypeGL<float, 4>(useInt64));
   }
 #endif  // MAPDGL
 
@@ -197,14 +195,12 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
              baseType == gl::GL_INT64_NV || baseType == gl::GL_UNSIGNED_INT64_NV));
   }
 
-  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(
-      const std::set<std::string>& supportedExtensions) {
-    return ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions);
+  static ::Rendering::GL::TypeGL<uint32_t, 1> getPackedTypeGL(const bool useInt64) {
+    return ::Rendering::GL::TypeGL<uint32_t, 1>(useInt64);
   }
-  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(
-      const std::set<std::string>& supportedExtensions) {
+  static ::Rendering::GL::TypeGLShPtr getPackedTypeGLPtr(const bool useInt64) {
     return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<uint32_t, 1>(supportedExtensions));
+        new ::Rendering::GL::TypeGL<uint32_t, 1>(useInt64));
   }
 #endif  // MAPDGL
 

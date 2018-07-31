@@ -194,7 +194,7 @@ class SqlPolyQueryCacheMap {
 
   struct CachePolyTag {};
   struct CachePolyPtrTag {};
-  typedef ::boost::multi_index_container<
+  using PolyCacheMap = ::boost::multi_index_container<
       std::shared_ptr<PolyVertCache>,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_unique<
@@ -203,11 +203,10 @@ class SqlPolyQueryCacheMap {
                   member<PolyVertCache, std::string, &PolyVertCache::polyTableName>>,
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::tag<CachePolyPtrTag>,
-              ::boost::multi_index::identity<std::shared_ptr<PolyVertCache>>>>>
-      PolyCacheMap;
+              ::boost::multi_index::identity<std::shared_ptr<PolyVertCache>>>>>;
 
-  typedef PolyCacheMap::index<CachePolyTag>::type PolyCache_by_tableName;
-  typedef PolyCacheMap::index<CachePolyPtrTag>::type PolyCache_by_ptr;
+  using PolyCache_by_tablename = PolyCacheMap::index<CachePolyTag>::type;
+  using PolyCache_by_ptr = PolyCacheMap::index<CachePolyPtrTag>::type;
 
   struct PerGpuData : BasePerGpuData {
     PolyCacheMap polyCacheMap;
@@ -220,16 +219,16 @@ class SqlPolyQueryCacheMap {
 
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData)
         : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
-      auto renderer = getGLRendererShPtr();
-      vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(renderer));
-      ssboPool.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(renderer));
-      indvboPool.reset(new QueryBufferPool<QueryResultIndirectVbo>(renderer));
+      auto rsrcMgr = getResourceManagerShPtr();
+      vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(rsrcMgr));
+      ssboPool.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(rsrcMgr));
+      indvboPool.reset(new QueryBufferPool<QueryResultIndirectVbo>(rsrcMgr));
     }
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      makeActiveOnCurrentThread();
+      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
     }
   };
 
@@ -415,7 +414,7 @@ struct RootCache {
   QueryRenderCompositorShPtr compositorPtr;
   DistributedRenderBufferCompositorShPtr distCompPtr;
 
-  const std::set<std::string> supportedExtensions;
+  bool useInt64;
 
   std::shared_ptr<SqlPolyQueryCacheMap> polyCacheMap;
 
@@ -469,13 +468,9 @@ struct RootCache {
     return polyCacheMap->hasCache(tableName, sqlStr, gpuId);
   }
 
-  bool supportsInt64() const;
   GpuId getStartGpuId() const;
   DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr();
   GpuId getCompositorGpuId() const;
-
- private:
-  mutable std::shared_ptr<bool> _supportsInt64Ptr;
 };
 
 }  // namespace QueryRenderer

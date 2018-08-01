@@ -454,6 +454,24 @@ std::shared_ptr<ResultSet> Executor::renderPointsInSitu(RenderInfo* render_query
 
   render_query_data->setQueryVboLayout(query_data_layout);
 
+  // this code moved here from render_vega because it's specific to in-situ points
+  if (!render_query_data->useCudaBuffers()) {
+    // copy the render allocator buffer to the GPU
+    // speculative support for multi-GPU non-CUDA in-situ points
+    for (size_t i = 0; i < render_query_data->render_allocator_map_ptr->size(); ++i) {
+      auto render_allocator =
+          render_query_data->render_allocator_map_ptr->getRenderAllocator(i);
+      // only GPUs that have data
+      if (render_allocator->getAllocatedSize()) {
+        auto ptr =
+            render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset();
+        render_query_data->render_allocator_map_ptr->bufferData(
+            ptr, render_allocator->getCurrentChunkSize(), i);
+      }
+    }
+  }
+  render_query_data->render_allocator_map_ptr->setDataLayout(query_data_layout);
+
   int64_t render_time_ms = timer_stop(clock_begin);
   return std::make_shared<ResultSet>(queue_time_ms, render_time_ms, row_set_mem_owner_);
 #else
@@ -1874,445 +1892,416 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
 
   START_RENDERER_TIMER(total_timer);
 
-  // TODO(croot): we need to reset the cache if the poly table has been modified in any
-  // way NOTE: we have to be careful here about appropriately locking for multi-threads.
-  // This function can be called thru two separate code paths, one is
-  // QueryRenderManager::runRenderRequest(), which uses an appropriate render lock,
-  // and the other is thru the old MapDHandler::render(), which also has a render lock
-  // which keeps this code safe, but if either of those locks are to be removed, it
-  // could leave this code vulnerable without the above lock
-  bool changed = false;
-  bool update = !render_manager_->hasPolyTableGpuCache(polyTableName, queryStr);
-  if (update || changed) {
-    // the poly column prefix
-    // default, but override from Vega
-    std::string poly_column_prefix = MAPD_GEO_PREFIX;
-    if (data_desc.HasMember("geocolumn")) {
-      poly_column_prefix = json_str(field(data_desc, "geocolumn"));
-    }
-    if (poly_column_prefix.size() == 0) {
-      throw std::runtime_error("Invalid poly_column_prefix");
-    }
-
-    // initialize the poly rendering data
-    const auto& cat = session.get_catalog();
-    const auto td = cat.getMetadataForTable(polyTableName);
-    if (!td) {
-      throw std::runtime_error("Failed to access table '" + polyTableName + "'");
-    }
-
-    // check that we have the specified geo column
-    const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
-    if (!cd_geo) {
-      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
-                               "' in table '" + polyTableName + "'");
-    }
-
-    // ...and that it's of a poly type
-    SQLTypes cd_geo_type = cd_geo->columnType.get_type();
-    if (cd_geo_type != kPOLYGON && cd_geo_type != kMULTIPOLYGON) {
-      throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" +
-                               polyTableName +
-                               "' is not of type POLYGON or MULTIPOLYGON");
-    }
-
-    // determine if the coords column is compressed
-    // we only support uncompressed and compressed(32) for now
-    // @TODO support more
-    EncodingType coords_encoding = cd_geo->columnType.get_compression();
-    int coords_comp_param = cd_geo->columnType.get_comp_param();
-    if (!(coords_encoding == kENCODING_NONE ||
-          (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
-      throw std::runtime_error(
-          "Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
-          "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
-    }
-
-    // start the timer
-    clock_begin = timer_start();
-
-    // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is
-    // empty
-    // @TODO (croot) the one in the ResultSet should not be empty, so fix that
-    std::vector<TargetMetaInfo> resultTargets;
-    for (const auto& t : render_query_data->targets) {
-      const std::string& name = t->get_resname();
-      const auto& ti = t->get_expr()->get_type_info();
-      resultTargets.emplace_back(name, ti);
-    }
-
-    // @TODO (simon) combine these sets of indices into a struct to be passed around
-
-    // get query buffer column indices for the
-    // mandatory columns, and all the others
-    uint32_t rowid_buffer_col_idx = 0;
-    uint32_t coords_ptr_buffer_col_idx = 0;
-    uint32_t ring_sizes_ptr_buffer_col_idx = 0;
-    uint32_t bounds_ptr_buffer_col_idx = 0;
-    uint32_t render_group_buffer_col_idx = 0;
-    std::map<uint32_t, std::string> other_buffer_col_idx_to_name;
-
-    // also capture target column indices for these
-    // needed by getRenderDataTemplate()
-    // the first one is mandatory
-    // the others are captured so we can tell getRenderDataTemplate() to ignore them
-    int rowid_target_col_idx = 0;
-    unsigned int geo_target_col_idx = 0;
-    unsigned int bounds_target_col_idx = 0;
-    unsigned int render_group_target_col_idx = 0;
-
-    // first buffer column is 'key' which we skip
-    uint32_t buffer_col_idx = 1;
-    for (size_t i = 0; i < resultTargets.size(); i++) {
-      const auto& t = resultTargets[i];
-      const auto& ti = t.get_type_info();
-      if (t.get_resname() == "rowid") {
-        // capture rowid
-        CHECK(ti.get_type() == kBIGINT);
-        rowid_buffer_col_idx = buffer_col_idx++;
-        rowid_target_col_idx = (int)i;
-      } else if (t.get_resname() == poly_column_prefix) {
-        // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
-        CHECK(IS_GEO_POLY(ti.get_type()));
-        coords_ptr_buffer_col_idx = buffer_col_idx++;
-        buffer_col_idx++;  // skip over coords_num
-        ring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
-        buffer_col_idx++;  // skip over ring_sizes_num
-        geo_target_col_idx = (unsigned int)i;
-        if (cd_geo_type == kMULTIPOLYGON) {
-          buffer_col_idx += 2;  // skip over poly_rings_ptr and poly_rings_num
-        }
-      } else if (t.get_resname() == poly_column_prefix + "_bounds") {
-        // capture bounds (just the ptr, cast to a BIGINT)
-        CHECK(ti.get_type() == kBIGINT);
-        bounds_ptr_buffer_col_idx = buffer_col_idx++;
-        bounds_target_col_idx = (unsigned int)i;
-      } else if (resultTargets[i].get_resname() == poly_column_prefix + "_render_group") {
-        // capture render group
-        CHECK(ti.get_type() == kINT);
-        render_group_buffer_col_idx = buffer_col_idx++;
-        render_group_target_col_idx = (unsigned int)i;
-      } else {
-        // capture other column buffer col name and idx
-        CHECK(!ti.is_array());
-        other_buffer_col_idx_to_name[buffer_col_idx] = t.get_resname();
-        buffer_col_idx++;
-      }
-    }
-
-    // check we've got everything we need
-    if (rowid_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find 'rowid' in query result");
-    }
-    if (coords_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + poly_column_prefix +
-                               "_coords' in query result");
-    }
-    if (ring_sizes_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + poly_column_prefix +
-                               "_ring_sizes' in query result");
-    }
-    if (bounds_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + poly_column_prefix +
-                               "_bounds' in query result");
-    }
-    if (render_group_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + poly_column_prefix +
-                               "_render_group' in query result");
-    }
-
-    // now we know how many actual buffer columns, we can compute the overall stride
-    uint32_t query_output_buffer_stride = buffer_col_idx * DefaultNumBytesPerColumnType;
-
-    // the target column indices we need
-    std::vector<unsigned int> target_column_indices(resultTargets.size());
-    std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
-
-    // in-situ render, so always handle as projection query
-    const bool is_projection_query = true;
-
-    // get destination for per-row shading data
-    // we need the QueryDataLayout, size, and alignment
-    // but we don't allocate a local buffer (as the SSBO is populated directly)
-    // we only need one of these even for multi-GPU if we don't let it allocate
-    // a buffer and compute the num_data_bytes ourselves
-
-    auto data_query_result =
-        getRenderDataTemplate(resultTargets,
-                              render_query_data->targets,
-                              target_column_indices,
-                              {geo_target_col_idx,            // do not include
-                               bounds_target_col_idx,         // these columns in
-                               render_group_target_col_idx},  // the per-row buffer
-                              0,  // not allocating buffer so this can be zero
-                              rowid_target_col_idx,
-                              is_projection_query,
-                              false);  // do NOT allocate local per-row buffer
-
-    // get the SSBO layout for the per-row buffer
-    CHECK(data_query_result.render_data_layout);
-
-    // TODO(scb) remove supportsInt64 call - should be a property of initialized
-    // render_data_layout
-    auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout(
-        render_manager_->supportsInt64());
-    CHECK(pSSBOLayout);
-
-    // the simple data we need to pass to Stage 2 to describe the SSBO
-    std::vector<uint32_t> per_row_data_buffer_col_idxs;
-    std::vector<uint32_t> per_row_data_ssbo_offsets;
-    std::vector<::Rendering::GL::Resources::GLBufferAttrType>
-        per_row_data_buffer_col_types;
-
-    // add rowid
-    per_row_data_buffer_col_idxs.push_back(1);  // enforced to be 1
-    per_row_data_ssbo_offsets.push_back(0);     // enforced to be 0
-    per_row_data_buffer_col_types.push_back(
-        ::Rendering::GL::Resources::GLBufferAttrType::INT64);
-
-    // then the other attrs in buffer_col_idx order (implicit from being a std::set)
-    for (const auto& o : other_buffer_col_idx_to_name) {
-      const auto& buffer_col_idx = o.first;
-      const auto& name = o.second;
-      auto offset = pSSBOLayout->getAttributeByteOffset(name);
-      auto gl_buffer_attr_type = pSSBOLayout->getAttributeType(name);
-      per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
-      per_row_data_ssbo_offsets.push_back(offset);
-      switch (gl_buffer_attr_type) {
-        case ::Rendering::GL::Resources::GLBufferAttrType::INT:
-        case ::Rendering::GL::Resources::GLBufferAttrType::UINT:
-        case ::Rendering::GL::Resources::GLBufferAttrType::INT64:
-        case ::Rendering::GL::Resources::GLBufferAttrType::UINT64:
-        case ::Rendering::GL::Resources::GLBufferAttrType::FLOAT:
-        case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE:
-          per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
-          break;
-        default:
-          // @TODO simon.eves
-          // do we need to support any other types?
-          throw std::runtime_error(
-              "Internal Error: In-Situ Polys SSBO has unsupported attr '" + name +
-              "' of type " + to_string(gl_buffer_attr_type));
-      }
-    }
-
-    // vertex data layout
-    std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(
-        new ::QueryRenderer::QueryDataLayout(
-            {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
-             ::QueryRenderer::QueryDataLayout::AliasInfo("y",
-                                                         SQLTypeInfo(kDOUBLE, true))}));
-
-    // get the CUDA contexts
-    auto& cudaDeviceContexts = render_manager_->getCudaMgr()->getDeviceContexts();
-    int numGpus = (int)cudaDeviceContexts.size();
-
-    // start timer
-    START_RENDERER_TIMER(rendering_data_build_timer);
-
-    //
-    // per GPU from here on?
-    //
-
-    uint32_t total_query_output_buffer_row_count = 0;
-    uint32_t total_row_count = 0;
-    uint32_t total_vert_count = 0;
-    uint32_t total_poly_count = 0;
-
-    // GPU loop
-    for (int gpuId = 0; gpuId < numGpus; gpuId++) {
-      // get the actual query output buffer size and pointer
-      CHECK(render_query_data->render_allocator_map_ptr);
-      RenderAllocator* ra =
-          render_query_data->render_allocator_map_ptr->getRenderAllocator(gpuId);
-      CHECK(ra);
-      size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
-      int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
-
-      // now we can deduce the number of rows
-      // size should a whole multiple of the stride
-      // @TODO make this work for all query types
-      // currently only works for simple whole-table projections
-      // also breaks with multi-fragment tables
-      CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0)
-          << "NQOBB=" << num_query_output_buffer_bytes
-          << ", QOBS=" << query_output_buffer_stride;
-      uint32_t query_output_buffer_row_count =
-          num_query_output_buffer_bytes / query_output_buffer_stride;
-
-#ifndef NDEBUG
-      {
-        std::stringstream ss;
-        ss << "{ ";
-        bool comma = false;
-        for (auto it : other_buffer_col_idx_to_name) {
-          if (comma) {
-            ss << ", ";
-          }
-          ss << it.first << " : '" << it.second << "'";
-          comma = true;
-        }
-        ss << " }";
-        LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr
-                  << " AllocatedSize " << num_query_output_buffer_bytes << " Stride "
-                  << query_output_buffer_stride << " RowCount "
-                  << query_output_buffer_row_count << " OBCI " << ss.str();
-      }
-#endif
-
-      total_query_output_buffer_row_count += query_output_buffer_row_count;
-
-      // no query output rows from this GPU?
-      if (query_output_buffer_row_count == 0) {
-        continue;
-      }
-
-      CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
-
-      // make a PolygonDataConverter
-      ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc;
-
-      // outputs of stage 1
-      uint32_t row_count = 0;   // number of non-empty rows
-      uint32_t vert_count = 0;  // total number of verts across all non-empty rows
-      uint32_t poly_count = 0;  // total number of polys (rings) across all non-empty rows
-
-      START_RENDERER_TIMER(thrust2a_timer);
-
-      // run stage 1
-      pdc.ConvertStage1(query_output_buffer_row_count,
-                        query_output_buffer_base_ptr,
-                        query_output_buffer_stride,
-                        ring_sizes_ptr_buffer_col_idx,
-                        render_group_buffer_col_idx,
-                        row_count,
-                        vert_count,
-                        poly_count);
-
-      STOP_RENDERER_TIMER(
-          thrust2a_timer, nullptr, INFO, "    Thrust 2a: Thrustify! Stage 1");
-
-#ifndef NDEBUG
-      LOG(INFO) << "DEBUG: query: " << query_output_buffer_row_count
-                << " rows, output: " << row_count << " rows, " << vert_count << " verts, "
-                << poly_count << " polys";
-#endif
-
-      total_row_count += row_count;
-      total_poly_count += poly_count;
-      total_vert_count += vert_count;
-
-      // no non-empty rows from this GPU?
-      if (row_count == 0) {
-        continue;
-      }
-
-      // anything to render from this GPU?
-      if (vert_count == 0 || poly_count == 0) {
-        continue;
-      }
-
-      // allocate cache buffers now that we know what size they need to be
-      ::QueryRenderer::PolyTableByteData polyByteData(
-          {static_cast<ssize_t>(vert_count * sizeof(double) * 2),
-           static_cast<ssize_t>(
-               row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-           static_cast<ssize_t>(
-               poly_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-           static_cast<ssize_t>(
-               row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-           static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
-
-      // create the in-situ buffers
-      ::QueryRenderer::PolyBufferPtrs bufferPtrs =
-          render_manager_->createPolyTableInSituBuffers(
-              vega_data_table_name, gpuId, polyByteData);
-
-      // switch the buffers we just created to CUDA mode and get their handles
-      ::QueryRenderer::PolyCudaHandles cudaHandles =
-          render_manager_->getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
-
-      // outputs of stage 2
-      std::vector<uint32_t> active_render_groups;
-      std::vector<uint32_t> num_rows_per_active_render_group;
-      std::vector<uint32_t> num_polys_per_active_render_group;
-
-      START_RENDERER_TIMER(thrust2b_timer);
-
-      // run stage 2
-      // @TODO simplify argument list with structs
-      pdc.ConvertStage2(row_count,
-                        query_output_buffer_base_ptr,
-                        query_output_buffer_stride,
-                        coords_ptr_buffer_col_idx,
-                        ring_sizes_ptr_buffer_col_idx,
-                        bounds_ptr_buffer_col_idx,
-                        ::QueryEngine::Rendering::thrust::PolygonDataConverter::
-                            TransformMode::kPassThrough,
-                        coords_encoding,
-                        per_row_data_buffer_col_idxs,
-                        per_row_data_ssbo_offsets,
-                        per_row_data_buffer_col_types,
-                        data_query_result.align_bytes,
-                        cudaHandles,
-                        active_render_groups,
-                        num_rows_per_active_render_group,
-                        num_polys_per_active_render_group);
-
-      STOP_RENDERER_TIMER(
-          thrust2b_timer, nullptr, INFO, "    Thrust 2b: Thrustify! Stage 2");
-
-      START_RENDERER_TIMER(thrust4_timer);
-
-      // build map of rows and polys per render group
-      // PolyMark::draw needs this to break up the draw sequence
-      ::QueryRenderer::RowsAndPolysPerRenderGroup rowsAndPolysPerRenderGroup;
-      for (size_t i = 0; i < active_render_groups.size(); i++) {
-        uint32_t rg = active_render_groups[i];
-        uint32_t nr = num_rows_per_active_render_group[i];
-        uint32_t np = num_polys_per_active_render_group[i];
-        CHECK(nr > 0 && np > 0);
-        rowsAndPolysPerRenderGroup[rg] = std::make_pair(nr, np);
-      }
-
-      // attach this also
-      render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
-          vega_data_table_name, gpuId, rowsAndPolysPerRenderGroup);
-
-      STOP_RENDERER_TIMER(thrust4_timer,
-                          nullptr,
-                          INFO,
-                          "    Thrust 3: Build Rows & Polys per Render Group");
-
-      // map buffers back to GL for rendering
-      render_manager_->releasePolyTableInSituBuffersForRendering(
-          bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
-
-    }  // end of gpu loop
-
-    // @TODO (simon) some of these cases should be silent
-
-    if (total_query_output_buffer_row_count == 0) {
-      throw std::runtime_error("Poly Render Query returned no result rows on any GPU");
-    }
-
-    if (total_row_count == 0) {
-      throw std::runtime_error("Poly Render Query returned no non-empty rows");
-    }
-
-    if (total_vert_count == 0 || total_poly_count == 0) {
-      throw std::runtime_error("Poly Render Query returned no renderable geometry");
-    }
-
-    // update the render query data
-    render_query_data->setInSituDataIfUnset(true);
-    render_query_data->setQueryVboLayout(vertLayout);
-    render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
-
-    // stop timer
-    STOP_RENDERER_TIMER(
-        rendering_data_build_timer, nullptr, INFO, "  Total rendering data build");
+  // the poly column prefix
+  // default, but override from Vega
+  std::string poly_column_prefix = MAPD_GEO_PREFIX;
+  if (data_desc.HasMember("geocolumn")) {
+    poly_column_prefix = json_str(field(data_desc, "geocolumn"));
   }
+  if (poly_column_prefix.size() == 0) {
+    throw std::runtime_error("Invalid poly_column_prefix");
+  }
+
+  // initialize the poly rendering data
+  const auto& cat = session.get_catalog();
+  const auto td = cat.getMetadataForTable(polyTableName);
+  if (!td) {
+    throw std::runtime_error("Failed to access table '" + polyTableName + "'");
+  }
+
+  // check that we have the specified geo column
+  const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
+  if (!cd_geo) {
+    throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
+                             "' in table '" + polyTableName + "'");
+  }
+
+  // ...and that it's of a poly type
+  SQLTypes cd_geo_type = cd_geo->columnType.get_type();
+  if (cd_geo_type != kPOLYGON && cd_geo_type != kMULTIPOLYGON) {
+    throw std::runtime_error("Geo column '" + poly_column_prefix + "' in table '" +
+                             polyTableName + "' is not of type POLYGON or MULTIPOLYGON");
+  }
+
+  // determine if the coords column is compressed
+  // we only support uncompressed and compressed(32) for now
+  // @TODO support more
+  EncodingType coords_encoding = cd_geo->columnType.get_compression();
+  int coords_comp_param = cd_geo->columnType.get_comp_param();
+  if (!(coords_encoding == kENCODING_NONE ||
+        (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
+    throw std::runtime_error(
+        "Geo column '" + poly_column_prefix + "' in table '" + polyTableName +
+        "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
+  }
+
+  // start the timer
+  clock_begin = timer_start();
+
+  // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is
+  // empty
+  // @TODO (croot) the one in the ResultSet should not be empty, so fix that
+  std::vector<TargetMetaInfo> resultTargets;
+  for (const auto& t : render_query_data->targets) {
+    const std::string& name = t->get_resname();
+    const auto& ti = t->get_expr()->get_type_info();
+    resultTargets.emplace_back(name, ti);
+  }
+
+  // @TODO (simon) combine these sets of indices into a struct to be passed around
+
+  // get query buffer column indices for the
+  // mandatory columns, and all the others
+  uint32_t rowid_buffer_col_idx = 0;
+  uint32_t coords_ptr_buffer_col_idx = 0;
+  uint32_t ring_sizes_ptr_buffer_col_idx = 0;
+  uint32_t bounds_ptr_buffer_col_idx = 0;
+  uint32_t render_group_buffer_col_idx = 0;
+  std::map<uint32_t, std::string> other_buffer_col_idx_to_name;
+
+  // also capture target column indices for these
+  // needed by getRenderDataTemplate()
+  // the first one is mandatory
+  // the others are captured so we can tell getRenderDataTemplate() to ignore them
+  int rowid_target_col_idx = 0;
+  unsigned int geo_target_col_idx = 0;
+  unsigned int bounds_target_col_idx = 0;
+  unsigned int render_group_target_col_idx = 0;
+
+  // first buffer column is 'key' which we skip
+  uint32_t buffer_col_idx = 1;
+  for (size_t i = 0; i < resultTargets.size(); i++) {
+    const auto& t = resultTargets[i];
+    const auto& ti = t.get_type_info();
+    if (t.get_resname() == "rowid") {
+      // capture rowid
+      CHECK(ti.get_type() == kBIGINT);
+      rowid_buffer_col_idx = buffer_col_idx++;
+      rowid_target_col_idx = (int)i;
+    } else if (t.get_resname() == poly_column_prefix) {
+      // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
+      CHECK(IS_GEO_POLY(ti.get_type()));
+      coords_ptr_buffer_col_idx = buffer_col_idx++;
+      buffer_col_idx++;  // skip over coords_num
+      ring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
+      buffer_col_idx++;  // skip over ring_sizes_num
+      geo_target_col_idx = (unsigned int)i;
+      if (cd_geo_type == kMULTIPOLYGON) {
+        buffer_col_idx += 2;  // skip over poly_rings_ptr and poly_rings_num
+      }
+    } else if (t.get_resname() == poly_column_prefix + "_bounds") {
+      // capture bounds (just the ptr, cast to a BIGINT)
+      CHECK(ti.get_type() == kBIGINT);
+      bounds_ptr_buffer_col_idx = buffer_col_idx++;
+      bounds_target_col_idx = (unsigned int)i;
+    } else if (resultTargets[i].get_resname() == poly_column_prefix + "_render_group") {
+      // capture render group
+      CHECK(ti.get_type() == kINT);
+      render_group_buffer_col_idx = buffer_col_idx++;
+      render_group_target_col_idx = (unsigned int)i;
+    } else {
+      // capture other column buffer col name and idx
+      CHECK(!ti.is_array());
+      other_buffer_col_idx_to_name[buffer_col_idx] = t.get_resname();
+      buffer_col_idx++;
+    }
+  }
+
+  // check we've got everything we need
+  if (rowid_buffer_col_idx == 0) {
+    throw std::runtime_error("Failed to find 'rowid' in query result");
+  }
+  if (coords_ptr_buffer_col_idx == 0) {
+    throw std::runtime_error("Failed to find '" + poly_column_prefix +
+                             "_coords' in query result");
+  }
+  if (ring_sizes_ptr_buffer_col_idx == 0) {
+    throw std::runtime_error("Failed to find '" + poly_column_prefix +
+                             "_ring_sizes' in query result");
+  }
+  if (bounds_ptr_buffer_col_idx == 0) {
+    throw std::runtime_error("Failed to find '" + poly_column_prefix +
+                             "_bounds' in query result");
+  }
+  if (render_group_buffer_col_idx == 0) {
+    throw std::runtime_error("Failed to find '" + poly_column_prefix +
+                             "_render_group' in query result");
+  }
+
+  // now we know how many actual buffer columns, we can compute the overall stride
+  uint32_t query_output_buffer_stride = buffer_col_idx * DefaultNumBytesPerColumnType;
+
+  // the target column indices we need
+  std::vector<unsigned int> target_column_indices(resultTargets.size());
+  std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+
+  // in-situ render, so always handle as projection query
+  const bool is_projection_query = true;
+
+  // get destination for per-row shading data
+  // we need the QueryDataLayout, size, and alignment
+  // but we don't allocate a local buffer (as the SSBO is populated directly)
+  // we only need one of these even for multi-GPU if we don't let it allocate
+  // a buffer and compute the num_data_bytes ourselves
+
+  auto data_query_result =
+      getRenderDataTemplate(resultTargets,
+                            render_query_data->targets,
+                            target_column_indices,
+                            {geo_target_col_idx,            // do not include
+                             bounds_target_col_idx,         // these columns in
+                             render_group_target_col_idx},  // the per-row buffer
+                            0,  // not allocating buffer so this can be zero
+                            rowid_target_col_idx,
+                            is_projection_query,
+                            false);  // do NOT allocate local per-row buffer
+
+  // get the SSBO layout for the per-row buffer
+  CHECK(data_query_result.render_data_layout);
+
+  // TODO(scb) remove supportsInt64 call - should be a property of initialized
+  // render_data_layout
+  auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout(
+      render_manager_->supportsInt64());
+  CHECK(pSSBOLayout);
+
+  // the simple data we need to pass to Stage 2 to describe the SSBO
+  std::vector<uint32_t> per_row_data_buffer_col_idxs;
+  std::vector<uint32_t> per_row_data_ssbo_offsets;
+  std::vector<::Rendering::GL::Resources::GLBufferAttrType> per_row_data_buffer_col_types;
+
+  // add rowid
+  per_row_data_buffer_col_idxs.push_back(1);  // enforced to be 1
+  per_row_data_ssbo_offsets.push_back(0);     // enforced to be 0
+  per_row_data_buffer_col_types.push_back(
+      ::Rendering::GL::Resources::GLBufferAttrType::INT64);
+
+  // then the other attrs in buffer_col_idx order (implicit from being a std::set)
+  for (const auto& o : other_buffer_col_idx_to_name) {
+    const auto& buffer_col_idx = o.first;
+    const auto& name = o.second;
+    auto offset = pSSBOLayout->getAttributeByteOffset(name);
+    auto gl_buffer_attr_type = pSSBOLayout->getAttributeType(name);
+    per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
+    per_row_data_ssbo_offsets.push_back(offset);
+    switch (gl_buffer_attr_type) {
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::UINT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::INT64:
+      case ::Rendering::GL::Resources::GLBufferAttrType::UINT64:
+      case ::Rendering::GL::Resources::GLBufferAttrType::FLOAT:
+      case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE:
+        per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
+        break;
+      default:
+        // @TODO simon.eves
+        // do we need to support any other types?
+        throw std::runtime_error(
+            "Internal Error: In-Situ Polys SSBO has unsupported attr '" + name +
+            "' of type " + to_string(gl_buffer_attr_type));
+    }
+  }
+
+  // vertex data layout
+  std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(
+      new ::QueryRenderer::QueryDataLayout(
+          {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
+           ::QueryRenderer::QueryDataLayout::AliasInfo("y",
+                                                       SQLTypeInfo(kDOUBLE, true))}));
+
+  // get the CUDA contexts
+  auto& cudaDeviceContexts = render_manager_->getCudaMgr()->getDeviceContexts();
+  int numGpus = (int)cudaDeviceContexts.size();
+
+  //
+  // per GPU from here on?
+  //
+
+  uint32_t total_query_output_buffer_row_count = 0;
+  uint32_t total_row_count = 0;
+  uint32_t total_vert_count = 0;
+  uint32_t total_poly_count = 0;
+
+  // GPU loop
+  for (int gpuId = 0; gpuId < numGpus; gpuId++) {
+    // get the actual query output buffer size and pointer
+    CHECK(render_query_data->render_allocator_map_ptr);
+    RenderAllocator* ra =
+        render_query_data->render_allocator_map_ptr->getRenderAllocator(gpuId);
+    CHECK(ra);
+    size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
+    int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
+
+    // now we can deduce the number of rows
+    // size should a whole multiple of the stride
+    // @TODO make this work for all query types
+    // currently only works for simple whole-table projections
+    // also breaks with multi-fragment tables
+    CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0)
+        << "NQOBB=" << num_query_output_buffer_bytes
+        << ", QOBS=" << query_output_buffer_stride;
+    uint32_t query_output_buffer_row_count =
+        num_query_output_buffer_bytes / query_output_buffer_stride;
+
+#ifndef NDEBUG
+    {
+      std::stringstream ss;
+      ss << "{ ";
+      bool comma = false;
+      for (auto it : other_buffer_col_idx_to_name) {
+        if (comma) {
+          ss << ", ";
+        }
+        ss << it.first << " : '" << it.second << "'";
+        comma = true;
+      }
+      ss << " }";
+      LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr
+                << " AllocatedSize " << num_query_output_buffer_bytes << " Stride "
+                << query_output_buffer_stride << " RowCount "
+                << query_output_buffer_row_count << " OBCI " << ss.str();
+    }
+#endif
+
+    total_query_output_buffer_row_count += query_output_buffer_row_count;
+
+    // no query output rows from this GPU?
+    if (query_output_buffer_row_count == 0) {
+      continue;
+    }
+
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
+
+    // make a PolygonDataConverter
+    ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc;
+
+    // outputs of stage 1
+    uint32_t row_count = 0;   // number of non-empty rows
+    uint32_t vert_count = 0;  // total number of verts across all non-empty rows
+    uint32_t poly_count = 0;  // total number of polys (rings) across all non-empty rows
+
+    START_RENDERER_TIMER(thrust_stage1_timer);
+
+    // run stage 1
+    pdc.ConvertStage1(query_output_buffer_row_count,
+                      query_output_buffer_base_ptr,
+                      query_output_buffer_stride,
+                      ring_sizes_ptr_buffer_col_idx,
+                      render_group_buffer_col_idx,
+                      row_count,
+                      vert_count,
+                      poly_count);
+
+    STOP_RENDERER_TIMER(thrust_stage1_timer, nullptr, INFO, " Thrust Stage 1");
+
+#ifndef NDEBUG
+    LOG(INFO) << "DEBUG: query: " << query_output_buffer_row_count
+              << " rows, output: " << row_count << " rows, " << vert_count << " verts, "
+              << poly_count << " polys";
+#endif
+
+    total_row_count += row_count;
+    total_poly_count += poly_count;
+    total_vert_count += vert_count;
+
+    // no non-empty rows from this GPU?
+    if (row_count == 0) {
+      continue;
+    }
+
+    // anything to render from this GPU?
+    if (vert_count == 0 || poly_count == 0) {
+      continue;
+    }
+
+    // allocate cache buffers now that we know what size they need to be
+    ::QueryRenderer::PolyTableByteData polyByteData(
+        {static_cast<ssize_t>(vert_count * sizeof(double) * 2),
+         static_cast<ssize_t>(row_count *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(poly_count *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(row_count *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
+
+    // create the in-situ buffers
+    ::QueryRenderer::PolyBufferPtrs bufferPtrs =
+        render_manager_->createPolyTableInSituBuffers(
+            vega_data_table_name, gpuId, polyByteData);
+
+    // switch the buffers we just created to CUDA mode and get their handles
+    ::QueryRenderer::PolyCudaHandles cudaHandles =
+        render_manager_->getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
+
+    // outputs of stage 2
+    std::vector<uint32_t> active_render_groups;
+    std::vector<uint32_t> num_rows_per_active_render_group;
+    std::vector<uint32_t> num_polys_per_active_render_group;
+
+    START_RENDERER_TIMER(thrust_stage2_timer);
+
+    // run stage 2
+    // @TODO simplify argument list with structs
+    pdc.ConvertStage2(row_count,
+                      query_output_buffer_base_ptr,
+                      query_output_buffer_stride,
+                      coords_ptr_buffer_col_idx,
+                      ring_sizes_ptr_buffer_col_idx,
+                      bounds_ptr_buffer_col_idx,
+                      ::QueryEngine::Rendering::thrust::PolygonDataConverter::
+                          TransformMode::kPassThrough,
+                      coords_encoding,
+                      per_row_data_buffer_col_idxs,
+                      per_row_data_ssbo_offsets,
+                      per_row_data_buffer_col_types,
+                      data_query_result.align_bytes,
+                      cudaHandles,
+                      active_render_groups,
+                      num_rows_per_active_render_group,
+                      num_polys_per_active_render_group);
+
+    STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
+
+    // build map of rows and polys per render group
+    // PolyMark::draw needs this to break up the draw sequence
+    ::QueryRenderer::RowsAndPolysPerRenderGroup rowsAndPolysPerRenderGroup;
+    for (size_t i = 0; i < active_render_groups.size(); i++) {
+      uint32_t rg = active_render_groups[i];
+      uint32_t nr = num_rows_per_active_render_group[i];
+      uint32_t np = num_polys_per_active_render_group[i];
+      CHECK(nr > 0 && np > 0);
+      rowsAndPolysPerRenderGroup[rg] = std::make_pair(nr, np);
+    }
+
+    // attach this also
+    render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+        vega_data_table_name, gpuId, rowsAndPolysPerRenderGroup);
+
+    // map buffers back to GL for rendering
+    render_manager_->releasePolyTableInSituBuffersForRendering(
+        bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
+
+  }  // end of gpu loop
+
+  // @TODO (simon) some of these cases should be silent
+
+  if (total_query_output_buffer_row_count == 0) {
+    throw std::runtime_error("Poly Render Query returned no result rows on any GPU");
+  }
+
+  if (total_row_count == 0) {
+    throw std::runtime_error("Poly Render Query returned no non-empty rows");
+  }
+
+  if (total_vert_count == 0 || total_poly_count == 0) {
+    throw std::runtime_error("Poly Render Query returned no renderable geometry");
+  }
+
+  // update the render query data
+  render_query_data->setInSituDataIfUnset(true);
+  render_query_data->setQueryVboLayout(vertLayout);
+  render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
 

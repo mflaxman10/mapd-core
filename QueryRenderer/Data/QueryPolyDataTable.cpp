@@ -1394,6 +1394,8 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
 
     if (_query_was_in_situ) {
       BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, _name);
+      // forget any cache from previous query
+      _sqlCache = nullptr;
     } else if (resetCache) {
       _sqlCache = _rootCachePtr->polyCacheMap->getPolyTableCache(getPrimaryTableName(),
                                                                  *sqlStrToUse);

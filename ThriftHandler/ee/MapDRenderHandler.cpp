@@ -871,24 +871,6 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                               render_query_type);
 
           CHECK(rtnData.query_parse_data.referenced_tables.size() > 0);
-
-          if (render_info->hasInSituData() && render_info->render_allocator_map_ptr &&
-              rtnData.query_parse_data.vbo_data_layout) {
-            if (!render_info->useCudaBuffers()) {
-              size_t gpu_idx = 0;  // TODO(adb): Will need to modify to support multiple
-                                   // GPUs with CUDA disabled
-              auto render_allocator =
-                  render_info->render_allocator_map_ptr->getRenderAllocator(gpu_idx);
-              auto ptr = render_allocator->getBasePtr() +
-                         render_allocator->getCurrentChunkOffset();
-              // Bus the RenderAllocator pointers to OpenGL
-              render_info->render_allocator_map_ptr->bufferData(
-                  ptr, render_allocator->getCurrentChunkSize(), gpu_idx);
-            }
-            render_info->render_allocator_map_ptr->setDataLayout(
-                rtnData.query_parse_data.vbo_data_layout);
-          }
-
           return rtnData;
         },
         compression_level,

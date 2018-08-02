@@ -157,7 +157,6 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
   uint32_t _ring_sizes_ptr_idx;
   uint32_t _ring_sizes_num_idx;
   uint32_t _bounds_ptr_idx;
-  uint32_t _bounds_num_idx;
   EncodingType _coords_encoding;
 
   double* _pd_vertex_data;
@@ -180,7 +179,6 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
       , _ring_sizes_ptr_idx(ring_sizes_ptr_idx)
       , _ring_sizes_num_idx(ring_sizes_ptr_idx + 1)
       , _bounds_ptr_idx(bounds_ptr_idx)
-      , _bounds_num_idx(bounds_ptr_idx + 1)
       , _pd_vertex_data(pd_vertex_data)
       , _transform_function_ptr(transform_function_ptr)
       , _coords_encoding(coords_encoding) {}

@@ -1948,8 +1948,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     uint32_t rowid_buffer_col_idx = 0;
     uint32_t coords_ptr_buffer_col_idx = 0;
     uint32_t ring_sizes_ptr_buffer_col_idx = 0;
-    uint32_t render_group_buffer_col_idx = 0;
     uint32_t bounds_ptr_buffer_col_idx = 0;
+    uint32_t render_group_buffer_col_idx = 0;
     std::map<uint32_t, std::string> other_buffer_col_idx_to_name;
 
     // also capture target column indices for these
@@ -1957,10 +1957,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     // the first one is mandatory
     // the others are captured so we can tell getRenderDataTemplate() to ignore them
     int rowid_target_col_idx = 0;
-    unsigned int coords_target_col_idx = 0;
-    unsigned int ring_sizes_target_col_idx = 0;
-    unsigned int render_group_target_col_idx = 0;
+    unsigned int geo_target_col_idx = 0;
     unsigned int bounds_target_col_idx = 0;
+    unsigned int render_group_target_col_idx = 0;
 
     // first buffer column is 'key' which we skip
     uint32_t buffer_col_idx = 1;
@@ -1972,29 +1971,27 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
         CHECK(ti.get_type() == kBIGINT);
         rowid_buffer_col_idx = buffer_col_idx++;
         rowid_target_col_idx = (int)i;
-      } else if (t.get_resname() == poly_column_prefix + "_coords") {
-        // capture coords
-        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kTINYINT);
+      } else if (t.get_resname() == poly_column_prefix) {
+        // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
+        CHECK(IS_GEO_POLY(ti.get_type()));
         coords_ptr_buffer_col_idx = buffer_col_idx++;
         buffer_col_idx++;  // skip over coords_num
-        coords_target_col_idx = (int)i;
-      } else if (t.get_resname() == poly_column_prefix + "_ring_sizes") {
-        // capture ring sizes
-        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kINT);
         ring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
         buffer_col_idx++;  // skip over ring_sizes_num
-        ring_sizes_target_col_idx = (int)i;
+        geo_target_col_idx = (unsigned int)i;
+        if (cd_geo_type == kMULTIPOLYGON) {
+          buffer_col_idx += 2;  // skip over poly_rings_ptr and poly_rings_num
+        }
+      } else if (t.get_resname() == poly_column_prefix + "_bounds") {
+        // capture bounds (just the ptr, cast to a BIGINT)
+        CHECK(ti.get_type() == kBIGINT);
+        bounds_ptr_buffer_col_idx = buffer_col_idx++;
+        bounds_target_col_idx = (unsigned int)i;
       } else if (resultTargets[i].get_resname() == poly_column_prefix + "_render_group") {
         // capture render group
         CHECK(ti.get_type() == kINT);
         render_group_buffer_col_idx = buffer_col_idx++;
-        render_group_target_col_idx = (int)i;
-      } else if (t.get_resname() == poly_column_prefix + "_bounds") {
-        // capture bounds
-        CHECK(ti.get_type() == kARRAY && ti.get_subtype() == kDOUBLE);
-        bounds_ptr_buffer_col_idx = buffer_col_idx++;
-        buffer_col_idx++;  // skip over bounds_num
-        bounds_target_col_idx = (int)i;
+        render_group_target_col_idx = (unsigned int)i;
       } else {
         // capture other column buffer col name and idx
         CHECK(!ti.is_array());
@@ -2015,13 +2012,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
       throw std::runtime_error("Failed to find '" + poly_column_prefix +
                                "_ring_sizes' in query result");
     }
-    if (render_group_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + poly_column_prefix +
-                               "_render_group' in query result");
-    }
     if (bounds_ptr_buffer_col_idx == 0) {
       throw std::runtime_error("Failed to find '" + poly_column_prefix +
                                "_bounds' in query result");
+    }
+    if (render_group_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + poly_column_prefix +
+                               "_render_group' in query result");
     }
 
     // now we know how many actual buffer columns, we can compute the overall stride
@@ -2044,10 +2041,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
         getRenderDataTemplate(resultTargets,
                               render_query_data->targets,
                               target_column_indices,
-                              {coords_target_col_idx,        // do not include
-                               ring_sizes_target_col_idx,    // these columns
-                               render_group_target_col_idx,  // in the per-row
-                               bounds_target_col_idx},       // buffer
+                              {geo_target_col_idx,            // do not include
+                               bounds_target_col_idx,         // these columns in
+                               render_group_target_col_idx},  // the per-row buffer
                               0,  // not allocating buffer so this can be zero
                               rowid_target_col_idx,
                               is_projection_query,
@@ -2133,11 +2129,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
       size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
       int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
 
-#ifndef NDEBUG
-      LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr
-                << " AllocatedSize " << num_query_output_buffer_bytes;
-#endif
-
       // now we can deduce the number of rows
       // size should a whole multiple of the stride
       // @TODO make this work for all query types
@@ -2148,6 +2139,26 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
           << ", QOBS=" << query_output_buffer_stride;
       uint32_t query_output_buffer_row_count =
           num_query_output_buffer_bytes / query_output_buffer_stride;
+
+#ifndef NDEBUG
+      {
+        std::stringstream ss;
+        ss << "{ ";
+        bool comma = false;
+        for (auto it : other_buffer_col_idx_to_name) {
+          if (comma) {
+            ss << ", ";
+          }
+          ss << it.first << " : '" << it.second << "'";
+          comma = true;
+        }
+        ss << " }";
+        LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr
+                  << " AllocatedSize " << num_query_output_buffer_bytes << " Stride "
+                  << query_output_buffer_stride << " RowCount "
+                  << query_output_buffer_row_count << " OBCI " << ss.str();
+      }
+#endif
 
       total_query_output_buffer_row_count += query_output_buffer_row_count;
 

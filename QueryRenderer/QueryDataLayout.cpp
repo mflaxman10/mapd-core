@@ -45,9 +45,11 @@ GLBufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::strin
     }
     return GLBufferAttrType::INT64;
   }
-  throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
-                           ti.get_type_name() +
-                           " which is not supported in render queries.");
+  if (!IS_GEO_POLY(ti.get_type())) {
+    throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
+                             ti.get_type_name() +
+                             " which is not supported in render queries.");
+  }
   return GLBufferAttrType::INT64;
 }
 

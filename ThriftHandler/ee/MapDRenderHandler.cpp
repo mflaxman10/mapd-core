@@ -396,7 +396,11 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
   CHECK(mapd_handler && executor && render_manager && render_info);
 
   // reset any layouts from prior executions
-  render_info->reset(render_query_type);
+  // use more relaxed logic to disallow in-situ for polys
+  // should be possible for points only, but not yet (breaks hit-testing)
+  const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+      render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+  render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
   if (is_aggregate_query(query_ra, session_info)) {
     // not doing any aggregated rendering on the leaves
@@ -650,7 +654,11 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
-          render_info->reset(render_query_type);
+          // use more relaxed logic to disallow in-situ for polys
+          // should be possible for points only, but not yet (breaks hit-testing)
+          const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+              render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+          render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
           if (!is_aggregate_query(query_ra, session_info) &&
               (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE)) {
@@ -802,7 +810,11 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
-          render_info->reset(render_query_type);
+          // use more relaxed logic to disallow in-situ for polys
+          // should be possible for points only, but not yet (breaks hit-testing)
+          const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+              render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+          render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
           // in-situ polys must be explicitly enabled in the Vega for now
           bool vega_enable_in_situ_polys = false;

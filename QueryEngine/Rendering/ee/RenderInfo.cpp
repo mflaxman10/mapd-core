@@ -22,6 +22,7 @@ RenderInfo::RenderInfo(const std::string& session_id,
                        const bool force_non_in_situ_data)
     : session_id(session_id)
     , render_widget_id(render_widget_id)
+    , render_query_specialty_type(QueryRenderer::RenderQuerySpecialtyType::NONE)
     , in_situ_data(InSituState::UNSET)
     , force_non_in_situ_data(force_non_in_situ_data)
     , buffer_mode_(RendererBufferMode::CUDA) {}
@@ -86,7 +87,8 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
   return false;
 }
 
-void RenderInfo::reset() {
+void RenderInfo::reset(
+    const QueryRenderer::RenderQuerySpecialtyType render_query_specialty_type_in) {
   force_non_in_situ_data = false;
   in_situ_data = InSituState::UNSET;
   buffer_mode_ = RendererBufferMode::CUDA;
@@ -95,4 +97,5 @@ void RenderInfo::reset() {
   targets.clear();
   table_names.clear();
   row_set_mem_owner = nullptr;
+  render_query_specialty_type = render_query_specialty_type_in;
 }

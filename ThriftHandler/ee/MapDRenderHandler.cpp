@@ -396,7 +396,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
   CHECK(mapd_handler && executor && render_manager && render_info);
 
   // reset any layouts from prior executions
-  render_info->reset();
+  render_info->reset(render_query_type);
 
   if (is_aggregate_query(query_ra, session_info)) {
     // not doing any aggregated rendering on the leaves
@@ -650,7 +650,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
-          render_info->reset();
+          render_info->reset(render_query_type);
 
           if (!is_aggregate_query(query_ra, session_info) &&
               (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE)) {
@@ -802,7 +802,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               [&]() { query_ra = mapd_handler_->parse_to_ra(query_str, session_info); });
 
           // reset any layouts from prior executions
-          render_info->reset();
+          render_info->reset(render_query_type);
 
           // in-situ polys must be explicitly enabled in the Vega for now
           bool vega_enable_in_situ_polys = false;

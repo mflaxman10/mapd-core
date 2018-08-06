@@ -127,6 +127,10 @@ class LeafAggregator {
 
   TClusterHardwareInfo getHardwareInfo(TSessionId session);
 
+  void clear_leaf_cpu_memory(const TSessionId session);
+
+  void clear_leaf_gpu_memory(const TSessionId session);
+
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,

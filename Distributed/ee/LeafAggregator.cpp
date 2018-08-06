@@ -1161,6 +1161,28 @@ size_t LeafAggregator::leafCount() const {
   return leaves_.size();
 }
 
+void LeafAggregator::clear_leaf_cpu_memory(const TSessionId session) {
+  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  const auto session_it = getSessionIterator(session);
+  const auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf->clear_cpu_memory(leaf_session_ids[leaf_idx]);
+  }
+}
+
+void LeafAggregator::clear_leaf_gpu_memory(const TSessionId session) {
+  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  const auto session_it = getSessionIterator(session);
+  const auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf->clear_gpu_memory(leaf_session_ids[leaf_idx]);
+  }
+}
+
 std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
   const auto session_it = getSessionIterator(session);
   const auto& leaf_session_ids = session_it->second;

@@ -252,3 +252,15 @@ TClusterHardwareInfo PersistentLeafClient::get_hardware_info(const TSessionId se
   result.hardware_info[0].host_name = get_leaf_host_name();
   return result;
 }
+
+void PersistentLeafClient::clear_cpu_memory(const TSessionId session) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  setupClientIfNull();
+  client_->clear_cpu_memory(session);
+}
+
+void PersistentLeafClient::clear_gpu_memory(const TSessionId session) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  setupClientIfNull();
+  client_->clear_gpu_memory(session);
+}

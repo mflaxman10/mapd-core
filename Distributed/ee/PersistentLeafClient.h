@@ -99,6 +99,10 @@ class PersistentLeafClient {
 
   TClusterHardwareInfo get_hardware_info(const TSessionId);
 
+  void clear_cpu_memory(const TSessionId session);
+
+  void clear_gpu_memory(const TSessionId session);
+
  private:
   void setupClientIfNull();
   void setupClient();

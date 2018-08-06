@@ -219,6 +219,7 @@ void PersistentLeafClient::setupClientIfNull() {
 
 std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(
     const TSessionId session) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   std::vector<TServerStatus> result;
 
@@ -230,6 +231,7 @@ std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(
 std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(
     const TSessionId session,
     const Data_Namespace::MemoryLevel memory_level) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   std::vector<TNodeMemoryInfo> result;
   std::string mem_level =
@@ -243,6 +245,7 @@ std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(
 }
 
 TClusterHardwareInfo PersistentLeafClient::get_hardware_info(const TSessionId session) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   setupClientIfNull();
   TClusterHardwareInfo result;
   client_->get_hardware_info(result, session);

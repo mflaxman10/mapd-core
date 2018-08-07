@@ -317,9 +317,9 @@ subroutine uniform UnpackColorSubroutine unpackstrokeColor;
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && outTfillColorEnum == FLOAT_VEC4
-  return unpackFillColor(fillColor);
+  return unpackfillColor(fillColor);
 #elif inTfillColorEnum == INT64_NV || inTfillColorEnum == UNSIGNED_INT64_NV
-  return unpackFillColor(uint(fillColor));
+  return unpackfillColor(uint(fillColor));
 #else
   return fillColor;
 #endif
@@ -335,9 +335,9 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 #if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && outTstrokeColorEnum == FLOAT_VEC4
-  return unpackStrokeColor(strokeColor);
+  return unpackstrokeColor(strokeColor);
 #elif inTstrokeColorEnum == INT64_NV || inTstrokeColorEnum == UNSIGNED_INT64_NV
-  return unpackStrokeColor(uint(strokeColor));
+  return unpackstrokeColor(uint(strokeColor));
 #else
   return strokeColor;
 #endif

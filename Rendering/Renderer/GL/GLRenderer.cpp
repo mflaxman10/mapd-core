@@ -12,6 +12,8 @@
 #include "GLWindow.h"
 #include "Resources/GLFramebuffer.h"
 
+#include <Shared/scope.h>
+
 using namespace gl;
 
 namespace Rendering {
@@ -808,6 +810,14 @@ void GLRenderer::_initGLLoader() {
 }
 
 void GLRenderer::_cleanupResources() {
+  ScopeGuard enforce_ctx_deactivate = [this] {
+    // since this method should only be called during destruction,
+    // we need to make sure that this context is deactivated on the
+    // thread once all the resources are destroyed.
+    if (isActiveOnCurrentThread()) {
+      makeInactive();
+    }
+  };
   // need to make ourselves current to cleanup resources
   Renderer::ContextGuard ctx_guard(this, true);
   _glRsrcMgrPtr->_cleanupResources();

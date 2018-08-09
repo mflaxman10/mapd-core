@@ -19,7 +19,9 @@
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
 #include "StreamingTopN.h"
+#ifdef MAPD_EDITION_EE
 #include "ThriftSerializers.h"
+#endif
 
 namespace {
 
@@ -172,6 +174,7 @@ QueryMemoryDescriptor::QueryMemoryDescriptor(
     , force_4byte_float_(false) {
 }
 
+#ifdef MAPD_EDITION_EE
 QueryMemoryDescriptor::QueryMemoryDescriptor(
     const TResultSetBufferDescriptor& thrift_query_mem_desc)
     : executor_(nullptr)
@@ -255,6 +258,7 @@ TResultSetBufferDescriptor QueryMemoryDescriptor::toThrift(
   return thrift_query_mem_desc;
 }
 
+#endif
 bool QueryMemoryDescriptor::operator==(const QueryMemoryDescriptor& other) const {
   // Note that this method does not check ptr reference members (e.g. executor_) or entry
   // count (though it does check entry_count_small)

@@ -10678,6 +10678,7 @@ int main(int argc, char** argv) {
                          ->default_value(g_fast_strcmp)
                          ->implicit_value(false),
                      "Disable fast string comparison");
+#ifdef MAPD_EDITION_EE
   desc.add_options()(
       "leaf-server",
       po::value<std::vector<std::string>>(),
@@ -10686,6 +10687,7 @@ int main(int argc, char** argv) {
       "string-server",
       po::value<std::vector<std::string>>(),
       "a string-servers (host:port), use multiple times to define multiple servers");
+#endif
 
   desc.add_options()(
       "test-help",
@@ -10705,6 +10707,7 @@ int main(int argc, char** argv) {
     g_hoist_literals = false;
   }
 
+#ifdef MAPD_EDITION_EE
   std::vector<std::string> string_servers;
   if (vm.count("string-server")) {
     string_servers =
@@ -10720,6 +10723,9 @@ int main(int argc, char** argv) {
       QueryRunner::get_session(BASE_PATH,
                                to_leaf_host_info(string_servers, NodeRole::String),
                                to_leaf_host_info(leaf_servers, NodeRole::DbLeaf)));
+#else
+  g_session.reset(QueryRunner::get_session(BASE_PATH));
+#endif
 
   if (vm.count("with-sharding")) {
     g_shard_count = choose_shard_count();

@@ -17,8 +17,8 @@
 #ifndef QUERY_RUNNER_H
 #define QUERY_RUNNER_H
 
-#include "../Distributed/ee/LeafAggregator.h"
 #include "../QueryEngine/CompilationOptions.h"
+#include "LeafAggregator.h"
 
 #include <fstream>
 #include <memory>

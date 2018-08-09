@@ -252,7 +252,7 @@ TEST_F(AlterColumnTest, Add_column_with_null) {
   }
 }
 
-TEST(AlterColumnTest2, Drop_after_fail_to_add) {  // test regression of #1964
+TEST(AlterColumnTest2, Drop_after_fail_to_add) {
   EXPECT_NO_THROW(run_ddl_statement("drop table if exists t;"););
   EXPECT_NO_THROW(run_ddl_statement("create table t(c1 int);"););
   EXPECT_NO_THROW(run_query("insert into t values (10);"););

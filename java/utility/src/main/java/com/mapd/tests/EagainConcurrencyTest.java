@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-// test case for https://github.com/mapd/mapd-core-internal/issues/1726
 public class EagainConcurrencyTest {
   final static Logger logger = LoggerFactory.getLogger(EagainConcurrencyTest.class);
 

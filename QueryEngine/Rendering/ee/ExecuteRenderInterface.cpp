@@ -710,8 +710,7 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
                         &indiboData,
                         &vertexDataTemplate,
                         vertex_layout,
-                        use_index_buffer,
-                        is_projection_query](
+                        use_index_buffer](
                            const std::vector<TargetValue>& crt_row,
                            const size_t row_idx,
                            const size_t resultrow_entry_idx,
@@ -848,23 +847,23 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
     {
       std::vector<std::future<void>> buffer_threads;
       for (size_t i = 0; i < worker_count; i++) {
-        buffer_threads.push_back(std::async(
-            std::launch::async,
-            [&indvboData, &indiboData, &worker_rowid_assignment, &worker_vertex_counts](
-                const size_t worker_idx) {
-              // vertex_ctr_offset is the number of vertices processed by all other
-              // workers that came before this one
-              size_t vertex_ctr_offset = 0;
-              for (size_t i = 0; i < worker_idx; i++) {
-                vertex_ctr_offset += worker_vertex_counts[i];
-              }
+        buffer_threads.push_back(
+            std::async(std::launch::async,
+                       [&indvboData, &worker_rowid_assignment, &worker_vertex_counts](
+                           const size_t worker_idx) {
+                         // vertex_ctr_offset is the number of vertices processed by all
+                         // other workers that came before this one
+                         size_t vertex_ctr_offset = 0;
+                         for (size_t i = 0; i < worker_idx; i++) {
+                           vertex_ctr_offset += worker_vertex_counts[i];
+                         }
 
-              for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
-                indvboData[row_idx].firstIndex = vertex_ctr_offset;
-                vertex_ctr_offset += indvboData[row_idx].count;
-              }
-            },
-            i));
+                         for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
+                           indvboData[row_idx].firstIndex = vertex_ctr_offset;
+                           vertex_ctr_offset += indvboData[row_idx].count;
+                         }
+                       },
+                       i));
       }
 
       for (auto& child : buffer_threads) {
@@ -1621,7 +1620,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
          &polyDrawData,
          &data_query_result,
          &resultTargets,
-         &is_projection_query,
          &row_count,
          &poly_count,
          &entryIdxToOutputIdx](const std::vector<TargetValue>& crt_row,

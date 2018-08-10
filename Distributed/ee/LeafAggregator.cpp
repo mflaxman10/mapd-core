@@ -448,7 +448,6 @@ AggregatedResult LeafAggregator::execute(
                       &merge_type,
                       &node_id,
                       &pending_queries,
-                      &query_ra,
                       &ra_executor,
                       &row_desc,
                       &target_infos,

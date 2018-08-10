@@ -44,8 +44,7 @@ float GLTimerQuery::getElapsed() {
   return (timerEnd - timerStart) / 1000000.0f;
 }
 
-GLProfiler::GLProfiler(const std::string& name, bool profileGL)
-    : _sName(name), _profileGL(profileGL) {}
+GLProfiler::GLProfiler(const std::string& name, bool profileGL) : _sName(name) {}
 
 std::unique_ptr<GLProfiler::SectionUpdater> GLProfiler::scopedSection(
     const std::string& name,

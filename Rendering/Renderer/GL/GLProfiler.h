@@ -141,8 +141,6 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
 
  private:
   std::string _sName;
-  bool _profileGL = false;
-
   std::string _sReport;
   int _currentSlice = 0;
 };

@@ -56,30 +56,21 @@ struct QueryDataLayout {
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       TypeConversionFunc conversionFunc =
           query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
-                                  // would be irrelevant except the first key, which would
-                                  // be the one to check the invalid key against.
+      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
 
   QueryDataLayout(
       const std::vector<AliasInfo>&& attrInfo,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       TypeConversionFunc conversionFunc =
           query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
-                                  // would be irrelevant except the first key, which would
-                                  // be the one to check the invalid key against.
+      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
 
   QueryDataLayout(
       const std::vector<TargetMetaInfo>& targetsmeta,
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       TypeConversionFunc conversionFunc =
           query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
-                                  // would be irrelevant except the first key, which would
-                                  // be the one to check the invalid key against.
+      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
 
   QueryDataLayout(
       const Catalog_Namespace::Catalog* catalog,
@@ -87,10 +78,7 @@ struct QueryDataLayout {
       const LayoutType layoutType = LayoutType::INTERLEAVED,
       TypeConversionFunc conversionFunc =
           query_sql_type_to_render_type,  // NOTE: conversionFunc is lazily called
-      const int64_t invalidKey = std::numeric_limits<int64_t>::max(),
-      const size_t numKeys = 0);  // TODO(croot) - fill out the number of keys still, all
-                                  // would be irrelevant except the first key, which would
-                                  // be the one to check the invalid key against.
+      const int64_t invalidKey = std::numeric_limits<int64_t>::max());
 
   ~QueryDataLayout() {}
 
@@ -175,13 +163,6 @@ struct QueryDataLayout {
   static const std::string dummyPrefix;
   ::Rendering::GL::Resources::GLBufferLayoutShPtr _convertedLayout;
   ProjectionType _projectedState = ProjectionType::UNDEFINED;
-
-  // TODO(croot): add size_t numKeys --- each row can have
-  // multiple keys. This value would indicate how many.
-  // We can default it to use one, and the invalid key
-  // would only match against the very first key. None of the
-  // others would concern me.
-  size_t numKeys;
 
   AliasInfoMap _aliasInfoMap;
 

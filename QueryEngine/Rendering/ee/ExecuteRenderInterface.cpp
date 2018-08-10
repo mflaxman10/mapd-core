@@ -449,8 +449,7 @@ std::shared_ptr<ResultSet> Executor::renderPointsInSitu(RenderInfo* render_query
           std::move(attr_info),
           ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
           ::QueryRenderer::QueryDataLayout::query_sql_type_to_render_type,
-          EMPTY_KEY_64,
-          0));
+          EMPTY_KEY_64));
 
   render_query_data->setQueryVboLayout(query_data_layout);
 

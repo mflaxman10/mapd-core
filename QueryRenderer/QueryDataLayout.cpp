@@ -168,12 +168,8 @@ std::pair<int, int> QueryDataLayout::get_tableid_colid_from_target_expr(
 QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>& attrInfo,
                                  const LayoutType layoutType,
                                  TypeConversionFunc conversionFunc,
-                                 const int64_t invalidKey,
-                                 const size_t numKeys)
-    : invalidKey(invalidKey)
-    , numKeys(numKeys)
-    , layoutType(layoutType)
-    , convfunc(conversionFunc) {
+                                 const int64_t invalidKey)
+    : invalidKey(invalidKey), layoutType(layoutType), convfunc(conversionFunc) {
   for (const auto& attr : attrInfo) {
     // call the conversion func for validation
     convfunc(attr.attrAlias, attr.typeInfo);
@@ -188,12 +184,8 @@ QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>& attrInfo,
 QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>&& attrInfo,
                                  const LayoutType layoutType,
                                  TypeConversionFunc conversionFunc,
-                                 const int64_t invalidKey,
-                                 const size_t numKeys)
-    : invalidKey(invalidKey)
-    , numKeys(numKeys)
-    , layoutType(layoutType)
-    , convfunc(conversionFunc) {
+                                 const int64_t invalidKey)
+    : invalidKey(invalidKey), layoutType(layoutType), convfunc(conversionFunc) {
   decltype(attrInfo) tmpvec(std::move(attrInfo));
   for (size_t i = 0; i < tmpvec.size(); ++i) {
     // call the conversion func for validation
@@ -209,12 +201,8 @@ QueryDataLayout::QueryDataLayout(const std::vector<AliasInfo>&& attrInfo,
 QueryDataLayout::QueryDataLayout(const std::vector<TargetMetaInfo>& targetsmeta,
                                  const LayoutType layoutType,
                                  TypeConversionFunc conversionFunc,
-                                 const int64_t invalidKey,
-                                 const size_t numKeys)
-    : invalidKey(invalidKey)
-    , numKeys(numKeys)
-    , layoutType(layoutType)
-    , convfunc(conversionFunc) {
+                                 const int64_t invalidKey)
+    : invalidKey(invalidKey), layoutType(layoutType), convfunc(conversionFunc) {
   for (const auto& metainfo : targetsmeta) {
     const auto& attr = metainfo.get_resname();
     const auto& typeinfo = metainfo.get_type_info();
@@ -232,12 +220,8 @@ QueryDataLayout::QueryDataLayout(
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const LayoutType layoutType,
     TypeConversionFunc conversionFunc,
-    const int64_t invalidKey,
-    const size_t numKeys)
-    : invalidKey(invalidKey)
-    , numKeys(numKeys)
-    , layoutType(layoutType)
-    , convfunc(conversionFunc) {
+    const int64_t invalidKey)
+    : invalidKey(invalidKey), layoutType(layoutType), convfunc(conversionFunc) {
   for (const auto& te : targets) {
     int table_id = -1, col_id = -1;
     const auto target_expr = te->get_expr();

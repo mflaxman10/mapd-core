@@ -51,8 +51,7 @@ std::vector<std::string> getAllColorPrefixes() {
   return colorPrefixes;
 }
 
-static const float Kn = 18,
-                   Xn = 0.950470,  // D65 standard referent
+static const float Xn = 0.950470,  // D65 standard referent
     Yn = 1, Zn = 1.088830, t0 = 4.0f / 29.0f, t1 = 6.0 / 29.0, t2 = 3 * t1 * t1,
                    t3 = t1 * t1 * t1;
 

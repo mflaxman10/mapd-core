@@ -48,7 +48,7 @@ class MapDAggHandler {
 
   MapDHandler* mapd_handler_;
   friend class MapDHandler;
-  mutable mapd_shared_mutex leafFlowMutex_;
+  mapd_shared_mutex leafFlowMutex_;
 };
 
 class MapDLeafHandler {

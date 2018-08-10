@@ -101,7 +101,8 @@ class MercatorProjection : public Projection {
     initShaderSource();
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  bool updateFromJSONObj(const rapidjson::Value& obj,
+                         const rapidjson::Pointer& objPath) override;
 
   void applyProjectionTransformToData(const QueryDataTableShPtr dataPtr,
                                       const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
@@ -111,7 +112,7 @@ class MercatorProjection : public Projection {
 
   void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) final;
 
-  operator std::string() const {
+  operator std::string() const override {
     return "MercatorProjection(name: " + _name + ")" +
            to_string(_ctx->getUserWidgetIds());
   }

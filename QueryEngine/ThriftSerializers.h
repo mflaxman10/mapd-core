@@ -80,7 +80,7 @@ inline TAggKind::type agg_kind_to_thrift(const SQLAgg agg) {
     THRIFT_AGGKIND_CASE(MIN)
     THRIFT_AGGKIND_CASE(SUM)
     THRIFT_AGGKIND_CASE(APPROX_COUNT_DISTINCT)
-    THRIFT_AGGKIND_CASE(LAST_SAMPLE)
+    THRIFT_AGGKIND_CASE(SAMPLE)
     default:
       CHECK(false);
   }
@@ -101,7 +101,7 @@ inline SQLAgg agg_kind_from_thrift(const TAggKind::type agg) {
     UNTHRIFT_AGGKIND_CASE(MIN)
     UNTHRIFT_AGGKIND_CASE(SUM)
     UNTHRIFT_AGGKIND_CASE(APPROX_COUNT_DISTINCT)
-    UNTHRIFT_AGGKIND_CASE(LAST_SAMPLE)
+    UNTHRIFT_AGGKIND_CASE(SAMPLE)
     default:
       CHECK(false);
   }
@@ -169,11 +169,11 @@ inline std::vector<TargetInfo> target_infos_from_thrift(
   std::vector<TargetInfo> targets;
   for (const auto& thrift_target_info : thrift_targets) {
     targets.push_back(target_info_from_thrift(thrift_target_info));
-    if (targets.back().agg_kind == kLAST_SAMPLE &&
+    if (targets.back().agg_kind == kSAMPLE &&
         targets.back().sql_type.get_type() == kTEXT &&
         targets.back().sql_type.get_compression() == kENCODING_NONE) {
       throw std::runtime_error(
-          "Serializing none encoded string columns inside a LAST_SAMPLE aggregate is "
+          "Serializing none encoded string columns inside a SAMPLE aggregate is "
           "currently not supported.");
     }
   }

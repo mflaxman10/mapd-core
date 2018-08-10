@@ -186,23 +186,27 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                       at_most_n);
       return;
     }
-    std::future<TQueryResult> aggregator_future{std::async(
-        std::launch::async,
-        [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
-          TQueryResult result;
-          mapd_handler_->sql_execute_impl(result,
-                                          session_info,
-                                          query_str,
-                                          column_format,
-                                          nonce,
-                                          session_info.get_executor_device_type(),
-                                          first_n,
-                                          at_most_n);
-          return result;
-        })};
-    auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
-    all_results.push_back(aggregator_future.get());
-    _return = aggregate_execution_times(all_results);
+    {
+      // lock is required to confirm the leaf and aggr executions all happen in same order
+      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      std::future<TQueryResult> aggregator_future{std::async(
+          std::launch::async,
+          [column_format, first_n, at_most_n, &nonce, &query_str, &session_info, this] {
+            TQueryResult result;
+            mapd_handler_->sql_execute_impl(result,
+                                            session_info,
+                                            query_str,
+                                            column_format,
+                                            nonce,
+                                            session_info.get_executor_device_type(),
+                                            first_n,
+                                            at_most_n);
+            return result;
+          })};
+      auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
+      all_results.push_back(aggregator_future.get());
+      _return = aggregate_execution_times(all_results);
+    }
   }
 #else
   throw_distributed_disabled();

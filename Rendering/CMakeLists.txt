@@ -76,7 +76,6 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
 
   if(_MAPDGL_X11)
     find_package(OpenGL REQUIRED COMPONENTS OpenGL GLX)
-    list(APPEND RENDERING_LIBS "OpenGL::OpenGL")
     list(APPEND RENDERING_LIBS "OpenGL::GLX")
 
     list(APPEND RENDERING_SOURCES 
@@ -89,7 +88,6 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
     list(APPEND RENDERING_DEFS "-DMAPDGL_GLX")
   elseif(_MAPDGL_EGL)
     find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
-    list(APPEND RENDERING_LIBS "OpenGL::OpenGL")
     list(APPEND RENDERING_LIBS "OpenGL::EGL")
 
     list(APPEND RENDERING_SOURCES 
@@ -100,6 +98,14 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
       Renderer/GL/egl/EglGLWindow.cpp 
       Renderer/GL/egl/EglGLRenderer.cpp) 
     list(APPEND RENDERING_DEFS "-DMAPDGL_EGL")
+  endif()
+
+  if (TARGET "OpenGL::OpenGL")
+    # use GLVND
+    list(APPEND RENDERING_LIBS "OpenGL::OpenGL")
+  else()
+    # use legacy GL
+    list(APPEND RENDERING_LIBS "OpenGL::GL")
   endif()
 
   list(APPEND RENDERING_DEFS "-DMAPDGL")

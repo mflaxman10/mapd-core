@@ -86,9 +86,16 @@ struct GetRenderGroupFunctor {
     uint32_t render_group;
     if (key != EMPTY_KEY_64) {
       // pull from the render_group column
-      render_group = (uint32_t)p_row_values[_render_group_idx];
+      int64_t v = p_row_values[_render_group_idx];
+      if (v < 0) {
+        // invalid render group, sort to the end
+        render_group = UINT32_MAX;
+      } else {
+        // valid
+        render_group = (int32_t)v;
+      }
     } else {
-      // force invalid rows to be sorted to the end
+      // invalid key row, sort to the end
       render_group = UINT32_MAX;
     }
 
@@ -141,7 +148,9 @@ struct GetNumVertsAndPolysFunctor {
     // repeats (3 per ring)
     // separators (between each ring, but not at the end)
     // bounds
-    vert_count += (num_ring_sizes * 4) + 3;
+    if (num_ring_sizes > 0) {
+      vert_count += (num_ring_sizes * 4) + 3;
+    }
 
     // outputs
     ::thrust::get<1>(t) = vert_count;
@@ -215,6 +224,11 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
     // ring sizes num
     // buffer 64-bit value can be cast down to uint32_t
     uint32_t num_ring_sizes = (uint32_t)p_row_values[_ring_sizes_num_idx];
+
+    // empty?
+    if (num_ring_sizes == 0) {
+      return;
+    }
 
     // copy coords and bounds to verts
     uint32_t vertex_data_idx = this_first_vert_per_row * 2;
@@ -371,18 +385,32 @@ struct BuildDrawDataFunctor {
     //    uint  baseInstance;
     // } DrawArraysIndirectCommand;
 
-    // line draw data (all but the last four verts, including repeats and separators)
-    _pd_line_draw_data[line_index++] = this_num_verts_per_row - 4;
-    _pd_line_draw_data[line_index++] = 1;
-    _pd_line_draw_data[line_index++] = this_first_vert_per_row;
-    _pd_line_draw_data[line_index++] = 0;
+    if (num_ring_sizes > 0) {
+      // line draw data (all but the last four verts, including repeats and separators)
+      _pd_line_draw_data[line_index++] = this_num_verts_per_row - 4;
+      _pd_line_draw_data[line_index++] = 1;
+      _pd_line_draw_data[line_index++] = this_first_vert_per_row;
+      _pd_line_draw_data[line_index++] = 0;
 
-    // bounds draw data (the last four verts)
-    _pd_bounds_draw_data[bounds_index++] = 4;
-    _pd_bounds_draw_data[bounds_index++] = 1;
-    _pd_bounds_draw_data[bounds_index++] =
-        this_first_vert_per_row + this_num_verts_per_row - 4;
-    _pd_bounds_draw_data[bounds_index++] = 0;
+      // bounds draw data (the last four verts)
+      _pd_bounds_draw_data[bounds_index++] = 4;
+      _pd_bounds_draw_data[bounds_index++] = 1;
+      _pd_bounds_draw_data[bounds_index++] =
+          this_first_vert_per_row + this_num_verts_per_row - 4;
+      _pd_bounds_draw_data[bounds_index++] = 0;
+    } else {
+      // empty line draw data
+      _pd_line_draw_data[line_index++] = 0;
+      _pd_line_draw_data[line_index++] = 0;
+      _pd_line_draw_data[line_index++] = 0;
+      _pd_line_draw_data[line_index++] = 0;
+
+      // empty bounds draw data
+      _pd_bounds_draw_data[bounds_index++] = 0;
+      _pd_bounds_draw_data[bounds_index++] = 0;
+      _pd_bounds_draw_data[bounds_index++] = 0;
+      _pd_bounds_draw_data[bounds_index++] = 0;
+    }
 
     // poly draw data (all verts for each ring, skipping repeats and separators)
     for (uint32_t i = 0; i < num_ring_sizes; i++) {

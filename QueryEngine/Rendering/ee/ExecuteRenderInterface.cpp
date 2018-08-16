@@ -267,8 +267,12 @@ void setLineVertexBufferDataEntry(
     }
   }
   // Duplicate the last num_duplicate_vertices vertices (in reverse order)
-  for (size_t i = 0; i < num_duplicate_entries; i++) {
-    vertexDataShPtr->push_back(*(vertexDataShPtr->end() - num_duplicate_entries));
+  // only if we added any, and if we did, we must have added AT LEAST that many
+  if (vertexDataShPtr->size() > offset) {
+    CHECK_GE(vertexDataShPtr->size() - offset, num_duplicate_entries);
+    for (size_t i = 0; i < num_duplicate_entries; i++) {
+      vertexDataShPtr->push_back(*(vertexDataShPtr->end() - num_duplicate_entries));
+    }
   }
 }
 
@@ -1144,21 +1148,23 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
             CHECK(!is_end);
             CHECK(ad.pointer);
             int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-            CHECK_GT(numRingSizes, 0);
+            CHECK_GE(numRingSizes, 0);
             uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
 
             // compute total number of verts
             int numVerts = 0;
-            // raw verts
-            for (int i = 0; i < numRingSizes; i++) {
-              numVerts += (int)ringSizes[i];
+            if (numRingSizes > 0) {
+              // raw verts
+              for (int i = 0; i < numRingSizes; i++) {
+                numVerts += (int)ringSizes[i];
+              }
+              // repeats (first three of each ring)
+              numVerts += (numRingSizes * 3);
+              // separators (between rings, but not at the end)
+              numVerts += (numRingSizes - 1);
+              // bounds
+              numVerts += 4;
             }
-            // repeats (first three of each ring)
-            numVerts += (numRingSizes * 3);
-            // separators (between rings, but not at the end)
-            numVerts += (numRingSizes - 1);
-            // bounds
-            numVerts += 4;
 
             // store
             firstVertPerRow[rowid] = numVerts;
@@ -1235,15 +1241,16 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
         ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
         CHECK(!is_end);
         CHECK(ad.pointer);
+        int numCoords = 0;
         int32_t* coords_compressed = nullptr;
         double* coords_uncompressed = nullptr;
         if (coords_encoding == kENCODING_GEOINT) {
-          int numCoords = (int)(ad.length / sizeof(int32_t));
-          CHECK_GT(numCoords, 0);
+          numCoords = (int)(ad.length / sizeof(int32_t));
+          CHECK_GE(numCoords, 0);
           coords_compressed = reinterpret_cast<int32_t*>(ad.pointer);
         } else {
-          int numCoords = (int)(ad.length / sizeof(double));
-          CHECK_GT(numCoords, 0);
+          numCoords = (int)(ad.length / sizeof(double));
+          CHECK_GE(numCoords, 0);
           coords_uncompressed = reinterpret_cast<double*>(ad.pointer);
         }
 
@@ -1260,8 +1267,14 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
         CHECK(!is_end);
         CHECK(ad.pointer);
         int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-        CHECK_GT(numRingSizes, 0);
+        CHECK_GE(numRingSizes, 0);
         uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+
+        // empty?
+        if (numRingSizes == 0) {
+          CHECK_EQ(numCoords, 0);
+          return;
+        }
 
         // copy coords and bounds to verts
         size_t vertexDataIndex = firstVertPerRow[rowid] * 2;
@@ -1392,10 +1405,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       RowInfo()
           : rowid(0), entry_idx(0), firstPoly(0), numPolys(0), renderGroup(INT_MAX) {}
       static bool by_render_group_then_by_rowid(const RowInfo& a, const RowInfo& b) {
-        if (a.renderGroup == b.renderGroup) {
+        // we want invalid (-1) to sort to the end not the beginning
+        int rga = (a.renderGroup < 0) ? INT_MAX : a.renderGroup;
+        int rgb = (b.renderGroup < 0) ? INT_MAX : b.renderGroup;
+        if (rga == rgb) {
           return a.rowid < b.rowid;
         }
-        return a.renderGroup < b.renderGroup;
+        return rga < rgb;
       }
     };
 
@@ -1442,7 +1458,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       CHECK(!is_end);
       CHECK(ad.pointer);
       int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-      CHECK_GT(numRingSizes, 0);
+      CHECK_GE(numRingSizes, 0);
 
       // store row data
       RowInfo& ri = rowInfo[row_idx];
@@ -1538,6 +1554,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     START_RENDERER_TIMER(count_rows_polys_per_render_group_timer);
     for (size_t i = 0; i < row_count; i++) {
       const RowInfo& ri = rowInfo[i];
+      if (ri.renderGroup < 0) {
+        continue;
+      }
       auto it = rowsAndPolysPerRenderGroup.find(ri.renderGroup);
       if (it != rowsAndPolysPerRenderGroup.end()) {
         it->second.first++;
@@ -1645,21 +1664,23 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
           CHECK(!is_end);
           CHECK(ad.pointer);
           int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-          CHECK_GT(numRingSizes, 0);
+          CHECK_GE(numRingSizes, 0);
           uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
 
           // compute total number of verts (again)
           int numVerts = 0;
-          // raw verts
-          for (int i = 0; i < numRingSizes; i++) {
-            numVerts += (int)ringSizes[i];
+          if (numRingSizes > 0) {
+            // raw verts
+            for (int i = 0; i < numRingSizes; i++) {
+              numVerts += (int)ringSizes[i];
+            }
+            // repeats (first three of each ring)
+            numVerts += (numRingSizes * 3);
+            // separators (between rings, but not at the end)
+            numVerts += (numRingSizes - 1);
+            // bounds
+            numVerts += 4;
           }
-          // repeats (first three of each ring)
-          numVerts += (numRingSizes * 3);
-          // separators (between rings, but not at the end)
-          numVerts += (numRingSizes - 1);
-          // bounds
-          numVerts += 4;
 
           // entry index to output index remap
           size_t output_row_idx = entryIdxToOutputIdx[entry_idx];
@@ -1679,11 +1700,17 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                     << first_poly_idx << ", np " << numRingSizes << ", rg " << rg;
 #endif
 
-          // write line draw data (all but the bounds)
-          lineDrawData[output_row_idx].set(numVerts - 4, first_vert_idx);
-
-          // write bounds draw data (just the bounds)
-          boundsDrawData[output_row_idx].set(4, first_vert_idx + numVerts - 4);
+          if (numRingSizes > 0) {
+            // write line draw data (all but the bounds)
+            lineDrawData[output_row_idx].set(numVerts - 4, first_vert_idx);
+            // write bounds draw data (just the bounds)
+            boundsDrawData[output_row_idx].set(4, first_vert_idx + numVerts - 4);
+          } else {
+            // write empty line draw data
+            lineDrawData[output_row_idx].set(0, 0, 0);
+            // write empty bounds draw data
+            boundsDrawData[output_row_idx].set(0, 0, 0);
+          }
 
           // write poly draw data
           for (int i = 0; i < numRingSizes; i++) {

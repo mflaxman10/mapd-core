@@ -541,7 +541,7 @@ AggregatedResult LeafAggregator::execute(
       subquery_executor.addLeafResult(node_id, leaves_result);
       auto current_subquery = subqueries[crt_subquery_idx];
       auto aggregated_result = std::make_shared<ExecutionResult>(
-          subquery_executor.executeRelAlgSubQuery(current_subquery, co, eo));
+          subquery_executor.executeRelAlgSubQuery(current_subquery.get(), co, eo));
       current_subquery->setExecutionResult(aggregated_result);
       auto aggregated_result_rows = aggregated_result->getRows();
       if (aggregated_result_rows->definitelyHasNoRows()) {

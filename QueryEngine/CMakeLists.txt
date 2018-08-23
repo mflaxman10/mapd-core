@@ -155,11 +155,17 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp GENERATED)
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp GENERATED)
 
+if(ENABLE_JIT_DEBUG AND NOT ENABLE_CUDA)
+  set(RT_OPT_FLAGS -O0 -g)
+else()
+  set(RT_OPT_FLAGS -O3)
+endif()
+
 add_custom_command(
     DEPENDS RuntimeFunctions.cpp RuntimeFunctions.h ${CMAKE_SOURCE_DIR}/Utils/StringLike.cpp GroupByRuntime.cpp TopKRuntime.cpp
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/RuntimeFunctions.bc
     COMMAND ${llvm_clangpp_cmd}
-    ARGS -std=c++11 -O3 -c -emit-llvm
+    ARGS -std=c++11 ${RT_OPT_FLAGS} -c -emit-llvm
     ${CLANG_SDK_INC}
     ${CLANG_CRT_INC}
     ${MAPD_DEFINITIONS}

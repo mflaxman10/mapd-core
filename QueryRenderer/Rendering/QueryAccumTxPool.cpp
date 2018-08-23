@@ -36,7 +36,7 @@ QueryAccumTxPool::QueryAccumTxPool(GLRendererShPtr& renderer,
 }
 
 QueryAccumTxPool::~QueryAccumTxPool() {
-  if (_accumTxMap.size() || clearPboPtr) {
+  if (_accumTxMap.size()) {
     if (_compositorPtr) {
       _compositorPtr->unregisterAllAccumulatorTextures();
     }
@@ -75,15 +75,6 @@ void QueryAccumTxPool::_initialize(size_t width, size_t height, size_t numTextur
   GLRendererShPtr renderer = _rendererPtr.lock();
   CHECK(renderer);
   auto rsrcMgr = renderer->getResourceManager();
-
-  if (numTextures > 0) {
-    if (!clearPboPtr) {
-      ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-      clearPboPtr = rsrcMgr->createPixelBuffer2d(
-          width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
-    }
-  }
-
   auto itr = _inactiveAccumTxQueue.begin();
   for (size_t i = 0; i < numTextures; ++i) {
     while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
@@ -148,14 +139,12 @@ GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(size_t width, size_t heigh
   auto widthToUse = std::max(width, rtn->getWidth());
   auto heightToUse = std::max(height, rtn->getHeight());
 
-  if (widthToUse > clearPboPtr->getWidth() || heightToUse > clearPboPtr->getHeight()) {
-    ::Rendering::Objects::Array2d<unsigned int> clearData(widthToUse, heightToUse, 0);
-    clearPboPtr->resize(widthToUse, heightToUse, clearData.getDataPtr());
+  if (widthToUse > rtn->getWidth() || heightToUse > rtn->getHeight()) {
     rtn->resize(widthToUse, heightToUse);
   }
 
   // TODO(croot): clear the texture with the clear pbo before returning
-  rtn->copyPixelsFromPixelBuffer(clearPboPtr, 0, 0, width, height);
+  rtn->clearRegion(0, 0, widthToUse, heightToUse);
 
   return rtn;
 }
@@ -168,16 +157,6 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(size_t width,
   std::vector<GLTexture2dShPtr> rtn(numTextures);
 
   _initialize(width, height, numTextures);
-
-  CHECK(clearPboPtr);
-
-  auto widthToUse = std::max(width, clearPboPtr->getWidth());
-  auto heightToUse = std::max(height, clearPboPtr->getHeight());
-
-  if (widthToUse > clearPboPtr->getWidth() || heightToUse > clearPboPtr->getHeight()) {
-    ::Rendering::Objects::Array2d<unsigned int> clearData(widthToUse, heightToUse, 0);
-    clearPboPtr->resize(widthToUse, heightToUse, clearData.getDataPtr());
-  }
 
   GLTexture2dShPtr txPtr;
   decltype(_inactiveAccumTxQueue)::iterator itr, nextitr;
@@ -196,13 +175,13 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(size_t width,
     _inactiveAccumTxQueue.erase(itr);
     itr = nextitr;
 
-    widthToUse = std::max(width, txPtr->getWidth());
-    heightToUse = std::max(height, txPtr->getHeight());
+    auto widthToUse = std::max(width, txPtr->getWidth());
+    auto heightToUse = std::max(height, txPtr->getHeight());
 
     txPtr->resize(widthToUse, heightToUse);
 
-    // TODO(croot): clear the texture with the clear pbo before returning
-    txPtr->copyPixelsFromPixelBuffer(clearPboPtr, 0, 0, width, height);
+    // TODO(croot): clear the texture before returning
+    txPtr->clearRegion(0, 0, width, height);
 
     rtn[i] = txPtr;
   }
@@ -242,13 +221,19 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
     const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
     const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
     bool calcStdDev) {
-  CHECK(clearExtentsPboPtr);
-
   // flushing to make sure all commands from the previous passes are complete
   // to ensure that the accumulation buffers are updated properly
   glFlush();
 
-  extentTx->copyPixelsFromPixelBuffer(clearExtentsPboPtr);
+  static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
+                                            std::numeric_limits<uint32_t>::min(),
+                                            0,
+                                            0,
+                                            0,
+                                            0});
+
+  extentTx->uploadPixelsToTexture(
+      5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, initExtents.data());
 
   if (tx) {
     RUNTIME_EX_ASSERT(extentsShaderPtr,
@@ -319,7 +304,8 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
   renderer->bindTexture2d(extentTx);
-  renderer->getBoundTexture2dPixels(5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &extents[0]);
+  renderer->getBoundTexture2dPixels(
+      5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, extents.data());
   RenderAccumStats stats(extents);
 
 #if 0
@@ -340,20 +326,6 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
   GLRendererShPtr renderer = _rendererPtr.lock();
   CHECK(renderer);
   GLTexture2dShPtr rtn;
-
-  if (!clearExtentsPboPtr) {
-    auto rsrcMgr = renderer->getResourceManager();
-
-    static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
-                                              std::numeric_limits<uint32_t>::min(),
-                                              0,
-                                              0,
-                                              0,
-                                              0});
-
-    clearExtentsPboPtr = rsrcMgr->createPixelBuffer2d(
-        5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, &initExtents[0]);
-  }
 
   auto rsrcMgr = renderer->getResourceManager();
   auto shaderLib = renderer->getShaderLibrary();

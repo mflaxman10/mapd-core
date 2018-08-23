@@ -90,7 +90,6 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _id1BTextureArray;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _id2TextureArray;
 
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr _clearPboPtr;
   ::Rendering::GL::Resources::GLShaderShPtr _accumulatorShader;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationCpTextureArray;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationTextureArray;

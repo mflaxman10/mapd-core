@@ -208,6 +208,37 @@ void GLTexture2d::_makeEmpty() {
   _textureId = 0;
 }
 
+void GLTexture2d::clear(void* pixelData) {
+  MAPD_CHECK_GL_ERROR(
+      glClearTexImage(_textureId, 0, _pixelFormat, _pixelType, pixelData));
+}
+
+void GLTexture2d::clearRegion(const size_t startx,
+                              const size_t starty,
+                              const size_t width,
+                              const size_t height,
+                              void* pixelData) {
+  RUNTIME_EX_ASSERT(
+      startx + width <= _width && starty + height <= _height,
+      "The clear area: [" + std::to_string(startx) + "," + std::to_string(starty) +
+          "] x [" + std::to_string(startx + width) + "," +
+          std::to_string(starty + height) +
+          "] extends beyond the bounds of the GLTexture2D: " + std::to_string(_width) +
+          "x" + std::to_string(_height) + ".");
+
+  MAPD_CHECK_GL_ERROR(glClearTexSubImage(_textureId,
+                                         0,
+                                         startx,
+                                         starty,
+                                         0,
+                                         width,
+                                         height,
+                                         1,
+                                         _pixelFormat,
+                                         _pixelType,
+                                         pixelData));
+}
+
 void GLTexture2d::resize(size_t width, size_t height) {
   if (width != _width || height != _height) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,
@@ -301,11 +332,8 @@ void GLTexture2d::uploadPixelsToTexture(const size_t width,
                                         const GLenum pixelFormat,
                                         const GLenum pixelType,
                                         const GLvoid* pixelData,
-                                        const int arrayIdx,
                                         const size_t startx,
                                         const size_t starty) {
-  // TODO(croot): check that the pixel format/type of the pbo is compatible with
-  // the internal format of the GLTexture2dArray
   CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
 
   RUNTIME_EX_ASSERT(_numSamples == 1,

@@ -40,7 +40,6 @@ class DistributedRenderBufferCompositor {
   ::Rendering::GL::Resources::GLShaderShPtr _accumulatorShader;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationCpTextureArray;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationTextureArray;
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr _clearPboPtr;
 
   // TODO(croot): do depth
 

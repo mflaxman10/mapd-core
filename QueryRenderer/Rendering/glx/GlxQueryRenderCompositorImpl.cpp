@@ -176,11 +176,6 @@ void GlxQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
   if (_accumulationTextureArray) {
     _accumulationTextureArray->resize(width, height);
   }
-
-  if (_clearPboPtr) {
-    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr->resize(width, height, clearData.getDataPtr());
-  }
 }
 
 GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(
@@ -242,7 +237,7 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width,
   bool resetRenderer = false;
 
   if (!_accumulationCpTextureArray) {
-    CHECK(!_accumulationTextureArray && !_accumulatorShader && !_clearPboPtr);
+    CHECK(!_accumulationTextureArray && !_accumulatorShader);
 
     currRenderer = GLRenderer::getCurrentThreadRenderer();
     if ((resetRenderer = (currRenderer != _renderer))) {
@@ -258,12 +253,6 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width,
     _accumulatorShader = rsrcMgr->createShader(
         shaderLib->get("Rendering/multiGpuComposite.vert"),
         shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
-    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr = rsrcMgr->createPixelBuffer2d(width,
-                                                height,
-                                                static_cast<gl::GLenum>(GL_RED_INTEGER),
-                                                static_cast<gl::GLenum>(GL_UNSIGNED_INT),
-                                                clearData.getDataPtr());
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     _renderer->makeActiveOnCurrentThread();
     _accumulationCpTextureArray->resize(depth);
@@ -271,7 +260,6 @@ void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width,
   }
 
   CHECK(_accumulationCpTextureArray && _accumulationTextureArray && _accumulatorShader &&
-        _clearPboPtr &&
         _accumulationCpTextureArray->getWidth() ==
             _accumulationTextureArray->getWidth() &&
         _accumulationCpTextureArray->getHeight() ==
@@ -309,7 +297,6 @@ void GlxQueryRenderCompositorImpl::_cleanupAccumResources() {
     _accumulationCpTextureArray = nullptr;
     _accumulationTextureArray = nullptr;
     _accumulatorShader = nullptr;
-    _clearPboPtr = nullptr;
   } else if (maxSize < static_cast<int>(_registeredAccumTxts.size())) {
     currRenderer = GLRenderer::getCurrentThreadRenderer();
     if ((resetRenderer = (currRenderer != _renderer))) {
@@ -446,7 +433,7 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     // clear out the accumulation texture the first time
     if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
+      _accumulationTextureArray->clear(GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
     }
 
     _framebufferPtr->bindToRenderer(_renderer);

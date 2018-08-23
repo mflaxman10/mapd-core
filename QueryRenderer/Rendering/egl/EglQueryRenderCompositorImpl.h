@@ -144,7 +144,6 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _id2TextureArray;
   CUgraphicsResource _id2Rsrc;
 
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr _clearPboPtr;
   ::Rendering::GL::Resources::GLShaderShPtr _accumulatorShader;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationTextureArray;
   ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationCpTextureArray;

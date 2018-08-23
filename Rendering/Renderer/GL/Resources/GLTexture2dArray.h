@@ -34,6 +34,20 @@ class GLTexture2dArray : public GLResource {
   void resize(size_t width, size_t height);
   void resize(size_t width, size_t height, size_t depth);
 
+  void clear(const gl::GLenum pixelFormat,
+             const gl::GLenum pixelType,
+             const void* pixelData = nullptr);
+
+  // set arrayIdx to -1 to clear the subregion in all array textures
+  void clearRegion(const int arrayIdx,
+                   const size_t startx,
+                   const size_t starty,
+                   const size_t width,
+                   const size_t height,
+                   const gl::GLenum pixelFormat,
+                   const gl::GLenum pixelType,
+                   const void* pixelData = nullptr);
+
   void copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
                                  int arrayIdx = -1,
                                  int startx = 0,

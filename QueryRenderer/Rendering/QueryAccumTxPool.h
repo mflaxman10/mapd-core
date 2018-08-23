@@ -121,14 +121,12 @@ class QueryAccumTxPool {
   static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
 
   // TODO(croot): make the extents texture a 1D texture
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr clearExtentsPboPtr;
   ::Rendering::GL::Resources::GLTexture2dShPtr extentsTexturePtr;
   ::Rendering::GL::Resources::GLShaderShPtr extentsShaderPtr;
   ::Rendering::GL::Resources::GLShaderShPtr extentsArrShaderPtr;
   ::Rendering::GL::Resources::GLShaderShPtr stdDevShaderPtr;
   ::Rendering::GL::Resources::GLShaderShPtr stdDevArrShaderPtr;
 
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr clearPboPtr;
   ::Rendering::GL::Resources::GLVertexBufferShPtr rectvbo;
   ::Rendering::GL::Resources::GLVertexArrayShPtr vao;
 

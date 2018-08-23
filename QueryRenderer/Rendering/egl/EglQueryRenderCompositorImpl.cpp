@@ -559,11 +559,6 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
     _accumulationTextureArray->resize(width, height);
   }
 
-  if (_clearPboPtr) {
-    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr->resize(width, height, clearData.getDataPtr());
-  }
-
   if (!_rebuildCudaConsumedRsrcs) {
     const auto doMultiSample = (getNumSamples() > 1);
     auto qrmPerGpuDataPtr = _renderManager->getPerGpuData();
@@ -684,7 +679,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     ctx_guard.activate(_glRenderer);
     CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
 
-    CHECK(!_accumulationTextureArray && !_accumulatorShader && !_clearPboPtr);
+    CHECK(!_accumulationTextureArray && !_accumulatorShader);
 
     rsrcMgr = _glRenderer->getResourceManager();
     auto shaderLib = _glRenderer->getShaderLibrary();
@@ -701,9 +696,6 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     _accumulatorShader = rsrcMgr->createShader(
         shaderLib->get("Rendering/multiGpuComposite.vert"),
         shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
-    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr = rsrcMgr->createPixelBuffer2d(
-        width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(_glRenderer);
     CudaStateGuard cudaStateGuard(_rendererPtr, cudaCtxVector[gpuIdx]);
@@ -720,7 +712,6 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
   }
 
   CHECK(_accumulationCpTextureArray && _accumulationTextureArray && _accumulatorShader &&
-        _clearPboPtr &&
         _accumulationCpTextureArray->getWidth() ==
             _accumulationTextureArray->getWidth() &&
         _accumulationCpTextureArray->getHeight() ==
@@ -759,7 +750,6 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
 
     _accumulationTextureArray = nullptr;
     _accumulatorShader = nullptr;
-    _clearPboPtr = nullptr;
   } else {
     CHECK(_accumulationCpTextureArray && _accumulationTextureArray &&
           _accumulationCpTextureArray->getDepth() ==
@@ -948,7 +938,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     // clear out the accumulation texture the first time
     if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
+      _accumulationTextureArray->clear(GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
     }
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth

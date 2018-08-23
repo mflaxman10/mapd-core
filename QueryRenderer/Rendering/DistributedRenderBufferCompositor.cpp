@@ -125,17 +125,11 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
     _accumulatorShader = rsrcMgr->createShader(
         shaderLib->get("Rendering/multiGpuComposite.vert"),
         shaderLib->get("Rendering/multiGpuCompositeAccumulator.frag"));
-    ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-    _clearPboPtr = rsrcMgr->createPixelBuffer2d(
-        width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, clearData.getDataPtr());
   } else {
     if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
         static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {
       _accumulationCpTextureArray->resize(width, height);
       _accumulationTextureArray->resize(width, height);
-
-      ::Rendering::Objects::Array2d<unsigned int> clearData(width, height, 0);
-      _clearPboPtr->resize(width, height, clearData.getDataPtr());
     }
 
     if (depth != _accumulationCpTextureArray->getDepth()) {
@@ -146,7 +140,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   _accumulationCpTextureArray->uploadPixels(
       0, 0, 0, width, height, depth, GL_RED_INTEGER, GL_UNSIGNED_INT, &accumData[0]);
-  _accumulationTextureArray->copyPixelsFromPixelBuffer(_clearPboPtr);
+  _accumulationTextureArray->clear(GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
 
   // deactivate writing to the id/depth buffers - do that by disabling hit/depth
   // on the fbo before binding

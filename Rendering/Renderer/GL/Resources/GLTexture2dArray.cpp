@@ -233,6 +233,55 @@ void GLTexture2dArray::resize(size_t width, size_t height, size_t depth) {
   _rebuild(width, height, depth);
 }
 
+void GLTexture2dArray::clear(const gl::GLenum pixelFormat,
+                             const gl::GLenum pixelType,
+                             const void* pixelData) {
+  MAPD_CHECK_GL_ERROR(
+      glClearTexImage(_textureArrayId, 0, pixelFormat, pixelType, pixelData));
+}
+
+void GLTexture2dArray::clearRegion(const int arrayIdx,
+                                   const size_t startx,
+                                   const size_t starty,
+                                   const size_t width,
+                                   const size_t height,
+                                   const gl::GLenum pixelFormat,
+                                   const gl::GLenum pixelType,
+                                   const void* pixelData) {
+  RUNTIME_EX_ASSERT(startx + width <= _width && starty + height <= _height,
+                    "The clear area: [" + std::to_string(startx) + "," +
+                        std::to_string(starty) + "] x [" +
+                        std::to_string(startx + width) + "," +
+                        std::to_string(starty + height) +
+                        "] extends beyond the bounds of the GLTexture2DArray: " +
+                        std::to_string(_width) + "x" + std::to_string(_height) + ".");
+  if (arrayIdx == -1) {
+    glClearTexSubImage(_textureArrayId,
+                       0,
+                       startx,
+                       starty,
+                       0,
+                       width,
+                       height,
+                       _depth,
+                       pixelFormat,
+                       pixelType,
+                       pixelData);
+  } else {
+    glClearTexSubImage(_textureArrayId,
+                       0,
+                       startx,
+                       starty,
+                       arrayIdx,
+                       width,
+                       height,
+                       1,
+                       pixelFormat,
+                       pixelType,
+                       pixelData);
+  }
+}
+
 void GLTexture2dArray::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
                                                  int arrayIdx,
                                                  int startx,

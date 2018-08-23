@@ -55,6 +55,14 @@ class GLTexture2d : public GLResource {
   gl::GLenum getTarget() const final { return _target; }
   GLTexture2dSampleProps getSamplingProps() const { return _sampleProps; }
 
+  void clear(void* pixelData = nullptr);
+
+  void clearRegion(const size_t startx,
+                   const size_t starty,
+                   const size_t width,
+                   const size_t height,
+                   void* pixelData = nullptr);
+
   void resize(size_t width, size_t height);
   void copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
                                  int startx = 0,
@@ -67,7 +75,6 @@ class GLTexture2d : public GLResource {
                              const gl::GLenum pixelFormat,
                              const gl::GLenum pixelType,
                              const gl::GLvoid* pixelData,
-                             const int arrayIdx = -1,
                              const size_t startx = 0,
                              const size_t starty = 0);
 

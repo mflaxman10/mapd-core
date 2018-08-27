@@ -1,6 +1,7 @@
 #include "MapDRenderHandler.h"
 #include <Shared/measure.h>
 #include "MapDServer.h"
+#include "gen-cpp/CalciteServer.h"
 
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/PendingRenderClosure.h>

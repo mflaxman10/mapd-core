@@ -1,6 +1,7 @@
 #include "MapDDistributedHandler.h"
 #include "MapDServer.h"
 #include "QueryEngine/PendingExecutionClosure.h"
+#include "gen-cpp/CalciteServer.h"
 
 namespace {
 

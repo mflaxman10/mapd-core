@@ -1729,13 +1729,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     // 5) extra rendering data / rowids
     ::QueryRenderer::PolyTableByteData polyByteData(
         {-1,  // default to keeping existing per-table cache
-         static_cast<int>(lineDrawData.size() *
-                          sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-         static_cast<int>(polyDrawData.size() *
-                          sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-         static_cast<int>(boundsDrawData.size() *
-                          sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
-         static_cast<int>(data_query_result.num_data_bytes)});
+         static_cast<ssize_t>(lineDrawData.size() *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(polyDrawData.size() *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(boundsDrawData.size() *
+                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+         static_cast<ssize_t>(data_query_result.num_data_bytes)});
 
     if (bHaveNewVertexData) {
       //
@@ -1745,7 +1745,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       START_RENDERER_TIMER(cache_create_timer);
 
       // populate this so the vertex data is replaced too
-      polyByteData.numVertBytes = static_cast<int>(vertexData.size() * sizeof(double));
+      polyByteData.numVertBytes =
+          static_cast<ssize_t>(vertexData.size() * sizeof(double));
 
       // vertex data layout
       std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(

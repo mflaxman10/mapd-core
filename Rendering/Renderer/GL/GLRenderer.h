@@ -144,7 +144,6 @@ class GLRenderer : public Renderer {
       const Resources::FboBind bindType = Resources::FboBind::READ_AND_DRAW);
   void bindShader(const Resources::GLShaderShPtr& shaderRsrc);
   void bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc);
-  void bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc);
   void bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
   void bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
   void bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc);
@@ -170,9 +169,6 @@ class GLRenderer : public Renderer {
 
   Resources::GLVertexArrayShPtr getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
-
-  Resources::GLRenderbufferShPtr getBoundRenderbuffer() const;
-  bool hasBoundRenderbuffer() const;
 
   Resources::GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
   bool hasBoundReadPixelBuffer() const;

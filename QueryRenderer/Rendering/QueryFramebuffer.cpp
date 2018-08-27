@@ -15,7 +15,6 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::FboBind;
 using ::Rendering::GL::Resources::GLFramebufferAttachmentMap;
-using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
 
 static bool clampWidthAndHeightToSrc(size_t startx,
@@ -108,36 +107,34 @@ void QueryFramebuffer::_init(::Rendering::Renderer* renderer,
   GLResourceManagerShPtr rsrcMgr =
       dynamic_cast<GLRenderer*>(renderer)->getResourceManager();
 
-  _rgbaTex = createFboTexture2d(
-      rsrcMgr, FboColorBuffer::COLOR_BUFFER, width, height, numSamples);
+  _rgbaTex = createFboTexture2d(rsrcMgr, FboAttachment::Color, width, height, numSamples);
 
   GLFramebufferAttachmentMap attachments({{GL_COLOR_ATTACHMENT0, _rgbaTex}});
 
   if (_defaultDoHitTest) {
-    _idTex1A = createFboTexture2d(
-        rsrcMgr, FboColorBuffer::ID1A_BUFFER, width, height, numSamples);
+    _idTex1A =
+        createFboTexture2d(rsrcMgr, FboAttachment::ID1A, width, height, numSamples);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
     if (useInt64Id) {
-      _idTex1B = createFboTexture2d(
-          rsrcMgr, FboColorBuffer::ID1B_BUFFER, width, height, numSamples);
+      _idTex1B =
+          createFboTexture2d(rsrcMgr, FboAttachment::ID1B, width, height, numSamples);
       attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
     }
 
-    _idTex2 = createFboTexture2d(
-        rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, numSamples);
+    _idTex2 = createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, numSamples);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
   if (_defaultDoDepthTest && _defaultDoStencil) {
-    _rbo = createFboRenderbuffer(
-        rsrcMgr, FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER, width, height, numSamples);
-    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
-    attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
+    _depthTex = createFboTexture2d(
+        rsrcMgr, FboAttachment::Depth_And_Stencil, width, height, numSamples);
+    attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
+    attachments.insert({GL_STENCIL_ATTACHMENT, _depthTex});
   } else if (_defaultDoDepthTest) {
-    _rbo = createFboRenderbuffer(
-        rsrcMgr, FboRenderBuffer::DEPTH_BUFFER, width, height, numSamples);
-    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
+    _depthTex =
+        createFboTexture2d(rsrcMgr, FboAttachment::Depth, width, height, numSamples);
+    attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
   }
 
   _fbo = rsrcMgr->createFramebuffer(attachments);
@@ -149,45 +146,45 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
   GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
   GLResourceManagerShPtr rsrcMgr = glRenderer->getResourceManager();
 
-  _rgbaTex = compositor->createFboTexture2d(glRenderer, FboColorBuffer::COLOR_BUFFER);
+  _rgbaTex = compositor->createFboTexture2d(glRenderer, FboAttachment::Color);
   GLFramebufferAttachmentMap attachments({{GL_COLOR_ATTACHMENT0, _rgbaTex}});
 
   if (_defaultDoHitTest) {
-    _idTex1A = compositor->createFboTexture2d(glRenderer, FboColorBuffer::ID1A_BUFFER);
+    _idTex1A = compositor->createFboTexture2d(glRenderer, FboAttachment::ID1A);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
     if (useInt64Id) {
-      _idTex1B = compositor->createFboTexture2d(glRenderer, FboColorBuffer::ID1B_BUFFER);
+      _idTex1B = compositor->createFboTexture2d(glRenderer, FboAttachment::ID1B);
       attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
     }
 
-    _idTex2 = compositor->createFboTexture2d(glRenderer, FboColorBuffer::ID2_BUFFER);
+    _idTex2 = compositor->createFboTexture2d(glRenderer, FboAttachment::ID2);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
-  // TODO(croot): Temporarily creating a render buffer here that isn't
+  // TODO(croot): Temporarily creating a texture buffer here that isn't
   // registered with the compositor. This is because we're currently only
   // using depth rendering for symbols/polys to properly layer filled
   // and stroked geom and don't need to composite using depth across multi
   // gpus. When we get to a point that we need to composite using depth
-  // too, replace the following createFboRenderbuffer(...) call with:
+  // too, replace the following createFboTexture2d(...) call with:
   //
-  // _rbo = compositor->createFboRenderbuffer(renderer, FboRenderBuffer::DEPTH_BUFFER);
+  // _depthTex = compositor->createFboTexture2d(renderer, FboAttachment::Depth);
   if (_defaultDoDepthTest && _defaultDoStencil) {
-    _rbo = createFboRenderbuffer(rsrcMgr,
-                                 FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER,
-                                 compositor->getWidth(),
-                                 compositor->getHeight(),
-                                 compositor->getNumSamples());
-    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
-    attachments.insert({GL_STENCIL_ATTACHMENT, _rbo});
+    _depthTex = createFboTexture2d(rsrcMgr,
+                                   FboAttachment::Depth_And_Stencil,
+                                   compositor->getWidth(),
+                                   compositor->getHeight(),
+                                   compositor->getNumSamples());
+    attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
+    attachments.insert({GL_STENCIL_ATTACHMENT, _depthTex});
   } else if (_defaultDoDepthTest) {
-    _rbo = createFboRenderbuffer(rsrcMgr,
-                                 FboRenderBuffer::DEPTH_BUFFER,
-                                 compositor->getWidth(),
-                                 compositor->getHeight(),
-                                 compositor->getNumSamples());
-    attachments.insert({GL_DEPTH_ATTACHMENT, _rbo});
+    _depthTex = createFboTexture2d(rsrcMgr,
+                                   FboAttachment::Depth,
+                                   compositor->getWidth(),
+                                   compositor->getHeight(),
+                                   compositor->getNumSamples());
+    attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
   }
 
   _fbo = rsrcMgr->createFramebuffer(attachments);
@@ -232,64 +229,46 @@ void QueryFramebuffer::setDepthTest(bool doDepthTest) {
   return _fbo->getRenderer();
 }
 
-GLTexture2dShPtr QueryFramebuffer::getGLTexture2d(FboColorBuffer texType) const {
+GLTexture2dShPtr QueryFramebuffer::getGLTexture2d(FboAttachment texType) const {
   switch (texType) {
-    case FboColorBuffer::COLOR_BUFFER:
+    case FboAttachment::Color:
       return _rgbaTex;
-    case FboColorBuffer::ID1A_BUFFER:
+    case FboAttachment::ID1A:
       return _idTex1A;
-    case FboColorBuffer::ID1B_BUFFER:
+    case FboAttachment::ID1B:
       return _idTex1B;
-    case FboColorBuffer::ID2_BUFFER:
+    case FboAttachment::ID2:
       return _idTex2;
+    case FboAttachment::Depth:
+    case FboAttachment::Depth_And_Stencil:
+      return _depthTex;
     default:
       CHECK(false);
   }
   return nullptr;
 }
 
-GLRenderbufferShPtr QueryFramebuffer::getGLRenderbuffer(FboRenderBuffer rboType) const {
-  switch (rboType) {
-    case FboRenderBuffer::DEPTH_BUFFER:
-    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
-      return _rbo;
-    default:
-      CHECK(false);
-  }
-
-  return nullptr;
-}
-
-GLuint QueryFramebuffer::getId(FboColorBuffer buffer) {
+GLuint QueryFramebuffer::getId(FboAttachment buffer) {
   switch (buffer) {
-    case FboColorBuffer::COLOR_BUFFER:
+    case FboAttachment::Color:
       return (_rgbaTex ? _rgbaTex->getId() : 0);
-    case FboColorBuffer::ID1A_BUFFER:
+    case FboAttachment::ID1A:
       return (_idTex1A ? _idTex1A->getId() : 0);
-    case FboColorBuffer::ID1B_BUFFER:
+    case FboAttachment::ID1B:
       return (_idTex1B ? _idTex1B->getId() : 0);
-    case FboColorBuffer::ID2_BUFFER:
+    case FboAttachment::ID2:
       return (_idTex2 ? _idTex2->getId() : 0);
+    case FboAttachment::Depth:
+    case FboAttachment::Depth_And_Stencil:
+      return (_depthTex ? _depthTex->getId() : 0);
     default:
       return 0;
   }
-  return 0;
-}
-
-GLuint QueryFramebuffer::getId(FboRenderBuffer buffer) {
-  switch (buffer) {
-    case FboRenderBuffer::DEPTH_BUFFER:
-    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
-      return (_rbo ? _rbo->getId() : 0);
-    default:
-      return 0;
-  }
-
   return 0;
 }
 
 std::pair<std::vector<GLenum>, std::vector<GLenum>>
-QueryFramebuffer::getEnabledDisabledAttachments() const {
+QueryFramebuffer::_getEnabledDisabledAttachments() const {
   std::vector<GLenum> enableAttachments = {};
   std::vector<GLenum> disableAttachments = {};
 
@@ -320,7 +299,7 @@ void QueryFramebuffer::bindToRenderer(::Rendering::Renderer* renderer, FboBind b
   dynamic_cast<GLRenderer*>(renderer)->bindFramebuffer(_fbo, bindType);
 
   if (bindType == FboBind::DRAW || bindType == FboBind::READ_AND_DRAW) {
-    auto attachments = getEnabledDisabledAttachments();
+    auto attachments = _getEnabledDisabledAttachments();
 
     _fbo->enableAttachments(attachments.first);
     _fbo->disableAttachments(attachments.second);
@@ -699,42 +678,29 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
 }
 
 GLTexture2dShPtr QueryFramebuffer::createFboTexture2d(GLResourceManagerShPtr& rsrcMgr,
-                                                      FboColorBuffer texType,
+                                                      FboAttachment texType,
                                                       size_t width,
                                                       size_t height,
                                                       size_t numSamples) {
   switch (texType) {
-    case FboColorBuffer::COLOR_BUFFER:
+    case FboAttachment::Color:
       return rsrcMgr->createTexture2d(
           width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, numSamples);
-    case FboColorBuffer::ID1A_BUFFER:
-    case FboColorBuffer::ID1B_BUFFER:
+    case FboAttachment::ID1A:
+    case FboAttachment::ID1B:
       return rsrcMgr->createTexture2d(
           width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, numSamples);
-    case FboColorBuffer::ID2_BUFFER:
+    case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
       return rsrcMgr->createTexture2d(
           width, height, GL_R32I, GL_RED_INTEGER, GL_INT, numSamples);
-    default:
-      CHECK(false);
-  }
-
-  return nullptr;
-}
-
-GLRenderbufferShPtr QueryFramebuffer::createFboRenderbuffer(
-    GLResourceManagerShPtr& rsrcMgr,
-    FboRenderBuffer rboType,
-    size_t width,
-    size_t height,
-    size_t numSamples) {
-  switch (rboType) {
-    case FboRenderBuffer::DEPTH_BUFFER:
-      return rsrcMgr->createRenderbuffer(
-          width, height, GL_DEPTH_COMPONENT32F, numSamples);
-    case FboRenderBuffer::DEPTH_AND_STENCIL_BUFFER:
-      return rsrcMgr->createRenderbuffer(width, height, GL_DEPTH32F_STENCIL8, numSamples);
+    case FboAttachment::Depth:
+      return rsrcMgr->createTexture2d(
+          width, height, GL_DEPTH_COMPONENT32F, GL_DEPTH, GL_FLOAT, numSamples);
+    case FboAttachment::Depth_And_Stencil:
+      return rsrcMgr->createTexture2d(
+          width, height, GL_DEPTH32F_STENCIL8, GL_DEPTH_STENCIL, GL_FLOAT, numSamples);
     default:
       CHECK(false);
   }

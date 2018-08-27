@@ -29,8 +29,6 @@ std::string to_string(const GLResourceType value) {
       return "SHADER";
     case GLResourceType::FRAMEBUFFER:
       return "FRAMEBUFFER";
-    case GLResourceType::RENDERBUFFER:
-      return "RENDERBUFFER";
     case GLResourceType::TEXTURE_2D:
       return "TEXTURE_2D";
     case GLResourceType::TEXTURE_2D_ARRAY:

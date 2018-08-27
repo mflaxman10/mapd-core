@@ -99,11 +99,7 @@ class QueryRenderCompositorImpl {
 
   virtual ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLRenderer* renderer,
-      FboColorBuffer texType) = 0;
-
-  virtual ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLRenderer* renderer,
-      FboRenderBuffer rboType) = 0;
+      FboAttachment texType) = 0;
 
   virtual void registerAccumulatorTexture(
       ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
@@ -196,11 +192,7 @@ class QueryRenderCompositor {
 
   ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLRenderer* renderer,
-      FboColorBuffer texType);
-
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLRenderer* renderer,
-      FboRenderBuffer rboType);
+      FboAttachment texType);
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,

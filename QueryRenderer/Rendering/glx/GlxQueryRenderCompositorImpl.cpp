@@ -28,7 +28,6 @@ using ::Rendering::GL::GLResourceManagerShPtr;
 
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLShaderShPtr;
 using ::Rendering::GL::Resources::GLTexture2dArrayShPtr;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
@@ -180,7 +179,7 @@ void GlxQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 
 GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(
     ::Rendering::GL::GLRenderer* renderer,
-    FboColorBuffer texType) {
+    FboAttachment texType) {
   size_t width = getWidth();
   size_t height = getHeight();
   size_t numSamples = getNumSamples();
@@ -191,16 +190,16 @@ GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(
       QueryFramebuffer::createFboTexture2d(rsrcMgr, texType, width, height, numSamples);
 
   switch (texType) {
-    case FboColorBuffer::COLOR_BUFFER:
+    case FboAttachment::Color:
       _rgbaTextures.insert(tex.get());
       break;
-    case FboColorBuffer::ID1A_BUFFER:
+    case FboAttachment::ID1A:
       _id1ATextures.insert(tex.get());
       break;
-    case FboColorBuffer::ID1B_BUFFER:
+    case FboAttachment::ID1B:
       _id1BTextures.insert(tex.get());
       break;
-    case FboColorBuffer::ID2_BUFFER:
+    case FboAttachment::ID2:
       _id2Textures.insert(tex.get());
       break;
     default:
@@ -208,23 +207,6 @@ GLTexture2dShPtr GlxQueryRenderCompositorImpl::createFboTexture2d(
   }
 
   return tex;
-}
-
-GLRenderbufferShPtr GlxQueryRenderCompositorImpl::createFboRenderbuffer(
-    ::Rendering::GL::GLRenderer* renderer,
-    FboRenderBuffer rboType) {
-  size_t width = getWidth();
-  size_t height = getHeight();
-  size_t numSamples = getNumSamples();
-
-  GLResourceManagerShPtr rsrcMgr = renderer->getResourceManager();
-
-  GLRenderbufferShPtr rbo = QueryFramebuffer::createFboRenderbuffer(
-      rsrcMgr, rboType, width, height, numSamples);
-
-  _rbos.insert(rbo.get());
-
-  return rbo;
 }
 
 void GlxQueryRenderCompositorImpl::_initAccumResources(size_t width,
@@ -462,7 +444,7 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(
     // TODO(croot): push/pop state
     _renderer->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisampleEnabled);
   } else {
-    auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
+    auto rgbaTex = framebufferPtr->getGLTexture2d(FboAttachment::Color);
     CHECK(rgbaTex);
 
     auto rgbaItr = _rgbaTextures.find(rgbaTex.get());
@@ -489,9 +471,9 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(
   }
 
   if (doHitTest) {
-    auto id1ATex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
-    auto id1BTex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
-    auto id2Tex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+    auto id1ATex = framebufferPtr->getGLTexture2d(FboAttachment::ID1A);
+    auto id1BTex = framebufferPtr->getGLTexture2d(FboAttachment::ID1B);
+    auto id2Tex = framebufferPtr->getGLTexture2d(FboAttachment::ID2);
     CHECK(id1ATex && id2Tex);
 
     auto id1AItr = _id1ATextures.find(id1ATex.get());
@@ -561,11 +543,6 @@ void GlxQueryRenderCompositorImpl::_postPassPerGpuCB(
                           height,
                           1);
   }
-
-  // if (doDepthTest) {
-  //   depthRbo =
-  //   itr->second.framebufferPtr->getRenderbuffer(FboRenderBuffer::DEPTH_BUFFER);
-  // }
 
   if (_perPassGpuOverrideCB) {
     _perPassGpuOverrideCB(renderer,
@@ -698,7 +675,6 @@ void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   // bool doDepthTest = ctx->doDepthTest();
 
   GLTexture2dShPtr rgbaTex, idTex, id2Tex;
-  GLRenderbufferShPtr depthRbo;
 
   CHECK(_rgbaTextureArray && _rgbaTextures.size());
   if (_rgbaTextureArray->getDepth() != _rgbaTextures.size()) {
@@ -731,9 +707,6 @@ void GlxQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
             _id1ATextures.size() == _id2Textures.size());
     }
   }
-  // if (doDepthTest) {
-  //   CHECK(_rbos.size() == _)
-  // }
 
   // store the overide callbacks
   _perPassGpuOverrideCB = perPassGpuOverrideCB;

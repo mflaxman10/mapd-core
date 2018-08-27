@@ -65,15 +65,15 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   auto height = _framebufferPtr->getHeight();
 
   _rgbaTexture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboColorBuffer::COLOR_BUFFER, width, height, 1);
+      rsrcMgr, FboAttachment::Color, width, height, 1);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboColorBuffer::ID1A_BUFFER, width, height, 1);
+      rsrcMgr, FboAttachment::ID1A, width, height, 1);
   if (supportsInt64) {
     _id1BTexture = QueryFramebuffer::createFboTexture2d(
-        rsrcMgr, FboColorBuffer::ID1B_BUFFER, width, height, 1);
+        rsrcMgr, FboAttachment::ID1B, width, height, 1);
   }
-  _id2Texture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboColorBuffer::ID2_BUFFER, width, height, 1);
+  _id2Texture =
+      QueryFramebuffer::createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, 1);
 }
 
 ::Rendering::Renderer* DistributedRenderBufferCompositor::getRenderer() {

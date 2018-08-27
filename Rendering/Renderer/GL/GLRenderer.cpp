@@ -24,7 +24,6 @@ using Resources::FboBind;
 using Resources::GLFramebufferShPtr;
 using Resources::GLIndexBufferShPtr;
 using Resources::GLPixelBuffer2dShPtr;
-using Resources::GLRenderbufferShPtr;
 using Resources::GLResourceShPtr;
 using Resources::GLResourceType;
 using Resources::GLShaderShPtr;
@@ -371,10 +370,6 @@ void GLRenderer::bindVertexArray(const GLVertexArrayShPtr& vaoRsrc) {
   _bindState.bindVertexArray(vaoRsrc);
 }
 
-void GLRenderer::bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc) {
-  _bindState.bindRenderbuffer(rboRsrc);
-}
-
 void GLRenderer::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
   _bindState.bindReadPixelBuffer(pboRsrc);
 }
@@ -447,14 +442,6 @@ GLVertexArrayShPtr GLRenderer::getBoundVertexArray() const {
 
 bool GLRenderer::hasBoundVertexArray() const {
   return _bindState.hasBoundVertexArray();
-}
-
-GLRenderbufferShPtr GLRenderer::getBoundRenderbuffer() const {
-  return _bindState.getBoundRenderbuffer();
-}
-
-bool GLRenderer::hasBoundRenderbuffer() const {
-  return _bindState.hasBoundRenderbuffer();
 }
 
 GLPixelBuffer2dShPtr GLRenderer::getBoundReadPixelBuffer() const {

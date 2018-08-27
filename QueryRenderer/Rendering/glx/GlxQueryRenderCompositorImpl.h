@@ -18,11 +18,7 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLRenderer* renderer,
-      FboColorBuffer texType) final;
-
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLRenderer* renderer,
-      FboRenderBuffer rboType) final;
+      FboAttachment texType) final;
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,
@@ -102,7 +98,6 @@ class GlxQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   std::unordered_set<::Rendering::GL::Resources::GLTexture2d*> _id1ATextures;
   std::unordered_set<::Rendering::GL::Resources::GLTexture2d*> _id1BTextures;
   std::unordered_set<::Rendering::GL::Resources::GLTexture2d*> _id2Textures;
-  std::unordered_set<::Rendering::GL::Resources::GLRenderbuffer*> _rbos;
 
   PerPassGpuCBFunc _perPassGpuOverrideCB;
   PassCompleteCBFunc _passCompleteOverrideCB;

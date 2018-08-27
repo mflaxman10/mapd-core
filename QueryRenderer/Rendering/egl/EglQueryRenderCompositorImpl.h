@@ -56,11 +56,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLRenderer* renderer,
-      FboColorBuffer texType) final;
-
-  ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLRenderer* renderer,
-      FboRenderBuffer rboType) final;
+      FboAttachment texType) final;
 
   void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
                                   size_t accumIdx,

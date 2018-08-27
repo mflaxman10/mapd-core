@@ -12,17 +12,14 @@ namespace QueryRenderer {
 
 class QueryRenderCompositor;
 
-enum class FboColorBuffer {
-  COLOR_BUFFER = 0,
-  ID1A_BUFFER,
-  ID1B_BUFFER,
-  ID2_BUFFER,
-  MAX_TEXTURE_BUFFERS = ID2_BUFFER
-};
-enum class FboRenderBuffer {
-  DEPTH_BUFFER = 0,
-  DEPTH_AND_STENCIL_BUFFER,
-  MAX_RENDER_BUFFERS = DEPTH_AND_STENCIL_BUFFER
+enum class FboAttachment : uint8_t {
+  Color,
+  ID1A,
+  ID1B,
+  ID2,
+  Depth,
+  Depth_And_Stencil,
+  Max_Attachments = Depth_And_Stencil
 };
 
 ///////////////////////////////////////////////////////////////////////
@@ -52,8 +49,6 @@ class QueryFramebuffer {
 
   void resize(int width, int height);
 
-  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
-  getEnabledDisabledAttachments() const;
   void bindToRenderer(::Rendering::Renderer* renderer,
                       ::Rendering::GL::Resources::FboBind bindType =
                           ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
@@ -103,23 +98,13 @@ class QueryFramebuffer {
 
   ::Rendering::GL::Resources::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
   ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(
-      FboColorBuffer texType) const;
-  ::Rendering::GL::Resources::GLRenderbufferShPtr getGLRenderbuffer(
-      FboRenderBuffer rboType) const;
+      FboAttachment texType) const;
 
-  gl::GLuint getId(FboColorBuffer buffer);
-  gl::GLuint getId(FboRenderBuffer buffer);
+  gl::GLuint getId(FboAttachment buffer);
 
   static ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-      FboColorBuffer texType,
-      size_t width,
-      size_t height,
-      size_t numSamples);
-
-  static ::Rendering::GL::Resources::GLRenderbufferShPtr createFboRenderbuffer(
-      ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-      FboRenderBuffer rboType,
+      FboAttachment texType,
       size_t width,
       size_t height,
       size_t numSamples);
@@ -132,7 +117,7 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLTexture2dShPtr _idTex1A;
   ::Rendering::GL::Resources::GLTexture2dShPtr _idTex1B;
   ::Rendering::GL::Resources::GLTexture2dShPtr _idTex2;
-  ::Rendering::GL::Resources::GLRenderbufferShPtr _rbo;
+  ::Rendering::GL::Resources::GLTexture2dShPtr _depthTex;  // depth or depth+stencil
   ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
 
   void _init(::Rendering::Renderer* renderer,
@@ -143,6 +128,8 @@ class QueryFramebuffer {
   void _init(QueryRenderCompositor* compositor,
              ::Rendering::Renderer* renderer,
              const bool useInt64Id);
+  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
+  _getEnabledDisabledAttachments() const;
 };
 
 using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;

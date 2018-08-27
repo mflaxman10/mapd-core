@@ -8,7 +8,6 @@
 #include "Resources/GLIndexBuffer.h"
 #include "Resources/GLIndirectDrawBuffer.h"
 #include "Resources/GLPixelBuffer2d.h"
-#include "Resources/GLRenderbuffer.h"
 #include "Resources/GLShader.h"
 #include "Resources/GLShaderStorageBuffer.h"
 #include "Resources/GLTexture2d.h"
@@ -29,10 +28,6 @@ class GLResourceManager {
   Resources::GLShaderShPtr createShader(const std::string& vertexShaderSrc,
                                         const std::string& fragmentShaderSrc,
                                         const std::string& geometryShaderSrc = "");
-  Resources::GLRenderbufferShPtr createRenderbuffer(int width,
-                                                    int height,
-                                                    gl::GLenum internalFormat,
-                                                    int numSamples = 1);
   Resources::GLTexture2dShPtr createTexture2d(
       size_t width,
       size_t height,

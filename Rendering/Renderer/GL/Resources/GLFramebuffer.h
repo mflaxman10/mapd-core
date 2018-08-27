@@ -45,8 +45,7 @@ class AttachmentContainer {
   ~AttachmentContainer();
 
   bool hasAttachment(gl::GLenum attachment);
-  void addTexture2dAttachment(gl::GLenum attachment, gl::GLuint tex, gl::GLenum target);
-  void addRenderbufferAttachment(gl::GLenum attachment, gl::GLuint rbo);
+  void addAttachment(gl::GLenum attachment, gl::GLuint tex, gl::GLenum target);
   void removeAttachment(gl::GLenum attachment);
 
   void enableAllAttachments();
@@ -84,8 +83,8 @@ class AttachmentContainer {
 
   typedef AttachmentMap::index<inorder>::type AttachmentMap_in_order;
 
-  bool _dirty;
-  std::vector<gl::GLenum> _activeAttachments;
+  bool _didColorAttachmentsChange;
+  std::vector<gl::GLenum> _activeColorAttachments;
   AttachmentMap _attachmentMap;
   int _maxColorAttachments;
 
@@ -94,7 +93,7 @@ class AttachmentContainer {
 
 }  // namespace detail
 
-typedef std::map<gl::GLenum, GLResourceShPtr> GLFramebufferAttachmentMap;
+typedef std::map<gl::GLenum, GLTexture2dShPtr> GLFramebufferAttachmentMap;
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -183,9 +182,6 @@ class GLFramebuffer : public GLResource {
 
   // texture buffers
   std::unordered_map<gl::GLenum, GLTexture2dShPtr> _textureBuffers;
-
-  // render buffers
-  std::unordered_map<gl::GLenum, GLRenderbufferShPtr> _renderBuffers;
 
   // attachment manager
   detail::AttachmentContainer _attachmentManager;

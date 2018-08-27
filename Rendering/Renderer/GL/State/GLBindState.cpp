@@ -4,7 +4,6 @@
 #include "../Resources/GLIndexBuffer.h"
 #include "../Resources/GLIndirectDrawBuffer.h"
 #include "../Resources/GLPixelBuffer2d.h"
-#include "../Resources/GLRenderbuffer.h"
 #include "../Resources/GLResource.h"
 #include "../Resources/GLShader.h"
 #include "../Resources/GLShaderStorageBuffer.h"
@@ -256,24 +255,6 @@ void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) 
   CHECK_IN_SYNC_GL_STATE(GL_VERTEX_ARRAY_BINDING, vao);
 }
 
-void GLBindState::bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc) {
-  GLuint rbo = (rboRsrc ? rboRsrc->getId() : 0);
-
-  bool bind = (boundRbo.owner_before(rboRsrc) || rboRsrc.owner_before(boundRbo));
-
-  if (bind) {
-    if (rboRsrc) {
-      rboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
-    }
-
-    MAPD_CHECK_GL_ERROR(glBindRenderbuffer(GL_RENDERBUFFER, rbo));
-
-    boundRbo = rboRsrc;
-  }
-
-  CHECK_IN_SYNC_GL_STATE(GL_RENDERBUFFER_BINDING, rbo);
-}
-
 void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
   GLuint pbo = (pboRsrc ? pboRsrc->getId() : 0);
 
@@ -471,14 +452,6 @@ Resources::GLVertexArrayShPtr GLBindState::getBoundVertexArray() const {
 
 bool GLBindState::hasBoundVertexArray() const {
   return boundVao.lock() != nullptr;
-}
-
-Resources::GLRenderbufferShPtr GLBindState::getBoundRenderbuffer() const {
-  return boundRbo.lock();
-}
-
-bool GLBindState::hasBoundRenderbuffer() const {
-  return boundRbo.lock() != nullptr;
 }
 
 Resources::GLPixelBuffer2dShPtr GLBindState::getBoundReadPixelBuffer() const {

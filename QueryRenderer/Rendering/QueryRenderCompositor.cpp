@@ -8,8 +8,6 @@
 namespace QueryRenderer {
 
 using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLRenderbuffer;
-using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLTexture2d;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
 
@@ -145,15 +143,8 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
 
 ::Rendering::GL::Resources::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
     ::Rendering::GL::GLRenderer* renderer,
-    FboColorBuffer texType) {
+    FboAttachment texType) {
   GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(renderer, texType);
-  return rtn;
-}
-
-::Rendering::GL::Resources::GLRenderbufferShPtr
-QueryRenderCompositor::createFboRenderbuffer(GLRenderer* renderer,
-                                             FboRenderBuffer rboType) {
-  GLRenderbufferShPtr rtn = _implPtr->createFboRenderbuffer(renderer, rboType);
   return rtn;
 }
 

@@ -18,8 +18,6 @@ using Resources::GLIndirectDrawVertexBuffer;
 using Resources::GLIndirectDrawVertexBufferShPtr;
 using Resources::GLPixelBuffer2d;
 using Resources::GLPixelBuffer2dShPtr;
-using Resources::GLRenderbuffer;
-using Resources::GLRenderbufferShPtr;
 using Resources::GLResource;
 using Resources::GLResourceShPtr;
 using Resources::GLResourceWkPtr;
@@ -75,20 +73,6 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
   GLShaderShPtr rtn(new GLShader(_prntRenderer));
   _addGLResource(rtn);
   rtn->_initResource(vertexShaderSrc, fragmentShaderSrc, geometryShaderSrc);
-
-  return rtn;
-}
-
-GLRenderbufferShPtr GLResourceManager::createRenderbuffer(int width,
-                                                          int height,
-                                                          GLenum internalFormat,
-                                                          int numSamples) {
-  CHECK(!_prntRenderer.expired());
-
-  // TODO(croot): make thread safe?
-  GLRenderbufferShPtr rtn(
-      new GLRenderbuffer(_prntRenderer, width, height, internalFormat, numSamples));
-  _addGLResource(rtn);
 
   return rtn;
 }

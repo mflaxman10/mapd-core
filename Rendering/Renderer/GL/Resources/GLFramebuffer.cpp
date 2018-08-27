@@ -3,7 +3,6 @@
 #include "../GLRenderer.h"
 #include "../MapDGL.h"
 #include "GLPixelBuffer2d.h"
-#include "GLRenderbuffer.h"
 #include "GLTexture2d.h"
 
 #include <glbinding/gl/bitfield.h>
@@ -34,35 +33,21 @@ bool AttachmentContainer::hasAttachment(GLenum attachment) {
   return (_attachmentMap.find(attachment) != _attachmentMap.end());
 }
 
-void AttachmentContainer::addTexture2dAttachment(GLenum attachment,
-                                                 GLuint tex,
-                                                 GLenum target) {
+void AttachmentContainer::addAttachment(GLenum attachment, GLuint tex, GLenum target) {
   MAPD_CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, target, tex, 0));
 
   AttachmentData data = {attachment, tex, true};
   _attachmentMap.insert(data);
 
   if (isColorAttachment(attachment, _maxColorAttachments)) {
-    _dirty = true;
-  }
-}
-
-void AttachmentContainer::addRenderbufferAttachment(GLenum attachment, GLuint rbo) {
-  MAPD_CHECK_GL_ERROR(
-      glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, rbo));
-
-  AttachmentData data = {attachment, rbo, true};
-  _attachmentMap.insert(data);
-
-  if (isColorAttachment(attachment, _maxColorAttachments)) {
-    _dirty = true;
+    _didColorAttachmentsChange = true;
   }
 }
 
 void AttachmentContainer::removeAttachment(GLenum attachment) {
   _attachmentMap.erase(attachment);
   if (isColorAttachment(attachment, _maxColorAttachments)) {
-    _dirty = true;
+    _didColorAttachmentsChange = true;
   }
 }
 
@@ -72,7 +57,7 @@ void AttachmentContainer::enableAllAttachments() {
     if (!itr->active) {
       _attachmentMap.modify(itr, enabled);
       if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _dirty = true;
+        _didColorAttachmentsChange = true;
       }
     }
   }
@@ -84,7 +69,7 @@ void AttachmentContainer::disableAllAttachments() {
     if (itr->active) {
       _attachmentMap.modify(itr, disabled);
       if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _dirty = true;
+        _didColorAttachmentsChange = true;
       }
     }
   }
@@ -98,7 +83,7 @@ void AttachmentContainer::enableAttachments(const std::vector<GLenum>& attachmen
       _attachmentMap.modify(itr, enabled);
 
       if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _dirty = true;
+        _didColorAttachmentsChange = true;
       }
     }
   }
@@ -112,7 +97,7 @@ void AttachmentContainer::disableAttachments(const std::vector<GLenum>& attachme
       _attachmentMap.modify(itr, disabled);
 
       if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _dirty = true;
+        _didColorAttachmentsChange = true;
       }
     }
   }
@@ -125,7 +110,7 @@ void AttachmentContainer::enableAttachment(GLenum attachment) {
     _attachmentMap.modify(itr, enabled);
 
     if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-      _dirty = true;
+      _didColorAttachmentsChange = true;
     }
   }
 }
@@ -137,7 +122,7 @@ void AttachmentContainer::disableAttachment(GLenum attachment) {
     _attachmentMap.modify(itr, disabled);
 
     if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-      _dirty = true;
+      _didColorAttachmentsChange = true;
     }
   }
 }
@@ -186,41 +171,39 @@ std::vector<gl::GLenum> AttachmentContainer::getDisabledAttachments() const {
 }
 
 void AttachmentContainer::enableGLAttachments() {
-  if (_dirty) {
-    _activeAttachments.clear();
+  if (_didColorAttachmentsChange) {
+    _activeColorAttachments.clear();
 
     AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
     AttachmentMap_in_order::iterator itr;
     for (itr = inOrder.begin(); itr != inOrder.end(); ++itr) {
       if (itr->active && isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _activeAttachments.push_back(itr->attachmentType);
+        _activeColorAttachments.push_back(itr->attachmentType);
       }
     }
 
-    if (!_activeAttachments.size()) {
-      _activeAttachments.push_back(GL_NONE);
+    if (!_activeColorAttachments.size()) {
+      _activeColorAttachments.push_back(GL_NONE);
     }
 
-    _dirty = false;
+    _didColorAttachmentsChange = false;
   }
 
-  MAPD_CHECK_GL_ERROR(glDrawBuffers(_activeAttachments.size(), &_activeAttachments[0]));
+  MAPD_CHECK_GL_ERROR(
+      glDrawBuffers(_activeColorAttachments.size(), &_activeColorAttachments[0]));
 }
 
 void AttachmentContainer::clear() {
-  _activeAttachments.clear();
+  _activeColorAttachments.clear();
   _attachmentMap.clear();
-  _dirty = true;
+  _didColorAttachmentsChange = true;
 }
 
 }  // namespace detail
 
 GLFramebuffer::GLFramebuffer(const RendererWkPtr& rendererPtr,
                              const GLFramebufferAttachmentMap& attachments)
-    : GLResource(rendererPtr, GLResourceType::FRAMEBUFFER)
-    , _fbo(0)
-    , _textureBuffers()
-    , _renderBuffers() {
+    : GLResource(rendererPtr, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
   _initResource(attachments);
 }
 
@@ -242,25 +225,9 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
 
   for (auto& itr : attachments) {
     GLenum atchmnt = itr.first;
-    GLResourceType rsrcType = itr.second->getResourceType();
-    switch (rsrcType) {
-      case GLResourceType::TEXTURE_2D:
-        _attachmentManager.addTexture2dAttachment(
-            atchmnt, itr.second->getId(), itr.second->getTarget());
-        _textureBuffers.emplace(atchmnt,
-                                std::static_pointer_cast<GLTexture2d>(itr.second));
-        break;
-      case GLResourceType::RENDERBUFFER:
-        _attachmentManager.addRenderbufferAttachment(atchmnt, itr.second->getId());
-        _renderBuffers.emplace(atchmnt,
-                               std::static_pointer_cast<GLRenderbuffer>(itr.second));
-        break;
-      default:
-        LOG(WARNING) << "Invalid resource type " << rsrcType
-                     << " to bind to framebuffer at attachmet " << atchmnt
-                     << ". Skipping attachment.";
-        break;
-    }
+    _attachmentManager.addAttachment(
+        atchmnt, itr.second->getId(), itr.second->getTarget());
+    _textureBuffers.emplace(atchmnt, std::static_pointer_cast<GLTexture2d>(itr.second));
   }
 
   _attachmentManager.enableGLAttachments();
@@ -293,10 +260,10 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
         ss << " The combination of internal formats for the attachments is unsupported.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE:
-        ss << " The value of GL_RENDERBUFFER_SAMPLES, GL_TEXTURE_SAMPLES, "
+        ss << " The value of GL_TEXTURE_SAMPLES, "
               "GL_TEXTURE_FIXED_SAMPLE_LOCATIONS, and/or "
               "GL_TEXTURE_FIXED_SAMPLE_LOCATIONS is not the same for all attached "
-              "renderbuffers and textures.";
+              "textures.";
         break;
       case GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS:
         ss << " A framebuffer attachment is layered, or all color attachments are not "
@@ -314,7 +281,7 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, currDrawFbo));
 
   setUsable();
-}
+}  // namespace Resources
 
 void GLFramebuffer::_cleanupResource() {
   if (_fbo) {
@@ -326,15 +293,12 @@ void GLFramebuffer::_cleanupResource() {
 void GLFramebuffer::_makeEmpty() {
   _fbo = 0;
   _textureBuffers.clear();
-  _renderBuffers.clear();
   _attachmentManager.clear();
 }
 
 size_t GLFramebuffer::getWidth() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getWidth();
-  } else if (_renderBuffers.size()) {
-    return _renderBuffers.begin()->second->getWidth();
   }
   return 0;
 }
@@ -342,8 +306,6 @@ size_t GLFramebuffer::getWidth() const {
 size_t GLFramebuffer::getHeight() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getHeight();
-  } else if (_renderBuffers.size()) {
-    return _renderBuffers.begin()->second->getHeight();
   }
   return 0;
 }
@@ -351,8 +313,6 @@ size_t GLFramebuffer::getHeight() const {
 size_t GLFramebuffer::getNumSamples() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getNumSamples();
-  } else if (_renderBuffers.size()) {
-    return _renderBuffers.begin()->second->getNumSamples();
   }
   return 0;
 }
@@ -365,11 +325,6 @@ void GLFramebuffer::readPixels(GLenum attachment,
                                GLenum format,
                                GLenum type,
                                GLvoid* data) {
-  // TODO(croot): should we worry about which renderer here? Or is always defaulting to
-  // the parent renderer ok? If it isn't, we either need to pass the renderer as a default
-  // argument, or supply an api to the renderer directly, which will then call this
-  // function which would be private.
-
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
                     "Error trying to read pixels from fbo attachment " +
                         std::to_string(static_cast<int>(attachment)) +
@@ -637,10 +592,6 @@ void GLFramebuffer::resize(size_t width, size_t height) {
   for (auto& itr : _textureBuffers) {
     itr.second->resize(width, height);
   }
-
-  for (auto& itr : _renderBuffers) {
-    itr.second->resize(width, height);
-  }
 }
 
 bool GLFramebuffer::hasAttachment(GLenum attachment) {
@@ -695,11 +646,6 @@ GLResourceShPtr GLFramebuffer::getAttachmentResource(GLenum attachment) {
   auto txItr = _textureBuffers.find(attachment);
   if (txItr != _textureBuffers.end()) {
     return txItr->second;
-  }
-
-  auto rbItr = _renderBuffers.find(attachment);
-  if (rbItr != _renderBuffers.end()) {
-    return rbItr->second;
   }
 
   return nullptr;

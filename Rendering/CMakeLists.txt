@@ -51,7 +51,6 @@ if(${RENDERER_TYPE} STREQUAL "OpenGL")
     Renderer/GL/Resources/GLIndexBuffer.cpp 
     Renderer/GL/Resources/GLIndirectDrawBuffer.cpp 
     Renderer/GL/Resources/GLPixelBuffer2d.cpp 
-    Renderer/GL/Resources/GLRenderbuffer.cpp 
     Renderer/GL/Resources/GLShader.cpp 
     Renderer/GL/Resources/GLShaderBlockLayout.cpp 
     Renderer/GL/Resources/GLTexture2d.cpp 

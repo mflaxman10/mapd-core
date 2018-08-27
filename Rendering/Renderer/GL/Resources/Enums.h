@@ -11,7 +11,6 @@ namespace Resources {
 enum class GLResourceType {
   SHADER = 0,
   FRAMEBUFFER,
-  RENDERBUFFER,
   TEXTURE_2D,
   TEXTURE_2D_ARRAY,
   VERTEX_BUFFER,

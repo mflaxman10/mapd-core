@@ -32,7 +32,6 @@ using ::Rendering::GL::GLRendererShPtr;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
 using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLRenderbufferShPtr;
 using ::Rendering::GL::Resources::GLShaderShPtr;
 using ::Rendering::GL::Resources::GLTexture2dArrayShPtr;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
@@ -617,7 +616,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 
 GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
     ::Rendering::GL::GLRenderer* renderer,
-    FboColorBuffer texType) {
+    FboAttachment texType) {
   size_t width = getWidth();
   size_t height = getHeight();
   size_t numSamples = getNumSamples();
@@ -636,16 +635,16 @@ GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
   }
 
   switch (texType) {
-    case FboColorBuffer::COLOR_BUFFER:
+    case FboAttachment::Color:
       itr->second.rgbaTextures.emplace(tex);
       break;
-    case FboColorBuffer::ID1A_BUFFER:
+    case FboAttachment::ID1A:
       itr->second.id1ATextures.emplace(tex);
       break;
-    case FboColorBuffer::ID1B_BUFFER:
+    case FboAttachment::ID1B:
       itr->second.id1BTextures.emplace(tex);
       break;
-    case FboColorBuffer::ID2_BUFFER:
+    case FboAttachment::ID2:
       itr->second.id2Textures.emplace(tex);
       break;
     default:
@@ -655,13 +654,6 @@ GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
   _rebuildCudaConsumedRsrcs = true;
 
   return tex;
-}
-
-GLRenderbufferShPtr EglQueryRenderCompositorImpl::createFboRenderbuffer(
-    ::Rendering::GL::GLRenderer* renderer,
-    FboRenderBuffer rboType) {
-  THROW_RUNTIME_EX("Depth buffers are not supported yet");
-  return nullptr;
 }
 
 void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
@@ -983,7 +975,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     ctx_guard.activate(srcRenderer);
     localCudaStateGuard = std::make_unique<CudaStateGuard>(
         (*perGpuItem)->getRendererShPtr(), cudaCtxVector[srcGpuIdx]);
-    auto rgbaTex = framebufferPtr->getGLTexture2d(FboColorBuffer::COLOR_BUFFER);
+    auto rgbaTex = framebufferPtr->getGLTexture2d(FboAttachment::Color);
     CHECK(rgbaTex);
     CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
 
@@ -1043,9 +1035,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
       framebufferPtr->blitToFramebuffer(
           *(aaFbo), 0, 0, width, height, false, true, false);
-      id1ATex = aaFbo->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
-      id1BTex = aaFbo->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
-      id2Tex = aaFbo->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+      id1ATex = aaFbo->getGLTexture2d(FboAttachment::ID1A);
+      id1BTex = aaFbo->getGLTexture2d(FboAttachment::ID1B);
+      id2Tex = aaFbo->getGLTexture2d(FboAttachment::ID2);
       CHECK(id1ATex && id2Tex);
       id1ACudaRsrc = rsrcItr->second.id1ABlitRsrc;
       if (id1BTex) {
@@ -1053,9 +1045,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       }
       id2CudaRsrc = rsrcItr->second.id2BlitRsrc;
     } else {
-      id1ATex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
-      id1BTex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
-      id2Tex = framebufferPtr->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+      id1ATex = framebufferPtr->getGLTexture2d(FboAttachment::ID1A);
+      id1BTex = framebufferPtr->getGLTexture2d(FboAttachment::ID1B);
+      id2Tex = framebufferPtr->getGLTexture2d(FboAttachment::ID2);
       CHECK(id1ATex && id2Tex);
 
       auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex.get());
@@ -1281,7 +1273,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         }
         if (doHitTest) {
           auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
-          auto id1ATex = aaFbo->getGLTexture2d(FboColorBuffer::ID1A_BUFFER);
+          auto id1ATex = aaFbo->getGLTexture2d(FboAttachment::ID1A);
           if (id1ATex) {
             itr.second.id1ABlitRsrc =
                 initCudaGraphicsResource(itr.first,
@@ -1289,7 +1281,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
                                          id1ATex->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
           }
-          auto id1BTex = aaFbo->getGLTexture2d(FboColorBuffer::ID1B_BUFFER);
+          auto id1BTex = aaFbo->getGLTexture2d(FboAttachment::ID1B);
           if (id1BTex) {
             itr.second.id1BBlitRsrc =
                 initCudaGraphicsResource(itr.first,
@@ -1297,7 +1289,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
                                          id1BTex->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
           }
-          auto id2Tex = aaFbo->getGLTexture2d(FboColorBuffer::ID2_BUFFER);
+          auto id2Tex = aaFbo->getGLTexture2d(FboAttachment::ID2);
           if (id2Tex) {
             itr.second.id2BlitRsrc =
                 initCudaGraphicsResource(itr.first,
@@ -1364,7 +1356,6 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   _rndrCudaStateGuard = &cudaCtxGuard;
 
   GLTexture2dShPtr rgbaTex, idTex, id2Tex;
-  GLRenderbufferShPtr depthRbo;
   ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, false);
 
   size_t numFbos = 0;
@@ -1429,9 +1420,6 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
       CHECK(numFbos == _id2TextureArray->getDepth());
     }
   }
-  // if (doDepthTest) {
-  //   CHECK(_rbos.size() == _)
-  // }
 
   // store the overide callbacks
   _perPassGpuOverrideCB = perPassGpuOverrideCB;

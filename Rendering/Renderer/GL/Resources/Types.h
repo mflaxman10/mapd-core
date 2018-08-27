@@ -22,10 +22,6 @@ class GLFramebuffer;
 typedef std::weak_ptr<GLFramebuffer> GLFramebufferWkPtr;
 typedef std::shared_ptr<GLFramebuffer> GLFramebufferShPtr;
 
-class GLRenderbuffer;
-typedef std::weak_ptr<GLRenderbuffer> GLRenderbufferWkPtr;
-typedef std::shared_ptr<GLRenderbuffer> GLRenderbufferShPtr;
-
 class GLTexture2d;
 typedef std::weak_ptr<GLTexture2d> GLTexture2dWkPtr;
 typedef std::shared_ptr<GLTexture2d> GLTexture2dShPtr;

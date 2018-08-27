@@ -18,7 +18,6 @@ class GLBindState {
   Resources::GLFramebufferWkPtr boundDrawFbo;
   Resources::GLShaderWkPtr boundShader;
   Resources::GLVertexArrayWkPtr boundVao;
-  Resources::GLRenderbufferWkPtr boundRbo;
   Resources::GLPixelBuffer2dWkPtr boundReadPbo;
   Resources::GLPixelBuffer2dWkPtr boundWritePbo;
   Resources::GLUniformBufferWkPtr boundUbo;
@@ -37,7 +36,6 @@ class GLBindState {
                        const Resources::FboBind bindType);
   void bindShader(const Resources::GLShaderShPtr& shaderRsrc);
   void bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc);
-  void bindRenderbuffer(const Resources::GLRenderbufferShPtr& rboRsrc);
   void bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
   void bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
   void bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc);
@@ -63,9 +61,6 @@ class GLBindState {
 
   Resources::GLVertexArrayShPtr getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
-
-  Resources::GLRenderbufferShPtr getBoundRenderbuffer() const;
-  bool hasBoundRenderbuffer() const;
 
   Resources::GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
   bool hasBoundReadPixelBuffer() const;

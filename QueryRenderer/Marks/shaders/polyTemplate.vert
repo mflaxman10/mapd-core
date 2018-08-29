@@ -193,17 +193,23 @@ void main() {
   #endif
 
   #if useSSBO == 1 && usePerVertOpacity == 0 && useUopacity == 0
-  fOpacity = float(getopacity(polyData[gl_DrawIDARB].<opacity>));
+  fOpacity = float(getopacity(polyData[iSSBOIndex].<opacity>));
   #else
   fOpacity = float(getopacity(opacity));
   #endif
   
   #if useSSBO == 1 && usePerVertFillOpacity == 0 && useUfillOpacity == 0
-  fFillOpacity = float(getfillOpacity(polyData[gl_DrawIDARB].<fillOpacity>));
+  fFillOpacity = float(getfillOpacity(polyData[iSSBOIndex].<fillOpacity>));
   #else
   fFillOpacity = float(getfillOpacity(fillOpacity));
   #endif
-    
+  
+  // if fully transparent, "discard" polygon (push to far clip plane)
+  float fFinalOpacity = fOpacity * fFillOpacity * fColor.a;
+  if (fFinalOpacity <= 0.0) {
+    gl_Position.z = -1.0;
+  }
+
   // ids from queries go from 0 to numrows-1, but since we're storing
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that

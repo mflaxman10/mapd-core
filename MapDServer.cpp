@@ -461,11 +461,6 @@ int main(int argc, char** argv) {
                      "Directory path to shared MapD directory. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
 
-  desc_adv.add_options()("use-result-set",
-                         po::value<bool>(&g_use_result_set)
-                             ->default_value(g_use_result_set)
-                             ->implicit_value(true),
-                         "Use the new result set");
   desc_adv.add_options()("bigint-count",
                          po::value<bool>(&g_bigint_count)
                              ->default_value(g_bigint_count)

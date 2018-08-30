@@ -324,7 +324,6 @@ void check_leaf_layout_consistency(
     const auto& layout = rs->getQueryMemDesc();
     CHECK(ref_layout == layout);
     if (layout.getGroupByColRangeType() != GroupByColRangeType::MultiCol &&
-        layout.getGroupByColRangeType() != GroupByColRangeType::OneColGuessedRange &&
         layout.getGroupByColRangeType() != GroupByColRangeType::Projection) {
       CHECK_EQ(ref_layout.getEntryCount(), layout.getEntryCount());
     }

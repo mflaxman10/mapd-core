@@ -469,7 +469,6 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
 }
 
 void ResultSet::fixupCountDistinctPointers() {
-  CHECK_EQ(size_t(0), query_mem_desc_.getEntryCountSmall());
   if (query_mem_desc_.getEntryCount() > 100000) {
     const size_t worker_count = cpu_threads();
     std::vector<std::future<void>> fixup_threads;

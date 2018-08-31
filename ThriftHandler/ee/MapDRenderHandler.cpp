@@ -481,12 +481,6 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
 
   CHECK(rtnData.query_parse_data.referenced_tables.size() > 0);
 
-  if (render_info->hasInSituData() && render_info->render_allocator_map_ptr &&
-      rtnData.query_parse_data.vbo_data_layout) {
-    render_info->render_allocator_map_ptr->setDataLayout(
-        rtnData.query_parse_data.vbo_data_layout);
-  }
-
   return rtnData;
 }
 

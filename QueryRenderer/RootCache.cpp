@@ -494,10 +494,6 @@ void SqlPolyQueryCacheMap::updateCache(
   auto cachedBuffers = &(sqlPolyCache->setUsedGpu(gpuData.getRootPerGpuData()));
   CHECK(cachedBuffers && (!cachedBuffers->vbo || cachedBuffers->vbo == polyCache->vbo));
 
-  std::array<std::unique_ptr<AbstractBufferCache>, 1> test = {
-      std::unique_ptr<AbstractBufferCache>(new UpdateBufferCache<QueryResultVertexBuffer>(
-          initTableData.numVertBytes, sqlPolyCache, polyCache->vbo, gpuData.vboPool))};
-
   enum BufferType { VBO = 0, SSBO, IVBO_LINES, IVBO_POLYS, IVBO_BOUNDS, END };
   std::array<std::unique_ptr<AbstractBufferCache>, 5> bufferCaches = {
       std::unique_ptr<AbstractBufferCache>(

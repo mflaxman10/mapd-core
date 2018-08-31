@@ -92,6 +92,10 @@ void MercatorProjection::applyProjectionTransformToData(
     const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
     const RootCache* root_cache_ptr) const {
 #ifdef HAVE_CUDA
+  if (!data_ptr->hasData()) {
+    // early out
+    return;
+  }
   auto query_data_layout = getDataLayoutForAttribute(data_ptr, "x");
   CHECK(query_data_layout == getDataLayoutForAttribute(data_ptr, "y"));
 

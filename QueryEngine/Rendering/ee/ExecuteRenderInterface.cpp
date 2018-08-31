@@ -1825,6 +1825,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
             polyTableName, queryStr, gpuId, rowsAndPolysPerRenderGroup);
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
+
+      auto cachedLayoutInfo =
+          render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
+      CHECK(cachedLayoutInfo.vboLayout);
+      render_query_data->setQueryVboLayout(cachedLayoutInfo.vboLayout);
     }
 
     START_RENDERER_TIMER(rendering_data_push_timer);
@@ -1856,10 +1861,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
   } else {
     auto cachedLayoutInfo =
         render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
+    CHECK(cachedLayoutInfo.vboLayout);
     CHECK(cachedLayoutInfo.ssboLayout);
     // TODO(croot): could there be a case where the ssboLayout is unset when we get here?
     // I can't think of a case. Perhaps, if the ssbo layout is undefined, we build it by
     // calling getRenderDataTemplate()
+    render_query_data->setQueryVboLayout(cachedLayoutInfo.vboLayout);
     render_query_data->setQuerySsboLayout(cachedLayoutInfo.ssboLayout);
   }
 

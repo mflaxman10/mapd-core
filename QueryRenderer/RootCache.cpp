@@ -685,8 +685,8 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName,
     LOG_IF(INFO, numBytes > 0) << "Purging poly caches for all queryies for table: "
                                << polyTableName << " on gpu " << gpuPtr->getGpuId()
                                << ". Clearing up " << numBytes << " bytes.";
-    _polyTableMap.erase(itr);
-    gpuPtr->polyCacheMap.erase(polyTableName);
+    _polyTableMap.erase(polyitr);
+    gpuPtr->polyCacheMap.erase(itr);
   }
 
   CHECK_LE(numBytes, gpuPtr->totalCachedUsedBytes);

@@ -1401,3 +1401,47 @@ void MapDRenderHandler::clear_cpu_memory() {
   return nullptr;
 #endif  // HAVE_RENDERING
 }
+
+void MapDRenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
+#ifdef HAVE_RENDERING
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  CHECK(render_manager_);
+  // NOTE: the deletePolyTableCache() call used below silently returns
+  // if the table doesn't exist. So there's no need to check if the table
+  // deleted existed in the cache or was a poly table.
+  if (auto stmtp = dynamic_cast<Parser::DropTableStmt*>(ddl)) {
+    // a table was successfully dropped. let's clear out all global render caches
+    // associated with the table
+    // NOTE: There's no way to check if the table dropped here was a poly table
+    // because the deletion was successful by the time this code is reached,
+    // so the catalog has already removed it's reference of the table.
+    // The deletePolyTableCache call here silently returns if the table doesn't
+    // exist in the cache, so we can just call it regardless of the table..
+
+    // TODO(croot): We need to handle delineating on the db
+    const auto tableptr = stmtp->get_table();
+    if (tableptr) {
+      render_manager_->deletePolyTableCache(*tableptr);
+    }
+  } else if (auto stmtp = dynamic_cast<Parser::TruncateTableStmt*>(ddl)) {
+    const auto tableptr = stmtp->get_table();
+    if (tableptr) {
+      render_manager_->deletePolyTableCache(*tableptr);
+    }
+  } else if (auto stmtp = dynamic_cast<Parser::RenameTableStmt*>(ddl)) {
+    // TODO(croot): we should just rename any cache entry, but we'll just
+    // delete for now since a rename API doesn't currently exist in the poly cache
+    const auto tableptr = stmtp->get_prev_table();
+    if (tableptr) {
+      render_manager_->deletePolyTableCache(*tableptr);
+    }
+  } else if (auto stmtp = dynamic_cast<Parser::CopyTableStmt*>(ddl)) {
+    // Likely appending rows to a table, so need to invalidate any existing poly
+    // caches.
+    const auto& table = stmtp->get_table();
+    if (table.size()) {
+      render_manager_->deletePolyTableCache(table);
+    }
+  }
+#endif  // HAVE_RENDERING
+}

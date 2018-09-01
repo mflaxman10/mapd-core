@@ -79,7 +79,7 @@ void LdapServer::perform_ldap_login(const std::string& dbname,
 
   std::vector<std::string> current_roles = {};
   {
-    Role* user_rl = syscat.getMetadataForUserRole(user_meta.userId);
+    auto* user_rl = syscat.getUserGrantee(user_meta.userName);
     if (user_rl) {
       current_roles = user_rl->getRoles();
     }
@@ -99,7 +99,7 @@ void LdapServer::perform_ldap_login(const std::string& dbname,
 
   // now re-add them
   for (auto& ldap_role_name : ldap_roles) {
-    Role* rl = syscat.getMetadataForRole(ldap_role_name);
+    auto* rl = syscat.getRoleGrantee(ldap_role_name);
     if (rl) {
       syscat.grantRole(ldap_role_name, username);
     }

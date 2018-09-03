@@ -76,7 +76,7 @@ struct TSerializedRows {
   2: TResultSetBufferDescriptor descriptor,
   3: list<TTargetInfo> targets,
   4: list<i64> target_init_vals,
-  5: list<string> none_encoded_strings,
+  5: list<binary> varlen_buffer,
   6: list<TCountDistinctSet> count_distinct_sets,
   7: string explanation
 }

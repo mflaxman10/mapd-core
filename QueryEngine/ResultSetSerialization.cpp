@@ -2,6 +2,7 @@
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
 #include "ResultSet.h"
+#include "Shared/likely.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "ThriftSerializers.h"
@@ -42,8 +43,49 @@ std::string ResultSet::serialize() const {
 
 namespace {
 
+template <typename T>
+struct VarlenScalarTargetValueSize {
+  static auto get_transfer_size(int) { return sizeof(T); }
+};
+
+template <>
+struct VarlenScalarTargetValueSize<int64_t> {
+  static auto get_transfer_size(int runtime_size_hint) {
+    auto transfer_size = static_cast<unsigned int>(runtime_size_hint);
+    if (UNLIKELY(transfer_size > 8 || __builtin_popcount(transfer_size) > 1)) {
+      LOG(FATAL) << "Cannot serialize type. Unrecognized type size: " << transfer_size;
+    }
+    return transfer_size;
+  }
+};
+
+struct VarlenScalarTargetValueVisitor : public boost::static_visitor<void> {
+  VarlenScalarTargetValueVisitor(const int element_size) : element_size(element_size) {}
+
+  template <typename T>
+  void operator()(const T value) {
+    static_assert(
+        std::is_fundamental<T>::value,
+        "Unsupported operator type for varlen serializer scalar target visitor");
+
+    auto transfer_size = VarlenScalarTargetValueSize<T>::get_transfer_size(element_size);
+    auto* value_ptr = reinterpret_cast<const char*>(&value);
+    std::copy(value_ptr, value_ptr + transfer_size, std::back_inserter(array_buf));
+  }
+
+  void operator()(const NullableString& s) {
+    const auto str_ptr = boost::get<std::string>(&s);
+    if (str_ptr) {
+      array_buf.insert(array_buf.end(), *str_ptr->c_str(), str_ptr->length());
+    }
+  }
+
+  std::vector<char> array_buf;
+  int element_size;
+};
+
 void serialize_projected_column(int8_t* col_ptr,
-                                std::vector<std::string>& none_encoded_strings,
+                                std::vector<std::string>& varlen_buffer,
                                 const TargetValue& tv,
                                 const SQLTypeInfo& ti) {
   if (ti.is_string() && ti.get_compression() == kENCODING_NONE) {
@@ -52,11 +94,29 @@ void serialize_projected_column(int8_t* col_ptr,
     const auto nullable_str = boost::get<NullableString>(scalar_tv);
     const auto str_p = boost::get<std::string>(nullable_str);
     if (str_p) {
-      *reinterpret_cast<int32_t*>(col_ptr) = none_encoded_strings.size();
-      none_encoded_strings.push_back(*str_p);
+      *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
+      varlen_buffer.push_back(*str_p);
     } else {
       *reinterpret_cast<int32_t*>(col_ptr) = -1;
     }
+    return;
+  }
+  if (ti.is_array()) {
+    const auto stv_arr = boost::get<std::vector<ScalarTargetValue>>(&tv);
+    CHECK(stv_arr);
+    *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
+    if (ti.is_string_array()) {
+      CHECK(ti.get_compression() == kENCODING_DICT);
+    }
+
+    const auto elem_ti = ti.get_elem_type();
+    const auto elem_sz = ti.is_string_array() ? 4 : elem_ti.get_size();
+    VarlenScalarTargetValueVisitor varlen_visitor(elem_sz);
+    for (const auto& e : *stv_arr) {
+      boost::apply_visitor(varlen_visitor, e);
+    }
+    varlen_buffer.emplace_back(
+        std::string(varlen_visitor.array_buf.begin(), varlen_visitor.array_buf.end()));
     return;
   }
   int64_t int_val{0};
@@ -120,10 +180,6 @@ void serialize_projected_column(int8_t* col_ptr,
       *reinterpret_cast<double*>(col_ptr) = double_val;
       break;
     }
-    case kARRAY: {
-      throw std::runtime_error(
-          "Array in projection not supported yet for distributed queries");
-    }
     case kPOINT:
     case kLINESTRING:
     case kPOLYGON:
@@ -132,12 +188,13 @@ void serialize_projected_column(int8_t* col_ptr,
           "Geometry projection not supported for distributed queries");
     }
     default:
-      CHECK(false);
+      throw std::runtime_error("Unable to serialize type `" + ti.get_type_name() +
+                               "` for distributed projection.");
   }
 }
 
 size_t get_projected_size(const SQLTypeInfo& ti) {
-  return (ti.is_string() && ti.get_compression() == kENCODING_NONE)
+  return (ti.is_array() || (ti.is_string() && ti.get_compression() == kENCODING_NONE))
              ? 4
              : ti.get_logical_size();
 }
@@ -172,7 +229,7 @@ std::string ResultSet::serializeProjection() const {
   std::unique_ptr<int8_t[]> serialized_storage(new int8_t[one_row_size * entryCount()]);
   auto row_ptr = serialized_storage.get();
   size_t row_count{0};
-  std::vector<std::string> none_encoded_strings;
+  std::vector<std::string> varlen_buffer;
   while (true) {
     const auto crt_row = getNextRow(false, false);
     if (crt_row.empty()) {
@@ -183,7 +240,7 @@ std::string ResultSet::serializeProjection() const {
     auto col_ptr = row_ptr + 8;
     for (size_t i = 0; i < colCount(); ++i) {
       const auto ti = getColType(i);
-      serialize_projected_column(col_ptr, none_encoded_strings, crt_row[i], ti);
+      serialize_projected_column(col_ptr, varlen_buffer, crt_row[i], ti);
       col_ptr += get_projected_size(ti);
     }
     ++row_count;
@@ -195,7 +252,7 @@ std::string ResultSet::serializeProjection() const {
       reinterpret_cast<const char*>(serialized_storage.get()), one_row_size * row_count);
   serialized_rows.descriptor = QueryMemoryDescriptor::toThrift(proj_query_mem_desc);
   serialized_rows.targets = ThriftSerializers::target_infos_to_thrift(targets_);
-  serialized_rows.none_encoded_strings.swap(none_encoded_strings);
+  serialized_rows.varlen_buffer.swap(varlen_buffer);
   auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
   auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   serialized_rows.write(proto.get());
@@ -315,9 +372,9 @@ void ResultSet::create_active_buffer_set(
                                               agg_info,
                                               agg_col_idx,
                                               query_mem_desc_,
-                                              none_encoded_strings_valid_);
+                                              separate_varlen_storage_valid_);
 
-      agg_col_idx = advance_slot(agg_col_idx, agg_info, none_encoded_strings_valid_);
+      agg_col_idx = advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
     }
   }
 }
@@ -362,9 +419,9 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
     memcpy(storage_buff, serialized_rows.buffer.data(), serialized_rows.buffer.size());
     result_set->unserializeCountDistinctColumns(serialized_rows);
   }
-  result_set->none_encoded_strings_valid_ = true;
-  result_set->none_encoded_strings_.emplace_back(
-      std::move(serialized_rows.none_encoded_strings));
+  result_set->separate_varlen_storage_valid_ = true;
+  result_set->serialized_varlen_buffer_.emplace_back(
+      std::move(serialized_rows.varlen_buffer));
   return result_set;
 }
 

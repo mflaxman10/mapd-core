@@ -140,7 +140,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   SetProperty(DSI_CONN_DBMS_VER,
               AttributeData::MakeNewWStringAttributeData(simba_wstring(version)));
   SetProperty(DSI_CONN_DRIVER_VER,
-              AttributeData::MakeNewWStringAttributeData(MAPD_DRIVER_VERSION));
+              AttributeData::MakeNewWStringAttributeData(MAPD_ODBC_VERSION));
 
   // SetProperty(DSI_CONN_CATALOG_NAME, AttributeData::MakeNewWStringAttributeData("N"));
   //	SetProperty(DSI_CONN_CATALOG_NAME_SEPARATOR,

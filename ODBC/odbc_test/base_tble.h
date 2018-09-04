@@ -1,0 +1,123 @@
+#pragma once
+
+#include "utils.h"
+
+enum class Param_type : SQLSMALLINT {
+  input = SQL_PARAM_INPUT,
+  output = SQL_PARAM_OUTPUT
+};
+
+// Utility class to initalise and bind
+// the variables for table.
+// Used in several tests
+class Base_tble {
+ public:
+  virtual void create_table() = 0;
+  virtual void load_data() = 0;
+  virtual bool test_max_values() = 0;
+  virtual bool test_reference_values() = 0;
+  virtual void zero_bind_data() = 0;
+  virtual void max_bind_data() = 0;
+  virtual void min_bind_data() = 0;
+  virtual void bind_param(Local_Handle& hstmt, Param_type param_type) = 0;
+  virtual void bind_col(Local_Handle& hstmt) = 0;
+  virtual ~Base_tble() = 0;
+  virtual std::string tablename() { return m_tablename; }
+
+ protected:
+  explicit Base_tble(std::string tbname) : m_tablename(tbname) {}
+
+ private:
+  std::string m_tablename;
+};
+
+class Table_tt2 : public Base_tble {
+ public:
+  static const std::wstring
+      param_insert_stm;                  // L"insert into tt2 values (?, ?, ?, ?, ?, ?)"
+  static const std::wstring sql_select;  // L"select * from tt2"
+
+  explicit Table_tt2(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+
+  // Note Windows may define a max macro. Extra () prevent macro expansion.
+  SQLSMALLINT m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  SQLINTEGER m_int = (std::numeric_limits<SQLINTEGER>::max)();
+  SQLBIGINT m_big_int = (std::numeric_limits<SQLBIGINT>::max)();
+  SQLREAL m_real = (std::numeric_limits<SQLREAL>::max)();
+  SQLDOUBLE m_double = (std::numeric_limits<SQLDOUBLE>::max)();
+};
+
+class Table_tt3 : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;  // = L"insert into tt3 values (?, ?, ?)";
+  static const std::wstring sql_select;        // select * from tt3
+
+  explicit Table_tt3(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+  SQLLEN m_x = 0;
+  // Note Windows may define a max macro. Extra () prevent macro expansion.
+  // SQLSMALLINT m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  const SQL_TIMESTAMP_STRUCT ref_tm3 = {1969, 12, 31, 23, 59, 59, 1000000};
+  const SQL_TIMESTAMP_STRUCT ref_tm6 = {1970, 12, 31, 23, 59, 59, 1000};
+  const SQL_TIMESTAMP_STRUCT ref_tm9 = {1970, 12, 31, 23, 59, 59, 1};
+
+  SQL_TIMESTAMP_STRUCT m_tm3 = ref_tm3;
+  SQL_TIMESTAMP_STRUCT m_tm6 = ref_tm6;
+  SQL_TIMESTAMP_STRUCT m_tm9 = ref_tm9;
+};
+
+class Table_tt4 : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;  // = L"insert into tt4 values (?, ?)";
+  static const std::wstring sql_select;        // select * from tt4
+  static const std::wstring
+      insert_stm;  // = L"insert into tt4 values ('point(0 0)', 'point(1 1)')";
+
+  explicit Table_tt4(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+  SQLLEN m_x = 0;
+  // Note Windows may define a max macro. Extra () prevent macro expansion.
+  // SQLSMALLINT m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  std::vector<wchar_t> m_point;
+  SQLLEN m_point_len = 0;
+  std::vector<wchar_t> m_line;
+  SQLLEN m_line_len = 0;
+  std::vector<wchar_t> m_polygon;
+  SQLLEN m_polygon_len = 0;
+  std::vector<wchar_t> m_multi_polygon;
+  SQLLEN m_multi_polygon_len = 0;
+};

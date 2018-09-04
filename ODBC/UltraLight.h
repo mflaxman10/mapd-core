@@ -11,14 +11,16 @@
 
 #include "ILogger.h"
 #include "Simba.h"
+#include "odbcversion.h"
 
 #include "DiagState.h"
 #include "ErrorException.h"
+#include "MapDPersistentClient.h"
+#include "boost/shared_ptr.hpp"
 
 namespace Simba {
 namespace UltraLight {
 /// Driver Version.  Also updated in UltraLightVersion.rc.
-#define MAPD_DRIVER_VERSION L"3.80.0001.0036"
 
 /// Component identifier for UltraLight errors.
 static const simba_int32 UL_ERROR = 101;

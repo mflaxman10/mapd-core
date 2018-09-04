@@ -7,15 +7,16 @@
 // =================================================================================================
 
 #include "ULTablePrivMetadataSource.h"
-#include "MapDPersistentClient.h"
-#include "ULConnection.h"
-
+#include <algorithm>
+#include <locale>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "IColumn.h"
+#include "MapDPersistentClient.h"
 #include "SqlData.h"
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
+#include "ULConnection.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -130,21 +131,36 @@ void ULTablePrivMetadataSource::InitializeData(
 
   db_objects.reserve(4);
 
-  std::vector<std::string> tables = {table};
-
+  std::vector<std::string> tables;
   client->get_users(users, sessionId);
   if (table.length() == 0)
     client->get_tables(tables, sessionId);
+  else
+    tables.push_back(table);
 
-  for (const auto& table_name : tables) {
+  for (std::string& table_name : tables) {
+    if (table_name.length() == 0) {
+      continue;
+    }
+
+    std::transform(table_name.begin(), table_name.end(), table_name.begin(), ::tolower);
     client->get_db_object_privs(db_objects, sessionId, table_name);
-    for (const auto& db_object : db_objects) {
-      info.Reset();
-      if (table_name.length() > 0 && table_name != db_object.objectName &&
-          db_object.objectType == TDBObjectType::TableDBObjectType)
-        continue;
+
+    for (auto& db_object : db_objects) {
       if (db_object.objectType != TDBObjectType::TableDBObjectType)
         continue;
+
+      info.Reset();
+      std::transform(db_object.objectName.begin(),
+                     db_object.objectName.end(),
+                     db_object.objectName.begin(),
+                     ::tolower);
+      if (db_object.objectName == "super") {
+        db_object.objectName = table_name;
+      }
+      if (db_object.objectName != table_name) {
+        continue;
+      }
       /*
       ** The grantor is currently not known.
       */

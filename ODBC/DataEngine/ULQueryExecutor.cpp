@@ -171,11 +171,6 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
     for (const auto& swift_column : row_descriptor) {
       col = swift_column;
       typeInfo = col.col_type;
-      /*				std::cout << "Name: " << col.col_name <<
-         std::endl; std::cout << "Src_name" << col.src_name << std::endl; std::cout <<
-         "Nullable: " << typeInfo.nullable << std::endl; std::cout << "Precision: " <<
-         typeInfo.precision << std::endl; std::cout << "Scale: " << typeInfo.scale <<
-         std::endl; std::cout << "Type: " << typeInfo.type << std::endl; */
       paramSource = in_parameterManager->RegisterParameter(++i);
       paramSource->SetParameterType(DSI_PARAM_INPUT);
       switch (typeInfo.type) {
@@ -234,6 +229,10 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
           paramSource->SetSQLType(SQL_INTERVAL_DAY_TO_SECOND);
           break;
         }
+        default:
+          std::vector<simba_wstring> err;
+          err.push_back("Param type not allowed in prepare statement");
+          throw BadDefaultParamException(L"AttrDataTypeNotRecog", err);
       }
     }
   }

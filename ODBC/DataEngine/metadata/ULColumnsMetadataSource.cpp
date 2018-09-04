@@ -295,7 +295,8 @@ void ULColumnsMetadataSource::InitializeData(
         case TDatumType::TIMESTAMP: {
           info.m_dataType = SQL_TYPE_TIMESTAMP;
           info.m_decimalDigits = info.m_bufferLength = 0;
-          info.m_columnSize = 19;
+          info.m_columnSize = 19 + typeInfo.precision;
+          info.m_decimalDigits = typeInfo.precision;
           break;
         }
         case TDatumType::DATE: {
@@ -318,6 +319,13 @@ void ULColumnsMetadataSource::InitializeData(
           info.m_dataType = SQL_INTERVAL_DAY_TO_SECOND;
           info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
           break;
+        case TDatumType::POINT:
+        case TDatumType::LINESTRING:
+        case TDatumType::POLYGON:
+        case TDatumType::MULTIPOLYGON:
+          info.m_dataType = SQL_VARCHAR;
+          info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
+          info.m_decimalDigits = 0;
       }
       info.m_tableCatalog = catalog;
       info.m_tableSchema = schema;

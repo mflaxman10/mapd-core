@@ -1,60 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="debug_MTDLL_Server|Win32">
-      <Configuration>debug_MTDLL_Server</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="debug_MTDLL_Server|x64">
-      <Configuration>debug_MTDLL_Server</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="debug_MTDLL|Win32">
-      <Configuration>debug_MTDLL</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="debug_MTDLL|x64">
-      <Configuration>debug_MTDLL</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="debug_Server|Win32">
-      <Configuration>debug_Server</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="debug_Server|x64">
-      <Configuration>debug_Server</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
     <ProjectConfiguration Include="debug|Win32">
       <Configuration>debug</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
     <ProjectConfiguration Include="debug|x64">
       <Configuration>debug</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_MTDLL_Server|Win32">
-      <Configuration>release_MTDLL_Server</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_MTDLL_Server|x64">
-      <Configuration>release_MTDLL_Server</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_MTDLL|Win32">
-      <Configuration>release_MTDLL</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_MTDLL|x64">
-      <Configuration>release_MTDLL</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_Server|Win32">
-      <Configuration>release_Server</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="release_Server|x64">
-      <Configuration>release_Server</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
     <ProjectConfiguration Include="release|Win32">
@@ -71,42 +23,9 @@
     <ProjectGuid>{E01390E9-A52F-4F38-BB11-B04216BD4221}</ProjectGuid>
     <RootNamespace>UltraLight</RootNamespace>
     <Keyword>Win32Proj</Keyword>
-    <WindowsTargetPlatformVersion>10.0.15063.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0.16299.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|Win32'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|Win32'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|Win32'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|Win32'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|Win32'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|Win32'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <CharacterSet>Unicode</CharacterSet>
@@ -118,44 +37,12 @@
     <CharacterSet>Unicode</CharacterSet>
     <PlatformToolset>v141</PlatformToolset>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|x64'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>false</WholeProgramOptimization>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|x64'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <CharacterSet>Unicode</CharacterSet>
-    <PlatformToolset>v141</PlatformToolset>
-  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='release|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <CharacterSet>Unicode</CharacterSet>
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <PlatformToolset>v141</PlatformToolset>
+    <UseOfMfc>false</UseOfMfc>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
@@ -168,46 +55,10 @@
   <!-- End of autonaming -->
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release|Win32'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug|Win32'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='release|x64'" Label="PropertySheets">
@@ -224,18 +75,15 @@
     <TargetName Condition="'$(Configuration)'=='release' Or '$(Configuration)'=='release_MTDLL' Or '$(Configuration)'=='debug' Or '$(Configuration)'=='debug_MTDLL'">$(ProjectName)ODBC$(C_BITNESS)</TargetName>
     <TargetName Condition="'$(Configuration)'=='release_Server' Or '$(Configuration)'=='release_MTDLL_Server' Or '$(Configuration)'=='debug_Server' Or '$(Configuration)'=='debug_MTDLL_Server'">$(ProjectName)Server$(C_BITNESS)</TargetName>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|Win32'">
-    <PostBuildEventUseInBuild />
-  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug|Win32'">
     <ClCompile>
       <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(THRIFT_ROOT)\lib\cpp\src\;$(BOOST_ROOT);$(ProjectDir)\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;_DEBUG;_LIB;SIMBA;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>false</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <FloatingPointModel>Strict</FloatingPointModel>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <PrecompiledHeader>
@@ -251,9 +99,9 @@
     </ProjectReference>
     <Link>
       <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libssl.lib;libcrypto.lib</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\lib\$(C_BLD_DIR);$(BOOST)\lib;$(THRIFT_ROOT)\x$(C_BITNESS)\$(Configuration);$(OPENSSL_ROOT_DIR)\lib;$(OutDir)</AdditionalLibraryDirectories>
       <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
       <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
@@ -274,6 +122,12 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
     </ResourceCompile>
+    <PreBuildEvent>
+      <Command>thrift -r -gen cpp $(ProjectDir)\..\mapd.thrift &amp; thrift -r -gen cpp  $(ProjectDir)\..\mapd.thrift</Command>
+    </PreBuildEvent>
+    <PreBuildEvent>
+      <Message>THRIFT GEN</Message>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug|x64'">
     <Midl>
@@ -282,11 +136,11 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <ClCompile>
       <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;_DEBUG;_LIB;SIMBA;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir);.\odbc_connector;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(THRIFT_ROOT)\lib\cpp\src\;$(BOOST_ROOT);$(ProjectDir)\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;_DEBUG;_LIB;SIMBA;BOOST_CONFIG_SUPPRESS_OUTDATED_MESSAGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>false</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <FloatingPointModel>Strict</FloatingPointModel>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <PrecompiledHeader>
@@ -296,15 +150,16 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
       <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
+      <ShowIncludes>false</ShowIncludes>
     </ClCompile>
     <ProjectReference>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
     <Link>
       <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libssl.lib;libcrypto.lib</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\lib\$(C_BLD_DIR);$(BOOST)\lib;$(THRIFT_ROOT)\x$(C_BITNESS)\$(Configuration);$(OPENSSL_ROOT_DIR)\lib;$(OutDir)</AdditionalLibraryDirectories>
       <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
       <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
@@ -317,20 +172,26 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     </Link>
     <PostBuildEvent>
       <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
+      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_64.dll" "$(TargetDir)"
+xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_64.dll" "$(TargetDir)"
+xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_64.dll" "$(TargetDir)"
 xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
       </Command>
     </PostBuildEvent>
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
     </ResourceCompile>
+    <PreBuildEvent>
+      <Command>thrift -r -gen cpp $(ProjectDir)\..\mapd.thrift &amp; thrift -r -gen cpp  $(ProjectDir)\..\mapd.thrift</Command>
+    </PreBuildEvent>
+    <PreBuildEvent>
+      <Message>THRIFT GEN</Message>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release|Win32'">
     <ClCompile>
       <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir);.\odbc_connector;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(THRIFT_ROOT)\lib\cpp\src\;$(BOOST_ROOT);$(ProjectDir)\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;NDEBUG;_LIB;SIMBA;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <FloatingPointModel>Strict</FloatingPointModel>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -339,7 +200,7 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
       <WarningLevel>Level4</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
     </ClCompile>
@@ -348,9 +209,9 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     </ProjectReference>
     <Link>
       <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libssl.lib;libcrypto.lib</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\lib\$(C_BLD_DIR);$(BOOST)\lib;$(THRIFT_ROOT)\x$(C_BITNESS)\$(Configuration);$(OPENSSL_ROOT_DIR)\lib;$(OutDir)</AdditionalLibraryDirectories>
       <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
       <GenerateMapFile>true</GenerateMapFile>
       <MapExports>true</MapExports>
@@ -375,6 +236,10 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
     </ResourceCompile>
+    <PreBuildEvent>
+      <Command>thrift -r -gen cpp $(ProjectDir)\..\mapd.thrift &amp; thrift -r -gen cpp  $(ProjectDir)\..\mapd.thrift</Command>
+      <Message>THRIFT GEN</Message>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release|x64'">
     <Midl>
@@ -382,7 +247,7 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     </Midl>
     <ClCompile>
       <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir);.\odbc_connector;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(THRIFT_ROOT)\lib\cpp\src\;$(BOOST_ROOT);$(ProjectDir)\..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;NDEBUG;_LIB;SIMBA;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <FloatingPointModel>Strict</FloatingPointModel>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -391,7 +256,7 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
       <WarningLevel>Level4</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
     </ClCompile>
@@ -400,9 +265,9 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     </ProjectReference>
     <Link>
       <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libssl.lib;libcrypto.lib</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\lib\$(C_BLD_DIR);$(BOOST)\lib;$(THRIFT_ROOT)\x$(C_BITNESS)\$(Configuration);$(OPENSSL_ROOT_DIR)\lib;$(OutDir)</AdditionalLibraryDirectories>
       <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
       <GenerateMapFile>true</GenerateMapFile>
       <MapExports>true</MapExports>
@@ -424,599 +289,22 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
     </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>..\;.\;C:\thrift-0.10.0\lib\cpp\src\;C:\boost_32_bit_1_63_0\;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;NOMINMAX;WIN32;_DEBUG;_LIB;SIMBA;_SCL_SECURE_NO_WARNINGS</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libthriftnb.lib;c:\boost_1_63_0\bin.v2\libs\regex\build\msvc-14.0\debug\link-static\threading-multi\libboost_regex-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\chrono\build\msvc-14.0\debug\link-static\threading-multi\libboost_chrono-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\system\build\msvc-14.0\debug\link-static\threading-multi\libboost_system-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\date_time\build\msvc-14.0\debug\link-static\threading-multi\libboost_date_time-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\thread\build\msvc-14.0\debug\link-static\threading-multi\libboost_thread-vc140-mt-gd-1_63.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>c:\boost_32_bit_1_63_0\stage\lib;C:\Simba Technologies\SimbaEngineSDK\10.1\DataAccessComponents\Lib\Windows_vs2015\debug32md;C:\Simba Technologies\SimbaEngineSDK\10.1\Examples\Builds\Bin\Windows_vs2015\release32md;c:\thrift-0.10.0\lib\cpp\Debug</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <SubSystem>Console</SubSystem>
-    </Link>
-    <PostBuildEvent>
-      <Message>
-      </Message>
-      <Command>xcopy /Y /D "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll"
-xcopy /Y /D "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y /D "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y /D "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-      </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>..\;.\;C:\thrift-0.10.0\lib\cpp\src\;C:\boost_1_63_0\;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;_DEBUG;_LIB;NOMINMAX;SIMBA;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-      <UndefinePreprocessorDefinitions>
-      </UndefinePreprocessorDefinitions>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libthriftnb.lib;c:\boost_1_63_0\bin.v2\libs\regex\build\msvc-14.0\debug\address-model-64\link-static\threading-multi\libboost_regex-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\chrono\build\msvc-14.0\debug\address-model-64\link-static\threading-multi\libboost_chrono-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\system\build\msvc-14.0\debug\address-model-64\link-static\threading-multi\libboost_system-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\date_time\build\msvc-14.0\debug\address-model-64\link-static\threading-multi\libboost_date_time-vc140-mt-gd-1_63.lib;c:\boost_1_63_0\bin.v2\libs\thread\build\msvc-14.0\debug\address-model-64\link-static\threading-multi\libboost_thread-vc140-mt-gd-1_63.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR);c:\thrift-0.10.0\lib\cpp\x64\Debug</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-      <SubSystem>Windows</SubSystem>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>..\;.\;C:\thrift-0.10.0\lib\cpp\src\;C:\boost_32_bit_1_63_0\;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>NOMINMAX;UNICODE;_UNICODE;WIN32;NDEBUG;_LIB;SIMBA;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libthriftnb.lib;c:\boost_1_63_0\bin.v2\libs\regex\build\msvc-14.0\release\link-static\threading-multi\libboost_regex-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\chrono\build\msvc-14.0\release\link-static\threading-multi\libboost_chrono-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\system\build\msvc-14.0\release\link-static\threading-multi\libboost_system-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\date_time\build\msvc-14.0\release\link-static\threading-multi\libboost_date_time-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\thread\build\msvc-14.0\release\link-static\threading-multi\libboost_thread-vc140-mt-1_63.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>c:\boost_32_bit_1_63_0\stage\lib;C:\Simba Technologies\SimbaEngineSDK\10.1\DataAccessComponents\Lib\Windows_vs2015\release32md;C:\Simba Technologies\SimbaEngineSDK\10.1\Examples\Builds\Bin\Windows_vs2015\release32md;c:\thrift-0.10.0\lib\cpp\Release</AdditionalLibraryDirectories>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>..\;.;C:\thrift-0.10.0\lib\cpp\src\;C:\boost_1_63_0\;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>NOMINMAX;UNICODE;_UNICODE;_WIN64;NDEBUG;_LIB;SIMBA;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalOptions>/DEF:"exports.def" %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>msvcrt.lib;shell32.lib;odbccp32.lib;SimbaDSI.lib;SimbaODBC.lib;SimbaSupport.lib;User32.lib;libthrift.lib;libthriftnb.lib;c:\boost_1_63_0\bin.v2\libs\regex\build\msvc-14.0\release\address-model-64\link-static\threading-multi\libboost_regex-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\chrono\build\msvc-14.0\release\address-model-64\link-static\threading-multi\libboost_chrono-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\system\build\msvc-14.0\release\address-model-64\link-static\threading-multi\libboost_system-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\date_time\build\msvc-14.0\release\address-model-64\link-static\threading-multi\libboost_date_time-vc140-mt-1_63.lib;c:\boost_1_63_0\bin.v2\libs\thread\build\msvc-14.0\release\address-model-64\link-static\threading-multi\libboost_thread-vc140-mt-1_63.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>c:\PROGRA~2\Windows Kits\8.1\Lib\winv6.3\um\x64;$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR);c:\thrift-0.10.0\lib\cpp\x64\Release</AdditionalLibraryDirectories>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_64.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <AdditionalOptions>
-      </AdditionalOptions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;_DEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <ModuleDefinitionFile>
-      </ModuleDefinitionFile>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_DEBUG;_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_Server|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;_DEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_DEBUG;_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;_DEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <ModuleDefinitionFile>
-      </ModuleDefinitionFile>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_DEBUG;_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='debug_MTDLL_Server|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;_DEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>false</MinimalRebuild>
-      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
-      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_DEBUG;_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;NDEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib;</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <ModuleDefinitionFile>
-      </ModuleDefinitionFile>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_Server|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;NDEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>shell32.lib;odbccp32.lib;User32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|Win32'">
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32;NDEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>User32.lib;shell32.lib;odbccp32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <ModuleDefinitionFile>
-      </ModuleDefinitionFile>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-    </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='release_MTDLL_Server|x64'">
-    <Midl>
-      <TargetEnvironment>X64</TargetEnvironment>
-    </Midl>
-    <ClCompile>
-      <AdditionalOptions>/Gs %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>.;.\Core;.\DataEngine;.\DataEngine\Metadata;.\Resources;.\Setup;$(SIMBAENGINE_DIR)\Include;$(SIMBAENGINE_DIR)\Include\DSI;$(SIMBAENGINE_DIR)\Include\DSI\Client;$(SIMBAENGINE_DIR)\Include\Support;$(SIMBAENGINE_DIR)\Include\Support\Exceptions;$(SIMBAENGINE_DIR)\Include\Support\TypedDataWrapper;$(SIMBAENGINE_DIR)\Include\Server;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>UNICODE;_UNICODE;_WIN64;NDEBUG;SIMBA;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <FloatingPointModel>Strict</FloatingPointModel>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <PrecompiledHeader>
-      </PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <ProgramDataBaseFileName>$(IntDir)$(TargetName)2.pdb</ProgramDataBaseFileName>
-    </ClCompile>
-    <ProjectReference>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <Link>
-      <AdditionalDependencies>User32.lib;shell32.lib;odbccp32.lib;SimbaServer.lib;SimbaServerMain.lib;SimbaDSI.lib;SimbaSupport.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libcrypto.lib;$(SIMBAENGINE_THIRDPARTY_DIR)/openssl/$(S_OPENSSL_V)/$(C_BLD_RELDIR)/lib/libssl.lib</AdditionalDependencies>
-      <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
-      <AdditionalLibraryDirectories>$(SIMBAENGINE_DIR)\Lib\$(C_BLD_DIR)</AdditionalLibraryDirectories>
-      <GenerateMapFile>true</GenerateMapFile>
-      <MapExports>true</MapExports>
-      <SubSystem>Console</SubSystem>
-      <RandomizedBaseAddress>false</RandomizedBaseAddress>
-      <DataExecutionPrevention>
-      </DataExecutionPrevention>
-      <TargetMachine>MachineX64</TargetMachine>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-    </Link>
-    <PostBuildEvent>
-      <Message>Copying ICU DLLs and Error Messages...</Message>
-      <Command>xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicudt53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuin53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\icu\53.1.x\$(C_BLD_RELDIR)\lib\sbicuuc53_32.dll" "$(TargetDir)"
-xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\bin\lib*.dll" "$(TargetDir)"
-      </Command>
-    </PostBuildEvent>
-    <ResourceCompile>
-      <AdditionalIncludeDirectories>$(SIMBAENGINE_DIR)\Include</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_UNICODE;UNICODE;SERVERTARGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ResourceCompile>
+    <PreBuildEvent>
+      <Command>thrift -r -gen cpp $(ProjectDir)\..\mapd.thrift &amp; thrift -r -gen cpp  $(ProjectDir)\..\mapd.thrift</Command>
+    </PreBuildEvent>
+    <PreBuildEvent>
+      <Message>THRIFT GEN </Message>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <None Include="exports.def" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\gen-cpp\completion_hints_constants.cpp" />
-    <ClCompile Include="..\gen-cpp\completion_hints_types.cpp" />
-    <ClCompile Include="..\gen-cpp\MapD.cpp" />
-    <ClCompile Include="..\gen-cpp\mapd_constants.cpp" />
-    <ClCompile Include="..\gen-cpp\mapd_types.cpp" />
+    <ClCompile Include="gen-cpp\completion_hints_constants.cpp" />
+    <ClCompile Include="gen-cpp\completion_hints_types.cpp" />
+    <ClCompile Include="gen-cpp\MapD.cpp" />
+    <ClCompile Include="gen-cpp\mapd_constants.cpp" />
+    <ClCompile Include="gen-cpp\mapd_types.cpp" />
     <ClCompile Include="Core\MapDPersistentClient.cpp" />
     <ClCompile Include="Core\ULConnection.cpp" />
     <ClCompile Include="Core\ULConnectionDialog.cpp" />
@@ -1043,11 +331,11 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <ClCompile Include="Setup\ULTestResultDialog.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\gen-cpp\completion_hints_constants.h" />
-    <ClInclude Include="..\gen-cpp\completion_hints_types.h" />
-    <ClInclude Include="..\gen-cpp\MapD.h" />
-    <ClInclude Include="..\gen-cpp\mapd_constants.h" />
-    <ClInclude Include="..\gen-cpp\mapd_types.h" />
+    <ClInclude Include="gen-cpp\completion_hints_constants.h" />
+    <ClInclude Include="gen-cpp\completion_hints_types.h" />
+    <ClInclude Include="gen-cpp\MapD.h" />
+    <ClInclude Include="gen-cpp\mapd_constants.h" />
+    <ClInclude Include="gen-cpp\mapd_types.h" />
     <ClInclude Include="Core\MapDPersistentClient.h" />
     <ClInclude Include="Core\ULConnection.h" />
     <ClInclude Include="Core\ULConnectionDialog.h" />
@@ -1079,9 +367,7 @@ xcopy /Y "$(SIMBAENGINE_THIRDPARTY_DIR)\openssl\$(S_OPENSSL_V)\$(C_BLD_RELDIR)\b
     <Image Include="Resources\mapd_logo_primary_RGB_dk.ico" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="Resources\UltraLight.rc">
-      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='release_MTDLL|x64'">/fm myversion</AdditionalOptions>
-    </ResourceCompile>
+    <ResourceCompile Include="Resources\UltraLight.rc" />
     <ResourceCompile Include="Resources\UltraLightVersion.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

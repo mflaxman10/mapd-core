@@ -7,6 +7,7 @@
 // =================================================================================================
 
 #include "ULResultSet.h"
+#include <cmath>
 #include "BadColumnException.h"
 #include "DSIColumnMetadata.h"
 #include "DSIResultSetColumn.h"
@@ -31,6 +32,7 @@
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
+std::pair<time_t, long> adjust_time(time_t t, int precision);
 
 // Public
 // ==========================================================================================
@@ -133,7 +135,10 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
       *reinterpret_cast<simba_double64*>(in_data->GetBuffer()) =
           static_cast<const simba_double64>(datumVal.real_val);
       return false;
-
+    case TDatumType::POLYGON:
+    case TDatumType::MULTIPOLYGON:
+    case TDatumType::POINT:
+    case TDatumType::LINESTRING:
     case TDatumType::STR: {
       // This utility function will automatically handle chunking data back if the amount
       // of data in the column exceeds the amount of data requested, which will result in
@@ -163,19 +168,25 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
       SQL_TIMESTAMP_STRUCT stmp;
       std::tm tm_struct;
       time_t t = datumVal.int_val;
+
+      int p = m_mapd_rows.row_desc[in_column].col_type.precision;
+      std::pair<time_t, long> adjusted = adjust_time(t, p);
+
 #ifdef _WIN32
-      pt = boost::posix_time::from_time_t(t);
+      pt = boost::posix_time::from_time_t(adjusted.first);
       tm_struct = boost::posix_time::to_tm(pt);
 #else
-      gmtime_r(&t, &tm_struct);
+      gmtime_r(&adjusted.first, &tm_struct);
 #endif
+
       stmp.year = tm_struct.tm_year + 1900;
       stmp.month = tm_struct.tm_mon + 1;
       stmp.day = tm_struct.tm_mday;
       stmp.hour = tm_struct.tm_hour;
       stmp.minute = tm_struct.tm_min;
       stmp.second = tm_struct.tm_sec;
-      stmp.fraction = 0;
+
+      stmp.fraction = adjusted.second;
       memcpy(in_data->GetBuffer(), &stmp, sizeof(SQL_TIMESTAMP_STRUCT));
       return false;
     }
@@ -207,6 +218,42 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
   }
 }
 
+std::pair<time_t, long> adjust_time(time_t t, int precision) {
+  unsigned int scale = 0;
+  unsigned int rescale = 0;
+  switch (precision) {
+    case 0:
+      return std::pair<time_t, long>(t, 0);
+    case 3:
+      scale = 1000;
+      rescale = 1000000;
+      break;
+    case 6:
+      scale = 1000000;
+      rescale = 1000;
+      break;
+    case 9:
+      scale = 1000000000;
+      rescale = 1;
+      break;
+    default:
+      throw std::invalid_argument("precision");
+  }
+#ifdef WIN32
+  long fraction = abs(t) % scale;
+#else
+  long fraction = labs(t) % scale;
+#endif
+  if (t < 0)
+    fraction = -fraction;
+  // standardise fraction
+  fraction = (fraction + scale) % scale;
+  // rescale to precision unit
+  fraction *= rescale;
+  t /= scale;
+  t -= (t <= 0 && fraction != 0) ? 1 : 0;
+  return std::pair<time_t, long>(t, fraction);
+}
 // Protected
 // =======================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -287,6 +334,14 @@ void ULResultSet::InitializeColumns() {
         dataType = SQL_VARCHAR;
         labelName = L"VARCHAR";
         break;
+      case TDatumType::POLYGON:
+      case TDatumType::LINESTRING:
+      case TDatumType::MULTIPOLYGON:
+      case TDatumType::POINT:
+        colMetadata->m_charOrBinarySize = MAX_VARCHAR_LEN;
+        dataType = SQL_VARCHAR;
+        labelName = L"VARCHAR";
+        break;
       case TDatumType::TIME:
         dataType = SQL_TYPE_TIME;
         labelName = L"TIME";
@@ -346,7 +401,7 @@ void ULResultSet::InitializeColumns() {
         sqlMeta->SetScale(mapd_column.col_type.scale);
         sqlMeta->SetPrecision(mapd_column.col_type.precision);
         /*
-                        std::cout << "col precision is " <<
+           std::cout << "col precision is " <<
            mapd_column.col_type.precision; std::cout << " col scale is " <<
            mapd_column.col_type.scale; std::cout << " display size is " <<
            sqlMeta->GetDisplaySize(0); std::cout << " columnSize " <<
@@ -375,9 +430,12 @@ void ULResultSet::InitializeColumns() {
         break;
       }
       case SQL_TYPE_TIMESTAMP: {
-        sqlMeta->SetPrecision(0);
-        sqlMeta->SetColumnSize(19);
-        sqlMeta->SetScale(0);
+        sqlMeta->SetPrecision(mapd_column.col_type.precision);
+        if (mapd_column.col_type.precision != 0)
+          sqlMeta->SetColumnSize(19 + 1 + mapd_column.col_type.precision);
+        else
+          sqlMeta->SetColumnSize(19);
+        sqlMeta->SetScale(mapd_column.col_type.scale);
         break;
       }
     }

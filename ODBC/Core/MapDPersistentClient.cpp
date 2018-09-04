@@ -106,6 +106,24 @@ void MapDPersistentClient::sql_execute(TQueryResult& _return,
       }
     }
   }
+#if 0
+  std::cout << "\nsql_execute query " << query << "\n";
+  std::cout << "\trow num col descriptions returned " << _return.row_set.row_desc.size() << "\n";
+  for(unsigned int i = 0; i < _return.row_set.row_desc.size(); ++i) {
+    std::cout << "col name    [" << _return.row_set.row_desc[i].col_name << "]\n";
+    std::cout << "col_type" << _return.row_set.row_desc[i].col_type << "\n";
+    std::cout << "source name [" << _return.row_set.row_desc[i].src_name << "]\n";
+  }
+  std::cout << "\tsql_execute rows returned " << _return.row_set.rows.size() << "\n";
+  if (_return.row_set.rows.size() > 0)
+    std::cout << "\t\tsql_execute cols with rows " << _return.row_set.rows[0].cols.size() << "\n";
+  for(unsigned int i = 0; i < _return.row_set.rows.size(); ++i) {
+    for(unsigned int j = 0; j < _return.row_set.rows[i].cols.size(); ++j) {
+      std::cout << "" << _return.row_set.rows[i].cols[j].val.int_val << ":";
+    }
+    std::cout << "\n";
+  }
+#endif
 }
 
 void MapDPersistentClient::get_tables(std::vector<std::string>& _return,

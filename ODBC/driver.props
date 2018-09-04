@@ -35,7 +35,7 @@
 
   <PropertyGroup Condition="'$(Configuration)'=='debug' Or '$(Configuration)'=='debug_Server' Or '$(Configuration)'=='debug_ODBC' Or '$(Configuration)'=='debug_OLEDB' Or '$(Configuration)'=='debug_ODBC+OLEDB'" Label="UserMacros">
     <C_CONF>debug</C_CONF>
-    <C_CONF_SUFFIX>mt</C_CONF_SUFFIX>
+    <C_CONF_SUFFIX>md</C_CONF_SUFFIX>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='debug_MTDLL' Or '$(Configuration)'=='debug_MTDLL_Server' Or '$(Configuration)'=='debug_MTDLL_ODBC' Or '$(Configuration)'=='debug_MTDLL_OLEDB' Or '$(Configuration)'=='debug_MTDLL_ODBC+OLEDB'" Label="UserMacros">
     <C_CONF>debug</C_CONF>
@@ -43,7 +43,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='release' Or '$(Configuration)'=='release_Server' Or '$(Configuration)'=='release_ODBC' Or '$(Configuration)'=='release_OLEDB' Or '$(Configuration)'=='release_ODBC+OLEDB'" Label="UserMacros">
     <C_CONF>release</C_CONF>
-    <C_CONF_SUFFIX>mt</C_CONF_SUFFIX>
+    <C_CONF_SUFFIX>md</C_CONF_SUFFIX>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='release_MTDLL' Or '$(Configuration)'=='release_MTDLL_Server' Or '$(Configuration)'=='release_MTDLL_ODBC' Or '$(Configuration)'=='release_MTDLL_OLEDB' Or '$(Configuration)'=='release_MTDLL_ODBC+OLEDB'" Label="UserMacros">
     <C_CONF>release</C_CONF>

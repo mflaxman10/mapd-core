@@ -368,7 +368,7 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog) {
                        &cbData);
 #endif
   CString driverVersion("v");
-  driverVersion += MAPD_DRIVER_VERSION;
+  driverVersion += MAPD_ODBC_VERSION;
   SetDlgItemText(in_dialogHandle, IDC_STATIC_VERSION, driverVersion);
 
   ULResourceHelper::LoadStringResource(IDS_BUTTON_TEST, string);

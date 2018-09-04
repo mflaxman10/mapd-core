@@ -115,15 +115,13 @@
       <Filter>Setup</Filter>
     </ClCompile>
     <ClCompile Include="Main_Windows.cpp" />
-    <ClCompile Include="..\gen-cpp\MapD.cpp">
-      <Filter>Thrift</Filter>
-    </ClCompile>
-    <ClCompile Include="..\gen-cpp\mapd_constants.cpp">
-      <Filter>Thrift</Filter>
-    </ClCompile>
-    <ClCompile Include="..\gen-cpp\mapd_types.cpp">
-      <Filter>Thrift</Filter>
-    </ClCompile>
+    <ClCompile Include="Core\MapDPersistentClient.cpp" />
+    <ClCompile Include="DataEngine\metadata\ULTablePrivMetadataSource.cpp" />
+    <ClCompile Include="gen-cpp\completion_hints_constants.cpp" />
+    <ClCompile Include="gen-cpp\completion_hints_types.cpp" />
+    <ClCompile Include="gen-cpp\MapD.cpp" />
+    <ClCompile Include="gen-cpp\mapd_constants.cpp" />
+    <ClCompile Include="gen-cpp\mapd_types.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Setup\ULDSNConfiguration.h">
@@ -145,9 +143,6 @@
       <Filter>Core\Include</Filter>
     </ClInclude>
     <ClInclude Include="DataEngine\ULDataEngine.h">
-      <Filter>DataEngine\Include</Filter>
-    </ClInclude>
-    <ClInclude Include="DataEngine\ULPersonTable.h">
       <Filter>DataEngine\Include</Filter>
     </ClInclude>
     <ClInclude Include="DataEngine\ULResultSet.h">
@@ -199,15 +194,13 @@
       <Filter>Setup\Include</Filter>
     </ClInclude>
     <ClInclude Include="UltraLight.h" />
-    <ClInclude Include="..\gen-cpp\MapD.h">
-      <Filter>Thrift\Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\gen-cpp\mapd_constants.h">
-      <Filter>Thrift\Include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\gen-cpp\mapd_types.h">
-      <Filter>Thrift\Include</Filter>
-    </ClInclude>
+    <ClInclude Include="Core\MapDPersistentClient.h" />
+    <ClInclude Include="DataEngine\metadata\ULTablePrivMetadataSource.h" />
+    <ClInclude Include="gen-cpp\completion_hints_constants.h" />
+    <ClInclude Include="gen-cpp\completion_hints_types.h" />
+    <ClInclude Include="gen-cpp\MapD.h" />
+    <ClInclude Include="gen-cpp\mapd_constants.h" />
+    <ClInclude Include="gen-cpp\mapd_types.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="Resources\mapd_logo_primary_RGB_dk.ico">

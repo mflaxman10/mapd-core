@@ -16,6 +16,16 @@ namespace QueryRenderer {
 
 using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
 
+class ProjectionShaderPolicy {
+ public:
+  virtual ~ProjectionShaderPolicy() {}
+
+  virtual void updateShader(
+      std::string& markShaderSrc,
+      const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
+      const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const = 0;
+};
+
 class Projection : public JSONRefObject {
  public:
   Projection(const rapidjson::Value& obj,
@@ -39,11 +49,9 @@ class Projection : public JSONRefObject {
       const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
       const RootCache* root_cache_ptr) const = 0;
 
-  template <class MARK_PROJECTION_POLICY>
-  void updateShader(std::string& shaderSrc, MARK_PROJECTION_POLICY const& MarkPolicy) {
+  void updateShader(std::string& shaderSrc, const ProjectionShaderPolicy& mark_policy) {
     auto projectionShaderSrc = getShaderSrc();
-    MARK_PROJECTION_POLICY::UpdateShader(
-        shaderSrc, projectionShaderSrc.x, projectionShaderSrc.y);
+    mark_policy.updateShader(shaderSrc, projectionShaderSrc.x, projectionShaderSrc.y);
   }
 
   ProjectionType type() const { return _type; }

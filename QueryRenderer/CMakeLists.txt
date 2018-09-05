@@ -98,7 +98,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/SymbolMark_Proc.cpp 
   Marks/RenderProperty.cpp 
   Marks/Utils.cpp 
-  Marks/Enums.cpp)
+  Marks/Enums.cpp
+  Marks/MarkProjectionShaderPolicy.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES 
   Rendering/QueryAccumTxPool.cpp 

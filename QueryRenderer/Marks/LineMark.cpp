@@ -5,6 +5,7 @@
 #include "../Data/QueryLineDataTable.h"
 #include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
+#include "MarkProjectionShaderPolicy.h"
 
 using namespace gl;
 
@@ -22,28 +23,6 @@ inline std::string getLineBlockName() {
   return "LineData";
 }
 }  // namespace
-
-struct LineMarkProjectionPolicy {
-  static void UpdateShader(std::string& markShaderSrc,
-                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
-    auto declFuncRange =
-        ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(DeclFuncNameStr));
-    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
-
-    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
-  }
-
-  static constexpr char DeclFuncNameStr[] = "projectx";
-};
-constexpr char LineMarkProjectionPolicy::DeclFuncNameStr[];
 
 LineMark::LineMark(const Value& obj,
                    const rapidjson::Pointer& objPath,
@@ -259,13 +238,6 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
                                const BaseRenderPropertyConstSet& props,
                                const std::string& ssboName,
                                const std::string& ssboInstanceName) {
-  // update all the types first
-  for (const auto& prop : props) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrc);
-    }
-  }
-
   // TODO(croot): support per vertex colors?
   bool usePerVertColor = false;
   for (auto& shaderSrc : shaderSrcs) {
@@ -292,91 +264,17 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
         shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
   }
 
-  bool useSSBO = (_ssboProps.size() > 0);
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
-  }
-
-  for (auto& prop : _vboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
-    }
-  }
-
-  for (auto& prop : _ssboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
-    }
-  }
-
-  for (auto& prop : _uniformProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
-    }
-  }
-
-  boost::replace_first(
-      shaderSrcs[0],
-      "<colorConvertSubroutines>",
-      _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
-
-  bool useUniformId = true;
   bool usePerVertId = false;
-
-  if (_ctx->doHitTest()) {
-    useUniformId = false;
-  }
-
-  if (hasProjection()) {
-    const auto projectionPtr = getProjection();
-    RUNTIME_EX_ASSERT(
-        projectionPtr,
-        "Line mark references projection but no projection object was found.");
-    projectionPtr->updateShader(shaderSrcs[0], LineMarkProjectionPolicy());
-  }
-
   for (auto& shaderSrc : shaderSrcs) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
   }
 
-  QueryShaderStorageBufferShPtr ssbo;
-  if (useSSBO) {
-    // double check the uniform buffer's shader block layout
-    // matches that in the shader
-    CHECK(_dataPtr && _dataPtr->getBaseType() == QueryDataTableBaseType::LINE);
-    ssbo = (_perGpuData.size()
-                ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first)
-                : nullptr);
-    CHECK(ssbo);
-
-    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
-    CHECK(glSsbo->getNumBufferLayouts() == 1);
-    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
-
-    std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        ssboName, ssboInstanceName, ::Rendering::GL::Resources::StorageQualifier::BUFFER);
-
-    std::string propName;
-    std::string colName;
-    for (auto& prop : _ssboProps) {
-      propName = prop->getName();
-      colName = prop->getDataColumnName();
-      CHECK(colName.length() > 0)
-          << "prop " << propName << " isn't initialized with buffer data";
-
-      for (auto& shaderSrc : shaderSrcs) {
-        boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
-        boost::replace_all(shaderSrc,
-                           ssboInstanceName + "[iSSBOIndex].<" + propName + ">",
-                           ssboInstanceName + "[iSSBOIndex]." + colName);
-      }
-    }
-  }
-
-  // Inject scale code as needed and handle projections
-  BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);
+  // Inject all the remaining code
+  BaseMark::_insertPropertyCodeInShaderSrcs(shaderSrcs,
+                                            props,
+                                            MarkProjectionShaderPolicy({&_x, &_y}),
+                                            &ssboName,
+                                            &ssboInstanceName);
 
   // TODO(croot): Make thread safe?
 }

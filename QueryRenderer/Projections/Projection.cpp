@@ -21,11 +21,10 @@ void Projection::updateShaderFunction(
   boost::replace_all(func, "<inTType>", funcType);
 
   auto markFuncRange = ShaderUtils::getGLSLFunctionBounds(markShaderSrc, funcName);
-  RUNTIME_EX_ASSERT(!markFuncRange.empty(),
-                    "MarkProjectionUpdate: Cannot find a properly defined \"" + funcName +
-                        "\" function in the vertex shader.");
 
-  boost::replace_range(markShaderSrc, markFuncRange, func);
+  if (markFuncRange) {
+    boost::replace_range(markShaderSrc, markFuncRange, func);
+  }
 }
 
 bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,

@@ -17,8 +17,26 @@ namespace QueryRenderer {
 
 using ::Rendering::GL::Resources::GLShader;
 
+class MarkProjectionShaderPolicy;
+
 class BaseMark {
  public:
+  // for multi-index hash-by-property-name tag
+  struct PropertyName {};
+  typedef boost::multi_index_container<
+      const BaseRenderProperty*,
+      boost::multi_index::indexed_by<
+          boost::multi_index::ordered_unique<
+              boost::multi_index::identity<const BaseRenderProperty*>>,
+
+          boost::multi_index::hashed_unique<
+              boost::multi_index::tag<PropertyName>,
+              boost::multi_index::const_mem_fun<BaseRenderProperty,
+                                                std::string,
+                                                &BaseRenderProperty::getName>>>>
+      PropMap;
+  using PropMap_by_Name = PropMap::index<PropertyName>::type;
+
   BaseMark(GeomType geomType,
            const QueryRendererContextShPtr& ctx,
            const rapidjson::Value& obj,
@@ -147,23 +165,6 @@ class BaseMark {
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
 
-  // for multi-index hash-by-property-name tag
-  struct PropertyName {};
-  typedef boost::multi_index_container<
-      const BaseRenderProperty*,
-      boost::multi_index::indexed_by<
-          boost::multi_index::ordered_unique<
-              boost::multi_index::identity<const BaseRenderProperty*>>,
-
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<PropertyName>,
-              boost::multi_index::const_mem_fun<BaseRenderProperty,
-                                                std::string,
-                                                &BaseRenderProperty::getName>>>>
-      PropMap;
-
-  typedef PropMap::index<PropertyName>::type PropMap_by_Name;
-
   PerGpuDataMap _perGpuData;
   QueryRendererContextShPtr _ctx;
   QueryDataTableBaseType _baseType;
@@ -205,7 +206,7 @@ class BaseMark {
   virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
 
   void _updateProps(const BaseRenderPropertyConstSet& usedProps, bool force = false);
-  void _updateShader(std::string& vertSrc, std::string& fragSrc);
+  void _insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc);
   void _setKeyInShaderSrc(std::string& shaderSrc);
 
   void _bindUniformProperties(GLShader* activeShader);
@@ -215,8 +216,12 @@ class BaseMark {
                                    const ColorRenderProperty& colorProp,
                                    GLShader::SubroutineMap& subroutineMap);
 
-  void _insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs,
-                                      const BaseRenderPropertyConstSet props);
+  void _insertPropertyCodeInShaderSrcs(
+      std::vector<std::string>& shaderSrcs,
+      const BaseRenderPropertyConstSet props,
+      const MarkProjectionShaderPolicy& projection_policy,
+      const std::string* ssboName = nullptr,
+      const std::string* ssboInstanceName = nullptr);
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:

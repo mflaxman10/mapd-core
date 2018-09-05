@@ -4,6 +4,7 @@
 #include "../Projections/Projection.h"
 #include "../Scales/Utils.h"
 #include "../Utils/ShaderUtils.h"
+#include "MarkProjectionShaderPolicy.h"
 
 namespace QueryRenderer {
 
@@ -668,7 +669,7 @@ void BaseMark::update() {
   _buildVertexArrayObjectFromProperties(dataPtr, forceFill, forceStroke);
 }
 
-void BaseMark::_updateShader(std::string& vertSrc, std::string& fragSrc) {
+void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc) {
   if (hasAccumulator()) {
     const std::string colorFuncName = "getFragColor";
     auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, colorFuncName);
@@ -1176,31 +1177,333 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
   }
 }
 
-void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSrcs,
-                                              const BaseRenderPropertyConstSet props) {
+namespace {
+
+class GLSLAbstractPropWriter {
+ public:
+  GLSLAbstractPropWriter(const BaseRenderProperty* prop) : prop_(prop), prnt_(nullptr) {}
+
+  GLSLAbstractPropWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
+      : prop_(prnt->prop_), prnt_(std::move(prnt)) {}
+
+  virtual ~GLSLAbstractPropWriter() {}
+  virtual std::string getTemplateStr() const = 0;
+  virtual std::string getFinalStr() const = 0;
+
+ protected:
+  const BaseRenderProperty* prop_;
+  const std::unique_ptr<GLSLAbstractPropWriter> prnt_;
+};
+
+class PropArgWriter : public GLSLAbstractPropWriter {
+ public:
+  PropArgWriter(const BaseRenderProperty* prop, const std::string* ssboInstanceName)
+      : GLSLAbstractPropWriter(prop), ssboInstanceName_(ssboInstanceName) {
+    CHECK(!ssboInstanceName || prop->getDataColumnNameRef().length() > 0)
+        << "prop " << prop->getName() << " isn't initialized with buffer data";
+  }
+
+  std::string getTemplateStr() const final {
+    return (ssboInstanceName_
+                ? *ssboInstanceName_ + "[iSSBOIndex].<" + prop_->getName() + ">"
+                : prop_->getName());
+  }
+
+  std::string getFinalStr() const final {
+    return (ssboInstanceName_
+                ? *ssboInstanceName_ + "[iSSBOIndex]." + prop_->getDataColumnName()
+                : prop_->getName());
+  }
+
+ protected:
+  const std::string* ssboInstanceName_;
+};
+
+class DecimalWriter : public GLSLAbstractPropWriter {
+ public:
+  DecimalWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
+      : GLSLAbstractPropWriter(std::move(prnt)) {}
+
+  std::string getTemplateStr() const final { return prnt_->getTemplateStr(); }
+
+  std::string getFinalStr() const final {
+    return "convertDecimalToDouble(" + prnt_->getFinalStr() + ", " + prop_->getName() +
+           "_ExpScale)";
+  }
+};
+
+class ProjectWriter : public GLSLAbstractPropWriter {
+ public:
+  ProjectWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const bool has_proj)
+      : GLSLAbstractPropWriter(std::move(prnt)), has_proj_(has_proj) {}
+
+  std::string getTemplateStr() const final {
+    return "project" + prop_->getName() + "(" + prnt_->getTemplateStr() + ")";
+  }
+
+  std::string getFinalStr() const final {
+    return (has_proj_ ? "project" + prop_->getName() + "(" + prnt_->getFinalStr() + ")"
+                      : prnt_->getFinalStr());
+  }
+
+ private:
+  const bool has_proj_;
+};
+
+class CastWriter : public GLSLAbstractPropWriter {
+ public:
+  CastWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const std::string& cast_str)
+      : GLSLAbstractPropWriter(std::move(prnt)), cast_str_(cast_str) {}
+
+  std::string getTemplateStr() const final {
+    // there should be no casting done in the templatized shaders
+    return prnt_->getTemplateStr();
+  }
+
+  std::string getFinalStr() const final {
+    return cast_str_ + "(" + prnt_->getFinalStr() + ")";
+  }
+
+ private:
+  const std::string cast_str_;
+};  // namespace
+
+class ScaleFunctionWriter : public GLSLAbstractPropWriter {
+ public:
+  ScaleFunctionWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt,
+                      const std::string& orig_func_name,
+                      const std::string& alt_func_name = "")
+      : GLSLAbstractPropWriter(std::move(prnt))
+      , orig_func_name_(orig_func_name)
+      , alt_func_name_(alt_func_name) {}
+
+  std::string getTemplateStr() const final {
+    return orig_func_name_ + "(" + prnt_->getTemplateStr() + ")";
+  }
+
+  std::string getFinalStr() const final {
+    return (alt_func_name_.size() ? alt_func_name_ + "(" + prnt_->getFinalStr() + ")"
+                                  : orig_func_name_ + "(" + prnt_->getFinalStr() + ")");
+  }
+
+ private:
+  const std::string orig_func_name_;
+  std::string alt_func_name_;
+};  // namespace
+
+}  // namespace
+
+void BaseMark::_insertPropertyCodeInShaderSrcs(
+    std::vector<std::string>& shaderSrcs,
+    const BaseRenderPropertyConstSet props,
+
+    const MarkProjectionShaderPolicy& projection_policy,
+    const std::string* ssboName,
+    const std::string* ssboInstanceName) {
   std::string propName, projPropRegexName;
   ShaderUtils::str_itr_range funcRange;
 
+  ////////////////////////////////////////////////////////////////////////////////////////
+  //
+  // This function injects render property-related code into the templatized shader
+  // strings. The shader templates follow fairly strict syntax rules for this injection to
+  // work correctly. The general property rules in the templates are as follows:
+  //
+  // As an example, we'll discuss the following rules using a render property x, which is
+  // a positional property that can be 2d projected (i.e. lat/lon to mercator)
+  //
+  // 1) The following macros for defining the property type (input type & type enum,
+  //    output type & type enum) and use case (uniform or buffer attr,
+  //    input type and type enum, & output type and type enum) defined at the head of the
+  //    shader. Note that if a property is to always be uniform or buffer defined, the
+  //    useU<propname> macro is excluded. Also note that the type enum is used for
+  //    possible type-related macros at other points in the shader:
+  //       useU<propname>
+  //       inT<propname>
+  //       inT<propname>Enum
+  //       outT<propname>
+  //       outT<propname>Enum
+  //
+  //    So, using the example, the x property would defined like so:
+  //      #define useUx <useUx>
+  //      #define inTx <inTxType>
+  //      #define inTxEnum <inTxEnum>
+  //      #define outTx <outTxType>
+  //      #define outTxEnum <outTxEnum>
+  //
+  // 2) The property is the defined using structure like the following:
+  //    #if useUx == 1
+  //      uniform inTx x;
+  //    #else
+  //      in inTx x;
+  //    #endif
+  //      uniform EXP_TYPE x_ExpScale;
+  //
+  //    The x_ExpScale is an additional scale used by decimal attributes. Decimals are
+  //    defined as int64_t with a scale to convert that int into a floating-point value.
+  //    So if x is a decimal, the x_ExpScale would be set to convert the int to a float.
+  //
+  // 3) Every property (other than special properties id & key) have dummy getters such as
+  //    this:
+  //
+  //    outTx getx(in inTx x) {
+  //      #if inTxEnum == outTxEnum
+  //        return x;
+  //      #else
+  //        return outTx(x);
+  //      #endif
+  //    }
+  //
+  //    These dummy getters are swapped out for other transform functions that may be
+  //    defined by scales. The functions by default act as a pass-thru. If no scales are
+  //    defined by the prop, these functions are left alone.
+  //
+  // 4) If a property is a position property that can be 2D projected, then a project
+  //    function is also needed:
+  //
+  //    inTx projectx(in inTx x) {
+  //      return x;
+  //    }
+  //
+  //    Again, this is just a dummy function that gets replaced with projection code if a
+  //    projection is defined. If not, this dummy function is left as is.
+  //
+  // 5) Finally, when a property is first used in the shader, it should be retrieved with
+  //    code such as the following:
+  //
+  //    getx(projectx(x));
+  //
+  ////////////////////////////////////////////////////////////////////////////////////////
+
+  // update all the property types first
+  // This updates this macro property block:
+  //      #define inTx <inTxType>
+  //      #define inTxEnum <inTxEnum>
+  //      #define outTx <outTxType>
+  //      #define outTxEnum <outTxEnum>
+  // To look like this (if x is a double without a scale):
+  //      #define inTx double
+  //      #define inTxEnum 5130
+  //      #define outTx double
+  //      #define outTxEnum 5130
+  //
+  // The enum is the gl type enum (i.e. GL_DOUBLE) cast as an int
+  for (const auto& prop : props) {
+    for (auto& shaderSrc : shaderSrcs) {
+      ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrc);
+    }
+  }
+
+  // update SSBO use flag..
+  // This flag, if active, will define the properties using an ssbo interface block
+  // struct, so properties that can be potentially defined via ssbos can have a different
+  // input source. See: https://www.khronos.org/opengl/wiki/Interface_Block_(GLSL) for
+  // more on interface block structures if curious
+  const bool useSSBO = (ssboName && ssboInstanceName && _ssboProps.size() > 0);
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
+  }
+  if (useSSBO) {
+    // double check the ssbo block layout
+    // matches that in the shader
+    CHECK(_dataPtr);
+    auto ssbo = (_perGpuData.size()
+                     ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first)
+                     : nullptr);
+    CHECK(ssbo);
+
+    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
+    CHECK_EQ(glSsbo->getNumBufferLayouts(), 1);
+    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
+
+    std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
+        *ssboName,
+        *ssboInstanceName,
+        ::Rendering::GL::Resources::StorageQualifier::BUFFER);
+
+    for (auto& shaderSrc : shaderSrcs) {
+      boost::replace_first(shaderSrc, "<" + *ssboInstanceName + ">", shaderBlockCode);
+    }
+  }
+
+  // set the uniform flag for all vbo props to false
+  // i.e. #define useUx <useUx> is set to #define useUx 0
+  for (auto& prop : _vboProps) {
+    for (auto& shaderSrc : shaderSrcs) {
+      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
+    }
+  }
+
+  // set the uniform flag for all ssbo props to false
+  // i.e. #define useUx <useUx> is set to #define useUx 0
+  for (auto& prop : _ssboProps) {
+    for (auto& shaderSrc : shaderSrcs) {
+      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
+    }
+  }
+
+  // set the uniform flag for all uniform props to true
+  // i.e. #define useUx <useUx> is set to #define useUx 1
+  for (auto& prop : _uniformProps) {
+    for (auto& shaderSrc : shaderSrcs) {
+      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
+    }
+  }
+
+  // add the color convert subroutines to the shaders, where applicable
+  for (auto& shaderSrc : shaderSrcs) {
+    boost::replace_first(
+        shaderSrc,
+        "<colorConvertSubroutines>",
+        _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
+  }
+
+  // now update id property, which is not generally found in the
+  // _vboProps/_ssboProps/_uniformProps structs
+  bool useUniformId = true;
+  if (_ctx->doHitTest()) {
+    useUniformId = !(_id.hasVboPtr() || _id.hasSsboPtr());
+  }
+  for (auto& shaderSrc : shaderSrcs) {
+    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
+    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
+  }
+
+  // now inject extra function calls on the property. This can be done either via
+  // scales, projections, decimal-to-double conversion, and/or casting.
   for (auto prop : props) {
-    propName = prop->getName();
-    const std::string propFuncName = prop->getGLSLFunc();
+    std::unique_ptr<GLSLAbstractPropWriter> prop_writer = std::make_unique<PropArgWriter>(
+        prop,
+        (ssboInstanceName && _ssboProps.find(prop) != _ssboProps.end() ? ssboInstanceName
+                                                                       : nullptr));
+
     const auto is_decimal = prop->isDecimal();
+    if (is_decimal) {
+      // adds the decimal conversion function convertDecimalToDouble() around the
+      // property. So:
+      //   getx(projectx(x)) would now be getx(projectx(convertDecimalToDouble(x,
+      //   x_ExpScale)))
+      prop_writer = std::make_unique<DecimalWriter>(std::move(prop_writer));
+    }
 
-    projPropRegexName = addProjectionFuncRegexToProp(propName, propFuncName);
+    propName = prop->getName();
+    if (projection_policy.isProjectionProp(prop)) {
+      // if a projection property, add "projectx" to the getter
+      prop_writer =
+          std::make_unique<ProjectWriter>(std::move(prop_writer), hasProjection());
+    }
 
-    // NOTE(adb): This will NOT match a function that has whitespace or more than one
-    // argument. If such functions are added in the future, we will need to revisit this
-    // expression.
-
-    // TODO(croot): should we handle balanced parentheses matching?
-    // This is not possible with std::regex unless you do some kind of
-    // recursive pattern matching. There are ways to do it with other regex
-    // systems. For example, you can do it with pcre - see https://regex101.com/r/fG4rZ8/3
-    // &
-    // https://www.andrewzammit.com/blog/regexp-matching-balanced-parenthesis-and-quotes-greedy-non-recursive/
-    std::regex funcRegex(propFuncName + "\\((\\s*[\\w\\[\\].<>\\(\\)]*\\s*)\\)");
+    const std::string propFuncName = prop->getGLSLFunc();
     const ScaleRefShPtr& scalePtr = prop->getScaleReference();
     if (scalePtr != nullptr) {
+      // Replace the getter function with the appropriate scale function. Note these are
+      // generally found in the vertex shader, but they can be found in other shaders, so
+      // we need to loop through them all.
+      //
+      // So: getx(projectx(x)) would now be
+      // getQuantitativeScale_x_x(projectx(x)) if a quantitative scale is used, for
+      // example.
+      //
       // NOTE: Because the domains of scales can be coerced into
       // the render property's type, we need to provide a new
       // set of GLSL code for each scale reference, even tho
@@ -1210,16 +1513,21 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
       // shader code here. Domains of certain scales can be coerced,
       // but not all scales, so we can find some optimizations there.
       // Also, ranges can not be coerced, so optimizations can be
-      // do there as well, but it is likely rare that the same
+      // done there as well, but it is likely rare that the same
       // scale be referenced many times at this point (11/9/15), so
-      // it's probably not worth the effort to optimize at this point.
+      // it's probably not worth the effort to optimize.
       std::string suffix = "_" + propName;
       std::string scaleCode = scalePtr->getGLSLCode(suffix);
       std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
 
-      std::regex propArgRegex("(" + funcName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" +
-                              projPropRegexName + "(\\s*\\))");
+      if ((!is_decimal && *prop->getInTypeGL() != *scalePtr->getDomainTypeGL()) ||
+          (is_decimal && *prop->getDecimalTypeGL() != *scalePtr->getDomainTypeGL())) {
+        prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
+      }
+
+      prop_writer = std::make_unique<ScaleFunctionWriter>(
+          std::move(prop_writer), propFuncName, funcName);
 
       bool found = false;
       for (auto& shaderSrc : shaderSrcs) {
@@ -1230,41 +1538,51 @@ void BaseMark::_insertFeatureCodeInShaderSrcs(std::vector<std::string>& shaderSr
         funcRange = ShaderUtils::getGLSLFunctionBounds(shaderSrc, propFuncName);
         if (!funcRange.empty()) {
           found = true;
-
           boost::replace_range(shaderSrc, funcRange, scaleCode);
-
-          if ((!is_decimal && *prop->getInTypeGL() == *scalePtr->getDomainTypeGL()) ||
-              (is_decimal && *prop->getOutTypeGL() == *scalePtr->getDomainTypeGL())) {
-            boost::replace_all(shaderSrc, propFuncName + "(", funcName + "(");
-          } else {
-            shaderSrc = std::regex_replace(
-                shaderSrc, funcRegex, funcName + "(" + domainType + "($1))");
-          }
-
-          if (is_decimal) {
-            shaderSrc = std::regex_replace(shaderSrc,
-                                           propArgRegex,
-                                           "$1convertDecimalToDouble(" + propName + ", " +
-                                               propName + "_ExpScale)$2");
-          }
+          boost::replace_all(
+              shaderSrc, prop_writer->getTemplateStr(), prop_writer->getFinalStr());
         }
       }
 
       RUNTIME_EX_ASSERT(found,
                         std::string(*this) + ": Cannot find a properly defined \"" +
                             propFuncName + "\" function in the shader.");
-    } else if (is_decimal) {
-      std::regex propArgRegex("(" + propFuncName + "[\\w\\[\\].<>\\(\\)\\s]*\\(\\s*)" +
-                              propName + "(\\s*\\))");
-      for (auto& shaderSrc : shaderSrcs) {
-        shaderSrc = std::regex_replace(
-            shaderSrc,
-            propArgRegex,
-            "$1convertDecimalToDouble(" + propName + ", " + propName + "_ExpScale)$2");
+    } else {
+      if (propName != "id") {
+        // the id prop is the only property that can't be given a scale and isn't
+        // defined within a 'getid(id)' function in the shaders, so don't add the
+        // function writer
+        // TODO(croot): if other properties can be defined without a get<propname>()
+        // in the shader, we should consider a more dynamic way to handle that here.
+        prop_writer =
+            std::make_unique<ScaleFunctionWriter>(std::move(prop_writer), propFuncName);
+      }
+      const auto templateProp = prop_writer->getTemplateStr();
+      const auto finalProp = prop_writer->getFinalStr();
+      if (templateProp != finalProp) {
+        for (auto& shaderSrc : shaderSrcs) {
+          boost::replace_all(shaderSrc, templateProp, finalProp);
+        }
       }
     }
   }
-}
+
+  // now inject the projection code:
+  // replace projectx {} with the true projection function
+  if (hasProjection()) {
+    const auto projectionPtr = getProjection();
+    RUNTIME_EX_ASSERT(
+        projectionPtr,
+        "Mark " + std::string(*this) +
+            " references a projection but projection object is uninitialized.");
+    for (auto& shaderSrc : shaderSrcs) {
+      projectionPtr->updateShader(shaderSrc, projection_policy);
+    }
+  }
+
+  // Now inject any accumulation functionality into the shader
+  BaseMark::_insertAccumulationShaderCode(shaderSrcs[0], shaderSrcs[1]);
+}  // namespace QueryRenderer
 
 void BaseMark::_updateProjectionPtr(ProjectionShPtr projectionPtr) {
   _unsubscribeFromProjectionEvent();

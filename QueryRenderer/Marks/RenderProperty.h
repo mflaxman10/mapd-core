@@ -84,6 +84,13 @@ class BaseRenderProperty {
   bool hasSsboPtr(const GpuId& gpuId) const;
 
   bool isDecimal() const { return _decimalExpScale != 0; }
+
+  ::Rendering::GL::TypeGLShPtr getDecimalTypeGL() const {
+    auto rootGpuCache = _ctx->getRootGpuCache();
+    CHECK(rootGpuCache);
+    return std::make_shared<::Rendering::GL::TypeGL<double, 1>>(true);
+  }
+
   bool isUndefined() const { return !_inType && !_outType; }
 
   bool isDataDriven() const { return hasVboPtr() || hasSsboPtr() || usesScaleConfig(); }
@@ -120,6 +127,7 @@ class BaseRenderProperty {
       ::Rendering::GL::Resources::GLShader* activeShader) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
+  const std::string& getDataColumnNameRef() const { return _vboAttrName; }
   const QueryDataTableShPtr& getDataTablePtr() { return _dataPtr; }
 
   bool initGpuResources(const QueryRendererContext* ctx,

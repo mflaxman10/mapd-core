@@ -3,6 +3,7 @@
 #include "../Projections/Projection.h"
 #include "../Scales/ScaleRef.h"
 #include "../Utils/ShaderUtils.h"
+#include "MarkProjectionShaderPolicy.h"
 
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
@@ -20,28 +21,6 @@ using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
 using ::Rendering::GL::Resources::GLShader;
 using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
-
-struct PointMarkProjectionPolicy {
-  static void UpdateShader(std::string& markShaderSrc,
-                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
-    auto declFuncRange = ShaderUtils::getGLSLFunctionBounds(
-        markShaderSrc, std::string(PointMarkProjectionPolicy::DeclFuncNameStr));
-    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
-
-    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
-  }
-
-  static constexpr char DeclFuncNameStr[] = "projectx";
-};
-constexpr char PointMarkProjectionPolicy::DeclFuncNameStr[];
 
 PointMark::PointMark(const Value& obj,
                      const rapidjson::Pointer& objPath,
@@ -229,11 +208,6 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
 }
 
 void PointMark::_updateShader() {
-  // TODO(croot): need to determine a build-appropriate way to access
-  // shaders. The best way probably is to create a cmake build
-  // script that converts all shaders into their own header
-  // files with static strings of the shader's source to access.
-
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
     // early out
     return;
@@ -245,47 +219,9 @@ void PointMark::_updateShader() {
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
-  // update all the types first
-  for (const auto& prop : _usedPropsConst) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrcs[0]);
-  }
-
-  // now set props as uniform or vertex attrs
-  for (auto& prop : _vboProps) {
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], false);
-  }
-
-  for (auto& prop : _uniformProps) {
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], true);
-  }
-
-  boost::replace_first(
-      shaderSrcs[0],
-      "<colorConvertSubroutines>",
-      _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
-
-  bool idUniform = true;
-  if (_ctx->doHitTest()) {
-    idUniform = !_id.hasVboPtr();
-  }
-  ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrcs[0]);
-  ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrcs[0], idUniform);
-  ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrcs[1]);
-  ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrcs[1], idUniform);
-
   // Inject scale code as needed and handle projections
-  BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);
-
-  // Verify projection
-  if (hasProjection()) {
-    const auto projectionPtr = getProjection();
-    RUNTIME_EX_ASSERT(
-        projectionPtr,
-        "Point mark references a projection but no projection object was found.");
-    projectionPtr->updateShader(shaderSrcs[0], PointMarkProjectionPolicy());
-  }
-
-  BaseMark::_updateShader(shaderSrcs[0], shaderSrcs[1]);
+  BaseMark::_insertPropertyCodeInShaderSrcs(
+      shaderSrcs, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
 
   ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;

@@ -1,6 +1,7 @@
 #include "SymbolMark.h"
 #include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
+#include "MarkProjectionShaderPolicy.h"
 
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
@@ -149,38 +150,6 @@ static SymbolMark::CoordDimensionTypes getPosAndDimensionTypes(
 
   return {x, y, width, height};
 }
-
-struct SymbolMarkProjectionPolicy {
-  static void UpdateShader(std::string& markShaderSrc,
-                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
-    auto declFuncRange = ShaderUtils::getGLSLFunctionBounds(
-        markShaderSrc, std::string(SymbolMarkProjectionPolicy::DeclFuncNameStr));
-    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
-
-    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx2", "inTx2", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty2", "inTy2", yProjectionShaderSrcPtr);
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectxc", "inTxc", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectyc", "inTyc", yProjectionShaderSrcPtr);
-  }
-
-  static constexpr char DeclFuncNameStr[] = "projectx";
-};
-constexpr char SymbolMarkProjectionPolicy::DeclFuncNameStr[];
 
 std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> SymbolMark::geomFillData =
     {};
@@ -655,13 +624,6 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
                                  const std::set<const BaseRenderProperty*>& props,
                                  const std::string& ssboName,
                                  const std::string& ssboInstanceName) {
-  // update all the types first
-  for (const auto& prop : props) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrc);
-    }
-  }
-
   // TODO(croot): support per vertex colors?
   bool usePerVertColor = false;
   for (auto& shaderSrc : shaderSrcs) {
@@ -688,80 +650,18 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
         shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
   }
 
-  bool useSSBO = (_ssboProps.size() > 0);
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
-  }
-
-  for (auto& prop : _vboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
-    }
-  }
-
-  for (auto& prop : _ssboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
-    }
-  }
-
-  for (auto& prop : _uniformProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
-    }
-  }
-
-  bool useUniformId = true;
   bool usePerVertId = false;
-
-  if (_ctx->doHitTest()) {
-    useUniformId = !(_id.hasVboPtr() || _id.hasSsboPtr());
-  }
   for (auto& shaderSrc : shaderSrcs) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
-    boost::replace_first(
-        shaderSrc,
-        "<colorConvertSubroutines>",
-        _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
   }
 
-  QueryShaderStorageBufferShPtr ssbo;
-  if (useSSBO) {
-    // double check the uniform buffer's shader block layout
-    // matches that in the shader
-    CHECK(_dataPtr && _dataPtr->getBaseType() == QueryDataTableBaseType::POLY);
-    ssbo = (_perGpuData.size()
-                ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first)
-                : nullptr);
-    CHECK(ssbo);
-
-    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
-    CHECK(glSsbo->getNumBufferLayouts() == 1);
-    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
-
-    std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        ssboName, ssboInstanceName, ::Rendering::GL::Resources::StorageQualifier::BUFFER);
-
-    std::string propName;
-    std::string colName;
-    for (auto& prop : _ssboProps) {
-      propName = prop->getName();
-      colName = prop->getDataColumnName();
-      CHECK(colName.length() > 0)
-          << "prop " << propName << " isn't initialized with buffer data";
-
-      for (auto& shaderSrc : shaderSrcs) {
-        boost::replace_first(shaderSrc, "<" + ssboInstanceName + ">", shaderBlockCode);
-        boost::replace_all(shaderSrc,
-                           ssboInstanceName + "[iSSBOIndex].<" + propName + ">",
-                           ssboInstanceName + "[iSSBOIndex]." + colName);
-      }
-    }
-  }
-  // Inject scale code as needed and handle projections
-  BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, props);
+  // Inject additional code (prop types, scales, projection, casting, etc.)
+  BaseMark::_insertPropertyCodeInShaderSrcs(
+      shaderSrcs,
+      props,
+      MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}),
+      &ssboName,
+      &ssboInstanceName);
 }
 
 void SymbolMark::_updateShader() {
@@ -770,18 +670,6 @@ void SymbolMark::_updateShader() {
     return;
   }
 
-  auto UpdateShaderWithProjection = [&](std::string& vertSrc) {
-    if (hasProjection()) {
-      const auto projectionPtr = getProjection();
-      RUNTIME_EX_ASSERT(
-          projectionPtr,
-          "Symbol mark references projection but no projection object was found.");
-      projectionPtr->updateShader(vertSrc, SymbolMarkProjectionPolicy());
-    }
-  };
-
-  bool doCircleFill = false, doCircleStroke = false, doPolyFill = false,
-       doPolyStroke = false;
   std::vector<std::string> fillShaders, strokeShaders;
   const bool staticShape = isEnumExplicitlyDefined(_shape);
   const bool doFill = _doFill();
@@ -808,7 +696,6 @@ void SymbolMark::_updateShader() {
 
     if (!staticShape ||
         _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
-      doCircleFill = true;
       std::string circleFillVertSrc = fillVertSrc;
       std::string circleFillFragSrc = fillFragSrc;
 
@@ -821,7 +708,6 @@ void SymbolMark::_updateShader() {
 
     if (!staticShape ||
         _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
-      doPolyFill = true;
       boost::replace_first(fillVertSrc, "<isCircle>", "0");
       boost::replace_first(fillFragSrc, "<isCircle>", "0");
       fillShaders.push_back(fillVertSrc);
@@ -829,16 +715,6 @@ void SymbolMark::_updateShader() {
     }
 
     _buildShaderSrc(fillShaders, _usedFillPropsConst);
-
-    UpdateShaderWithProjection(fillShaders[0]);
-    if (doCircleFill && doPolyFill) {
-      UpdateShaderWithProjection(fillShaders[2]);
-    }
-
-    BaseMark::_updateShader(fillShaders[0], fillShaders[1]);
-    if (doCircleFill && doPolyFill) {
-      BaseMark::_updateShader(fillShaders[2], fillShaders[3]);
-    }
   }
 
   const bool doStroke = _doStroke();
@@ -863,8 +739,6 @@ void SymbolMark::_updateShader() {
 
     if (!staticShape ||
         _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
-      doCircleStroke = true;
-
       std::string circleStrokeVertSrc(strokeVertSrc);
       std::string circleStrokeFragSrc(library->get("Marks/symbolTemplate.frag"));
 
@@ -879,7 +753,6 @@ void SymbolMark::_updateShader() {
 
     if (!staticShape ||
         _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
-      doPolyStroke = true;
       boost::replace_first(strokeVertSrc, "<isCircle>", "0");
       std::string strokeGeomSrc(library->get("Marks/lineTemplate.geom"));
       std::string strokeFragSrc(library->get("Marks/lineTemplate.frag"));
@@ -889,16 +762,6 @@ void SymbolMark::_updateShader() {
     }
 
     _buildShaderSrc(strokeShaders, _usedStrokePropsConst);
-
-    UpdateShaderWithProjection(strokeShaders[0]);
-    if (doCircleFill && doPolyFill) {
-      UpdateShaderWithProjection(strokeShaders[3]);
-    }
-
-    BaseMark::_updateShader(strokeShaders[0], strokeShaders[1]);
-    if (doCircleStroke && doPolyStroke) {
-      BaseMark::_updateShader(strokeShaders[3], strokeShaders[4]);
-    }
   }
 
   ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);

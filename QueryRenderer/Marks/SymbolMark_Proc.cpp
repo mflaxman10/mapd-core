@@ -8,6 +8,7 @@
 #include <regex>
 #include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
+#include "MarkProjectionShaderPolicy.h"
 
 using namespace gl;
 
@@ -63,38 +64,6 @@ static SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
 
   return {x, y, width, height};
 }
-
-struct SymbolMark_Proc_ProjectionPolicy {
-  static void UpdateShader(std::string& markShaderSrc,
-                           const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-                           const ProjectionShaderShPtr& yProjectionShaderSrcPtr) {
-    auto declFuncRange = ShaderUtils::getGLSLFunctionBounds(
-        markShaderSrc, std::string(SymbolMark_Proc_ProjectionPolicy::DeclFuncNameStr));
-    auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
-
-    auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
-    markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx", "inTx", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty", "inTy", yProjectionShaderSrcPtr);
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectx2", "inTx2", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projecty2", "inTy2", yProjectionShaderSrcPtr);
-
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectxc", "inTxc", xProjectionShaderSrcPtr);
-    Projection::updateShaderFunction(
-        markShaderSrc, "projectyc", "inTyc", yProjectionShaderSrcPtr);
-  }
-
-  static constexpr char DeclFuncNameStr[] = "projectx";
-};
-constexpr char SymbolMark_Proc_ProjectionPolicy::DeclFuncNameStr[];
 
 SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
                                  const rapidjson::Pointer& objPath,
@@ -578,16 +547,6 @@ void SymbolMark_Proc::_updateShader() {
     return;
   }
 
-  auto UpdateShaderWithProjection = [&](std::string& vertSrc) {
-    if (hasProjection()) {
-      const auto projectionPtr = getProjection();
-      RUNTIME_EX_ASSERT(
-          projectionPtr,
-          "Symbol mark references projection but no projection object was found.");
-      projectionPtr->updateShader(vertSrc, SymbolMark_Proc_ProjectionPolicy());
-    }
-  };
-
   std::vector<std::string> shaderSrcs = {
       _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.vert"),
       _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.frag")};
@@ -605,42 +564,11 @@ void SymbolMark_Proc::_updateShader() {
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
-  // update all the types first
-  for (const auto& prop : _usedProps) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrcs[0]);
-  }
-
-  // not using ssbo
-  CHECK(_ssboProps.size() == 0);
-
-  for (auto& prop : _vboProps) {
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], false);
-  }
-
-  for (auto& prop : _uniformProps) {
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrcs[0], true);
-  }
-
-  bool useUniformId = true;
-  if (_ctx->doHitTest()) {
-    useUniformId = !(_id.hasVboPtr() || _id.hasSsboPtr());
-  }
-  for (auto& shaderSrc : shaderSrcs) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
-  }
-
-  boost::replace_first(
-      shaderSrcs[0],
-      "<colorConvertSubroutines>",
-      _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
-
   // Inject scale code as needed and handle projections
-  BaseMark::_insertFeatureCodeInShaderSrcs(shaderSrcs, _usedPropsConst);
-
-  UpdateShaderWithProjection(shaderSrcs[0]);
-
-  BaseMark::_updateShader(shaderSrcs[0], shaderSrcs[1]);
+  BaseMark::_insertPropertyCodeInShaderSrcs(
+      shaderSrcs,
+      _usedPropsConst,
+      MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
 
   ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, false);
   RootPerGpuDataShPtr qrmGpuData;
@@ -653,10 +581,10 @@ void SymbolMark_Proc::_updateShader() {
         ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
         ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
 
-    // TODO(croot): for marks requiring uniform buffers,
+    // TODO(croot): for marks requiring ssbos,
     // should check the shader block layout attached
-    // to the uniform buffer with that in the shader when the GLShader
-    // is fixed to parse the shader code to add uniform interface block
+    // to the ssbo with that in the shader when the GLShader
+    // is fixed to parse the shader code to add interface block
     // attrs in the order they're defined in the shader because there
     // doesn't seem to be an opengl api to get those in order.
   }

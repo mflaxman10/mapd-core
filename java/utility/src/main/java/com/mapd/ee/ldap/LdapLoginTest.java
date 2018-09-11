@@ -75,9 +75,13 @@ public class LdapLoginTest {
     MapdTestClient su = MapdTestClient.getClient("localhost", 9091, "mapd", "mapd", "HyperInteractive"); 
     
     // create roles
+    su.runSql("CREATE ROLE db_access_role");
     su.runSql("CREATE ROLE sales_role;");
     su.runSql("CREATE ROLE marketing_role;");
     su.runSql("CREATE ROLE guest_role;");
+    
+    // grant access privilege
+    su.runSql("GRANT ACCESS on database mapd to db_access_role;");
     
     // create tables
     su.runSql("CREATE TABLE sales_table (id INTEGER);");
@@ -90,26 +94,26 @@ public class LdapLoginTest {
     su.runSql("GRANT SELECT ON TABLE marketing_table TO marketing_role;");
     su.runSql("GRANT SELECT ON TABLE guest_table TO guest_role;");
 
-    String username = "dba";
-    List<String> roles = asList(username);
+    String username = "dba";	
+    List<String> roles = asList(username, "db_access_role");
     List<String> tables_selectable = asList("sales_table", "marketing_table", "guest_table");
     List<String> tables_not_selectable = asList();
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
     
     username = "jason";
-    roles = asList(username, "sales_role", "marketing_role");
+    roles = asList(username, "sales_role", "marketing_role","db_access_role");
     tables_selectable = asList("sales_table", "marketing_table");
     tables_not_selectable = asList("guest_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
 
     username = "bob";
-    roles = asList(username, "sales_role");
+    roles = asList(username, "sales_role","db_access_role");
     tables_selectable = asList("sales_table");
     tables_not_selectable = asList("marketing_table", "guest_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
     
     username = "bill";
-    roles = asList(username, "marketing_role");
+    roles = asList(username, "marketing_role","db_access_role");
     tables_selectable = asList("marketing_table");
     tables_not_selectable = asList("guest_table", "sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -121,7 +125,7 @@ public class LdapLoginTest {
         "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
     
     username = "jason";
-    roles = asList(username, "marketing_role");
+    roles = asList(username, "marketing_role","db_access_role");
     tables_selectable = asList("marketing_table");
     tables_not_selectable = asList("guest_table", "sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -133,7 +137,7 @@ public class LdapLoginTest {
         "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
     
     username = "jason";
-    roles = asList(username, "marketing_role", "guest_role");
+    roles = asList(username, "marketing_role", "guest_role","db_access_role");
     tables_selectable = asList("marketing_table", "guest_table");
     tables_not_selectable = asList("sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -145,7 +149,7 @@ public class LdapLoginTest {
         "uniqueMember: uid=jason,ou=people,dc=mapd,dc=com");
     
     username = "jason";
-    roles = asList(username, "guest_role");
+    roles = asList(username, "guest_role","db_access_role");
     tables_selectable = asList("guest_table");
     tables_not_selectable = asList("sales_table", "marketing_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -153,13 +157,13 @@ public class LdapLoginTest {
     
     // check that the other users have not changed!
     username = "bob";
-    roles = asList(username, "sales_role");
+    roles = asList(username, "sales_role","db_access_role");
     tables_selectable = asList("sales_table");
     tables_not_selectable = asList("marketing_table", "guest_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
     
     username = "bill";
-    roles = asList(username, "marketing_role");
+    roles = asList(username, "marketing_role","db_access_role");
     tables_selectable = asList("marketing_table");
     tables_not_selectable = asList("guest_table", "sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -172,7 +176,7 @@ public class LdapLoginTest {
         "uniqueMember: uid=dba,ou=people,dc=mapd,dc=com");
 
     username = "dba";
-    roles = asList(username);
+    roles = asList(username,"db_access_role");
     tables_selectable = asList();
     tables_not_selectable = asList("sales_table", "marketing_table", "guest_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
@@ -184,20 +188,20 @@ public class LdapLoginTest {
         "uniqueMember: uid=dba,ou=people,dc=mapd,dc=com");
 
     username = "dba";
-    roles = asList(username);
+    roles = asList(username,"db_access_role");
     tables_selectable = asList("sales_table", "marketing_table", "guest_table");
     tables_not_selectable = asList();
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
    
     // check no monkey business took place
     username = "bob";
-    roles = asList(username, "sales_role");
+    roles = asList(username, "sales_role","db_access_role");
     tables_selectable = asList("sales_table");
     tables_not_selectable = asList("marketing_table", "guest_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
     
     username = "bill";
-    roles = asList(username, "marketing_role");
+    roles = asList(username, "marketing_role","db_access_role");
     tables_selectable = asList("marketing_table");
     tables_not_selectable = asList("guest_table", "sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);

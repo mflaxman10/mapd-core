@@ -110,3 +110,14 @@ uniqueMember: uid=jason,ou=people,dc=mapd,dc=com
 uniqueMember: uid=bill,ou=people,dc=mapd,dc=com
 uniqueMember: uid=bob,ou=people,dc=mapd,dc=com
 
+dn: cn=mapd_db_access_role,ou=groups,dc=mapd,dc=com
+objectclass: top
+objectclass: groupOfUniqueNames
+cn: mapd_db_access_role
+ou: groups
+uniqueMember: uid=mapd,ou=people,dc=mapd,dc=com
+uniqueMember: uid=dba,ou=people,dc=mapd,dc=com
+uniqueMember: uid=jason,ou=people,dc=mapd,dc=com
+uniqueMember: uid=bill,ou=people,dc=mapd,dc=com
+uniqueMember: uid=bob,ou=people,dc=mapd,dc=com
+

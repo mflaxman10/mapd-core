@@ -158,7 +158,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
       const std::shared_ptr<ResultSet>& results,
       const std::string& sqlQuery,
       const std::vector<TargetMetaInfo>&& targetMetaInfo,
-      const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo);
+      const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo,
+      const bool couldRunInSitu);
   bool _executeQuery(const rapidjson::Value* dataObj = nullptr,
                      const std::string& sqlQueryOverride = "");
   virtual void _updateFromJSONObj(const rapidjson::Value& obj,

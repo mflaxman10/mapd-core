@@ -1788,6 +1788,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                             queryStr,
                                             rows,
                                             render_query_data->row_set_mem_owner,
+                                            render_query_data->couldRunInSitu(),
                                             gpuId,
                                             polyByteData,
                                             vertLayout);
@@ -1818,6 +1819,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                               queryStr,
                                               rows,
                                               render_query_data->row_set_mem_owner,
+                                              render_query_data->couldRunInSitu(),
                                               gpuId,
                                               polyByteData,
                                               nullptr);

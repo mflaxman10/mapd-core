@@ -209,7 +209,15 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                          g_enable_dynamic_watchdog,
                          g_dynamic_watchdog_time_limit};
   const auto exe_result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
-
+  const auto could_run_insitu =
+      render_info
+          ->couldRunInSitu();  // needs to be called directly after executeRelAlgQuery &
+                               // before the render...() calls below
+                               // TODO(croot): revisit this function so that it isn't
+                               // stateful Perhaps a finish_execution() method could be
+                               // called at the conclusion of the executeRelAlgQuery above
+                               // that would handle copying state on whether the query
+                               // "could" be run in-situ
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
@@ -301,6 +309,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
           render_info->getQuerySsboLayout(),
           results,
           render_info->hasInSituData(),
+          could_run_insitu,
           render_info->row_set_mem_owner};
 }
 
@@ -349,6 +358,15 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   auto& leaf_aggregator = mapd_handler->leaf_aggregator_;
   const auto agg_result =
       leaf_aggregator.execute(executor, session_info, query_ra, eo, render_info);
+  const auto could_run_insitu =
+      render_info
+          ->couldRunInSitu();  // needs to be called directly after executeRelAlgQuery &
+                               // before the render...() calls below
+                               // TODO(croot): revisit this function so that it isn't
+                               // stateful Perhaps a finish_execution() method could be
+                               // called at the conclusion of the executeRelAlgQuery above
+                               // that would handle copying state on whether the query
+                               // "could" be run in-situ
   const ExecutionResult exe_result(std::move(agg_result.rs),
                                    std::move(agg_result.targets_meta));
   auto execute_time_ms = timer_stop(clock_begin);
@@ -380,6 +398,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
           render_info->getQuerySsboLayout(),
           results,
           render_info->hasInSituData(),
+          could_run_insitu,
           render_info->row_set_mem_owner};
 }
 
@@ -437,7 +456,8 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
         nullptr,  // need the result rows to be set to nullptr in order
                   // for the data associated with this query to be
                   // marked as an agg query
-        true,
+        true,     // setting true here to avoid caching the results,
+        false,
         render_info->row_set_mem_owner);
   }
 
@@ -692,6 +712,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                 nullptr,  // need the result rows to be set to nullptr in order
                           // for the data associated with this query to be
                           // marked as an agg query
+                true,
                 true,
                 render_info->row_set_mem_owner);
           }
@@ -1089,8 +1110,14 @@ void MapDRenderHandler::get_result_row_for_pixel(
                                {}};
         const ResultSet* resultRowPtr;
         const std::vector<TargetMetaInfo>* resultRowShapePtr;
-        std::tie(resultRowPtr, resultRowShapePtr) =
-            render_manager_->getQueryCacheResults(table_id);
+        bool is_projection_query;
+
+        // Note we're grabbing the result set with the appropriate geo return type (if
+        // results have geo)
+        // TODO(croot): handle other geo return types here, such as geojson
+        std::tie(resultRowPtr, resultRowShapePtr, is_projection_query) =
+            render_manager_->getQueryCacheResults(table_id,
+                                                  ResultSet::GeoReturnType::WktString);
 
         if (!resultRowPtr || !resultRowShapePtr->size()) {
           // cached results don't exist for the query. The cache may have been cleared or
@@ -1111,9 +1138,17 @@ void MapDRenderHandler::get_result_row_for_pixel(
 
         size_t i;
         int backref_rowid_idx = -1;
-        TColumnType col_info;
         TRow trow;
         std::vector<std::pair<std::string, size_t>> unusedProjIdx;
+
+        // TODO(croot): we can remove the need for this isPolyQueryCache()
+        // when we fully add the mapd_geo column to the render query sql.
+        // Until then, we still need this logic.
+        // TODO(croot): Perhaps better logic would be:
+        // If no geo column exists, check the back-referenced rowid column
+        // with the primary table name. If that rowid column came from the
+        // same primary table, we can do a back-reference lookup to get the geom.
+        // Again, if mapd_geo is in the column, we wouldn't need to do this.
         bool isPolyCache = render_manager_->isPolyQueryCache(table_id);
 
         // iterate through the columns requested by the user, and look for
@@ -1159,18 +1194,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
             if (ret.row_set.row_desc.empty()) {
               ret.row_set.row_desc.resize(itr->second.size());
             }
-            auto target = (*resultRowShapePtr)[i];
-            col_info.col_name =
-                (projectAsMatch.empty() ? target.get_resname() : projectAsMatch[2]);
-            if (col_info.col_name.empty()) {
-              col_info.col_name = "result_" + std::to_string(idx + 1);
-            }
-            const auto& target_ti = target.get_type_info();
-            col_info.col_type.type = type_to_thrift(target_ti);
-            col_info.col_type.encoding = encoding_to_thrift(target_ti);
-            col_info.col_type.nullable = !target_ti.get_notnull();
-            col_info.col_type.is_array = target_ti.get_type() == kARRAY;
-            ret.row_set.row_desc[idx] = col_info;
+            ret.row_set.row_desc[idx] =
+                mapd_handler_->convert_target_metainfo((*resultRowShapePtr)[i], idx);
 
             if (column_format) {
               if (ret.row_set.columns.empty()) {
@@ -1203,7 +1228,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
               trow.cols[idx] = mapd_handler_->value_to_thrift(
                   crt_row[i], (*resultRowShapePtr)[i].get_type_info());
             }
-          } else if (isPolyCache) {
+          } else if (is_projection_query || isPolyCache) {
             unusedProjIdx.push_back(std::make_pair(itr->second[idx], idx));
           } else {
             throw std::runtime_error("get_result_row_for_pixel(): cannot find column " +
@@ -1216,10 +1241,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
         // Requires a rowid column of a referenc-able table for backreferencing.
         // TODO(croot): only support poly tables right now, but extend to anything else
         // as long as the original table is back-referencable.
-        if (isPolyCache) {
-          CHECK(is_poly_table(table_info.tableId, cat))
-              << "Table: " << table_info.tableId << " is not a poly table";
-
+        if (is_projection_query || isPolyCache) {
           if (unusedProjIdx.size()) {
             auto poly_row_id = row_id;
             // rowid hasn't been found yet, look for it
@@ -1236,7 +1258,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
             // need a rowid
             if (backref_rowid_idx < 0) {
               throw std::runtime_error(
-                  "A \"rowid\" column is required for poly hit-testing.");
+                  "A \"rowid\" column is required for hit-testing columns that are not "
+                  "part of the original projection query.");
             }
 
             // get the true row id of the primary table
@@ -1244,7 +1267,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
             if (crt_row.empty()) {
               throw std::runtime_error(
                   "get_result_row_for_pixel(): invalid result entry id " +
-                  std::to_string(row_id) + " for poly render query \"" +
+                  std::to_string(row_id) + " for render query \"" +
                   render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
                   std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
             }
@@ -1268,8 +1291,6 @@ void MapDRenderHandler::get_result_row_for_pixel(
                             projection += item.first;
                           });
 
-            // TODO(croot): what about non-projection queries?
-            // TODO(croot): what about poly tables?
             const auto query_str = "SELECT " + projection + " FROM " +
                                    table_info.tableName +
                                    " WHERE rowid = " + std::to_string(poly_row_id) + ";";

@@ -84,6 +84,9 @@ struct RenderQueryExecuteData {
   const RenderQueryParseData query_parse_data;
   const std::shared_ptr<ResultSet> result_rows;
   const bool in_situ_data;  // true if query results are written directly to gl buffers.
+  const bool could_run_insitu;  // true if the query could be run in-situ. It could be the
+                                // case where in_situ_data = false but could_run_insitu =
+                                // true if the render query was forced to run non-insitu
   const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
   RenderQueryExecuteData(const std::vector<TargetMetaInfo>& target_meta_info,
@@ -92,6 +95,7 @@ struct RenderQueryExecuteData {
                          const QueryDataLayoutShPtr ssbo_data_layout,
                          const std::shared_ptr<ResultSet> result_rows,
                          const bool in_situ_data,
+                         const bool could_run_insitu,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
       : query_parse_data(target_meta_info,
                          referenced_tables,
@@ -99,6 +103,7 @@ struct RenderQueryExecuteData {
                          ssbo_data_layout)
       , result_rows(result_rows)
       , in_situ_data(in_situ_data)
+      , could_run_insitu(could_run_insitu)
       , row_set_mem_owner(row_set_mem_owner) {}
 
   RenderQueryExecuteData(const std::vector<TargetMetaInfo>&& target_meta_info,
@@ -107,6 +112,7 @@ struct RenderQueryExecuteData {
                          const QueryDataLayoutShPtr ssbo_data_layout,
                          const std::shared_ptr<ResultSet> result_rows,
                          const bool in_situ_data,
+                         const bool could_run_insitu,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
       : query_parse_data(target_meta_info,
                          referenced_tables,
@@ -114,6 +120,7 @@ struct RenderQueryExecuteData {
                          ssbo_data_layout)
       , result_rows(result_rows)
       , in_situ_data(in_situ_data)
+      , could_run_insitu(could_run_insitu)
       , row_set_mem_owner(row_set_mem_owner) {}
 
   QueryDataLayoutShPtr getVboDataLayout() const {

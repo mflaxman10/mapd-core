@@ -1334,7 +1334,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
               _resultRows,
               *sqlStrToUse,
               std::move(renderParseInfo.target_meta_info),
-              _allTableInfo);
+              _allTableInfo,
+              _sqlCache->couldRunInSitu());
         } else {
           // no ResultRows so probably in-situ data
           // no cache

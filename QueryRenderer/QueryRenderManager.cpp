@@ -956,6 +956,7 @@ void QueryRenderManager::createPolyTableCache(
     const std::string& queryStr,
     const std::shared_ptr<ResultSet>& queryResults,
     const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
+    const bool couldRunInSitu,
     const size_t gpuIdx,
     const PolyTableByteData& initTableData,
     const QueryDataLayoutShPtr& vertLayoutPtr) {
@@ -980,6 +981,7 @@ void QueryRenderManager::createPolyTableCache(
                                            queryStr,
                                            queryResults,
                                            rowSetMemOwner,
+                                           couldRunInSitu,
                                            initTableData,
                                            vertLayoutPtr,
                                            nullptr);
@@ -995,6 +997,7 @@ void QueryRenderManager::updatePolyTableCache(
     const std::string& queryStr,
     const std::shared_ptr<ResultSet>& queryResults,
     const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
+    const bool couldRunInSitu,
     const size_t gpuIdx,
     const PolyTableByteData& initTableData,
     const QueryDataLayoutShPtr& vertLayoutPtr) {
@@ -1019,6 +1022,7 @@ void QueryRenderManager::updatePolyTableCache(
                                            queryStr,
                                            queryResults,
                                            rowSetMemOwner,
+                                           couldRunInSitu,
                                            initTableData,
                                            vertLayoutPtr,
                                            nullptr);
@@ -2103,7 +2107,6 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
                     "getIdAt(): There is no active user/widget id. Must set an active "
                     "user/widget id before "
                     "requesting table info.");
-
   return _activeItr->renderer->getVegaTableTypeWithTableId(tableId) ==
          QueryDataTableBaseType::POLY;
 }
@@ -2117,9 +2120,11 @@ const DBTableInfo& QueryRenderManager::getPrimaryQueryCacheTableInfoRef(
   return _gpuCache->renderQueryCacheMap.getQueryCachePrimaryTableInfoRef(tableId);
 }
 
-std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*>
-QueryRenderManager::getQueryCacheResults(const TableId tableId) const {
-  return _gpuCache->renderQueryCacheMap.getQueryCacheResults(tableId);
+std::tuple<const ResultSet*, const std::vector<TargetMetaInfo>*, bool>
+QueryRenderManager::getQueryCacheResults(
+    const TableId tableId,
+    const ResultSet::GeoReturnType geo_return_type) const {
+  return _gpuCache->renderQueryCacheMap.getQueryCacheResults(tableId, geo_return_type);
 }
 
 /**

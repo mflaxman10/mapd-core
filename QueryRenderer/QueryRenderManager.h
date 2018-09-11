@@ -111,6 +111,7 @@ class QueryRenderManager {
                             const std::string& queryStr,
                             const std::shared_ptr<ResultSet>& queryResults,
                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
+                            const bool couldRunInSitu,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
                             const QueryDataLayoutShPtr& vertLayoutPtr);
@@ -118,6 +119,7 @@ class QueryRenderManager {
                             const std::string& queryStr,
                             const std::shared_ptr<ResultSet>& queryResults,
                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwner,
+                            const bool couldRunInSitu,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
                             const QueryDataLayoutShPtr& vertLayoutPtr);
@@ -303,8 +305,9 @@ class QueryRenderManager {
   bool isPolyQueryCache(const TableId tableId) const;
   std::string getQueryForQueryCache(const TableId tableId) const;
   const DBTableInfo& getPrimaryQueryCacheTableInfoRef(const TableId tableId) const;
-  std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*> getQueryCacheResults(
-      const TableId tableId) const;
+  std::tuple<const ResultSet*, const std::vector<TargetMetaInfo>*, bool>
+  getQueryCacheResults(const TableId tableId,
+                       const ResultSet::GeoReturnType geo_return_type) const;
 
   bool supportsInt64() { return _gpuCache->useInt64; }
 

@@ -366,6 +366,7 @@ void SqlPolyQueryCacheMap::updateCache(
     const std::string& queryStr,
     const std::shared_ptr<ResultSet>& resultPtr,
     const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
+    const bool couldRunInSitu,
     const PolyTableByteData& initTableData,
     const QueryDataLayoutShPtr& vertLayoutPtr,
     const QueryDataLayoutShPtr& ssboLayoutPtr) {
@@ -417,8 +418,12 @@ void SqlPolyQueryCacheMap::updateCache(
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
     auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(
-        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
-            qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr)));
+        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache,
+                                                                       polyTableName,
+                                                                       queryStr,
+                                                                       resultPtr,
+                                                                       rowSetMemOwnerPtr,
+                                                                       couldRunInSitu)));
     CHECK(sqlemplaceitr.second);
     sqlitr = sqlemplaceitr.first;
 
@@ -473,9 +478,13 @@ void SqlPolyQueryCacheMap::updateCache(
                   << totalNumBytes << " bytes)";
       }
 
-      auto sqlemplaceitr =
-          sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(
-              qrmGpuCache, polyTableName, queryStr, resultPtr, rowSetMemOwnerPtr)));
+      auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
+          new SqlQueryPolyDataTableCache(qrmGpuCache,
+                                         polyTableName,
+                                         queryStr,
+                                         resultPtr,
+                                         rowSetMemOwnerPtr,
+                                         couldRunInSitu)));
       CHECK(sqlemplaceitr.second);
       sqlitr = sqlemplaceitr.first;
 
@@ -1142,6 +1151,14 @@ void NonProjectionRenderQueryCacheMap::UpdateCacheResults::operator()(
   renderCache->cachedBytes = new_size;
 }
 
+void NonProjectionRenderQueryCacheMap::UpdateCacheGeoReturnType::operator()(
+    NPRQueryCacheShPtr& renderCache) {
+  if (renderCache->results &&
+      renderCache->results->getGeoReturnType() != geo_return_type_) {
+    renderCache->results->setGeoReturnType(geo_return_type_);
+  }
+}
+
 TableId NonProjectionRenderQueryCacheMap::_getNextUnusedTableId() {
   auto startId = emptyTableId - 1;  // start at id -2
   auto itr = _queryResultMap.rbegin();
@@ -1177,7 +1194,8 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
     const std::vector<TargetMetaInfo>&& resultRowShape,
-    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery) {
+    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
+    const bool couldRunInSitu) {
   // TODO(croot): make thread safe?
 
   _purgeUnusedCaches();
@@ -1203,8 +1221,14 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
   auto tableId = _getNextUnusedTableId();
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
 
-  auto rtnpair = _queryResultMap.emplace(new NonProjectionRenderQueryCache(
-      tableId, sqlStr, numBytes, results, std::move(resultRowShape), usedTablesInQuery));
+  auto rtnpair =
+      _queryResultMap.emplace(new NonProjectionRenderQueryCache(tableId,
+                                                                sqlStr,
+                                                                numBytes,
+                                                                results,
+                                                                std::move(resultRowShape),
+                                                                usedTablesInQuery,
+                                                                couldRunInSitu));
   CHECK(rtnpair.second);
 
   _totalCachedBytes += numBytes;
@@ -1214,7 +1238,8 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
 
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
     const std::string& sqlStr,
-    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery) {
+    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
+    const bool couldRunInSitu) {
   // TODO(croot): make thread safe?
 
   _purgeUnusedCaches();
@@ -1231,8 +1256,14 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
   auto tableId = _getNextUnusedTableId();
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
 
-  auto rtnpair = _queryResultMap.emplace(new NonProjectionRenderQueryCache(
-      tableId, sqlStr, 0, nullptr, std::vector<TargetMetaInfo>(), usedTablesInQuery));
+  auto rtnpair = _queryResultMap.emplace(
+      new NonProjectionRenderQueryCache(tableId,
+                                        sqlStr,
+                                        0,
+                                        nullptr,
+                                        std::vector<TargetMetaInfo>(),
+                                        usedTablesInQuery,
+                                        couldRunInSitu));
   CHECK(rtnpair.second);
 
   return *(rtnpair.first);
@@ -1411,13 +1442,17 @@ bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(
   return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
 }
 
-std::pair<const ResultSet*, const std::vector<TargetMetaInfo>*>
-NonProjectionRenderQueryCacheMap::getQueryCacheResults(const TableId tableId) const {
+std::tuple<ResultSet*, std::vector<TargetMetaInfo>*, bool>
+NonProjectionRenderQueryCacheMap::getQueryCacheResults(
+    const TableId tableId,
+    const ResultSet::GeoReturnType geo_return_type) const {
   auto itr = _queryResultMap.find(tableId);
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
                     "A render query result cache for table id " +
                         std::to_string(tableId) + " does not exist.");
-  return std::make_pair((*itr)->results.get(), &(*itr)->resultsRowShape);
+  _queryResultMap.modify(itr, UpdateCacheGeoReturnType(geo_return_type));
+  return std::make_tuple(
+      (*itr)->results.get(), &(*itr)->resultsRowShape, (*itr)->isProjectionQuery());
 }
 
 namespace {

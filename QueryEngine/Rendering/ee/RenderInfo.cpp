@@ -43,6 +43,10 @@ bool RenderInfo::isInSituDataFlagUnset() const {
   return in_situ_data == InSituState::UNSET;
 }
 
+bool RenderInfo::couldRunInSitu() const {
+  return in_situ_data == InSituState::UNSET || in_situ_data == InSituState::IS_IN_SITU;
+}
+
 bool RenderInfo::isPotentialInSituRender() const {
   return in_situ_data != InSituState::IS_NOT_IN_SITU && !force_non_in_situ_data;
 }

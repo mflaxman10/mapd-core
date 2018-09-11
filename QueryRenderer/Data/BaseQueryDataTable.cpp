@@ -119,7 +119,8 @@ NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache
     const std::shared_ptr<ResultSet>& results,
     const std::string& sqlQuery,
     const std::vector<TargetMetaInfo>&& targetMetaInfo,
-    const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo) {
+    const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo,
+    const bool couldRunInSitu) {
   CHECK(results);
   CHECK(rootCache);
   auto& queryCacheMap = rootCache->renderQueryCacheMap;
@@ -129,7 +130,7 @@ NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache
   if (!queryCacheMap.hasQueryCache(sqlQuery)) {
     if (queryCacheMap.canFitResults(results)) {
       return queryCacheMap.addQueryResultToCache(
-          sqlQuery, results, std::move(targetMetaInfo), allTableInfo);
+          sqlQuery, results, std::move(targetMetaInfo), allTableInfo, couldRunInSitu);
     } else {
       LOG(WARNING) << "Cannot cache the query \"" << sqlQuery
                    << "\" for hit-testing. The query requires "
@@ -137,7 +138,7 @@ NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache
                           results->getDeviceType())
                    << " bytes but the cache only has "
                    << queryCacheMap.getAvailableBytes() << " bytes available.";
-      return queryCacheMap.addQueryOnlyToCache(sqlQuery, allTableInfo);
+      return queryCacheMap.addQueryOnlyToCache(sqlQuery, allTableInfo, couldRunInSitu);
     }
   } else if (queryCacheMap.canFitUpdatedResults(sqlQuery, results)) {
     return queryCacheMap.updateQueryResultsInCache(
@@ -215,7 +216,8 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
               _resultRows,
               sqlQueryToUse,
               std::move(render_execute_info.getTargetMetaInfo()),
-              _allTableInfo);
+              _allTableInfo,
+              render_execute_info.could_run_insitu);
         } else {
           _queryCachePtr = nullptr;
         }

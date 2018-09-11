@@ -15,24 +15,24 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
  public:
   ~GLVertexBuffer();
 
-  size_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  uint32_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
-  void bufferData(void* data,
-                  const size_t numBytes,
-                  const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
-  void bufferSubData(void* data,
-                     const size_t numBytes,
-                     const size_t offsetBytes,
+  void create(void* data,
+              const uint64_t numBytes,
+              const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
+  void updateSubData(void* data,
+                     const uint64_t numBytes,
+                     const uint64_t offsetBytes,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
   explicit GLVertexBuffer(const RendererWkPtr& rendererPtr,
-                          BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLVertexBuffer(const RendererWkPtr& rendererPtr,
-                          size_t numBytes,
-                          BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                          uint64_t numBytes,
+                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   void _makeEmpty() final;
@@ -41,7 +41,7 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                              const GLBufferLayoutShPtr& layoutPtr = nullptr,
                              const std::string& attr = "",
                              const std::string& shaderAttr = "",
-                             const size_t numInstancesPerAttr = 0);
+                             const uint32_t numInstancesPerAttr = 0);
 
   void _layoutAddedCB(const BoundLayoutData& layoutData) final {}
   void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,

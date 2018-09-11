@@ -89,11 +89,11 @@ static GLuint createTexture2dArray(GLenum& target,
 }
 
 GLTexture2dArray::GLTexture2dArray(const RendererWkPtr& rendererPtr,
-                                   size_t width,
-                                   size_t height,
-                                   size_t depth,
+                                   uint32_t width,
+                                   uint32_t height,
+                                   uint32_t depth,
                                    GLenum internalFormat,
-                                   size_t numSamples,
+                                   uint32_t numSamples,
                                    const GLTexture2dSampleProps& sampleProps)
     : GLResource(rendererPtr, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(width)
@@ -140,6 +140,13 @@ GLTexture2dArray::GLTexture2dArray(const RendererWkPtr& rendererPtr,
 
 GLTexture2dArray::~GLTexture2dArray() {
   cleanupResource();
+}
+
+GLenum GLTexture2dArray::getTarget() const {
+  if (_numSamples > 1) {
+    return GL_TEXTURE_2D_MULTISAMPLE_ARRAY;
+  }
+  return GL_TEXTURE_2D_ARRAY;
 }
 
 void GLTexture2dArray::_initResource() {
@@ -190,7 +197,7 @@ void GLTexture2dArray::_makeEmpty() {
   _textureArrayId = 0;
 }
 
-void GLTexture2dArray::_rebuild(size_t width, size_t height, size_t depth) {
+void GLTexture2dArray::_rebuild(uint32_t width, uint32_t height, uint32_t depth) {
   if (width != _width || height != _height || depth != _depth) {
     validateUsability(__FILE__, __LINE__);
 
@@ -205,7 +212,7 @@ void GLTexture2dArray::_rebuild(size_t width, size_t height, size_t depth) {
   }
 }
 
-void GLTexture2dArray::resize(size_t depth) {
+void GLTexture2dArray::resize(uint32_t depth) {
   if (depth != _depth && _textureReferences.size()) {
     // TODO(croot): create a base TextureArray class and create two derived classes with
     // the different apis to support instead of this, which isn't ideal.
@@ -217,11 +224,11 @@ void GLTexture2dArray::resize(size_t depth) {
   _rebuild(_width, _height, depth);
 }
 
-void GLTexture2dArray::resize(size_t width, size_t height) {
+void GLTexture2dArray::resize(uint32_t width, uint32_t height) {
   _rebuild(width, height, _depth);
 }
 
-void GLTexture2dArray::resize(size_t width, size_t height, size_t depth) {
+void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
   if (depth != _depth && _textureReferences.size()) {
     // TODO(croot): create a base TextureArray class and create two derived classes with
     // the different apis to support instead of this, which isn't ideal.
@@ -240,11 +247,11 @@ void GLTexture2dArray::clear(const gl::GLenum pixelFormat,
       glClearTexImage(_textureArrayId, 0, pixelFormat, pixelType, pixelData));
 }
 
-void GLTexture2dArray::clearRegion(const int arrayIdx,
-                                   const size_t startx,
-                                   const size_t starty,
-                                   const size_t width,
-                                   const size_t height,
+void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
+                                   const uint32_t startx,
+                                   const uint32_t starty,
+                                   const uint32_t width,
+                                   const uint32_t height,
                                    const gl::GLenum pixelFormat,
                                    const gl::GLenum pixelType,
                                    const void* pixelData) {
@@ -282,85 +289,6 @@ void GLTexture2dArray::clearRegion(const int arrayIdx,
   }
 }
 
-void GLTexture2dArray::copyPixelsFromPixelBuffer(const GLPixelBuffer2dShPtr& pbo,
-                                                 int arrayIdx,
-                                                 int startx,
-                                                 int starty,
-                                                 int width,
-                                                 int height) {
-  // TODO(croot): check that the pixel format/type of the pbo is compatible with
-  // the internal format of the GLTexture2dArray
-
-  RUNTIME_EX_ASSERT(arrayIdx < static_cast<int>(_depth),
-                    "Invalid index " + std::to_string(arrayIdx) +
-                        ". The texture array only has " + std::to_string(_depth) +
-                        " textures.");
-
-  RUNTIME_EX_ASSERT(
-      _numSamples == 1,
-      "Cannot copy pixels from a pixel buffer to a multi-sampled 2d texture array");
-
-  size_t widthToUse = (width < 0 ? pbo->getWidth() : static_cast<size_t>(width));
-  size_t heightToUse = (height < 0 ? pbo->getHeight() : static_cast<size_t>(height));
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
-
-  RUNTIME_EX_ASSERT(
-      startx < static_cast<int>(myWidth) && startx + widthToUse <= myWidth &&
-          starty < static_cast<int>(myHeight) && starty + heightToUse <= myHeight,
-      "The copy area: " + std::to_string(widthToUse) + "x" + std::to_string(heightToUse) +
-          " starting at [" + std::to_string(startx) + ", " + std::to_string(starty) +
-          "] extends beyond the bounds of the textures in the GLTexture2dArray: " +
-          std::to_string(myWidth) + "x" + std::to_string(myHeight) + ".");
-
-  // NOTE: Renderer needs to be properly activated before calling this function
-  auto glRenderer = getGLRendererShPtr_deprecated();
-
-  glRenderer->bindReadPixelBuffer(pbo);
-
-  CHECK(_target == GL_TEXTURE_2D_ARRAY);
-  GLint currTex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &currTex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
-
-  // TODO(croot): support mipmaps
-  // TODO(croot): support byte offset into pbo data?
-  if (arrayIdx < 0) {
-    for (int i = 0; i < static_cast<int>(_depth); ++i) {
-      MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
-                                          0,
-                                          startx,
-                                          starty,
-                                          i,
-                                          widthToUse,
-                                          heightToUse,
-                                          1,
-                                          pbo->getPixelFormat(),
-                                          pbo->getPixelType(),
-                                          nullptr));
-    }
-  } else {
-    MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
-                                        0,
-                                        startx,
-                                        starty,
-                                        arrayIdx,
-                                        widthToUse,
-                                        heightToUse,
-                                        1,
-                                        pbo->getPixelFormat(),
-                                        pbo->getPixelType(),
-                                        nullptr));
-  }
-
-  if (currTex != static_cast<GLint>(_textureArrayId)) {
-    // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(_target, currTex));
-  }
-
-  glRenderer->bindReadPixelBuffer(nullptr);
-}
-
 void GLTexture2dArray::updateFromTextures() {
   if (!_textureReferences.size()) {
     return;
@@ -373,7 +301,7 @@ void GLTexture2dArray::updateFromTextures() {
     _validateTexture(texture);
   }
 
-  for (size_t i = 0; i < _depth; ++i) {
+  for (uint32_t i = 0; i < _depth; ++i) {
     MAPD_CHECK_GL_ERROR(glCopyImageSubData(_textureReferences[i]->getId(),
                                            _textureReferences[i]->getTarget(),
                                            0,
@@ -392,12 +320,12 @@ void GLTexture2dArray::updateFromTextures() {
   }
 }
 
-void GLTexture2dArray::uploadPixels(const size_t xoffset,
-                                    const size_t yoffset,
-                                    const size_t zoffset,
-                                    const size_t width,
-                                    const size_t height,
-                                    const size_t depth,
+void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
+                                    const uint32_t yoffset,
+                                    const uint32_t zoffset,
+                                    const uint32_t width,
+                                    const uint32_t height,
+                                    const uint32_t depth,
                                     const GLenum pixelFormat,
                                     const GLenum pixelType,
                                     const GLvoid* pixelData) {
@@ -458,18 +386,18 @@ void GLTexture2dArray::uploadPixels(const size_t xoffset,
   }
 }
 
-void GLTexture2dArray::uploadPixelsToBufferIndex(const size_t width,
-                                                 const size_t height,
+void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
+                                                 const uint32_t height,
                                                  const GLenum pixelFormat,
                                                  const GLenum pixelType,
                                                  const GLvoid* pixelData,
-                                                 const int arrayIdx,
-                                                 const size_t startx,
-                                                 const size_t starty) {
+                                                 const int32_t arrayIdx,
+                                                 const uint32_t startx,
+                                                 const uint32_t starty) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
 
-  RUNTIME_EX_ASSERT(arrayIdx < static_cast<int>(_depth),
+  RUNTIME_EX_ASSERT(arrayIdx < static_cast<int32_t>(_depth),
                     "Invalid index " + std::to_string(arrayIdx) +
                         ". The texture array only has " + std::to_string(_depth) +
                         " textures.");
@@ -502,7 +430,7 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const size_t width,
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
 
   if (arrayIdx < 0) {
-    for (int i = 0; i < static_cast<int>(_depth); ++i) {
+    for (uint32_t i = 0; i < _depth; ++i) {
       MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
                                           0,
                                           startx,

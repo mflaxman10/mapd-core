@@ -70,7 +70,7 @@ Objects::Viewport WindowSettings::getViewport() const {
   return _viewport;
 }
 
-void WindowSettings::setViewport(int x, int y, int w, int h) {
+void WindowSettings::setViewport(int32_t x, int32_t y, int32_t w, int32_t h) {
   _viewport.initSizeFromLocation({x, y}, {w, h});
 
   // NOTE: calling setSetting() here instead of setIntSetting() method

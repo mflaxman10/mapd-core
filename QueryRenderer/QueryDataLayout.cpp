@@ -248,7 +248,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const bool useInt64) 
         // so we don't have to duplicate code here.
         // And support adding the attrnames and types in a constructor of
         // that base class?
-        _convertedLayout = std::make_shared<GLInterleavedBufferLayout>(useInt64);
+        _convertedLayout = std::make_shared<GLInterleavedBufferLayout>();
         GLInterleavedBufferLayout* layout =
             dynamic_cast<GLInterleavedBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
@@ -281,7 +281,7 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout(const bool useInt64) 
         }
       } break;
       case LayoutType::SEQUENTIAL: {
-        _convertedLayout = std::make_shared<GLSequentialBufferLayout>(useInt64);
+        _convertedLayout = std::make_shared<GLSequentialBufferLayout>();
         GLSequentialBufferLayout* layout =
             dynamic_cast<GLSequentialBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
@@ -326,7 +326,6 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const bool useInt6
   if (!_convertedLayout) {
     int dummyCnt = 0;
     _convertedLayout = std::make_shared<GLShaderBlockLayout>(
-        useInt64,
         Rendering::GL::Resources::GLBufferType::SHADER_STORAGE_BUFFER,
         Rendering::GL::Resources::ShaderBlockLayoutType::STD430);
     GLShaderBlockLayout* layout =

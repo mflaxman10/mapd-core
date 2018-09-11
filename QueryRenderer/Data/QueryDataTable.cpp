@@ -719,7 +719,7 @@ void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) cons
 
     perGpuData.vbo =
         std::make_shared<QueryVertexBuffer>(perGpuData.getResourceManagerShPtr().get());
-    perGpuData.vbo->bufferData(
+    perGpuData.vbo->create(
         vboData.second.first.get(), _numRows * vboData.second.second, vboData.first);
   }
 }
@@ -733,8 +733,7 @@ DataTable::_createVBOData() const {
 
   switch (_vboType) {
     case VboType::SEQUENTIAL: {
-      GLSequentialBufferLayout* vboLayout =
-          new GLSequentialBufferLayout(rootGpuCache->useInt64);
+      GLSequentialBufferLayout* vboLayout = new GLSequentialBufferLayout();
 
       ColumnMap::iterator itr;
       int numBytes = 0;
@@ -798,8 +797,7 @@ DataTable::_createVBOData() const {
     } break;
 
     case VboType::INTERLEAVED: {
-      GLInterleavedBufferLayout* vboLayout =
-          new GLInterleavedBufferLayout(rootGpuCache->useInt64);
+      GLInterleavedBufferLayout* vboLayout = new GLInterleavedBufferLayout();
 
       ColumnMap::iterator itr;
       int numBytes = 0;

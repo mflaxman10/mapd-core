@@ -301,7 +301,7 @@ struct AbstractBufferCache {
   virtual bool hasCurrBuffer() const = 0;
   virtual int64_t currBufferSize() const = 0;
   virtual void create() = 0;
-  virtual void update() = 0;
+  virtual void rebuild() = 0;
   virtual void release() = 0;
 
   const ssize_t num_bytes;
@@ -326,7 +326,7 @@ struct UpdateBufferCache : public AbstractBufferCache {
     return (buffer ? buffer->getNumUsedBytes() : 0);
   }
   virtual void create() final { buffer = buffer_pool->getInactiveRsrc(num_bytes).lock(); }
-  virtual void update() final { buffer->resize(num_bytes); }
+  virtual void rebuild() final { buffer->rebuild(num_bytes); }
   virtual void release() final {
     if (buffer) {
       inactivateBuffer(buffer_pool, buffer, true);
@@ -352,7 +352,7 @@ void UpdateBufferCache<QueryResultVertexBuffer>::release() {
   // not deleting/releasing back to pool, because all references would need to be deleted
   // This ensures all references get a zero-length buffer
   if (buffer) {
-    buffer->resize(0);
+    buffer->rebuild(0);
   }
   sql_poly_cache->unsetVboLayout();
 }
@@ -562,7 +562,7 @@ void SqlPolyQueryCacheMap::updateCache(
       } else {
         bytediff =
             static_cast<int64_t>(buffer_cache.num_bytes) - buffer_cache.currBufferSize();
-        buffer_cache.update();
+        buffer_cache.rebuild();
       }
     } else if (buffer_cache.num_bytes == 0) {
       bytediff = -buffer_cache.currBufferSize();

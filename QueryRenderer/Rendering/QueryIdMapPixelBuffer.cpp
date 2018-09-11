@@ -8,39 +8,31 @@ namespace QueryRenderer {
 template <>
 void QueryIdMapPixelBuffer<unsigned int>::_init(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t width,
-    size_t height) {
-  _pbo = rsrcMgr->createPixelBuffer2d(
-      width,
-      height,
-      GL_RED_INTEGER,
-      GL_UNSIGNED_INT,
-      ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE);
+    uint32_t width,
+    uint32_t height) {
+  _pbo = rsrcMgr->createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT);
 }
 
 template <>
-void QueryIdMapPixelBuffer<unsigned int>::readIdBuffer(int width,
-                                                       int height,
-                                                       unsigned int* idBuffer) {
+void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
+                                                   uint32_t height,
+                                                   uint32_t* idBuffer) {
   CHECK(_pbo);
 
   _pbo->readPixels(width, height, GL_UNSIGNED_INT, idBuffer);
 }
 
 template <>
-void QueryIdMapPixelBuffer<int>::_init(::Rendering::GL::GLResourceManager* rsrcMgr,
-                                       size_t width,
-                                       size_t height) {
-  _pbo = rsrcMgr->createPixelBuffer2d(
-      width,
-      height,
-      GL_RED_INTEGER,
-      GL_INT,
-      ::Rendering::GL::Resources::BufferAccessType::READ_AND_WRITE);
+void QueryIdMapPixelBuffer<int32_t>::_init(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                           uint32_t width,
+                                           uint32_t height) {
+  _pbo = rsrcMgr->createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_INT);
 }
 
 template <>
-void QueryIdMapPixelBuffer<int>::readIdBuffer(int width, int height, int* idBuffer) {
+void QueryIdMapPixelBuffer<int32_t>::readIdBuffer(uint32_t width,
+                                                  uint32_t height,
+                                                  int32_t* idBuffer) {
   CHECK(_pbo);
 
   _pbo->readPixels(width, height, GL_INT, idBuffer);

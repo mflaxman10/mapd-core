@@ -23,14 +23,13 @@ class GLVertexArray : public GLResource {
  public:
   ~GLVertexArray();
 
-  size_t numVertices() const { return _numVerticesCache.count; }
-  size_t numIndices() const;
-  size_t numInstances() const { return _numInstancesCache.count; }
+  uint32_t numVertices() const { return _numVerticesCache.count; }
+  uint32_t numIndices() const;
+  uint32_t numInstances() const { return _numInstancesCache.count; }
 
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
   gl::GLuint getId() const final { return _vao; }
-  gl::GLenum getTarget() const final { return gl::GL_VERTEX_ARRAY; }
 
   void initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                   const GLIndexBufferShPtr& iboPtr = nullptr);
@@ -40,7 +39,7 @@ class GLVertexArray : public GLResource {
 
   void initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                   const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                  const size_t numInstancesPerAttr = 1,
+                  const uint32_t numInstancesPerAttr = 1,
                   const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
   void validateBuffers();
@@ -72,7 +71,7 @@ class GLVertexArray : public GLResource {
   explicit GLVertexArray(const RendererWkPtr& rendererPtr,
                          const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                          const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                         const size_t numInstancesPerAttr = 1,
+                         const uint32_t numInstancesPerAttr = 1,
                          const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
   gl::GLuint _vao;
@@ -80,7 +79,7 @@ class GLVertexArray : public GLResource {
   bool _dirty;
 
   struct VboLayoutExtremaCache {
-    size_t count;
+    uint32_t count;
     VboAndLayoutWkPair vboAndLayout;
 
     VboLayoutExtremaCache() : count(0) {}
@@ -91,7 +90,7 @@ class GLVertexArray : public GLResource {
       vboAndLayout.second.reset();
     }
 
-    void set(const size_t newCount,
+    void set(const uint32_t newCount,
              const GLVertexBufferShPtr& vbo,
              const GLBufferLayoutShPtr& layout) {
       count = newCount;
@@ -140,7 +139,7 @@ class GLVertexArray : public GLResource {
   void _setVboLayoutAttrs(GLShader* shader,
                           const VboAndLayoutPair& vboLayout,
                           const VboAttrToShaderAttrList& attrPairs,
-                          const size_t numInstancesPerAttr = 0);
+                          const uint32_t numInstancesPerAttr = 0);
 
   // returns shader, currVao, currVbo, currIbo
   std::tuple<GLShaderShPtr, gl::GLint, gl::GLint, gl::GLint> _preInitialize();
@@ -156,7 +155,7 @@ class GLVertexArray : public GLResource {
 
   void _initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                    const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                   const size_t numInstancesPerAttr,
+                   const uint32_t numInstancesPerAttr,
                    const GLIndexBufferShPtr& instancedIboPtr);
 
   void _setDirtyFlag(const bool dirtyFlag) { _dirty = dirtyFlag; }
@@ -168,7 +167,7 @@ class GLVertexArray : public GLResource {
 
   struct VboPtrs {
     GLVertexBufferWkPtr vboPtr;
-    std::map<GLBufferLayoutShPtr, std::pair<size_t, size_t>> layouts;
+    std::map<GLBufferLayoutShPtr, std::pair<uint32_t, uint32_t>> layouts;
     bool isInstancesVbo;
   };
 

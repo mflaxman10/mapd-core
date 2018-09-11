@@ -11,22 +11,20 @@ namespace Resources {
 
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
-  GLShaderBlockLayout(const bool useInt64,
-                      GLBufferType bufferType,
-                      ShaderBlockLayoutType layoutType);
+  GLShaderBlockLayout(GLBufferType bufferType, ShaderBlockLayoutType layoutType);
   ~GLShaderBlockLayout();
 
   bool operator==(const GLShaderBlockLayout& layout) const;
   bool operator!=(const GLShaderBlockLayout& layout) const;
 
   ShaderBlockLayoutType getLayoutType() const { return _layoutType; }
-  size_t getNumBytesInBlock() const {
+  uint64_t getNumBytesInBlock() const {
     CHECK(!_addingAttrs) << "Please call the endAddingAttrs() method before calling "
                             "methods requiring the all attributes to be added.";
     return _itemByteSize;
   }
 
-  size_t getNumBytesPerItem() const final {
+  uint64_t getNumBytesPerItem() const final {
     return _itemByteSize;
   }  // instead of SSBO alignment
 
@@ -71,26 +69,29 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
       const std::string& instanceName = "",
       StorageQualifier storageQualifier = StorageQualifier::IN);
 
-  static size_t getUniformBufferAlignmentBytes();
-  static size_t getShaderStorageBufferAlignmentBytes();
+  static uint64_t getUniformBufferAlignmentBytes();
+  static uint64_t getShaderStorageBufferAlignmentBytes();
 
  private:
-  GLShaderBlockLayout(const bool useInt64,
-                      GLBufferType bufferType,
+  GLShaderBlockLayout(GLBufferType bufferType,
                       ShaderBlockLayoutType layoutType,
                       const GLShaderShPtr& shaderPtr,
-                      size_t blockByteSize);
+                      uint64_t blockByteSize);
 
   // TODO(croot): if these values can vary per-gpu, then we probably
   // need to store these on a per-object basis or query directly from
   // the context when needed. But if these are defined per driver, then
   // keeping them static is fine.
-  static int uniformBufferOffsetAlignment;
-  static int maxUniformBlockSize;
-  static int shaderStorageBufferOffsetAlignment;
-  static int maxShaderStorageBlockSize;
+  // TODO(scb): add these to a Device::QueryLimits function during Renderer->Device
+  // refactor pass. Also, reconcile the sizes (they should probably all be 64-bit values,
+  // but since we lazy init these and I don't want to change that in this pass I'm just
+  // deferring for now.)
+  static int32_t uniformBufferOffsetAlignment;
+  static int32_t maxUniformBlockSize;
+  static int32_t shaderStorageBufferOffsetAlignment;
+  static int32_t maxShaderStorageBlockSize;
 
-  int _addDataFromSizeInternal(const int datasz, const int numcomponents);
+  uint64_t _addDataFromSizeInternal(const uint64_t datasz, const uint32_t numcomponents);
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {
@@ -140,11 +141,11 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   }
 
   void bindToShader(GLShader* activeShader,
-                    const size_t usedBytes,
-                    const size_t offsetBytes,
+                    const uint64_t usedBytes,
+                    const uint64_t offsetBytes,
                     const std::string& attr = "",
                     const std::string& shaderAttr = "",
-                    const size_t numInstancesPerAttr = 0) const final;
+                    const uint32_t numInstancesPerAttr = 0) const final;
 
   static void _initNumAlignmentBytes();
   static void _initMaxBlockSize();

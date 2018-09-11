@@ -7,7 +7,6 @@ namespace Rendering {
 namespace GL {
 
 using Resources::BufferAccessFreq;
-using Resources::BufferAccessType;
 using Resources::GLFramebuffer;
 using Resources::GLFramebufferShPtr;
 using Resources::GLIndexBuffer;
@@ -78,12 +77,12 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
 }
 
 GLTexture2dShPtr GLResourceManager::createTexture2d(
-    size_t width,
-    size_t height,
+    uint32_t width,
+    uint32_t height,
     GLenum internalFormat,
     GLenum pixelFormat,
     GLenum pixelType,
-    size_t numSamples,
+    uint32_t numSamples,
     const GLTexture2dSampleProps& sampleProps,
     const GLvoid* pixelData) {
   CHECK(!_prntRenderer.expired());
@@ -104,11 +103,11 @@ GLTexture2dShPtr GLResourceManager::createTexture2d(
 }
 
 GLTexture2dArrayShPtr GLResourceManager::createTexture2dArray(
-    size_t width,
-    size_t height,
-    size_t depth,
+    uint32_t width,
+    uint32_t height,
+    uint32_t depth,
     GLenum internalFormat,
-    size_t numSamples,
+    uint32_t numSamples,
     const GLTexture2dSampleProps& sampleProps) {
   CHECK(!_prntRenderer.expired());
 
@@ -142,8 +141,8 @@ GLFramebufferShPtr GLResourceManager::createFramebuffer(
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
     GLIndexBuffer::IndexType indexType,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -155,10 +154,10 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
 }
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    size_t numBytes,
+    uint64_t numBytes,
     GLIndexBuffer::IndexType indexType,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -170,9 +169,9 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
 }
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    const std::vector<unsigned char>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    const std::vector<uint16_t>& items,
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -183,22 +182,9 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
 }
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    const std::vector<unsigned short>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  CHECK(!_prntRenderer.expired());
-
-  // TODO(croot): make thread safe?
-  GLIndexBufferShPtr rtn(new GLIndexBuffer(_prntRenderer, items, accessType, accessFreq));
-  _addGLResource(rtn);
-
-  return rtn;
-}
-
-GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    const std::vector<unsigned int>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    const std::vector<uint32_t>& items,
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -209,8 +195,8 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
 }
 
 GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -222,9 +208,9 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
 }
 
 GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
-    size_t numBytes,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    uint64_t numBytes,
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -237,8 +223,8 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
 
 GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
     const std::vector<IndirectDrawVertexData>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -250,8 +236,8 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
 }
 
 GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -264,8 +250,8 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
 
 GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
     size_t numBytes,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -278,8 +264,8 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
 
 GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
     const std::vector<IndirectDrawIndexData>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -290,8 +276,9 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
   return rtn;
 }
 
-GLVertexBufferShPtr GLResourceManager::createVertexBuffer(BufferAccessType accessType,
-                                                          BufferAccessFreq accessFreq) {
+GLVertexBufferShPtr GLResourceManager::createVertexBuffer(
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -301,9 +288,10 @@ GLVertexBufferShPtr GLResourceManager::createVertexBuffer(BufferAccessType acces
   return rtn;
 }
 
-GLVertexBufferShPtr GLResourceManager::createVertexBuffer(size_t numBytes,
-                                                          BufferAccessType accessType,
-                                                          BufferAccessFreq accessFreq) {
+GLVertexBufferShPtr GLResourceManager::createVertexBuffer(
+    uint64_t numBytes,
+    Resources::BufferAccessType accessType,
+    Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
@@ -314,51 +302,34 @@ GLVertexBufferShPtr GLResourceManager::createVertexBuffer(size_t numBytes,
   return rtn;
 }
 
-GLPixelBuffer2dShPtr GLResourceManager::createPixelBuffer2d(
-    size_t width,
-    size_t height,
-    // GLenum internalFormat,
+GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
+    uint32_t width,
+    uint32_t height,
     GLenum pixelFormat,
     GLenum pixelType,
-    Resources::BufferAccessType accessType,
     Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(_prntRenderer,
-                                               width,
-                                               height,
-                                               // internalFormat,
-                                               pixelFormat,
-                                               pixelType,
-                                               accessType,
-                                               accessFreq));
+  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(
+      _prntRenderer, width, height, pixelFormat, pixelType, nullptr, accessFreq));
   _addGLResource(rtn);
 
   return rtn;
 }
 
-GLPixelBuffer2dShPtr GLResourceManager::createPixelBuffer2d(
-    size_t width,
-    size_t height,
-    // GLenum internalFormat,
+GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
+    uint32_t width,
+    uint32_t height,
     GLenum pixelFormat,
     GLenum pixelType,
     GLvoid* data,
-    Resources::BufferAccessType accessType,
     Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
 
   // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(_prntRenderer,
-                                               width,
-                                               height,
-                                               // internalFormat,
-                                               pixelFormat,
-                                               pixelType,
-                                               data,
-                                               accessType,
-                                               accessFreq));
+  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(
+      _prntRenderer, width, height, pixelFormat, pixelType, data, accessFreq));
   _addGLResource(rtn);
 
   return rtn;
@@ -377,7 +348,7 @@ GLUniformBufferShPtr GLResourceManager::createUniformBuffer(
 }
 
 GLUniformBufferShPtr GLResourceManager::createUniformBuffer(
-    size_t numBytes,
+    uint64_t numBytes,
     Resources::BufferAccessType accessType,
     Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
@@ -404,7 +375,7 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
 }
 
 GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
-    size_t numBytes,
+    uint64_t numBytes,
     Resources::BufferAccessType accessType,
     Resources::BufferAccessFreq accessFreq) {
   CHECK(!_prntRenderer.expired());
@@ -416,20 +387,6 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
 
   return rtn;
 }
-
-// GLUniformBufferShPtr GLResourceManager::createUniformBuffer(
-//     const Resources::GLShaderBlockLayoutShPtr& shaderBlockLayoutPtr,
-//     size_t numItems,
-//     Resources::BufferAccessType accessType,
-//     Resources::BufferAccessFreq accessFreq) {
-//   CHECK(!_prntRenderer.expired());
-
-//   // TODO(croot): make thread safe?
-//   GLUniformBufferShPtr rtn(new GLUniformBuffer(_prntRenderer, shaderBlockLayoutPtr,
-//   numItems, accessType, accessFreq)); _addGLResource(rtn);
-
-//   return rtn;
-// }
 
 GLVertexArrayShPtr GLResourceManager::createVertexArray() {
   CHECK(!_prntRenderer.expired());
@@ -486,7 +443,7 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray(
 GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
     const Resources::VboLayoutAttrToShaderAttrMap& instancedAttrMap,
     const Resources::VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-    const size_t numInstancesPerAttr,
+    const uint32_t numInstancesPerAttr,
     const GLIndexBufferShPtr& instancedIboPtr) {
   CHECK(!_prntRenderer.expired());
   // TODO(croot): make thread safe?
@@ -514,15 +471,13 @@ GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
 
 const GLResourceShPtr GLResourceManager::getSharedResourcePtr(
     const GLResource* rsrc) const {
-  GLResourceShPtr rtn;
-  for (size_t i = 0; i < _glResources.size(); ++i) {
-    rtn = _glResources[i].lock();
-    if (rtn && rtn.get() == rsrc) {
-      break;
+  for (auto rsrc_wk_ptr : _glResources) {
+    auto rsrc_sh_ptr = rsrc_wk_ptr.lock();
+    if (rsrc_sh_ptr && rsrc_sh_ptr.get() == rsrc) {
+      return rsrc_sh_ptr;
     }
-    rtn = nullptr;
   }
-  return rtn;
+  return nullptr;
 }
 
 GLResourceShPtr GLResourceManager::getSharedResourcePtr(const GLResource* rsrc) {

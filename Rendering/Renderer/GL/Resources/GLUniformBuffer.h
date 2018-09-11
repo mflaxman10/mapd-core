@@ -15,23 +15,25 @@ class GLUniformBuffer : public GLBlockBuffer {
 
  private:
   explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
-                           BufferAccessType accessType = BufferAccessType::WRITE,
+                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
       : GLBlockBuffer(rendererPtr,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
+                      gl::GL_UNIFORM_BUFFER_BINDING,
                       accessType,
                       accessFreq){};
 
   explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
-                           size_t numBytes,
-                           BufferAccessType accessType = BufferAccessType::WRITE,
+                           uint64_t numBytes,
+                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
       : GLBlockBuffer(rendererPtr,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
+                      gl::GL_UNIFORM_BUFFER_BINDING,
                       numBytes,
                       accessType,
                       accessFreq){};

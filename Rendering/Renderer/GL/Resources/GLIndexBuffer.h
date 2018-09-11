@@ -13,55 +13,46 @@ namespace Resources {
 class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
  public:
   enum class IndexType {
-    UNSIGNED_BYTE = static_cast<int>(gl::GL_UNSIGNED_BYTE),
-    UNSIGNED_SHORT = static_cast<int>(gl::GL_UNSIGNED_SHORT),
-    UNSIGNED_INT = static_cast<int>(gl::GL_UNSIGNED_INT)
+    UNSIGNED_SHORT = static_cast<int32_t>(gl::GL_UNSIGNED_SHORT),
+    UNSIGNED_INT = static_cast<int32_t>(gl::GL_UNSIGNED_INT)
   };
 
   ~GLIndexBuffer();
 
   IndexType getIndexType() const { return _indexType; }
-  size_t numItems() const { return _numItems; }
-  size_t getIndexTypeByteSize() const;
+  uint32_t numItems() const { return _numItems; }
+  uint32_t getIndexTypeByteSize() const;
 
-  void bufferData(const void* data,
-                  size_t numBytes,
-                  gl::GLenum altTarget = gl::GL_ZERO) final;
-  void bufferData(const std::vector<unsigned char>& indices);
-  void bufferData(const std::vector<unsigned short>& indices);
-  void bufferData(const std::vector<unsigned int>& indices);
+  void create(const void* data, uint64_t numBytes) final;
+  void create(const std::vector<uint16_t>& indices);
+  void create(const std::vector<uint32_t>& indices);
 
  private:
   explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
                          IndexType indexType = IndexType::UNSIGNED_INT,
-                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
-                         size_t numBytes,
+                         uint64_t numBytes,
                          IndexType indexType = IndexType::UNSIGNED_INT,
-                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
-                         const std::vector<unsigned char>& items,
-                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                         const std::vector<uint16_t>& items,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
-                         const std::vector<unsigned short>& items,
-                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
-
-  explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
-                         const std::vector<unsigned int>& items,
-                         BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                         const std::vector<uint32_t>& items,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   void _makeEmpty() final;
 
   IndexType _indexType;
-  size_t _numItems;
+  uint32_t _numItems;
 
   bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao) final;
   bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) final;

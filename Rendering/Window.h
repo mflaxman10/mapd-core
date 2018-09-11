@@ -29,8 +29,8 @@ class Window {
   /**
    * Gets specific window settings
    */
-  int64_t getIntSetting(const std::string& setting) const;
-  int64_t getIntSetting(Settings::IntSetting setting) const;
+  int32_t getIntSetting(const std::string& setting) const;
+  int32_t getIntSetting(Settings::IntSetting setting) const;
 
   Settings::IntConstant getIntSettingAsConstant(const std::string& setting) const;
   Settings::IntConstant getIntSettingAsConstant(Settings::IntSetting setting) const;
@@ -52,15 +52,15 @@ class Window {
    * to ensure full completion of setting the viewport.
    */
   void setViewport(const Objects::Viewport& viewport);
-  void setViewport(int x, int y, int w, int h);
+  void setViewport(int32_t x, int32_t y, int32_t w, int32_t h);
 
   /**
    * Gets a copy of the current viewport
    */
   Objects::Viewport getViewport() const;
 
-  int getWidth() const;
-  int getHeight() const;
+  int32_t getWidth() const;
+  int32_t getHeight() const;
 
   // TODO(croot): add an window type enum and get the window type?
   bool isGLWindow() { return _type == RendererType::OPENGL; }

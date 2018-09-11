@@ -15,15 +15,16 @@ GLVertexBuffer::GLVertexBuffer(const RendererWkPtr& rendererPtr,
                                          GLResourceType::VERTEX_BUFFER,
                                          GLBufferType::VERTEX_BUFFER,
                                          GL_ARRAY_BUFFER,
+                                         GL_ARRAY_BUFFER_BINDING,
                                          accessType,
                                          accessFreq) {}
 
 GLVertexBuffer::GLVertexBuffer(const RendererWkPtr& rendererPtr,
-                               size_t numBytes,
+                               uint64_t numBytes,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
     : GLVertexBuffer(rendererPtr, accessType, accessFreq) {
-  bufferData(nullptr, numBytes);
+  create(nullptr, numBytes);
 }
 
 GLVertexBuffer::~GLVertexBuffer() {
@@ -36,13 +37,13 @@ void GLVertexBuffer::_makeEmpty() {
   GLLayoutManagerBuffer::_makeEmpty();
 }
 
-size_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const {
+uint32_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const {
   return numItems(layoutPtr);
 }
 
-void GLVertexBuffer::bufferData(void* data,
-                                const size_t numBytes,
-                                const GLBufferLayoutShPtr& layoutPtr) {
+void GLVertexBuffer::create(void* data,
+                            const uint64_t numBytes,
+                            const GLBufferLayoutShPtr& layoutPtr) {
   // if there are any vertex array objects using this vbo, they
   // would all be invalidated by this call. For now, throw an error.
   // TODO(croot): instead of throwing an error, should we invalidate
@@ -56,17 +57,17 @@ void GLVertexBuffer::bufferData(void* data,
                     "vaos. Delete/clear those vaos "
                     "first.");
 
-  GLLayoutBuffer<GLBaseBufferLayout>::bufferData(data, numBytes, layoutPtr);
+  GLLayoutBuffer<GLBaseBufferLayout>::create(data, numBytes, layoutPtr);
 }
 
-void GLVertexBuffer::bufferSubData(void* data,
-                                   const size_t numBytes,
-                                   const size_t offsetBytes,
+void GLVertexBuffer::updateSubData(void* data,
+                                   const uint64_t numBytes,
+                                   const uint64_t offsetBytes,
                                    const GLBufferLayoutShPtr& layoutPtr) {
   // invalidate any previously used vaos attached to this buffer
   _markVertexArraysDirty(nullptr);
 
-  GLLayoutBuffer<GLBaseBufferLayout>::bufferSubData(
+  GLLayoutBuffer<GLBaseBufferLayout>::updateSubData(
       data, numBytes, offsetBytes, layoutPtr);
 }
 
@@ -74,7 +75,7 @@ void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
                                            const GLBufferLayoutShPtr& layoutPtr,
                                            const std::string& attr,
                                            const std::string& shaderAttr,
-                                           const size_t numInstancesPerAttr) {
+                                           const uint32_t numInstancesPerAttr) {
   RUNTIME_EX_ASSERT(_bufferId != 0,
                     "Cannot bind vertex buffer. It has not been initialized with data.");
   auto layoutData =

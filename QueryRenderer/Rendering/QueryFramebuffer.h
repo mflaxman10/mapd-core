@@ -32,12 +32,12 @@ enum class FboAttachment : uint8_t {
 class QueryFramebuffer {
  public:
   QueryFramebuffer(::Rendering::Renderer* renderer,
-                   int width,
-                   int height,
+                   int32_t width,
+                   int32_t height,
                    bool doHitTest = false,
                    bool doDepthTest = false,
                    bool doStencil = false,
-                   size_t numSamples = 1,
+                   uint32_t numSamples = 1,
                    const bool useInt64Id = true);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
@@ -47,35 +47,35 @@ class QueryFramebuffer {
                    const bool* overrideStencil = nullptr);
   ~QueryFramebuffer();
 
-  void resize(int width, int height);
+  void resize(int32_t width, int32_t height);
 
   void bindToRenderer(::Rendering::Renderer* renderer,
                       ::Rendering::GL::Resources::FboBind bindType =
                           ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
-                                                 size_t starty = 0,
-                                                 int width = -1,
-                                                 int height = -1);
-  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
-                                                size_t startx = 0,
-                                                size_t starty = 0,
-                                                int width = -1,
-                                                int height = -1);
-  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
-                                         size_t starty = 0,
-                                         int width = -1,
-                                         int height = -1);
-  std::shared_ptr<float> readDepthBuffer(size_t startx = 0,
-                                         size_t starty = 0,
-                                         int width = -1,
-                                         int height = -1);
+  std::shared_ptr<uint8_t> readColorBuffer(uint32_t startx = 0,
+                                           uint32_t starty = 0,
+                                           int32_t width = -1,
+                                           int32_t height = -1);
+  std::shared_ptr<uint32_t> readRowIdBuffer(const bool leastSignificantBits = true,
+                                            uint32_t startx = 0,
+                                            uint32_t starty = 0,
+                                            int32_t width = -1,
+                                            int32_t height = -1);
+  std::shared_ptr<int32_t> readTableIdBuffer(uint32_t startx = 0,
+                                             uint32_t starty = 0,
+                                             int32_t width = -1,
+                                             int32_t height = -1);
+  std::shared_ptr<float> readDepthBuffer(uint32_t startx = 0,
+                                         uint32_t starty = 0,
+                                         int32_t width = -1,
+                                         int32_t height = -1);
 
   void blitToFramebuffer(QueryFramebuffer& dstFboPtr,
-                         const size_t startx,
-                         const size_t starty,
-                         const size_t width,
-                         const size_t height,
+                         const uint32_t startx,
+                         const uint32_t starty,
+                         const uint32_t width,
+                         const uint32_t height,
                          const bool doColor = true,
                          const bool doHit = true,
                          const bool doDepth = true);
@@ -84,9 +84,9 @@ class QueryFramebuffer {
                             const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  size_t getWidth() const;
-  size_t getHeight() const;
-  size_t getNumSamples() const;
+  uint32_t getWidth() const;
+  uint32_t getHeight() const;
+  uint32_t getNumSamples() const;
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
   bool doStencil() const { return _doStencil; }
@@ -100,14 +100,12 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(
       FboAttachment texType) const;
 
-  gl::GLuint getId(FboAttachment buffer);
-
   static ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
       FboAttachment texType,
-      size_t width,
-      size_t height,
-      size_t numSamples);
+      uint32_t width,
+      uint32_t height,
+      uint32_t numSamples);
 
  private:
   bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
@@ -121,9 +119,9 @@ class QueryFramebuffer {
   ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
 
   void _init(::Rendering::Renderer* renderer,
-             int width,
-             int height,
-             size_t numSamples,
+             int32_t width,
+             int32_t height,
+             uint32_t numSamples,
              const bool useInt64Id);
   void _init(QueryRenderCompositor* compositor,
              ::Rendering::Renderer* renderer,

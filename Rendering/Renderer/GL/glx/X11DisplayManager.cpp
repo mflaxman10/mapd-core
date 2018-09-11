@@ -59,7 +59,7 @@ struct X11AllGpuInfo {
 
     char buffer[512];
     std::string result;
-    int currGpuId = -1;
+    int32_t currGpuId = -1;
     std::string currGpuIdStr = "";
     std::string line;
     bool gettingNames = false;
@@ -120,7 +120,7 @@ struct X11AllGpuInfo {
   }
 
   std::string displayStr;
-  size_t numGpus;
+  int32_t numGpus;
   std::vector<X11GpuInfo> allGpuInfo;
   // std::vector<std::string> pciBusId;
 };
@@ -213,7 +213,7 @@ X11DisplayManager::X11DisplayManager() {}
 
 X11DisplayManager::~X11DisplayManager() {}
 
-size_t X11DisplayManager::getNumGpus(const std::string& displayName) const {
+int32_t X11DisplayManager::getNumGpus(const std::string& displayName) const {
   return getX11GpuInfo(displayName).numGpus;
 }
 

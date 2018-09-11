@@ -35,9 +35,6 @@ namespace State {
 #define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)
 #endif
 
-using Resources::BufferAccessFreq;
-using Resources::BufferAccessType;
-
 void GLBindState::bindResource(const Resources::GLResourceShPtr& rsrc) {
   Resources::GLResourceType type = rsrc->getResourceType();
   switch (type) {
@@ -81,15 +78,10 @@ void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
   GLuint multiSampleTexId = 0;
 
   if (texRsrc) {
-    switch (texRsrc->getTarget()) {
-      case GL_TEXTURE_2D_MULTISAMPLE:
-        multiSampleTexId = texRsrc->getId();
-        break;
-      case GL_TEXTURE_2D:
-        texId = texRsrc->getId();
-        break;
-      default:
-        CHECK(false);
+    if (texRsrc->getNumSamples() > 1) {
+      multiSampleTexId = texRsrc->getId();
+    } else {
+      texId = texRsrc->getId();
     }
   }
 
@@ -121,15 +113,10 @@ void GLBindState::bindTexture2dArray(
   GLuint multiSampleTexId = 0;
 
   if (texArrayRsrc) {
-    switch (texArrayRsrc->getTarget()) {
-      case GL_TEXTURE_2D_MULTISAMPLE_ARRAY:
-        multiSampleTexId = texArrayRsrc->getId();
-        break;
-      case GL_TEXTURE_2D_ARRAY:
-        texId = texArrayRsrc->getId();
-        break;
-      default:
-        CHECK(false);
+    if (texArrayRsrc->getNumSamples() > 1) {
+      multiSampleTexId = texArrayRsrc->getId();
+    } else {
+      texId = texArrayRsrc->getId();
     }
   }
 
@@ -263,13 +250,6 @@ void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pbo
   if (bind) {
     if (pboRsrc) {
       pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
-
-      BufferAccessType accessType = pboRsrc->getAccessType();
-      RUNTIME_EX_ASSERT(accessType == BufferAccessType::READ ||
-                            accessType == BufferAccessType::READ_AND_WRITE ||
-                            accessType == BufferAccessType::COPY,
-                        "Cannot bind pbo resource for reading. It was not initialized "
-                        "with READ/COPY access type.");
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo));
@@ -289,13 +269,6 @@ void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pb
   if (bind) {
     if (pboRsrc) {
       pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
-
-      BufferAccessType accessType = pboRsrc->getAccessType();
-      RUNTIME_EX_ASSERT(accessType == BufferAccessType::WRITE ||
-                            accessType == BufferAccessType::READ_AND_WRITE ||
-                            accessType == BufferAccessType::COPY,
-                        "Cannot bind pbo resource for writing to. It was not initialized "
-                        "with WRITE/COPY access type.");
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo));

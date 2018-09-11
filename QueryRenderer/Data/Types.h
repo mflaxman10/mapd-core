@@ -90,13 +90,13 @@ template <typename T>
 struct TypeToQueryDataTypeSelector {};
 
 template <>
-struct TypeToQueryDataTypeSelector<unsigned int> {
+struct TypeToQueryDataTypeSelector<uint32_t> {
   static QueryDataType getQueryDataType();
   static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<int> {
+struct TypeToQueryDataTypeSelector<int32_t> {
   static QueryDataType getQueryDataType();
   static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
@@ -172,11 +172,11 @@ struct QueryDataTypeSelector {
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::UINT> {
-  using type = unsigned int;
+  using type = uint32_t;
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::INT> {
-  using type = int;
+  using type = int32_t;
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::FLOAT> {

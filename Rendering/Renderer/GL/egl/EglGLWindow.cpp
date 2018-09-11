@@ -27,7 +27,7 @@ EglGLWindow::~EglGLWindow() {
   }
 }
 
-size_t EglGLWindow::getGpuId() const {
+int32_t EglGLWindow::getGpuId() const {
   RUNTIME_EX_ASSERT(_gpuId >= 0 && _dpyPtr,
                     "The GLWindow has not been initialized yet. Cannot get the Gpu ID "
                     "associated with it.");
@@ -35,7 +35,7 @@ size_t EglGLWindow::getGpuId() const {
 }
 
 void EglGLWindow::_initEGLDisplay(EglDisplayManager& displayMgr) {
-  int gpuId = _settings.getIntSetting(IntSetting::GPU_ID);
+  int32_t gpuId = _settings.getIntSetting(IntSetting::GPU_ID);
   if (gpuId < 0) {
     gpuId = 0;
   }

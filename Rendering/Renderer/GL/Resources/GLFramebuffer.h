@@ -106,54 +106,53 @@ class GLFramebuffer : public GLResource {
   ~GLFramebuffer();
 
   gl::GLuint getId() const final { return _fbo; }
-  gl::GLenum getTarget() const final { return gl::GL_FRAMEBUFFER; }
 
-  size_t getWidth() const;
-  size_t getHeight() const;
-  size_t getNumSamples() const;
+  uint32_t getWidth() const;
+  uint32_t getHeight() const;
+  uint32_t getNumSamples() const;
 
   void readPixels(gl::GLenum attachment,
-                  size_t startx,
-                  size_t starty,
-                  size_t width,
-                  size_t height,
+                  uint32_t startx,
+                  uint32_t starty,
+                  uint32_t width,
+                  uint32_t height,
                   gl::GLenum format,
                   gl::GLenum type,
                   gl::GLvoid* data);
 
   void blitToFramebuffer(GLFramebuffer& dstFbo,
                          gl::GLenum srcAttachment,
-                         size_t srcX,
-                         size_t srcY,
-                         size_t srcWidth,
-                         size_t srcHeight,
+                         uint32_t srcX,
+                         uint32_t srcY,
+                         uint32_t srcWidth,
+                         uint32_t srcHeight,
                          gl::GLenum dstAttachment,
-                         size_t dstX,
-                         size_t dstY,
-                         size_t dstWidth,
-                         size_t dstHeight,
+                         uint32_t dstX,
+                         uint32_t dstY,
+                         uint32_t dstWidth,
+                         uint32_t dstHeight,
                          gl::GLenum filter);
 
   void copyPixelsToBoundPixelBuffer(gl::GLenum attachment,
-                                    size_t startx,
-                                    size_t starty,
-                                    size_t width,
-                                    size_t height,
-                                    size_t offsetBytes,
+                                    uint32_t startx,
+                                    uint32_t starty,
+                                    uint32_t width,
+                                    uint32_t height,
+                                    uint64_t offsetBytes,
                                     gl::GLenum format,
                                     gl::GLenum type);
 
   void copyPixelsToPixelBuffer(gl::GLenum attachment,
-                               size_t startx,
-                               size_t starty,
-                               size_t width,
-                               size_t height,
-                               size_t offsetBytes,
+                               uint32_t startx,
+                               uint32_t starty,
+                               uint32_t width,
+                               uint32_t height,
+                               uint64_t offsetBytes,
                                gl::GLenum format,
                                gl::GLenum type,
                                GLPixelBuffer2dShPtr& pbo);
 
-  void resize(size_t width, size_t height);
+  void resize(uint32_t width, uint32_t height);
 
   bool hasAttachment(gl::GLenum attachment);
   void enableAllAttachments();

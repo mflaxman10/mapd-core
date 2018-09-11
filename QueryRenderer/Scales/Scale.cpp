@@ -904,8 +904,7 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
     CHECK(qrmPerGpuDataPtr);
 
     auto bufferLayout =
-        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(
-            rootGpuCache->useInt64);
+        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
     for (auto& itr : *qrmPerGpuDataPtr) {

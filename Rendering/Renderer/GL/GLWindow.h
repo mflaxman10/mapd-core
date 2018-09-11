@@ -16,7 +16,7 @@ class GLWindow : public Window {
  public:
   virtual ~GLWindow();
 
-  virtual size_t getGpuId() const = 0;
+  virtual int32_t getGpuId() const = 0;
 
   // TODO(croot): what if we want to blit a color, depth and/or stencil buffer?
   void blitFramebuffer(const Resources::GLFramebufferShPtr& fbo,

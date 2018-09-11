@@ -6,19 +6,18 @@ namespace Rendering {
 namespace GL {
 namespace Resources {
 
-int GLShaderBlockLayout::uniformBufferOffsetAlignment = -1;
-int GLShaderBlockLayout::maxUniformBlockSize = -1;
+int32_t GLShaderBlockLayout::uniformBufferOffsetAlignment = -1;
+int32_t GLShaderBlockLayout::maxUniformBlockSize = -1;
 
-int GLShaderBlockLayout::shaderStorageBufferOffsetAlignment = -1;
-int GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
+int32_t GLShaderBlockLayout::shaderStorageBufferOffsetAlignment = -1;
+int32_t GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
 
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
-GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
-                                         GLBufferType bufferType,
+GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType)
-    : GLBaseBufferLayout(useInt64, GLBufferLayoutType::INTERLEAVED)
+    : GLBaseBufferLayout(GLBufferLayoutType::INTERLEAVED)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _addingAttrs(false) {
@@ -30,12 +29,11 @@ GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
   _itemByteSize = 0;
 }
 
-GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
-                                         GLBufferType bufferType,
+GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
                                          ShaderBlockLayoutType layoutType,
                                          const GLShaderShPtr& shaderPtr,
-                                         size_t blockByteSize)
-    : GLBaseBufferLayout(useInt64, GLBufferLayoutType::INTERLEAVED)
+                                         uint64_t blockByteSize)
+    : GLBaseBufferLayout(GLBufferLayoutType::INTERLEAVED)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _shaderPtr(shaderPtr)
@@ -53,7 +51,7 @@ GLShaderBlockLayout::GLShaderBlockLayout(const bool useInt64,
       shaderPtr != nullptr && blockByteSize > 0,
       "Cannot create a GLShaderBlockLayout without a shader or without a block size.");
 
-  RUNTIME_EX_ASSERT(static_cast<int>(blockByteSize) <= maxUniformBlockSize,
+  RUNTIME_EX_ASSERT(static_cast<int32_t>(blockByteSize) <= maxUniformBlockSize,
                     "Block size of " + std::to_string(blockByteSize) +
                         " bytes exceeds the maximum size of " +
                         std::to_string(maxUniformBlockSize) + " bytes.");
@@ -99,8 +97,8 @@ void GLShaderBlockLayout::beginAddingAttrs() {
 void GLShaderBlockLayout::endAddingAttrs() {
   if (_bufferType == GLBufferType::UNIFORM_BUFFER &&
       _layoutType == ShaderBlockLayoutType::STD140) {
-    static const size_t byteAlignment = 4 * sizeof(float);
-    size_t offset;
+    static const uint64_t byteAlignment = 4 * sizeof(float);
+    uint64_t offset;
     if ((offset = _itemByteSize % byteAlignment) != 0) {
       // TODO(croot) - this shouldn't happen here. The re-alignment
       // should be done per attr and needs to match the offset that
@@ -147,7 +145,7 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName,
   // TODO(croot): there's a lot to do to make this fully functional,
   // i.e. supporting matrices and structs, and arrays of all types
   // Starting with the basics.
-  int dataSz = 0;
+  uint64_t dataSz = 0;
   int numComponents = 0;
   switch (type) {
     case GLBufferAttrType::UINT:
@@ -316,9 +314,9 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
   return rtn;
 }
 
-int GLShaderBlockLayout::_addDataFromSizeInternal(const int datasz,
-                                                  const int numcomponents) {
-  int offset = 0;
+uint64_t GLShaderBlockLayout::_addDataFromSizeInternal(const uint64_t datasz,
+                                                       const uint32_t numcomponents) {
+  uint64_t offset = 0;
   switch (_layoutType) {
     case ShaderBlockLayoutType::STD140:
       // the rules for how memory is laid out for these types are defined
@@ -347,11 +345,11 @@ int GLShaderBlockLayout::_addDataFromSizeInternal(const int datasz,
 }
 
 void GLShaderBlockLayout::bindToShader(GLShader* activeShader,
-                                       const size_t usedBytes,
-                                       const size_t offsetBytes,
+                                       const uint64_t usedBytes,
+                                       const uint64_t offsetBytes,
                                        const std::string& attr,
                                        const std::string& shaderAttr,
-                                       const size_t numInstacesPerAttr) const {
+                                       const uint32_t numInstancesPerAttr) const {
   THROW_RUNTIME_EX(
       "A GLShaderBlockLayout cannot be bound to a shader. It is instead defined by a "
       "shader via a shader storage "
@@ -377,7 +375,7 @@ void GLShaderBlockLayout::_initMaxBlockSize() {
   }
 }
 
-size_t GLShaderBlockLayout::getUniformBufferAlignmentBytes() {
+uint64_t GLShaderBlockLayout::getUniformBufferAlignmentBytes() {
   // TODO(croot): if this is called outside of this class, should I throw
   // a runtime error if the alignment bytes is un-initialized instead? This
   // would force that a GLShaderBlockLayout be defined first, which means
@@ -386,7 +384,7 @@ size_t GLShaderBlockLayout::getUniformBufferAlignmentBytes() {
   return uniformBufferOffsetAlignment;
 }
 
-size_t GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes() {
+uint64_t GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes() {
   // TODO(croot): if this is called outside of this class, should I throw
   // a runtime error if the alignment bytes is un-initialized instead? This
   // would force that a GLShaderBlockLayout be defined first, which means

@@ -96,22 +96,22 @@ std::string getBaseDataTableTypesAsStr() {
       [](const QueryDataTableType val) { return isBaseDataTableType(val); });
 }
 
-QueryDataType TypeToQueryDataTypeSelector<unsigned int>::getQueryDataType() {
+QueryDataType TypeToQueryDataTypeSelector<uint32_t>::getQueryDataType() {
   return QueryDataType::UINT;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<unsigned int>::getTypeGLPtr(
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint32_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<unsigned int, 1>>(useInt64);
+  return std::make_shared<::Rendering::GL::TypeGL<uint32_t, 1>>(useInt64);
 }
 
-QueryDataType TypeToQueryDataTypeSelector<int>::getQueryDataType() {
+QueryDataType TypeToQueryDataTypeSelector<int32_t>::getQueryDataType() {
   return QueryDataType::INT;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int>::getTypeGLPtr(
+::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int32_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<int, 1>>(useInt64);
+  return std::make_shared<::Rendering::GL::TypeGL<int32_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {

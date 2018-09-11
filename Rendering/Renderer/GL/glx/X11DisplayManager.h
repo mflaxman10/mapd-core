@@ -17,7 +17,7 @@ class X11DisplayManager {
   X11DisplayManager();
   ~X11DisplayManager();
 
-  size_t getNumGpus(const std::string& displayName = "") const;
+  int32_t getNumGpus(const std::string& displayName = "") const;
 
   DisplayScreenPair connectToDisplay(const std::string& displayName = "");
   DisplayScreenPair connectToDisplay(const std::string& displayName, int screenId);

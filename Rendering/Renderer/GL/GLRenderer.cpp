@@ -1,4 +1,6 @@
 #include <glbinding/Binding.h>
+#include <glbinding/ContextInfo.h>
+#include <glbinding/gl/extension.h>
 #include <glbinding/gl/gl.h>
 
 #include <array>
@@ -10,6 +12,7 @@
 #include "GLRenderer.h"
 #include "GLResourceManager.h"
 #include "GLWindow.h"
+#include "Resources/GLBufferLayout.h"
 #include "Resources/GLFramebuffer.h"
 
 #include <Shared/scope.h>
@@ -43,6 +46,14 @@ void GLRenderer::initialize() {
   initializeGL();
   _initExtensionsAndCapabilities();
 
+  // TODO(scb): We are now initializing the attribute types based
+  // on the capabilities of one device instead of considering all devices. In
+  // practice this works out for now as we're only checking for 64-bit
+  // integer vertex attribute support, which is a driver level (not device level)
+  // limitation. That said, we need to be careful of this going forward. Will
+  // revisit this as part of the Driver/Device API refactor.
+  Resources::GLBaseBufferLayout::initializeAttributeTypes(
+      queryDeviceCapability(DeviceCapability::Int64VertexAttribs));
   enableProfiling();
 
   setInitialized();
@@ -106,12 +117,129 @@ GLWindow* GLRenderer::getGLWindow() {
   return const_cast<GLWindow*>(static_cast<const GLRenderer&>(*this).getGLWindow());
 }
 
-size_t GLRenderer::getGpuId() const {
+int32_t GLRenderer::getGpuId() const {
   RUNTIME_EX_ASSERT(_windowPtr != nullptr,
                     "The GLRenderer has not been initialized yet. Cannot get the Gpu ID "
                     "associated with it.");
   const GLWindow* glWindow = getGLWindow();
   return glWindow->getGpuId();
+}
+
+std::string GLRenderer::getShaderTypeDefinesMacro() const {
+  // creates all the macros for the GL types to be used
+  // in shaders that need pre-processing of types in #if/#elif
+  // This must be called with a gl context active
+  // NOTE: can't use GL_ as the prefix as those are considered
+  // reserved words, so using _GL_ as the prefix
+
+  std::string rtn =
+      ""
+      "#define BOOL " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL)) +
+      "\n"
+      "#define BOOL_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC2)) +
+      "\n"
+      "#define BOOL_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC3)) +
+      "\n"
+      "#define BOOL_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC4)) +
+      "\n"
+      "#define INT " +
+      std::to_string(static_cast<unsigned int>(GL_INT)) +
+      "\n"
+      "#define INT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC2)) +
+      "\n"
+      "#define INT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC3)) +
+      "\n"
+      "#define INT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC4)) +
+      "\n"
+      "#define FLOAT " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT)) +
+      "\n"
+      "#define FLOAT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC2)) +
+      "\n"
+      "#define FLOAT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC3)) +
+      "\n"
+      "#define FLOAT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC4)) +
+      "\n"
+      "#define DOUBLE " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE)) +
+      "\n"
+      "#define DOUBLE_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC2)) +
+      "\n"
+      "#define DOUBLE_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC3)) +
+      "\n"
+      "#define DOUBLE_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC4)) +
+      "\n"
+      "#define UNSIGNED_INT " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC2)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
+  if (queryDeviceCapability(DeviceCapability::Int64VertexAttribs)) {
+    rtn +=
+        ""
+        "#define UNSIGNED_INT64_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC2_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC3_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC4_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
+        "\n"
+        "#define INT64_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
+        "\n"
+        "#define INT64_VEC2_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
+        "\n"
+        "#define INT64_VEC3_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
+        "\n"
+        "#define INT64_VEC4_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
+  }
+  return rtn + "\n";
+}
+
+std::string GLRenderer::getShaderExtensionStr() const {
+  if (glbinding::ContextInfo::supported({GLextension::GL_NV_gpu_shader5})) {
+    return "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
+  } else if (glbinding::ContextInfo::supported({GLextension::GL_ARB_gpu_shader5}) &&
+             glbinding::ContextInfo::supported({GLextension::GL_ARB_gpu_shader_int64})) {
+    // NOTE(adb): It looks like the ARB_gpu_shader5 extension does not enable all the
+    // 64-bit integer features of NV_gpu_shader5. We must also load
+    // GL_ARB_gpu_shader_int64
+    return "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : "
+           "enable\n#define "
+           "EXT_GL_ARB_gpu_shader5 1\n";
+  } else if (glbinding::ContextInfo::supported({GLextension::GL_AMD_gpu_shader_int64})) {
+    return "#extension GL_AMD_gpu_shader_int64 : enable\n#define "
+           "EXT_GL_AMD_gpu_shader_int64 1\n";
+  }
+
+  return "";
 }
 
 void GLRenderer::setClearColor(const ColorRGBA& color) {
@@ -134,22 +262,22 @@ void GLRenderer::setClearDepth(const float depth) {
 }
 
 void GLRenderer::clearColorAttachment(const Colors::ColorRGBA& color,
-                                      const int drawBufferId) {
+                                      const int32_t drawBufferId) {
   clearColorAttachment(color.getColorArray(), drawBufferId);
 }
 
 void GLRenderer::clearColorAttachment(const std::array<int, 4>& values,
-                                      const int drawBufferId) {
+                                      const int32_t drawBufferId) {
   MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_COLOR, drawBufferId, &values[0]));
 }
 
 void GLRenderer::clearColorAttachment(const std::array<unsigned, 4>& values,
-                                      const int drawBufferId) {
+                                      const int32_t drawBufferId) {
   MAPD_CHECK_GL_ERROR(glClearBufferuiv(GL_COLOR, drawBufferId, &values[0]));
 }
 
 void GLRenderer::clearColorAttachment(const std::array<float, 4>& values,
-                                      const int drawBufferId) {
+                                      const int32_t drawBufferId) {
   MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_COLOR, drawBufferId, &values[0]));
 }
 
@@ -157,11 +285,11 @@ void GLRenderer::clearDepthAttachment(const float depth) {
   MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_DEPTH, 0, &depth));
 }
 
-void GLRenderer::clearStencilAttachment(const int stencil) {
+void GLRenderer::clearStencilAttachment(const int32_t stencil) {
   MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
 }
 
-void GLRenderer::clearDepthAndStencil(const float depth, const int stencil) {
+void GLRenderer::clearDepthAndStencil(const float depth, const int32_t stencil) {
   MAPD_CHECK_GL_ERROR(glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil));
 }
 
@@ -182,7 +310,7 @@ void GLRenderer::setColorMask(const bool writeRed,
                               const bool writeGreen,
                               const bool writeBlue,
                               const bool writeAlpha,
-                              const int drawBufferId) {
+                              const int32_t drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(
         glColorMaski(drawBufferId, writeRed, writeGreen, writeBlue, writeAlpha));
@@ -199,10 +327,10 @@ void GLRenderer::setDepthFunc(const GLenum func) {
   MAPD_CHECK_GL_ERROR(glDepthFunc(func));
 }
 
-void GLRenderer::setViewport(const int x,
-                             const int y,
-                             const int width,
-                             const int height) {
+void GLRenderer::setViewport(const uint32_t x,
+                             const uint32_t y,
+                             const uint32_t width,
+                             const uint32_t height) {
   // TODO(croot): support indexed viewports?
   MAPD_CHECK_GL_ERROR(glViewport(x, y, width, height));
 }
@@ -216,7 +344,7 @@ void GLRenderer::setViewport(const Viewport& viewport) {
 Objects::Viewport GLRenderer::getViewport() const {
   // TODO(croot): support indexed viewports?
 
-  std::array<int, 4> data;
+  std::array<int32_t, 4> data;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VIEWPORT, &data[0]));
 
   return Objects::Viewport(data);
@@ -255,7 +383,7 @@ void GLRenderer::setBlendColor(const float r,
 
 void GLRenderer::setBlendFunc(const GLenum srcFactor,
                               const GLenum dstFactor,
-                              const int drawBufferId) {
+                              const int32_t drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendFunci(drawBufferId, srcFactor, dstFactor));
   } else {
@@ -267,7 +395,7 @@ void GLRenderer::setBlendFuncSeparate(const GLenum srcRGB,
                                       const GLenum dstRGB,
                                       const GLenum srcAlpha,
                                       const GLenum dstAlpha,
-                                      const int drawBufferId) {
+                                      const int32_t drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(
         glBlendFuncSeparatei(drawBufferId, srcRGB, dstRGB, srcAlpha, dstAlpha));
@@ -276,7 +404,7 @@ void GLRenderer::setBlendFuncSeparate(const GLenum srcRGB,
   }
 }
 
-void GLRenderer::setBlendEquation(const GLenum mode, const int drawBufferId) {
+void GLRenderer::setBlendEquation(const GLenum mode, const int32_t drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendEquationi(drawBufferId, mode));
   } else {
@@ -286,7 +414,7 @@ void GLRenderer::setBlendEquation(const GLenum mode, const int drawBufferId) {
 
 void GLRenderer::setBlendEquationSeparate(const GLenum modeRGB,
                                           const GLenum modeAlpha,
-                                          const int drawBufferId) {
+                                          const int32_t drawBufferId) {
   if (drawBufferId >= 0) {
     MAPD_CHECK_GL_ERROR(glBlendEquationSeparatei(drawBufferId, modeRGB, modeAlpha));
   } else {
@@ -511,8 +639,8 @@ bool GLRenderer::hasBoundShaderStorageBuffer() const {
 }
 
 void GLRenderer::drawVertexBuffers(const GLenum primitiveMode,
-                                   const size_t startIndex,
-                                   int numItemsToDraw,
+                                   const uint32_t startIndex,
+                                   int32_t numItemsToDraw,
                                    const Resources::GLBufferLayoutShPtr& layoutPtr) {
   GLResourceShPtr vertRsrc = getBoundVertexArray();
   if (!vertRsrc) {
@@ -538,8 +666,8 @@ void GLRenderer::drawVertexBuffers(const GLenum primitiveMode,
 }
 
 void GLRenderer::drawIndirectVertexBuffers(const GLenum primitiveMode,
-                                           const size_t startIndex,
-                                           int numItemsToDraw) {
+                                           const uint32_t startIndex,
+                                           int32_t numItemsToDraw) {
   Resources::GLIndirectDrawVertexBufferShPtr indirectBuffer =
       getBoundIndirectDrawVertexBuffer();
   CHECK(indirectBuffer != nullptr &&
@@ -559,10 +687,10 @@ void GLRenderer::drawIndirectVertexBuffers(const GLenum primitiveMode,
 }
 
 void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
-                                            const size_t startInstancedIndex,
-                                            int numItemsToDrawInstanced,
-                                            const int startInstancesIndex,
-                                            int numInstances) {
+                                            const uint32_t startInstancedIndex,
+                                            int32_t numItemsToDrawInstanced,
+                                            const uint32_t startInstancesIndex,
+                                            int32_t numInstances) {
   GLResourceShPtr vertRsrc = getBoundVertexArray();
   if (!vertRsrc) {
     vertRsrc = getBoundVertexBuffer();
@@ -597,8 +725,8 @@ void GLRenderer::drawInstancedVertexBuffers(GLenum primitiveMode,
 }
 
 void GLRenderer::drawIndexBuffers(const GLenum primitiveMode,
-                                  const size_t startIndex,
-                                  int numItemsToDraw) {
+                                  const uint32_t startIndex,
+                                  int32_t numItemsToDraw) {
   GLIndexBufferShPtr ibo;
   auto vao = getBoundVertexArray();
   if (vao) {
@@ -626,8 +754,8 @@ void GLRenderer::drawIndexBuffers(const GLenum primitiveMode,
 }
 
 void GLRenderer::drawIndirectIndexBuffers(const GLenum primitiveMode,
-                                          const size_t startIndex,
-                                          int numItemsToDraw) {
+                                          const uint32_t startIndex,
+                                          int32_t numItemsToDraw) {
   Resources::GLIndirectDrawIndexBufferShPtr indirectBuffer =
       getBoundIndirectDrawIndexBuffer();
   GLIndexBufferShPtr ibo;
@@ -656,10 +784,10 @@ void GLRenderer::drawIndirectIndexBuffers(const GLenum primitiveMode,
 }
 
 void GLRenderer::drawInstancedIndexBuffers(const GLenum primitiveMode,
-                                           const size_t startInstancedIndex,
-                                           int numItemsToDrawInstanced,
-                                           const size_t startInstancesIndex,
-                                           int numInstances) {
+                                           const uint32_t startInstancedIndex,
+                                           int32_t numItemsToDrawInstanced,
+                                           const uint32_t startInstancesIndex,
+                                           int32_t numInstances) {
   GLIndexBufferShPtr ibo;
   auto vao = getBoundVertexArray();
   if (vao) {
@@ -694,10 +822,10 @@ void GLRenderer::drawInstancedIndexBuffers(const GLenum primitiveMode,
 }
 
 void GLRenderer::getReadFramebufferPixels(const GLenum readBuffer,
-                                          const size_t startx,
-                                          const size_t starty,
-                                          const size_t width,
-                                          const size_t height,
+                                          const uint32_t startx,
+                                          const uint32_t starty,
+                                          const uint32_t width,
+                                          const uint32_t height,
                                           const GLenum format,
                                           const GLenum type,
                                           GLvoid* data) {
@@ -717,24 +845,20 @@ void GLRenderer::getReadFramebufferPixels(const GLenum readBuffer,
   }
 }
 
-void GLRenderer::getBoundTexture2dPixels(const size_t width,
-                                         const size_t height,
-                                         const GLenum format,
-                                         const GLenum type,
-                                         GLvoid* data) {
-  GLTexture2dShPtr boundTex = _bindState.getBoundTexture2d();
-  RUNTIME_EX_ASSERT(
-      boundTex != nullptr,
-      "Cannot get pixels of bound 2D texture. There isn't a 2D texture currently bound.");
-
-  GLenum target = boundTex->getTarget();
-  RUNTIME_EX_ASSERT(target == GL_TEXTURE_2D,
+void GLRenderer::getTexture2dPixels(const GLTexture2dShPtr& texturePtr,
+                                    const uint32_t width,
+                                    const uint32_t height,
+                                    const GLenum format,
+                                    const GLenum type,
+                                    GLsizei numBytes,
+                                    GLvoid* data) {
+  RUNTIME_EX_ASSERT(texturePtr->getNumSamples() == 1,
                     "Cannot get pixels of bound 2D texture. It is a multi-sample "
                     "texture. Can only get pixels of a  "
                     "multi-sampled texture when attached to an FBO");
 
-  size_t texWidth = boundTex->getWidth();
-  size_t texHeight = boundTex->getHeight();
+  uint32_t texWidth = texturePtr->getWidth();
+  uint32_t texHeight = texturePtr->getHeight();
   RUNTIME_EX_ASSERT(width == texWidth && height == texHeight,
                     "Cannot get pixels of bound 2D texture. Resolution of output data "
                     "does not match the resolution of "
@@ -747,43 +871,8 @@ void GLRenderer::getBoundTexture2dPixels(const size_t width,
   // TODO(croot): check the format & type passed as arguments vs format/type of the
   // texture? I think a check like that could be useful, but would that limit usage
   // somehow?
-  MAPD_CHECK_GL_ERROR(glGetTexImage(target, 0, format, type, data));
-}
-
-void GLRenderer::getBoundTexture2dArrayPixels(const size_t width,
-                                              const size_t height,
-                                              const size_t depth,
-                                              const GLenum format,
-                                              const GLenum type,
-                                              GLvoid* data) {
-  GLTexture2dArrayShPtr boundTexArray = _bindState.getBoundTexture2dArray();
-  RUNTIME_EX_ASSERT(boundTexArray != nullptr,
-                    "Cannot get pixels from bound 2D texture array. There isn't a 2D "
-                    "texture array currently bound.");
-
-  GLenum target = boundTexArray->getTarget();
-  RUNTIME_EX_ASSERT(target == GL_TEXTURE_2D_ARRAY,
-                    "Cannot get pixels of bound 2D texture array. It is multi-sampled. "
-                    "Can only get pixels of a  "
-                    "non multi-sampled texture array.");
-
-  size_t texWidth = boundTexArray->getWidth();
-  size_t texHeight = boundTexArray->getHeight();
-  size_t texDepth = boundTexArray->getDepth();
-  RUNTIME_EX_ASSERT(width == texWidth && height == texHeight && depth == texDepth,
-                    "Cannot get pixels of bound 2D texture array. Resolution of output "
-                    "data does not match the resolution of "
-                    "the bound texture: (" +
-                        std::to_string(width) + "x" + std::to_string(height) + "x" +
-                        std::to_string(depth) + " != " + std::to_string(texWidth) + "x" +
-                        std::to_string(texHeight) + "x" + std::to_string(texDepth) + ")");
-
-  // TODO(croot): expose mipmap level
-
-  // TODO(croot): check the format & type passed as arguments vs format/type of the
-  // texture? I think a check like that could be useful, but would that limit usage
-  // somehow?
-  MAPD_CHECK_GL_ERROR(glGetTexImage(target, 0, format, type, data));
+  MAPD_CHECK_GL_ERROR(
+      glGetTextureImage(texturePtr->getId(), 0, format, type, numBytes, data));
 }
 
 void GLRenderer::_initGLLoader() {
@@ -849,18 +938,19 @@ void GLRenderer::TypeToGLGetSelector<bool>::getFunc(const GLenum pname, gltype* 
 }
 
 void GLRenderer::TypeToGLGetSelector<bool>::getIndexedFunc(const GLenum pname,
-                                                           const int index,
+                                                           const int32_t index,
                                                            gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetBooleani_v(pname, index, data));
 }
 
-void GLRenderer::TypeToGLGetSelector<int>::getFunc(const GLenum pname, gltype* params) {
+void GLRenderer::TypeToGLGetSelector<int32_t>::getFunc(const GLenum pname,
+                                                       gltype* params) {
   MAPD_CHECK_GL_ERROR(glGetIntegerv(pname, params));
 }
 
-void GLRenderer::TypeToGLGetSelector<int>::getIndexedFunc(const GLenum pname,
-                                                          const int index,
-                                                          gltype* data) {
+void GLRenderer::TypeToGLGetSelector<int32_t>::getIndexedFunc(const GLenum pname,
+                                                              const int32_t index,
+                                                              gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }
 
@@ -869,7 +959,7 @@ void GLRenderer::TypeToGLGetSelector<float>::getFunc(const GLenum pname, gltype*
 }
 
 void GLRenderer::TypeToGLGetSelector<float>::getIndexedFunc(const GLenum pname,
-                                                            const int index,
+                                                            const int32_t index,
                                                             gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetFloati_v(pname, index, data));
 }
@@ -880,7 +970,7 @@ void GLRenderer::TypeToGLGetSelector<double>::getFunc(const GLenum pname,
 }
 
 void GLRenderer::TypeToGLGetSelector<double>::getIndexedFunc(const GLenum pname,
-                                                             const int index,
+                                                             const int32_t index,
                                                              gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetDoublei_v(pname, index, data));
 }
@@ -891,7 +981,7 @@ void GLRenderer::TypeToGLGetSelector<int64_t>::getFunc(const GLenum pname,
 }
 
 void GLRenderer::TypeToGLGetSelector<int64_t>::getIndexedFunc(const GLenum pname,
-                                                              const int index,
+                                                              const int32_t index,
                                                               gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetInteger64i_v(pname, index, data));
 }
@@ -902,7 +992,7 @@ void GLRenderer::TypeToGLGetSelector<GLenum>::getFunc(const GLenum pname,
 }
 
 void GLRenderer::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pname,
-                                                             const int index,
+                                                             const int32_t index,
                                                              gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }

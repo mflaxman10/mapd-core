@@ -296,21 +296,21 @@ void GLFramebuffer::_makeEmpty() {
   _attachmentManager.clear();
 }
 
-size_t GLFramebuffer::getWidth() const {
+uint32_t GLFramebuffer::getWidth() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getWidth();
   }
   return 0;
 }
 
-size_t GLFramebuffer::getHeight() const {
+uint32_t GLFramebuffer::getHeight() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getHeight();
   }
   return 0;
 }
 
-size_t GLFramebuffer::getNumSamples() const {
+uint32_t GLFramebuffer::getNumSamples() const {
   if (_textureBuffers.size()) {
     return _textureBuffers.begin()->second->getNumSamples();
   }
@@ -318,10 +318,10 @@ size_t GLFramebuffer::getNumSamples() const {
 }
 
 void GLFramebuffer::readPixels(GLenum attachment,
-                               size_t startx,
-                               size_t starty,
-                               size_t width,
-                               size_t height,
+                               uint32_t startx,
+                               uint32_t starty,
+                               uint32_t width,
+                               uint32_t height,
                                GLenum format,
                                GLenum type,
                                GLvoid* data) {
@@ -360,15 +360,15 @@ void GLFramebuffer::readPixels(GLenum attachment,
 
 void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                                       GLenum srcAttachment,
-                                      size_t srcX,
-                                      size_t srcY,
-                                      size_t srcWidth,
-                                      size_t srcHeight,
+                                      uint32_t srcX,
+                                      uint32_t srcY,
+                                      uint32_t srcWidth,
+                                      uint32_t srcHeight,
                                       GLenum dstAttachment,
-                                      size_t dstX,
-                                      size_t dstY,
-                                      size_t dstWidth,
-                                      size_t dstHeight,
+                                      uint32_t dstX,
+                                      uint32_t dstY,
+                                      uint32_t dstWidth,
+                                      uint32_t dstHeight,
                                       GLenum filter) {
   RUNTIME_EX_ASSERT(hasAttachment(srcAttachment),
                     "Error trying to blit fbo attachment " +
@@ -507,11 +507,11 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
 }
 
 void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
-                                                 size_t startx,
-                                                 size_t starty,
-                                                 size_t width,
-                                                 size_t height,
-                                                 size_t offsetBytes,
+                                                 uint32_t startx,
+                                                 uint32_t starty,
+                                                 uint32_t width,
+                                                 uint32_t height,
+                                                 uint64_t offsetBytes,
                                                  GLenum format,
                                                  GLenum type) {
   // TODO(croot): should we worry about which renderer here? Or is always defaulting to
@@ -530,19 +530,6 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   GLPixelBuffer2dShPtr pbo = renderer->getBoundWritePixelBuffer();
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
-
-  // size_t myWidth = getWidth();
-  // size_t myHeight = getHeight();
-
-  // size_t pboWidth = pbo->getWidth();
-  // size_t pboHeight = pbo->getHeight();
-  // RUNTIME_EX_ASSERT(pboWidth == myWidth && pboHeight == myHeight,
-  //                   "GLFramebuffer dimensions: " + std::to_string(myWidth) + "x" +
-  //                   std::to_string(myHeight) +
-  //                       " does not match the dimensions of the bound pixel buffer: " +
-  //                       std::to_string(pboWidth) + "x"
-  //                       +
-  //                       std::to_string(pboHeight));
 
   GLint currReadBuffer, currReadFbo;
 
@@ -568,11 +555,11 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
 }
 
 void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
-                                            size_t startx,
-                                            size_t starty,
-                                            size_t width,
-                                            size_t height,
-                                            size_t offsetBytes,
+                                            uint32_t startx,
+                                            uint32_t starty,
+                                            uint32_t width,
+                                            uint32_t height,
+                                            uint64_t offsetBytes,
                                             GLenum format,
                                             GLenum type,
                                             GLPixelBuffer2dShPtr& pbo) {
@@ -585,7 +572,7 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
   renderer->bindWritePixelBuffer(currPbo);
 }
 
-void GLFramebuffer::resize(size_t width, size_t height) {
+void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   // TODO(croot): should we worry about which renderer here? Or is always defaulting to
   // the parent renderer ok?
 

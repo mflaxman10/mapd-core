@@ -82,8 +82,7 @@ void GlxQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
 
   // create a rectangle vertex buffer that will cover the entire buffer
   // and textured with the textures from all the gpus
-  GLInterleavedBufferLayoutShPtr bufferLayout(
-      new GLInterleavedBufferLayout(_renderer->getSupportedExtensions()));
+  auto bufferLayout = std::make_shared<GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>(
       {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);

@@ -25,13 +25,13 @@ class EglDisplayManager {
   EglDisplayManager();
   ~EglDisplayManager();
 
-  size_t getNumGpus() const;
-  EglDisplayShPtr connectToDisplay(size_t deviceNum);
+  int32_t getNumGpus() const;
+  EglDisplayShPtr connectToDisplay(int32_t deviceNum);
 
  private:
   typedef std::pair<int, int> MajorMinorPair;
   typedef std::pair<EglDisplayWkPtr, MajorMinorPair> DisplayVersionPair;
-  typedef std::map<size_t, DisplayVersionPair> OpenDisplayMap;
+  typedef std::map<int32_t, DisplayVersionPair> OpenDisplayMap;
 
   OpenDisplayMap _openedDisplayMap;
 };

@@ -25,7 +25,7 @@ bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
   return a->accumTxIdx < b->accumTxIdx;
 }
 
-const size_t QueryAccumTxPool::maxTextures = 500;
+const uint32_t QueryAccumTxPool::maxTextures = 500;
 
 QueryAccumTxPool::QueryAccumTxPool(GLRendererShPtr& renderer,
                                    QueryRenderCompositorShPtr compositorPtr)
@@ -51,10 +51,10 @@ QueryAccumTxPool::~QueryAccumTxPool() {
 }
 
 void QueryAccumTxPool::_createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                                 size_t width,
-                                 size_t height,
-                                 size_t idx,
-                                 size_t numTextures) {
+                                 uint32_t width,
+                                 uint32_t height,
+                                 uint32_t idx,
+                                 uint32_t numTextures) {
   RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures,
                     "Max number of accumulation textures in pool reached!");
   auto samplingParams = ::Rendering::GL::Resources::GLTexture2dSampleProps(
@@ -69,20 +69,22 @@ void QueryAccumTxPool::_createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMg
   }
 }
 
-void QueryAccumTxPool::_initialize(size_t width, size_t height, size_t numTextures) {
+void QueryAccumTxPool::_initialize(uint32_t width,
+                                   uint32_t height,
+                                   uint32_t numTextures) {
   // NOTE: call of this function must lock the _poolMtx
 
   GLRendererShPtr renderer = _rendererPtr.lock();
   CHECK(renderer);
   auto rsrcMgr = renderer->getResourceManager();
   auto itr = _inactiveAccumTxQueue.begin();
-  for (size_t i = 0; i < numTextures; ++i) {
+  for (uint32_t i = 0; i < numTextures; ++i) {
     while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
       itr++;
     }
 
     if (itr == _inactiveAccumTxQueue.end()) {
-      for (size_t j = i; j < numTextures; ++j) {
+      for (uint32_t j = i; j < numTextures; ++j) {
         _createTx(rsrcMgr, width, height, j, numTextures);
       }
       break;
@@ -123,7 +125,7 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
   }
 }
 
-GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(size_t width, size_t height) {
+GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t height) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   GLTexture2dShPtr rtn;
@@ -149,9 +151,9 @@ GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(size_t width, size_t heigh
   return rtn;
 }
 
-std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(size_t width,
-                                                                   size_t height,
-                                                                   size_t numTextures) {
+std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
+                                                                   uint32_t height,
+                                                                   uint32_t numTextures) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   std::vector<GLTexture2dShPtr> rtn(numTextures);
@@ -162,7 +164,7 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(size_t width,
   decltype(_inactiveAccumTxQueue)::iterator itr, nextitr;
   itr = _inactiveAccumTxQueue.begin();
 
-  for (size_t i = 0; i < numTextures; ++i) {
+  for (uint32_t i = 0; i < numTextures; ++i) {
     while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
       itr++;
     }
@@ -303,9 +305,13 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  renderer->bindTexture2d(extentTx);
-  renderer->getBoundTexture2dPixels(
-      5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, extents.data());
+  renderer->getTexture2dPixels(extentTx,
+                               5,
+                               1,
+                               GL_RED_INTEGER,
+                               GL_UNSIGNED_INT,
+                               sizeof(unsigned int) * extents.size(),
+                               extents.data());
   RenderAccumStats stats(extents);
 
 #if 0
@@ -353,11 +359,8 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
   if (!rectvbo) {
     CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
     auto rsrcMgr = renderer->getResourceManager();
-
-    const bool useInt64 = renderer->queryDeviceCapability(
-        ::Rendering::DeviceCapability::Int64VertexAttribs);
     auto bufferLayout =
-        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(useInt64);
+        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
     rectvbo = rsrcMgr->createVertexBuffer<float>(
@@ -433,8 +436,8 @@ void QueryAccumTxPool::setExtentsTxInactive(
   _inactiveExtentTxQueue.push_back(tx);
 }
 
-void QueryAccumTxPool::resize(size_t width, size_t height) {
-  size_t myWidth, myHeight;
+void QueryAccumTxPool::resize(uint32_t width, uint32_t height) {
+  uint32_t myWidth, myHeight;
 
   for (auto& item : _accumTxMap) {
     myWidth = std::max(width, item->tx->getWidth());

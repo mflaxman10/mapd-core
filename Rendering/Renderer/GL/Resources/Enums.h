@@ -2,14 +2,15 @@
 #define RENDERING_GL_RESOURCES_ENUMS_H_
 
 #include <glbinding/gl/enum.h>
+#include <glbinding/gl/types.h>
 #include <string>
 
 namespace Rendering {
 namespace GL {
 namespace Resources {
 
-enum class GLResourceType {
-  SHADER = 0,
+enum class GLResourceType : uint8_t {
+  SHADER,
   FRAMEBUFFER,
   TEXTURE_2D,
   TEXTURE_2D_ARRAY,
@@ -23,8 +24,8 @@ enum class GLResourceType {
   SHADER_STORAGE_BUFFER
 };
 
-enum class GLBufferType {
-  VERTEX_BUFFER = 0,
+enum class GLBufferType : uint8_t {
+  VERTEX_BUFFER,
   PIXEL_BUFFER_2D,
   UNIFORM_BUFFER,
   INDEX_BUFFER,
@@ -33,10 +34,10 @@ enum class GLBufferType {
   SHADER_STORAGE_BUFFER
 };
 
-enum class GLBufferLayoutType { INTERLEAVED = 0, SEQUENTIAL, CUSTOM };
+enum class GLBufferLayoutType : uint8_t { INTERLEAVED, SEQUENTIAL, CUSTOM };
 
-enum class GLBufferAttrType {
-  UINT = 0,
+enum class GLBufferAttrType : uint8_t {
+  UINT,
   VEC2UI,
   VEC3UI,
   VEC4UI,
@@ -199,28 +200,37 @@ GLBufferAttrType getFltEquivType(const GLBufferAttrType intype);
 
 // see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
 // for a description of the different layout types
-enum class ShaderBlockLayoutType { PACKED = 0, SHARED, STD140, STD430 };
+enum class ShaderBlockLayoutType : uint8_t { PACKED, SHARED, STD140, STD430 };
 
 // Storage qualifiers for interface blocks: see
 // https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
-enum class StorageQualifier {
-  IN = 0,
+enum class StorageQualifier : uint8_t {
+  IN,
   OUT,
   UNIFORM,
   BUFFER  // only opengl 4.3 and later
 };
 
-enum class FboBind {
-  READ = static_cast<int>(gl::GL_READ_FRAMEBUFFER),
-  DRAW = static_cast<int>(gl::GL_DRAW_FRAMEBUFFER),
-  READ_AND_DRAW = static_cast<int>(gl::GL_FRAMEBUFFER)
+enum class FboBind : int32_t {
+  READ = static_cast<int32_t>(gl::GL_READ_FRAMEBUFFER),
+  DRAW = static_cast<int32_t>(gl::GL_DRAW_FRAMEBUFFER),
+  READ_AND_DRAW = static_cast<int32_t>(gl::GL_FRAMEBUFFER)
 };
 
-// TODO(croot): expose enums for buffer access hints
-enum class BufferAccessType { READ = 0, WRITE, READ_AND_WRITE, COPY };
-enum class BufferAccessFreq { STREAM = 0, STATIC, DYNAMIC };
+enum class BufferAccessType : uint8_t {
+  // Buffer can be written to or read from. In OpenGL this means the buffer
+  // can be mapped or written to by a Draw call. In other Vulkan it will need to be
+  // staged.
+  HOST_VISIBLE,
 
-gl::GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq);
+  // Buffer is only accessible from the GPU, and cannot be read from or
+  // written to by the host.
+  DEVICE_LOCAL
+};
+enum class BufferAccessFreq : uint8_t { STATIC, DYNAMIC };
+
+gl::GLbitfield buildBufferStorageMask(BufferAccessType accessType,
+                                      BufferAccessFreq accessFreq);
 
 std::string to_string(const GLResourceType value);
 std::string to_string(const GLBufferLayoutType value);

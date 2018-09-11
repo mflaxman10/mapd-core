@@ -75,7 +75,7 @@ QueryBuffer::~QueryBuffer() {
 #endif  // HAVE_CUDA
 }
 
-size_t QueryBuffer::_getGpuId() const {
+int32_t QueryBuffer::_getGpuId() const {
   CHECK(_bufRsrc != nullptr);
   auto renderer = _bufRsrc->getRenderer();
   CHECK(renderer);
@@ -102,7 +102,7 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes)
     _mapCudaGraphicsResource(cudaRsrc);
 
     CHECK(_bufRsrc);
-    size_t numBufBytes = _bufRsrc->getNumBytes();
+    uint64_t numBufBytes = _bufRsrc->getNumBytes();
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
@@ -154,7 +154,7 @@ CudaHandle QueryBuffer::getCudaHandlePreQuery(const bool useAllAllocatedBytes) {
 }
 #endif  // HAVE_CUDA
 
-void QueryBuffer::updatePostQuery(size_t numUsedBytes) {
+void QueryBuffer::updatePostQuery(uint64_t numUsedBytes) {
   CHECK(_type == BufType::QUERY_RESULT_BUFFER);
 
   _usedBytes = numUsedBytes;
@@ -164,38 +164,7 @@ void QueryBuffer::updatePostQuery(size_t numUsedBytes) {
 #endif
 }
 
-void QueryBuffer::resize(size_t numBytes) {
-  // NOTE: it is not suggested to use this method frequently.
-  // It seems there is a mismanagement of the memory on
-  // the device side if a handful of buffers are resizing
-  // frequently at around the same time -- I (croot) have run into
-  // eventual Xid memory errors doing this. Rebuild is the
-  // perferred method in such a case.
-  RUNTIME_EX_ASSERT(!_isActive,
-                    "Cannot resize a buffer while it is currently mapped for cuda.");
-
-  if (_bufRsrc) {
-    if (numBytes != _bufRsrc->getNumBytes()) {
-#ifdef HAVE_CUDA
-      if (_type == BufType::QUERY_RESULT_BUFFER) {
-        _removeCudaGraphicsResource();
-      }
-#endif  // HAVE_CUDA
-
-      _bufRsrc->bufferData(nullptr, numBytes);
-
-#ifdef HAVE_CUDA
-      if (_type == BufType::QUERY_RESULT_BUFFER) {
-        _initCudaGraphicsResource();
-      }
-#endif  // HAVE_CUDA
-    }
-
-    reset();
-  }
-}
-
-void QueryBuffer::rebuild(size_t numBytes) {
+void QueryBuffer::rebuild(uint64_t numBytes) {
   RUNTIME_EX_ASSERT(!_isActive,
                     "Cannot rebuild a buffer while it is currently mapped for cuda.");
 
@@ -358,8 +327,8 @@ void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
                        ::Rendering::GL::Resources::GLShaderBlockLayout>::
     setQueryDataLayout(const bool useInt64,
                        const QueryDataLayoutShPtr& queryDataLayoutPtr,
-                       size_t usedBytes,
-                       size_t offsetBytes) {
+                       uint64_t usedBytes,
+                       uint64_t offsetBytes) {
   CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
   BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
   setBufferLayout(
@@ -380,7 +349,7 @@ QueryVertexBuffer::QueryVertexBuffer(
 
 QueryVertexBuffer::QueryVertexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -394,7 +363,7 @@ void QueryVertexBuffer::_initBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    size_t numBytes) {
+    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createVertexBuffer(numBytes, accessType, accessFreq);
@@ -406,7 +375,7 @@ void QueryVertexBuffer::_initBuffer(
 
 QueryResultVertexBuffer::QueryResultVertexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
     : QueryVertexBuffer(rsrcMgr,
@@ -425,7 +394,7 @@ QueryIndexBuffer::QueryIndexBuffer(QueryBuffer::BufType type) : QueryBuffer(type
 
 QueryIndexBuffer::QueryIndexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
@@ -436,7 +405,7 @@ QueryIndexBuffer::QueryIndexBuffer(
 
 QueryIndexBuffer::QueryIndexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<unsigned char>& items,
+    const std::vector<uint16_t>& items,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -446,17 +415,7 @@ QueryIndexBuffer::QueryIndexBuffer(
 
 QueryIndexBuffer::QueryIndexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<unsigned short>& items,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
-}
-
-QueryIndexBuffer::QueryIndexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<unsigned int>& items,
+    const std::vector<uint32_t>& items,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -471,7 +430,7 @@ void QueryIndexBuffer::_initBuffer(
     ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    size_t numBytes) {
+    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createIndexBuffer(numBytes, indexType, accessType, accessFreq);
@@ -483,7 +442,7 @@ void QueryIndexBuffer::_initBuffer(
 
 QueryResultIndexBuffer::QueryResultIndexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
@@ -515,7 +474,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -530,7 +489,7 @@ void QueryShaderStorageBuffer::_initBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    size_t numBytes) {
+    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createShaderStorageBuffer(numBytes, accessType, accessFreq);
@@ -542,7 +501,7 @@ void QueryShaderStorageBuffer::_initBuffer(
 
 QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
     : QueryShaderStorageBuffer(rsrcMgr,
@@ -561,7 +520,7 @@ QueryIndirectVbo::QueryIndirectVbo(QueryBuffer::BufType type) : QueryBuffer(type
 
 QueryIndirectVbo::QueryIndirectVbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -585,7 +544,7 @@ void QueryIndirectVbo::_initBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    size_t numBytes) {
+    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc =
@@ -598,7 +557,7 @@ void QueryIndirectVbo::_initBuffer(
 
 QueryResultIndirectVbo::QueryResultIndirectVbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
     : QueryIndirectVbo(rsrcMgr,
@@ -617,7 +576,7 @@ QueryIndirectIbo::QueryIndirectIbo(QueryBuffer::BufType type) : QueryBuffer(type
 
 QueryIndirectIbo::QueryIndirectIbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
@@ -641,7 +600,7 @@ void QueryIndirectIbo::_initBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    size_t numBytes) {
+    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createIndirectDrawIndexBuffer(numBytes, accessType, accessFreq);
@@ -653,7 +612,7 @@ void QueryIndirectIbo::_initBuffer(
 
 QueryResultIndirectIbo::QueryResultIndirectIbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    size_t numBytes,
+    uint64_t numBytes,
     ::Rendering::GL::Resources::BufferAccessType accessType,
     ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
     : QueryIndirectIbo(rsrcMgr,

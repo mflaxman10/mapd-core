@@ -41,9 +41,8 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
   auto shaderLib = glRenderer->getShaderLibrary();  // TODO(scb) move library
 
   // create a rectangle vertex buffer that will cover the entire buffer
-  GLInterleavedBufferLayoutShPtr bufferLayout(
-      new GLInterleavedBufferLayout(renderer->queryDeviceCapability(
-          ::Rendering::DeviceCapability::Int64VertexAttribs)));
+  GLInterleavedBufferLayoutShPtr bufferLayout =
+      std::make_shared<GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   _rectvbo = rsrcMgr->createVertexBuffer<float>(
       {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);

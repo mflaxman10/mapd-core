@@ -15,7 +15,7 @@ GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const RendererWkPtr& rend
           accessFreq) {}
 
 GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                                       size_t numBytes,
+                                                       uint64_t numBytes,
                                                        BufferAccessType accessType,
                                                        BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
@@ -50,7 +50,7 @@ GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const RendererWkPtr& render
           accessFreq) {}
 
 GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                                     size_t numBytes,
+                                                     uint64_t numBytes,
                                                      BufferAccessType accessType,
                                                      BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(

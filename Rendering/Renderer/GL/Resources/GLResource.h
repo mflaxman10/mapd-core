@@ -24,7 +24,6 @@ class GLResource {
   GLResourceType getResourceType() const { return _rsrcType; }
   UniqueResourceId getRsrcId() const;
   virtual gl::GLuint getId() const = 0;
-  virtual gl::GLenum getTarget() const = 0;
 
   bool isUsable() const;
   bool isUsableOnThread() const;

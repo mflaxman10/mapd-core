@@ -20,7 +20,7 @@ namespace GL {
 namespace EGL {
 
 struct EglDeviceInfo {
-  EglDeviceInfo(size_t maxDevices)
+  EglDeviceInfo(int32_t maxDevices)
       : eglDevices(maxDevices), supportsDeviceEnumeration(true) {
     static const PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
         (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
@@ -28,15 +28,13 @@ struct EglDeviceInfo {
     RUNTIME_EX_ASSERT(eglQueryDevicesEXT,
                       "EGL_EXT_device_enumeration extension is not supported.");
 #endif  // HAVE_CUDA
-    size_t numDevices = 0;
+    int32_t numDevices = 0;
 
 #ifdef HAVE_CUDA
-    MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(
-        maxDevices, &eglDevices[0], reinterpret_cast<int*>(&numDevices)));
+    MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(maxDevices, &eglDevices[0], &numDevices));
 #else   // !HAVE_CUDA
     if (eglQueryDevicesEXT) {
-      MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(
-          maxDevices, &eglDevices[0], reinterpret_cast<int*>(&numDevices)));
+      MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(maxDevices, &eglDevices[0], &numDevices));
     } else {
       LOG(INFO) << "EGL_EXT_device_enumeration extension is not supported. Using default "
                    "display for EGL context.";
@@ -93,7 +91,7 @@ struct EglDeviceInfo {
     });
   }
 
-  size_t numDevices() const { return supportsDeviceEnumeration ? eglDevices.size() : 1; }
+  int32_t numDevices() const { return supportsDeviceEnumeration ? eglDevices.size() : 1; }
 
   std::vector<EGLDeviceEXT> eglDevices;
   bool supportsDeviceEnumeration;
@@ -106,11 +104,11 @@ static const EglDeviceInfo& getEglDeviceInfo() {
   return deviceInfo;
 }
 
-static size_t getNumDevices() {
+static int32_t getNumDevices() {
   return getEglDeviceInfo().numDevices();
 }
 
-static EGLDisplay getEGLDisplayFromDevice(size_t device) {
+static EGLDisplay getEGLDisplayFromDevice(int32_t device) {
   static const PFNEGLGETPLATFORMDISPLAYEXTPROC eglGetPlatformDisplayEXT =
       (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
 
@@ -140,7 +138,7 @@ EGLDisplay EglDisplay::getEGLDisplay() {
   return _dpy;
 }
 
-static EglDisplayShPtr openEGLDisplay(size_t deviceNum,
+static EglDisplayShPtr openEGLDisplay(int32_t deviceNum,
                                       int& eglMajorVersion,
                                       int& eglMinorVersion) {
   EGLDisplay dpy = getEGLDisplayFromDevice(deviceNum);
@@ -157,18 +155,18 @@ static EglDisplayShPtr openEGLDisplay(size_t deviceNum,
       hasErrors == EGL_TRUE,
       "EGL error trying to initialize display for device " + std::to_string(deviceNum));
 
-  return EglDisplayShPtr(new EglDisplay(dpy));
+  return std::make_shared<EglDisplay>(dpy);
 }
 
 EglDisplayManager::EglDisplayManager() {}
 
 EglDisplayManager::~EglDisplayManager() {}
 
-size_t EglDisplayManager::getNumGpus() const {
+int32_t EglDisplayManager::getNumGpus() const {
   return getNumDevices();
 }
 
-EglDisplayShPtr EglDisplayManager::connectToDisplay(size_t deviceNum) {
+EglDisplayShPtr EglDisplayManager::connectToDisplay(int32_t deviceNum) {
   EglDisplayShPtr rtnDisplayPtr;
 
   OpenDisplayMap::iterator itr;

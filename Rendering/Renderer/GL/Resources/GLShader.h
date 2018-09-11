@@ -99,7 +99,6 @@ struct ShaderBlockAttrInfo {
 
   ShaderBlockAttrInfo(
       const GLBufferType bufferType,
-      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -110,8 +109,8 @@ struct ShaderBlockAttrInfo {
   void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
   void bindBuffer(const gl::GLuint bufferId);
   void bindBuffer(const gl::GLuint bufferId,
-                  const size_t offsetBytes,
-                  const size_t sizeBytes);
+                  const uint64_t offsetBytes,
+                  const uint64_t sizeBytes);
 
   void addActiveAttr(const std::string& attrName,
                      const gl::GLenum type,
@@ -122,7 +121,6 @@ struct ShaderBlockAttrInfo {
 // subclass for UBOs
 struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
   UniformBlockAttrInfo(
-      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -130,7 +128,6 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
       const gl::GLint bufferBindingIndex,
       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED)
       : ShaderBlockAttrInfo(GLBufferType::UNIFORM_BUFFER,
-                            useInt64,
                             shaderPtr,
                             blockName,
                             blockIndex,
@@ -142,7 +139,6 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
 // subclass for SSBOs
 struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
   ShaderStorageBlockAttrInfo(
-      const bool useInt64,
       const GLShaderShPtr& shaderPtr,
       const std::string& blockName,
       const gl::GLint blockIndex,
@@ -150,7 +146,6 @@ struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
       const gl::GLint bufferBindingIndex,
       const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD430)
       : ShaderBlockAttrInfo(GLBufferType::SHADER_STORAGE_BUFFER,
-                            useInt64,
                             shaderPtr,
                             blockName,
                             blockIndex,
@@ -185,7 +180,6 @@ class GLShader : public GLResource {
   ~GLShader();
 
   gl::GLuint getId() const final { return _programId; }
-  gl::GLenum getTarget() const final { return gl::GL_SHADER; }
 
   std::string getVertexSource() const;
   std::string getGeometrySource() const;

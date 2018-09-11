@@ -53,11 +53,11 @@ const WindowSettings& Window::getWindowSettingsRef() const {
   return _settings;
 }
 
-int64_t Window::getIntSetting(const std::string& setting) const {
+int32_t Window::getIntSetting(const std::string& setting) const {
   return _settings.getIntSetting(setting);
 }
 
-int64_t Window::getIntSetting(IntSetting setting) const {
+int32_t Window::getIntSetting(IntSetting setting) const {
   return _settings.getIntSetting(setting);
 }
 
@@ -82,7 +82,7 @@ void Window::setViewport(const Viewport& viewport) {
       viewport.getXPos(), viewport.getYPos(), viewport.getWidth(), viewport.getHeight());
 }
 
-void Window::setViewport(int x, int y, int w, int h) {
+void Window::setViewport(int32_t x, int32_t y, int32_t w, int32_t h) {
   _settings.setViewport(x, y, w, h);
 }
 
@@ -90,11 +90,11 @@ Viewport Window::getViewport() const {
   return _settings.getViewport();
 }
 
-int Window::getWidth() const {
+int32_t Window::getWidth() const {
   return _settings.getViewport().getWidth();
 }
 
-int Window::getHeight() const {
+int32_t Window::getHeight() const {
   return _settings.getViewport().getHeight();
 }
 

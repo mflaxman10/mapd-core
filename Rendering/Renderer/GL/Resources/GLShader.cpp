@@ -598,7 +598,6 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
 }
 
 ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
-                                         const bool useInt64,
                                          const GLShaderShPtr& shaderPtr,
                                          const std::string& blockName,
                                          const GLint blockIndex,
@@ -610,11 +609,8 @@ ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
     , blockIndex(blockIndex)
     , bufferSize(bufferSize)
     , bufferBindingIndex(bufferBindingIndex)
-    , blockLayoutPtr(new GLShaderBlockLayout(useInt64,
-                                             bufferType,
-                                             layoutType,
-                                             shaderPtr,
-                                             bufferSize)) {}
+    , blockLayoutPtr(
+          new GLShaderBlockLayout(bufferType, layoutType, shaderPtr, bufferSize)) {}
 
 void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId,
                                            const GLint bindingIndex) {
@@ -1452,8 +1448,6 @@ void GLShader::_initResource(const std::string& vertSrc,
   _uniformBlockAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
-  bool useInt64 =
-      getRenderer()->queryDeviceCapability(DeviceCapability::Int64VertexAttribs);
   for (GLint i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockName(_programId, i, 512, NULL, attrName));
     std::string attrBlockName(attrName);
@@ -1485,8 +1479,7 @@ void GLShader::_initResource(const std::string& vertSrc,
     // the block code
     auto blockItr = _uniformBlockAttrs.insert(
         make_pair(attrBlockName,
-                  std::make_unique<UniformBlockAttrInfo>(useInt64,
-                                                         myRsrc,
+                  std::make_unique<UniformBlockAttrInfo>(myRsrc,
                                                          attrBlockName,
                                                          i,
                                                          bufSz,
@@ -1593,8 +1586,7 @@ void GLShader::_initResource(const std::string& vertSrc,
     // store
     auto blockItr = _shaderStorageBlockAttrs.insert(make_pair(
         attrBlockName,
-        std::make_unique<ShaderStorageBlockAttrInfo>(useInt64,
-                                                     myRsrc,
+        std::make_unique<ShaderStorageBlockAttrInfo>(myRsrc,
                                                      attrBlockName,
                                                      i,
                                                      bufferSize,
@@ -1936,20 +1928,24 @@ GLenum GLShader::getUniformAttributeGLType(const std::string& attrName) {
 
 namespace {
 
+// TODO (scb) I want to remove the getTarget() method from the texture
+// and ideally not worry about it here. Can this be reworked to eliminate
+// it? Need to compare this to managing Descriptors and combined image samplers in
+// Vulkan
 void bindTextureSamplerRsrc(const std::string& attrName,
                             UniformSamplerAttr* samplerAttr,
-                            const GLResourceShPtr& rsrc) {
+                            GLenum target,
+                            GLuint id) {
   RUNTIME_EX_ASSERT(samplerAttr->size == 1,
                     "The sampler attribute \"" + attrName + "\" is an array of size " +
                         std::to_string(samplerAttr->size) +
                         " and must be set using a vector, not a single texture resource");
 
-  RUNTIME_EX_ASSERT(samplerAttr->target == rsrc->getTarget(),
+  RUNTIME_EX_ASSERT(samplerAttr->target == target,
                     "Attr mismatch. Sampler expects a " +
                         std::to_string(static_cast<int>(samplerAttr->target)) +
                         " but the texture is a " +
-                        std::to_string(static_cast<int>(rsrc->getTarget())));
-  GLuint id = rsrc->getId();
+                        std::to_string(static_cast<int>(target)));
   samplerAttr->setAttr((void*)(&id), 1);
 }
 
@@ -1961,9 +1957,10 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   switch (rsrc->getResourceType()) {
     case GLResourceType::TEXTURE_2D: {
-      bindTextureSamplerRsrc(attrName, samplerAttr, rsrc);
-      auto tex2drsrc = std::dynamic_pointer_cast<GLTexture2d>(rsrc);
-      CHECK(tex2drsrc);
+      auto tex2dPtr = std::dynamic_pointer_cast<GLTexture2d>(rsrc);
+      CHECK(tex2dPtr);
+      bindTextureSamplerRsrc(
+          attrName, samplerAttr, tex2dPtr->getTarget(), tex2dPtr->getId());
       // need to update the bind state according to the
       // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
       // done in the above bindTextureSamplerRsrc() call
@@ -1972,12 +1969,13 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // handle active texture unit state in GLBindState
       // and allow the user to control
       renderer->unbindAllTextureResources();
-      renderer->bindTexture2d(tex2drsrc);
+      renderer->bindTexture2d(tex2dPtr);
     } break;
     case GLResourceType::TEXTURE_2D_ARRAY: {
-      bindTextureSamplerRsrc(attrName, samplerAttr, rsrc);
-      auto tex2darrayrsrc = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
-      CHECK(tex2darrayrsrc);
+      auto tex2dArrayPtr = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
+      CHECK(tex2dArrayPtr);
+      bindTextureSamplerRsrc(
+          attrName, samplerAttr, tex2dArrayPtr->getTarget(), tex2dArrayPtr->getId());
 
       // need to update the bind state according to the
       // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
@@ -1987,7 +1985,7 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // handle active texture unit state in GLBindState
       // and allow the user to control
       renderer->unbindAllTextureResources();
-      renderer->bindTexture2dArray(tex2darrayrsrc);
+      renderer->bindTexture2dArray(tex2dArrayPtr);
     } break;
     default:
       THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +

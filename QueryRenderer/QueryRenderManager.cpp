@@ -790,7 +790,7 @@ void QueryRenderManager::bufferVboData(int8_t* data,
     Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
     auto queryResultBufferPtr = inOrder[gpuIdx]->queryResultBufferPtr;
     auto vbo = queryResultBufferPtr->getGLVertexBufferPtr();
-    vbo->bufferSubData(
+    vbo->updateSubData(
         reinterpret_cast<void*>(data), numDataBytes, vboBufferOffset, nullptr);
   });
 }
@@ -1194,8 +1194,8 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
 
     if (numVertexDataBytes) {
       auto vbo = polyBufferPtrs.verts->getGLVertexBufferPtr();
-      vbo->bufferData(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])),
-                      numVertexDataBytes);
+      vbo->create(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])),
+                  numVertexDataBytes);
     }
   });
 #endif  // HAVE_CUDA
@@ -1260,15 +1260,15 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
 
     if (polyByteData.numLineLoopBytes > 0) {
       auto ivbo_lines = polyBufferPtrs.lineDrawStruct->getGLIndirectVboPtr();
-      ivbo_lines->bufferData(reinterpret_cast<const void*>(&lineDrawData[0]), polyByteData.numLineLoopBytes);
+      ivbo_lines->create(reinterpret_cast<const void*>(&lineDrawData[0]), polyByteData.numLineLoopBytes);
     }
     if (polyByteData.numPolyBytes > 0) {
       auto ivbo_polys = polyBufferPtrs.polyDrawStruct->getGLIndirectVboPtr();
-      ivbo_polys->bufferData(reinterpret_cast<const void*>(&polyDrawData[0]), polyByteData.numPolyBytes);
+      ivbo_polys->create(reinterpret_cast<const void*>(&polyDrawData[0]), polyByteData.numPolyBytes);
     }
     if (polyByteData.numBoundsBytes > 0) {
       auto ivbo_bounds = polyBufferPtrs.boundsDrawStruct->getGLIndirectVboPtr();
-      ivbo_bounds->bufferData(reinterpret_cast<const void*>(&boundsDrawData[0]), polyByteData.numBoundsBytes);
+      ivbo_bounds->create(reinterpret_cast<const void*>(&boundsDrawData[0]), polyByteData.numBoundsBytes);
     }
 #endif  // HAVE_CUDA
   });
@@ -1320,7 +1320,7 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
 
     if (numPerRowDataBytes > 0) {
       auto ssbo = polyBufferPtrs.perRowData->getGLShaderStorageBufferPtr();
-      ssbo->bufferData(reinterpret_cast<void*>(perRowData.get()), numPerRowDataBytes);
+      ssbo->create(reinterpret_cast<void*>(perRowData.get()), numPerRowDataBytes);
     }
 #endif  // HAVE_CUDA
   });
@@ -1530,7 +1530,7 @@ void QueryRenderManager::bufferLineData(
       auto vbo = lineDataBufferPtrs.verts->getGLVertexBufferPtr();
       size_t vboByteOffset = 0;
       for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-        vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.primary_vertices_ptr)[0]),
+        vbo->updateSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.primary_vertices_ptr)[0]),
                           lineDrawBufferData.primary_vertices_ptr->size() * bytesPerColumnType,
                           vboByteOffset,
                           nullptr);
@@ -1538,7 +1538,7 @@ void QueryRenderManager::bufferLineData(
       }
       if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
         for (const auto& lineDrawBufferData : lineDrawBufferDataVec) {
-          vbo->bufferSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.secondary_vertices_ptr)[0]),
+          vbo->updateSubData(reinterpret_cast<void*>(&(*lineDrawBufferData.secondary_vertices_ptr)[0]),
                             lineDrawBufferData.secondary_vertices_ptr->size() * bytesPerColumnType,
                             vboByteOffset,
                             nullptr);
@@ -1561,22 +1561,22 @@ void QueryRenderManager::bufferLineData(
             indexBufVec.end(), lineDrawBufferData.indices_ptr->begin(), lineDrawBufferData.indices_ptr->end());
       }
       auto ibo = lineDataBufferPtrs.indices->getGLIndexBufferPtr();
-      ibo->bufferData(indexBufVec);
+      ibo->create(indexBufVec);
     }
 
     if (lineDataBufferPtrs.perRowData) {
       auto ssbo = lineDataBufferPtrs.perRowData->getGLShaderStorageBufferPtr();
-      ssbo->bufferData(reinterpret_cast<void*>(renderQueryResultData.get()), numRenderDataBytes, nullptr);
+      ssbo->create(reinterpret_cast<void*>(renderQueryResultData.get()), numRenderDataBytes, nullptr);
     }
 
     if (lineDataBufferPtrs.indirectVertexStruct) {
       auto indvbo = lineDataBufferPtrs.indirectVertexStruct->getGLIndirectVboPtr();
-      indvbo->bufferData(indvboData);
+      indvbo->create(indvboData);
     }
 
     if (use_index_buffer && lineDataBufferPtrs.indirectIndexStruct) {
       auto indibo = lineDataBufferPtrs.indirectIndexStruct->getGLIndirectIboPtr();
-      indibo->bufferData(indiboData);
+      indibo->create(indiboData);
     }
 #endif  // HAVE_CUDA
     setTheLineTableBuffersReadyForRender(

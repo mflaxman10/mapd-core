@@ -103,10 +103,8 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width,
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
 
-  const bool useInt64 = glRenderer->queryDeviceCapability(
-      ::Rendering::DeviceCapability::Int64VertexAttribs);
   auto bufferLayout =
-      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(useInt64);
+      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
 
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
@@ -274,10 +272,8 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
   // NDC transform in the vertex shader to keep pixels in the right place.
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
-  const bool useInt64 = glRenderer->queryDeviceCapability(
-      ::Rendering::DeviceCapability::Int64VertexAttribs);
   auto bufferLayout =
-      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>(useInt64);
+      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({0.0,

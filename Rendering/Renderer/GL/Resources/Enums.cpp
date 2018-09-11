@@ -1,4 +1,5 @@
 #include "Enums.h"
+#include <glbinding/gl/bitfield.h>
 #include "../../../RenderError.h"
 
 using namespace gl;
@@ -126,25 +127,18 @@ std::string to_string(const GLBufferAttrType value) {
 
 std::string to_string(const BufferAccessType value) {
   switch (value) {
-    case BufferAccessType::READ:
-      return "READ";
-    case BufferAccessType::WRITE:
-      return "WRITE";
-    case BufferAccessType::READ_AND_WRITE:
-      return "READ_AND_WRITE";
-    case BufferAccessType::COPY:
-      return "COPY";
+    case BufferAccessType::HOST_VISIBLE:
+      return "HOST_VISIBLE";
+    case BufferAccessType::DEVICE_LOCAL:
+      return "DEVICE_LOCAL";
     default:
       return std::to_string(static_cast<int>(value));
   }
-
   return "";
 }
 
 std::string to_string(const BufferAccessFreq value) {
   switch (value) {
-    case BufferAccessFreq::STREAM:
-      return "STREAM";
     case BufferAccessFreq::STATIC:
       return "STATIC";
     case BufferAccessFreq::DYNAMIC:
@@ -156,55 +150,20 @@ std::string to_string(const BufferAccessFreq value) {
   return "";
 }
 
-GLenum getBufferUsage(BufferAccessType accessType, BufferAccessFreq accessFreq) {
-  switch (accessFreq) {
-    case BufferAccessFreq::STREAM:
-      switch (accessType) {
-        case BufferAccessType::READ:
-          return GL_STREAM_READ;
-        case BufferAccessType::WRITE:
-          return GL_STREAM_DRAW;
-        case BufferAccessType::READ_AND_WRITE:
-          return GL_STREAM_DRAW;
-        case BufferAccessType::COPY:
-          return GL_STREAM_COPY;
-        default:
-          THROW_RUNTIME_EX("Unsupported buffer access type: " + to_string(accessType));
-      }
-    case BufferAccessFreq::STATIC:
-      switch (accessType) {
-        case BufferAccessType::READ:
-          return GL_STATIC_READ;
-        case BufferAccessType::WRITE:
-          return GL_STATIC_DRAW;
-        case BufferAccessType::READ_AND_WRITE:
-          return GL_STATIC_DRAW;
-        case BufferAccessType::COPY:
-          return GL_STATIC_COPY;
-        default:
-          THROW_RUNTIME_EX("Unsupported buffer access type: " + to_string(accessType));
-      }
-
-    case BufferAccessFreq::DYNAMIC:
-      switch (accessType) {
-        case BufferAccessType::READ:
-          return GL_DYNAMIC_READ;
-        case BufferAccessType::WRITE:
-          return GL_DYNAMIC_DRAW;
-        case BufferAccessType::READ_AND_WRITE:
-          return GL_DYNAMIC_DRAW;
-        case BufferAccessType::COPY:
-          return GL_DYNAMIC_COPY;
-        default:
-          THROW_RUNTIME_EX("Unsupported buffer access type: " + to_string(accessType));
-      }
-
-    default:
-      THROW_RUNTIME_EX("Unsupported buffer access frequency type: " +
-                       to_string(accessFreq));
+GLbitfield buildBufferStorageMask(BufferAccessType accessType,
+                                  BufferAccessFreq accessFreq) {
+  GLbitfield flags = static_cast<GLbitfield>(BufferStorageMask::GL_NONE_BIT);
+  if (accessFreq == BufferAccessFreq::STATIC) {
+    if (accessType == BufferAccessType::HOST_VISIBLE) {
+      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
+    }
+  } else {
+    flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
+    if (accessType == BufferAccessType::HOST_VISIBLE) {
+      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
+    }
   }
-
-  return GL_ZERO;
+  return flags;
 }
 
 std::string to_string(const ShaderBlockLayoutType value) {

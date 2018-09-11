@@ -19,9 +19,9 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
  public:
   virtual ~GLLayoutManagerBuffer() {}
 
-  size_t getNumUsedBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
-  size_t numItems(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
-  size_t getOffsetBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  uint64_t getNumUsedBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  uint32_t numItems(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  uint64_t getOffsetBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
   bool hasAttribute(const std::string& attrName,
                     const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
@@ -30,27 +30,28 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
   GLBufferAttrType getAttributeType(const std::string& attrName,
                                     const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
-  int getNumBufferLayouts() const { return _layoutMap.size(); }
+  uint32_t getNumBufferLayouts() const { return _layoutMap.size(); }
   bool hasBufferLayout(const GLBufferLayoutShPtr& layoutPtr) const;
-  bool hasBufferLayoutAtOffset(const size_t offsetBytes) const;
+  bool hasBufferLayoutAtOffset(const uint64_t offsetBytes) const;
   void addBufferLayout(const GLBufferLayoutShPtr& layoutPtr,
-                       const size_t numBytes,
-                       const size_t offsetBytes = 0);
+                       const uint64_t numBytes,
+                       const uint64_t offsetBytes = 0);
   void replaceBufferLayoutAtOffset(const GLBufferLayoutShPtr& newLayoutPtr,
-                                   const size_t numBytes,
-                                   const size_t offsetBytes);
-  void deleteBufferLayoutAtOffset(const size_t offsetBytes);
+                                   const uint64_t numBytes,
+                                   const uint64_t offsetBytes);
+  void deleteBufferLayoutAtOffset(const uint64_t offsetBytes);
   void deleteBufferLayout(const GLBufferLayoutShPtr& layoutPtr);
   void deleteAllBufferLayouts();
 
-  const GLBufferLayoutShPtr getBufferLayoutAtIndex(const size_t idx) const;
-  const GLBufferLayoutShPtr getBufferLayoutAtOffset(const size_t offsetBytes) const;
-  std::pair<size_t, size_t> getBufferLayoutData(
-      const GLBufferLayoutShPtr& layoutPtr) const;
-  std::pair<size_t, size_t> getBufferLayoutDataAtIndex(const size_t idx) const;
+  const GLBufferLayoutShPtr getBufferLayoutAtIndex(const uint32_t idx) const;
+  const GLBufferLayoutShPtr getBufferLayoutAtOffset(const uint64_t offsetBytes) const;
+
+  using LayoutData = std::pair<uint64_t /*used_bytes*/, uint64_t /*offset_bytes*/>;
+  LayoutData getBufferLayoutData(const GLBufferLayoutShPtr& layoutPtr) const;
+  LayoutData getBufferLayoutDataAtIndex(const uint32_t idx) const;
 
 #ifndef NDEBUG
-  void debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, size_t idx);
+  void debugPrintData(void* data, const GLBufferLayoutShPtr& layoutPtr, uint32_t idx);
 #endif  // NDEBUG
 
  protected:
@@ -59,9 +60,16 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
       GLResourceType rsrcType,
       GLBufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
-      BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+      gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
+      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
-      : GLBaseBuffer(rendererPtr, rsrcType, type, target, accessType, accessFreq) {}
+      : GLBaseBuffer(rendererPtr,
+                     rsrcType,
+                     type,
+                     target,
+                     binding,
+                     accessType,
+                     accessFreq) {}
 
   virtual void _makeEmpty() override {
     GLBaseBuffer::_makeEmpty();
@@ -70,13 +78,13 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
 
   struct BoundLayoutData {
     GLBufferLayoutShPtr layoutPtr;
-    size_t usedBytes;
-    size_t offsetBytes;
+    uint64_t usedBytes;
+    uint64_t offsetBytes;
 
     BoundLayoutData() : layoutPtr(nullptr), usedBytes(0), offsetBytes(0) {}
     BoundLayoutData(const GLBufferLayoutShPtr& layout,
-                    const size_t usedBytes,
-                    const size_t offsetBytes)
+                    const uint64_t usedBytes,
+                    const uint64_t offsetBytes)
         : layoutPtr(layout), usedBytes(usedBytes), offsetBytes(offsetBytes) {}
   };
 
@@ -88,16 +96,16 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
       const GLBufferLayoutShPtr& layoutPtr,
       const std::string& errPrefix = "") const;
 
-  const BoundLayoutData& _getBufferLayoutDataAtIndexToUse(const size_t idx) const;
+  const BoundLayoutData& _getBufferLayoutDataAtIndexToUse(const uint32_t idx) const;
 
-  virtual void _validateBufferLayout(size_t numBytes,
-                                     size_t offsetBytes,
+  virtual void _validateBufferLayout(uint64_t numBytes,
+                                     uint64_t offsetBytes,
                                      const GLBufferLayoutShPtr& layoutPtr,
                                      bool replaceExistingLayout = false,
                                      const std::string& errPrefix = "");
   void _updateBufferLayouts(const GLBufferLayoutShPtr& layoutPtr,
-                            const size_t numBytes,
-                            const size_t offsetBytes,
+                            const uint64_t numBytes,
+                            const uint64_t offsetBytes,
                             bool replaceExistingLayout = false);
   void _deleteBufferLayoutsExcept(const GLBufferLayoutShPtr& layout);
   void _deleteBufferLayout(const GLBufferLayoutShPtr& layout);
@@ -138,13 +146,13 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
  public:
   virtual ~GLLayoutBuffer() {}
 
-  const std::shared_ptr<GLLayoutType> getBufferLayoutAtIndex(const size_t idx) const {
+  const std::shared_ptr<GLLayoutType> getBufferLayoutAtIndex(const uint32_t idx) const {
     return _getLayoutSharedPointer(GLLayoutManagerBuffer::getBufferLayoutAtIndex(idx));
   }
 
-  virtual void bufferData(void* data,
-                          const size_t numBytes,
-                          const std::shared_ptr<GLLayoutType>& layoutPtr = nullptr) {
+  virtual void create(void* data,
+                      const uint64_t numBytes,
+                      const std::shared_ptr<GLLayoutType>& layoutPtr) {
     // TODO(croot): need to come up with a better error
     // resolution scheme here -- i.e. should we restore
     // the state of the layouts and memory on an error?
@@ -152,7 +160,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
     // with an appropriate scheme
 
     // Now do the actual buffering
-    GLBaseBuffer::bufferData(data, numBytes);
+    GLBaseBuffer::create(data, numBytes);
 
     _deleteBufferLayoutsExcept(layoutPtr != nullptr ? layoutPtr
                                                     : getBufferLayoutAtOffset(0));
@@ -164,10 +172,10 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
     }
   }
 
-  virtual void bufferSubData(void* data,
-                             const size_t numBytes,
-                             const size_t offsetBytes,
-                             const std::shared_ptr<GLLayoutType>& layoutPtr = nullptr) {
+  virtual void updateSubData(void* data,
+                             const uint64_t numBytes,
+                             const uint64_t offsetBytes,
+                             const std::shared_ptr<GLLayoutType>& layoutPtr) {
     // TODO(croot): need to come up with a better error
     // resolution scheme here -- i.e. should we restore
     // the state of the layouts and memory on an error?
@@ -178,7 +186,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
     }
 
     // now do the buffering
-    GLBaseBuffer::bufferSubData(data, numBytes, offsetBytes);
+    GLBaseBuffer::updateSubData(data, numBytes, offsetBytes);
 
     if (layoutPtr) {
       _updateBufferLayouts(layoutPtr, numBytes, offsetBytes);
@@ -190,12 +198,14 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
                           GLResourceType rsrcType,
                           GLBufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
-                          BufferAccessType accessType = BufferAccessType::READ_AND_WRITE,
+                          gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
+                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
       : GLLayoutManagerBuffer(rendererPtr,
                               rsrcType,
                               type,
                               target,
+                              binding,
                               accessType,
                               accessFreq) {}
 
@@ -207,8 +217,8 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   }
 
  private:
-  using GLLayoutManagerBuffer::bufferData;
-  using GLLayoutManagerBuffer::bufferSubData;
+  using GLLayoutManagerBuffer::create;
+  using GLLayoutManagerBuffer::updateSubData;
 
   const std::shared_ptr<GLLayoutType> _getLayoutSharedPointer(
       const GLBufferLayoutShPtr& layout) const {

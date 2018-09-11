@@ -17,14 +17,14 @@ using ::Rendering::GL::Resources::FboBind;
 using ::Rendering::GL::Resources::GLFramebufferAttachmentMap;
 using ::Rendering::GL::Resources::GLTexture2dShPtr;
 
-static bool clampWidthAndHeightToSrc(size_t startx,
-                                     size_t starty,
-                                     int width,
-                                     int height,
-                                     size_t srcWidth,
-                                     size_t srcHeight,
-                                     int& clampedWidth,
-                                     int& clampedHeight) {
+static bool clampWidthAndHeightToSrc(uint32_t startx,
+                                     uint32_t starty,
+                                     int32_t width,
+                                     int32_t height,
+                                     uint32_t srcWidth,
+                                     uint32_t srcHeight,
+                                     uint32_t& clampedWidth,
+                                     uint32_t& clampedHeight) {
   bool rtn = false;
 
   clampedWidth = (width < 0 ? srcWidth - startx : width);
@@ -49,22 +49,22 @@ static bool clampWidthAndHeightToSrc(size_t startx,
 }
 
 template <typename T, typename GLType>
-static void readIdBuffer(size_t startx,
-                         size_t starty,
-                         int width,
-                         int height,
+static void readIdBuffer(uint32_t startx,
+                         uint32_t starty,
+                         int32_t width,
+                         int32_t height,
                          T* idBuffer,
                          const GLenum atchmt,
                          ::Rendering::GL::Resources::GLTexture2dShPtr& txt,
                          ::Rendering::GL::Resources::GLFramebufferShPtr& fbo) {}
 
 QueryFramebuffer::QueryFramebuffer(::Rendering::Renderer* renderer,
-                                   int width,
-                                   int height,
+                                   int32_t width,
+                                   int32_t height,
                                    bool doHitTest,
                                    bool doDepthTest,
                                    bool doStencil,
-                                   size_t numSamples,
+                                   uint32_t numSamples,
                                    const bool useInt64Id)
     : _defaultDoHitTest(doHitTest)
     , _defaultDoDepthTest(doDepthTest)
@@ -100,9 +100,9 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
 QueryFramebuffer::~QueryFramebuffer() {}
 
 void QueryFramebuffer::_init(::Rendering::Renderer* renderer,
-                             int width,
-                             int height,
-                             size_t numSamples,
+                             int32_t width,
+                             int32_t height,
+                             uint32_t numSamples,
                              const bool useInt64Id) {
   GLResourceManagerShPtr rsrcMgr =
       dynamic_cast<GLRenderer*>(renderer)->getResourceManager();
@@ -190,20 +190,20 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
   _fbo = rsrcMgr->createFramebuffer(attachments);
 }
 
-void QueryFramebuffer::resize(int width, int height) {
+void QueryFramebuffer::resize(int32_t width, int32_t height) {
   CHECK(_fbo);
   _fbo->resize(width, height);
 }
 
-size_t QueryFramebuffer::getWidth() const {
+uint32_t QueryFramebuffer::getWidth() const {
   return _fbo->getWidth();
 }
 
-size_t QueryFramebuffer::getHeight() const {
+uint32_t QueryFramebuffer::getHeight() const {
   return _fbo->getHeight();
 }
 
-size_t QueryFramebuffer::getNumSamples() const {
+uint32_t QueryFramebuffer::getNumSamples() const {
   return _fbo->getNumSamples();
 }
 
@@ -248,25 +248,6 @@ GLTexture2dShPtr QueryFramebuffer::getGLTexture2d(FboAttachment texType) const {
   return nullptr;
 }
 
-GLuint QueryFramebuffer::getId(FboAttachment buffer) {
-  switch (buffer) {
-    case FboAttachment::Color:
-      return (_rgbaTex ? _rgbaTex->getId() : 0);
-    case FboAttachment::ID1A:
-      return (_idTex1A ? _idTex1A->getId() : 0);
-    case FboAttachment::ID1B:
-      return (_idTex1B ? _idTex1B->getId() : 0);
-    case FboAttachment::ID2:
-      return (_idTex2 ? _idTex2->getId() : 0);
-    case FboAttachment::Depth:
-    case FboAttachment::Depth_And_Stencil:
-      return (_depthTex ? _depthTex->getId() : 0);
-    default:
-      return 0;
-  }
-  return 0;
-}
-
 std::pair<std::vector<GLenum>, std::vector<GLenum>>
 QueryFramebuffer::_getEnabledDisabledAttachments() const {
   std::vector<GLenum> enableAttachments = {};
@@ -308,22 +289,22 @@ void QueryFramebuffer::bindToRenderer(::Rendering::Renderer* renderer, FboBind b
   }
 }
 
-std::shared_ptr<unsigned char> QueryFramebuffer::readColorBuffer(size_t startx,
-                                                                 size_t starty,
-                                                                 int width,
-                                                                 int height) {
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t startx,
+                                                           uint32_t starty,
+                                                           int32_t width,
+                                                           int32_t height) {
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
   if (width < 0) {
-    width = myWidth;
+    width = static_cast<int32_t>(myWidth);
   }
 
   if (height < 0) {
-    height = myHeight;
+    height = static_cast<int32_t>(myHeight);
   }
 
-  int widthToUse, heightToUse;
+  uint32_t widthToUse, heightToUse;
   if (clampWidthAndHeightToSrc(
           startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
     LOG(WARNING) << "QueryFramebuffer: bounds of the pixels to read ((x, y) = (" << startx
@@ -334,10 +315,10 @@ std::shared_ptr<unsigned char> QueryFramebuffer::readColorBuffer(size_t startx,
                     "initialized to (0,0,0,0).";
   }
 
-  std::shared_ptr<unsigned char> pixels(new unsigned char[width * height * 4],
-                                        std::default_delete<unsigned char[]>());
-  unsigned char* rawPixels = pixels.get();
-  std::memset(rawPixels, 0, width * height * 4 * sizeof(unsigned char));
+  std::shared_ptr<uint8_t> pixels(new uint8_t[width * height * 4],
+                                  std::default_delete<uint8_t[]>());
+  uint8_t* rawPixels = pixels.get();
+  std::memset(rawPixels, 0, width * height * 4);
 
   if (widthToUse > 0 && heightToUse > 0) {
     _fbo->readPixels(GL_COLOR_ATTACHMENT0,
@@ -353,12 +334,12 @@ std::shared_ptr<unsigned char> QueryFramebuffer::readColorBuffer(size_t startx,
   return pixels;
 }
 
-std::shared_ptr<unsigned int> QueryFramebuffer::readRowIdBuffer(
+std::shared_ptr<uint32_t> QueryFramebuffer::readRowIdBuffer(
     const bool leastSignificantBits,
-    size_t startx,
-    size_t starty,
-    int width,
-    int height) {
+    uint32_t startx,
+    uint32_t starty,
+    int32_t width,
+    int32_t height) {
   RUNTIME_EX_ASSERT(_defaultDoHitTest,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read row IDs.");
@@ -366,20 +347,20 @@ std::shared_ptr<unsigned int> QueryFramebuffer::readRowIdBuffer(
   LOG_IF(WARNING, !_doHitTest)
       << "Requesting to read row ids from a framebuffer with hit-testing disabled";
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
   if (width < 0) {
-    width = myWidth;
+    width = static_cast<int32_t>(myWidth);
   }
 
   if (height < 0) {
-    height = myHeight;
+    height = static_cast<int32_t>(myHeight);
   }
 
-  std::shared_ptr<unsigned int> pixels;
+  std::shared_ptr<uint32_t> pixels;
   if ((leastSignificantBits || _idTex1B)) {
-    int widthToUse, heightToUse;
+    uint32_t widthToUse, heightToUse;
     if (clampWidthAndHeightToSrc(
             startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
       LOG(WARNING) << "QueryFramebuffer: bounds of the row ids to read ((x, y) = ("
@@ -391,9 +372,9 @@ std::shared_ptr<unsigned int> QueryFramebuffer::readRowIdBuffer(
                       "initialized to 0.";
     }
 
-    pixels.reset(new unsigned int[width * height], std::default_delete<unsigned int[]>());
+    pixels.reset(new uint32_t[width * height], std::default_delete<uint32_t[]>());
     auto rawPixels = pixels.get();
-    std::memset(rawPixels, 0, width * height * sizeof(unsigned int));
+    std::memset(rawPixels, 0, width * height * 4);
     if (widthToUse > 0 && heightToUse > 0) {
       _fbo->readPixels(
           (leastSignificantBits ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT2),
@@ -410,10 +391,10 @@ std::shared_ptr<unsigned int> QueryFramebuffer::readRowIdBuffer(
   return pixels;
 }
 
-std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx,
-                                                         size_t starty,
-                                                         int width,
-                                                         int height) {
+std::shared_ptr<int32_t> QueryFramebuffer::readTableIdBuffer(uint32_t startx,
+                                                             uint32_t starty,
+                                                             int32_t width,
+                                                             int32_t height) {
   RUNTIME_EX_ASSERT(_defaultDoHitTest,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read table IDs.");
@@ -421,18 +402,18 @@ std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx,
   LOG_IF(WARNING, !_doHitTest)
       << "Requesting to read table ids from a framebuffer with hit-testing disabled";
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
   if (width < 0) {
-    width = myWidth;
+    width = static_cast<int32_t>(myWidth);
   }
 
   if (height < 0) {
-    height = myHeight;
+    height = static_cast<int32_t>(myHeight);
   }
 
-  int widthToUse, heightToUse;
+  uint32_t widthToUse, heightToUse;
   if (clampWidthAndHeightToSrc(
           startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
     LOG(WARNING) << "QueryFramebuffer: bounds of the table ids to read ((x, y) = ("
@@ -444,9 +425,10 @@ std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx,
                     "initialized to 0.";
   }
 
-  std::shared_ptr<int> pixels(new int[width * height], std::default_delete<int[]>());
+  std::shared_ptr<int32_t> pixels(new int32_t[width * height],
+                                  std::default_delete<int32_t[]>());
   auto rawPixels = pixels.get();
-  std::memset(rawPixels, 0, width * height * sizeof(int));
+  std::memset(rawPixels, 0, width * height * 4);
   if (widthToUse > 0 && heightToUse > 0) {
     _fbo->readPixels(GL_COLOR_ATTACHMENT3,
                      startx,
@@ -461,10 +443,10 @@ std::shared_ptr<int> QueryFramebuffer::readTableIdBuffer(size_t startx,
   return pixels;
 }
 
-std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(size_t startx,
-                                                         size_t starty,
-                                                         int width,
-                                                         int height) {
+std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t startx,
+                                                         uint32_t starty,
+                                                         int32_t width,
+                                                         int32_t height) {
   RUNTIME_EX_ASSERT(_defaultDoDepthTest,
                     "QueryFramebuffer: The framebuffer was not setup for depth testing. "
                     "Cannot read the depth buffer.");
@@ -472,18 +454,18 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(size_t startx,
   LOG_IF(WARNING, !_doDepthTest)
       << "Requesting to read depth values from a framebuffer with depth-testing disabled";
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
   if (width < 0) {
-    width = myWidth;
+    width = static_cast<int32_t>(myWidth);
   }
 
   if (height < 0) {
-    height = myHeight;
+    height = static_cast<int32_t>(myHeight);
   }
 
-  int widthToUse, heightToUse;
+  uint32_t widthToUse, heightToUse;
   if (clampWidthAndHeightToSrc(
           startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
     LOG(WARNING) << "QueryFramebuffer: bounds of the depth buffer to read ((x, y) = ("
@@ -514,17 +496,17 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(size_t startx,
 }
 
 void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
-                                         const size_t startx,
-                                         const size_t starty,
-                                         const size_t width,
-                                         const size_t height,
+                                         const uint32_t startx,
+                                         const uint32_t starty,
+                                         const uint32_t width,
+                                         const uint32_t height,
                                          const bool doColor,
                                          const bool doHit,
                                          const bool doDepth) {
   CHECK(dstFboPtr.getRenderer() == getRenderer());
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
   CHECK(myWidth == dstFboPtr.getWidth() && myHeight == dstFboPtr.getHeight());
 
@@ -612,11 +594,11 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
                     "QueryFramebuffer: The framebuffer was not setup for an ID map. "
                     "Cannot copy ID map to pixel buffer object.");
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
-  size_t pboWidth = pbo->getWidth();
-  size_t pboHeight = pbo->getHeight();
+  uint32_t pboWidth = pbo->getWidth();
+  uint32_t pboHeight = pbo->getHeight();
 
   RUNTIME_EX_ASSERT(pboWidth <= myWidth && pboHeight <= myHeight,
                     "The pbo for the idmap is too big for the framebuffer. It is " +
@@ -652,11 +634,11 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
                     "QueryFramebuffer: The framebuffer was not setup for an ID map. "
                     "Cannot copy ID map to pixel buffer object.");
 
-  size_t myWidth = getWidth();
-  size_t myHeight = getHeight();
+  uint32_t myWidth = getWidth();
+  uint32_t myHeight = getHeight();
 
-  size_t pboWidth = pbo->getWidth();
-  size_t pboHeight = pbo->getHeight();
+  uint32_t pboWidth = pbo->getWidth();
+  uint32_t pboHeight = pbo->getHeight();
 
   RUNTIME_EX_ASSERT(pboWidth <= myWidth && pboHeight <= myHeight,
                     "The pbo for the idmap is too big for the framebuffer. It is " +
@@ -679,9 +661,9 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
 
 GLTexture2dShPtr QueryFramebuffer::createFboTexture2d(GLResourceManagerShPtr& rsrcMgr,
                                                       FboAttachment texType,
-                                                      size_t width,
-                                                      size_t height,
-                                                      size_t numSamples) {
+                                                      uint32_t width,
+                                                      uint32_t height,
+                                                      uint32_t numSamples) {
   switch (texType) {
     case FboAttachment::Color:
       return rsrcMgr->createTexture2d(

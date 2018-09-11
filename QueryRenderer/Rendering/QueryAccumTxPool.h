@@ -50,16 +50,16 @@ struct RenderAccumStats {
 
 class QueryAccumTxPool {
  public:
-  static const size_t maxTextures;
+  static const uint32_t maxTextures;
 
   QueryAccumTxPool(::Rendering::GL::GLRendererShPtr& renderer,
                    QueryRenderCompositorShPtr compositorPtr);
   ~QueryAccumTxPool();
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveAccumTx(size_t width,
-                                                                  size_t height);
+  ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveAccumTx(uint32_t width,
+                                                                  uint32_t height);
   std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>
-  getInactiveAccumTx(size_t width, size_t height, size_t numTextures);
+  getInactiveAccumTx(uint32_t width, uint32_t height, uint32_t numTextures);
 
   void setAccumTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
   void setAccumTxInactive(
@@ -73,15 +73,15 @@ class QueryAccumTxPool {
                        const bool calcStdDev = false);
   void setExtentsTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
 
-  void resize(size_t width, size_t height);
+  void resize(uint32_t width, uint32_t height);
 
  private:
   void _createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-                 size_t width,
-                 size_t height,
-                 size_t idx,
-                 size_t numTextures);
-  void _initialize(size_t width, size_t height, size_t numTextures);
+                 uint32_t width,
+                 uint32_t height,
+                 uint32_t idx,
+                 uint32_t numTextures);
+  void _initialize(uint32_t width, uint32_t height, uint32_t numTextures);
   void _cleanupUnusedTxs();
   RenderAccumStats _runExtentsPass(
       ::Rendering::GL::GLRendererShPtr& renderer,

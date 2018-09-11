@@ -89,8 +89,8 @@ struct RootPerGpuData {
   ::Rendering::GL::GLRenderer* getGLRenderer_deprecate();
   ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
-  void resize(const size_t width,
-              const size_t height,
+  void resize(const uint32_t width,
+              const uint32_t height,
               QueryRenderCompositorShPtr& compositorPtr,
               DistributedRenderBufferCompositorShPtr& distCompPtr);
 
@@ -98,11 +98,11 @@ struct RootPerGpuData {
   QueryFramebufferShPtr getAntiAliasingFramebuffer() { return aaFramebufferPtr; }
 
   QueryIdMapPboPoolUIntShPtr getRowIdMapPboPool() { return pboPoolUIntPtr; }
-  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
+  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
   QueryIdMapPboPoolIntShPtr getTableIdMapPboPool() { return pboPoolIntPtr; }
-  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(size_t width, size_t height);
+  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
@@ -159,18 +159,18 @@ struct BasePerGpuData {
 
   ::Rendering::RendererShPtr getRendererShPtr();
 
-  virtual void resize(size_t width,
-                      size_t height,
+  virtual void resize(uint32_t width,
+                      uint32_t height,
                       QueryRenderCompositorShPtr& compositorPtr,
                       DistributedRenderBufferCompositorShPtr& distCompPtr);
 
   QueryFramebufferShPtr getRenderFramebuffer();
   QueryFramebufferShPtr getAntiAliasingFramebuffer();
 
-  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(size_t width, size_t height);
+  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
-  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(size_t width, size_t height);
+  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const;

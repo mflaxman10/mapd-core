@@ -105,9 +105,7 @@ static void buildInstancedGeomData(
                         {9, 57},
                         {9, 66}};
     }
-    const bool useInt64 = renderer->queryDeviceCapability(
-        ::Rendering::DeviceCapability::Int64VertexAttribs);
-    auto rectLayoutPtr = std::make_shared<GLInterleavedBufferLayout>(useInt64);
+    auto rectLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
     rectLayoutPtr->addAttribute<float>("x");
     rectLayoutPtr->addAttribute<float>("y");
     rectLayoutPtr->addAttribute<float>("u");

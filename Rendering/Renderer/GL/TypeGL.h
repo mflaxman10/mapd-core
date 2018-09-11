@@ -19,29 +19,27 @@ namespace GL {
 std::string gl_type_to_string(const gl::GLenum glType);
 
 struct BaseTypeGL {
-  static std::string getTypeDefinesMacroForShader(
-      const bool useInt64);              // TODO(scb): move
-  static std::string getExtensionStr();  // TODO(scb): move to renderer/device/elsewhere
-
   template <class T>
   struct is_convertible_to_float
       : std::integral_constant<bool,
-                               std::is_same<int, T>::value ||
-                                   std::is_same<unsigned int, T>::value ||
+                               std::is_same<int32_t, T>::value ||
+                                   std::is_same<uint32_t, T>::value ||
                                    std::is_same<double, T>::value> {};
 
   virtual ~BaseTypeGL() {}
 
   virtual TypeGLShPtr clone() const = 0;
 
-  virtual int numComponents() const = 0;
-  virtual int numBytes() const = 0;
-  virtual int numComponentBytes() const = 0;
+  virtual uint32_t numComponents() const = 0;
+  virtual uint32_t numBytes() const = 0;
+  virtual uint32_t numComponentBytes() const = 0;
   gl::GLenum baseGLType() const { return _baseGLType; }
   gl::GLenum glslGLType() const { return _glslGLType; }
   std::string glslType() const;
 
-  void bind(const gl::GLuint shaderAttrLoc, const int stride, const int offset) const;
+  void bind(const gl::GLuint shaderAttrLoc,
+            const uint64_t stride,
+            const uint64_t offset) const;
 
   inline friend bool operator==(const BaseTypeGL& lhs, const BaseTypeGL& rhs) {
     return (lhs.numComponents() == rhs.numComponents() &&
@@ -146,20 +144,20 @@ template <>
 TypeGLMiddleLayer<int64_t>::VertexAttribPtrFunc
 TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const;
 
-template <typename T, int componentCnt, class Enable = void>
+template <typename T, uint32_t componentCnt, class Enable = void>
 struct TypeGL : TypeGLMiddleLayer<T> {
   TypeGL(const bool useInt64);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
   ~TypeGL() = default;
 
-  TypeGLShPtr clone() const { return TypeGLShPtr(new TypeGL<T, componentCnt>(*this)); }
+  TypeGLShPtr clone() const { return std::make_shared<TypeGL<T, componentCnt>>(*this); }
 
-  int numComponents() const { return componentCnt; }
-  int numBytes() const { return sizeof(T) * numComponents(); }
-  int numComponentBytes() const { return sizeof(T); }
+  uint32_t numComponents() const { return componentCnt; }
+  uint32_t numBytes() const { return sizeof(T) * numComponents(); }
+  uint32_t numComponentBytes() const { return sizeof(T); }
 };
 
-template <typename T, int componentCnt>
+template <typename T, uint32_t componentCnt>
 struct TypeGL<
     T,
     componentCnt,
@@ -171,11 +169,11 @@ struct TypeGL<
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
   ~TypeGL() = default;
 
-  TypeGLShPtr clone() const { return TypeGLShPtr(new TypeGL<T, componentCnt>(*this)); }
+  TypeGLShPtr clone() const { return std::make_shared<TypeGL<T, componentCnt>>(*this); }
 
-  int numComponents() const { return componentCnt; }
-  int numBytes() const { return sizeof(T) * numComponents(); }
-  int numComponentBytes() const { return sizeof(T); }
+  uint32_t numComponents() const { return componentCnt; }
+  uint32_t numBytes() const { return sizeof(T) * numComponents(); }
+  uint32_t numComponentBytes() const { return sizeof(T); }
 
   void setUseAsFloat(const bool useAsFloat, const bool normalize = false) {
     BaseTypeGL::_setUseAsFloat(useAsFloat, normalize);
@@ -201,38 +199,46 @@ TypeGL<bool, 4>::TypeGL(const bool useInt64);
 // UNSIGNED INT:
 
 template <>
-TypeGL<unsigned int, 1>::TypeGL(const bool useInt64,
-                                const bool useAsFloat,
-                                const bool normalize);
+TypeGL<uint32_t, 1>::TypeGL(const bool useInt64,
+                            const bool useAsFloat,
+                            const bool normalize);
 
 template <>
-TypeGL<unsigned int, 2>::TypeGL(const bool useInt64,
-                                const bool useAsFloat,
-                                const bool normalize);
+TypeGL<uint32_t, 2>::TypeGL(const bool useInt64,
+                            const bool useAsFloat,
+                            const bool normalize);
 
 template <>
-TypeGL<unsigned int, 3>::TypeGL(const bool useInt64,
-                                const bool useAsFloat,
-                                const bool normalize);
+TypeGL<uint32_t, 3>::TypeGL(const bool useInt64,
+                            const bool useAsFloat,
+                            const bool normalize);
 
 template <>
-TypeGL<unsigned int, 4>::TypeGL(const bool useInt64,
-                                const bool useAsFloat,
-                                const bool normalize);
+TypeGL<uint32_t, 4>::TypeGL(const bool useInt64,
+                            const bool useAsFloat,
+                            const bool normalize);
 
 // INT:
 
 template <>
-TypeGL<int, 1>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
+TypeGL<int32_t, 1>::TypeGL(const bool useInt64,
+                           const bool useAsFloat,
+                           const bool normalize);
 
 template <>
-TypeGL<int, 2>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
+TypeGL<int32_t, 2>::TypeGL(const bool useInt64,
+                           const bool useAsFloat,
+                           const bool normalize);
 
 template <>
-TypeGL<int, 3>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
+TypeGL<int32_t, 3>::TypeGL(const bool useInt64,
+                           const bool useAsFloat,
+                           const bool normalize);
 
 template <>
-TypeGL<int, 4>::TypeGL(const bool useInt64, const bool useAsFloat, const bool normalize);
+TypeGL<int32_t, 4>::TypeGL(const bool useInt64,
+                           const bool useAsFloat,
+                           const bool normalize);
 
 // FLOAT
 

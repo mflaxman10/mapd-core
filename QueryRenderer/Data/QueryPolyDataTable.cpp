@@ -2149,12 +2149,12 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) co
 
     auto vboData = _createVBOData();
     gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);
-    gpuData.vbo->bufferData(
+    gpuData.vbo->create(
         std::get<1>(vboData).get(), std::get<2>(vboData), std::get<0>(vboData));
 
     auto ssboData = _createSSBOData();
     gpuData.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrcMgr);
-    gpuData.ssbo->bufferData(
+    gpuData.ssbo->create(
         std::get<1>(ssboData).get(), std::get<2>(ssboData), std::get<0>(ssboData));
 
     auto lineData = _createLineDrawData();
@@ -2180,7 +2180,7 @@ PolyDataTable::_createVBOData() const {
 
   switch (_vboType) {
     case DataTable::VboType::SEQUENTIAL: {
-      vboLayoutPtr = std::make_shared<GLSequentialBufferLayout>(qrmGpuCache->useInt64);
+      vboLayoutPtr = std::make_shared<GLSequentialBufferLayout>();
       auto vboLayout = dynamic_cast<GLSequentialBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -2215,7 +2215,7 @@ PolyDataTable::_createVBOData() const {
     } break;
 
     case DataTable::VboType::INTERLEAVED: {
-      vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>(qrmGpuCache->useInt64);
+      vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
       auto vboLayout = dynamic_cast<GLInterleavedBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
@@ -2266,10 +2266,8 @@ PolyDataTable::_createSSBOData() const {
   auto qrmGpuCache = _ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
 
-  GLShaderBlockLayoutShPtr blockLayoutPtr =
-      std::make_shared<GLShaderBlockLayout>(qrmGpuCache->useInt64,
-                                            GLBufferType::SHADER_STORAGE_BUFFER,
-                                            ShaderBlockLayoutType::STD430);
+  GLShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<GLShaderBlockLayout>(
+      GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430);
 
   ColumnMap::iterator itr;
 

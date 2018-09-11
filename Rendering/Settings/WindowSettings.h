@@ -25,7 +25,7 @@ class WindowSettings : public BaseSettings {
    * Viewport-related funcs.
    */
   Objects::Viewport getViewport() const;  // A copy of the settings' viewport
-  void setViewport(int x, int y, int w, int h);
+  void setViewport(int32_t x, int32_t y, int32_t w, int32_t h);
   void setViewport(const Objects::Viewport& viewport);
 
   std::string getName() const;

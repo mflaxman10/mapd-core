@@ -38,8 +38,8 @@ RootPerGpuData::~RootPerGpuData() {
   return nullptr;
 }
 
-void RootPerGpuData::resize(const size_t width,
-                            const size_t height,
+void RootPerGpuData::resize(const uint32_t width,
+                            const uint32_t height,
                             QueryRenderCompositorShPtr& compositorPtr,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
   CHECK(msFramebufferPtr);
@@ -83,8 +83,8 @@ void RootPerGpuData::resize(const size_t width,
   }
 }
 
-QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(size_t width,
-                                                                      size_t height) {
+QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
+                                                                      uint32_t height) {
   CHECK(pboPoolUIntPtr);
   return pboPoolUIntPtr->getInactiveRsrc(width, height);
 }
@@ -94,8 +94,8 @@ void RootPerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   pboPoolUIntPtr->setRsrcInactive(pbo);
 }
 
-QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(size_t width,
-                                                                       size_t height) {
+QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(uint32_t width,
+                                                                       uint32_t height) {
   CHECK(pboPoolIntPtr);
   return pboPoolIntPtr->getInactiveRsrc(width, height);
 }
@@ -204,8 +204,8 @@ GpuId BasePerGpuData::getGpuId() const {
   return nullptr;
 }
 
-void BasePerGpuData::resize(const size_t width,
-                            const size_t height,
+void BasePerGpuData::resize(const uint32_t width,
+                            const uint32_t height,
                             QueryRenderCompositorShPtr& compositorPtr,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
@@ -226,8 +226,8 @@ QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() {
   return qrmGpuDataShPtr->getAntiAliasingFramebuffer();
 }
 
-QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(size_t width,
-                                                                      size_t height) {
+QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(uint32_t width,
+                                                                      uint32_t height) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getInactiveRowIdMapPbo(width, height);
@@ -240,8 +240,8 @@ void BasePerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   }
 }
 
-QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(size_t width,
-                                                                       size_t height) {
+QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(uint32_t width,
+                                                                       uint32_t height) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getInactiveTableIdMapPbo(width, height);

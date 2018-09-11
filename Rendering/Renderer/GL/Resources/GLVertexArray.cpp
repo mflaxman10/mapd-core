@@ -33,7 +33,7 @@ GLVertexArray::GLVertexArray(
 GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
                              const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                              const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                             const size_t numInstancesPerAttr,
+                             const uint32_t numInstancesPerAttr,
                              const GLIndexBufferShPtr& instancedIboPtr)
     : GLVertexArray(rendererPtr) {
   _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr);
@@ -245,7 +245,7 @@ bool GLVertexArray::hasIboReference(const GLIndexBuffer* ibo) const {
   return ibo == _boundIboPtr.ibo_real_ptr;
 }
 
-size_t GLVertexArray::numIndices() const {
+uint32_t GLVertexArray::numIndices() const {
   auto ibo = _boundIboPtr.getSharedPtr();
   return (ibo ? ibo->numItems() : 0);
 }
@@ -286,7 +286,7 @@ void GLVertexArray::initialize(
 void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
                                        const VboAndLayoutPair& vboLayout,
                                        const VboAttrToShaderAttrList& attrPairs,
-                                       const size_t numInstancesPerAttr) {
+                                       const uint32_t numInstancesPerAttr) {
   auto vbo = vboLayout.first;
   auto layout = vboLayout.second;
   RUNTIME_EX_ASSERT(
@@ -397,7 +397,7 @@ void GLVertexArray::_initialize(
 
 void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                                 const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                                const size_t numInstancesPerAttr,
+                                const uint32_t numInstancesPerAttr,
                                 const GLIndexBufferShPtr& instancedIboPtr) {
   auto preInitData = _preInitialize();
   auto shader = std::get<0>(preInitData);

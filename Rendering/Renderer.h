@@ -13,7 +13,7 @@ namespace Rendering {
 
 using Settings::RendererSettings;
 
-enum class DeviceCapability { Int64VertexAttribs = 0 };
+enum class DeviceCapability : uint8_t { Int64VertexAttribs };
 
 class Renderer {
  public:
@@ -40,9 +40,21 @@ class Renderer {
 
   virtual void initialize() = 0;
 
-  virtual size_t getGpuId() const = 0;
+  // TODO(scb): For simple indexing purposes this Id works fine, but for API
+  // interop and other features we should capture the various UUIDs for the
+  // device. This will allow us to reproducably identify the device, and
+  // in conjunction with the driver UUID be able to match offline cache
+  // data (e.g. vulkan pipeline caches, compiler caches, etc), with specific
+  // hardware and driver revisions. Will implement on my next refactor pass
+  // on this class
+  virtual int32_t getGpuId() const = 0;
   virtual bool queryDeviceCapability(const DeviceCapability cap) const = 0;
 
+  // Get shader preamble strings
+  virtual std::string getShaderTypeDefinesMacro() const = 0;
+  virtual std::string getShaderExtensionStr() const = 0;
+
+  // Context/thread management
   static Renderer* getCurrentThreadRenderer();
   bool isActiveOnCurrentThread();
   void makeInactive();

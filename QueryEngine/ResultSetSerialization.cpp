@@ -84,6 +84,43 @@ struct VarlenScalarTargetValueVisitor : public boost::static_visitor<void> {
   int element_size;
 };
 
+struct GeoTargetValueVistor : public boost::static_visitor<void> {
+  void operator()(const GeoPointTargetValue& point_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(point_tv.coords->data());
+    varlen_buf.emplace_back(coords_ptr,
+                            coords_ptr + point_tv.coords->size() * sizeof(double));
+  }
+  void operator()(const GeoLineStringTargetValue& linestring_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(linestring_tv.coords->data());
+    varlen_buf.emplace_back(coords_ptr,
+                            coords_ptr + linestring_tv.coords->size() * sizeof(double));
+  }
+  void operator()(const GeoPolyTargetValue& poly_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords->data());
+    varlen_buf.emplace_back(coords_ptr,
+                            coords_ptr + poly_tv.coords->size() * sizeof(double));
+
+    auto ring_sz_ptr = reinterpret_cast<const char*>(poly_tv.ring_sizes->data());
+    varlen_buf.emplace_back(ring_sz_ptr,
+                            ring_sz_ptr + poly_tv.ring_sizes->size() * sizeof(int32_t));
+  }
+  void operator()(const GeoMultiPolyTargetValue& mpoly_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(mpoly_tv.coords->data());
+    varlen_buf.emplace_back(coords_ptr,
+                            coords_ptr + mpoly_tv.coords->size() * sizeof(double));
+
+    auto ring_sz_ptr = reinterpret_cast<const char*>(mpoly_tv.ring_sizes->data());
+    varlen_buf.emplace_back(ring_sz_ptr,
+                            ring_sz_ptr + mpoly_tv.ring_sizes->size() * sizeof(int32_t));
+
+    auto poly_rings_ptr = reinterpret_cast<const char*>(mpoly_tv.poly_rings->data());
+    varlen_buf.emplace_back(
+        poly_rings_ptr, poly_rings_ptr + mpoly_tv.poly_rings->size() * sizeof(int32_t));
+  }
+
+  std::vector<std::string> varlen_buf;
+};
+
 void serialize_projected_column(int8_t* col_ptr,
                                 std::vector<std::string>& varlen_buffer,
                                 const TargetValue& tv,
@@ -115,8 +152,19 @@ void serialize_projected_column(int8_t* col_ptr,
     for (const auto& e : *stv_arr) {
       boost::apply_visitor(varlen_visitor, e);
     }
-    varlen_buffer.emplace_back(
-        std::string(varlen_visitor.array_buf.begin(), varlen_visitor.array_buf.end()));
+    varlen_buffer.emplace_back(varlen_visitor.array_buf.begin(),
+                               varlen_visitor.array_buf.end());
+    return;
+  }
+  if (ti.is_geometry()) {
+    const auto geo_target_value = boost::get<GeoTargetValue>(&tv);
+    CHECK(geo_target_value);
+    *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
+    GeoTargetValueVistor geo_visitor;
+    boost::apply_visitor(geo_visitor, *geo_target_value);
+    varlen_buffer.insert(varlen_buffer.end(),
+                         geo_visitor.varlen_buf.begin(),
+                         geo_visitor.varlen_buf.end());
     return;
   }
   int64_t int_val{0};
@@ -180,13 +228,6 @@ void serialize_projected_column(int8_t* col_ptr,
       *reinterpret_cast<double*>(col_ptr) = double_val;
       break;
     }
-    case kPOINT:
-    case kLINESTRING:
-    case kPOLYGON:
-    case kMULTIPOLYGON: {
-      throw std::runtime_error(
-          "Geometry projection not supported for distributed queries");
-    }
     default:
       throw std::runtime_error("Unable to serialize type `" + ti.get_type_name() +
                                "` for distributed projection.");
@@ -194,7 +235,8 @@ void serialize_projected_column(int8_t* col_ptr,
 }
 
 size_t get_projected_size(const SQLTypeInfo& ti) {
-  return (ti.is_array() || (ti.is_string() && ti.get_compression() == kENCODING_NONE))
+  return (ti.is_array() || ti.is_geometry() ||
+          (ti.is_string() && ti.get_compression() == kENCODING_NONE))
              ? 4
              : ti.get_logical_size();
 }
@@ -220,6 +262,14 @@ std::string ResultSet::serializeProjection() const {
   // Note: When projecting columns, floats are serialized in 4 bytes as opposed to 8 bytes
   // coming from the executor. For now we add an override.
   proj_query_mem_desc.setForceFourByteFloat(true);
+
+  // When projecting geo, ensure we return GeoTargetValue and not a string
+  const auto cur_geo_return_type = getGeoReturnType();
+  ScopeGuard restore_geo_return_type = [this, &cur_geo_return_type] {
+    geo_return_type_ = cur_geo_return_type;
+  };
+  geo_return_type_ = GeoReturnType::GeoTargetValue;
+
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);
     const int8_t logical_size = get_projected_size(ti);

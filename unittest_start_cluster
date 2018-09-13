@@ -37,16 +37,16 @@ if $INITDB ; then
   echo "Initialising DBs...."
   rm -rf Tests/tmp
   mkdir Tests/tmp
-  ./bin/initdb -f --data Tests/tmp
+  ./bin/initdb -f --skip-geo --data Tests/tmp
 
   rm -rf unittest_cluster_data
 
   mkdir unittest_cluster_data
   mkdir unittest_cluster_data/leaf1
-  ./bin/initdb -f --data unittest_cluster_data/leaf1
+  ./bin/initdb -f --skip-geo --data unittest_cluster_data/leaf1
 
   mkdir unittest_cluster_data/leaf2
-  ./bin/initdb -f --data unittest_cluster_data/leaf2
+  ./bin/initdb -f --skip-geo --data unittest_cluster_data/leaf2
 
   mkdir unittest_cluster_data/sds
 fi

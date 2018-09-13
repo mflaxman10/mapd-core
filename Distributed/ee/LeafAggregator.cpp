@@ -508,6 +508,7 @@ AggregatedResult LeafAggregator::execute(
       ResultSetManager rs_manager;
       if (leaf_results_ptrs.size() == 1) {
         reduced_rs = leaf_results.front();
+        rs_manager.rewriteVarlenAggregates(reduced_rs.get());
       } else if (leaf_results_ptrs.size() > 1) {
         rs_manager.reduce(leaf_results_ptrs);
         auto rs_manager_rs = rs_manager.getOwnResultSet();

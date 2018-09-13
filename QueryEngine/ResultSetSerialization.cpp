@@ -14,6 +14,22 @@
 
 #include <future>
 
+namespace {
+
+bool has_varlen_agg_targets(const std::vector<TargetInfo>& targets) {
+  bool ret = false;
+  for (const auto& target : targets) {
+    if (target.is_agg && (target.sql_type.is_varlen() ||
+                          (target.sql_type.is_string() &&
+                           target.sql_type.get_compression() == kENCODING_NONE))) {
+      ret = true;
+    }
+  }
+  return ret;
+}
+
+}  // namespace
+
 std::string ResultSet::serialize() const {
   if (!just_explain_ &&
       (query_mem_desc_.getQueryDescriptionType() == QueryDescriptionType::Projection ||
@@ -29,6 +45,13 @@ std::string ResultSet::serialize() const {
           reinterpret_cast<const char*>(storage_->getUnderlyingBuffer());
       serialized_rows.buffer = std::string(
           storage_buffer, storage_->query_mem_desc_.getBufferSizeBytes(device_type_));
+      if (has_varlen_agg_targets(targets_)) {
+        std::vector<std::string> varlen_buffer;
+        serializeVarlenAggColumn(
+            reinterpret_cast<int8_t*>(const_cast<char*>(serialized_rows.buffer.data())),
+            varlen_buffer);
+        serialized_rows.varlen_buffer.swap(varlen_buffer);
+      }
       serialized_rows.target_init_vals = storage_->target_init_vals_;
       serializeCountDistinctColumns(serialized_rows);
     }
@@ -329,6 +352,90 @@ inline bool is_block_all_zeros(const int8_t* block, size_t block_size) {
   return true;
 }
 
+void ResultSet::serializeVarlenAggColumn(int8_t* buf,
+                                         std::vector<std::string>& varlen_buffer) const {
+  auto entry_count = query_mem_desc_.getEntryCount();
+  CHECK_GT(entry_count, size_t(0));
+
+  CHECK(!query_mem_desc_.didOutputColumnar());
+
+  // When projecting geo, ensure we return GeoTargetValue and not a string
+  const auto cur_geo_return_type = getGeoReturnType();
+  ScopeGuard restore_geo_return_type = [this, &cur_geo_return_type] {
+    geo_return_type_ = cur_geo_return_type;
+  };
+  geo_return_type_ = GeoReturnType::GeoTargetValue;
+
+  if (query_mem_desc_.getQueryDescriptionType() ==
+      QueryDescriptionType::NonGroupedAggregate) {
+    throw std::runtime_error(
+        "Projection of variable length aggregates without a group by is not yet "
+        "supported in Distributed mode");
+  } else {
+    for (size_t i = 0; i < entry_count; ++i) {
+      if (storage_->isEmptyEntry(i)) {
+        continue;
+      }
+
+      const auto key_bytes = get_key_bytes_rowwise(query_mem_desc_);
+      const auto key_bytes_with_padding = align_to_int64(key_bytes);
+      auto target_ptr = row_ptr_rowwise(buf, query_mem_desc_, i) + key_bytes_with_padding;
+
+      size_t target_slot_idx = 0;
+      for (size_t target_logical_idx = 0; target_logical_idx < targets_.size();
+           ++target_logical_idx) {
+        const auto& target_info = targets_[target_logical_idx];
+        if (target_info.is_agg &&
+            (target_info.sql_type.is_varlen() ||
+             (target_info.sql_type.is_string() &&
+              target_info.sql_type.get_compression() == kENCODING_NONE))) {
+          auto compact_sz1 = query_mem_desc_.getColumnWidth(target_slot_idx).compact;
+
+          int8_t* ptr2{nullptr};
+          int8_t compact_sz2{0};
+          if (target_info.sql_type.is_varlen()) {
+            ptr2 = const_cast<int8_t*>(target_ptr) + compact_sz1;
+            compact_sz2 = query_mem_desc_.getColumnWidth(target_slot_idx + 1).compact;
+          }
+
+          int32_t col_ptr = -1;
+          serialize_projected_column(
+              reinterpret_cast<int8_t*>(&col_ptr),
+              varlen_buffer,
+              target_info.sql_type.is_geometry()
+                  ? makeGeoTargetValue(
+                        target_ptr, target_slot_idx, target_info, target_logical_idx, i)
+                  : makeVarlenTargetValue(target_ptr,
+                                          compact_sz1,
+                                          ptr2,
+                                          compact_sz2,
+                                          target_info,
+                                          target_logical_idx,
+                                          false,
+                                          i),
+              target_info.sql_type);
+          // Replace the entire 8-byte slot with the ptr offset
+          switch (compact_sz1) {
+            case 4:
+              *(reinterpret_cast<int32_t*>(target_ptr)) = static_cast<int32_t>(col_ptr);
+              break;
+            case 8:
+              *(reinterpret_cast<int64_t*>(target_ptr)) = static_cast<int64_t>(col_ptr);
+              break;
+            default:
+              UNREACHABLE()
+                  << "Invalid size for varlen pointer in aggregate buffer serialization.";
+          }
+        }
+
+        target_ptr = advance_target_ptr_row_wise(
+            target_ptr, target_info, target_slot_idx, query_mem_desc_, false);
+        target_slot_idx = advance_slot(target_slot_idx, target_info, false);
+      }
+    }
+  }
+}
+
 void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) const {
   BufferSet count_distinct_active_buffer_set;
   // If the count distinct query ran on GPU, all bitmaps come from a single,
@@ -453,7 +560,7 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
   TSerializedRows serialized_rows;
   serialized_rows.read(proto.get());
   if (!serialized_rows.explanation.empty()) {
-    return boost::make_unique<ResultSet>(serialized_rows.explanation);
+    return std::make_unique<ResultSet>(serialized_rows.explanation);
   }
   const auto target_infos =
       ThriftSerializers::target_infos_from_thrift(serialized_rows.targets);
@@ -461,7 +568,7 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
   CHECK(executor);
   auto row_set_mem_owner = executor->getRowSetMemoryOwner();
   CHECK(row_set_mem_owner);
-  auto result_set = boost::make_unique<ResultSet>(
+  auto result_set = std::make_unique<ResultSet>(
       target_infos, ExecutorDeviceType::CPU, query_mem_desc, row_set_mem_owner, executor);
   if (query_mem_desc.getEntryCount()) {
     auto storage = result_set->allocateStorage(serialized_rows.target_init_vals);

@@ -1652,7 +1652,9 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     }
 
     gpuDataPtr->queryResultBufferPtr =
-        std::make_shared<QueryResultVertexBuffer>(rsrcMgr.get(), renderMemBytes);
+        (renderMemBytes
+             ? std::make_shared<QueryResultVertexBuffer>(rsrcMgr.get(), renderMemBytes)
+             : nullptr);
 
     // create a framebuffer for anti-aliasing.
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
@@ -1715,7 +1717,7 @@ bool RootCache::isInitialized() const {
   }
   auto itr = perGpuData->begin();
   if ((*itr)->msFramebufferPtr) {
-    CHECK((*itr)->queryResultBufferPtr);
+    CHECK(!renderMemBytes || (*itr)->queryResultBufferPtr) << renderMemBytes;
     CHECK((*itr)->aaFramebufferPtr);
     CHECK((*itr)->smaaPassPtr);
     CHECK((*itr)->pboPoolUIntPtr);

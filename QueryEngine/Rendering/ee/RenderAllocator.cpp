@@ -25,23 +25,38 @@
 
 #include <glog/logging.h>
 
+OutOfRenderMemory::OutOfRenderMemory(const size_t device_id,
+                                     const size_t total_bytes,
+                                     const size_t requested_bytes)
+    : std::runtime_error(
+          "Not enough buffer memory on device id " + std::to_string(device_id) +
+          " to render the query results. Render buffer size: " +
+          std::to_string(total_bytes) +
+          " bytes. Requested size: " + std::to_string(requested_bytes) + " bytes.") {
+  LOG(ERROR) << this->what();
+}
+
 RenderAllocator::RenderAllocator(int8_t* preallocated_ptr,
                                  const size_t preallocated_size,
+                                 const size_t device_id,
                                  const unsigned block_size_x,
                                  const unsigned grid_size_x,
                                  const RAExecutionPolicy execution_policy)
     : preallocated_ptr_(preallocated_ptr)
     , preallocated_size_(preallocated_size)
+    , device_id_(device_id)
     , crt_chunk_offset_bytes_(0)
     , crt_allocated_bytes_(0)
     , alloc_mtx_ptr_(new std::mutex())
     , execution_policy_(execution_policy) {
   if (execution_policy == RAExecutionPolicy::Device) {
 #ifdef HAVE_CUDA
-    init_render_buffer_on_device(reinterpret_cast<int64_t*>(preallocated_ptr_),
-                                 preallocated_size_ / 8,
-                                 block_size_x,
-                                 grid_size_x);
+    if (preallocated_ptr_) {
+      init_render_buffer_on_device(reinterpret_cast<int64_t*>(preallocated_ptr_),
+                                   preallocated_size_ / 8,
+                                   block_size_x,
+                                   grid_size_x);
+    }
 #else   // !HAVE_CUDA
     CHECK(false);
 #endif  // HAVE_CUDA
@@ -52,6 +67,11 @@ int8_t* RenderAllocator::alloc(const size_t bytes) {
   CHECK(alloc_mtx_ptr_);
   std::lock_guard<std::mutex> alloc_lock(*alloc_mtx_ptr_);
 
+  if (!preallocated_ptr_) {
+    CHECK_EQ(crt_allocated_bytes_, 0);
+    throw OutOfRenderMemory(device_id_, preallocated_size_, bytes);
+  }
+
   auto ptr = preallocated_ptr_ + crt_allocated_bytes_;
   crt_allocated_bytes_ += bytes;
   if (crt_allocated_bytes_ <= preallocated_size_) {
@@ -60,8 +80,9 @@ int8_t* RenderAllocator::alloc(const size_t bytes) {
 
   // reset the current allocated bytes for a proper
   // error resolution
+  const auto used_bytes = crt_allocated_bytes_;
   crt_allocated_bytes_ = 0;
-  throw OutOfRenderMemory();
+  throw OutOfRenderMemory(device_id_, preallocated_size_, used_bytes);
 }
 
 void RenderAllocator::markChunkComplete() {
@@ -102,15 +123,18 @@ RenderAllocatorMap::RenderAllocatorMap(
     auto cudaHandle = render_manager_->getCudaHandle(i);
     render_allocator_map_.emplace_back(reinterpret_cast<int8_t*>(cudaHandle.handle),
                                        cudaHandle.numBytes,
+                                       i,
                                        block_size_x,
                                        grid_size_x,
                                        RAExecutionPolicy::Device);
   }
 #else   // !HAVE_CUDA
   size_t render_mem_sz = render_manager_->getRenderMemorySizeInBytes();
-  host_render_buffer_.reset(static_cast<int8_t*>(checked_malloc(render_mem_sz)));
+  if (render_mem_sz) {
+    host_render_buffer_.reset(static_cast<int8_t*>(checked_malloc(render_mem_sz)));
+  }
   render_allocator_map_.emplace_back(
-      host_render_buffer_.get(), render_mem_sz, 0, 0, RAExecutionPolicy::Host);
+      host_render_buffer_.get(), render_mem_sz, 0, 0, 0, RAExecutionPolicy::Host);
 
   render_manager_->resetQueryResultVertexBuffer(0);
 #endif  // HAVE_CUDA

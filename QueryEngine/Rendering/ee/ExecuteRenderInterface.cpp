@@ -2166,6 +2166,13 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
     int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
 
+    if (!num_query_output_buffer_bytes) {
+      // TODO(croot): should we revert to non-insitu?
+      throw std::runtime_error(
+          "There is no memory allocated for in-situ render buffers. Cannot render "
+          "polygons in-situ");
+    }
+
     // now we can deduce the number of rows
     // size should a whole multiple of the stride
     // @TODO make this work for all query types

@@ -710,12 +710,14 @@ CudaHandle QueryRenderManager::getCudaHandle(size_t gpuIdx) {
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
   CudaHandle rtn;
-  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    _setCudaContext(gpuIdx);
-    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
-    inOrder[gpuIdx]->queryResultBufferPtr->reset();
-    rtn = inOrder[gpuIdx]->queryResultBufferPtr->getCudaHandlePreQuery();
-  });
+  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+    runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
+      _setCudaContext(gpuIdx);
+      Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
+      inOrder[gpuIdx]->queryResultBufferPtr->reset();
+      rtn = inOrder[gpuIdx]->queryResultBufferPtr->getCudaHandlePreQuery();
+    });
+  }
 
   return rtn;
 #else
@@ -739,18 +741,20 @@ void QueryRenderManager::setCudaHandleUsedBytes(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    _setCudaContext(gpuIdx);
-    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
-    inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
+  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+    runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
+      _setCudaContext(gpuIdx);
+      Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
+      inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
 
-    if (vertLayoutPtr) {
-      inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
-          _gpuCache->useInt64, vertLayoutPtr, numUsedBytes);
-    } else if (!numUsedBytes) {
-      inOrder[gpuIdx]->queryResultBufferPtr->deleteAllQueryDataLayouts();
-    }
-  });
+      if (vertLayoutPtr) {
+        inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
+            _gpuCache->useInt64, vertLayoutPtr, numUsedBytes);
+      } else if (!numUsedBytes) {
+        inOrder[gpuIdx]->queryResultBufferPtr->deleteAllQueryDataLayouts();
+      }
+    });
+  }
 #else
   CHECK(false) << "Cuda is not activated. Cannot set cuda handle bytes.";
 #endif  // HAVE_CUDA
@@ -766,11 +770,13 @@ void QueryRenderManager::resetQueryResultVertexBuffer(const size_t gpuIdx) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    _setCudaContext(gpuIdx);
-    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
-    inOrder[gpuIdx]->queryResultBufferPtr->reset();
-  });
+  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+    runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
+      _setCudaContext(gpuIdx);
+      Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
+      inOrder[gpuIdx]->queryResultBufferPtr->reset();
+    });
+  }
 }
 
 void QueryRenderManager::bufferVboData(int8_t* data,
@@ -786,13 +792,15 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
-    auto queryResultBufferPtr = inOrder[gpuIdx]->queryResultBufferPtr;
-    auto vbo = queryResultBufferPtr->getGLVertexBufferPtr();
-    vbo->updateSubData(
-        reinterpret_cast<void*>(data), numDataBytes, vboBufferOffset, nullptr);
-  });
+  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+    runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
+      Renderer::ContextGuard ctx_guard(inOrder[gpuIdx]->rendererPtr.get(), false);
+      auto queryResultBufferPtr = inOrder[gpuIdx]->queryResultBufferPtr;
+      auto vbo = queryResultBufferPtr->getGLVertexBufferPtr();
+      vbo->updateSubData(
+          reinterpret_cast<void*>(data), numDataBytes, vboBufferOffset, nullptr);
+    });
+  }
 }
 
 void QueryRenderManager::setRenderBufferDataLayout(
@@ -813,20 +821,22 @@ void QueryRenderManager::setRenderBufferDataLayout(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-// TODO(scb): ContextGuard?
+  // TODO(scb): ContextGuard?
+  if (inOrder[gpuIdx]->queryResultBufferPtr) {
 #ifdef HAVE_CUDA
-  inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
-      _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
-#else   // !HAVE_CUDA
-  runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-    ::Rendering::Renderer::ContextGuard ctx_guard(
-        inOrder[gpuIdx]->getRendererShPtr().get(), false);
-    inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
-
     inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
         _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
-  });
+#else   // !HAVE_CUDA
+    runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
+      ::Rendering::Renderer::ContextGuard ctx_guard(
+          inOrder[gpuIdx]->getRendererShPtr().get(), false);
+      inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
+
+      inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
+          _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
+    });
 #endif  // HAVE_CUDA
+  }
 }
 
 int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) const {

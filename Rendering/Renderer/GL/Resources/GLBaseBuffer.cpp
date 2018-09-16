@@ -56,7 +56,7 @@ void GLBaseBuffer::_makeEmpty() {
 void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
   GLint bound_buffer;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(_binding, &bound_buffer));
-  const bool bind = (bound_buffer == _bufferId);
+  const bool bind = (static_cast<GLuint>(bound_buffer) == _bufferId);
   _cleanupResource();
   _initResource();
   create(data, numBytes);

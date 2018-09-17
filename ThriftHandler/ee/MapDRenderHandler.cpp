@@ -1142,13 +1142,13 @@ void MapDRenderHandler::get_result_row_for_pixel(
         std::vector<std::pair<std::string, size_t>> unusedProjIdx;
 
         // TODO(croot): we can remove the need for this isPolyQueryCache()
-        // when we fully add the mapd_geo column to the render query sql.
+        // when we fully add the geo column to the render query sql.
         // Until then, we still need this logic.
         // TODO(croot): Perhaps better logic would be:
         // If no geo column exists, check the back-referenced rowid column
         // with the primary table name. If that rowid column came from the
         // same primary table, we can do a back-reference lookup to get the geom.
-        // Again, if mapd_geo is in the column, we wouldn't need to do this.
+        // Again, if geo is in the column, we wouldn't need to do this.
         bool isPolyCache = render_manager_->isPolyQueryCache(table_id);
 
         // iterate through the columns requested by the user, and look for

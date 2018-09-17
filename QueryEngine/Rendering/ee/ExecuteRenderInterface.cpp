@@ -40,6 +40,8 @@ namespace {
 static const int DefaultNumBytesPerColumnType = 8;
 static const size_t kMinRowCountWorthMultiThreading = 10000;
 
+const std::string LEGACY_GEO_PREFIX{"mapd_geo"};
+
 void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
                        const std::string& session_id,
                        const int render_widget_id) {
@@ -999,7 +1001,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
 
     // the poly column prefix
     // default, but override from Vega
-    std::string poly_column_prefix = MAPD_GEO_PREFIX;
+    std::string poly_column_prefix = OMNISCI_GEO_PREFIX;
     if (data_desc.HasMember("geocolumn")) {
       poly_column_prefix = json_str(field(data_desc, "geocolumn"));
     }
@@ -1015,10 +1017,19 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     }
 
     // check that we have the specified geo column
-    const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
+    auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
     if (!cd_geo) {
-      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
-                               "' in table '" + polyTableName + "'");
+      // Try the legacy geo prefix
+      if (poly_column_prefix == OMNISCI_GEO_PREFIX) {
+        cd_geo = cat.getMetadataForColumn(td->tableId, LEGACY_GEO_PREFIX);
+        if (cd_geo) {
+          poly_column_prefix = LEGACY_GEO_PREFIX;
+        }
+      }
+      if (!cd_geo) {
+        throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
+                                 "' in table '" + polyTableName + "'");
+      }
     }
 
     // ...and that it's of a poly type
@@ -1597,9 +1608,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       }
     }
 
-    // Since all polygon queries will be cached, we'll set is_projection_query to false so
-    // that the row index of the resulting result set will be used as the hit-test index.
-    // So forcing all is_projection_query arguments to false
+    // Since all polygon queries will be cached, we'll set is_projection_query to false
+    // so that the row index of the resulting result set will be used as the hit-test
+    // index. So forcing all is_projection_query arguments to false
     const bool is_projection_query = false;
 
     // get destination for per-row shading data
@@ -1865,9 +1876,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
         render_manager_->getPolyTableCacheLayoutInfo(polyTableName, queryStr);
     CHECK(cachedLayoutInfo.vboLayout);
     CHECK(cachedLayoutInfo.ssboLayout);
-    // TODO(croot): could there be a case where the ssboLayout is unset when we get here?
-    // I can't think of a case. Perhaps, if the ssbo layout is undefined, we build it by
-    // calling getRenderDataTemplate()
+    // TODO(croot): could there be a case where the ssboLayout is unset when we get
+    // here? I can't think of a case. Perhaps, if the ssbo layout is undefined, we build
+    // it by calling getRenderDataTemplate()
     render_query_data->setQueryVboLayout(cachedLayoutInfo.vboLayout);
     render_query_data->setQuerySsboLayout(cachedLayoutInfo.ssboLayout);
   }
@@ -1928,7 +1939,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
 
   // the poly column prefix
   // default, but override from Vega
-  std::string poly_column_prefix = MAPD_GEO_PREFIX;
+  std::string poly_column_prefix = OMNISCI_GEO_PREFIX;
   if (data_desc.HasMember("geocolumn")) {
     poly_column_prefix = json_str(field(data_desc, "geocolumn"));
   }
@@ -1944,10 +1955,19 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
   }
 
   // check that we have the specified geo column
-  const auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
+  auto cd_geo = cat.getMetadataForColumn(td->tableId, poly_column_prefix);
   if (!cd_geo) {
-    throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
-                             "' in table '" + polyTableName + "'");
+    // Try the legacy geo prefix
+    if (poly_column_prefix == OMNISCI_GEO_PREFIX) {
+      cd_geo = cat.getMetadataForColumn(td->tableId, LEGACY_GEO_PREFIX);
+      if (cd_geo) {
+        poly_column_prefix = LEGACY_GEO_PREFIX;
+      }
+    }
+    if (!cd_geo) {
+      throw std::runtime_error("Failed to find geo column '" + poly_column_prefix +
+                               "' in table '" + polyTableName + "'");
+    }
   }
 
   // ...and that it's of a poly type
@@ -2379,8 +2399,8 @@ std::shared_ptr<ResultSet> Executor::renderPointsNonInSitu(
   clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 
-  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which gpu
-  // to use
+  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
+  // gpu to use
   const int gpu_idx = 0;
   auto render_allocator =
       render_query_data->render_allocator_map_ptr->getRenderAllocator(gpu_idx);

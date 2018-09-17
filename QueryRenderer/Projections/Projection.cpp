@@ -22,7 +22,7 @@ void Projection::updateShaderFunction(
 
   auto markFuncRange = ShaderUtils::getGLSLFunctionBounds(markShaderSrc, funcName);
 
-  if (markFuncRange) {
+  if (!markFuncRange.empty()) {
     boost::replace_range(markShaderSrc, markFuncRange, func);
   }
 }

@@ -10,6 +10,11 @@ void MarkProjectionShaderPolicy::updateShader(
     const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const {
   auto declFuncRange =
       ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(DeclFuncNameStr));
+
+  if (declFuncRange.empty()) {
+    return;
+  }
+
   auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
   markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
 

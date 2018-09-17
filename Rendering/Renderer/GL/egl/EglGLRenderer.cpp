@@ -46,9 +46,6 @@ void setupCoreProfileAttributes(std::vector<int>& attributes,
       LOG(INFO) << "Renderer Setting: " << IntSetting::USE_CORE_PROFILE << ": False.";
       attributes.push_back(EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT_KHR);
     }
-    attributes.push_back(EGL_CONTEXT_MAJOR_VERSION_KHR);
-    attributes.push_back(static_cast<uint32_t>(4));
-
   } else {
     attributes.push_back(EGL_CONTEXT_OPENGL_PROFILE_MASK);
     if (useCoreProfile) {
@@ -124,12 +121,10 @@ void EglGLRenderer::initializeGL() {
       eglMinorVersion > 3,
       "EGL version earlier than 1.4 are not supported. Current EGL version: " +
           std::to_string(eglMajorVersion) + "." + std::to_string(eglMinorVersion));
-  if (eglMinorVersion == 4) {
-    // Earlier EGL version supports different attributes
-    setupCoreProfileAttributes(attributes, useCoreProfile, true);
-  } else {
-    setupCoreProfileAttributes(attributes, useCoreProfile, false);
-  }
+
+  // Earlier EGL version supports different attributes
+  bool useEglKHR = eglMinorVersion == 4 ? true : false;
+  setupCoreProfileAttributes(attributes, useCoreProfile, useEglKHR);
 
   // make sure we're using the opengl API
   // NOTE: This is set on a per-thread basis.
@@ -224,10 +219,17 @@ void EglGLRenderer::initializeGL() {
             << IntSetting::OPENGL_MINOR << ">: " << majorVersion << "." << minorVersion
             << ".";
 
-  attributes.push_back(EGL_CONTEXT_MAJOR_VERSION);
-  attributes.push_back(majorVersion);
-  attributes.push_back(EGL_CONTEXT_MINOR_VERSION);
-  attributes.push_back(minorVersion);
+  if (useEglKHR) {
+    attributes.push_back(EGL_CONTEXT_MAJOR_VERSION_KHR);
+    attributes.push_back(majorVersion);
+    attributes.push_back(EGL_CONTEXT_MINOR_VERSION_KHR);
+    attributes.push_back(minorVersion);
+  } else {
+    attributes.push_back(EGL_CONTEXT_MAJOR_VERSION);
+    attributes.push_back(majorVersion);
+    attributes.push_back(EGL_CONTEXT_MINOR_VERSION);
+    attributes.push_back(minorVersion);
+  }
 
   // always use forward-compatible GL contexts (i.e. deprecate old API)
   // attributes.push_back(EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE);

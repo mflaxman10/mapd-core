@@ -1466,3 +1466,10 @@ void MapDRenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
   }
 #endif  // HAVE_RENDERING
 }
+
+void MapDRenderHandler::shutdown() {
+#ifdef HAVE_RENDERING
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  render_manager_.reset();
+#endif
+}

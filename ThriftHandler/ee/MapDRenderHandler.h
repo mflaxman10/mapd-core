@@ -72,6 +72,7 @@ class MapDRenderHandler {
   ::QueryRenderer::QueryRenderManager* get_render_manager();
 
   void handle_ddl(Parser::DDLStmt*);
+  void shutdown();
 
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;

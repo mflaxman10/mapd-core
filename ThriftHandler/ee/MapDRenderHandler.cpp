@@ -378,15 +378,32 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   render_timer.queue_time_ms += results->getQueueTime();
 
   CHECK(!render_info->hasInSituData());
-  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
-      render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
+  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
     throw std::runtime_error(
-        "Distributed rendering on line queries or poly queries is not yet supported.");
+        "Distributed rendering of poly queries is not yet supported.");
   } else {
-    auto rendered_results = executor->renderPointsNonInSitu(
-        query_str, exe_result, session_info, 1, *data_desc, render_info);
-    render_timer.render_time_ms += rendered_results->getRenderTime();
-    render_timer.queue_time_ms += rendered_results->getQueueTime();
+    switch (render_query_type) {
+      case QueryRenderer::RenderQuerySpecialtyType::POLYS:
+        CHECK(false) << "Rendering distributed polys not yet supported";
+      case QueryRenderer::RenderQuerySpecialtyType::LINES: {
+        auto rendered_results = executor->renderLinesNonInSitu(
+            query_str, exe_result, session_info, 1, *data_desc, render_info);
+        render_timer.render_time_ms += rendered_results->getRenderTime();
+        render_timer.queue_time_ms += rendered_results->getQueueTime();
+        break;
+      }
+      case QueryRenderer::RenderQuerySpecialtyType::NONE: {
+        auto rendered_results = executor->renderPointsNonInSitu(
+            query_str, exe_result, session_info, 1, *data_desc, render_info);
+        render_timer.render_time_ms += rendered_results->getRenderTime();
+        render_timer.queue_time_ms += rendered_results->getQueueTime();
+        break;
+      }
+      default: {
+        CHECK(false);
+        break;
+      }
+    }
   }
 
   render_timer.query_execution_time_ms += execute_time_ms;
@@ -446,8 +463,8 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
       render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
     });
 
-    // TODO(croot): Improve the logic here to determine what's determined an agg query and
-    // what's not.
+    // TODO(croot): Improve the logic here to determine what's determined an agg query
+    // and what's not.
     return QueryRenderer::RenderQueryExecuteData(
         std::move(result.getTargetsMeta()),
         getReferencedTablesFromRenderInfo(cat, query_str, render_info, render_query_type),
@@ -486,8 +503,8 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
 
   // TODO(croot): could there ever be a case where after the above flush and before the
   // executor locks the mutex execute_mutex_ in the following execute_render_query call
-  // where something slips in and grabs that lock first and doesn't clean it up? I believe
-  // all those cases should be fixed with the try/except in
+  // where something slips in and grabs that lock first and doesn't clean it up? I
+  // believe all those cases should be fixed with the try/except in
   // PendingExecutionClosure::executeNextStep, but not 100% sure.
   auto rtnData = execute_render_query(mapd_handler,
                                       render_timer,
@@ -676,8 +693,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          if (!is_aggregate_query(query_ra, session_info) &&
-              (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE)) {
+          if (!is_aggregate_query(query_ra, session_info)) {
             ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
             ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                                ExecutorDeviceType::CPU,
@@ -1469,7 +1485,6 @@ void MapDRenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
 
 void MapDRenderHandler::shutdown() {
 #ifdef HAVE_RENDERING
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
   render_manager_.reset();
 #endif
 }

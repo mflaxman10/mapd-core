@@ -9,7 +9,7 @@ add_definitions("-DBASE_PATH=\"${TEST_BASE_PATH}\"")
 
 add_executable(odbc_test test.cpp base_tble.cpp utils.cpp)
 
-target_link_libraries(odbc_test ${iODBC_LIBRARIES} dl)
+target_link_libraries(odbc_test ${iODBC_LIBRARIES} ${PROFILER_LIBS} dl)
 target_link_libraries(odbc_test gtest)
 target_link_libraries(odbc_test boost_program_options)
 add_test(NAME odbc_test COMMAND example)

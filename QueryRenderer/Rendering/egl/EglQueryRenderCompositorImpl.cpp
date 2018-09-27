@@ -404,11 +404,8 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
   for (auto& itr : _consumedRsrcs) {
     auto perGpuItem = qrmPerGpuDataPtr->find(itr.first);
     if (perGpuItem == qrmPerGpuDataPtr->end()) {
-      std::cerr << itr.first << " " << qrmPerGpuDataPtr->size();
-      for (const auto& myitr : *qrmPerGpuDataPtr) {
-        std::cerr << " " << myitr->gpuId;
-      }
-      CHECK(false);
+      CHECK(false) << "Could not shutdown compositor on gpu id: " << itr.first
+                   << ". Device context was likely destroyed";
     }
     CHECK(perGpuItem != qrmPerGpuDataPtr->end())
         << itr.first << " " << qrmPerGpuDataPtr->size() << " "

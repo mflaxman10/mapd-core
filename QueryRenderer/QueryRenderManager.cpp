@@ -262,6 +262,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                        const size_t renderCacheLimit,
                                        const size_t numSamples)
     : _cudaMgr(cudaMgr)
+    , _rndrCmdQueue(std::make_unique<RenderCmdQueue>())
     , _gpuCache(new RootCache(numGpus,
                               startGpu,
                               renderMemBytes,
@@ -269,8 +270,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
                               numSamples))
     , _rendererMap()
     , _activeItr(_rendererMap.end())
-    , _renderCacheLimit(renderCacheLimit)
-    , _rndrCmdQueue(std::make_unique<RenderCmdQueue>()) {
+    , _renderCacheLimit(renderCacheLimit) {
 #ifdef HAVE_BLOSC
   // Initialize the blosc compressor that is used to compress distributed rendered
   // data
@@ -378,8 +378,8 @@ void QueryRenderManager::_addUserWidgetInternal(const std::string& userId,
       "Cannot add user widget. User id: " + userId +
           " with widget id: " + std::to_string(widgetId) + " already exists.");
 
-  // Check if the current num of connections is maxed out, NOTE: can only add 1 at a time
-  // here
+  // Check if the current num of connections is maxed out, NOTE: can only add 1 at a
+  // time here
   if (_rendererMap.size() == _renderCacheLimit) {
     auto& lastRenderTimeList = _rendererMap.get<LastRenderTime>();
     auto itr = lastRenderTimeList.begin();
@@ -1574,9 +1574,9 @@ void QueryRenderManager::_executeVegaParse(
     renderInfo->render_allocator_map_ptr->prepForRendering(nullptr);
   }
 
-  // Apply projections after calling prepForRendering. For now, we will assume all buffers
-  // have been unmapped back to GL. The projection code will map the buffers to CUDA and
-  // then unset cuda handles for Rendering use once it's done.
+  // Apply projections after calling prepForRendering. For now, we will assume all
+  // buffers have been unmapped back to GL. The projection code will map the buffers to
+  // CUDA and then unset cuda handles for Rendering use once it's done.
   _applyProjectionTransform();
 
   // Note: this time includes query queue time
@@ -1598,10 +1598,11 @@ RenderRequestInfo QueryRenderManager::_executeRender(
   CHECK_EQ(_activeItr->widgetId, widgetId);
   CHECK(renderTimerPtr);
 
-  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've attained
-  // that lock. And the PendingRenderClosure should be making this call. Also note that we
-  // are not unsetting any query execution params or resetting query result buffers as
-  // that should also be handled in the destructor of the PendingRenderClosuere.
+  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've
+  // attained that lock. And the PendingRenderClosure should be making this call. Also
+  // note that we are not unsetting any query execution params or resetting query result
+  // buffers as that should also be handled in the destructor of the
+  // PendingRenderClosuere.
 
   auto clock_begin = timer_start();
 
@@ -1653,10 +1654,11 @@ void QueryRenderManager::_executeDistributedParseInternal(
     const std::string& jsonStr,
     RenderInfo* renderInfo,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
-  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've attained
-  // that lock. And the PendingRenderClosure should be making this call. Also note that we
-  // are not unsetting any query execution params or resetting query result buffers as
-  // that should also be handled in the destructor of the PendingRenderClosuere.
+  // NOTE: we are not capturing a lock here as the PendingRenderClosure should've
+  // attained that lock. And the PendingRenderClosure should be making this call. Also
+  // note that we are not unsetting any query execution params or resetting query result
+  // buffers as that should also be handled in the destructor of the
+  // PendingRenderClosuere.
   CHECK(_activeItr != _rendererMap.end());
   CHECK_EQ(_activeItr->userId, userId);
   CHECK_EQ(_activeItr->widgetId, widgetId);

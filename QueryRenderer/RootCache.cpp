@@ -1480,13 +1480,15 @@ RootCache::RootCache(const int32_t numGpus,
 
 RootCache::~RootCache() {
   // clear out the compositors first
-  if (compositorPtr.use_count() == 1) {
+  CHECK_LE(compositorPtr.use_count(), 1);
+  if (compositorPtr) {
     auto deviceContext = compositorPtr->getDeviceContext();
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
     compositorPtr = nullptr;
   }
 
-  if (distCompPtr.use_count() == 1) {
+  CHECK_LE(distCompPtr.use_count(), 1);
+  if (distCompPtr) {
     auto deviceContext = distCompPtr->getDeviceContext();
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
     distCompPtr = nullptr;

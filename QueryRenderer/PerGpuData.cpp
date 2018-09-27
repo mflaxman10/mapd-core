@@ -40,8 +40,8 @@ RootPerGpuData::~RootPerGpuData() {
 
 void RootPerGpuData::resize(const uint32_t width,
                             const uint32_t height,
-                            QueryRenderCompositorShPtr& compositorPtr,
-                            DistributedRenderBufferCompositorShPtr& distCompPtr) {
+                            QueryRenderCompositor* compositorPtr,
+                            DistributedRenderBufferCompositor* distCompPtr) {
   CHECK(msFramebufferPtr);
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
@@ -106,7 +106,7 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
 }
 
 QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
-    QueryRenderCompositorShPtr& compositorPtr) {
+    QueryRenderCompositorShPtr compositorPtr) {
   if (!accumTxPoolPtr) {
     auto glContextPtr =
         std::dynamic_pointer_cast<::GfxDriver::GL::OpenGLContext>(deviceContextPtr);
@@ -211,7 +211,7 @@ void BasePerGpuData::resize(const uint32_t width,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->resize(width, height, compositorPtr, distCompPtr);
+    qrmGpuDataShPtr->resize(width, height, compositorPtr.get(), distCompPtr.get());
   }
 }
 

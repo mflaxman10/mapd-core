@@ -145,7 +145,7 @@ class QueryAccumTxPool {
       TxMap;
 
   ::GfxDriver::GL::OpenGLContextWkPtr _glContextWkPtr;
-  QueryRenderCompositorShPtr _compositorPtr;
+  QueryRenderCompositorWkPtr _compositorPtr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,
                 std::function<bool(const AccumTxContainer*, const AccumTxContainer*)>>

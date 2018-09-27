@@ -11,57 +11,56 @@
 namespace QueryRenderer {
 
 class QueryFramebuffer;
-typedef std::unique_ptr<QueryFramebuffer> QueryFramebufferUqPtr;
-typedef std::shared_ptr<QueryFramebuffer> QueryFramebufferShPtr;
+using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;
+using QueryFramebufferShPtr = std::shared_ptr<QueryFramebuffer>;
 
 template <typename T>
 class QueryIdMapPixelBuffer;
 
-typedef std::shared_ptr<QueryIdMapPixelBuffer<unsigned int>>
-    QueryIdMapPixelBufferUIntShPtr;
-typedef std::weak_ptr<QueryIdMapPixelBuffer<unsigned int>> QueryIdMapPixelBufferUIntWkPtr;
-typedef std::shared_ptr<QueryIdMapPixelBuffer<int>> QueryIdMapPixelBufferIntShPtr;
-typedef std::weak_ptr<QueryIdMapPixelBuffer<int>> QueryIdMapPixelBufferIntWkPtr;
+using QueryIdMapPixelBufferUIntShPtr =
+    std::shared_ptr<QueryIdMapPixelBuffer<unsigned int>>;
+using QueryIdMapPixelBufferUIntWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<unsigned int>>;
+using QueryIdMapPixelBufferIntShPtr = std::shared_ptr<QueryIdMapPixelBuffer<int>>;
+using QueryIdMapPixelBufferIntWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<int>>;
 
 template <typename T>
 class QueryIdMapPboPool;
 
-typedef std::shared_ptr<QueryIdMapPboPool<unsigned int>> QueryIdMapPboPoolUIntShPtr;
-typedef std::shared_ptr<QueryIdMapPboPool<int>> QueryIdMapPboPoolIntShPtr;
+using QueryIdMapPboPoolUIntShPtr = std::shared_ptr<QueryIdMapPboPool<unsigned int>>;
+using QueryIdMapPboPoolIntShPtr = std::shared_ptr<QueryIdMapPboPool<int>>;
 
 class QueryAccumTxPool;
-typedef std::shared_ptr<QueryAccumTxPool> QueryAccumTxPoolShPtr;
+using QueryAccumTxPoolShPtr = std::shared_ptr<QueryAccumTxPool>;
 
 class QueryRenderCompositor;
-typedef std::shared_ptr<QueryRenderCompositor> QueryRenderCompositorShPtr;
+using QueryRenderCompositorShPtr = std::shared_ptr<QueryRenderCompositor>;
+using QueryRenderCompositorWkPtr = std::weak_ptr<QueryRenderCompositor>;
 
 class QueryRenderSMAAPass;
-typedef std::shared_ptr<QueryRenderSMAAPass> QueryRenderSMAAPassShPtr;
+using QueryRenderSMAAPassShPtr = std::shared_ptr<QueryRenderSMAAPass>;
 
 class DistributedRenderBufferCompositor;
-typedef std::shared_ptr<DistributedRenderBufferCompositor>
-    DistributedRenderBufferCompositorShPtr;
+using DistributedRenderBufferCompositorShPtr =
+    std::shared_ptr<DistributedRenderBufferCompositor>;
 
-typedef std::function<void(::GfxDriver::DeviceContext*,
-                           QueryFramebufferShPtr&,
-                           const size_t,
-                           const size_t,
-                           const bool,
-                           const bool,
-                           const int,
-                           ScaleShPtr&,
-                           const int)>
-    PerPassGpuCBFunc;
+using PerPassGpuCBFunc = std::function<void(::GfxDriver::DeviceContext*,
+                                            QueryFramebufferShPtr&,
+                                            const size_t,
+                                            const size_t,
+                                            const bool,
+                                            const bool,
+                                            const int,
+                                            ScaleShPtr&,
+                                            const int)>;
 
-typedef std::function<void(const std::set<GpuId>&,
-                           const std::set<GpuId>&,
-                           const size_t,
-                           const size_t,
-                           const bool,
-                           const bool,
-                           const int,
-                           ScaleShPtr&)>
-    PassCompleteCBFunc;
+using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,
+                                              const std::set<GpuId>&,
+                                              const size_t,
+                                              const size_t,
+                                              const bool,
+                                              const bool,
+                                              const int,
+                                              ScaleShPtr&)>;
 
 }  // namespace QueryRenderer
 

@@ -136,7 +136,7 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
 
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
                                                        false);
-    (*qrmItr)->resize(width, height, compositorPtr, distCompPtr);
+    (*qrmItr)->resize(width, height, compositorPtr.get(), distCompPtr.get());
 
     // resize the non-compositor gpu framebuffers last
     // but make sure to pass empty compositors to the
@@ -146,14 +146,14 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
       if (gpuDataItr->gpuId != (*qrmItr)->gpuId) {
         ctx_guard.activate(gpuDataItr->deviceContextPtr.get());
-        gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
+        gpuDataItr->resize(width, height, compositorPtr.get(), distCompPtr.get());
       }
     }
   } else {
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           gpuDataItr->deviceContextPtr.get(), false);
-      gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
+      gpuDataItr->resize(width, height, compositorPtr.get(), distCompPtr.get());
     }
   }
 }

@@ -91,8 +91,8 @@ struct RootPerGpuData {
 
   void resize(const uint32_t width,
               const uint32_t height,
-              QueryRenderCompositorShPtr& compositorPtr,
-              DistributedRenderBufferCompositorShPtr& distCompPtr);
+              QueryRenderCompositor* compositorPtr,
+              DistributedRenderBufferCompositor* distCompPtr);
 
   QueryFramebufferShPtr getRenderFramebuffer() { return msFramebufferPtr; }
   QueryFramebufferShPtr getAntiAliasingFramebuffer() { return aaFramebufferPtr; }
@@ -106,7 +106,7 @@ struct RootPerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
-  QueryAccumTxPoolShPtr getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
+  QueryAccumTxPoolShPtr getAccumTxPool(QueryRenderCompositorShPtr compositorPtr);
 
   QueryRenderSMAAPassShPtr getSMAAPassPtr() const { return smaaPassPtr; }
 

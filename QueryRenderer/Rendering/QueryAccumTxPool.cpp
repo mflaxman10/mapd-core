@@ -35,8 +35,9 @@ QueryAccumTxPool::QueryAccumTxPool(OpenGLContextShPtr& glContextPtr,
 
 QueryAccumTxPool::~QueryAccumTxPool() {
   if (_accumTxMap.size()) {
-    if (_compositorPtr) {
-      _compositorPtr->unregisterAllAccumulatorTextures();
+    auto compositor = _compositorPtr.lock();
+    if (compositor) {
+      compositor->unregisterAllAccumulatorTextures();
     }
     OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
     if (glContextPtr) {
@@ -62,8 +63,9 @@ void QueryAccumTxPool::_createTx(::GfxDriver::GL::GLResourceManagerShPtr& rsrcMg
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
 
-  if (_compositorPtr) {
-    _compositorPtr->registerAccumulatorTexture(txPtr, idx, numTextures);
+  auto compositor = _compositorPtr.lock();
+  if (compositor) {
+    compositor->registerAccumulatorTexture(txPtr, idx, numTextures);
   }
 }
 
@@ -104,11 +106,12 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
 
   auto itr = _inactiveAccumTxQueue.begin();
   decltype(itr) nextitr;
+  auto compositor = _compositorPtr.lock();
   while (itr != _inactiveAccumTxQueue.end()) {
     if ((*itr)->lastUsedTime < cutoffTime) {
       auto accumItr = _accumTxMap.find((*itr)->tx);
-      if (_compositorPtr) {
-        _compositorPtr->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
+      if (compositor) {
+        compositor->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
       }
       CHECK(accumItr != _accumTxMap.end());
       _accumTxMap.erase(accumItr);

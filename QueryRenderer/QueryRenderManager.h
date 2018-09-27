@@ -363,6 +363,7 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
   ::GfxDriver::DriverInstanceShPtr _gfxDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
   RootCacheShPtr _gpuCache;
@@ -370,7 +371,6 @@ class QueryRenderManager {
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
-  std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
 
   void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;

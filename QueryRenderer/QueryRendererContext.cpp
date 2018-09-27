@@ -32,12 +32,12 @@ QueryRendererContext::QueryRendererContext(
     const std::string& userId,
     int widgetId,
     const std::shared_ptr<RootCache>& qrmGpuCache,
-    ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
+    ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
     bool doHitTest,
     bool doDepthTest)
     : _cudaMgr(cudaMgr)
     , _qrmGpuCache(qrmGpuCache)
-    , _shaderLibrary(shaderLibrary)
+    , _shaderBuilder(shaderBuilder)
     , executor_(nullptr)
     , _userWidget(userId, widgetId)
     , _doHitTest(doHitTest)

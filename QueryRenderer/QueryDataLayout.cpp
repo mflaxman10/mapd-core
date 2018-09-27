@@ -8,12 +8,12 @@
 
 namespace QueryRenderer {
 
-using Rendering::GL::Resources::GLBufferAttrType;
-using Rendering::GL::Resources::GLBufferLayoutShPtr;
-using Rendering::GL::Resources::GLInterleavedBufferLayout;
-using Rendering::GL::Resources::GLSequentialBufferLayout;
-using Rendering::GL::Resources::GLShaderBlockLayout;
-using Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
+using Rendering::GL::GLBufferAttrType;
+using Rendering::GL::GLBufferLayoutShPtr;
+using Rendering::GL::GLInterleavedBufferLayout;
+using Rendering::GL::GLSequentialBufferLayout;
+using Rendering::GL::GLShaderBlockLayout;
+using Rendering::GL::GLShaderBlockLayoutShPtr;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
@@ -326,8 +326,8 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const bool useInt6
   if (!_convertedLayout) {
     int dummyCnt = 0;
     _convertedLayout = std::make_shared<GLShaderBlockLayout>(
-        Rendering::GL::Resources::GLBufferType::SHADER_STORAGE_BUFFER,
-        Rendering::GL::Resources::ShaderBlockLayoutType::STD430);
+        Rendering::GL::GLBufferType::SHADER_STORAGE_BUFFER,
+        Rendering::GL::ShaderBlockLayoutType::STD430);
     GLShaderBlockLayout* layout =
         dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
 

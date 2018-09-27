@@ -5,7 +5,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 /*
   PixelBuffers are only used to read back pixels from the gpu (pixel pack buffer).
@@ -28,7 +27,7 @@ class GLPixelBuffer2d : public GLBaseBuffer {
   void readPixels(uint32_t width, uint32_t height, gl::GLenum dataType, gl::GLvoid* data);
 
  private:
-  explicit GLPixelBuffer2d(const RendererWkPtr& rendererPtr,
+  explicit GLPixelBuffer2d(const DeviceContextWkPtr& deviceCtxPtr,
                            uint32_t width,
                            uint32_t height,
                            gl::GLenum pixelFormat,
@@ -46,7 +45,6 @@ class GLPixelBuffer2d : public GLBaseBuffer {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

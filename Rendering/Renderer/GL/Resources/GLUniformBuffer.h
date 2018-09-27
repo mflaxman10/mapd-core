@@ -7,17 +7,16 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLUniformBuffer : public GLBlockBuffer {
  public:
   ~GLUniformBuffer() {}
 
  private:
-  explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLUniformBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                            BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(rendererPtr,
+      : GLBlockBuffer(deviceCtxPtr,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
@@ -25,11 +24,11 @@ class GLUniformBuffer : public GLBlockBuffer {
                       accessType,
                       accessFreq){};
 
-  explicit GLUniformBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLUniformBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                            uint64_t numBytes,
                            BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(rendererPtr,
+      : GLBlockBuffer(deviceCtxPtr,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
@@ -41,7 +40,6 @@ class GLUniformBuffer : public GLBlockBuffer {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

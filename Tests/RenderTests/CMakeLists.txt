@@ -32,5 +32,5 @@ if(ENABLE_CUDA)
   set(VEGA_RENDER_TEST_LIBS ${CMAKE_CURRENT_BINARY_DIR}/VegaRenderTestCudaSetup.o)
 endif()
 
-target_include_directories(VegaRenderTest PRIVATE ${RENDERING_INCLUDE_DIRS})
-target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer Rendering CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})
+target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
+target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer GfxDriver CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})

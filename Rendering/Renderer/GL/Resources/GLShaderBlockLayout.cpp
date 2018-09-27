@@ -4,7 +4,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 int32_t GLShaderBlockLayout::uniformBufferOffsetAlignment = -1;
 int32_t GLShaderBlockLayout::maxUniformBlockSize = -1;
@@ -393,6 +392,5 @@ uint64_t GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes() {
   return shaderStorageBufferOffsetAlignment;
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

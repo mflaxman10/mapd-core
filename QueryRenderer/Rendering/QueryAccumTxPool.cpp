@@ -3,11 +3,10 @@
 #include "shaders/accumulatorTx_findExtents_frag.h"
 #include "shaders/accumulatorTx_findStdDev_frag.h"
 
-#include <Rendering/Objects/Array2d.h>
 #include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <Rendering/ShaderCompiler/Builder.h>
 
 #include <limits>
 
@@ -15,10 +14,9 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::GLRendererShPtr;
-using ::Rendering::GL::GLRendererWkPtr;
-using ::Rendering::GL::Resources::GLTexture2dShPtr;
+using ::Rendering::GL::GLTexture2dShPtr;
+using ::Rendering::GL::OpenGLContext;
+using ::Rendering::GL::OpenGLContextShPtr;
 
 bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
                                     const AccumTxContainer* b) {
@@ -27,12 +25,12 @@ bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
 
 const uint32_t QueryAccumTxPool::maxTextures = 500;
 
-QueryAccumTxPool::QueryAccumTxPool(GLRendererShPtr& renderer,
+QueryAccumTxPool::QueryAccumTxPool(OpenGLContextShPtr& glContextPtr,
                                    QueryRenderCompositorShPtr compositorPtr)
-    : _rendererPtr(renderer)
+    : _glContextWkPtr(glContextPtr)
     , _compositorPtr(compositorPtr)
     , _inactiveAccumTxQueue(&QueryAccumTxPool::containerCmp) {
-  CHECK(renderer);
+  CHECK(glContextPtr);
 }
 
 QueryAccumTxPool::~QueryAccumTxPool() {
@@ -40,12 +38,12 @@ QueryAccumTxPool::~QueryAccumTxPool() {
     if (_compositorPtr) {
       _compositorPtr->unregisterAllAccumulatorTextures();
     }
-    GLRendererShPtr renderer = _rendererPtr.lock();
-    if (renderer) {
+    OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
+    if (glContextPtr) {
       // make the renderer active to delete all the resources
       // TODO(scb): get control of resource teardown. The owner of the shared resource
       // objects and pools needs to explictly trigger their destruction.
-      ::Rendering::Renderer::ContextGuard ctx_guard(renderer.get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(glContextPtr.get(), false);
     }
   }
 }
@@ -57,7 +55,7 @@ void QueryAccumTxPool::_createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMg
                                  uint32_t numTextures) {
   RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures,
                     "Max number of accumulation textures in pool reached!");
-  auto samplingParams = ::Rendering::GL::Resources::GLTexture2dSampleProps(
+  auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
       GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
   auto txPtr = rsrcMgr->createTexture2d(
       width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
@@ -74,9 +72,9 @@ void QueryAccumTxPool::_initialize(uint32_t width,
                                    uint32_t numTextures) {
   // NOTE: call of this function must lock the _poolMtx
 
-  GLRendererShPtr renderer = _rendererPtr.lock();
-  CHECK(renderer);
-  auto rsrcMgr = renderer->getResourceManager();
+  OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
+  CHECK(glContextPtr);
+  auto rsrcMgr = glContextPtr->getResourceManager();
   auto itr = _inactiveAccumTxQueue.begin();
   for (uint32_t i = 0; i < numTextures; ++i) {
     while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
@@ -218,14 +216,14 @@ void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& t
 }
 
 RenderAccumStats QueryAccumTxPool::_runExtentsPass(
-    GLRendererShPtr& renderer,
+    OpenGLContextShPtr& glContextPtr,
     GLTexture2dShPtr& extentTx,
-    const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+    const ::Rendering::GL::GLTexture2dShPtr& tx,
+    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
     bool calcStdDev) {
   // flushing to make sure all commands from the previous passes are complete
   // to ensure that the accumulation buffers are updated properly
-  glFlush();
+  glContextPtr->flush();
 
   static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
                                             std::numeric_limits<uint32_t>::min(),
@@ -242,7 +240,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
                       "Extents shader must be defined for computing the extents of a "
                       "non-composited buffer.");
 
-    renderer->bindShader(extentsShaderPtr);
+    glContextPtr->bindShader(extentsShaderPtr);
     extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
     extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
@@ -252,7 +250,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
                       "Extents Array shader must be defined for computing the extents of "
                       "a composited buffer.");
 
-    renderer->bindShader(extentsArrShaderPtr);
+    glContextPtr->bindShader(extentsArrShaderPtr);
     extentsArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
     extentsArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
@@ -263,22 +261,22 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
   // same vbo bindings as the accumulator2ndPassShader, but
   // this subverts the vao creation API, which implies a binding with
   // a specific shader, or does it?
-  renderer->bindVertexArray(vao);
-  renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContextPtr->bindVertexArray(vao);
+  glContextPtr->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   if (calcStdDev) {
     // flushing to make sure all commands from the above extents pass complete
     // as we're using the extents texture here.
     // TODO(croot): It seems as tho we only need to do a glFlush() and not a glFinish()
     // here. Does that guarantee a sync here? Tests indicate so, but not 100%
-    glFlush();
+    glContextPtr->flush();
 
     if (tx) {
       RUNTIME_EX_ASSERT(stdDevShaderPtr,
                         "StdDev shader must be defined for computing the extents of a "
                         "non-composited buffer.");
 
-      renderer->bindShader(stdDevShaderPtr);
+      glContextPtr->bindShader(stdDevShaderPtr);
       stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
       stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
@@ -288,7 +286,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
                         "Extents Array shader must be defined for computing the extents "
                         "of a composited buffer.");
 
-      renderer->bindShader(stdDevArrShaderPtr);
+      glContextPtr->bindShader(stdDevArrShaderPtr);
       stdDevArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
       stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter",
@@ -300,18 +298,18 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
     // same vbo bindings as the accumulator2ndPassShader, but
     // this subverts the vao creation API, which implies a binding with
     // a specific shader, or does it?
-    renderer->bindVertexArray(vao);
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContextPtr->bindVertexArray(vao);
+    glContextPtr->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  renderer->getTexture2dPixels(extentTx,
-                               5,
-                               1,
-                               GL_RED_INTEGER,
-                               GL_UNSIGNED_INT,
-                               sizeof(unsigned int) * extents.size(),
-                               extents.data());
+  glContextPtr->getTexture2dPixels(extentTx,
+                                   5,
+                                   1,
+                                   GL_RED_INTEGER,
+                                   GL_UNSIGNED_INT,
+                                   sizeof(unsigned int) * extents.size(),
+                                   extents.data());
   RenderAccumStats stats(extents);
 
 #if 0
@@ -323,19 +321,19 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
   return stats;
 }
 
-std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
+std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
 QueryAccumTxPool::_getInactiveExtentsTxInternal(
-    const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+    const ::Rendering::GL::GLTexture2dShPtr& tx,
+    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
     const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
-  GLRendererShPtr renderer = _rendererPtr.lock();
-  CHECK(renderer);
+  OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
+  CHECK(glContextPtr);
   GLTexture2dShPtr rtn;
 
-  auto rsrcMgr = renderer->getResourceManager();
-  auto shaderLib = renderer->getShaderLibrary();
-  const std::string& vertSrc = shaderLib->get("Rendering/accumulator_passThru.vert");
+  auto rsrcMgr = glContextPtr->getResourceManager();
+  const std::string& vertSrc = glContextPtr->getShaderBuilder()->getTemplate(
+      "Rendering/accumulator_passThru.vert");
 
   // TODO(scb): leaving the static versions of the frag shader in place for now,
   // instead of overly complicating the basic shader library integration.
@@ -358,24 +356,23 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
 
   if (!rectvbo) {
     CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
-    auto rsrcMgr = renderer->getResourceManager();
-    auto bufferLayout =
-        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
+    auto rsrcMgr = glContextPtr->getResourceManager();
+    auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
     rectvbo = rsrcMgr->createVertexBuffer<float>(
         {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
     if (tx) {
-      renderer->bindShader(extentsShaderPtr);
+      glContextPtr->bindShader(extentsShaderPtr);
     } else if (txArray) {
-      renderer->bindShader(extentsArrShaderPtr);
+      glContextPtr->bindShader(extentsArrShaderPtr);
     }
     vao = rsrcMgr->createVertexArray({{rectvbo, {}}});
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {
-    auto rsrcMgr = renderer->getResourceManager();
-    auto samplingParams = ::Rendering::GL::Resources::GLTexture2dSampleProps(
+    auto rsrcMgr = glContextPtr->getResourceManager();
+    auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
         GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
     rtn = rsrcMgr->createTexture2d(
         5, 1, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
@@ -385,11 +382,11 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
     _inactiveExtentTxQueue.pop_front();
   }
 
-  return std::make_pair(rtn, _runExtentsPass(renderer, rtn, tx, txArray, calcStdDev));
+  return std::make_pair(rtn, _runExtentsPass(glContextPtr, rtn, tx, txArray, calcStdDev));
 }
 
-std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
-QueryAccumTxPool::getInactiveExtentsTx(::Rendering::GL::Resources::GLTexture2dShPtr& tx,
+std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
+QueryAccumTxPool::getInactiveExtentsTx(::Rendering::GL::GLTexture2dShPtr& tx,
                                        const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
@@ -398,17 +395,16 @@ QueryAccumTxPool::getInactiveExtentsTx(::Rendering::GL::Resources::GLTexture2dSh
   return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
 }
 
-std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
+std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
 QueryAccumTxPool::getInactiveExtentsTx(
-    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
+    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   return _getInactiveExtentsTxInternal(nullptr, txArray, calcStdDev);
 }
 
-void QueryAccumTxPool::setExtentsTxInactive(
-    ::Rendering::GL::Resources::GLTexture2dShPtr& tx) {
+void QueryAccumTxPool::setExtentsTxInactive(::Rendering::GL::GLTexture2dShPtr& tx) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   auto itr = _extentTxMap.find(tx);

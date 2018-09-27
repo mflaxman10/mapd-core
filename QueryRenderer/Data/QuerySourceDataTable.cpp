@@ -5,10 +5,10 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLBufferAttrType;
-using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
+using ::Rendering::GL::GLBufferAttrType;
+using ::Rendering::GL::GLBufferLayoutShPtr;
+using ::Rendering::GL::GLInterleavedBufferLayout;
+using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
 
 const std::string QuerySourceDataTable::xformProp = "transform";
 

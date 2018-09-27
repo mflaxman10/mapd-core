@@ -21,12 +21,11 @@ struct ThrustProjectionFunctor : public ::thrust::unary_function<double, double>
 class ThrustProjectionTransform {
  public:
   template <class T>
-  static void transform(
-      void* cuda_ptr,
-      unsigned int num_bytes,
-      const std::string& attr_name,
-      const ::Rendering::GL::Resources::GLBufferLayoutShPtr& data_layout_ptr,
-      T op) {
+  static void transform(void* cuda_ptr,
+                        unsigned int num_bytes,
+                        const std::string& attr_name,
+                        const ::Rendering::GL::GLBufferLayoutShPtr& data_layout_ptr,
+                        T op) {
     std::shared_ptr<ThrustVboColumn<double>> vertex_attr_col;
     ::thrust::device_ptr<int8_t> cuda_thrust_ptr(static_cast<int8_t*>(cuda_ptr));
     vertex_attr_col = getThrustVboColumn<double>(

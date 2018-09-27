@@ -2,7 +2,9 @@
 #define QUERYRENDERER_QUERYRENDERMANAGER_H_
 
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/RendererFactory.h>
+#include <Rendering/ShaderCompiler/Types.h>
+#include <Rendering/Types.h>
+
 #include "PngData.h"
 #include "RootCache.h"
 #include "Types.h"
@@ -160,10 +162,9 @@ class QueryRenderManager {
       const std::string& polyTableName,
       const std::string& queryStr,
       const size_t gpuIdx,
-      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& lineDrawData,
-      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& polyDrawData,
-      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>&
-          boundsDrawData,
+      const std::vector<::Rendering::GL::IndirectDrawVertexData>& lineDrawData,
+      const std::vector<::Rendering::GL::IndirectDrawVertexData>& polyDrawData,
+      const std::vector<::Rendering::GL::IndirectDrawVertexData>& boundsDrawData,
       const PolyTableByteData& polyByteData);
 
   // push the cached SSBO
@@ -212,8 +213,8 @@ class QueryRenderManager {
       const std::unique_ptr<char[]>& renderQueryResultData,
       const size_t numRenderDataBytes,
       const ::QueryRenderer::LineTableByteData& lineByteData,
-      const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& indvboData,
-      const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& indiboData,
+      const std::vector<::Rendering::GL::IndirectDrawVertexData>& indvboData,
+      const std::vector<::Rendering::GL::IndirectDrawIndexData>& indiboData,
       const QueryDataLayoutShPtr& ssboLayoutPtr,
       const QueryDataLayoutShPtr& vertLayoutPtr,
       const bool use_index_buffer,
@@ -363,14 +364,15 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  std::shared_ptr<RootCache> _gpuCache;
+  ::Rendering::DriverInstanceShPtr _gfxDriverPtr;
+  ::Rendering::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
+  RootCacheShPtr _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
   std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
   std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
-  ::Rendering::RendererFactory rendererFactory;
 
   void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;

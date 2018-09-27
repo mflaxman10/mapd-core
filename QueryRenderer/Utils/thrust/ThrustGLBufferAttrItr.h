@@ -141,18 +141,18 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const std::string& attrName,
-    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout) {
+    const ::Rendering::GL::GLBufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::Rendering::GL::Resources::GLBufferLayoutType::INTERLEAVED:
+    case ::Rendering::GL::GLBufferLayoutType::INTERLEAVED:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
+          ::Rendering::GL::to_string(dataLayout->getLayoutType()));
   }
   const auto numverts = numbytes / dataLayout->getNumBytesPerItem();
   return std::make_shared<ThrustVboColumn<T, numElems>>(
@@ -164,18 +164,18 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numRows,
     const std::string& attrName,
-    const ::Rendering::GL::Resources::GLBufferLayoutShPtr& dataLayout) {
+    const ::Rendering::GL::GLBufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::Rendering::GL::Resources::GLBufferLayoutType::INTERLEAVED:
+    case ::Rendering::GL::GLBufferLayoutType::INTERLEAVED:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::Rendering::GL::Resources::to_string(dataLayout->getLayoutType()));
+          ::Rendering::GL::to_string(dataLayout->getLayoutType()));
   }
   return std::make_shared<ThrustVboColumn<T, numElems>>(
       thrustDataPtr, offset, stride, numRows);

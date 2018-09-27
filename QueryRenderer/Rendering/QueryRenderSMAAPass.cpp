@@ -6,17 +6,17 @@
 #include "../PngData.h"
 
 #include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/Renderer/GL/Resources/GLShader.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <Rendering/ShaderCompiler/Builder.h>
 #include <iostream>
 
 using namespace gl;
 
 namespace QueryRenderer {
 
-QueryRenderSMAAPass::QueryRenderSMAAPass(::Rendering::RendererShPtr rendererPtr,
+QueryRenderSMAAPass::QueryRenderSMAAPass(::Rendering::DeviceContextShPtr deviceContextPtr,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,
@@ -31,35 +31,34 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(::Rendering::RendererShPtr rendererPtr,
                     "SMAA Anti-aliasing is currently only supported for 1, 2, or 4 "
                     "samples per-pixel, not " +
                         std::to_string(numSamples) + " samples.");
-  _initializeRsrcs(width, height, rendererPtr);
+  _initializeRsrcs(width, height, deviceContextPtr);
 }
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {}
 
-::Rendering::RendererShPtr QueryRenderSMAAPass::getRendererShPtr() {
-  CHECK(!_rendererPtr.expired());
-  return _rendererPtr.lock();
+::Rendering::DeviceContextShPtr QueryRenderSMAAPass::getDeviceContextShPtr() const {
+  CHECK(!_deviceContextPtr.expired());
+  return _deviceContextPtr.lock();
 }
 
-::Rendering::GL::GLRenderer* QueryRenderSMAAPass::_getGLRenderer_deprecated() {
-  auto rendererShPtr = getRendererShPtr();
-  return dynamic_cast<::Rendering::GL::GLRenderer*>(rendererShPtr.get());
+::Rendering::GL::OpenGLContext* QueryRenderSMAAPass::_getGLContext_deprecated() {
+  auto deviceContextPtr = getDeviceContextShPtr();
+  return dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContextPtr.get());
 }
 
-void QueryRenderSMAAPass::_initializeRsrcs(const size_t width,
-                                           const size_t height,
-                                           ::Rendering::RendererShPtr rendererPtr) {
-  CHECK(rendererPtr);
-  auto renderer = rendererPtr.get();
+void QueryRenderSMAAPass::_initializeRsrcs(
+    const size_t width,
+    const size_t height,
+    ::Rendering::DeviceContextShPtr deviceContextPtr) {
+  CHECK(deviceContextPtr);
+  auto deviceContext = deviceContextPtr.get();
   // TODO(croot): restore active renderer state?
-  ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
-  rendererPtr->queryDeviceCapability(Rendering::DeviceCapability::Int64VertexAttribs);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+  _deviceContextPtr = deviceContextPtr;
+  auto glContext = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext);
+  auto rsrcMgr = glContext->getResourceManager();
 
-  _rendererPtr = rendererPtr;
-  auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
-  auto rsrcMgr = glRenderer->getResourceManager();
-
-  auto samplingParams = ::Rendering::GL::Resources::GLTexture2dSampleProps(
+  auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
       GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
 
   _edgeDetectionTex = rsrcMgr->createTexture2d(
@@ -73,7 +72,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width,
       rsrcMgr->createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
 
   if (_numSamples > 1) {
-    ::Rendering::GL::Resources::GLFramebufferAttachmentMap attachments;
+    ::Rendering::GL::GLFramebufferAttachmentMap attachments;
     for (size_t i = 0; i < _numSamples; ++i) {
       auto texturePtr = rsrcMgr->createTexture2d(
           width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
@@ -103,8 +102,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width,
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
 
-  auto bufferLayout =
-      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
+  auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
 
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
@@ -126,7 +124,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width,
                                                  1.0},
                                                 bufferLayout);
 
-  glRenderer->bindShader(_edgeDetectionShader);
+  glContext->bindShader(_edgeDetectionShader);
   _vao = rsrcMgr->createVertexArray({{_rectvbo, {}}});
 
   _areaTex = rsrcMgr->createTexture2d(AREATEX_WIDTH,
@@ -178,9 +176,9 @@ void QueryRenderSMAAPass::_buildShaders(
       break;
   }
 
-  auto glRenderer = _getGLRenderer_deprecated();
-  auto shaderLib = glRenderer->getShaderLibrary();
-  std::string vertSrc = shaderLib->get("Rendering/SMAAPassThru.vert");
+  auto glContext = _getGLContext_deprecated();
+  auto builder = glContext->getShaderBuilder();
+  std::string vertSrc = builder->getTemplate("Rendering/SMAAPassThru.vert");
 
   {
     // build the edge detection shader first
@@ -191,10 +189,10 @@ void QueryRenderSMAAPass::_buildShaders(
     }
     edgeDetectPredefineStr += "\n";
 
-    std::string fragSrc = shaderLib->get("Rendering/SMAAEdgeDetection.frag");
+    std::string fragSrc = builder->getTemplate("Rendering/SMAAEdgeDetection.frag");
     fragSrc.insert(0, edgeDetectPredefineStr);
     _edgeDetectionShader = rsrcMgr->createShader(vertSrc, fragSrc);
-    glRenderer->bindShader(_edgeDetectionShader);
+    glContext->bindShader(_edgeDetectionShader);
 
     _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }
@@ -205,10 +203,11 @@ void QueryRenderSMAAPass::_buildShaders(
 
     blendPredefineStr += "\n";
 
-    std::string fragSrc = shaderLib->get("Rendering/SMAABlendingWeightCalculation.frag");
+    std::string fragSrc =
+        builder->getTemplate("Rendering/SMAABlendingWeightCalculation.frag");
     fragSrc.insert(0, blendPredefineStr);
     _blendingWeightShader = rsrcMgr->createShader(vertSrc, fragSrc);
-    glRenderer->bindShader(_blendingWeightShader);
+    glContext->bindShader(_blendingWeightShader);
 
     _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
     _blendingWeightShader->setSamplerTextureImageUnit("areaTex", GL_TEXTURE1);
@@ -225,20 +224,20 @@ void QueryRenderSMAAPass::_buildShaders(
 
     neighborPredefineStr += "\n";
 
-    std::string fragSrc = shaderLib->get("Rendering/SMAANeighborhoodBlending.frag");
+    std::string fragSrc = builder->getTemplate("Rendering/SMAANeighborhoodBlending.frag");
     fragSrc.insert(0, neighborPredefineStr);
     _neighborhoodBlendShader = rsrcMgr->createShader(vertSrc, fragSrc);
-    glRenderer->bindShader(_neighborhoodBlendShader);
+    glContext->bindShader(_neighborhoodBlendShader);
 
     _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
     _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", GL_TEXTURE1);
   }
 
   if (_numSamples > 1) {
-    std::string fragSrc = shaderLib->get("Rendering/SMAASeparateMultiSample.frag");
+    std::string fragSrc = builder->getTemplate("Rendering/SMAASeparateMultiSample.frag");
 
     _separateMSShader = rsrcMgr->createShader(vertSrc, fragSrc);
-    glRenderer->bindShader(_separateMSShader);
+    glContext->bindShader(_separateMSShader);
     _separateMSShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }
 }
@@ -248,9 +247,10 @@ void QueryRenderSMAAPass::setQuality(SMAA_QUALITY_PRESET quality) {
     // need to reset the shaders
 
     // TODO(croot): restore active renderer state?
-    ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                       false);
 
-    auto rsrcMgr = _getGLRenderer_deprecated()->getResourceManager();
+    auto rsrcMgr = _getGLContext_deprecated()->getResourceManager();
 
     _qualityPreset = quality;
     _buildShaders(rsrcMgr);
@@ -264,16 +264,15 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
     _separateMSFbo->resize(width, height);
   }
 
-  auto glRenderer = _getGLRenderer_deprecated();
-  auto rsrcMgr = glRenderer->getResourceManager();
+  auto glContext = _getGLContext_deprecated();
+  auto rsrcMgr = glContext->getResourceManager();
 
   // rebuild the vbo -- this is done because we may only render within a subimage of the
   // full fbo in a multi-user environment. Therefore we should do the
   // NDC transform in the vertex shader to keep pixels in the right place.
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
-  auto bufferLayout =
-      std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
+  auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({0.0,
@@ -294,15 +293,15 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
                                                  1.0},
                                                 bufferLayout);
 
-  glRenderer->bindShader(_edgeDetectionShader);
+  glContext->bindShader(_edgeDetectionShader);
   _vao->initialize({{_rectvbo, {}}});
 }
 
 void QueryRenderSMAAPass::runSeparateMSPass(
     size_t width,
     size_t height,
-    ::Rendering::GL::GLRenderer* renderer,
-    ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo) {
+    ::Rendering::GL::OpenGLContext* glContext,
+    ::Rendering::GL::GLFramebufferShPtr& inputFbo) {
   RUNTIME_EX_ASSERT(
       inputFbo->getNumSamples() > 1 && inputFbo->getNumSamples() == _numSamples,
       "The input fbo needs to be multisampled and needs to have " +
@@ -310,8 +309,8 @@ void QueryRenderSMAAPass::runSeparateMSPass(
           " samples in order to run the separateMS pass. The input fbo has " +
           std::to_string(inputFbo->getNumSamples()) + " samples.");
 
-  auto rendererPtr = getRendererShPtr();
-  CHECK(renderer == rendererPtr.get() && inputFbo);
+  auto deviceContextPtr = getDeviceContextShPtr();
+  CHECK(glContext == deviceContextPtr.get() && inputFbo);
 
   CHECK(width <= inputFbo->getWidth() && width <= _separateMSFbo->getWidth() &&
         height <= inputFbo->getHeight() && height <= _separateMSFbo->getHeight())
@@ -321,8 +320,8 @@ void QueryRenderSMAAPass::runSeparateMSPass(
 
   auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
-      inputRsrcTex && inputRsrcTex->getResourceType() ==
-                          ::Rendering::GL::Resources::GLResourceType::TEXTURE_2D,
+      inputRsrcTex &&
+          inputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -332,32 +331,30 @@ void QueryRenderSMAAPass::runSeparateMSPass(
 
   std::array<float, 4> viewportMetrics({1.0f / fwidth, 1.0f / fheight, fwidth, fheight});
 
-  const auto blendEnabled = renderer->getAttr<bool>(GL_BLEND);
-  const auto multisampleEnabled = renderer->getAttr<bool>(GL_MULTISAMPLE);
-  renderer->disable(GL_BLEND);
-  renderer->disable(GL_MULTISAMPLE);
-  renderer->bindFramebuffer(_separateMSFbo,
-                            ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
-  renderer->clearAll();
-  renderer->bindShader(_separateMSShader);
-  renderer->bindVertexArray(_vao);
+  const auto blendEnabled = glContext->getAttr<bool>(GL_BLEND);
+  const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
+  glContext->disable(GL_BLEND);
+  glContext->disable(GL_MULTISAMPLE);
+  glContext->bindFramebuffer(_separateMSFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
+  glContext->clearAll();
+  glContext->bindShader(_separateMSShader);
+  glContext->bindVertexArray(_vao);
   _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                viewportMetrics);
   _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
-  renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   // TODO(croot): push/pop state
-  renderer->setEnabled(GL_BLEND, blendEnabled);
-  renderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+  glContext->setEnabled(GL_BLEND, blendEnabled);
+  glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 }
 
-void QueryRenderSMAAPass::runPass(
-    size_t width,
-    size_t height,
-    ::Rendering::GL::GLRenderer* renderer,
-    ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo,
-    ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo,
-    const bool clearOutputFbo) {
+void QueryRenderSMAAPass::runPass(size_t width,
+                                  size_t height,
+                                  ::Rendering::GL::OpenGLContext* glContext,
+                                  ::Rendering::GL::GLFramebufferShPtr& inputFbo,
+                                  ::Rendering::GL::GLFramebufferShPtr& outputFbo,
+                                  const bool clearOutputFbo) {
   GLRENDERER_PROFILE_GL(renderer->getProfiler(), "QueryRenderSMAAPass::runPass");
 
   RUNTIME_EX_ASSERT(
@@ -373,8 +370,8 @@ void QueryRenderSMAAPass::runPass(
                     "SMAA Anti-aliasing. The output fbo has " +
                         std::to_string(outputFbo->getNumSamples()) + " samples.");
 
-  auto rendererPtr = getRendererShPtr();
-  CHECK(renderer == rendererPtr.get() && inputFbo && outputFbo);
+  auto deviceContextPtr = getDeviceContextShPtr();
+  CHECK(glContext == deviceContextPtr.get() && inputFbo && outputFbo);
 
   CHECK(width <= inputFbo->getWidth() && width <= outputFbo->getWidth() &&
         width <= _edgeDetectionFbo->getWidth() && height <= inputFbo->getHeight() &&
@@ -386,16 +383,16 @@ void QueryRenderSMAAPass::runPass(
 
   auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
-      inputRsrcTex && inputRsrcTex->getResourceType() ==
-                          ::Rendering::GL::Resources::GLResourceType::TEXTURE_2D,
+      inputRsrcTex &&
+          inputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
 
   auto outputRsrcTex = outputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
-      outputRsrcTex && outputRsrcTex->getResourceType() ==
-                           ::Rendering::GL::Resources::GLResourceType::TEXTURE_2D,
+      outputRsrcTex &&
+          outputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in output framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -410,53 +407,52 @@ void QueryRenderSMAAPass::runPass(
   std::array<float, 4> fullviewportMetrics(
       {1.0f / fullwidth, 1.0f / fullheight, fullwidth, fullheight});
 
-  const auto currEnableBlend = renderer->getAttr<bool>(GL_BLEND);
-  const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
-  const auto currClearColor = renderer->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);
-  const auto currBlendColor = renderer->getAttrv<float, 4>(GL_BLEND_COLOR);
-  const auto currBlendEqRGB = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
-  const auto currBlendEqAlpha = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  const auto currSrcBlendRGB = renderer->getAttr<GLenum>(GL_BLEND_SRC_RGB);
-  const auto currSrcBlendAlpha = renderer->getAttr<GLenum>(GL_BLEND_SRC_ALPHA);
-  const auto currDstBlendRGB = renderer->getAttr<GLenum>(GL_BLEND_DST_RGB);
-  const auto currDstBlendAlpha = renderer->getAttr<GLenum>(GL_BLEND_DST_ALPHA);
+  const auto currEnableBlend = glContext->getAttr<bool>(GL_BLEND);
+  const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
+  const auto currClearColor = glContext->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);
+  const auto currBlendColor = glContext->getAttrv<float, 4>(GL_BLEND_COLOR);
+  const auto currBlendEqRGB = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
+  const auto currBlendEqAlpha = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
+  const auto currSrcBlendRGB = glContext->getAttr<GLenum>(GL_BLEND_SRC_RGB);
+  const auto currSrcBlendAlpha = glContext->getAttr<GLenum>(GL_BLEND_SRC_ALPHA);
+  const auto currDstBlendRGB = glContext->getAttr<GLenum>(GL_BLEND_DST_RGB);
+  const auto currDstBlendAlpha = glContext->getAttr<GLenum>(GL_BLEND_DST_ALPHA);
   const auto currOutputAttachments = outputFbo->getEnabledAttachments();
 
   // TODO(scb) restore state?
-  ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
-  renderer->disable(GL_BLEND);
-  renderer->disable(GL_DEPTH_TEST);
-  renderer->setViewport(0, 0, width, height);
-  renderer->setClearColor(0, 0, 0, 0);
-  renderer->setBlendColor(0, 0, 0, 0);
+  glContext->disable(GL_BLEND);
+  glContext->disable(GL_DEPTH_TEST);
+  glContext->setViewport(0, 0, width, height);
+  glContext->setClearColor(0, 0, 0, 0);
+  glContext->setBlendColor(0, 0, 0, 0);
 
   if (doMultisample) {
-    renderer->bindFramebuffer(_separateMSFbo,
-                              ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(_separateMSFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
     _separateMSFbo->activateEnabledAttachmentsForDrawing();
-    renderer->clearAll();
-    renderer->bindShader(_separateMSShader);
-    renderer->bindVertexArray(_vao);
+    glContext->clearAll();
+    glContext->bindShader(_separateMSShader);
+    glContext->bindVertexArray(_vao);
     _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                  viewportMetrics);
     _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
   for (size_t i = 0; i < inputFbo->getNumSamples(); ++i) {
-    renderer->disable(GL_BLEND);
+    glContext->disable(GL_BLEND);
     inputRsrcTex = (_separateMSTexs.size() ? _separateMSTexs[i] : inputRsrcTex);
 
     // run the edge detection pass first
     // TODO(croot): use a stencil buffer here to use in
     // the second pass to improve performance a bit
-    renderer->bindFramebuffer(_edgeDetectionFbo,
-                              ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
-    renderer->clearAll();
+    glContext->bindFramebuffer(_edgeDetectionFbo,
+                               ::Rendering::GL::FboBind::READ_AND_DRAW);
+    glContext->clearAll();
 
-    renderer->bindShader(_edgeDetectionShader);
-    renderer->bindVertexArray(_vao);
+    glContext->bindShader(_edgeDetectionShader);
+    glContext->bindVertexArray(_vao);
 
     _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                     viewportMetrics);
@@ -480,14 +476,14 @@ void QueryRenderSMAAPass::runPass(
                          " is not supported yet.");
     }
 
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
     // now run the blending weight calculation pass
-    renderer->bindFramebuffer(_blendingWeightFbo,
-                              ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
-    renderer->clearAll();
-    renderer->bindShader(_blendingWeightShader);
-    renderer->bindVertexArray(_vao);
+    glContext->bindFramebuffer(_blendingWeightFbo,
+                               ::Rendering::GL::FboBind::READ_AND_DRAW);
+    glContext->clearAll();
+    glContext->bindShader(_blendingWeightShader);
+    glContext->bindVertexArray(_vao);
 
     _blendingWeightShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                      viewportMetrics);
@@ -501,32 +497,31 @@ void QueryRenderSMAAPass::runPass(
     _blendingWeightShader->setSamplerAttribute("areaTex", _areaTex);
     _blendingWeightShader->setSamplerAttribute("searchTex", _searchTex);
 
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
     // now do the neighborhood blend pass
-    renderer->bindFramebuffer(outputFbo,
-                              ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(outputFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
 
     // TODO(croot): restore attachments?
     outputFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
     outputFbo->activateEnabledAttachmentsForDrawing();
 
-    renderer->bindShader(_neighborhoodBlendShader);
-    renderer->bindVertexArray(_vao);
+    glContext->bindShader(_neighborhoodBlendShader);
+    glContext->bindVertexArray(_vao);
 
     if (i > 0) {
-      renderer->enable(GL_BLEND);
-      renderer->setBlendColor(0, 0, 0, 0.5);
-      renderer->setBlendEquation(GL_FUNC_ADD);
-      renderer->setBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
+      glContext->enable(GL_BLEND);
+      glContext->setBlendColor(0, 0, 0, 0.5);
+      glContext->setBlendEquation(GL_FUNC_ADD);
+      glContext->setBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
     } else {
       if (clearOutputFbo) {
-        renderer->clearAll();
+        glContext->clearAll();
       } else {
-        renderer->setEnabled(GL_BLEND, currEnableBlend);
-        renderer->setBlendColor(currBlendColor);
-        renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
-        renderer->setBlendFuncSeparate(
+        glContext->setEnabled(GL_BLEND, currEnableBlend);
+        glContext->setBlendColor(currBlendColor);
+        glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+        glContext->setBlendFuncSeparate(
             currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
       }
     }
@@ -538,16 +533,16 @@ void QueryRenderSMAAPass::runPass(
     _neighborhoodBlendShader->setSamplerAttribute("colorTex", inputRsrcTex);
     _neighborhoodBlendShader->setSamplerAttribute("blendTex", _blendingWeightTex);
 
-    renderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
   }
 
   // TODO(croot): reset rendering state, use some kind of state stack.
-  renderer->setEnabled(GL_BLEND, currEnableBlend);
-  renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
-  renderer->setClearColor(currClearColor);
-  renderer->setBlendColor(currBlendColor);
-  renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
-  renderer->setBlendFuncSeparate(
+  glContext->setEnabled(GL_BLEND, currEnableBlend);
+  glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
+  glContext->setClearColor(currClearColor);
+  glContext->setBlendColor(currBlendColor);
+  glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+  glContext->setBlendFuncSeparate(
       currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
   outputFbo->setEnabledAttachments(currOutputAttachments);
   // NOTE: althought the above call resets the active attachments, the user still needs

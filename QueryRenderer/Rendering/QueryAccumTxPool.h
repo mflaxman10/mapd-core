@@ -52,26 +52,25 @@ class QueryAccumTxPool {
  public:
   static const uint32_t maxTextures;
 
-  QueryAccumTxPool(::Rendering::GL::GLRendererShPtr& renderer,
+  QueryAccumTxPool(::Rendering::GL::OpenGLContextShPtr& glContextPtr,
                    QueryRenderCompositorShPtr compositorPtr);
   ~QueryAccumTxPool();
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr getInactiveAccumTx(uint32_t width,
-                                                                  uint32_t height);
-  std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>
-  getInactiveAccumTx(uint32_t width, uint32_t height, uint32_t numTextures);
+  ::Rendering::GL::GLTexture2dShPtr getInactiveAccumTx(uint32_t width, uint32_t height);
+  std::vector<::Rendering::GL::GLTexture2dShPtr> getInactiveAccumTx(uint32_t width,
+                                                                    uint32_t height,
+                                                                    uint32_t numTextures);
 
-  void setAccumTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
-  void setAccumTxInactive(
-      const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& txs);
+  void setAccumTxInactive(::Rendering::GL::GLTexture2dShPtr& tx);
+  void setAccumTxInactive(const std::vector<::Rendering::GL::GLTexture2dShPtr>& txs);
 
-  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
-  getInactiveExtentsTx(::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-                       const bool calcStdDev = false);
-  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
-  getInactiveExtentsTx(const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-                       const bool calcStdDev = false);
-  void setExtentsTxInactive(::Rendering::GL::Resources::GLTexture2dShPtr& tx);
+  std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
+      ::Rendering::GL::GLTexture2dShPtr& tx,
+      const bool calcStdDev = false);
+  std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
+      const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+      const bool calcStdDev = false);
+  void setExtentsTxInactive(::Rendering::GL::GLTexture2dShPtr& tx);
 
   void resize(uint32_t width, uint32_t height);
 
@@ -83,23 +82,21 @@ class QueryAccumTxPool {
                  uint32_t numTextures);
   void _initialize(uint32_t width, uint32_t height, uint32_t numTextures);
   void _cleanupUnusedTxs();
-  RenderAccumStats _runExtentsPass(
-      ::Rendering::GL::GLRendererShPtr& renderer,
-      ::Rendering::GL::Resources::GLTexture2dShPtr& extentTx,
-      const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-      const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-      bool calcStdDev);
-  std::pair<::Rendering::GL::Resources::GLTexture2dShPtr, RenderAccumStats>
-  _getInactiveExtentsTxInternal(
-      const ::Rendering::GL::Resources::GLTexture2dShPtr& tx,
-      const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& txArray,
-      const bool calcStdDev);
+  RenderAccumStats _runExtentsPass(::Rendering::GL::OpenGLContextShPtr& glContextPtr,
+                                   ::Rendering::GL::GLTexture2dShPtr& extentTx,
+                                   const ::Rendering::GL::GLTexture2dShPtr& tx,
+                                   const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+                                   bool calcStdDev);
+  std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
+  _getInactiveExtentsTxInternal(const ::Rendering::GL::GLTexture2dShPtr& tx,
+                                const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+                                const bool calcStdDev);
 
   struct TxContainer {
-    ::Rendering::GL::Resources::GLTexture2dShPtr tx;
+    ::Rendering::GL::GLTexture2dShPtr tx;
     std::chrono::milliseconds lastUsedTime;
 
-    TxContainer(const ::Rendering::GL::Resources::GLTexture2dShPtr& tx) : tx(tx) {
+    TxContainer(const ::Rendering::GL::GLTexture2dShPtr& tx) : tx(tx) {
       lastUsedTime = getCurrentTimeMS();
     }
     virtual ~TxContainer() {}
@@ -112,7 +109,7 @@ class QueryAccumTxPool {
     // the texture is registered with the compositor
     size_t accumTxIdx;
 
-    AccumTxContainer(const ::Rendering::GL::Resources::GLTexture2dShPtr& tx, size_t idx)
+    AccumTxContainer(const ::Rendering::GL::GLTexture2dShPtr& tx, size_t idx)
         : TxContainer(tx), accumTxIdx(idx) {
       lastUsedTime = getCurrentTimeMS();
     }
@@ -121,14 +118,14 @@ class QueryAccumTxPool {
   static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
 
   // TODO(croot): make the extents texture a 1D texture
-  ::Rendering::GL::Resources::GLTexture2dShPtr extentsTexturePtr;
-  ::Rendering::GL::Resources::GLShaderShPtr extentsShaderPtr;
-  ::Rendering::GL::Resources::GLShaderShPtr extentsArrShaderPtr;
-  ::Rendering::GL::Resources::GLShaderShPtr stdDevShaderPtr;
-  ::Rendering::GL::Resources::GLShaderShPtr stdDevArrShaderPtr;
+  ::Rendering::GL::GLTexture2dShPtr extentsTexturePtr;
+  ::Rendering::GL::GLShaderShPtr extentsShaderPtr;
+  ::Rendering::GL::GLShaderShPtr extentsArrShaderPtr;
+  ::Rendering::GL::GLShaderShPtr stdDevShaderPtr;
+  ::Rendering::GL::GLShaderShPtr stdDevArrShaderPtr;
 
-  ::Rendering::GL::Resources::GLVertexBufferShPtr rectvbo;
-  ::Rendering::GL::Resources::GLVertexArrayShPtr vao;
+  ::Rendering::GL::GLVertexBufferShPtr rectvbo;
+  ::Rendering::GL::GLVertexArrayShPtr vao;
 
   struct ChangeLastUsedTime {
     ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}
@@ -143,12 +140,11 @@ class QueryAccumTxPool {
   typedef ::boost::multi_index_container<
       std::shared_ptr<TxContainer>,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
-          ::boost::multi_index::member<TxContainer,
-                                       ::Rendering::GL::Resources::GLTexture2dShPtr,
-                                       &TxContainer::tx>>>>
+          ::boost::multi_index::
+              member<TxContainer, ::Rendering::GL::GLTexture2dShPtr, &TxContainer::tx>>>>
       TxMap;
 
-  ::Rendering::GL::GLRendererWkPtr _rendererPtr;
+  ::Rendering::GL::OpenGLContextWkPtr _glContextWkPtr;
   QueryRenderCompositorShPtr _compositorPtr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,
@@ -156,7 +152,7 @@ class QueryAccumTxPool {
       _inactiveAccumTxQueue;
 
   TxMap _extentTxMap;
-  std::list<::Rendering::GL::Resources::GLTexture2dShPtr> _inactiveExtentTxQueue;
+  std::list<::Rendering::GL::GLTexture2dShPtr> _inactiveExtentTxQueue;
   std::mutex _poolMtx;
 };
 

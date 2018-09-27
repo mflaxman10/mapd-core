@@ -7,7 +7,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLResource;
 typedef std::weak_ptr<GLResource> GLResourceWkPtr;
@@ -90,7 +89,6 @@ class GLVertexArray;
 typedef std::weak_ptr<GLVertexArray> GLVertexArrayWkPtr;
 typedef std::shared_ptr<GLVertexArray> GLVertexArrayShPtr;
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

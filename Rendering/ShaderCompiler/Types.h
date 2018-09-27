@@ -8,8 +8,9 @@ namespace ShaderCompiler {
 
 class Library;
 using LibraryUqPtr = std::unique_ptr<Library>;
-using LibraryShPtr = std::shared_ptr<Library>;
-using LibraryWkPtr = std::weak_ptr<Library>;
+
+class Builder;
+using BuilderShPtr = std::shared_ptr<Builder>;
 
 }  // namespace ShaderCompiler
 }  // namespace Rendering

@@ -13,7 +13,7 @@ class QueryRenderSMAAPass {
   enum class SMAA_EDGE_DETECTION_TYPE { LUMA = 0, COLOR, DEPTH };
 
   QueryRenderSMAAPass(
-      ::Rendering::RendererShPtr renderer,
+      ::Rendering::DeviceContextShPtr deviceContextPtr,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -24,12 +24,11 @@ class QueryRenderSMAAPass {
   size_t getWidth() const;
   size_t getHeight() const;
   inline size_t getNumSamples() const { return _numSamples; }
-  const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>& getSeparateMSTextures()
-      const {
+  const std::vector<::Rendering::GL::GLTexture2dShPtr>& getSeparateMSTextures() const {
     return _separateMSTexs;
   }
 
-  ::Rendering::RendererShPtr getRendererShPtr();
+  ::Rendering::DeviceContextShPtr getDeviceContextShPtr() const;
 
   void setQuality(SMAA_QUALITY_PRESET quality);
   SMAA_QUALITY_PRESET getQuality() const { return _qualityPreset; }
@@ -37,55 +36,53 @@ class QueryRenderSMAAPass {
   void setEdgeDetectionType(SMAA_EDGE_DETECTION_TYPE edgeDetectType) {
     _edgeDetectType = edgeDetectType;
   }
-  SMAA_EDGE_DETECTION_TYPE getEdgetDetectionType() const { return _edgeDetectType; }
+  SMAA_EDGE_DETECTION_TYPE getEdgeDetectionType() const { return _edgeDetectType; }
 
   void resize(size_t width, size_t height);
 
   void runPass(size_t width,
                size_t height,
-               ::Rendering::GL::GLRenderer* renderer,
-               ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo,
-               ::Rendering::GL::Resources::GLFramebufferShPtr& outputFbo,
+               ::Rendering::GL::OpenGLContext* glContext,
+               ::Rendering::GL::GLFramebufferShPtr& inputFbo,
+               ::Rendering::GL::GLFramebufferShPtr& outputFbo,
                const bool clearOutputFbo = true);
 
   void runSeparateMSPass(size_t width,
                          size_t height,
-                         ::Rendering::GL::GLRenderer* renderer,
-                         ::Rendering::GL::Resources::GLFramebufferShPtr& inputFbo);
+                         ::Rendering::GL::OpenGLContext* glContext,
+                         ::Rendering::GL::GLFramebufferShPtr& inputFbo);
 
-  ::Rendering::GL::Resources::GLFramebufferShPtr getEdgeDetectionFBO() const {
+  ::Rendering::GL::GLFramebufferShPtr getEdgeDetectionFBO() const {
     return _edgeDetectionFbo;
   }
-  ::Rendering::GL::Resources::GLFramebufferShPtr getBlendingWeightFBO() const {
+  ::Rendering::GL::GLFramebufferShPtr getBlendingWeightFBO() const {
     return _blendingWeightFbo;
   }
-  ::Rendering::GL::Resources::GLFramebufferShPtr getSeparateMSFBO() const {
-    return _separateMSFbo;
-  }
+  ::Rendering::GL::GLFramebufferShPtr getSeparateMSFBO() const { return _separateMSFbo; }
 
  private:
-  ::Rendering::RendererWkPtr _rendererPtr;
+  ::Rendering::DeviceContextWkPtr _deviceContextPtr;
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr _edgeDetectionTex;
-  ::Rendering::GL::Resources::GLFramebufferShPtr _edgeDetectionFbo;
-  ::Rendering::GL::Resources::GLShaderShPtr _edgeDetectionShader;
+  ::Rendering::GL::GLTexture2dShPtr _edgeDetectionTex;
+  ::Rendering::GL::GLFramebufferShPtr _edgeDetectionFbo;
+  ::Rendering::GL::GLShaderShPtr _edgeDetectionShader;
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr _blendingWeightTex;
-  ::Rendering::GL::Resources::GLFramebufferShPtr _blendingWeightFbo;
-  ::Rendering::GL::Resources::GLShaderShPtr _blendingWeightShader;
+  ::Rendering::GL::GLTexture2dShPtr _blendingWeightTex;
+  ::Rendering::GL::GLFramebufferShPtr _blendingWeightFbo;
+  ::Rendering::GL::GLShaderShPtr _blendingWeightShader;
 
-  ::Rendering::GL::Resources::GLShaderShPtr _neighborhoodBlendShader;
+  ::Rendering::GL::GLShaderShPtr _neighborhoodBlendShader;
 
-  ::Rendering::GL::Resources::GLShaderShPtr _separateMSShader;
-  ::Rendering::GL::Resources::GLFramebufferShPtr _separateMSFbo;
-  std::vector<::Rendering::GL::Resources::GLTexture2dShPtr> _separateMSTexs;
+  ::Rendering::GL::GLShaderShPtr _separateMSShader;
+  ::Rendering::GL::GLFramebufferShPtr _separateMSFbo;
+  std::vector<::Rendering::GL::GLTexture2dShPtr> _separateMSTexs;
   std::vector<std::array<float, 4>> _subsampleIndices;
 
-  ::Rendering::GL::Resources::GLVertexBufferShPtr _rectvbo;
-  ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;
+  ::Rendering::GL::GLVertexBufferShPtr _rectvbo;
+  ::Rendering::GL::GLVertexArrayShPtr _vao;
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr _areaTex;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _searchTex;
+  ::Rendering::GL::GLTexture2dShPtr _areaTex;
+  ::Rendering::GL::GLTexture2dShPtr _searchTex;
 
   SMAA_QUALITY_PRESET _qualityPreset;
   SMAA_EDGE_DETECTION_TYPE _edgeDetectType;
@@ -96,9 +93,9 @@ class QueryRenderSMAAPass {
 
   void _initializeRsrcs(const size_t width,
                         const size_t height,
-                        ::Rendering::RendererShPtr rendererPtr);
+                        ::Rendering::DeviceContextShPtr deviceContextPtr);
   void _buildShaders(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr);
-  ::Rendering::GL::GLRenderer* _getGLRenderer_deprecated();
+  ::Rendering::GL::OpenGLContext* _getGLContext_deprecated();
 };
 
 }  // namespace QueryRenderer

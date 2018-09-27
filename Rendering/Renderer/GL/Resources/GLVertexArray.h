@@ -10,7 +10,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 typedef std::pair<std::string, std::string> VboAttrToShaderAttrPair;
 typedef std::vector<VboAttrToShaderAttrPair> VboAttrToShaderAttrList;
@@ -58,17 +57,17 @@ class GLVertexArray : public GLResource {
   bool isDirty() const { return _dirty; }
 
  private:
-  explicit GLVertexArray(const RendererWkPtr& rendererPtr);
+  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr);
 
-  explicit GLVertexArray(const RendererWkPtr& rendererPtr,
+  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
                          const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                          const GLIndexBufferShPtr& iboPtr = nullptr);
 
-  explicit GLVertexArray(const RendererWkPtr& rendererPtr,
+  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
                          const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
                          const GLIndexBufferShPtr& iboPtr = nullptr);
 
-  explicit GLVertexArray(const RendererWkPtr& rendererPtr,
+  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
                          const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                          const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                          const uint32_t numInstancesPerAttr = 1,
@@ -174,11 +173,10 @@ class GLVertexArray : public GLResource {
   std::map<const GLVertexBuffer*, VboPtrs> _usedVbos;
 
   friend class ::Rendering::GL::GLResourceManager;
-  friend class ::Rendering::GL::Resources::GLVertexBuffer;
-  friend class ::Rendering::GL::Resources::GLIndexBuffer;
+  friend class ::Rendering::GL::GLVertexBuffer;
+  friend class ::Rendering::GL::GLIndexBuffer;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

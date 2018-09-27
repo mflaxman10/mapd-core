@@ -42,16 +42,14 @@ class QueryIdMapPixelBuffer {
 
   void readIdBuffer(uint32_t width, uint32_t height, T* idBuffer);
 
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr getPixelBuffer2d() const {
-    return _pbo;
-  }
+  ::Rendering::GL::GLPixelBuffer2dShPtr getPixelBuffer2d() const { return _pbo; }
 
  private:
   void _init(::Rendering::GL::GLResourceManager* rsrcMgr,
              uint32_t width,
              uint32_t height);
 
-  ::Rendering::GL::Resources::GLPixelBuffer2dShPtr _pbo;
+  ::Rendering::GL::GLPixelBuffer2dShPtr _pbo;
 };
 
 template <>

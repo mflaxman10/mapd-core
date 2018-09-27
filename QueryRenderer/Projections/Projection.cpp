@@ -151,8 +151,7 @@ ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
   return {xProjectionShaderPtr, yProjectionShaderPtr};
 }
 
-void MercatorProjection::bindUniformsToRenderer(
-    ::Rendering::GL::Resources::GLShader* activeShader) {
+void MercatorProjection::bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader) {
 #ifdef HAVE_CUDA
   auto xmin_bounds = MercatorTransformationPolicy::transformX(_xbounds[0]);
   auto xmax_bounds = MercatorTransformationPolicy::transformX(_xbounds[1]);

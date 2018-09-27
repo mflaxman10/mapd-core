@@ -5,7 +5,7 @@
 
 namespace QueryRenderer {
 
-using GpuId = int32_t;
+using GpuId = uint32_t;
 
 struct PngData;
 

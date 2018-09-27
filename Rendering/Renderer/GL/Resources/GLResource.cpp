@@ -1,76 +1,74 @@
 #include "GLResource.h"
 
-#include "../../../Window.h"
-#include "../GLRenderer.h"
 #include "../GLResourceManager.h"
+#include "../OpenGLContext.h"
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLResource::GLResource(const RendererWkPtr& rendererPtr, GLResourceType rsrcType)
-    : _rendererPtr(), _usable(false), _rsrcType(rsrcType) {
-  CHECK(!rendererPtr.expired());
-  GLRenderer* renderer = dynamic_cast<GLRenderer*>(rendererPtr.lock().get());
-  CHECK(renderer != nullptr);
-  _rendererPtr = rendererPtr;
+GLResource::GLResource(const DeviceContextWkPtr& deviceCtxPtr, GLResourceType rsrcType)
+    : _deviceCtxPtr(), _usable(false), _rsrcType(rsrcType) {
+  CHECK(!deviceCtxPtr.expired());
+  OpenGLContext* deviceCtx = dynamic_cast<OpenGLContext*>(deviceCtxPtr.lock().get());
+  CHECK(deviceCtx != nullptr);
+  _deviceCtxPtr = deviceCtxPtr;
 }
 
 UniqueResourceId GLResource::getRsrcId() const {
   RUNTIME_EX_ASSERT(
-      !_rendererPtr.expired(),
+      !_deviceCtxPtr.expired(),
       "The renderer for the resource has been deleted. Cannot retrieve its unique id.");
-  return std::make_pair(_rendererPtr.lock()->getId(), _rsrcId);
+  return std::make_pair(_deviceCtxPtr.lock()->getGpuId(), _rsrcId);
 }
 
 bool GLResource::isUsable() const {
-  return (!_rendererPtr.expired() && _usable);
+  return (!_deviceCtxPtr.expired() && _usable);
 }
 
 bool GLResource::isUsableOnThread() const {
-  return (isUsable() && !_rendererPtr.expired() &&
-          _rendererPtr.lock()->isActiveOnCurrentThread());
+  return (isUsable() && !_deviceCtxPtr.expired() &&
+          _deviceCtxPtr.lock()->isActiveOnCurrentThread());
 }
 
-GLRenderer* GLResource::getGLRenderer() {
-  if (_rendererPtr.expired()) {
+OpenGLContext* GLResource::getOpenGLContext() {
+  if (_deviceCtxPtr.expired()) {
     return nullptr;
   }
-  return dynamic_cast<GLRenderer*>(_rendererPtr.lock().get());
+  return dynamic_cast<OpenGLContext*>(_deviceCtxPtr.lock().get());
 }
 
-GLRendererShPtr GLResource::getGLRendererShPtr_deprecated() {
-  if (_rendererPtr.expired()) {
+OpenGLContextShPtr GLResource::getOpenGLContextShPtr_deprecated() {
+  if (_deviceCtxPtr.expired()) {
     return nullptr;
   }
-  return std::dynamic_pointer_cast<GLRenderer>(_rendererPtr.lock());
+  return std::dynamic_pointer_cast<OpenGLContext>(_deviceCtxPtr.lock());
 }
 
-Renderer* GLResource::getRenderer() {
-  if (_rendererPtr.expired()) {
+DeviceContext* GLResource::getDeviceContext() {
+  if (_deviceCtxPtr.expired()) {
     return nullptr;
   }
-  return (_rendererPtr.lock().get());
+  return (_deviceCtxPtr.lock().get());
 }
 
 // TODO(scb) abstract ResourceManager and push getter into Renderer
 GLResourceManagerShPtr GLResource::getGLResourceManager() {
-  auto glRenderer = getGLRenderer();
-  if (glRenderer != nullptr) {
-    return glRenderer->getResourceManager();
+  auto OpenGLContext = getOpenGLContext();
+  if (OpenGLContext != nullptr) {
+    return OpenGLContext->getResourceManager();
   }
   return nullptr;
 }
 
-void GLResource::validateRenderer_maybe_deprecate(const char* filename,
-                                                  int lineno,
-                                                  bool checkThread) {
+void GLResource::validateDevice_maybe_deprecate(const char* filename,
+                                                int lineno,
+                                                bool checkThread) {
   // TODO(scb): The Renderer(context/device) should own the Resource's shared_ptr
-  // (directcly or via RsrcMgr, so unless an object that outlives the Renderer has a
+  // (directly or via RsrcMgr, so unless an object that outlives the Renderer has a
   // pointer to the resource we should never get in a state where the resource is
   // orphaned. Given the current level of resource exposure I'm not convinced we are
   // inthat safe zone yet.
-  RUNTIME_EX_ASSERT(!_rendererPtr.expired(),
+  RUNTIME_EX_ASSERT(!_deviceCtxPtr.expired(),
                     std::string(filename) + ":" + std::to_string(lineno) +
                         " The renderer for a resource of type " +
                         to_string(getResourceType()) +
@@ -79,32 +77,33 @@ void GLResource::validateRenderer_maybe_deprecate(const char* filename,
   // TODO(croot): check that the renderer is a valid renderer for this resource.
   // That means the renderer is the ownere of this resource or is a renderer
   // this resource is shared with.
-  Renderer* renderer = getRenderer();
-  CHECK(renderer);
+  DeviceContext* deviceCtx = getDeviceContext();
+  CHECK(deviceCtx);
 
   // TODO(scb):validateRenderer can't be const due to weak_ptr conversion. This would be
   // fixable by having a way to check the active renderer without using shared/weak ptrs
   // again, but that requires confidence that the owning renderer can't exprire while a
   // resource is alive
-  if (checkThread && !renderer->isActiveOnCurrentThread()) {
-    Renderer* activeRenderer = Renderer::getCurrentThreadRenderer();
+  if (checkThread && !deviceCtx->isActiveOnCurrentThread()) {
+    DeviceContext* activeDeviceCtx = DeviceContext::getCurrentThreadDevice();
 
     std::stringstream ss;
 
-    ss << filename << ":" << lineno << " The renderer for the resource of type "
+    ss << filename << ":" << lineno << " The device for the resource of type "
        << getResourceType()
        << " hasn't been properly activated on the current thread - threadId: "
-       << std::this_thread::get_id() << " Cannot use resource. Renderer : " << std::hex
-       << renderer << " - gpuId : " << renderer->getGpuId()
-       << ". Current active renderer: " << std::hex << activeRenderer
-       << " - gpuId: " << (activeRenderer ? activeRenderer->getGpuId() : -1);
+       << std::this_thread::get_id()
+       << " Cannot use resource. DeviceContext : " << std::hex << deviceCtx
+       << " - gpuId : " << deviceCtx->getGpuId()
+       << ". Current active device: " << std::hex << activeDeviceCtx
+       << " - gpuId: " << (activeDeviceCtx ? activeDeviceCtx->getGpuId() : -1);
 
     THROW_RUNTIME_EX(ss.str());
   }
 }
 
 void GLResource::validateUsability(const char* filename, int lineno, bool checkThread) {
-  validateRenderer_maybe_deprecate(filename, lineno, checkThread);
+  validateDevice_maybe_deprecate(filename, lineno, checkThread);
   isUsable(filename, lineno);
 }
 
@@ -143,6 +142,5 @@ const GLResourceShPtr GLResource::getSharedResourceFromPtr(const GLResource* rsr
   return rsrcMgr->getSharedResourcePtr(rsrc);
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

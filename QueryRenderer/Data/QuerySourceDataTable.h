@@ -27,9 +27,9 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   std::set<GpuId> getUsedGpuIds() const final;
 

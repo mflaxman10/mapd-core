@@ -702,8 +702,8 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
                                                  is_projection_query,
                                                  true);  // allocate local row data buffer
 
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> indvboData(row_count);
-  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> indiboData;
+  std::vector<::Rendering::GL::IndirectDrawVertexData> indvboData(row_count);
+  std::vector<::Rendering::GL::IndirectDrawIndexData> indiboData;
   if (use_index_buffer) {
     indiboData.resize(row_count);
   }
@@ -755,12 +755,11 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
                            lineDrawBufferData.secondary_vertices_ptr->size()) /
                               2 -
                           vertex_ctr;
-    indvboData[row_idx] =
-        ::Rendering::GL::Resources::IndirectDrawVertexData(numVerts, -1);
+    indvboData[row_idx] = ::Rendering::GL::IndirectDrawVertexData(numVerts, -1);
 
     if (use_index_buffer) {
       // TODO(adb): support indices and indirect draw index buffer
-      indiboData[row_idx] = ::Rendering::GL::Resources::IndirectDrawIndexData();
+      indiboData[row_idx] = ::Rendering::GL::IndirectDrawIndexData();
     }
 
     vertex_ctr += numVerts;
@@ -919,10 +918,9 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
       {num_vertex_bytes,
        0,
        data_query_result.num_data_bytes,
-       row_count * sizeof(::Rendering::GL::Resources::IndirectDrawVertexData),
-       use_index_buffer
-           ? row_count * sizeof(::Rendering::GL::Resources::IndirectDrawIndexData)
-           : 0});
+       row_count * sizeof(::Rendering::GL::IndirectDrawVertexData),
+       use_index_buffer ? row_count * sizeof(::Rendering::GL::IndirectDrawIndexData)
+                        : 0});
 
   std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(
       new ::QueryRenderer::QueryDataLayout(
@@ -1582,12 +1580,9 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                         "    count rows/polys per render group");
 
     // allocate rendering data
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> lineDrawData(
-        row_count);
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> polyDrawData(
-        poly_count);
-    std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> boundsDrawData(
-        row_count);
+    std::vector<::Rendering::GL::IndirectDrawVertexData> lineDrawData(row_count);
+    std::vector<::Rendering::GL::IndirectDrawVertexData> polyDrawData(poly_count);
+    std::vector<::Rendering::GL::IndirectDrawVertexData> boundsDrawData(row_count);
 
     // the target column indices we need
     std::vector<unsigned int> target_column_indices(resultTargets.size());
@@ -1768,11 +1763,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     ::QueryRenderer::PolyTableByteData polyByteData(
         {-1,  // default to keeping existing per-table cache
          static_cast<ssize_t>(lineDrawData.size() *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(polyDrawData.size() *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(boundsDrawData.size() *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(data_query_result.num_data_bytes)});
 
     if (bHaveNewVertexData) {
@@ -2122,13 +2117,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
   // the simple data we need to pass to Stage 2 to describe the SSBO
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
-  std::vector<::Rendering::GL::Resources::GLBufferAttrType> per_row_data_buffer_col_types;
+  std::vector<::Rendering::GL::GLBufferAttrType> per_row_data_buffer_col_types;
 
   // add rowid
   per_row_data_buffer_col_idxs.push_back(1);  // enforced to be 1
   per_row_data_ssbo_offsets.push_back(0);     // enforced to be 0
-  per_row_data_buffer_col_types.push_back(
-      ::Rendering::GL::Resources::GLBufferAttrType::INT64);
+  per_row_data_buffer_col_types.push_back(::Rendering::GL::GLBufferAttrType::INT64);
 
   // then the other attrs in buffer_col_idx order (implicit from being a std::set)
   for (const auto& o : other_buffer_col_idx_to_name) {
@@ -2139,12 +2133,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (gl_buffer_attr_type) {
-      case ::Rendering::GL::Resources::GLBufferAttrType::INT:
-      case ::Rendering::GL::Resources::GLBufferAttrType::UINT:
-      case ::Rendering::GL::Resources::GLBufferAttrType::INT64:
-      case ::Rendering::GL::Resources::GLBufferAttrType::UINT64:
-      case ::Rendering::GL::Resources::GLBufferAttrType::FLOAT:
-      case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE:
+      case ::Rendering::GL::GLBufferAttrType::INT:
+      case ::Rendering::GL::GLBufferAttrType::UINT:
+      case ::Rendering::GL::GLBufferAttrType::INT64:
+      case ::Rendering::GL::GLBufferAttrType::UINT64:
+      case ::Rendering::GL::GLBufferAttrType::FLOAT:
+      case ::Rendering::GL::GLBufferAttrType::DOUBLE:
         per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
         break;
       default:
@@ -2279,11 +2273,11 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     ::QueryRenderer::PolyTableByteData polyByteData(
         {static_cast<ssize_t>(vert_count * sizeof(double) * 2),
          static_cast<ssize_t>(row_count *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(poly_count *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(row_count *
-                              sizeof(::Rendering::GL::Resources::IndirectDrawVertexData)),
+                              sizeof(::Rendering::GL::IndirectDrawVertexData)),
          static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
 
     // create the in-situ buffers

@@ -1,13 +1,11 @@
 #ifndef QUERYRENDERER_UTILS_SHADERUTILS_H_
 #define QUERYRENDERER_UTILS_SHADERUTILS_H_
 
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
+#include <Rendering/Renderer/GL/Types.h>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 #include "../Marks/Types.h"
-
-#define QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS 0
 
 namespace QueryRenderer {
 
@@ -23,17 +21,11 @@ struct ShaderUtils {
   static void setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty& prop,
                                                    std::string& shaderSrc,
                                                    bool isUniform);
-  static std::string addShaderExtensionAndPreprocessorInfo(const std::string& shaderSrc);
 
   enum class ViewportBindMode { All, HeightWidth, Position };
-  static void bindViewportToShader(
-      const Rendering::GL::GLRenderer* renderer,
-      const Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
-      const ViewportBindMode bindPosition);
-
-#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
-  static void loadShaderSrcFromFile(const std::string& filename, std::string& shaderSrc);
-#endif
+  static void bindViewportToShader(const Rendering::GL::OpenGLContext* glContext,
+                                   const Rendering::GL::GLShaderShPtr& shaderPtr,
+                                   const ViewportBindMode bindPosition);
 };
 
 }  // namespace QueryRenderer

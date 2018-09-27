@@ -19,7 +19,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 struct IndirectDrawVertexData {
   unsigned int count;
@@ -83,7 +82,6 @@ struct IndirectDrawIndexData {
   }
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

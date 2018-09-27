@@ -6,7 +6,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 template <class... Args>
 class GLVertexArrayResource {
@@ -107,10 +106,9 @@ class GLVertexArrayResource {
   std::map<GLVertexArray*, GLVertexArrayWkPtr> _vaoRefs;
 
   friend class ::Rendering::GL::GLResourceManager;
-  friend class ::Rendering::GL::Resources::GLVertexArray;
+  friend class ::Rendering::GL::GLVertexArray;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

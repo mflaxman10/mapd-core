@@ -1,13 +1,13 @@
-#include "QueryRenderer.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
-#include <Rendering/Window.h>
+
 #include "Data/QueryDataTable.h"
 #include "Data/Utils.h"
 #include "Marks/BaseMark.h"
 #include "Marks/Utils.h"
 #include "Projections/Projection.h"
 #include "Projections/Utils.h"
+#include "QueryRenderer.h"
 #include "QueryRendererContext.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryFramebuffer.h"
@@ -28,11 +28,10 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::Renderer;
-using ::Rendering::RendererShPtr;
-using ::Rendering::WindowShPtr;
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::FboBind;
+using ::Rendering::DeviceContext;
+using ::Rendering::DeviceContextShPtr;
+using ::Rendering::GL::FboBind;
+using ::Rendering::GL::OpenGLContext;
 
 static const GpuId EMPTY_GPUID = 1000000000;
 
@@ -81,14 +80,14 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              const std::string& userId,
                              const int widgetId,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
-                             ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
+                             ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
     : _ctx(new QueryRendererContext(cudaMgr,
                                     userId,
                                     widgetId,
                                     qrmGpuCache,
-                                    shaderLibrary,
+                                    shaderBuilder,
                                     doHitTest,
                                     doDepthTest))
     , _pboGpu(EMPTY_GPUID)
@@ -135,7 +134,8 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
     qrmItr = qrmPerGpuDataPtr->find(qrmGpuCache->getCompositorGpuId());
     CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
-    ::Rendering::Renderer::ContextGuard ctx_guard((*qrmItr)->rendererPtr.get(), false);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
+                                                       false);
     (*qrmItr)->resize(width, height, compositorPtr, distCompPtr);
 
     // resize the non-compositor gpu framebuffers last
@@ -145,13 +145,14 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
     distCompPtr = nullptr;
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
       if (gpuDataItr->gpuId != (*qrmItr)->gpuId) {
-        ctx_guard.activate(gpuDataItr->rendererPtr.get());
+        ctx_guard.activate(gpuDataItr->deviceContextPtr.get());
         gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
       }
     }
   } else {
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
-      ::Rendering::Renderer::ContextGuard ctx_guard(gpuDataItr->rendererPtr.get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(
+          gpuDataItr->deviceContextPtr.get(), false);
       gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
     }
   }
@@ -678,7 +679,8 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       auto itr = qrmPerGpuData->find(_pboGpu);
       CHECK(itr != qrmPerGpuData->end());
 
-      ::Rendering::Renderer::ContextGuard ctx_guard((*itr)->rendererPtr.get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+                                                         false);
       _pbo1A->resize(width, height);
       if (_pbo1B) {
         _pbo1B->resize(width, height);
@@ -790,8 +792,8 @@ void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus,
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
     }
 
-    ::Rendering::Renderer::ContextGuard ctx_guard((*qrmItr)->rendererPtr.get(),
-                                                  makeContextInactive);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
+                                                       makeContextInactive);
 
     auto widthToUse = (width < 0 ? _ctx->getWidth() : width);
     auto heightToUse = (height < 0 ? _ctx->getHeight() : height);
@@ -819,8 +821,8 @@ void QueryRenderer::_releasePbo(bool makeContextInactive) {
         CHECK(itr != qrmPerGpuData->end())
             << "Couldn't find gpu data for gpuid: " << _pboGpu << ". Can't release pb";
 
-        ::Rendering::Renderer::ContextGuard ctx_guard((*itr)->rendererPtr.get(),
-                                                      makeContextInactive);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+                                                           makeContextInactive);
 
         if (_pbo1A) {
           _pbo1A = nullptr;
@@ -887,7 +889,8 @@ void QueryRenderer::_releaseLineOrPolyBuffers() {
     auto qrmPerGpuData = qrmGpuCache->perGpuData;
     if (qrmPerGpuData) {
       for (auto dataPtr : *qrmPerGpuData) {
-        ::Rendering::Renderer::ContextGuard ctx_guard(dataPtr->rendererPtr.get(), false);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+            dataPtr->deviceContextPtr.get(), false);
         dataPtr->releaseLineAndPolyBuffers();
       }
     }
@@ -943,7 +946,8 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData->find(gpuId);
       CHECK(itr != qrmPerGpuData->end());
-      ::Rendering::Renderer::ContextGuard ctx_guard((*itr)->rendererPtr.get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+                                                         false);
 
       if (prevScale) {
         prevScale->accumulationPostRender(gpuId);
@@ -953,8 +957,8 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
         activeScale->accumulationPreRender(gpuId);
       }
 
-      auto glRenderer = (*itr)->getGLRenderer_deprecate();
-      CHECK(glRenderer != nullptr);
+      auto glContext = (*itr)->_getGLContext_deprecate();
+      CHECK(glContext != nullptr);
 
       auto framebufferPtr = (*itr)->getRenderFramebuffer();
 
@@ -963,38 +967,38 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpuId) + ". Cannot render.");
 
-      // need to set the hit test / depth test before the bindToRenderer()
+      // need to set the hit test / depth test before the bindToDeviceContext()
       // TODO(croot): may want to change this API
 
       if (i == 0) {
         framebufferPtr->setHitTest(doHitTest);
         framebufferPtr->setDepthTest(doDepthTest);
 
-        // TODO(croot): enable a push/pop state stack for the renderer state...
-        glRenderer->enable(GL_BLEND);
-        glRenderer->setEnabled(GL_MULTISAMPLE, !activeScale);
-        glRenderer->setBlendEquation(GL_FUNC_ADD);
-        glRenderer->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        // TODO(croot): enable a push/pop state stack for the DeviceContext state...
+        glContext->enable(GL_BLEND);
+        glContext->setEnabled(GL_MULTISAMPLE, !activeScale);
+        glContext->setBlendEquation(GL_FUNC_ADD);
+        glContext->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
-        glRenderer->disable(GL_DEPTH_TEST);
+        glContext->disable(GL_DEPTH_TEST);
 
-        glRenderer->setViewport(0, 0, ctx->getWidth(), ctx->getHeight());
-        glRenderer->setClearColor(0, 0, 0, 0);
+        glContext->setViewport(0, 0, ctx->getWidth(), ctx->getHeight());
+        glContext->setClearColor(0, 0, 0, 0);
       }
 
-      framebufferPtr->bindToRenderer(glRenderer);
+      framebufferPtr->bindToDeviceContext(glContext);
 
       if (i == 0 || usedGpus.size() > 1) {
         // clear framebuffer on first pass thru or on every pass if
         // there are more than 1 gpus (the compositor will handle the
         // composite after every pass, and therefore the render framebuffer
         // should be cleared every pass)
-        glRenderer->clearAll();
+        glContext->clearAll();
       }
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx->_geomConfigs[i]->draw(glRenderer, gpuId)) {
+      if (ctx->_geomConfigs[i]->draw(glContext, gpuId)) {
         passGpus.insert(gpuId);
       }
 
@@ -1009,7 +1013,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 #endif
 
       if (perPassGpuCB) {
-        perPassGpuCB((*itr)->rendererPtr.get(),
+        perPassGpuCB((*itr)->deviceContextPtr.get(),
                      framebufferPtr,
                      width,
                      height,
@@ -1055,18 +1059,19 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData->find(gpuId);
-      ::Rendering::Renderer::ContextGuard ctx_guard((*itr)->rendererPtr.get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+                                                         false);
       activeScale->accumulationPostRender(gpuId);
     }
   }
 }
 
-void QueryRenderer::render(bool inactivateRendererOnThread) {
-  _render(_ctx->getUsedGpus(), inactivateRendererOnThread);
+void QueryRenderer::render(bool inactivateDeviceOnThread) {
+  _render(_ctx->getUsedGpus(), inactivateDeviceOnThread);
 }
 
 void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
-                            const bool inactivateRendererOnThread) {
+                            const bool inactivateDeviceOnThread) {
   try {
     // update everything marked dirty before rendering
     _update();
@@ -1084,23 +1089,23 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
       auto qrmItr = qrmPerGpuDataPtr->find((*usedGpus.begin()));
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
       if (numGpusToRender == 1) {
-        auto renderer = (*qrmItr)->getGLRenderer_deprecate();
+        auto glContext = (*qrmItr)->_getGLContext_deprecate();
         auto usedFbo = (*qrmItr)->getRenderFramebuffer();
         QueryRenderer::renderPasses(qrmPerGpuDataPtr,
                                     _ctx.get(),
                                     {(*qrmItr)->gpuId},
                                     nullptr,
-                                    [&renderer](const std::set<GpuId>&,
-                                                const std::set<GpuId>&,
-                                                size_t,
-                                                size_t,
-                                                bool,
-                                                bool,
-                                                int,
-                                                ScaleShPtr& accumulatorScalePtr) {
+                                    [&glContext](const std::set<GpuId>&,
+                                                 const std::set<GpuId>&,
+                                                 size_t,
+                                                 size_t,
+                                                 bool,
+                                                 bool,
+                                                 int,
+                                                 ScaleShPtr& accumulatorScalePtr) {
                                       if (accumulatorScalePtr) {
                                         accumulatorScalePtr->renderAccumulation(
-                                            renderer, renderer->getGpuId());
+                                            glContext, glContext->getGpuId());
                                       }
                                     });
 
@@ -1111,7 +1116,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
 
         if (_ctx->doHitTest()) {
           CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
-                usedFbo->getRenderer()->getGpuId() == _pboGpu);
+                usedFbo->getDeviceContext()->getGpuId() == _pboGpu);
           usedFbo->copyRowIdBufferToPbo(_pbo1A, true);
           if (_id1BPixels && _pbo1B) {
             usedFbo->copyRowIdBufferToPbo(_pbo1B, false);
@@ -1135,8 +1140,9 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
 
         if (_ctx->doHitTest()) {
           CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
-                usedFbo->getRenderer()->getGpuId() == _pboGpu);
-          ::Rendering::Renderer::ContextGuard ctx_guard(usedFbo->getRenderer(), false);
+                usedFbo->getDeviceContext()->getGpuId() == _pboGpu);
+          ::Rendering::DeviceContext::ContextGuard ctx_guard(usedFbo->getDeviceContext(),
+                                                             false);
 
           usedFbo->copyRowIdBufferToPbo(_pbo1A, true);
           if (_id1BPixels && _pbo1B) {
@@ -1150,10 +1156,10 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
     }
 
     // TODO(scb) ContextGuard
-    if (inactivateRendererOnThread) {
-      auto currRenderer = Rendering::Renderer::getCurrentThreadRenderer();
-      if (currRenderer) {
-        currRenderer->makeInactive();
+    if (inactivateDeviceOnThread) {
+      auto currDevice = Rendering::DeviceContext::getCurrentThreadDevice();
+      if (currDevice) {
+        currDevice->makeInactive();
       }
     }
 
@@ -1173,16 +1179,15 @@ QueryFramebufferShPtr QueryRenderer::_runAntialiasingPass(
     const RootPerGpuDataShPtr& gpuData,
     QueryFramebufferShPtr& rndrFbo) {
   auto aaPassPtr = gpuData->getSMAAPassPtr();
-  // auto renderer = rndrFbo->getGLRenderer();
-  auto renderer = gpuData->getGLRenderer_deprecate();
+  auto glContext = gpuData->_getGLContext_deprecate();
   auto outputFbo = gpuData->getAntiAliasingFramebuffer();
-  CHECK(aaPassPtr && renderer->getGpuId() == gpuData->gpuId && outputFbo);
+  CHECK(aaPassPtr && glContext->getGpuId() == gpuData->gpuId && outputFbo);
 
   auto inFbo = rndrFbo->getGLFramebuffer();
   auto outFbo = outputFbo->getGLFramebuffer();
   const auto width = _ctx->getWidth();
   const auto height = _ctx->getHeight();
-  aaPassPtr->runPass(width, height, renderer, inFbo, outFbo);
+  aaPassPtr->runPass(width, height, glContext, inFbo, outFbo);
 
   // TODO(croot): should this be in QueryRenderSMAAPass::runPass?
   if (rndrFbo->getNumSamples() > 1) {
@@ -1215,7 +1220,7 @@ RawRenderData QueryRenderer::renderRawData() {
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
       QueryFramebufferShPtr finalFboToUse;
       if (numGpusToRender == 1) {
-        auto renderer = (*qrmItr)->rendererPtr.get();
+        auto deviceContext = (*qrmItr)->deviceContextPtr.get();
         auto usedFbo = (*qrmItr)->getRenderFramebuffer();
         finalFboToUse = usedFbo;
         auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
@@ -1229,7 +1234,7 @@ RawRenderData QueryRenderer::renderRawData() {
             // support a more context driven render flow, where we setup a context class.
             // This will likely be necessary for Vulkan support anyway, since this will
             // all have to be baked into a Pipeline.
-            [this, &qrmItr, &aaFbo, &renderer, &rtn, &usedFbo, &finalFboToUse](
+            [this, &qrmItr, &aaFbo, &deviceContext, &rtn, &usedFbo, &finalFboToUse](
                 const std::set<GpuId>& renderUsedGpus,
                 const std::set<GpuId>& passUsedGpus,
                 size_t width,
@@ -1240,7 +1245,7 @@ RawRenderData QueryRenderer::renderRawData() {
                 ScaleShPtr& accumulatorScalePtr) {
               QueryFramebufferShPtr fboToUse = usedFbo;
               if (passUsedGpus.size()) {
-                usedFbo->bindToRenderer(renderer);
+                usedFbo->bindToDeviceContext(deviceContext);
                 CHECK(passUsedGpus.size() == 1);
 
                 std::shared_ptr<uint32_t> rowIdA, rowIdB;
@@ -1248,7 +1253,7 @@ RawRenderData QueryRenderer::renderRawData() {
 
                 if (accumulatorScalePtr) {
                   auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(
-                      renderer->getGpuId());
+                      deviceContext->getGpuId());
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();
@@ -1304,8 +1309,8 @@ RawRenderData QueryRenderer::renderRawData() {
                   rtn.addColorRenderPass(
                       passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                 }
-                renderer->setClearColor(0, 0, 0, 0);
-                renderer->clearAll();
+                deviceContext->setClearColor(0, 0, 0, 0);
+                deviceContext->clearAll();
                 finalFboToUse = fboToUse;
               } else {
                 rtn.addEmptyRenderPass(passCnt, width, height);
@@ -1337,10 +1342,10 @@ RawRenderData QueryRenderer::renderRawData() {
                 int passCnt,
                 ScaleShPtr& accumulatorScalePtr) {
               if (passUsedGpus.size()) {
-                auto renderer = compositorPtr->getRenderer();
-                ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+                auto deviceContext = compositorPtr->getDeviceContext();
+                ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
                 auto fboToUse = compositorPtr->getFramebuffer();
-                fboToUse->bindToRenderer(renderer);
+                fboToUse->bindToDeviceContext(deviceContext);
 
                 std::shared_ptr<uint32_t> rowIdA, rowIdB;
                 std::shared_ptr<int32_t> tableId;
@@ -1397,16 +1402,16 @@ RawRenderData QueryRenderer::renderRawData() {
                   rtn.addColorRenderPass(
                       passCnt, width, height, 4, pixels, rowIdA, rowIdB, tableId);
                 }
-                renderer->setClearColor(0, 0, 0, 0);
-                renderer->clearAll();
+                deviceContext->setClearColor(0, 0, 0, 0);
+                deviceContext->clearAll();
               }
             });
 
         if (finalFboToUse->getNumSamples() > 1) {
           if (_ctx->doHitTest()) {
             // only need to blit the id buffers
-            auto renderer = finalFboToUse->getRenderer();
-            ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+            auto deviceContext = finalFboToUse->getDeviceContext();
+            ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
             finalFboToUse->blitToFramebuffer(
                 *aaFbo, 0, 0, _ctx->getWidth(), _ctx->getHeight(), false, true, false);
           }
@@ -1417,10 +1422,10 @@ RawRenderData QueryRenderer::renderRawData() {
       }
 
       if (finalFboToUse && _ctx->doHitTest()) {
-        auto renderer = finalFboToUse->getRenderer();
+        auto deviceContext = finalFboToUse->getDeviceContext();
         CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
-              renderer->getGpuId() == _pboGpu);
-        ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+              deviceContext->getGpuId() == _pboGpu);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 
         finalFboToUse->copyRowIdBufferToPbo(_pbo1A, true);
         if (_id1BPixels && _pbo1B) {
@@ -1484,28 +1489,28 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
         CHECK(qrmGpuCache->compositorPtr);
 
-        auto renderer = qrmGpuCache->compositorPtr->getRenderer();
-        ::Rendering::Renderer::ContextGuard ctx_guard(renderer, true);
+        auto deviceContext = qrmGpuCache->compositorPtr->getDeviceContext();
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
         auto framebufferPtr = (*itr)->getAntiAliasingFramebuffer().get();
         if (framebufferPtr) {
-          framebufferPtr->bindToRenderer(renderer, FboBind::READ);
+          framebufferPtr->bindToDeviceContext(deviceContext, FboBind::READ);
           pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
         } else {
           pixelsPtr = qrmGpuCache->compositorPtr->readColorBuffer(0, 0, width, height);
         }
       } else {
-        auto renderer = (*itr)->rendererPtr.get();
+        auto deviceContext = (*itr)->deviceContextPtr.get();
         auto framebufferPtr = (*itr)->getAntiAliasingFramebuffer().get();
         if (!framebufferPtr) {
           framebufferPtr = (*itr)->getRenderFramebuffer().get();
         }
-        CHECK(renderer != nullptr);
-        CHECK(framebufferPtr && framebufferPtr->getRenderer() == renderer);
+        CHECK(deviceContext != nullptr);
+        CHECK(framebufferPtr && framebufferPtr->getDeviceContext() == deviceContext);
 
-        ::Rendering::Renderer::ContextGuard ctx_guard(renderer, true);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
-        framebufferPtr->bindToRenderer(renderer, FboBind::READ);
+        framebufferPtr->bindToDeviceContext(deviceContext, FboBind::READ);
         pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
       }
     } else if (width > 0 && height > 0) {
@@ -1556,8 +1561,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     std::shared_ptr<unsigned char> pixelsPtr = nullptr;
     auto qrmGpuCache = _ctx->getRootGpuCache();
     auto distCompositorPtr = qrmGpuCache->getDistributedCompositorPtr();
-    auto renderer = distCompositorPtr->getRenderer();
-    CHECK(renderer);
+    auto deviceContext = distCompositorPtr->getDeviceContext();
+    CHECK(deviceContext);
 
     size_t width = getWidth(), height = getHeight();
     if (buffers.size()) {
@@ -1568,17 +1573,18 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     setWidthHeight(width, height);
     if (_ctx->doHitTest() &&
         ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
-      _createPbo({renderer->getGpuId()}, width, height);
+      _createPbo({deviceContext->getGpuId()}, width, height);
     }
 
     if (width > 0 && height > 0) {
       if (buffers.size()) {
         auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
-        auto qrmItr = qrmPerGpuDataPtr->find(renderer->getGpuId());
+        auto qrmItr = qrmPerGpuDataPtr->find(deviceContext->getGpuId());
         CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
-        ::Rendering::Renderer::ContextGuard ctx_guard(renderer,
-                                                      false);  // TODO(scb): deactivate?
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+            deviceContext,
+            false);  // TODO(scb): deactivate?
         distCompositorPtr->render(_ctx, buffers);
 
         auto fbo = distCompositorPtr->getFramebufferPtr();
@@ -1587,7 +1593,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         if (_ctx->doHitTest()) {
           // copy row/table id data over to the pbos for lazy device->host transfer
           CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
-                renderer->getGpuId() == _pboGpu);
+                deviceContext->getGpuId() == _pboGpu);
           fbo->copyRowIdBufferToPbo(_pbo1A, true);
           if (_id1BPixels && _pbo1B) {
             fbo->copyRowIdBufferToPbo(_pbo1B, false);
@@ -1645,7 +1651,8 @@ bool QueryRenderer::_updateIdBuffers() {
       auto itr = qrmPerGpuData->find(_pboGpu);
 
       if (itr != qrmPerGpuData->end()) {
-        ::Rendering::Renderer::ContextGuard ctx_guard((*itr)->rendererPtr.get(), true);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+                                                           true);
         _pbo1A->readIdBuffer(width, height, rawIds1A);
         if (_id1BPixels && _pbo1B) {
           auto rawIds1B = _id1BPixels->getDataPtr();

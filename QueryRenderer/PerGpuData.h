@@ -55,7 +55,7 @@ typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup>
 
 struct RootPerGpuData {
   GpuId gpuId;
-  Rendering::RendererShPtr rendererPtr;
+  Rendering::DeviceContextShPtr deviceContextPtr;
   QueryResultVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
@@ -85,8 +85,8 @@ struct RootPerGpuData {
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
 
-  ::Rendering::RendererShPtr getRendererShPtr();
-  ::Rendering::GL::GLRenderer* getGLRenderer_deprecate();
+  ::Rendering::DeviceContextShPtr getDeviceContextShPtr();
+  ::Rendering::GL::OpenGLContext* _getGLContext_deprecate();
   ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
   void resize(const uint32_t width,
@@ -157,7 +157,7 @@ struct BasePerGpuData {
   RootPerGpuDataShPtr getRootPerGpuData() const { return rootPerGpuData.lock(); }
   ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
-  ::Rendering::RendererShPtr getRendererShPtr();
+  ::Rendering::DeviceContextShPtr getDeviceContextShPtr();
 
   virtual void resize(uint32_t width,
                       uint32_t height,

@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_QUERYDATATABLE_H_
 #define QUERYRENDERER_QUERYDATATABLE_H_
 
-#include <Rendering/Renderer.h>
+#include <Rendering/DeviceContext.h>
 #include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 
@@ -50,7 +50,8 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
     ~PerGpuData() {
       // TODO(scb) yes this is slightly obnoxious for now, but need to get context binding
       // working through a single RAII class. More localized refactors to come later
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -84,9 +85,9 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
@@ -295,9 +296,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   std::set<std::string> getAllAttrNames() const final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -341,7 +342,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   void _readFromCsvFile(const std::string& filename);
 
   void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const;
-  std::pair<::Rendering::GL::Resources::GLBufferLayoutShPtr,
+  std::pair<::Rendering::GL::GLBufferLayoutShPtr,
             std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData() const;
 

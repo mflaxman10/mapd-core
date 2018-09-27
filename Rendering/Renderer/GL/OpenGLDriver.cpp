@@ -1,0 +1,250 @@
+#include <glbinding/Binding.h>
+#include <glbinding/ContextInfo.h>
+#include <glbinding/gl/extension.h>
+#include <glbinding/gl/gl.h>
+
+#include <Shared/scope.h>
+
+#include "MapDGL.h"
+#include "OpenGLDriver.h"
+#include "Resources/GLBufferLayout.h"
+#include "TypeGL.h"
+#include "Types.h"
+#include "egl/EglPlatform.h"
+
+#include <array>
+#include <string>
+
+using namespace gl;
+
+namespace Rendering {
+namespace GL {
+
+struct extensionCapability {
+  DriverCapability capability;
+  std::vector<std::string> extList;
+};
+
+// clang-format off
+const std::vector<extensionCapability> extensionCapabilities{
+    {DriverCapability::Int64VertexAttribs, {"GL_NV_vertex_attrib_integer_64bit"}},
+    {DriverCapability::SpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
+    {DriverCapability::NoError, {"GL_KHR_no_error"}},
+    {DriverCapability::PipelineStats, {"GL_ARB_pipeline_statistics_query"}},
+    {DriverCapability::ShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
+    {DriverCapability::ExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
+    {DriverCapability::ExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
+// clang-format on
+
+OpenGLDriver::OpenGLDriver() {
+  _platformPtr = std::make_unique<EglPlatform>();
+  CHECK(_platformPtr);
+
+  _initializePlatform();
+
+  GLBaseBufferLayout::initializeAttributeTypes(
+      _queryCapability(DriverCapability::Int64VertexAttribs));
+
+  // Check OpenGL version >= 4.5
+  MajorMinorPair gl_vers = _platformPtr->_getOpenGLVersion();
+  RUNTIME_EX_ASSERT(gl_vers.first == 4,
+                    "OpenGL version 4.x required. Current major version: " +
+                        std::to_string(gl_vers.first));
+  RUNTIME_EX_ASSERT(
+      gl_vers.second >= 5,
+      "OpenGL versions earlier than 4.5 are not supported. Current OpenGL version: " +
+          std::to_string(gl_vers.first) + "." + std::to_string(gl_vers.second));
+
+  // TODO(scb): driver profiling API. This should include the Vulkan / GL 4.6
+  // pipeline stats and the GLProfiler class (updated to support vulkan).
+  // enableProfiling();
+}
+
+OpenGLDriver::~OpenGLDriver() {}
+
+void OpenGLDriver::_initializePlatform() {
+  _platformPtr->_createInitContext();
+  ScopeGuard const initContextGuard = [&] { _platformPtr->_destroyInitContext(); };
+  _initExtensionsAndCapabilities();
+}
+
+bool OpenGLDriver::_queryCapability(const DriverCapability cap) const {
+  return _driverCapabilities.find(cap) != _driverCapabilities.end();
+}
+
+bool OpenGLDriver::_supportsGLExtension(const std::string& extStr) const {
+  return _supportedGLExtensions.find(extStr) != _supportedGLExtensions.end();
+}
+
+bool OpenGLDriver::_supportsSpirvExtension(const std::string& extStr) const {
+  return _supportedSpirvExtensions.find(extStr) != _supportedSpirvExtensions.end();
+}
+
+uint32_t OpenGLDriver::_getNumGpus() const {
+  return _platformPtr->_getNumGpus();
+}
+
+DeviceContextShPtr OpenGLDriver::_createDeviceContext(
+    const Settings::WindowSettings& windowSettings,
+    const Settings::RendererSettings& rendererSettings) {
+  // TODO(scb): check required versus available OpenGL version
+  return _platformPtr->_createDeviceContext(windowSettings, rendererSettings);
+}
+
+void OpenGLDriver::_initExtensionsAndCapabilities() {
+  // An openGL context must be active before calling this function.
+  // We perform this checking while enumerating devices with the default 'init'
+  // eglcontext.
+  _supportedGLExtensions.clear();
+  GLint num_extensions = 0;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &num_extensions));
+  for (GLint i = 0; i < num_extensions; ++i) {
+    _supportedGLExtensions.emplace(
+        (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
+  }
+
+  for (const auto ext_cap : extensionCapabilities) {
+    bool is_supported = true;
+    for (const auto extension : ext_cap.extList) {
+      if (!_supportsGLExtension(extension)) {
+        is_supported = false;
+        break;
+      }
+    }
+    if (is_supported) {
+      _driverCapabilities.insert(ext_cap.capability);
+    }
+  }
+
+  // Gather spir-v extension list if available
+  if (_queryCapability(DriverCapability::SpirV)) {
+    _supportedSpirvExtensions.clear();
+    GLint num_spirv_extensions;
+    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
+    for (GLint i = 0; i < num_spirv_extensions; ++i) {
+      _supportedSpirvExtensions.emplace(
+          (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
+    }
+  }
+
+  // Build the extension string to prepend to the GLSL shaders
+  if (_supportsGLExtension("GL_NV_gpu_shader5")) {
+    _shaderExtensionStr =
+        "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
+  } else if (_supportsGLExtension("GL_ARB_gpu_shader5") &&
+             _supportsGLExtension("GL_ARB_gpu_shader_int64")) {
+    _shaderExtensionStr =
+        "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : "
+        "enable\n#define "
+        "EXT_GL_ARB_gpu_shader5 1\n";
+  } else if (_supportsGLExtension("GL_AMD_gpu_shader_int64")) {
+    _shaderExtensionStr =
+        "#extension GL_AMD_gpu_shader_int64 : enable\n#define "
+        "EXT_GL_AMD_gpu_shader_int64 1\n";
+  }
+}
+
+std::string OpenGLDriver::_getShaderTypeDefinesMacro() const {
+  // creates all the macros for the GL types to be used
+  // in shaders that need pre-processing of types in #if/#elif
+  // This must be called with a gl context active
+  // NOTE: can't use GL_ as the prefix as those are considered
+  // reserved words, so using _GL_ as the prefix
+
+  std::string rtn =
+      ""
+      "#define BOOL " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL)) +
+      "\n"
+      "#define BOOL_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC2)) +
+      "\n"
+      "#define BOOL_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC3)) +
+      "\n"
+      "#define BOOL_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC4)) +
+      "\n"
+      "#define INT " +
+      std::to_string(static_cast<unsigned int>(GL_INT)) +
+      "\n"
+      "#define INT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC2)) +
+      "\n"
+      "#define INT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC3)) +
+      "\n"
+      "#define INT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_INT_VEC4)) +
+      "\n"
+      "#define FLOAT " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT)) +
+      "\n"
+      "#define FLOAT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC2)) +
+      "\n"
+      "#define FLOAT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC3)) +
+      "\n"
+      "#define FLOAT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC4)) +
+      "\n"
+      "#define DOUBLE " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE)) +
+      "\n"
+      "#define DOUBLE_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC2)) +
+      "\n"
+      "#define DOUBLE_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC3)) +
+      "\n"
+      "#define DOUBLE_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC4)) +
+      "\n"
+      "#define UNSIGNED_INT " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC2 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC2)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC3 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3)) +
+      "\n"
+      "#define UNSIGNED_INT_VEC4 " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
+  if (_queryCapability(DriverCapability::Int64VertexAttribs)) {
+    rtn +=
+        ""
+        "#define UNSIGNED_INT64_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC2_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC3_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
+        "\n"
+        "#define UNSIGNED_INT64_VEC4_NV " +
+        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
+        "\n"
+        "#define INT64_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
+        "\n"
+        "#define INT64_VEC2_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
+        "\n"
+        "#define INT64_VEC3_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
+        "\n"
+        "#define INT64_VEC4_NV " +
+        std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
+  }
+  return rtn + "\n";
+}
+
+std::string OpenGLDriver::_getShaderExtensionStr() const {
+  return _shaderExtensionStr;
+}
+
+}  // namespace GL
+}  // namespace Rendering

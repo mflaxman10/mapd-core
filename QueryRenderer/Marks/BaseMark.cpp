@@ -1,16 +1,20 @@
 #include "BaseMark.h"
+
 #include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <regex>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
+
 #include "../Projections/Projection.h"
 #include "../Scales/Utils.h"
 #include "../Utils/ShaderUtils.h"
 #include "MarkProjectionShaderPolicy.h"
 
+#include <regex>
+
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::OpenGLContext;
+using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
     const QueryRendererContextShPtr& ctx,
@@ -796,27 +800,27 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
   }
 
   // TODO(croot): make thread safe?
-  GLRenderer* currRenderer = nullptr;
+  OpenGLContext* glContext = nullptr;
 
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
     CHECK(qrmGpuData);
 
-    currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    CHECK(currRenderer != nullptr);
-    ::Rendering::Renderer::ContextGuard ctx_guard(currRenderer, false);
-    GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
+    glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    CHECK(glContext != nullptr);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
+    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
     bool deleteVao = true;
     if (itr.second.shaderPtr &&
         (!itr.second.vaoPtr || _propsDirty || !dataPtr || forceFill ||
          (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
-      currRenderer->bindShader(itr.second.shaderPtr);
+      glContext->bindShader(itr.second.shaderPtr);
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
-      _buildFillVAO(itr.first, currRenderer, rsrcMgr, itr.second);
+      _buildFillVAO(itr.first, glContext, rsrcMgr, itr.second);
       deleteVao = false;
     } else if (!itr.second.shaderPtr || deleteVao) {
       itr.second.vaoPtr = nullptr;
@@ -825,9 +829,9 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
 
     if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty ||
                                        !dataPtr || forceStroke || !deleteVao)) {
-      currRenderer->bindShader(itr.second.strokeShaderPtr);
+      glContext->bindShader(itr.second.strokeShaderPtr);
 
-      _buildStrokeVAO(itr.first, currRenderer, rsrcMgr, itr.second);
+      _buildStrokeVAO(itr.first, glContext, rsrcMgr, itr.second);
     } else if (!itr.second.strokeShaderPtr || deleteVao) {
       itr.second.strokeVaoPtr = nullptr;
       itr.second.extraStrokeVaos.clear();
@@ -877,8 +881,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         CHECK(beginItr != _perGpuData.end());
 
         // TODO(scb): restore state?
-        ::Rendering::Renderer::ContextGuard ctx_guard(
-            beginItr->second.getRendererShPtr().get(), false);
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+            beginItr->second.getDeviceContextShPtr().get(), false);
 
         std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -916,10 +920,11 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
         }
 
-        auto renderer = (*qrmItr)->getRendererShPtr();
-        CHECK(renderer);
-        ctx_guard.activate(renderer.get());
-        auto rsrcMgr = dynamic_cast<GLRenderer*>(renderer.get())->getResourceManager();
+        auto deviceContext = (*qrmItr)->getDeviceContextShPtr();
+        CHECK(deviceContext);
+        ctx_guard.activate(deviceContext.get());
+        auto rsrcMgr =
+            dynamic_cast<OpenGLContext*>(deviceContext.get())->getResourceManager();
 
         if (beginItr->second.shaderPtr) {
           // TODO(croot): make resource copy constructors which appropriately
@@ -980,8 +985,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           CHECK(beginItr != _perGpuData.end() && beginItr->second.shaderPtr);
 
           // TODO(scb): restore state?
-          ::Rendering::Renderer::ContextGuard ctx_guard(
-              beginItr->second.getRendererShPtr().get(), false);
+          ::Rendering::DeviceContext::ContextGuard ctx_guard(
+              beginItr->second.getDeviceContextShPtr().get(), false);
 
           std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -1021,9 +1026,9 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
                 beginItr->second.extraStrokeShaders[i]->getGeometrySource();
           }
 
-          auto renderer = (*qrmItr)->getRendererShPtr();
-          CHECK(renderer);
-          ctx_guard.activate(renderer.get());
+          auto deviceContext = (*qrmItr)->getDeviceContextShPtr();
+          CHECK(deviceContext);
+          ctx_guard.activate(deviceContext.get());
 
           auto rsrcMgr = (*qrmItr)->getResourceManagerShPtr().get();
 
@@ -1088,23 +1093,23 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   if (createdNewGpuRsrc) {
     for (auto& itr : _perGpuData) {
       if (!itr.second.vaoPtr) {
-        auto renderer = itr.second.getRendererShPtr();
-        CHECK(renderer);
-        auto glRenderer = dynamic_cast<GLRenderer*>(renderer.get());
-        auto rsrcMgr = glRenderer->getResourceManager();
-        ::Rendering::Renderer::ContextGuard ctx_guard(glRenderer, false);
+        auto deviceContext = itr.second.getDeviceContextShPtr();
+        CHECK(deviceContext);
+        auto glContext = dynamic_cast<OpenGLContext*>(deviceContext.get());
+        auto rsrcMgr = glContext->getResourceManager();
+        ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
         if (itr.second.shaderPtr) {
-          glRenderer->bindShader(itr.second.shaderPtr);
-          _buildFillVAO(itr.first, glRenderer, rsrcMgr, itr.second);
+          glContext->bindShader(itr.second.shaderPtr);
+          _buildFillVAO(itr.first, glContext, rsrcMgr, itr.second);
         } else {
           itr.second.vaoPtr = nullptr;
           itr.second.extraFillVaos.clear();
         }
 
         if (itr.second.strokeShaderPtr) {
-          glRenderer->bindShader(itr.second.strokeShaderPtr);
-          _buildStrokeVAO(itr.first, glRenderer, rsrcMgr, itr.second);
+          glContext->bindShader(itr.second.strokeShaderPtr);
+          _buildStrokeVAO(itr.first, glContext, rsrcMgr, itr.second);
         } else {
           itr.second.strokeVaoPtr = nullptr;
           itr.second.extraStrokeVaos.clear();
@@ -1115,7 +1120,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 }
 
 void BaseMark::_buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::OpenGLContext* glContext,
                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
@@ -1123,7 +1128,7 @@ void BaseMark::_buildFillVAO(const GpuId& gpuId,
 }
 
 void BaseMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::OpenGLContext* glContext,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
@@ -1417,9 +1422,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        *ssboName,
-        *ssboInstanceName,
-        ::Rendering::GL::Resources::StorageQualifier::BUFFER);
+        *ssboName, *ssboInstanceName, ::Rendering::GL::StorageQualifier::BUFFER);
 
     for (auto& shaderSrc : shaderSrcs) {
       boost::replace_first(shaderSrc, "<" + *ssboInstanceName + ">", shaderBlockCode);
@@ -1455,7 +1458,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     boost::replace_first(
         shaderSrc,
         "<colorConvertSubroutines>",
-        _ctx->getShaderLibrary()->get("Marks/colorConvertSubroutines.glsl"));
+        _ctx->getShaderBuilder()->getTemplate("Marks/colorConvertSubroutines.glsl"));
   }
 
   // now update id property, which is not generally found in the

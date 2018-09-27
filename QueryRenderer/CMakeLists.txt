@@ -107,13 +107,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/QueryIdMapPixelBuffer.cpp 
   Rendering/QueryRenderCompositor.cpp 
   Rendering/QueryRenderSMAAPass.cpp 
-  Rendering/DistributedRenderBufferCompositor.cpp)
-
-if(_MAPDGL_X11)
-  list(APPEND QUERY_RENDERER_SOURCES Rendering/glx/GlxQueryRenderCompositorImpl.cpp)
-elseif(_MAPDGL_EGL)
-  list(APPEND QUERY_RENDERER_SOURCES Rendering/egl/EglQueryRenderCompositorImpl.cpp)
-endif()
+  Rendering/DistributedRenderBufferCompositor.cpp
+  Rendering/egl/EglQueryRenderCompositorImpl.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES 
   Scales/Scale.cpp 
@@ -158,6 +153,6 @@ else()
 endif()
 
 add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${QUERY_CUDA_LIBS})
-target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${RENDERING_INCLUDE_DIRS})
+target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
-target_compile_definitions(QueryRenderer PRIVATE ${RENDERING_DEFS})
+target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})

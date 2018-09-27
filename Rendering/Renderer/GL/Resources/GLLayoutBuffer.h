@@ -13,7 +13,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLLayoutManagerBuffer : public GLBaseBuffer {
  public:
@@ -56,14 +55,14 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
 
  protected:
   explicit GLLayoutManagerBuffer(
-      const RendererWkPtr& rendererPtr,
+      const DeviceContextWkPtr& deviceCtxPtr,
       GLResourceType rsrcType,
       GLBufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
       gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
-      : GLBaseBuffer(rendererPtr,
+      : GLBaseBuffer(deviceCtxPtr,
                      rsrcType,
                      type,
                      target,
@@ -194,14 +193,14 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   }
 
  protected:
-  explicit GLLayoutBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLLayoutBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                           GLResourceType rsrcType,
                           GLBufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
-      : GLLayoutManagerBuffer(rendererPtr,
+      : GLLayoutManagerBuffer(deviceCtxPtr,
                               rsrcType,
                               type,
                               target,
@@ -239,7 +238,6 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   }
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

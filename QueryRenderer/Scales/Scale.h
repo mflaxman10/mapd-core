@@ -12,7 +12,7 @@
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/TypeGL.h>
 
-#include <Rendering/ShaderCompiler/Library.h>
+#include <Rendering/ShaderCompiler/Builder.h>
 
 #include <cmath>
 #include <string>
@@ -51,7 +51,7 @@ class BaseScale : public JSONRefObject {
       const std::unique_ptr<AnyDataType>& pctCatValPtr,
       const std::unique_ptr<AnyDataType>& pctMarginValPtr);
   static void bindPctAccumulatorUniforms(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       BaseScale* scalePtr,
       const std::string& extraSuffix,
       const std::unique_ptr<AnyDataType>& pctCatValPtr,
@@ -114,7 +114,7 @@ class BaseScale : public JSONRefObject {
   std::string getRangeGLSLUniformName() { return "uRanges_" + _name; }
 
   virtual void bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix = "",
       bool ignoreDomain = false,
@@ -198,14 +198,14 @@ class BaseScale : public JSONRefObject {
   void accumulationPreRender(const GpuId& gpuId);
   void accumulationPostRender(const GpuId& gpuId);
   void renderAccumulation(
-      ::Rendering::GL::GLRenderer* glRenderer,
+      ::Rendering::GL::OpenGLContext* glContext,
       const GpuId& gpuId,
-      const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& compTxArrayPtr = nullptr);
+      const ::Rendering::GL::GLTexture2dArrayShPtr& compTxArrayPtr = nullptr);
 
-  const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>&
-  getAccumulatorTextureArrayRef(const GpuId& gpuId);
+  const std::vector<::Rendering::GL::GLTexture2dShPtr>& getAccumulatorTextureArrayRef(
+      const GpuId& gpuId);
 
-  virtual void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+  virtual void bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
                                      const std::string& attrName,
                                      bool checkFullSize = true);
 
@@ -233,7 +233,7 @@ class BaseScale : public JSONRefObject {
   void _setNumAccumulatorVals(const int numAccumulatorVals,
                               const AccumulatorType prevAccumType);
   void _bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
       const bool ignoreAccumAttrs,
@@ -263,29 +263,27 @@ class BaseScale : public JSONRefObject {
 
  private:
   struct PerGpuData : BasePerGpuData {
-    std::vector<::Rendering::GL::Resources::GLTexture2dShPtr> accumulatorTexPtrArray;
+    std::vector<::Rendering::GL::GLTexture2dShPtr> accumulatorTexPtrArray;
 
-    ::Rendering::GL::Resources::GLShaderShPtr accumulator2ndPassShaderPtr;
-    ::Rendering::GL::Resources::GLVertexBufferShPtr rectvbo;
-    ::Rendering::GL::Resources::GLVertexArrayShPtr vao;
+    ::Rendering::GL::GLShaderShPtr accumulator2ndPassShaderPtr;
+    ::Rendering::GL::GLVertexBufferShPtr rectvbo;
+    ::Rendering::GL::GLVertexArrayShPtr vao;
 
     PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(
         const RootPerGpuDataShPtr& rootData,
-        const ::Rendering::GL::Resources::GLShaderShPtr& accumulator2ndPassShaderPtr =
-            nullptr,
-        const ::Rendering::GL::Resources::GLVertexBufferShPtr& rectvbo = nullptr,
-        const ::Rendering::GL::Resources::GLVertexArrayShPtr& vao = nullptr)
+        const ::Rendering::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr,
+        const ::Rendering::GL::GLVertexBufferShPtr& rectvbo = nullptr,
+        const ::Rendering::GL::GLVertexArrayShPtr& vao = nullptr)
         : BasePerGpuData(rootData)
         , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr)
         , rectvbo(rectvbo)
         , vao(vao) {}
     explicit PerGpuData(
         const BasePerGpuData& data,
-        const ::Rendering::GL::Resources::GLShaderShPtr& accumulator2ndPassShaderPtr =
-            nullptr,
-        const ::Rendering::GL::Resources::GLVertexBufferShPtr& rectvbo = nullptr,
-        const ::Rendering::GL::Resources::GLVertexArrayShPtr& vao = nullptr)
+        const ::Rendering::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr,
+        const ::Rendering::GL::GLVertexBufferShPtr& rectvbo = nullptr,
+        const ::Rendering::GL::GLVertexArrayShPtr& vao = nullptr)
         : BasePerGpuData(data)
         , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr)
         , rectvbo(rectvbo)
@@ -293,7 +291,8 @@ class BaseScale : public JSONRefObject {
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -337,7 +336,7 @@ class BaseScale : public JSONRefObject {
   void _initGpuResources(QueryRendererContext* ctx, bool initializing);
   void _postJSONUpdate();
 
-  ::Rendering::GL::Resources::GLShaderShPtr _buildAccumulatorShader(
+  ::Rendering::GL::GLShaderShPtr _buildAccumulatorShader(
       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
       size_t numTextures);
 
@@ -550,8 +549,8 @@ class Scale : public BaseScale {
 
     std::string shaderCode;
     if (hasPctAccum) {
-      shaderCode =
-          _ctx->getShaderLibrary()->get("Scales/accumulatorScalePct_1stPass.vert");
+      shaderCode = _ctx->getShaderBuilder()->getTemplate(
+          "Scales/accumulatorScalePct_1stPass.vert");
 
       if (!ignoreAccumAttrs) {
         updatePctAccumulatorShaderSrc(
@@ -573,18 +572,20 @@ class Scale : public BaseScale {
     } else {
       switch (scaleShader) {
         case ScaleShaderType::QUANTITATIVE:
-          shaderCode =
-              _ctx->getShaderLibrary()->get("Scales/quantitativeScaleTemplate.vert");
+          shaderCode = _ctx->getShaderBuilder()->getTemplate(
+              "Scales/quantitativeScaleTemplate.vert");
           break;
         case ScaleShaderType::ORDINAL:
-          shaderCode = _ctx->getShaderLibrary()->get("Scales/ordinalScaleTemplate.vert");
+          shaderCode =
+              _ctx->getShaderBuilder()->getTemplate("Scales/ordinalScaleTemplate.vert");
           break;
         case ScaleShaderType::QUANTIZE:
-          shaderCode = _ctx->getShaderLibrary()->get("Scales/quantizeScaleTemplate.vert");
+          shaderCode =
+              _ctx->getShaderBuilder()->getTemplate("Scales/quantizeScaleTemplate.vert");
           break;
         case ScaleShaderType::THRESHOLD:
           shaderCode =
-              _ctx->getShaderLibrary()->get("Scales/thresholdScaleTemplate.vert");
+              _ctx->getShaderBuilder()->getTemplate("Scales/thresholdScaleTemplate.vert");
           break;
         default:
           THROW_RUNTIME_EX(std::string(*this) +
@@ -718,7 +719,7 @@ class Scale : public BaseScale {
   }
 
   void _bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
       const bool ignoreDomain,
@@ -976,7 +977,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   bool hasClampChanged() const { return _clampChanged; }
 
   void _bindQuantitativeUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
       bool ignoreDomain,
@@ -1047,7 +1048,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   virtual void bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix = "",
       bool ignoreDomain = false,
@@ -1213,7 +1214,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return {ScaleInterpType::InterpolateHcl, ScaleInterpType::InterpolateHclLong};
   }
 
-  void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+  void bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
                              const std::string& attrName,
                              bool checkFullSize = true) final {
     RUNTIME_EX_ASSERT(
@@ -1287,7 +1288,7 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
 
   ~LogScale() {}
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1345,7 +1346,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
 
   ~PowScale() {}
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1469,7 +1470,7 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
 
   ~SqrtScale() {}
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1531,7 +1532,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 
   std::string getRangeDefaultGLSLUniformName() const { return "uDefault_" + this->_name; }
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1642,7 +1643,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     _defaultJsonPath = objPath.Append(defaultStr.c_str(), defaultStr.length());
   }
 
-  void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+  void bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
                              const std::string& attrName,
                              bool checkFullSize = true) final {
     RUNTIME_EX_ASSERT(this->_rangePtr.getType() == QueryDataType::COLOR,
@@ -1697,7 +1698,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
   // bool hasPropertiesChanged() final { return hasClampChanged(); }
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1756,7 +1757,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
   operator std::string() const final { return "QuantizeScale" + this->_printInfo(); }
 
  private:
-  void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+  void bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
                              const std::string& attrName,
                              bool checkFullSize = true) final {
     RUNTIME_EX_ASSERT(
@@ -1797,7 +1798,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
   ~ThresholdScale() {}
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "",
                               bool ignoreDomain = false,
@@ -1856,7 +1857,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
   operator std::string() const final { return "ThresholdScale" + this->_printInfo(); }
 
  private:
-  void bindAccumulatorColors(::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
+  void bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
                              const std::string& attrName,
                              bool checkFullSize = true) final {
     RUNTIME_EX_ASSERT(

@@ -1,51 +1,31 @@
 #include "QueryRenderCompositor.h"
-#ifdef MAPDGL_GLX
-#include "glx/GlxQueryRenderCompositorImpl.h"
-#elif MAPDGL_EGL
-#include "egl/EglQueryRenderCompositorImpl.h"
-#endif  // MAPDGL_EGL
 #include <Rendering/RenderError.h>
+#include "egl/EglQueryRenderCompositorImpl.h"
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLTexture2d;
-using ::Rendering::GL::Resources::GLTexture2dShPtr;
+using ::Rendering::GL::GLTexture2d;
+using ::Rendering::GL::GLTexture2dShPtr;
+using ::Rendering::GL::OpenGLContext;
 
-QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
-                                             ::Rendering::RendererShPtr& rendererPtr,
-                                             const size_t width,
-                                             const size_t height,
-                                             const size_t numSamples,
-                                             const bool doHitTest,
-                                             const bool doDepthTest,
-                                             const bool doStencil,
-                                             const bool supportsInt64)
-    :
-#ifdef MAPDGL_GLX
-    _implPtr(new Impl::GLX::GlxQueryRenderCompositorImpl(prnt,
-                                                         rendererPtr,
-                                                         width,
-                                                         height,
-                                                         numSamples,
-                                                         doHitTest,
-                                                         doDepthTest,
-                                                         doStencil,
-                                                         supportsInt64))
-#elif MAPDGL_EGL
-    _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
-                                                         rendererPtr,
-                                                         width,
-                                                         height,
-                                                         numSamples,
-                                                         doHitTest,
-                                                         doDepthTest,
-                                                         doStencil,
-                                                         supportsInt64))
-#else
-    _implPtr(nullptr)
-#endif  // MAPDGL_GLX
-{
-}
+QueryRenderCompositor::QueryRenderCompositor(
+    QueryRenderManager* prnt,
+    ::Rendering::DeviceContextShPtr& deviceContextPtr,
+    const size_t width,
+    const size_t height,
+    const size_t numSamples,
+    const bool doHitTest,
+    const bool doDepthTest,
+    const bool doStencil,
+    const bool supportsInt64)
+    : _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
+                                                           deviceContextPtr,
+                                                           width,
+                                                           height,
+                                                           numSamples,
+                                                           doHitTest,
+                                                           doDepthTest,
+                                                           doStencil,
+                                                           supportsInt64)) {}
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
 
@@ -79,9 +59,9 @@ bool QueryRenderCompositor::doStencil() const {
   return _implPtr->doStencil();
 }
 
-::Rendering::Renderer* QueryRenderCompositor::getRenderer() {
+::Rendering::DeviceContext* QueryRenderCompositor::getDeviceContext() {
   CHECK(_implPtr);
-  return _implPtr->getRenderer();
+  return _implPtr->getDeviceContext();
 }
 
 QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() {
@@ -141,15 +121,15 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return _implPtr->copyTableIdBufferToPbo(pbo);
 }
 
-::Rendering::GL::Resources::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
-    ::Rendering::GL::GLRenderer* renderer,
+::Rendering::GL::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
+    ::Rendering::GL::OpenGLContext* glContext,
     FboAttachment texType) {
-  GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(renderer, texType);
+  GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(glContext, texType);
   return rtn;
 }
 
 void QueryRenderCompositor::registerAccumulatorTexture(
-    ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+    ::Rendering::GL::GLTexture2dShPtr& tex,
     size_t accumIdx,
     size_t numTexturesInArray) {
   CHECK(_implPtr);
@@ -157,7 +137,7 @@ void QueryRenderCompositor::registerAccumulatorTexture(
 }
 
 void QueryRenderCompositor::unregisterAccumulatorTexture(
-    const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+    const ::Rendering::GL::GLTexture2dShPtr& tex,
     size_t accumIdx) {
   CHECK(_implPtr);
   return _implPtr->unregisterAccumulatorTexture(tex, accumIdx);
@@ -168,7 +148,7 @@ void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
   return _implPtr->unregisterAllAccumulatorTextures();
 }
 
-::Rendering::GL::Resources::GLTexture2dArrayShPtr
+::Rendering::GL::GLTexture2dArrayShPtr
 QueryRenderCompositor::getAccumulationTextureArrayPtr() {
   CHECK(_implPtr);
   return _implPtr->getAccumulationTextureArrayPtr();

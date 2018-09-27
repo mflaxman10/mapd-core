@@ -14,7 +14,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 namespace detail {
 
@@ -88,7 +87,7 @@ class AttachmentContainer {
   AttachmentMap _attachmentMap;
   int _maxColorAttachments;
 
-  friend class ::Rendering::GL::Resources::GLFramebuffer;
+  friend class ::Rendering::GL::GLFramebuffer;
 };
 
 }  // namespace detail
@@ -173,7 +172,7 @@ class GLFramebuffer : public GLResource {
   void activateEnabledAttachmentsForDrawing();
 
  private:
-  GLFramebuffer(const RendererWkPtr& rendererPtr,
+  GLFramebuffer(const DeviceContextWkPtr& deviceCtxPtr,
                 const GLFramebufferAttachmentMap& attachments);
 
   // framebuffer object id
@@ -189,13 +188,12 @@ class GLFramebuffer : public GLResource {
   void _cleanupResource() final;
   void _makeEmpty() final;
 
-  friend void ::Rendering::GL::State::GLBindState::bindFramebuffer(
-      const ::Rendering::GL::Resources::GLFramebufferShPtr&,
-      ::Rendering::GL::Resources::FboBind);
+  friend void ::Rendering::GL::GLBindState::bindFramebuffer(
+      const ::Rendering::GL::GLFramebufferShPtr&,
+      ::Rendering::GL::FboBind);
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

@@ -6,7 +6,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 GLBufferAttrType getFltEquivType(const GLBufferAttrType intype) {
   switch (intype) {
@@ -200,50 +199,43 @@ std::string to_string(const StorageQualifier value) {
   return "";
 }
 
-}  // namespace Resources
-
 }  // namespace GL
 
 }  // namespace Rendering
 
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLResourceType value) {
-  os << Rendering::GL::Resources::to_string(value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::GLResourceType value) {
+  os << Rendering::GL::to_string(value);
   return os;
 }
 
 std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLBufferLayoutType value) {
-  os << Rendering::GL::Resources::to_string(value);
+                         const Rendering::GL::GLBufferLayoutType value) {
+  os << Rendering::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::GLBufferAttrType value) {
+  os << Rendering::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::BufferAccessType value) {
+  os << Rendering::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::BufferAccessFreq value) {
+  os << Rendering::GL::to_string(value);
   return os;
 }
 
 std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLBufferAttrType value) {
-  os << Rendering::GL::Resources::to_string(value);
+                         const Rendering::GL::ShaderBlockLayoutType value) {
+  os << Rendering::GL::to_string(value);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::BufferAccessType value) {
-  os << Rendering::GL::Resources::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::BufferAccessFreq value) {
-  os << Rendering::GL::Resources::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::ShaderBlockLayoutType value) {
-  os << Rendering::GL::Resources::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::StorageQualifier value) {
-  os << Rendering::GL::Resources::to_string(value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::StorageQualifier value) {
+  os << Rendering::GL::to_string(value);
   return os;
 }

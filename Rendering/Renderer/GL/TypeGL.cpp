@@ -1,5 +1,4 @@
 #include "TypeGL.h"
-#include "GLRenderer.h"
 #include "MapDGL.h"
 
 #include "../../RenderError.h"

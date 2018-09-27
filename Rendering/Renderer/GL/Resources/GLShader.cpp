@@ -1,9 +1,9 @@
 #include "GLShader.h"
 #include "GLShaderBlockLayout.h"
 
-#include "../GLRenderer.h"
 #include "../GLResourceManager.h"
 #include "../MapDGL.h"
+#include "../OpenGLContext.h"
 
 #include <glbinding/ContextInfo.h>
 #include <glbinding/gl/extension.h>
@@ -14,7 +14,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 static std::unique_ptr<detail::UniformAttrInfo>
 createUniformAttrInfoPtr(const GLenum type, const GLint size, const GLuint location);
@@ -1369,8 +1368,8 @@ static std::vector<std::string> strsplit(const std::string& s, const char delim)
   return elems;
 }
 
-GLShader::GLShader(const RendererWkPtr& rendererPtr)
-    : GLResource(rendererPtr, GLResourceType::SHADER)
+GLShader::GLShader(const DeviceContextWkPtr& deviceCtxPtr)
+    : GLResource(deviceCtxPtr, GLResourceType::SHADER)
     , _vertShaderId(0)
     , _geomShaderId(0)
     , _fragShaderId(0)
@@ -1385,7 +1384,7 @@ void GLShader::_initResource(const std::string& vertSrc,
                              const std::string& geomSrc) {
   std::string errStr;
 
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
@@ -1825,12 +1824,12 @@ UniformBlockAttrInfo* GLShader::_validateUniformBlockAttr(const std::string& blo
       ubo != nullptr,
       "Uniform buffer object is null. Cannot bind it to the block " + blockName + ".");
 
-  Renderer* renderer = Renderer::getCurrentThreadRenderer();
+  DeviceContext* deviceCtx = DeviceContext::getCurrentThreadDevice();
 
   // this should've already passed via the validateUsability() method above.
-  CHECK(renderer && renderer->isGLRenderer());
-  GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
-  RUNTIME_EX_ASSERT(glRenderer->getBoundUniformBuffer() == ubo,
+  CHECK(deviceCtx);
+  OpenGLContext* glContext = dynamic_cast<OpenGLContext*>(deviceCtx);
+  RUNTIME_EX_ASSERT(glContext->getBoundUniformBuffer() == ubo,
                     "The uniform buffer object is not currently bound to the active "
                     "renderer. Bind the UBO first.");
 
@@ -1858,12 +1857,12 @@ ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(
                     "Shader storage buffer object is null. Cannot bind it to the block " +
                         blockName + ".");
 
-  Renderer* renderer = Renderer::getCurrentThreadRenderer();
+  DeviceContext* deviceCtx = DeviceContext::getCurrentThreadDevice();
 
   // this should've already passed via the validateUsability() method above.
-  CHECK(renderer && renderer->isGLRenderer());
-  GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
-  RUNTIME_EX_ASSERT(glRenderer->getBoundShaderStorageBuffer() == ssbo,
+  CHECK(deviceCtx);
+  OpenGLContext* glContext = dynamic_cast<OpenGLContext*>(deviceCtx);
+  RUNTIME_EX_ASSERT(glContext->getBoundShaderStorageBuffer() == ssbo,
                     "The shader storage buffer object is not currently bound to the "
                     "active renderer. Bind the SSBO first.");
 
@@ -1953,7 +1952,7 @@ void bindTextureSamplerRsrc(const std::string& attrName,
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
                                    const GLResourceShPtr& rsrc) {
-  auto renderer = getGLRendererShPtr_deprecated();
+  auto glContext = getOpenGLContextShPtr_deprecated();
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   switch (rsrc->getResourceType()) {
     case GLResourceType::TEXTURE_2D: {
@@ -1968,8 +1967,8 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // of the user, which is not ideal. It's better to
       // handle active texture unit state in GLBindState
       // and allow the user to control
-      renderer->unbindAllTextureResources();
-      renderer->bindTexture2d(tex2dPtr);
+      glContext->unbindAllTextureResources();
+      glContext->bindTexture2d(tex2dPtr);
     } break;
     case GLResourceType::TEXTURE_2D_ARRAY: {
       auto tex2dArrayPtr = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
@@ -1984,8 +1983,8 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // of the user, which is not ideal. It's better to
       // handle active texture unit state in GLBindState
       // and allow the user to control
-      renderer->unbindAllTextureResources();
-      renderer->bindTexture2dArray(tex2dArrayPtr);
+      glContext->unbindAllTextureResources();
+      glContext->bindTexture2dArray(tex2dArrayPtr);
     } break;
     default:
       THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
@@ -2027,9 +2026,9 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto renderer = getGLRendererShPtr_deprecated();
-  renderer->unbindAllTextureResources();
-  renderer->bindTexture2d(textures.back());
+  auto glContext = getOpenGLContextShPtr_deprecated();
+  glContext->unbindAllTextureResources();
+  glContext->bindTexture2d(textures.back());
 }
 
 void GLShader::setSamplerArrayAttribute(
@@ -2067,9 +2066,9 @@ void GLShader::setSamplerArrayAttribute(
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto renderer = getGLRendererShPtr_deprecated();
-  renderer->unbindAllTextureResources();
-  renderer->bindTexture2dArray(textures.back());
+  auto glContext = getOpenGLContextShPtr_deprecated();
+  glContext->unbindAllTextureResources();
+  glContext->bindTexture2dArray(textures.back());
 }
 
 void GLShader::setSamplerTextureImageUnit(const std::string& attrName,
@@ -2192,11 +2191,11 @@ void GLShader::setImageLoadStoreImageUnit(const std::string& attrName,
 
 void GLShader::setSubroutine(const std::string& subroutineAttrName,
                              const std::string& compatibleSubroutineName) {
-  auto renderer = getGLRendererShPtr_deprecated();
-  auto boundShader = renderer->getBoundShader();
+  auto glContext = getOpenGLContextShPtr_deprecated();
+  auto boundShader = glContext->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
-                    "to the renderer first.");
+                    "to the glcontext first.");
 
   UniformSubroutineAttrInfo* subAttr = _validateSubroutineAttr(subroutineAttrName);
   RUNTIME_EX_ASSERT(subAttr->size == 1,
@@ -2228,11 +2227,11 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName,
 }
 
 void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
-  auto renderer = getGLRendererShPtr_deprecated();
-  auto boundShader = renderer->getBoundShader();
+  auto glContext = getOpenGLContextShPtr_deprecated();
+  auto boundShader = glContext->getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
-                    "to the renderer first.");
+                    "to the glContext first.");
 
   UniformSubroutineAttrInfo* subAttr;
 
@@ -2376,6 +2375,5 @@ GLuint GLShader::getVertexAttributeLocation(const std::string& attrName) const {
   return info->location;
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

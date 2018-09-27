@@ -9,7 +9,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 uint64_t GLLayoutManagerBuffer::getNumUsedBytes(
     const GLBufferLayoutShPtr& layoutPtr) const {
@@ -185,11 +184,11 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
     auto attrinfo = (*layoutPtr)[i];
     std::cout << "\t[" << i << "] " << attrinfo.name << ": ";
     switch (attrinfo.type) {
-      case ::Rendering::GL::Resources::GLBufferAttrType::DOUBLE: {
+      case ::Rendering::GL::GLBufferAttrType::DOUBLE: {
         double* dataval = (double*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
       } break;
-      case ::Rendering::GL::Resources::GLBufferAttrType::INT: {
+      case ::Rendering::GL::GLBufferAttrType::INT: {
         bool doInt64 = false;
         if (i < numAttrs - 1) {
           auto nextattrinfo = (*layoutPtr)[i + 1];
@@ -207,7 +206,7 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
           std::cout << (*dataval) << std::endl;
         }
       } break;
-      case ::Rendering::GL::Resources::GLBufferAttrType::INT64: {
+      case ::Rendering::GL::GLBufferAttrType::INT64: {
         int64_t* dataval = (int64_t*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
       } break;
@@ -454,6 +453,5 @@ void GLLayoutManagerBuffer::_deleteBufferLayoutsExcept(
   }
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

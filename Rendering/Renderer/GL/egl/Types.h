@@ -1,30 +1,31 @@
 #ifndef RENDERING_GL_EGL_TYPES_H_
 #define RENDERING_GL_EGL_TYPES_H_
 
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
 #include <memory>
 
 namespace Rendering {
 namespace GL {
-namespace EGL {
 
 class EglDisplay;
-typedef std::weak_ptr<EglDisplay> EglDisplayWkPtr;
-typedef std::shared_ptr<EglDisplay> EglDisplayShPtr;
+using EglDisplayWkPtr = std::weak_ptr<EglDisplay>;
+using EglDisplayShPtr = std::shared_ptr<EglDisplay>;
 
 class EglDisplayManager;
-class EglRendererFactoryImpl;
+using EglDisplayManagerUqPtr = std::unique_ptr<EglDisplayManager>;
 
-class EglGLWindow;
-typedef std::weak_ptr<EglGLWindow> EglGLWindowWkPtr;
-typedef std::shared_ptr<EglGLWindow> EglGLWindowShPtr;
+struct EglDeviceInfo;
+using EglDeviceInfoShPtr = std::shared_ptr<EglDeviceInfo>;
 
-class EglGLRenderer;
-typedef std::weak_ptr<EglGLRenderer> EglGLRendererWkPtr;
-typedef std::shared_ptr<EglGLRenderer> EglGLRendererShPtr;
+class EglWindow;
+using EglWindowShPtr = std::shared_ptr<EglWindow>;
 
-}  // namespace EGL
+class EglContext;
+using EglContextWkPtr = std::weak_ptr<EglContext>;
+using EglContextShPtr = std::shared_ptr<EglContext>;
+
+class EglPlatform;
+using EglPlatformUqPtr = std::unique_ptr<EglPlatform>;
+
 }  // namespace GL
 }  // namespace Rendering
 

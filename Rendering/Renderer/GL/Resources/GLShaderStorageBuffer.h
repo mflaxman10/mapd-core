@@ -7,7 +7,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLShaderStorageBuffer : public GLBlockBuffer {
  public:
@@ -15,10 +14,10 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
 
  private:
   explicit GLShaderStorageBuffer(
-      const RendererWkPtr& rendererPtr,
+      const DeviceContextWkPtr& deviceCtxPtr,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(rendererPtr,
+      : GLBlockBuffer(deviceCtxPtr,
                       GLResourceType::SHADER_STORAGE_BUFFER,
                       GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
@@ -27,11 +26,11 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
                       accessFreq){};
 
   explicit GLShaderStorageBuffer(
-      const RendererWkPtr& rendererPtr,
+      const DeviceContextWkPtr& deviceCtxPtr,
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(rendererPtr,
+      : GLBlockBuffer(deviceCtxPtr,
                       GLResourceType::SHADER_STORAGE_BUFFER,
                       GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
@@ -43,7 +42,6 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

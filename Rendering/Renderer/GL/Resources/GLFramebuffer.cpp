@@ -1,7 +1,7 @@
 #include "GLFramebuffer.h"
 #include "../../../RenderError.h"
-#include "../GLRenderer.h"
 #include "../MapDGL.h"
+#include "../OpenGLContext.h"
 #include "GLPixelBuffer2d.h"
 #include "GLTexture2d.h"
 
@@ -12,7 +12,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 namespace detail {
 
@@ -201,9 +200,9 @@ void AttachmentContainer::clear() {
 
 }  // namespace detail
 
-GLFramebuffer::GLFramebuffer(const RendererWkPtr& rendererPtr,
+GLFramebuffer::GLFramebuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              const GLFramebufferAttachmentMap& attachments)
-    : GLResource(rendererPtr, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
+    : GLResource(deviceCtxPtr, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
   _initResource(attachments);
 }
 
@@ -212,7 +211,7 @@ GLFramebuffer::~GLFramebuffer() {
 }
 
 void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments) {
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   GLint currReadFbo;
   GLint currDrawFbo;
@@ -514,9 +513,9 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
                                                  uint64_t offsetBytes,
                                                  GLenum format,
                                                  GLenum type) {
-  // TODO(croot): should we worry about which renderer here? Or is always defaulting to
-  // the parent renderer ok? If it isn't, we either need to pass the renderer as a default
-  // argument, or supply an api to the renderer directly, which will then call this
+  // TODO(croot): should we worry about which context here? Or is always defaulting to
+  // the parent context ok? If it isn't, we either need to pass the context as a default
+  // argument, or supply an api to the context directly, which will then call this
   // function which would be private.
 
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
@@ -526,8 +525,8 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  GLRendererShPtr renderer = getGLRendererShPtr_deprecated();
-  GLPixelBuffer2dShPtr pbo = renderer->getBoundWritePixelBuffer();
+  OpenGLContextShPtr glContextPtr = getOpenGLContextShPtr_deprecated();
+  GLPixelBuffer2dShPtr pbo = glContextPtr->getBoundWritePixelBuffer();
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
 
@@ -563,18 +562,18 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
                                             GLenum format,
                                             GLenum type,
                                             GLPixelBuffer2dShPtr& pbo) {
-  GLRendererShPtr renderer = getGLRendererShPtr_deprecated();
-  GLPixelBuffer2dShPtr currPbo = renderer->getBoundReadPixelBuffer();
+  OpenGLContextShPtr glContextPtr = getOpenGLContextShPtr_deprecated();
+  GLPixelBuffer2dShPtr currPbo = glContextPtr->getBoundReadPixelBuffer();
 
-  renderer->bindWritePixelBuffer(pbo);
+  glContextPtr->bindWritePixelBuffer(pbo);
   copyPixelsToBoundPixelBuffer(
       attachment, startx, starty, width, height, offsetBytes, format, type);
-  renderer->bindWritePixelBuffer(currPbo);
+  glContextPtr->bindWritePixelBuffer(currPbo);
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
-  // TODO(croot): should we worry about which renderer here? Or is always defaulting to
-  // the parent renderer ok?
+  // TODO(croot): should we worry about which device context here? Or is always defaulting
+  // to the parent context ok?
 
   for (auto& itr : _textureBuffers) {
     itr.second->resize(width, height);
@@ -642,6 +641,5 @@ void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
   _attachmentManager.enableGLAttachments();
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

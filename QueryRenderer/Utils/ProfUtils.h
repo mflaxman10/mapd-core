@@ -1,26 +1,10 @@
 #ifndef QUERYRENDERER_PROFUTILS_H_
 #define QUERYRENDERER_PROFUTILS_H_
 
-#if defined(ENABLE_RENDERING) && defined(ENABLE_RENDERER_PROFILING)
-
-#include <chrono>
-#include <string>
-
-#include <Rendering/Renderer/GL/GLRenderer.h>
-#include <Shared/measure.h>
-
-#define START_RENDERER_TIMER(name) auto name = timer_start()
-#define STOP_RENDERER_TIMER(name, renderer, loglevel, prefix)              \
-  if (renderer)                                                            \
-    ((::Rendering::GL::GLRenderer*)renderer)->finish();                    \
-  LOG(loglevel) << "RENDERER TIMER: " << prefix << " "                     \
-                << float(timer_stop<std::chrono::steady_clock::time_point, \
-                                    std::chrono::microseconds>(name)) /    \
-                       1000.0f                                             \
-                << "ms";
-#else
+// TODO(scb): These macros are remnant stubs from the original poly rendering timer
+// code. I'm leaving these in place for when we revisit renderer profiling to
+// properly integrate the GLProfiler class and Pipeline statistics.
 #define START_RENDERER_TIMER(name)
-#define STOP_RENDERER_TIMER(name, renderer, loglevel, prefix)
-#endif
+#define STOP_RENDERER_TIMER(name, devicecontext, loglevel, prefix)
 
 #endif  // QUERYRENDERER_PROFUTILS_H_

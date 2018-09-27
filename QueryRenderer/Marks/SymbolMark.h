@@ -12,7 +12,7 @@ class SymbolMark : public BaseMark {
              const QueryRendererContextShPtr& ctx);
   ~SymbolMark();
 
-  bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
+  bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 
   operator std::string() const final;
 
@@ -82,8 +82,8 @@ class SymbolMark : public BaseMark {
   BaseRenderPropertyConstSet _usedFillPropsConst;
   BaseRenderPropertyConstSet _usedStrokePropsConst;
 
-  static std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> geomFillData;
-  static std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> geomStrokeData;
+  static std::vector<::Rendering::GL::IndirectDrawIndexData> geomFillData;
+  static std::vector<::Rendering::GL::IndirectDrawVertexData> geomStrokeData;
 
   BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
@@ -101,15 +101,15 @@ class SymbolMark : public BaseMark {
   void _updateShader() final;
 
   void _buildFillVAO(const GpuId& gpuId,
-                     ::Rendering::GL::GLRenderer* renderer,
+                     ::Rendering::GL::OpenGLContext* glContext,
                      ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                      PerGpuData& gpuData) final;
   void _buildStrokeVAO(const GpuId& gpuId,
-                       ::Rendering::GL::GLRenderer* renderer,
+                       ::Rendering::GL::OpenGLContext* glContext,
                        ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                        PerGpuData& gpuData) final;
 
-  void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
+  void _bindUniformProperties(::Rendering::GL::GLShader* activeShader,
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 

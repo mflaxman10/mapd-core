@@ -8,7 +8,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
  public:
@@ -28,23 +27,23 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
   void create(const std::vector<uint32_t>& indices);
 
  private:
-  explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          IndexType indexType = IndexType::UNSIGNED_INT,
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          uint64_t numBytes,
                          IndexType indexType = IndexType::UNSIGNED_INT,
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          const std::vector<uint16_t>& items,
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLIndexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          const std::vector<uint32_t>& items,
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
@@ -63,11 +62,10 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
 
 std::string to_string(const GLIndexBuffer::IndexType value);
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 
 std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLIndexBuffer::IndexType value);
+                         const Rendering::GL::GLIndexBuffer::IndexType value);
 
 #endif  // RENDERING_GL_RESOURCES_GLINDEXBUFFER_H_

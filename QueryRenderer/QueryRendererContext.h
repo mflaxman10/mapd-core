@@ -30,15 +30,15 @@ class QueryRendererContext {
                                 const std::string& userId,
                                 int widgetId,
                                 const RootCacheShPtr& qrmGpuCache,
-                                ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
+                                ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
   ~QueryRendererContext();
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  const ::Rendering::ShaderCompiler::LibraryShPtr getShaderLibrary() const {
-    return _shaderLibrary;
+  const ::Rendering::ShaderCompiler::BuilderShPtr getShaderBuilder() const {
+    return _shaderBuilder;
   }
 
   size_t getWidth() const { return _width; }
@@ -228,7 +228,7 @@ class QueryRendererContext {
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::weak_ptr<RootCache> _qrmGpuCache;
-  ::Rendering::ShaderCompiler::LibraryShPtr _shaderLibrary;
+  ::Rendering::ShaderCompiler::BuilderShPtr _shaderBuilder;
 
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;

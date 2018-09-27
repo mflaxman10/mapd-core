@@ -6,12 +6,11 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLVertexBuffer::GLVertexBuffer(const RendererWkPtr& rendererPtr,
+GLVertexBuffer::GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLBaseBufferLayout>(rendererPtr,
+    : GLLayoutBuffer<GLBaseBufferLayout>(deviceCtxPtr,
                                          GLResourceType::VERTEX_BUFFER,
                                          GLBufferType::VERTEX_BUFFER,
                                          GL_ARRAY_BUFFER,
@@ -19,11 +18,11 @@ GLVertexBuffer::GLVertexBuffer(const RendererWkPtr& rendererPtr,
                                          accessType,
                                          accessFreq) {}
 
-GLVertexBuffer::GLVertexBuffer(const RendererWkPtr& rendererPtr,
+GLVertexBuffer::GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                                uint64_t numBytes,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
-    : GLVertexBuffer(rendererPtr, accessType, accessFreq) {
+    : GLVertexBuffer(deviceCtxPtr, accessType, accessFreq) {
   create(nullptr, numBytes);
 }
 
@@ -106,6 +105,5 @@ void GLVertexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyF
   vao->_setDirtyFlag(dirtyFlag);
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

@@ -1,5 +1,5 @@
-#ifndef QUERY_RENDERER_ERROR_H_
-#define QUERY_RENDERER_ERROR_H_
+#ifndef RENDERER_ERROR_H_
+#define RENDERER_ERROR_H_
 
 #include <glog/logging.h>
 #include <stdexcept>
@@ -58,4 +58,4 @@ class OutOfGpuMemoryError : public RenderError {
 #define THROW_RUNTIME_EX_NO_LOG(errstr) \
   throw ::Rendering::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);
 
-#endif  // QUERY_RENDERER_ERROR_H_
+#endif  // RENDERER_ERROR_H_

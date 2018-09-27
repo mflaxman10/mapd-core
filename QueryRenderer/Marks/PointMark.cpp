@@ -7,6 +7,7 @@
 
 #include <Rendering/Renderer/GL/GLProfiler.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/ShaderCompiler/Library.h>
 
 #include <boost/algorithm/string/regex.hpp>
@@ -17,10 +18,8 @@ using namespace gl;
 namespace QueryRenderer {
 
 using rapidjson::Value;
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::GLShader;
-using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::GLShader;
+using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 PointMark::PointMark(const Value& obj,
                      const rapidjson::Pointer& objPath,
@@ -213,9 +212,10 @@ void PointMark::_updateShader() {
     return;
   }
 
+  auto builder = _ctx->getShaderBuilder();
   std::vector<std::string> shaderSrcs = {
-      _ctx->getShaderLibrary()->get("Marks/pointTemplate.vert"),
-      _ctx->getShaderLibrary()->get("Marks/pointTemplate.frag")};
+      builder->getTemplate("Marks/pointTemplate.vert"),
+      builder->getTemplate("Marks/pointTemplate.frag")};
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
@@ -223,15 +223,16 @@ void PointMark::_updateShader() {
   BaseMark::_insertPropertyCodeInShaderSrcs(
       shaderSrcs, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
 
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    ctx_guard.activate(currRenderer);
-    itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
-        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
+    auto glContext =
+        dynamic_cast<::Rendering::GL::OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    ctx_guard.activate(glContext);
+    itr.second.shaderPtr = glContext->getResourceManager()->createShader(
+        builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
   }
 
   _shaderDirty = false;
@@ -241,7 +242,7 @@ void PointMark::_updateShader() {
 }
 
 void PointMark::_buildFillVAO(const GpuId& gpuId,
-                              ::Rendering::GL::GLRenderer* renderer,
+                              ::Rendering::GL::OpenGLContext* glContext,
                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                               PerGpuData& gpuData) {
   int cnt = 0;
@@ -319,7 +320,7 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ct
   }
 }
 
-bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
+bool PointMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -329,33 +330,33 @@ bool PointMark::draw(GLRenderer* renderer, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
-  CHECK(itr->second.shaderPtr && rndr == renderer && itr->second.vaoPtr);
+  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  CHECK(itr->second.shaderPtr && dvc == glContext && itr->second.vaoPtr);
 
   // now bind the shader
-  renderer->bindShader(itr->second.shaderPtr);
-  renderer->bindVertexArray(itr->second.vaoPtr);
+  glContext->bindShader(itr->second.shaderPtr);
+  glContext->bindVertexArray(itr->second.vaoPtr);
 
   if (hasProjection()) {
     ShaderUtils::bindViewportToShader(
-        renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+        glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
 
   // TODO(croot): render state stack -- push/pop
-  renderer->enable(GL_PROGRAM_POINT_SIZE);
+  glContext->enable(GL_PROGRAM_POINT_SIZE);
 
-  // TODO(croot): make a wrapper function for changing this point setting in the renderer?
-  // Or automatically set this for every gl context?
+  // TODO(croot): make a wrapper function for changing this point setting in the
+  // glContext? Or automatically set this for every gl context?
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points
   // auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-  renderer->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
+  glContext->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
 
   // unset state
-  renderer->disable(GL_PROGRAM_POINT_SIZE);
+  glContext->disable(GL_PROGRAM_POINT_SIZE);
 
   return true;
 }

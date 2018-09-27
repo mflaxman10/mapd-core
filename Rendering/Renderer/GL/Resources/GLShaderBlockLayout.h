@@ -7,7 +7,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
@@ -155,11 +154,10 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   GLShaderWkPtr _shaderPtr;
   bool _addingAttrs;
 
-  friend class ::Rendering::GL::Resources::GLShader;
-  friend struct ::Rendering::GL::Resources::detail::ShaderBlockAttrInfo;
+  friend class ::Rendering::GL::GLShader;
+  friend struct ::Rendering::GL::detail::ShaderBlockAttrInfo;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

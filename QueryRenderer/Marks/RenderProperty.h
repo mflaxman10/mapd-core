@@ -116,15 +116,13 @@ class BaseRenderProperty {
     return (_scaleConfigPtr ? _scaleConfigPtr->hasAccumulator() : false);
   }
 
-  void addToVboAttrMap(
-      const GpuId& gpuId,
-      ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const;
+  void addToVboAttrMap(const GpuId& gpuId,
+                       ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
-  virtual void bindUniformToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  virtual void bindUniformToRenderer(::Rendering::GL::GLShader* activeShader,
                                      const std::string& uniformAttrName) const = 0;
 
-  void bindUniformScaleToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader) const;
+  void bindUniformScaleToRenderer(::Rendering::GL::GLShader* activeShader) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
   const std::string& getDataColumnNameRef() const { return _vboAttrName; }
@@ -175,7 +173,8 @@ class BaseRenderProperty {
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
       // TODO(croot): reset to previously active renderer?
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -307,7 +306,7 @@ class RenderProperty : public BaseRenderProperty {
 
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
 
-  void bindUniformToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformToRenderer(::Rendering::GL::GLShader* activeShader,
                              const std::string& uniformAttrName) const {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
@@ -712,7 +711,7 @@ RenderProperty<::Rendering::Colors::ColorUnion, 1>::getUniformValue() const;
 
 template <>
 void RenderProperty<::Rendering::Colors::ColorUnion, 1>::bindUniformToRenderer(
-    ::Rendering::GL::Resources::GLShader* activeShader,
+    ::Rendering::GL::GLShader* activeShader,
     const std::string& uniformAttrName) const;
 
 template <>

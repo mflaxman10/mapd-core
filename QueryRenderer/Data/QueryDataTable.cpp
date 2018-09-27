@@ -18,12 +18,11 @@ using ::Rendering::Colors::ColorHSL;
 using ::Rendering::Colors::ColorLAB;
 using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLBufferAttrType;
-using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
-using ::Rendering::GL::Resources::GLSequentialBufferLayout;
-using ::Rendering::GL::Resources::GLVertexBufferShPtr;
+using ::Rendering::GL::GLBufferAttrType;
+using ::Rendering::GL::GLBufferLayoutShPtr;
+using ::Rendering::GL::GLInterleavedBufferLayout;
+using ::Rendering::GL::GLSequentialBufferLayout;
+using ::Rendering::GL::GLVertexBufferShPtr;
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;
@@ -710,9 +709,9 @@ DataColumnShPtr DataTable::getColumn(const std::string& columnName) {
 
 void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const {
   if (perGpuData.vbo == nullptr) {
-    auto renderer = perGpuData.getRendererShPtr().get();
-    CHECK(renderer != nullptr);
-    ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+    auto deviceContext = perGpuData.getDeviceContextShPtr().get();
+    CHECK(deviceContext != nullptr);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 
     std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
         _createVBOData();

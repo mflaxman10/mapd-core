@@ -1,7 +1,7 @@
 #include "PolyMark.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <Rendering/ShaderCompiler/Builder.h>
 #include <Shared/scope.h>
 #include <regex>
 #include "../Data/QueryPolyDataTable.h"
@@ -15,11 +15,11 @@ using namespace gl;
 namespace QueryRenderer {
 
 using rapidjson::Value;
-using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::GLIndexBufferShPtr;
 using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::GLIndexBufferShPtr;
-using ::Rendering::GL::Resources::GLShaderBlockLayout;
-using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::GLShaderBlockLayout;
+using ::Rendering::GL::OpenGLContext;
+using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getFillBlockName() {
@@ -393,45 +393,45 @@ void PolyMark::_updateShader() {
 
   std::vector<std::string> polyShaders, lineShaders;
   bool doFill = _doFill();
-  ::Rendering::ShaderCompiler::LibraryShPtr library = _ctx->getShaderLibrary();
+  auto builder = _ctx->getShaderBuilder();
   if (doFill) {
-    polyShaders = {library->get("Marks/polyTemplate.vert"),
-                   library->get("Marks/polyTemplate.frag")};
+    polyShaders = {builder->getTemplate("Marks/polyTemplate.vert"),
+                   builder->getTemplate("Marks/polyTemplate.frag")};
 
     _buildShaderSrc(polyShaders, _usedFillPropsConst, getFillBlockName(), "polyData");
   }
 
   bool doStroke = _doStroke();
   if (doStroke) {
-    lineShaders = {library->get("Marks/lineTemplate.vert"),
-                   library->get("Marks/lineTemplate.frag"),
-                   library->get("Marks/lineTemplate.geom")};
+    lineShaders = {builder->getTemplate("Marks/lineTemplate.vert"),
+                   builder->getTemplate("Marks/lineTemplate.frag"),
+                   builder->getTemplate("Marks/lineTemplate.geom")};
 
     _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
   }
 
   RootPerGpuDataShPtr qrmGpuData;
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    ctx_guard.activate(currRenderer);
+    auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    ctx_guard.activate(glContext);
 
-    GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
+    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
     if (doFill) {
-      itr.second.shaderPtr = rsrcMgr->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(polyShaders[0]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(polyShaders[1]));
+      itr.second.shaderPtr =
+          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(polyShaders[0]),
+                                builder->addExtensionAndPreprocessorInfo(polyShaders[1]));
     } else {
       itr.second.shaderPtr.reset();
     }
 
     if (doStroke) {
-      itr.second.strokeShaderPtr = rsrcMgr->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[0]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[1]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[2]));
+      itr.second.strokeShaderPtr =
+          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
+                                builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
+                                builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }
@@ -449,11 +449,10 @@ void PolyMark::_updateShader() {
   setPropsDirty();
 }
 
-void PolyMark::_buildAttrMap(
-    const GpuId& gpuId,
-    const BaseMark::PropMap& vboProps,
-    ::Rendering::GL::Resources::GLShader* activeShader,
-    ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) {
+void PolyMark::_buildAttrMap(const GpuId& gpuId,
+                             const BaseMark::PropMap& vboProps,
+                             ::Rendering::GL::GLShader* activeShader,
+                             ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -479,7 +478,7 @@ void PolyMark::_buildAttrMap(
 }
 
 void PolyMark::_buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::OpenGLContext* glContext,
                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
@@ -488,7 +487,7 @@ void PolyMark::_buildFillVAO(const GpuId& gpuId,
 }
 
 void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::OpenGLContext* glContext,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
@@ -496,7 +495,7 @@ void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
   gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, nullptr);
 }
 
-void PolyMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
+void PolyMark::_bindUniformProperties(::Rendering::GL::GLShader* activeShader,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
@@ -570,7 +569,7 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   }
 }
 
-bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
+bool PolyMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -582,8 +581,8 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
-  CHECK(rndr == renderer);
+  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  CHECK(dvc == glContext);
 
   CHECK(_dataPtr);
   QueryPolyDataTableShPtr polyTable;
@@ -605,35 +604,35 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   }
   CHECK(polyTable);
 
-  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
+  ::Rendering::GL::GLShaderStorageBufferShPtr ssbo;
 
-  const auto currEnableDepth = renderer->getAttr<bool>(GL_DEPTH_TEST);
-  const auto currClearDepth = renderer->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
-  const auto currDepthFunc = renderer->getAttr<GLenum>(GL_DEPTH_FUNC);
+  const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
+  const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
+  const auto currDepthFunc = glContext->getAttr<GLenum>(GL_DEPTH_FUNC);
 
   ScopeGuard const depthtestScopeGuard = [=] {
-    renderer->setEnabled(GL_DEPTH_TEST, currEnableDepth);
-    renderer->setDepthFunc(currDepthFunc);
-    renderer->setClearDepth(currClearDepth);
+    glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
+    glContext->setDepthFunc(currDepthFunc);
+    glContext->setClearDepth(currClearDepth);
   };
 
-  renderer->setClearDepth(0.0f);
-  renderer->setDepthFunc(GL_GEQUAL);
-  renderer->clearDepth();
+  glContext->setClearDepth(0.0f);
+  glContext->setDepthFunc(GL_GEQUAL);
+  glContext->clearDepth();
 
   if (itr->second.shaderPtr) {
     CHECK(itr->second.vaoPtr);
 
     // now bind the shader
-    renderer->bindShader(itr->second.shaderPtr);
+    glContext->bindShader(itr->second.shaderPtr);
 
     if (hasProjection()) {
       ShaderUtils::bindViewportToShader(
-          renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+          glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
     }
 
     // NOTE: the ibo will be bound with the vao object
-    renderer->bindVertexArray(itr->second.vaoPtr);
+    glContext->bindVertexArray(itr->second.vaoPtr);
     _bindUniformProperties(itr->second.shaderPtr.get(), _usedFillPropsConst, true);
 
     auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
@@ -650,7 +649,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
-      renderer->bindShaderStorageBuffer(ssbo);
+      glContext->bindShaderStorageBuffer(ssbo);
       itr->second.shaderPtr->bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
     }
 
@@ -661,7 +660,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     START_RENDERER_TIMER(polys_timer);
 
     // start stencil-then-cover
-    _configureRendererForStencilThenCoverStage(renderer, kStencilThenCoverStage_Start);
+    _configureRendererForStencilThenCoverStage(glContext, kStencilThenCoverStage_Start);
 
     // do we have any render groups?
     if (rowsAndPolysPerRenderGroup.size()) {
@@ -678,24 +677,24 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
         CHECK_GE(numPolyFans, 1);
 
         // stencil mode
-        _configureRendererForStencilThenCoverStage(renderer,
+        _configureRendererForStencilThenCoverStage(glContext,
                                                    kStencilThenCoverStage_Stencil);
 
         // draw poly fans of this group
-        renderer->bindIndirectDrawBuffer(indvbo_polys);
-        renderer->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, polyFanStart, numPolyFans);
+        glContext->bindIndirectDrawBuffer(indvbo_polys);
+        glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, polyFanStart, numPolyFans);
         polyFanStart += numPolyFans;
 
         // cover mode
-        _configureRendererForStencilThenCoverStage(renderer,
+        _configureRendererForStencilThenCoverStage(glContext,
                                                    kStencilThenCoverStage_Cover);
 
         // set SSBO index base
         itr->second.shaderPtr->setUniformAttribute("uSSBOIndexBase", boundsStart);
 
         // draw bounds quads of this group
-        renderer->bindIndirectDrawBuffer(indvbo_bounds);
-        renderer->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, boundsStart, numBounds);
+        glContext->bindIndirectDrawBuffer(indvbo_bounds);
+        glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, boundsStart, numBounds);
         boundsStart += numBounds;
       }
     } else {
@@ -706,28 +705,28 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       //
 
       // stencil mode
-      _configureRendererForStencilThenCoverStage(renderer,
+      _configureRendererForStencilThenCoverStage(glContext,
                                                  kStencilThenCoverStage_Stencil);
 
       // draw poly fans of this group
-      renderer->bindIndirectDrawBuffer(indvbo_polys);
-      renderer->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
+      glContext->bindIndirectDrawBuffer(indvbo_polys);
+      glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
 
       // cover mode
-      _configureRendererForStencilThenCoverStage(renderer, kStencilThenCoverStage_Cover);
+      _configureRendererForStencilThenCoverStage(glContext, kStencilThenCoverStage_Cover);
 
       // set SSBO index base
       itr->second.shaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
 
       // draw bounds quads of this group
-      renderer->bindIndirectDrawBuffer(indvbo_bounds);
-      renderer->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
+      glContext->bindIndirectDrawBuffer(indvbo_bounds);
+      glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
     }
 
     // end stencil-then-cover
-    _configureRendererForStencilThenCoverStage(renderer, kStencilThenCoverStage_Finish);
+    _configureRendererForStencilThenCoverStage(glContext, kStencilThenCoverStage_Finish);
 
-    STOP_RENDERER_TIMER(polys_timer, renderer, INFO, "draw(polys)");
+    STOP_RENDERER_TIMER(polys_timer, glContext, INFO, "draw(polys)");
   }
 
   // now draw outlines
@@ -739,21 +738,21 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     CHECK(itr->second.strokeVaoPtr);
 
     // now bind the shader
-    renderer->bindShader(itr->second.strokeShaderPtr);
+    glContext->bindShader(itr->second.strokeShaderPtr);
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
     ShaderUtils::bindViewportToShader(
-        renderer, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
+        glContext, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
-    renderer->bindVertexArray(itr->second.strokeVaoPtr);
+    glContext->bindVertexArray(itr->second.strokeVaoPtr);
     _bindUniformProperties(
         itr->second.strokeShaderPtr.get(), _usedStrokePropsConst, false);
 
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();
     CHECK(indvbo_lines);
-    renderer->bindIndirectDrawBuffer(indvbo_lines);
+    glContext->bindIndirectDrawBuffer(indvbo_lines);
 
     if (_ssboProps.size()) {
       // the same SSBO should be used for all SSBO props, so only need to grab
@@ -762,7 +761,7 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 
-      renderer->bindShaderStorageBuffer(ssbo);
+      glContext->bindShaderStorageBuffer(ssbo);
       itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getStrokeBlockName(),
                                                                   ssbo);
       itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
@@ -774,14 +773,14 @@ bool PolyMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
 
     START_RENDERER_TIMER(lines_timer);
 
-    renderer->enable(GL_DEPTH_TEST);
+    glContext->enable(GL_DEPTH_TEST);
 
-    renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+    glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
 
-    STOP_RENDERER_TIMER(lines_timer, renderer, INFO, "draw(lines)");
+    STOP_RENDERER_TIMER(lines_timer, glContext, INFO, "draw(lines)");
   }
 
-  STOP_RENDERER_TIMER(draw_timer, renderer, INFO, "draw");
+  STOP_RENDERER_TIMER(draw_timer, glContext, INFO, "draw");
 
   return true;
 }
@@ -791,27 +790,27 @@ PolyMark::operator std::string() const {
 }
 
 void PolyMark::_configureRendererForStencilThenCoverStage(
-    ::Rendering::GL::GLRenderer* renderer,
+    ::Rendering::GL::OpenGLContext* glContext,
     StencilThenCoverStage eStencilThenCoverStage) {
   switch (eStencilThenCoverStage) {
     case kStencilThenCoverStage_Start: {
-      renderer->enable(GL_STENCIL_TEST);
-      renderer->clearStencilAttachment(0);
+      glContext->enable(GL_STENCIL_TEST);
+      glContext->clearStencilAttachment(0);
     } break;
     case kStencilThenCoverStage_Stencil: {
-      renderer->disable(GL_DEPTH_TEST);
-      renderer->setStencilFunc(GL_ALWAYS, 1, 1);
-      renderer->setStencilOp(GL_INVERT, GL_INVERT, GL_INVERT);
-      renderer->setColorMask(false, false, false, false);
+      glContext->disable(GL_DEPTH_TEST);
+      glContext->setStencilFunc(GL_ALWAYS, 1, 1);
+      glContext->setStencilOp(GL_INVERT, GL_INVERT, GL_INVERT);
+      glContext->setColorMask(false, false, false, false);
     } break;
     case kStencilThenCoverStage_Cover: {
-      renderer->enable(GL_DEPTH_TEST);
-      renderer->setStencilFunc(GL_EQUAL, 1, 1);
-      renderer->setStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-      renderer->setColorMask(true, true, true, true);
+      glContext->enable(GL_DEPTH_TEST);
+      glContext->setStencilFunc(GL_EQUAL, 1, 1);
+      glContext->setStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+      glContext->setColorMask(true, true, true, true);
     } break;
     case kStencilThenCoverStage_Finish: {
-      renderer->disable(GL_STENCIL_TEST);
+      glContext->disable(GL_STENCIL_TEST);
     } break;
   }
 }

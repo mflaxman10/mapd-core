@@ -1,10 +1,10 @@
 #ifndef RENDERING_GL_TYPEGL_H_
 #define RENDERING_GL_TYPEGL_H_
 
+#include <glbinding/gl/functions.h>
+
 #include "MapDGL.h"
 #include "Types.h"
-
-#include <glbinding/gl/functions.h>
 
 #include <cstdint>
 #include <functional>

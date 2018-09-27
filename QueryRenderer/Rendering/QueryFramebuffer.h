@@ -1,7 +1,6 @@
 #ifndef QUERYRENDERER_QUERYFRAMEBUFFER_H_
 #define QUERYRENDERER_QUERYFRAMEBUFFER_H_
 
-#include <Rendering/Renderer.h>
 #include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Rendering/Renderer/GL/Resources/Types.h>
 #include <Rendering/Renderer/GL/Types.h>
@@ -31,7 +30,7 @@ enum class FboAttachment : uint8_t {
 
 class QueryFramebuffer {
  public:
-  QueryFramebuffer(::Rendering::Renderer* renderer,
+  QueryFramebuffer(::Rendering::DeviceContext* renderer,
                    int32_t width,
                    int32_t height,
                    bool doHitTest = false,
@@ -41,7 +40,7 @@ class QueryFramebuffer {
                    const bool useInt64Id = true);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
-                   Rendering::Renderer* renderer,
+                   Rendering::DeviceContext* renderer,
                    const bool useInt64Id = true,
                    const bool* overrideDepth = nullptr,
                    const bool* overrideStencil = nullptr);
@@ -49,9 +48,9 @@ class QueryFramebuffer {
 
   void resize(int32_t width, int32_t height);
 
-  void bindToRenderer(::Rendering::Renderer* renderer,
-                      ::Rendering::GL::Resources::FboBind bindType =
-                          ::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+  void bindToDeviceContext(
+      ::Rendering::DeviceContext* deviceContext,
+      ::Rendering::GL::FboBind bindType = ::Rendering::GL::FboBind::READ_AND_DRAW);
 
   std::shared_ptr<uint8_t> readColorBuffer(uint32_t startx = 0,
                                            uint32_t starty = 0,
@@ -94,13 +93,12 @@ class QueryFramebuffer {
   void setHitTest(bool doHitTest);
   void setDepthTest(bool doDepthTest);
 
-  ::Rendering::Renderer* getRenderer();
+  ::Rendering::DeviceContext* getDeviceContext();
 
-  ::Rendering::GL::Resources::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
-  ::Rendering::GL::Resources::GLTexture2dShPtr getGLTexture2d(
-      FboAttachment texType) const;
+  ::Rendering::GL::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
+  ::Rendering::GL::GLTexture2dShPtr getGLTexture2d(FboAttachment texType) const;
 
-  static ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
+  static ::Rendering::GL::GLTexture2dShPtr createFboTexture2d(
       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
       FboAttachment texType,
       uint32_t width,
@@ -111,20 +109,20 @@ class QueryFramebuffer {
   bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
   bool _doHitTest, _doDepthTest, _doStencil;
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr _rgbaTex;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _idTex1A;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _idTex1B;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _idTex2;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _depthTex;  // depth or depth+stencil
-  ::Rendering::GL::Resources::GLFramebufferShPtr _fbo;
+  ::Rendering::GL::GLTexture2dShPtr _rgbaTex;
+  ::Rendering::GL::GLTexture2dShPtr _idTex1A;
+  ::Rendering::GL::GLTexture2dShPtr _idTex1B;
+  ::Rendering::GL::GLTexture2dShPtr _idTex2;
+  ::Rendering::GL::GLTexture2dShPtr _depthTex;  // depth or depth+stencil
+  ::Rendering::GL::GLFramebufferShPtr _fbo;
 
-  void _init(::Rendering::Renderer* renderer,
+  void _init(::Rendering::DeviceContext* deviceContext,
              int32_t width,
              int32_t height,
              uint32_t numSamples,
              const bool useInt64Id);
   void _init(QueryRenderCompositor* compositor,
-             ::Rendering::Renderer* renderer,
+             ::Rendering::DeviceContext* deviceContext,
              const bool useInt64Id);
   std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
   _getEnabledDisabledAttachments() const;

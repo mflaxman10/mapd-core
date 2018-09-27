@@ -2,19 +2,21 @@
 #define RENDERING_GL_EGL_EGLDISPLAYMANAGER_H_
 
 #include <EGL/egl.h>
-#include <map>
+
+#include "../Types.h"
 #include "Types.h"
+
+#include <map>
 
 namespace Rendering {
 namespace GL {
-namespace EGL {
 
 class EglDisplay {
  public:
   EglDisplay(EGLDisplay& eglDpy);
   ~EglDisplay();
 
-  EGLDisplay getEGLDisplay();
+  EGLDisplay getEGLDisplay() const;
 
  private:
   EGLDisplay _dpy;
@@ -22,22 +24,29 @@ class EglDisplay {
 
 class EglDisplayManager {
  public:
-  EglDisplayManager();
+  explicit EglDisplayManager(EglDeviceInfoShPtr deviceInfoPtr);
   ~EglDisplayManager();
 
-  int32_t getNumGpus() const;
-  EglDisplayShPtr connectToDisplay(int32_t deviceNum);
+  EglDisplayShPtr connectToDisplay(uint32_t deviceNum);
+
+  EglDisplayManager() = delete;
+  EglDisplayManager(const EglDisplayManager&) = delete;
+  EglDisplayManager& operator=(const EglDisplayManager&) = delete;
 
  private:
-  typedef std::pair<int, int> MajorMinorPair;
-  typedef std::pair<EglDisplayWkPtr, MajorMinorPair> DisplayVersionPair;
-  typedef std::map<int32_t, DisplayVersionPair> OpenDisplayMap;
+  using DisplayVersionPair = std::pair<EglDisplayWkPtr, MajorMinorPair>;
+  using OpenDisplayMap = std::map<uint32_t, DisplayVersionPair>;
 
   OpenDisplayMap _openedDisplayMap;
+  EglDeviceInfoShPtr _deviceInfoPtr;
+
+  EGLDisplay _getEGLDisplayFromDevice(uint32_t);
+  EglDisplayShPtr _openEGLDisplay(uint32_t deviceNum,
+                                  int& eglMajorVersion,
+                                  int& eglMinorVersion);
 };
 
-}  // namespace EGL
 }  // namespace GL
 }  // namespace Rendering
 
-#endif  // RENDERING_GL_EGL_EGLDISPLAYMANAGER_H_
+#endif  // RENDERING_GL_EGLDISPLAYMANAGER_H_

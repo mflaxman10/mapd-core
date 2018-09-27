@@ -17,7 +17,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 struct GLBufferAttrInfo {
   std::string name;
@@ -127,8 +126,8 @@ class GLBaseBufferLayout {
                             const std::string& shaderAttr = "",
                             const uint32_t numInstancesForAttr = 0) const = 0;
 
-  friend class ::Rendering::GL::Resources::GLLayoutManagerBuffer;
-  friend class ::Rendering::GL::Resources::GLVertexBuffer;
+  friend class ::Rendering::GL::GLLayoutManagerBuffer;
+  friend class ::Rendering::GL::GLVertexBuffer;
 };
 
 class GLCustomBufferLayout : public GLBaseBufferLayout {
@@ -219,7 +218,6 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
                     const uint32_t numInstancesForAttr = 0) const final;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

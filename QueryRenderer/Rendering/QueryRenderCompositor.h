@@ -7,7 +7,6 @@
 #include "Types.h"
 
 #include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
 
 #include <memory>
 #include <unordered_set>
@@ -53,9 +52,9 @@ class QueryRenderCompositorImpl {
     return _framebufferPtr->doStencil();
   }
 
-  ::Rendering::Renderer* getRenderer() {
+  ::Rendering::DeviceContext* getDeviceContext() {
     CHECK(_framebufferPtr);
-    return _framebufferPtr->getRenderer();
+    return _framebufferPtr->getDeviceContext();
   }
 
   QueryFramebufferShPtr getFramebuffer() { return _framebufferPtr; }
@@ -97,18 +96,16 @@ class QueryRenderCompositorImpl {
     _framebufferPtr->copyTableIdBufferToPbo(pbo);
   }
 
-  virtual ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
-      ::Rendering::GL::GLRenderer* renderer,
+  virtual ::Rendering::GL::GLTexture2dShPtr createFboTexture2d(
+      ::Rendering::GL::OpenGLContext* glContext,
       FboAttachment texType) = 0;
 
-  virtual void registerAccumulatorTexture(
-      ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-      size_t accumIdx,
-      size_t numTexturesInArray) = 0;
+  virtual void registerAccumulatorTexture(::Rendering::GL::GLTexture2dShPtr& tex,
+                                          size_t accumIdx,
+                                          size_t numTexturesInArray) = 0;
 
-  virtual void unregisterAccumulatorTexture(
-      const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-      size_t accumIdx) = 0;
+  virtual void unregisterAccumulatorTexture(const ::Rendering::GL::GLTexture2dShPtr& tex,
+                                            size_t accumIdx) = 0;
 
   virtual void unregisterAllAccumulatorTextures() = 0;
 
@@ -123,12 +120,11 @@ class QueryRenderCompositorImpl {
                       PerPassGpuCBFunc perPassGpuOverrideCB,
                       PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
-  virtual ::Rendering::GL::Resources::GLTexture2dArrayShPtr
-  getAccumulationTextureArrayPtr() = 0;
+  virtual ::Rendering::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() = 0;
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
-                            ::Rendering::RendererShPtr renderer,
+                            ::Rendering::DeviceContextShPtr deviceContextPtr,
                             const size_t width,
                             const size_t height,
                             const size_t numSamples,
@@ -136,9 +132,14 @@ class QueryRenderCompositorImpl {
                             const bool doDepthTest,
                             const bool doStencil)
       : _renderManager(prnt), _framebufferPtr(nullptr) {
-    CHECK(renderer);
-    _framebufferPtr = std::make_shared<QueryFramebuffer>(
-        renderer.get(), width, height, doHitTest, doDepthTest, doStencil, numSamples);
+    CHECK(deviceContextPtr);
+    _framebufferPtr = std::make_shared<QueryFramebuffer>(deviceContextPtr.get(),
+                                                         width,
+                                                         height,
+                                                         doHitTest,
+                                                         doDepthTest,
+                                                         doStencil,
+                                                         numSamples);
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -160,7 +161,7 @@ class QueryRenderCompositor {
   bool doHitTest() const;
   bool doDepthTest() const;
   bool doStencil() const;
-  ::Rendering::Renderer* getRenderer();
+  ::Rendering::DeviceContext* getDeviceContext();
   QueryFramebufferShPtr getFramebuffer();
 
   void resize(size_t width, size_t height);
@@ -190,24 +191,23 @@ class QueryRenderCompositor {
                             const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr createFboTexture2d(
-      ::Rendering::GL::GLRenderer* renderer,
+  ::Rendering::GL::GLTexture2dShPtr createFboTexture2d(
+      ::Rendering::GL::OpenGLContext* glContext,
       FboAttachment texType);
 
-  void registerAccumulatorTexture(::Rendering::GL::Resources::GLTexture2dShPtr& tex,
+  void registerAccumulatorTexture(::Rendering::GL::GLTexture2dShPtr& tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray);
 
-  void unregisterAccumulatorTexture(
-      const ::Rendering::GL::Resources::GLTexture2dShPtr& tex,
-      size_t accumIdx);
+  void unregisterAccumulatorTexture(const ::Rendering::GL::GLTexture2dShPtr& tex,
+                                    size_t accumIdx);
   void unregisterAllAccumulatorTextures();
 
-  ::Rendering::GL::Resources::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();
+  ::Rendering::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();
 
  private:
   QueryRenderCompositor(QueryRenderManager* prnt,
-                        ::Rendering::RendererShPtr& rendererPtr,
+                        ::Rendering::DeviceContextShPtr& deviceContextPtr,
                         const size_t width,
                         const size_t height,
                         const size_t numSamples,

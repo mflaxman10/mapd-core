@@ -1,7 +1,9 @@
 #include "LineMark.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
+
 #include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <Rendering/ShaderCompiler/Builder.h>
+
 #include "../Data/QueryLineDataTable.h"
 #include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
@@ -12,11 +14,11 @@ using namespace gl;
 namespace QueryRenderer {
 
 using rapidjson::Value;
-using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::GLIndexBufferShPtr;
 using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::GLIndexBufferShPtr;
-using ::Rendering::GL::Resources::GLShaderBlockLayout;
-using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::GLShaderBlockLayout;
+using ::Rendering::GL::OpenGLContext;
+using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -329,27 +331,28 @@ void LineMark::_updateShader() {
   std::vector<std::string> lineShaders;
 
   bool doStroke = _doStroke();
+  auto builder = _ctx->getShaderBuilder();
   if (doStroke) {
-    lineShaders = {_ctx->getShaderLibrary()->get("Marks/lineTemplate.vert"),
-                   _ctx->getShaderLibrary()->get("Marks/lineTemplate.frag"),
-                   _ctx->getShaderLibrary()->get("Marks/lineTemplate.geom")};
+    lineShaders = {builder->getTemplate("Marks/lineTemplate.vert"),
+                   builder->getTemplate("Marks/lineTemplate.frag"),
+                   builder->getTemplate("Marks/lineTemplate.geom")};
     _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
   }
 
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    ctx_guard.activate(currRenderer);
+    auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    ctx_guard.activate(glContext);
 
-    GLResourceManagerShPtr rsrcMgr = currRenderer->getResourceManager();
+    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
     if (doStroke) {
-      itr.second.strokeShaderPtr = rsrcMgr->createShader(
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[0]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[1]),
-          ShaderUtils::addShaderExtensionAndPreprocessorInfo(lineShaders[2]));
+      itr.second.strokeShaderPtr =
+          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
+                                builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
+                                builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }
@@ -370,13 +373,12 @@ void LineMark::_updateShader() {
   setPropsDirty();
 }
 
-void LineMark::_buildVAOData(
-    const GpuId& gpuId,
-    const BaseMark::PropMap& vboProps,
-    const QueryDataTableShPtr& dataPtr,
-    ::Rendering::GL::Resources::GLShader* activeShader,
-    ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap,
-    ::Rendering::GL::Resources::GLIndexBufferShPtr& ibo) {
+void LineMark::_buildVAOData(const GpuId& gpuId,
+                             const BaseMark::PropMap& vboProps,
+                             const QueryDataTableShPtr& dataPtr,
+                             ::Rendering::GL::GLShader* activeShader,
+                             ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap,
+                             ::Rendering::GL::GLIndexBufferShPtr& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -408,7 +410,7 @@ void LineMark::_buildVAOData(
 }
 
 void LineMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::OpenGLContext* glContext,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
@@ -417,7 +419,7 @@ void LineMark::_buildStrokeVAO(const GpuId& gpuId,
   gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
 }
 
-void LineMark::_bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
+void LineMark::_bindUniformProperties(::Rendering::GL::GLShader* activeShader,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
@@ -483,7 +485,7 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   }
 }
 
-bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
+bool LineMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -493,15 +495,15 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
-  CHECK(rndr == renderer);
+  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  CHECK(dvc == glContext);
 
   CHECK(_dataPtr);
   QueryLineDataTableShPtr lineTable =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  ::Rendering::GL::Resources::GLShaderStorageBufferShPtr ssbo;
+  ::Rendering::GL::GLShaderStorageBufferShPtr ssbo;
 
   // draw lines
   if (itr->second.strokeShaderPtr) {
@@ -510,15 +512,15 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
     CHECK(itr->second.strokeVaoPtr);
 
     // now bind the shader
-    renderer->bindShader(itr->second.strokeShaderPtr);
+    glContext->bindShader(itr->second.strokeShaderPtr);
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
     ShaderUtils::bindViewportToShader(
-        renderer, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
+        glContext, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
-    renderer->bindVertexArray(itr->second.strokeVaoPtr);
+    glContext->bindVertexArray(itr->second.strokeVaoPtr);
     _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedPropsConst, false);
 
     if (_ssboProps.size()) {
@@ -526,30 +528,30 @@ bool LineMark::draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) {
       // from first one
       ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
 
-      renderer->bindShaderStorageBuffer(ssbo);
+      glContext->bindShaderStorageBuffer(ssbo);
       itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
     auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId).lock();
 
     CHECK(indvbo);
-    renderer->bindIndirectDrawBuffer(indvbo);
+    glContext->bindIndirectDrawBuffer(indvbo);
 
     auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId).lock();
 
     if (indibo) {
-      renderer->bindIndirectDrawBuffer(indibo);
+      glContext->bindIndirectDrawBuffer(indibo);
       if (ssbo) {
         itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getLineBlockName(),
                                                                     ssbo);
       }
-      renderer->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
+      glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
       if (ssbo) {
         itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getLineBlockName(),
                                                                     ssbo);
       }
-      renderer->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+      glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
   }
 

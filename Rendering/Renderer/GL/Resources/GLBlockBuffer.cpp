@@ -4,7 +4,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 static uint64_t calcNumBytesPerItem(uint64_t bytesInBlock,
                                     uint64_t alignmentBytes,
@@ -22,14 +21,14 @@ static uint64_t calcNumBytesPerItem(uint64_t bytesInBlock,
   return numItems * alignmentBytes;
 }
 
-GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
+GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              GLResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLShaderBlockLayout>(rendererPtr,
+    : GLLayoutBuffer<GLShaderBlockLayout>(deviceCtxPtr,
                                           rsrcType,
                                           type,
                                           target,
@@ -37,7 +36,7 @@ GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
                                           accessType,
                                           accessFreq) {}
 
-GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
+GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              GLResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
@@ -45,7 +44,7 @@ GLBlockBuffer::GLBlockBuffer(const RendererWkPtr& rendererPtr,
                              uint64_t numBytes,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLBlockBuffer(rendererPtr,
+    : GLBlockBuffer(deviceCtxPtr,
                     rsrcType,
                     type,
                     target,
@@ -156,6 +155,5 @@ void GLBlockBuffer::create(void* data,
   GLLayoutBuffer<GLShaderBlockLayout>::create(data, fullNumBytesToUse, layoutPtr);
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

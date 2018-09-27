@@ -2,7 +2,7 @@
 
 #include <CudaMgr/CudaMgr.h>
 #include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
 
 #include "../Data/BaseQueryDataTable.h"
@@ -12,7 +12,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLLayoutManagerBuffer;
+using ::Rendering::GL::GLLayoutManagerBuffer;
 
 #ifdef HAVE_CUDA
 
@@ -21,13 +21,13 @@ void checkRenderCudaErrors(const CUresult result,
                            const char* filename,
                            const int lineno) {
   if (result == CUDA_ERROR_INVALID_GRAPHICS_CONTEXT) {
-    auto renderer = ::Rendering::GL::GLRenderer::getCurrentThreadRenderer();
-    if (!renderer) {
+    auto deviceContext = ::Rendering::DeviceContext::getCurrentThreadDevice();
+    if (!deviceContext) {
       CHECK(false) << "CUDA error code=" << result
                    << ". No gl context is set as current. " << filename << ":" << lineno;
     } else {
       CHECK(false) << "CUDA error code=" << result
-                   << ". Current context is on gpu: " << renderer->getGpuId()
+                   << ". Current context is on gpu: " << deviceContext->getGpuId()
                    << ", but expecting it to be on " << gpuId << ". " << filename << ":"
                    << lineno;
     }
@@ -60,20 +60,20 @@ CudaMappedBuffers::~CudaMappedBuffers() {
   ScopeGuard atexit = [this] {
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
   };
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& item : mapped_buffers) {
-    bool rendereractive = false;
+    bool deviceactive = false;
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[item.first]), item.first);
     for (auto& bufitem : item.second) {
       if (bufitem.second.mapped) {
-        if (!rendereractive) {
+        if (!deviceactive) {
           auto buf = bufitem.first->getGLBufferPtr();
-          auto renderer = buf->getRenderer();
-          CHECK(renderer);
-          ctx_guard.activate(renderer);
-          rendereractive = true;
+          auto deviceContext = buf->getDeviceContext();
+          CHECK(deviceContext);
+          ctx_guard.activate(deviceContext);
+          deviceactive = true;
         }
         bufitem.first->unsetCudaHandleForRenderUse();
       }
@@ -131,8 +131,8 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
               auto perGpuItr = _rootCache->perGpuData->find(gpuId);
               CHECK(perGpuItr != _rootCache->perGpuData->end());
               // TODO(scb) pull this out and capture in the lambda instead?
-              ::Rendering::Renderer::ContextGuard ctx_guard(
-                  (*perGpuItr)->getRendererShPtr().get(), false);
+              ::Rendering::DeviceContext::ContextGuard ctx_guard(
+                  (*perGpuItr)->getDeviceContextShPtr().get(), false);
               auto cudaHandle = buffer->getCudaHandleForCudaUse();
               auto insert = itr->second.insert({buffer, cudaHandle});
               CHECK(insert.second);

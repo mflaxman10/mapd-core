@@ -7,7 +7,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 enum class GLResourceType : uint8_t {
   SHADER,
@@ -240,23 +239,16 @@ std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const StorageQualifier value);
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::GLResourceType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::GLBufferLayoutType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::GLBufferAttrType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::BufferAccessType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLResourceType value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLBufferLayoutType value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLBufferAttrType value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::BufferAccessType value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::BufferAccessFreq value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::ShaderBlockLayoutType value);
-std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::StorageQualifier value);
+                         const Rendering::GL::ShaderBlockLayoutType value);
+std::ostream& operator<<(std::ostream& os, const Rendering::GL::StorageQualifier value);
 
 #endif  // RENDERING_GL_RESOURCES_ENUMS_H_

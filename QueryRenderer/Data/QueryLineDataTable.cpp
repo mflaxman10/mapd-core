@@ -5,29 +5,28 @@
 namespace QueryRenderer {
 
 using ::Rendering::Colors::ColorRGBA;
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLBufferAttrType;
-using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
-using ::Rendering::GL::Resources::GLBufferType;
-using ::Rendering::GL::Resources::GLIndexBufferShPtr;
-using ::Rendering::GL::Resources::GLIndexBufferWkPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawIndexBufferShPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferShPtr;
-using ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
-using ::Rendering::GL::Resources::GLSequentialBufferLayout;
-using ::Rendering::GL::Resources::GLShaderBlockLayout;
-using ::Rendering::GL::Resources::GLShaderBlockLayoutShPtr;
-using ::Rendering::GL::Resources::GLShaderStorageBufferShPtr;
-using ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr;
-using ::Rendering::GL::Resources::GLUniformBufferShPtr;
-using ::Rendering::GL::Resources::GLUniformBufferWkPtr;
-using ::Rendering::GL::Resources::GLVertexBufferShPtr;
-using ::Rendering::GL::Resources::GLVertexBufferWkPtr;
-using ::Rendering::GL::Resources::IndirectDrawIndexData;
-using ::Rendering::GL::Resources::IndirectDrawVertexData;
-using ::Rendering::GL::Resources::ShaderBlockLayoutType;
+using ::Rendering::GL::GLBufferAttrType;
+using ::Rendering::GL::GLBufferLayoutShPtr;
+using ::Rendering::GL::GLBufferType;
+using ::Rendering::GL::GLIndexBufferShPtr;
+using ::Rendering::GL::GLIndexBufferWkPtr;
+using ::Rendering::GL::GLIndirectDrawIndexBufferShPtr;
+using ::Rendering::GL::GLIndirectDrawIndexBufferWkPtr;
+using ::Rendering::GL::GLIndirectDrawVertexBufferShPtr;
+using ::Rendering::GL::GLIndirectDrawVertexBufferWkPtr;
+using ::Rendering::GL::GLInterleavedBufferLayout;
+using ::Rendering::GL::GLSequentialBufferLayout;
+using ::Rendering::GL::GLShaderBlockLayout;
+using ::Rendering::GL::GLShaderBlockLayoutShPtr;
+using ::Rendering::GL::GLShaderStorageBufferShPtr;
+using ::Rendering::GL::GLShaderStorageBufferWkPtr;
+using ::Rendering::GL::GLUniformBufferShPtr;
+using ::Rendering::GL::GLUniformBufferWkPtr;
+using ::Rendering::GL::GLVertexBufferShPtr;
+using ::Rendering::GL::GLVertexBufferWkPtr;
+using ::Rendering::GL::IndirectDrawIndexData;
+using ::Rendering::GL::IndirectDrawVertexData;
+using ::Rendering::GL::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::xcoordName = "x";
 const std::string BaseQueryLineDataTable::ycoordName = "y";
@@ -1425,8 +1424,9 @@ DataColumnShPtr LineDataTable::_getLineDataColumn() const {
 void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
     RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
-    CHECK(qrmGpuData && qrmGpuData->rendererPtr);
-    ::Rendering::Renderer::ContextGuard ctx_guard(qrmGpuData->rendererPtr.get(), false);
+    CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
+    ::Rendering::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
+                                                       false);
     auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
 
     // TODO(adb): flag whether or not to use index buffer

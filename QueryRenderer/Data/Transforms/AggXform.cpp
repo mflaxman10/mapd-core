@@ -7,9 +7,9 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLBufferAttrType;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayout;
-using ::Rendering::GL::Resources::GLInterleavedBufferLayoutShPtr;
+using ::Rendering::GL::GLBufferAttrType;
+using ::Rendering::GL::GLInterleavedBufferLayout;
+using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
 
 namespace {
 

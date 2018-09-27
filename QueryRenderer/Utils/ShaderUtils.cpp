@@ -1,15 +1,14 @@
 #include "ShaderUtils.h"
 #include "../Marks/RenderProperty.h"
 
+#include <Rendering/Renderer/GL/OpenGLContext.h>
+
 #include <sstream>
-#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
-#include <fstream>
-#endif
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLRenderer;
-using ::Rendering::GL::Resources::GLShaderShPtr;
+using ::Rendering::GL::GLShaderShPtr;
+using ::Rendering::GL::OpenGLContext;
 
 ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(
     std::string& codeStr,
@@ -102,33 +101,10 @@ void ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty&
   boost::replace_first(shaderSrc, ss.str(), (isUniform ? "1" : "0"));
 }
 
-std::string ShaderUtils::addShaderExtensionAndPreprocessorInfo(
-    const std::string& shaderSrc) {
-  // add the type defines at the head of vert shaders
-  auto rendererPtr = ::Rendering::Renderer::getCurrentThreadRenderer();
-  RUNTIME_EX_ASSERT(rendererPtr,
-                    "A renderer needs to be active to call getShaderExtensionStr & "
-                    "getShaderTypeDefinesMacro()");
-
-  std::regex versionRegex("#version\\s+\\d+\\s+core\\s*");
-  std::smatch versionMatch;
-
-  size_t idx = 0;
-  if (std::regex_search(shaderSrc, versionMatch, versionRegex)) {
-    idx = versionMatch.position() + versionMatch.length();
-  }
-
-  std::string rtn = shaderSrc;
-  rtn.insert(idx,
-             rendererPtr->getShaderExtensionStr() + "\n" +
-                 rendererPtr->getShaderTypeDefinesMacro());
-  return rtn;
-}
-
-void ShaderUtils::bindViewportToShader(const GLRenderer* renderer,
+void ShaderUtils::bindViewportToShader(const OpenGLContext* glContext,
                                        const GLShaderShPtr& shaderPtr,
                                        const ViewportBindMode bindPosition) {
-  const auto viewport = renderer->getViewport();
+  const auto viewport = glContext->getViewport();
 
   if (bindPosition == ViewportBindMode::Position ||
       bindPosition == ViewportBindMode::All) {
@@ -141,30 +117,4 @@ void ShaderUtils::bindViewportToShader(const GLRenderer* renderer,
     shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
   }
 }
-
-#if QUERYRENDERER_UTILS_ENABLE_HOTLOAD_SHADERS
-void ShaderUtils::loadShaderSrcFromFile(const std::string& filenameStr,
-                                        std::string& shaderSrc) {
-  std::string pathStr;
-  const char* env_path = std::getenv("MAPD_HOTLOAD_SHADER_PATH");
-  if (env_path != nullptr) {
-    pathStr.assign(env_path);
-  } else {
-    // TODO(scb): cwd and other search options (not sure how much effort I want to put
-    // into this)
-    pathStr.assign("../../QueryRenderer/Marks/shaders/");
-  }
-  std::string concatStr = pathStr + filenameStr;
-  std::ifstream t(concatStr);
-  RUNTIME_EX_ASSERT(t.is_open(), "Failed to open shader file:" + concatStr);
-
-  t.seekg(0, std::ios::end);
-  int len = t.tellg();
-  shaderSrc.reserve(len);
-  t.seekg(0, std::ios::beg);
-
-  shaderSrc.assign((std::istreambuf_iterator<char>(t)), std::istreambuf_iterator<char>());
-}
-#endif
-
 }  // namespace QueryRenderer

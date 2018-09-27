@@ -42,7 +42,7 @@ class DistributedRenderBufferCompositor;
 typedef std::shared_ptr<DistributedRenderBufferCompositor>
     DistributedRenderBufferCompositorShPtr;
 
-typedef std::function<void(::Rendering::Renderer*,
+typedef std::function<void(::Rendering::DeviceContext*,
                            QueryFramebufferShPtr&,
                            const size_t,
                            const size_t,

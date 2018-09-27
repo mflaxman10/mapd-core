@@ -1,7 +1,7 @@
 #include "SymbolMark_Proc.h"
 #include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/ShaderCompiler/Library.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
@@ -15,10 +15,10 @@ using namespace gl;
 namespace QueryRenderer {
 
 using rapidjson::Value;
-using ::Rendering::GL::GLRenderer;
 using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::GLShader;
-using ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap;
+using ::Rendering::GL::GLShader;
+using ::Rendering::GL::OpenGLContext;
+using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 // This determines if the shape is constant or scale mapped
 static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
@@ -547,9 +547,10 @@ void SymbolMark_Proc::_updateShader() {
     return;
   }
 
+  auto builder = _ctx->getShaderBuilder();
   std::vector<std::string> shaderSrcs = {
-      _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.vert"),
-      _ctx->getShaderLibrary()->get("Marks/fastSymbolTemplate.frag")};
+      builder->getTemplate("Marks/fastSymbolTemplate.vert"),
+      builder->getTemplate("Marks/fastSymbolTemplate.frag")};
 
   boost::replace_first(
       shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -570,16 +571,16 @@ void SymbolMark_Proc::_updateShader() {
       _usedPropsConst,
       MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
 
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, false);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
-    auto currRenderer = dynamic_cast<GLRenderer*>(qrmGpuData->rendererPtr.get());
-    ctx_guard.activate(currRenderer);
+    auto currGLContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    ctx_guard.activate(currGLContext);
 
-    itr.second.shaderPtr = currRenderer->getResourceManager()->createShader(
-        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        ShaderUtils::addShaderExtensionAndPreprocessorInfo(shaderSrcs[1]));
+    itr.second.shaderPtr = currGLContext->getResourceManager()->createShader(
+        builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
 
     // TODO(croot): for marks requiring ssbos,
     // should check the shader block layout attached
@@ -596,7 +597,7 @@ void SymbolMark_Proc::_updateShader() {
 }
 
 void SymbolMark_Proc::_buildFillVAO(const GpuId& gpuId,
-                                    GLRenderer* renderer,
+                                    OpenGLContext* glContext,
                                     GLResourceManagerShPtr& rsrcMgr,
                                     PerGpuData& gpuData) {
   int cnt = 0;
@@ -695,7 +696,7 @@ void SymbolMark_Proc::_updateRenderPropertyGpuResources(
   }
 }
 
-bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
+bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -705,20 +706,20 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::Renderer* rndr = qrmGpuData->rendererPtr.get();
-  CHECK(rndr == renderer);
+  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  CHECK(dvc == glContext);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   Rendering::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
 
-  renderer->bindShader(itr->second.shaderPtr);
-  renderer->bindVertexArray(itr->second.vaoPtr);
+  glContext->bindShader(itr->second.shaderPtr);
+  glContext->bindVertexArray(itr->second.vaoPtr);
 
   if (hasProjection()) {
     ShaderUtils::bindViewportToShader(
-        renderer, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+        glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
@@ -742,23 +743,23 @@ bool SymbolMark_Proc::draw(GLRenderer* renderer, const GpuId& gpuId) {
   // reasonable, but this feels very ad hoc. We should define a more explicit API
   // for this going forward.
   bool do_std_blend = _doStandardBlend();
-  const auto currBlendEqRGB = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
-  const auto currBlendEqAlpha = renderer->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
+  const auto currBlendEqRGB = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
+  const auto currBlendEqAlpha = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
   ScopeGuard const blendScopeGuard =
-      [renderer, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
-        renderer->disable(GL_PROGRAM_POINT_SIZE);
+      [glContext, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
+        glContext->disable(GL_PROGRAM_POINT_SIZE);
         if (!do_std_blend) {
-          renderer->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
+          glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
         }
       };
 
   if (!do_std_blend) {
-    renderer->setBlendEquation(GL_MAX);
+    glContext->setBlendEquation(GL_MAX);
   }
-  renderer->enable(GL_PROGRAM_POINT_SIZE);
+  glContext->enable(GL_PROGRAM_POINT_SIZE);
 
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
-  renderer->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
+  glContext->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();

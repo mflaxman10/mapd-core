@@ -7,8 +7,6 @@ using namespace gl;
 namespace Rendering {
 namespace GL {
 
-namespace Resources {
-
 // clang-format off
 static void initAttrTypes(
     std::array<TypeGLUqPtr, static_cast<uint32_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>& attrTypeInfo,
@@ -368,6 +366,5 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
   }
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

@@ -12,7 +12,7 @@ class PolyMark : public BaseMark {
            const QueryRendererContextShPtr& ctx);
   ~PolyMark();
 
-  bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
+  bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 
   operator std::string() const final;
 
@@ -60,15 +60,15 @@ class PolyMark : public BaseMark {
   void _updateShader() final;
 
   void _buildFillVAO(const GpuId& gpuId,
-                     ::Rendering::GL::GLRenderer* renderer,
+                     ::Rendering::GL::OpenGLContext* glContext,
                      ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                      PerGpuData& gpuData) final;
   void _buildStrokeVAO(const GpuId& gpuId,
-                       ::Rendering::GL::GLRenderer* renderer,
+                       ::Rendering::GL::OpenGLContext* glContext,
                        ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                        PerGpuData& gpuData) final;
 
-  void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader,
+  void _bindUniformProperties(::Rendering::GL::GLShader* activeShader,
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
@@ -76,11 +76,10 @@ class PolyMark : public BaseMark {
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 
-  static void _buildAttrMap(
-      const GpuId& gpuId,
-      const PropMap& vboProps,
-      ::Rendering::GL::Resources::GLShader* activeShader,
-      ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap);
+  static void _buildAttrMap(const GpuId& gpuId,
+                            const PropMap& vboProps,
+                            ::Rendering::GL::GLShader* activeShader,
+                            ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap);
 
   enum StencilThenCoverStage {
     kStencilThenCoverStage_Start,
@@ -90,7 +89,7 @@ class PolyMark : public BaseMark {
   };
 
   void _configureRendererForStencilThenCoverStage(
-      ::Rendering::GL::GLRenderer* renderer,
+      ::Rendering::GL::OpenGLContext* glContext,
       StencilThenCoverStage eStencilThenCoverStage);
 };
 

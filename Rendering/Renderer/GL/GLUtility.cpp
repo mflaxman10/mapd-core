@@ -6,7 +6,7 @@ using namespace gl;
 namespace Rendering {
 namespace GL {
 
-size_t pixelTypeSize(GLenum pixelType) {
+uint32_t pixelTypeSize(GLenum pixelType) {
   switch (pixelType) {
     case GL_UNSIGNED_BYTE:
       return 1;

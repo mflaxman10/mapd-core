@@ -48,8 +48,6 @@ std::string to_string(const IntSetting value) {
       return "OPENGL_MAJOR";
     case IntSetting::OPENGL_MINOR:
       return "OPENGL_MINOR";
-    case IntSetting::USE_CORE_PROFILE:
-      return "USE_CORE_PROFILE";
     case IntSetting::GPU_ID:
       return "GPU_ID";
     case IntSetting::USE_DOUBLEBUFFER:

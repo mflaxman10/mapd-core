@@ -18,7 +18,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 namespace detail {
 
@@ -300,7 +299,7 @@ class GLShader : public GLResource {
   gl::GLuint getVertexAttributeLocation(const std::string& attrName) const;
 
  private:
-  GLShader(const RendererWkPtr& rendererPtr);
+  GLShader(const DeviceContextWkPtr& deviceCtxPtr);
 
   using AttrMap = std::unordered_map<std::string, std::unique_ptr<detail::AttrInfo>>;
   using UniformAttrMap =
@@ -345,7 +344,6 @@ class GLShader : public GLResource {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

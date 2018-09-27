@@ -9,16 +9,15 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLPixelBuffer2d::GLPixelBuffer2d(const RendererWkPtr& rendererPtr,
+GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContextWkPtr& deviceCtxPtr,
                                  uint32_t width,
                                  uint32_t height,
                                  GLenum pixelFormat,
                                  GLenum pixelType,
                                  GLvoid* data,
                                  BufferAccessFreq accessFreq)
-    : GLBaseBuffer(rendererPtr,
+    : GLBaseBuffer(deviceCtxPtr,
                    GLResourceType::PIXEL_BUFFER_2D,
                    GLBufferType::PIXEL_BUFFER_2D,
                    GL_PIXEL_PACK_BUFFER,
@@ -93,6 +92,5 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
   MAPD_CHECK_GL_ERROR(glUnmapNamedBuffer(_bufferId));
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

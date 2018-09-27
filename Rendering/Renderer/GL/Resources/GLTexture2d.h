@@ -11,8 +11,6 @@
 namespace Rendering {
 namespace GL {
 
-namespace Resources {
-
 // TODO(croot): make this a Sampler resource object (see
 // www.opengl.org/wiki/Sampler_Object)? However, would doing so mess with the
 // "completeness"/"consistency" of the texture? A texture needs to be consistent (have
@@ -83,7 +81,7 @@ class GLTexture2d : public GLResource {
 
  private:
   explicit GLTexture2d(
-      const RendererWkPtr& rendererPtr,
+      const DeviceContextWkPtr& deviceCtxPtr,
       uint32_t width,
       uint32_t height,
       gl::GLenum internalFormat,
@@ -111,7 +109,6 @@ class GLTexture2d : public GLResource {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

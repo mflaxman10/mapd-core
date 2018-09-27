@@ -15,7 +15,7 @@ class DistributedRenderBufferCompositor {
                                     const bool supportsInt64);
   ~DistributedRenderBufferCompositor();
 
-  ::Rendering::Renderer* getRenderer();
+  ::Rendering::DeviceContext* getDeviceContext();
   QueryFramebufferShPtr getFramebufferPtr() { return _framebufferPtr; }
 
   size_t getWidth() const;
@@ -28,24 +28,24 @@ class DistributedRenderBufferCompositor {
  private:
   QueryFramebufferShPtr _framebufferPtr;
 
-  ::Rendering::GL::Resources::GLVertexBufferShPtr _rectvbo;
-  ::Rendering::GL::Resources::GLShaderShPtr _shader;
-  ::Rendering::GL::Resources::GLVertexArrayShPtr _vao;
+  ::Rendering::GL::GLVertexBufferShPtr _rectvbo;
+  ::Rendering::GL::GLShaderShPtr _shader;
+  ::Rendering::GL::GLVertexArrayShPtr _vao;
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr _rgbaTexture;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _id1ATexture;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _id1BTexture;
-  ::Rendering::GL::Resources::GLTexture2dShPtr _id2Texture;
+  ::Rendering::GL::GLTexture2dShPtr _rgbaTexture;
+  ::Rendering::GL::GLTexture2dShPtr _id1ATexture;
+  ::Rendering::GL::GLTexture2dShPtr _id1BTexture;
+  ::Rendering::GL::GLTexture2dShPtr _id2Texture;
 
-  ::Rendering::GL::Resources::GLShaderShPtr _accumulatorShader;
-  ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationCpTextureArray;
-  ::Rendering::GL::Resources::GLTexture2dArrayShPtr _accumulationTextureArray;
+  ::Rendering::GL::GLShaderShPtr _accumulatorShader;
+  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
+  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
 
   // TODO(croot): do depth
 
   void _initResources(const bool supportsInt64);
   void _combineAccumulationLayers(
-      ::Rendering::Renderer* renderer,
+      ::Rendering::DeviceContext* deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,
       const std::vector<RawRenderData>::const_iterator& endDataItr,
       const RawPassData& startAccumPassData,

@@ -3,6 +3,7 @@
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
+
 #include <stdexcept>
 
 namespace Rendering {

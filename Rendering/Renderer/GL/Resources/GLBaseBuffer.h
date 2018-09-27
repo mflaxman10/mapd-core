@@ -6,7 +6,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLBaseBuffer : public GLResource {
  public:
@@ -24,7 +23,7 @@ class GLBaseBuffer : public GLResource {
   virtual void updateSubData(const void* data, uint64_t numBytes, uint64_t byteOffset);
 
  protected:
-  explicit GLBaseBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLBaseBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                         GLResourceType rsrcType,
                         GLBufferType bufferType,
                         gl::GLenum target = gl::GL_ARRAY_BUFFER,
@@ -46,7 +45,6 @@ class GLBaseBuffer : public GLResource {
   uint64_t _numBytes;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

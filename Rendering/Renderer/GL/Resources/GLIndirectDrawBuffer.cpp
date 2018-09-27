@@ -2,24 +2,25 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                                       BufferAccessType accessType,
-                                                       BufferAccessFreq accessFreq)
+GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(
+    const DeviceContextWkPtr& deviceCtxPtr,
+    BufferAccessType accessType,
+    BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           accessType,
           accessFreq) {}
 
-GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const RendererWkPtr& rendererPtr,
-                                                       uint64_t numBytes,
-                                                       BufferAccessType accessType,
-                                                       BufferAccessFreq accessFreq)
+GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(
+    const DeviceContextWkPtr& deviceCtxPtr,
+    uint64_t numBytes,
+    BufferAccessType accessType,
+    BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           numBytes,
@@ -27,34 +28,36 @@ GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const RendererWkPtr& rend
           accessFreq) {}
 
 GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(
-    const RendererWkPtr& rendererPtr,
+    const DeviceContextWkPtr& deviceCtxPtr,
     const std::vector<IndirectDrawVertexData>& items,
     BufferAccessType accessType,
     BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           items,
           accessType,
           accessFreq) {}
 
-GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                                     BufferAccessType accessType,
-                                                     BufferAccessFreq accessFreq)
+GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(
+    const DeviceContextWkPtr& deviceCtxPtr,
+    BufferAccessType accessType,
+    BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           accessType,
           accessFreq) {}
 
-GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const RendererWkPtr& rendererPtr,
-                                                     uint64_t numBytes,
-                                                     BufferAccessType accessType,
-                                                     BufferAccessFreq accessFreq)
+GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(
+    const DeviceContextWkPtr& deviceCtxPtr,
+    uint64_t numBytes,
+    BufferAccessType accessType,
+    BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           numBytes,
@@ -62,18 +65,17 @@ GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const RendererWkPtr& render
           accessFreq) {}
 
 GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(
-    const RendererWkPtr& rendererPtr,
+    const DeviceContextWkPtr& deviceCtxPtr,
     const std::vector<IndirectDrawIndexData>& items,
     BufferAccessType accessType,
     BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
-          rendererPtr,
+          deviceCtxPtr,
           GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           items,
           accessType,
           accessFreq) {}
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

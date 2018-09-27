@@ -1,21 +1,111 @@
-#include "EglUtils.h"
-#include <EGL/egl.h>
-#include "../../../RenderError.h"
-#include "../../../Settings/BaseSettings.h"
+#include "EglWindow.h"
+#include "../../../Settings/Types.h"
+#include "../../../Types.h"
+#include "EglDisplayManager.h"
+#include "EglError.h"
+
+#include <string>
 
 namespace Rendering {
 
-using Settings::BaseSettings;
 using Settings::IntConstant;
 using Settings::IntSetting;
+using Settings::StrSetting;
 
 namespace GL {
-namespace EGL {
 
-void appendFbAttrs(EglGLRenderer* renderer,
-                   IntConstant drawableType,
-                   const BaseSettings& settings,
-                   std::vector<int>& attributes) {
+static void appendFbAttrs(const Settings::BaseSettings& settings,
+                          std::vector<int>& attributes);
+
+EglWindow::EglWindow(const Settings::WindowSettings& windowSettings,
+                     EglDisplayManager* displayMgr,
+                     const DeviceId gpuId)
+    : _initialized(false)
+    , _windowSettings(windowSettings)
+    , _dpyPtr(nullptr)
+    , _eglSurface(EGL_NO_SURFACE)
+    , _eglCfg(nullptr) {
+  _initEGLDisplay(displayMgr, gpuId);
+  _chooseEGLConfig();
+  _initSurface();
+}
+
+EglWindow::~EglWindow() {
+  if (_eglSurface && _dpyPtr) {
+    eglDestroySurface(_dpyPtr->getEGLDisplay(), _eglSurface);
+    _eglSurface = EGL_NO_SURFACE;
+  }
+  _dpyPtr = nullptr;
+}
+
+EGLDisplay EglWindow::getEGLDisplay() const {
+  if (_dpyPtr) {
+    return _dpyPtr->getEGLDisplay();
+  } else {
+    return EGL_NO_DISPLAY;
+  }
+}
+
+void EglWindow::_initEGLDisplay(EglDisplayManager* displayMgr, DeviceId gpuId) {
+  _dpyPtr = displayMgr->connectToDisplay(gpuId);
+  RUNTIME_EX_ASSERT(_dpyPtr,
+                    "EglWindow: Cannot connect to device " + std::to_string(gpuId));
+}
+
+void EglWindow::_chooseEGLConfig() {
+  CHECK(_dpyPtr != nullptr);
+  EGLDisplay dpy = _dpyPtr->getEGLDisplay();
+
+  std::vector<int> attributes;
+
+  // only supporting opengl
+  attributes.push_back(EGL_RENDERABLE_TYPE);
+  attributes.push_back(EGL_OPENGL_BIT);
+
+  // Pbuffer surfaces only
+  attributes.push_back(EGL_SURFACE_TYPE);
+  attributes.push_back(EGL_PBUFFER_BIT);
+
+  // handles setting up attributes for the color and ancillary buffers
+  appendFbAttrs(_windowSettings, attributes);
+
+  // the attribute list needs to always end with None
+  attributes.push_back(EGL_NONE);
+
+  int numCfgs;
+  EGLBoolean rtn = MAPD_CHECK_EGL_ERROR(
+      eglChooseConfig(dpy, attributes.data(), &_eglCfg, 1, &numCfgs));
+
+  RUNTIME_EX_ASSERT(rtn == EGL_TRUE && numCfgs > 0,
+                    "Error trying to choose an EGL config for window.");
+}
+
+void EglWindow::_initSurface() {
+  CHECK(_dpyPtr != nullptr);
+  EGLDisplay dpy = _dpyPtr->getEGLDisplay();
+  std::vector<int> attributes;
+
+  // Create the drawing surface which is always a pbuffer (headless rendering).
+  // This is the only drawable surface we use and this greatly simplifies the
+  // API for now.
+
+  // TODO(scb): this defaults to 1k x 1k in QueryRenderer. Does it actually matter
+  // what we set these to? Can it be 1x1 for startup?
+  int32_t w = _windowSettings.getIntSetting(IntSetting::WIDTH);
+  int32_t h = _windowSettings.getIntSetting(IntSetting::HEIGHT);
+
+  attributes.push_back(EGL_WIDTH);
+  attributes.push_back(w);
+  attributes.push_back(EGL_HEIGHT);
+  attributes.push_back(h);
+
+  attributes.push_back(EGL_NONE);
+
+  _eglSurface =
+      MAPD_CHECK_EGL_ERROR(eglCreatePbufferSurface(dpy, _eglCfg, attributes.data()));
+}
+
+void appendFbAttrs(const Settings::BaseSettings& settings, std::vector<int>& attributes) {
   // Check for special framebuffer configurations and add the appropiate
   // attributes for choosing an fb config
 
@@ -36,8 +126,6 @@ void appendFbAttrs(EglGLRenderer* renderer,
       case IntConstant::RGBA32F:
         // TODO(croot): Would we use a Luminance buffer here?
         THROW_RUNTIME_EX("EGL float framebuffers are not currently supported.");
-        // attributes.push_back(GLX_RENDER_TYPE);
-        // attributes.push_back(GLX_RGBA_FLOAT_BIT);
         colorSize = (colorConstant == IntConstant::RGBA16F ? 16 : 32);
         break;
       case IntConstant::DEFAULT:
@@ -145,6 +233,5 @@ void appendFbAttrs(EglGLRenderer* renderer,
   }
 }
 
-}  // namespace EGL
 }  // namespace GL
 }  // namespace Rendering

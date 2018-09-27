@@ -6,6 +6,7 @@
 #include "../Utils/ShaderUtils.h"
 
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
 
 using namespace gl;
@@ -135,7 +136,7 @@ void BaseScale::updatePctAccumulatorShaderSrc(
 }
 
 template <typename T>
-static void bindPctUniforms(::Rendering::GL::Resources::GLShader* activeShader,
+static void bindPctUniforms(::Rendering::GL::GLShader* activeShader,
                             BaseScale* scalePtr,
                             const std::string& extraSuffix,
                             const std::unique_ptr<AnyDataType>& pctCatValPtr,
@@ -153,7 +154,7 @@ static void bindPctUniforms(::Rendering::GL::Resources::GLShader* activeShader,
 }
 
 void BaseScale::bindPctAccumulatorUniforms(
-    ::Rendering::GL::Resources::GLShader* activeShader,
+    ::Rendering::GL::GLShader* activeShader,
     BaseScale* scalePtr,
     const std::string& extraSuffix,
     const std::unique_ptr<AnyDataType>& pctCatValPtr,
@@ -298,7 +299,7 @@ std::string BaseScale::getAccumulator1stPassFragSrc() const {
   CHECK(hasAccumulator() && _perGpuData.size());
 
   std::string fragSrc =
-      _ctx->getShaderLibrary()->get("Scales/accumulatorScale_1stPass.frag");
+      _ctx->getShaderBuilder()->getTemplate("Scales/accumulatorScale_1stPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _name);
   boost::replace_all(
@@ -336,9 +337,9 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
 }
 
 void BaseScale::renderAccumulation(
-    ::Rendering::GL::GLRenderer* glRenderer,
+    ::Rendering::GL::OpenGLContext* glContext,
     const GpuId& gpuId,
-    const ::Rendering::GL::Resources::GLTexture2dArrayShPtr& compTxArrayPtr) {
+    const ::Rendering::GL::GLTexture2dArrayShPtr& compTxArrayPtr) {
   CHECK(hasAccumulator());
 
   auto itr = _perGpuData.find(gpuId);
@@ -346,14 +347,13 @@ void BaseScale::renderAccumulation(
 
   // unneccesary checks?
   // TODO(croot): should I pass the fbo as an argument
-  auto fbo =
-      glRenderer->getBoundFramebuffer(::Rendering::GL::Resources::FboBind::READ_AND_DRAW);
+  auto fbo = glContext->getBoundFramebuffer(::Rendering::GL::FboBind::READ_AND_DRAW);
   CHECK(fbo != nullptr);
 
   // there will be no multisampling for rendering based on
   // accumulation textures
-  const auto multisampleEnabled = glRenderer->getAttr<bool>(GL_MULTISAMPLE);
-  glRenderer->disable(GL_MULTISAMPLE);
+  const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
+  glContext->disable(GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
   // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
@@ -372,7 +372,7 @@ void BaseScale::renderAccumulation(
   fbo->disableAttachment(GL_COLOR_ATTACHMENT3);
   fbo->activateEnabledAttachmentsForDrawing();
 
-  ::Rendering::GL::Resources::GLTexture2dShPtr extentTx;
+  ::Rendering::GL::GLTexture2dShPtr extentTx;
   if (_accumType == AccumulatorType::DENSITY &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
     auto compositorPtr = _ctx->getCompositorPtr();
@@ -396,8 +396,8 @@ void BaseScale::renderAccumulation(
 
   // make sure the command buffer is flushed to ensure all previous commands are buffered
   // first
-  glFlush();
-  glRenderer->bindShader(itr->second.accumulator2ndPassShaderPtr);
+  glContext->flush();
+  glContext->bindShader(itr->second.accumulator2ndPassShaderPtr);
 
   if (compTxArrayPtr) {
     // match the binding unit from the shader
@@ -495,11 +495,11 @@ void BaseScale::renderAccumulation(
 
   bindAccumulatorColors(itr->second.accumulator2ndPassShaderPtr, "inColors");
 
-  glRenderer->bindVertexArray(itr->second.vao);
-  glRenderer->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->bindVertexArray(itr->second.vao);
+  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
   // restore state/multi-sampling
-  glRenderer->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+  glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
     auto compositorPtr = _ctx->getCompositorPtr();
@@ -508,7 +508,7 @@ void BaseScale::renderAccumulation(
   }
 }
 
-const std::vector<::Rendering::GL::Resources::GLTexture2dShPtr>&
+const std::vector<::Rendering::GL::GLTexture2dShPtr>&
 BaseScale::getAccumulatorTextureArrayRef(const GpuId& gpuId) {
   RUNTIME_EX_ASSERT(
       hasAccumulator(),
@@ -523,10 +523,9 @@ BaseScale::getAccumulatorTextureArrayRef(const GpuId& gpuId) {
   return itr->second.accumulatorTexPtrArray;
 }
 
-void BaseScale::bindAccumulatorColors(
-    ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr,
-    const std::string& attrName,
-    bool checkFullSize) {
+void BaseScale::bindAccumulatorColors(::Rendering::GL::GLShaderShPtr& shaderPtr,
+                                      const std::string& attrName,
+                                      bool checkFullSize) {
   THROW_RUNTIME_EX("Accumulation is not activated for the scale type: " +
                    to_string(_type));
 }
@@ -811,13 +810,13 @@ void BaseScale::_setNumAccumulatorVals(const int numAccumulatorVals,
 }
 
 void BaseScale::_bindUniformsToRenderer(
-    ::Rendering::GL::Resources::GLShader* activeShader,
+    ::Rendering::GL::GLShader* activeShader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix,
     const bool ignoreAccumAttrs,
     const bool ignoreAccum) {
   if (!ignoreAccum && hasAccumulator()) {
-    auto gpuId = activeShader->getRenderer()->getGpuId();
+    auto gpuId = activeShader->getDeviceContext()->getGpuId();
     auto itr = this->_perGpuData.find(gpuId);
     CHECK(itr != this->_perGpuData.end());
     activeShader->setImageLoadStoreAttribute("inTxPixelCounter",
@@ -857,13 +856,12 @@ void BaseScale::_bindUniformsToRenderer(
   }
 }
 
-::Rendering::GL::Resources::GLShaderShPtr BaseScale::_buildAccumulatorShader(
+::Rendering::GL::GLShaderShPtr BaseScale::_buildAccumulatorShader(
     ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
     size_t numTextures) {
-  std::string vertSrc =
-      _ctx->getShaderLibrary()->get("Scales/accumulatorScale_2ndPass.vert");
-  std::string fragSrc =
-      _ctx->getShaderLibrary()->get("Scales/accumulatorScale_2ndPass.frag");
+  auto builder = _ctx->getShaderBuilder();
+  std::string vertSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.vert");
+  std::string fragSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _name);
   boost::replace_all(fragSrc, "<numAccumColors>", std::to_string(_numAccumulatorVals));
@@ -878,9 +876,8 @@ void BaseScale::_bindUniformsToRenderer(
   boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
   boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
 
-  return rsrcMgr->createShader(
-      ShaderUtils::addShaderExtensionAndPreprocessorInfo(vertSrc),
-      ShaderUtils::addShaderExtensionAndPreprocessorInfo(fragSrc));
+  return rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(vertSrc),
+                               builder->addExtensionAndPreprocessorInfo(fragSrc));
 }
 
 void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) {
@@ -903,8 +900,7 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
     auto qrmPerGpuDataPtr = rootGpuCache->perGpuData;
     CHECK(qrmPerGpuDataPtr);
 
-    auto bufferLayout =
-        std::make_shared<::Rendering::GL::Resources::GLInterleavedBufferLayout>();
+    auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
     for (auto& itr : *qrmPerGpuDataPtr) {
@@ -913,18 +909,18 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
                                      std::forward_as_tuple(itr));
       auto& gpuData = rtn.first->second;
 
-      auto renderer = itr->getRendererShPtr().get();
-      CHECK(renderer);
-      auto glRenderer = dynamic_cast<::Rendering::GL::GLRenderer*>(renderer);
-      rsrcMgr = glRenderer->getResourceManager();
-      ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
+      auto deviceContext = itr->getDeviceContextShPtr().get();
+      CHECK(deviceContext);
+      auto glContext = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext);
+      rsrcMgr = glContext->getResourceManager();
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
       gpuData.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
 
       gpuData.rectvbo = rsrcMgr->createVertexBuffer<float>(
           {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-      glRenderer->bindShader(gpuData.accumulator2ndPassShaderPtr);
+      glContext->bindShader(gpuData.accumulator2ndPassShaderPtr);
       gpuData.vao = rsrcMgr->createVertexArray({{gpuData.rectvbo, {}}});
     }
 
@@ -933,10 +929,10 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
   } else if (!_justBuilt &&
              (hasNumAccumulatorValsChanged() || hasAccumulatorTypeChanged())) {
     for (auto& gpuItr : _perGpuData) {
-      auto renderer = gpuItr.second.getRendererShPtr().get();
-      ::Rendering::Renderer::ContextGuard ctx_guard(renderer, false);
-      rsrcMgr =
-          dynamic_cast<::Rendering::GL::GLRenderer*>(renderer)->getResourceManager();
+      auto deviceContext = gpuItr.second.getDeviceContextShPtr().get();
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+      rsrcMgr = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext)
+                    ->getResourceManager();
       gpuItr.second.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
     }
@@ -1078,10 +1074,10 @@ std::string BaseScale::_getDomainOverrideTableName() const {
 
 void BaseScale::_clearResources() {
   // need to clear out the accumulation buffers if we still have them checked out
-  ::Rendering::Renderer::ContextGuard ctx_guard(nullptr, true);
+  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
-      ctx_guard.activate(gpuData.second.getRendererShPtr().get());
+      ctx_guard.activate(gpuData.second.getDeviceContextShPtr().get());
       auto compositorPtr = _ctx->getCompositorPtr();
       auto accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool->setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);

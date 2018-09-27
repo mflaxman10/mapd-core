@@ -1,10 +1,10 @@
-#include "MapDEGL.h"
 #include <EGL/egl.h>
+
 #include "../../../RenderError.h"
+#include "EglError.h"
 
 namespace Rendering {
 namespace GL {
-namespace EGL {
 
 void checkEGLError(const char* cmd, const char* file, int line) {
   const EGLint err = eglGetError();
@@ -63,6 +63,5 @@ void checkEGLError(const char* cmd, const char* file, int line) {
   }
 }
 
-}  // namespace EGL
 }  // namespace GL
 }  // namespace Rendering

@@ -5,7 +5,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
+using ::Rendering::GL::GLBufferLayoutShPtr;
 
 class MercatorTransformationPolicy : public ProjectionTransformationPolicy {
  public:

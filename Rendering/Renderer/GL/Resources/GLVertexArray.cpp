@@ -1,6 +1,6 @@
 #include "GLVertexArray.h"
-#include "../GLRenderer.h"
 #include "../GLResourceManager.h"
+#include "../OpenGLContext.h"
 #include "GLIndexBuffer.h"
 #include "GLVertexBuffer.h"
 
@@ -8,34 +8,33 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr)
-    : GLResource(rendererPtr, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false) {
+GLVertexArray::GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr)
+    : GLResource(deviceCtxPtr, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false) {
   _initResource();
 }
 
-GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
+GLVertexArray::GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
                              const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                              const GLIndexBufferShPtr& iboPtr)
-    : GLVertexArray(rendererPtr) {
+    : GLVertexArray(deviceCtxPtr) {
   _initialize(vboAttrToShaderAttrMap, iboPtr);
 }
 
 GLVertexArray::GLVertexArray(
-    const RendererWkPtr& rendererPtr,
+    const DeviceContextWkPtr& deviceCtxPtr,
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
     const GLIndexBufferShPtr& iboPtr)
-    : GLVertexArray(rendererPtr) {
+    : GLVertexArray(deviceCtxPtr) {
   _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
 }
 
-GLVertexArray::GLVertexArray(const RendererWkPtr& rendererPtr,
+GLVertexArray::GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
                              const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                              const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                              const uint32_t numInstancesPerAttr,
                              const GLIndexBufferShPtr& instancedIboPtr)
-    : GLVertexArray(rendererPtr) {
+    : GLVertexArray(deviceCtxPtr) {
   _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr);
 }
 
@@ -44,7 +43,7 @@ GLVertexArray::~GLVertexArray() {
 }
 
 void GLVertexArray::_initResource() {
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   if (!_vao) {
     MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &_vao));
@@ -318,9 +317,9 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
 }
 
 std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize() {
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
-  auto renderer = getGLRendererShPtr_deprecated();
+  auto renderer = getOpenGLContextShPtr_deprecated();
   RUNTIME_EX_ASSERT(renderer->hasBoundShader(),
                     "Cannot initialize vertex array object. A shader needs to be bound "
                     "to the renderer for vertex "
@@ -510,6 +509,5 @@ void GLVertexArray::_syncWithVBOs() {
   }
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

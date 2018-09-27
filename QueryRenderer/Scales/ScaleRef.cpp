@@ -65,7 +65,7 @@ std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
 }
 
 void BaseScaleRef::bindUniformsToRenderer(
-    ::Rendering::GL::Resources::GLShader* activeShader,
+    ::Rendering::GL::GLShader* activeShader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix) {
   _verifyScalePointer();

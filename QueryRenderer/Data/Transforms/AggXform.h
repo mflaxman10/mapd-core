@@ -12,7 +12,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLLayoutManagerBuffer;
+using ::Rendering::GL::GLLayoutManagerBuffer;
 
 class AggXform : public BaseXform {
  public:

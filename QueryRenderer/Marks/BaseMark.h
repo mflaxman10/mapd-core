@@ -6,8 +6,6 @@
 #include "Enums.h"
 #include "RenderProperty.h"
 
-#include <Rendering/Renderer/GL/GLRenderer.h>
-
 #include <boost/multi_index_container.hpp>
 
 #include "rapidjson/document.h"
@@ -15,7 +13,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLShader;
+using ::Rendering::GL::GLShader;
 
 class MarkProjectionShaderPolicy;
 
@@ -69,7 +67,7 @@ class BaseMark {
   void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);
   void clearAccumulatorScale();
 
-  virtual bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) = 0;
+  virtual bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) = 0;
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
@@ -120,29 +118,27 @@ class BaseMark {
   QueryDataTableShPtr _dataPtr;
 
   struct PerGpuData : BasePerGpuData {
-    ::Rendering::GL::Resources::GLShaderShPtr shaderPtr;
-    ::Rendering::GL::Resources::GLVertexArrayShPtr vaoPtr;
-    ::Rendering::GL::Resources::GLShaderShPtr strokeShaderPtr;
-    ::Rendering::GL::Resources::GLVertexArrayShPtr strokeVaoPtr;
-    ::Rendering::GL::Resources::GLVertexBufferShPtr instancedGeomVboPtr;
-    ::Rendering::GL::Resources::GLIndexBufferShPtr instancedGeomIboPtr;
-    std::vector<::Rendering::GL::Resources::GLShaderShPtr> extraFillShaders;
-    std::vector<::Rendering::GL::Resources::GLVertexArrayShPtr> extraFillVaos;
-    std::vector<::Rendering::GL::Resources::GLShaderShPtr> extraStrokeShaders;
-    std::vector<::Rendering::GL::Resources::GLVertexArrayShPtr> extraStrokeVaos;
+    ::Rendering::GL::GLShaderShPtr shaderPtr;
+    ::Rendering::GL::GLVertexArrayShPtr vaoPtr;
+    ::Rendering::GL::GLShaderShPtr strokeShaderPtr;
+    ::Rendering::GL::GLVertexArrayShPtr strokeVaoPtr;
+    ::Rendering::GL::GLVertexBufferShPtr instancedGeomVboPtr;
+    ::Rendering::GL::GLIndexBufferShPtr instancedGeomIboPtr;
+    std::vector<::Rendering::GL::GLShaderShPtr> extraFillShaders;
+    std::vector<::Rendering::GL::GLVertexArrayShPtr> extraFillVaos;
+    std::vector<::Rendering::GL::GLShaderShPtr> extraStrokeShaders;
+    std::vector<::Rendering::GL::GLVertexArrayShPtr> extraStrokeVaos;
 
     PerGpuData() : BasePerGpuData() {}
-    explicit PerGpuData(
-        const RootPerGpuDataShPtr& rootData,
-        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
-        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
+    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+                        const ::Rendering::GL::GLShaderShPtr& shaderPtr = nullptr,
+                        const ::Rendering::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(rootData)
         , shaderPtr(shaderPtr)
         , strokeShaderPtr(strokeShaderPtr) {}
-    explicit PerGpuData(
-        const BasePerGpuData& data,
-        const ::Rendering::GL::Resources::GLShaderShPtr& shaderPtr = nullptr,
-        const ::Rendering::GL::Resources::GLShaderShPtr& strokeShaderPtr = nullptr)
+    explicit PerGpuData(const BasePerGpuData& data,
+                        const ::Rendering::GL::GLShaderShPtr& shaderPtr = nullptr,
+                        const ::Rendering::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(data), shaderPtr(shaderPtr), strokeShaderPtr(strokeShaderPtr) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data)
@@ -159,8 +155,9 @@ class BaseMark {
 
     ~PerGpuData() {
       // need to make active to properly delete all GL resources
-      // TODO(croot): reset to previously active renderer?
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      // TODO(croot): reset to previously active device?
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -237,11 +234,11 @@ class BaseMark {
   virtual void _updateShader() = 0;
 
   virtual void _buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::GLRenderer* renderer,
+                             ::Rendering::GL::OpenGLContext* deviceContext,
                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData);
   virtual void _buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::GLRenderer* renderer,
+                               ::Rendering::GL::OpenGLContext* deviceContext,
                                ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData);
 

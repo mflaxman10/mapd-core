@@ -63,23 +63,23 @@ class PolygonDataConverter {
   // and returns data structures required for the draw process
   //
 
-  void ConvertStage2(uint32_t row_count,
-                     int8_t* query_output_buffer_base_ptr,
-                     uint32_t query_output_buffer_stride,
-                     uint32_t coords_ptr_buffer_col_idx,
-                     uint32_t ring_sizes_ptr_buffer_col_idx,
-                     uint32_t bounds_ptr_buffer_col_idx,
-                     const TransformMode transformMode,
-                     const EncodingType coords_encoding,
-                     const std::vector<uint32_t> per_row_data_buffer_col_idxs,
-                     const std::vector<uint32_t> per_row_data_buffer_col_offsets,
-                     const std::vector<::Rendering::GL::Resources::GLBufferAttrType>
-                         per_row_data_buffer_col_types,
-                     uint32_t per_row_data_buffer_stride,
-                     const ::QueryRenderer::PolyCudaHandles& cuda_handles,
-                     std::vector<uint32_t>& active_render_groups,
-                     std::vector<uint32_t>& num_rows_per_active_render_group,
-                     std::vector<uint32_t>& num_polys_per_active_render_group);
+  void ConvertStage2(
+      uint32_t row_count,
+      int8_t* query_output_buffer_base_ptr,
+      uint32_t query_output_buffer_stride,
+      uint32_t coords_ptr_buffer_col_idx,
+      uint32_t ring_sizes_ptr_buffer_col_idx,
+      uint32_t bounds_ptr_buffer_col_idx,
+      const TransformMode transformMode,
+      const EncodingType coords_encoding,
+      const std::vector<uint32_t> per_row_data_buffer_col_idxs,
+      const std::vector<uint32_t> per_row_data_buffer_col_offsets,
+      const std::vector<::Rendering::GL::GLBufferAttrType> per_row_data_buffer_col_types,
+      uint32_t per_row_data_buffer_stride,
+      const ::QueryRenderer::PolyCudaHandles& cuda_handles,
+      std::vector<uint32_t>& active_render_groups,
+      std::vector<uint32_t>& num_rows_per_active_render_group,
+      std::vector<uint32_t>& num_polys_per_active_render_group);
 
   // vertex transform function pointer type
   using TransformFunctionPtr = void (*)(double&, double&);

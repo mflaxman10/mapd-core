@@ -14,7 +14,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::Resources::GLBufferLayoutShPtr;
+using ::Rendering::GL::GLBufferLayoutShPtr;
 
 class ProjectionShaderPolicy {
  public:
@@ -40,8 +40,7 @@ class Projection : public JSONRefObject {
   virtual bool updateFromJSONObj(const rapidjson::Value& obj,
                                  const rapidjson::Pointer& objPath) = 0;
 
-  virtual void bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader) = 0;
+  virtual void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
   virtual void applyProjectionTransformToData(
@@ -118,7 +117,7 @@ class MercatorProjection : public Projection {
 
   ProjectionShaderShPtrPair getShaderSrc() final;
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader) final;
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader) final;
 
   operator std::string() const override {
     return "MercatorProjection(name: " + _name + ")" +

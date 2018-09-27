@@ -13,8 +13,8 @@
 namespace QueryRenderer {
 
 using ::Rendering::Colors::ColorUnion;
+using ::Rendering::GL::GLShader;
 using ::Rendering::GL::TypeGLShPtr;
-using ::Rendering::GL::Resources::GLShader;
 
 BaseRenderProperty::~BaseRenderProperty() {
   _unsubscribeFromDataEvent();
@@ -354,7 +354,7 @@ const ::Rendering::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
 
 void BaseRenderProperty::addToVboAttrMap(
     const GpuId& gpuId,
-    ::Rendering::GL::Resources::VboLayoutAttrToShaderAttrMap& attrMap) const {
+    ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) const {
   auto itr = _perGpuData.find(gpuId);
 
   CHECK(itr != _perGpuData.end()) << std::string(*this);
@@ -364,7 +364,7 @@ void BaseRenderProperty::addToVboAttrMap(
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  ::Rendering::GL::Resources::GLVertexBufferShPtr glVbo =
+  ::Rendering::GL::GLVertexBufferShPtr glVbo =
       itr->second.vbo.lock()->getGLVertexBufferPtr();
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   auto pair =
@@ -378,7 +378,7 @@ void BaseRenderProperty::addToVboAttrMap(
 }
 
 void BaseRenderProperty::bindUniformScaleToRenderer(
-    ::Rendering::GL::Resources::GLShader* activeShader) const {
+    ::Rendering::GL::GLShader* activeShader) const {
   if (_decimalExpScale > 0 && _outType) {
     if (_ctx->supportsInt64()) {
       activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
@@ -408,11 +408,11 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
           QueryBufferShPtr bufferPtr =
               _dataPtr->getAttributeDataBuffer(gpuId, _vboAttrName).lock();
           switch (bufferPtr->getGLResourceType()) {
-            case ::Rendering::GL::Resources::GLResourceType::VERTEX_BUFFER:
+            case ::Rendering::GL::GLResourceType::VERTEX_BUFFER:
               gpuData.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(bufferPtr);
               CHECK(!gpuData.vbo.expired());
               break;
-            case ::Rendering::GL::Resources::GLResourceType::SHADER_STORAGE_BUFFER:
+            case ::Rendering::GL::GLResourceType::SHADER_STORAGE_BUFFER:
               gpuData.ssbo =
                   std::dynamic_pointer_cast<QueryShaderStorageBuffer>(bufferPtr);
               CHECK(!gpuData.ssbo.expired());
@@ -509,7 +509,7 @@ bool BaseRenderProperty::_initBuffers(
   auto rsrcType = firstItem->second.lock()->getGLResourceType();
 
   switch (rsrcType) {
-    case ::Rendering::GL::Resources::GLResourceType::VERTEX_BUFFER: {
+    case ::Rendering::GL::GLResourceType::VERTEX_BUFFER: {
       QueryVertexBufferShPtr qvbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
@@ -521,7 +521,7 @@ bool BaseRenderProperty::_initBuffers(
         myItr->second.vbo = qvbo;
       }
     } break;
-    case ::Rendering::GL::Resources::GLResourceType::SHADER_STORAGE_BUFFER: {
+    case ::Rendering::GL::GLResourceType::SHADER_STORAGE_BUFFER: {
       QueryShaderStorageBufferShPtr qssbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);

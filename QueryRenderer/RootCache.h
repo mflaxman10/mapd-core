@@ -229,7 +229,8 @@ class SqlPolyQueryCacheMap {
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
 
@@ -435,7 +436,6 @@ class NonProjectionRenderQueryCacheMap {
 };
 
 struct RootCache {
-  ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary;
   std::shared_ptr<RootPerGpuDataMap> perGpuData;
   QueryRenderCompositorShPtr compositorPtr;
   DistributedRenderBufferCompositorShPtr distCompPtr;
@@ -444,15 +444,15 @@ struct RootCache {
 
   std::shared_ptr<SqlPolyQueryCacheMap> polyCacheMap;
 
-  const int numGpus;
-  const int startGpu;
+  const int32_t numGpus;
+  const int32_t startGpu;
   const size_t renderMemBytes;
   const size_t renderPolyCacheBytes;
   const size_t numSamples;
   NonProjectionRenderQueryCacheMap renderQueryCacheMap;
 
-  RootCache(const int numGpus,
-            const int startGpu,
+  RootCache(const int32_t numGpus,
+            const int32_t startGpu,
             const size_t renderMemBytes,
             const size_t renderPolyCacheBytes,
             const size_t numSamples,
@@ -460,7 +460,7 @@ struct RootCache {
   ~RootCache();
 
   bool isInitialized() const;
-  void init(QueryRenderManager* qrm, Rendering::RendererFactory& rendererFactory);
+  void init(QueryRenderManager* qrm, Rendering::DriverInstanceShPtr gfxDriverPtr);
   void initCachesAndRsrcs(QueryRenderManager* qrm);
   void clearGpuMemory();
   void clearCpuMemory();

@@ -1,6 +1,6 @@
 #include "QueryBuffer.h"
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 #include <Rendering/Renderer/GL/Resources/GLBaseBuffer.h>
 
 using namespace gl;  // note, we need to do this before importing from cudaGL.h
@@ -77,9 +77,9 @@ QueryBuffer::~QueryBuffer() {
 
 int32_t QueryBuffer::_getGpuId() const {
   CHECK(_bufRsrc != nullptr);
-  auto renderer = _bufRsrc->getRenderer();
-  CHECK(renderer);
-  return renderer->getGpuId();
+  auto deviceContext = _bufRsrc->getDeviceContext();
+  CHECK(deviceContext);
+  return deviceContext->getGpuId();
 }
 
 std::string QueryBuffer::_printInfo() const {
@@ -323,8 +323,8 @@ void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
  * QueryLayoutBuffer specialization for SSBOs
  */
 template <>
-void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                       ::Rendering::GL::Resources::GLShaderBlockLayout>::
+void QueryLayoutBuffer<::Rendering::GL::GLShaderStorageBuffer,
+                       ::Rendering::GL::GLShaderBlockLayout>::
     setQueryDataLayout(const bool useInt64,
                        const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
@@ -336,34 +336,31 @@ void QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
 }
 
 QueryVertexBuffer::QueryVertexBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer>(type) {}
+    : QueryLayoutBuffer<::Rendering::GL::GLVertexBuffer>(type) {}
 
-QueryVertexBuffer::QueryVertexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryVertexBuffer::QueryVertexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                     ::Rendering::GL::BufferAccessType accessType,
+                                     ::Rendering::GL::BufferAccessFreq accessFreq,
+                                     QueryBuffer::BufType type)
     : QueryVertexBuffer(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq);
 }
 
-QueryVertexBuffer::QueryVertexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLVertexBuffer>(type) {
+QueryVertexBuffer::QueryVertexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                     uint64_t numBytes,
+                                     ::Rendering::GL::BufferAccessType accessType,
+                                     ::Rendering::GL::BufferAccessFreq accessFreq,
+                                     QueryBuffer::BufType type)
+    : QueryLayoutBuffer<::Rendering::GL::GLVertexBuffer>(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
 }
 
 QueryVertexBuffer::~QueryVertexBuffer() {}
 
-void QueryVertexBuffer::_initBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    uint64_t numBytes) {
+void QueryVertexBuffer::_initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                    ::Rendering::GL::BufferAccessType accessType,
+                                    ::Rendering::GL::BufferAccessFreq accessFreq,
+                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createVertexBuffer(numBytes, accessType, accessFreq);
@@ -376,8 +373,8 @@ void QueryVertexBuffer::_initBuffer(
 QueryResultVertexBuffer::QueryResultVertexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq)
     : QueryVertexBuffer(rsrcMgr,
                         numBytes,
                         accessType,
@@ -392,45 +389,41 @@ QueryResultVertexBuffer::~QueryResultVertexBuffer() {}
 
 QueryIndexBuffer::QueryIndexBuffer(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndexBuffer::QueryIndexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    uint64_t numBytes,
-    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   uint64_t numBytes,
+                                   ::Rendering::GL::GLIndexBuffer::IndexType indexType,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(rsrcMgr, indexType, accessType, accessFreq, numBytes);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<uint16_t>& items,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   const std::vector<uint16_t>& items,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
 }
 
-QueryIndexBuffer::QueryIndexBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<uint32_t>& items,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndexBuffer::QueryIndexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   const std::vector<uint32_t>& items,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _bufRsrc = rsrcMgr->createIndexBuffer(items, accessType, accessFreq);
 }
 
 QueryIndexBuffer::~QueryIndexBuffer() {}
 
-void QueryIndexBuffer::_initBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    uint64_t numBytes) {
+void QueryIndexBuffer::_initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   ::Rendering::GL::GLIndexBuffer::IndexType indexType,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createIndexBuffer(numBytes, indexType, accessType, accessFreq);
@@ -443,9 +436,9 @@ void QueryIndexBuffer::_initBuffer(
 QueryResultIndexBuffer::QueryResultIndexBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::GLIndexBuffer::IndexType indexType,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    ::Rendering::GL::GLIndexBuffer::IndexType indexType,
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq)
     : QueryIndexBuffer(rsrcMgr,
                        numBytes,
                        indexType,
@@ -460,13 +453,13 @@ QueryResultIndexBuffer::QueryResultIndexBuffer(
 QueryResultIndexBuffer::~QueryResultIndexBuffer() {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                        ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {}
+    : QueryLayoutBuffer<::Rendering::GL::GLShaderStorageBuffer,
+                        ::Rendering::GL::GLShaderBlockLayout>(type) {}
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
     : QueryShaderStorageBuffer(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq);
@@ -475,21 +468,20 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
-    : QueryLayoutBuffer<::Rendering::GL::Resources::GLShaderStorageBuffer,
-                        ::Rendering::GL::Resources::GLShaderBlockLayout>(type) {
+    : QueryLayoutBuffer<::Rendering::GL::GLShaderStorageBuffer,
+                        ::Rendering::GL::GLShaderBlockLayout>(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
 }
 
 QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {}
 
-void QueryShaderStorageBuffer::_initBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    uint64_t numBytes) {
+void QueryShaderStorageBuffer::_initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                           ::Rendering::GL::BufferAccessType accessType,
+                                           ::Rendering::GL::BufferAccessFreq accessFreq,
+                                           uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createShaderStorageBuffer(numBytes, accessType, accessFreq);
@@ -502,8 +494,8 @@ void QueryShaderStorageBuffer::_initBuffer(
 QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq)
     : QueryShaderStorageBuffer(rsrcMgr,
                                numBytes,
                                accessType,
@@ -518,21 +510,20 @@ QueryResultShaderStorageBuffer::~QueryResultShaderStorageBuffer() {}
 
 QueryIndirectVbo::QueryIndirectVbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndirectVbo::QueryIndirectVbo(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndirectVbo::QueryIndirectVbo(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   uint64_t numBytes,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
 }
 
 QueryIndirectVbo::QueryIndirectVbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<::Rendering::GL::Resources::IndirectDrawVertexData>& items,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    const std::vector<::Rendering::GL::IndirectDrawVertexData>& items,
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _bufRsrc = rsrcMgr->createIndirectDrawVertexBuffer(items, accessType, accessFreq);
@@ -540,11 +531,10 @@ QueryIndirectVbo::QueryIndirectVbo(
 
 QueryIndirectVbo::~QueryIndirectVbo() {}
 
-void QueryIndirectVbo::_initBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    uint64_t numBytes) {
+void QueryIndirectVbo::_initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc =
@@ -558,8 +548,8 @@ void QueryIndirectVbo::_initBuffer(
 QueryResultIndirectVbo::QueryResultIndirectVbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq)
     : QueryIndirectVbo(rsrcMgr,
                        numBytes,
                        accessType,
@@ -574,21 +564,20 @@ QueryResultIndirectVbo::~QueryResultIndirectVbo() {}
 
 QueryIndirectIbo::QueryIndirectIbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
 
-QueryIndirectIbo::QueryIndirectIbo(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndirectIbo::QueryIndirectIbo(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   uint64_t numBytes,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
 }
 
 QueryIndirectIbo::QueryIndirectIbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
-    const std::vector<::Rendering::GL::Resources::IndirectDrawIndexData>& items,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
+    const std::vector<::Rendering::GL::IndirectDrawIndexData>& items,
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
     : QueryBuffer(type) {
   _bufRsrc = rsrcMgr->createIndirectDrawIndexBuffer(items, accessType, accessFreq);
@@ -596,11 +585,10 @@ QueryIndirectIbo::QueryIndirectIbo(
 
 QueryIndirectIbo::~QueryIndirectIbo() {}
 
-void QueryIndirectIbo::_initBuffer(
-    ::Rendering::GL::GLResourceManager* rsrcMgr,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq,
-    uint64_t numBytes) {
+void QueryIndirectIbo::_initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+                                   ::Rendering::GL::BufferAccessType accessType,
+                                   ::Rendering::GL::BufferAccessFreq accessFreq,
+                                   uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = rsrcMgr->createIndirectDrawIndexBuffer(numBytes, accessType, accessFreq);
@@ -613,8 +601,8 @@ void QueryIndirectIbo::_initBuffer(
 QueryResultIndirectIbo::QueryResultIndirectIbo(
     ::Rendering::GL::GLResourceManager* rsrcMgr,
     uint64_t numBytes,
-    ::Rendering::GL::Resources::BufferAccessType accessType,
-    ::Rendering::GL::Resources::BufferAccessFreq accessFreq)
+    ::Rendering::GL::BufferAccessType accessType,
+    ::Rendering::GL::BufferAccessFreq accessFreq)
     : QueryIndirectIbo(rsrcMgr,
                        numBytes,
                        accessType,

@@ -1,0 +1,38 @@
+#ifndef RENDERING_GL_EGL_EGLCONTEXT_H_
+#define RENDERING_GL_EGL_EGLCONTEXT_H_
+
+#include <EGL/egl.h>
+
+#include "../OpenGLContext.h"
+#include "Types.h"
+
+namespace Rendering {
+namespace GL {
+
+class EglContext : public OpenGLContext {
+ public:
+  explicit EglContext(const RendererSettings& settings, const DeviceId gpuId);
+  ~EglContext();
+
+  // from DeviceContext
+  DeviceId getGpuId() const { return _gpuId; }
+
+ private:
+  void _createContext(EglWindowShPtr window,
+                      const MajorMinorPair& eglVersion,
+                      const MajorMinorPair& glVersion);
+
+  void _makeActiveOnCurrentThreadImpl() final;
+  void _makeInactiveImpl() final;
+
+  EglWindowShPtr _eglWindowPtr;
+  EGLContext _eglContext;
+  uint32_t _gpuId;
+
+  friend class EglPlatform;
+};
+
+}  // namespace GL
+}  // namespace Rendering
+
+#endif  // RENDERING_GL_EGL_EGLCONTEXT_H_

@@ -1,23 +1,23 @@
 #include "GLBaseBuffer.h"
+#include <glbinding/gl/bitfield.h>
 #include <glbinding/gl/functions.h>
 #include <unordered_map>
-#include "../GLRenderer.h"
 #include "../MapDGL.h"
+#include "../OpenGLContext.h"
 
 using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
-GLBaseBuffer::GLBaseBuffer(const RendererWkPtr& rendererPtr,
+GLBaseBuffer::GLBaseBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                            GLResourceType rsrcType,
                            GLBufferType type,
                            GLenum target,
                            GLenum binding,
                            BufferAccessType accessType,
                            BufferAccessFreq accessFreq)
-    : GLResource(rendererPtr, rsrcType)
+    : GLResource(deviceCtxPtr, rsrcType)
     , _type(type)
     , _bufferId(0)
     , _target(target)
@@ -32,7 +32,7 @@ GLBaseBuffer::~GLBaseBuffer() {
 }
 
 void GLBaseBuffer::_initResource() {
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   if (!_bufferId) {
     MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &_bufferId));
@@ -66,7 +66,7 @@ void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
 }
 
 void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
   if (_numBytes != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated GLBuffer, use rebuild() instead.");
@@ -99,12 +99,11 @@ void GLBaseBuffer::updateSubData(const void* data,
                         " as it would overrun the buffer of " +
                         std::to_string(_numBytes) + " bytes.");
 
-  validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   RUNTIME_EX_ASSERT(_usage == GL_DYNAMIC_DRAW, "Cannot update a non-dynamic GL buffer.");
   MAPD_CHECK_GL_ERROR(glNamedBufferSubData(_bufferId, byteOffset, numBytes, data));
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering

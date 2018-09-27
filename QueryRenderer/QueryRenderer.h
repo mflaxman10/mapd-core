@@ -34,7 +34,7 @@ class QueryRenderer {
                          const std::string& userId,
                          const int widgetId,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
-                         ::Rendering::ShaderCompiler::LibraryShPtr shaderLibrary,
+                         ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
                          const bool doHitTest = false,
                          const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
@@ -121,7 +121,7 @@ class QueryRenderer {
   void _releaseLineOrPolyBuffers();
 
   void _render(const std::set<GpuId>& usedGpus,
-               const bool inactivateRendererOnThread = true);
+               const bool inactivateDeviceOnThread = true);
 
   bool _updateIdBuffers();
   std::tuple<std::shared_ptr<Array2dui>,

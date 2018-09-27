@@ -8,7 +8,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                        public GLLayoutBuffer<GLBaseBufferLayout> {
@@ -26,11 +25,11 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
-  explicit GLVertexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLVertexBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                           uint64_t numBytes,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
@@ -63,10 +62,9 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
   void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) final;
 
   friend class ::Rendering::GL::GLResourceManager;
-  friend class ::Rendering::GL::Resources::GLVertexArray;
+  friend class ::Rendering::GL::GLVertexArray;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

@@ -48,14 +48,13 @@ enum class IntSetting {
   /**
    * Renderer-specific settings
    */
-  OPENGL_MAJOR,      // Major version for GL context creation
-  OPENGL_MINOR,      // Minor version for GL context creation
-  USE_CORE_PROFILE,  // Core profile context if possible
+  GPU_ID,        // The id of the GPU to use: 0 - max # gpus
+  OPENGL_MAJOR,  // Major version for GL context creation
+  OPENGL_MINOR,  // Minor version for GL context creation
 
   /**
    * Window-specific settings
    */
-  GPU_ID,            // The id of the GPU to use: 0 - max # gpus
   USE_DOUBLEBUFFER,  // Front and back buffer
   USE_FULLSCREEN,    // Fullscreen drawable
   USE_DECORATION,    // Window decorations

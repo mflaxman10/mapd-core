@@ -14,15 +14,13 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
   virtual ~BaseQueryLineDataTable() {}
 
-  ::Rendering::GL::Resources::GLVertexBufferWkPtr getGLVertexBuffer(
+  ::Rendering::GL::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::GLIndexBufferWkPtr getGLIndexBuffer(const GpuId& gpuId) const;
+  ::Rendering::GL::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
       const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndexBufferWkPtr getGLIndexBuffer(
+  ::Rendering::GL::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer(
       const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
-      const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawVertexBufferWkPtr
-  getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const;
-  ::Rendering::GL::Resources::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(
+  ::Rendering::GL::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(
       const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }
@@ -99,7 +97,8 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::Rendering::Renderer::ContextGuard ctx_guard(getRendererShPtr().get(), false);
+      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+                                                         false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -172,9 +171,9 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
@@ -222,9 +221,9 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferAttrType getAttributeGLType(
+  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::Resources::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -263,19 +262,13 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   DataColumnShPtr _getLineDataColumn() const;
 
   void _initBuffers(BaseQueryLineDataTable::PerGpuData& perGpuData) const;
-  std::tuple<::Rendering::GL::Resources::GLBufferLayoutShPtr,
-             std::unique_ptr<char[]>,
-             size_t>
+  std::tuple<::Rendering::GL::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createVBOData() const;
-  std::tuple<::Rendering::GL::Resources::GLShaderBlockLayoutShPtr,
-             std::unique_ptr<char[]>,
-             size_t>
+  std::tuple<::Rendering::GL::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
   std::vector<unsigned int> _createIBOData() const;
-  std::vector<::Rendering::GL::Resources::IndirectDrawVertexData> _createLineVertexData()
-      const;
-  std::vector<::Rendering::GL::Resources::IndirectDrawIndexData> _createLineIndexData()
-      const;
+  std::vector<::Rendering::GL::IndirectDrawVertexData> _createLineVertexData() const;
+  std::vector<::Rendering::GL::IndirectDrawIndexData> _createLineIndexData() const;
 
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 };

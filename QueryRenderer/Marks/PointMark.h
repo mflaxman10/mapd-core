@@ -12,7 +12,7 @@ class PointMark : public BaseMark {
             const QueryRendererContextShPtr& ctx);
   ~PointMark();
 
-  bool draw(::Rendering::GL::GLRenderer* renderer, const GpuId& gpuId) final;
+  bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 
   operator std::string() const final;
 
@@ -37,11 +37,11 @@ class PointMark : public BaseMark {
   void _updateShader() final;
 
   void _buildFillVAO(const GpuId& gpuId,
-                     ::Rendering::GL::GLRenderer* renderer,
+                     ::Rendering::GL::OpenGLContext* glContext,
                      ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
                      PerGpuData& gpuData) final;
 
-  void _bindUniformProperties(::Rendering::GL::Resources::GLShader* activeShader);
+  void _bindUniformProperties(::Rendering::GL::GLShader* activeShader);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
                                          const std::set<GpuId>& usedGpus,

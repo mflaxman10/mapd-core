@@ -2,8 +2,8 @@
 #include "QueryIdMapPixelBuffer.h"
 #include "QueryRenderCompositor.h"
 
-#include <Rendering/Renderer/GL/GLRenderer.h>
 #include <Rendering/Renderer/GL/GLResourceManager.h>
+#include <Rendering/Renderer/GL/OpenGLContext.h>
 
 #include <cstring>
 
@@ -11,11 +11,11 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLRenderer;
+using ::Rendering::GL::FboBind;
+using ::Rendering::GL::GLFramebufferAttachmentMap;
 using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::Resources::FboBind;
-using ::Rendering::GL::Resources::GLFramebufferAttachmentMap;
-using ::Rendering::GL::Resources::GLTexture2dShPtr;
+using ::Rendering::GL::GLTexture2dShPtr;
+using ::Rendering::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t startx,
                                      uint32_t starty,
@@ -55,10 +55,10 @@ static void readIdBuffer(uint32_t startx,
                          int32_t height,
                          T* idBuffer,
                          const GLenum atchmt,
-                         ::Rendering::GL::Resources::GLTexture2dShPtr& txt,
-                         ::Rendering::GL::Resources::GLFramebufferShPtr& fbo) {}
+                         ::Rendering::GL::GLTexture2dShPtr& txt,
+                         ::Rendering::GL::GLFramebufferShPtr& fbo) {}
 
-QueryFramebuffer::QueryFramebuffer(::Rendering::Renderer* renderer,
+QueryFramebuffer::QueryFramebuffer(::Rendering::DeviceContext* deviceContext,
                                    int32_t width,
                                    int32_t height,
                                    bool doHitTest,
@@ -72,11 +72,11 @@ QueryFramebuffer::QueryFramebuffer(::Rendering::Renderer* renderer,
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
     , _doStencil(doStencil) {
-  _init(renderer, width, height, numSamples, useInt64Id);
+  _init(deviceContext, width, height, numSamples, useInt64Id);
 }
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
-                                   ::Rendering::Renderer* renderer,
+                                   ::Rendering::DeviceContext* deviceContext,
                                    const bool useInt64Id,
                                    const bool* overrideDepth,
                                    const bool* overrideStencil)
@@ -94,18 +94,18 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
     , _doHitTest(compositor->doHitTest())
     , _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest())
     , _doStencil(overrideStencil ? *overrideStencil : compositor->doStencil()) {
-  _init(compositor, renderer, useInt64Id);
+  _init(compositor, deviceContext, useInt64Id);
 }
 
 QueryFramebuffer::~QueryFramebuffer() {}
 
-void QueryFramebuffer::_init(::Rendering::Renderer* renderer,
+void QueryFramebuffer::_init(::Rendering::DeviceContext* deviceContext,
                              int32_t width,
                              int32_t height,
                              uint32_t numSamples,
                              const bool useInt64Id) {
   GLResourceManagerShPtr rsrcMgr =
-      dynamic_cast<GLRenderer*>(renderer)->getResourceManager();
+      dynamic_cast<OpenGLContext*>(deviceContext)->getResourceManager();
 
   _rgbaTex = createFboTexture2d(rsrcMgr, FboAttachment::Color, width, height, numSamples);
 
@@ -141,24 +141,24 @@ void QueryFramebuffer::_init(::Rendering::Renderer* renderer,
 }
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
-                             ::Rendering::Renderer* renderer,
+                             ::Rendering::DeviceContext* deviceContext,
                              const bool useInt64Id) {
-  GLRenderer* glRenderer = dynamic_cast<GLRenderer*>(renderer);
-  GLResourceManagerShPtr rsrcMgr = glRenderer->getResourceManager();
+  OpenGLContext* glContext = dynamic_cast<OpenGLContext*>(deviceContext);
+  GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
-  _rgbaTex = compositor->createFboTexture2d(glRenderer, FboAttachment::Color);
+  _rgbaTex = compositor->createFboTexture2d(glContext, FboAttachment::Color);
   GLFramebufferAttachmentMap attachments({{GL_COLOR_ATTACHMENT0, _rgbaTex}});
 
   if (_defaultDoHitTest) {
-    _idTex1A = compositor->createFboTexture2d(glRenderer, FboAttachment::ID1A);
+    _idTex1A = compositor->createFboTexture2d(glContext, FboAttachment::ID1A);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
     if (useInt64Id) {
-      _idTex1B = compositor->createFboTexture2d(glRenderer, FboAttachment::ID1B);
+      _idTex1B = compositor->createFboTexture2d(glContext, FboAttachment::ID1B);
       attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
     }
 
-    _idTex2 = compositor->createFboTexture2d(glRenderer, FboAttachment::ID2);
+    _idTex2 = compositor->createFboTexture2d(glContext, FboAttachment::ID2);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
@@ -225,8 +225,8 @@ void QueryFramebuffer::setDepthTest(bool doDepthTest) {
   _doDepthTest = doDepthTest;
 }
 
-::Rendering::Renderer* QueryFramebuffer::getRenderer() {
-  return _fbo->getRenderer();
+::Rendering::DeviceContext* QueryFramebuffer::getDeviceContext() {
+  return _fbo->getDeviceContext();
 }
 
 GLTexture2dShPtr QueryFramebuffer::getGLTexture2d(FboAttachment texType) const {
@@ -276,8 +276,9 @@ QueryFramebuffer::_getEnabledDisabledAttachments() const {
   return {std::move(enableAttachments), std::move(disableAttachments)};
 }
 
-void QueryFramebuffer::bindToRenderer(::Rendering::Renderer* renderer, FboBind bindType) {
-  dynamic_cast<GLRenderer*>(renderer)->bindFramebuffer(_fbo, bindType);
+void QueryFramebuffer::bindToDeviceContext(::Rendering::DeviceContext* deviceContext,
+                                           FboBind bindType) {
+  dynamic_cast<OpenGLContext*>(deviceContext)->bindFramebuffer(_fbo, bindType);
 
   if (bindType == FboBind::DRAW || bindType == FboBind::READ_AND_DRAW) {
     auto attachments = _getEnabledDisabledAttachments();
@@ -503,7 +504,7 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                                          const bool doColor,
                                          const bool doHit,
                                          const bool doDepth) {
-  CHECK(dstFboPtr.getRenderer() == getRenderer());
+  CHECK(dstFboPtr.getDeviceContext() == getDeviceContext());
 
   uint32_t myWidth = getWidth();
   uint32_t myHeight = getHeight();
@@ -611,9 +612,9 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(myWidth > 0 && myHeight > 0);
 
-  auto renderer = _fbo->getRenderer();
-  auto glRenderer = dynamic_cast<GLRenderer*>(renderer);
-  glRenderer->bindWritePixelBuffer(pbo->getPixelBuffer2d());
+  auto deviceContext = _fbo->getDeviceContext();
+  auto glContext = dynamic_cast<OpenGLContext*>(deviceContext);
+  glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
   _fbo->copyPixelsToBoundPixelBuffer(
       (leastSignificantBits ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT2),
       0,
@@ -623,7 +624,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
       0,
       GL_RED_INTEGER,
       GL_UNSIGNED_INT);
-  glRenderer->bindWritePixelBuffer(nullptr);
+  glContext->bindWritePixelBuffer(nullptr);
 }
 
 void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
@@ -651,12 +652,12 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(myWidth > 0 && myHeight > 0);
 
-  auto renderer = _fbo->getRenderer();
-  auto glRenderer = dynamic_cast<GLRenderer*>(renderer);
-  glRenderer->bindWritePixelBuffer(pbo->getPixelBuffer2d());
+  auto deviceContext = _fbo->getDeviceContext();
+  auto glContext = dynamic_cast<OpenGLContext*>(deviceContext);
+  glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
   _fbo->copyPixelsToBoundPixelBuffer(
       GL_COLOR_ATTACHMENT3, 0, 0, pboWidth, pboHeight, 0, GL_RED_INTEGER, GL_INT);
-  glRenderer->bindWritePixelBuffer(nullptr);
+  glContext->bindWritePixelBuffer(nullptr);
 }
 
 GLTexture2dShPtr QueryFramebuffer::createFboTexture2d(GLResourceManagerShPtr& rsrcMgr,

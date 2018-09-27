@@ -1,36 +1,33 @@
 #ifndef RENDERING_GL_TYPES_H_
 #define RENDERING_GL_TYPES_H_
 
-#include <memory>
 #include "../../Types.h"
+
+#include <memory>
 
 namespace Rendering {
 
 namespace GL {
 
-class GLRenderer;
-using GLRendererUqPtr = std::unique_ptr<GLRenderer>;
-using GLRendererShPtr = std::shared_ptr<GLRenderer>;
-using GLRendererWkPtr = std::weak_ptr<GLRenderer>;
+class OpenGLContext;
+using OpenGLContextShPtr = std::shared_ptr<OpenGLContext>;
+using OpenGLContextWkPtr = std::weak_ptr<OpenGLContext>;
 
 class GLResourceManager;
 using GLResourceManagerShPtr = std::shared_ptr<GLResourceManager>;
 using GLResourceManagerWkPtr = std::weak_ptr<GLResourceManager>;
 
-class GLWindow;
-using GLWindowUqPtr = std::unique_ptr<GLWindow>;
-using GLWindowShPtr = std::shared_ptr<GLWindow>;
-
 class GLProfiler;
-using GLProfilerUqPtr = std::unique_ptr<GLProfiler>;
 using GLProfilerShPtr = std::shared_ptr<GLProfiler>;
 
 struct BaseTypeGL;
 using TypeGLUqPtr = std::unique_ptr<BaseTypeGL>;
 using TypeGLShPtr = std::shared_ptr<BaseTypeGL>;
 
+using MajorMinorPair = std::pair<int32_t, int32_t>;
+
 using ResourceId = uint32_t;
-using UniqueResourceId = std::pair<RendererId, ResourceId>;
+using UniqueResourceId = std::pair<DeviceId, ResourceId>;
 
 std::string to_string(const UniqueResourceId& id);
 

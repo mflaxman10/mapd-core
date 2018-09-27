@@ -61,11 +61,11 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   struct InputInfo {
     const std::string attrName;
     const SQLTypeInfo typeInfo;
-    const ::Rendering::GL::Resources::GLBufferLayoutShPtr dataLayout;
+    const ::Rendering::GL::GLBufferLayoutShPtr dataLayout;
 
     InputInfo(const std::string& attr,
               const SQLTypeInfo& ti,
-              const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+              const ::Rendering::GL::GLBufferLayoutShPtr& layout)
         : attrName(attr), typeInfo(ti), dataLayout(layout) {}
   };
 
@@ -80,10 +80,9 @@ struct CudaMappedBuffers : ::boost::noncopyable {
                   member<InputInfo, const std::string, &InputInfo::attrName>>,
           ::boost::multi_index::hashed_non_unique<
               ::boost::multi_index::tag<InputByLayout>,
-              ::boost::multi_index::member<
-                  InputInfo,
-                  const ::Rendering::GL::Resources::GLBufferLayoutShPtr,
-                  &InputInfo::dataLayout>>>>;
+              ::boost::multi_index::member<InputInfo,
+                                           const ::Rendering::GL::GLBufferLayoutShPtr,
+                                           &InputInfo::dataLayout>>>>;
   using InputMap_by_Input = InputMap::index<InputByAttr>::type;
   using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
 
@@ -93,7 +92,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       ::thrust::device_ptr<int8_t> thrustDataPtr;
 #endif  // HAVE_CUDA
       const size_t numbytes;
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf;
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf;
       const std::shared_ptr<int64_t> invalidKey;
     };
 
@@ -103,7 +102,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
                        const ::thrust::device_ptr<int8_t>& thrustPtr,
 #endif
                        const size_t bytes,
-                       const ::Rendering::GL::Resources::GLLayoutManagerBuffer* glbuf,
+                       const ::Rendering::GL::GLLayoutManagerBuffer* glbuf,
                        const std::shared_ptr<int64_t>& invalidKeyVal)
           : _gpuIdx(gpuIdx)
           , _bufData({
@@ -131,7 +130,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
 
     BufferInfo(const std::string& attr,
                const SQLTypeInfo& ti,
-               const ::Rendering::GL::Resources::GLBufferLayoutShPtr& layout)
+               const ::Rendering::GL::GLBufferLayoutShPtr& layout)
         : InputInfo(attr, ti, layout) {}
   };
 

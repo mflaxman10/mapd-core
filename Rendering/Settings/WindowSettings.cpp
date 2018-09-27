@@ -5,8 +5,7 @@ namespace Rendering {
 namespace Settings {
 
 WindowSettings::WindowSettings()
-    : BaseSettings({IntSetting::GPU_ID,
-                    IntSetting::USE_DOUBLEBUFFER,
+    : BaseSettings({IntSetting::USE_DOUBLEBUFFER,
                     IntSetting::USE_FULLSCREEN,
                     IntSetting::USE_DECORATION,
                     // IntSetting::USE_STEREO,

@@ -7,9 +7,10 @@ namespace Rendering {
 namespace Settings {
 
 RendererSettings::RendererSettings()
-    : BaseSettings({IntSetting::OPENGL_MAJOR,
+    : BaseSettings({IntSetting::GPU_ID,
+
+                    IntSetting::OPENGL_MAJOR,
                     IntSetting::OPENGL_MINOR,
-                    IntSetting::USE_CORE_PROFILE,
 
                     // only need to color and ancillary buffer info for renderers
                     IntSetting::BITS_RGBA,

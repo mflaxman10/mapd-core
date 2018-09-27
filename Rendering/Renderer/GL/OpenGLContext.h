@@ -1,48 +1,32 @@
-#ifndef RENDERING_GL_GLRENDERER_H_
-#define RENDERING_GL_GLRENDERER_H_
+#ifndef RENDERING_GL_OPENGL_CONTEXT_H_
+#define RENDERING_GL_OPENGL_CONTEXT_H_
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 
-#include <cstdint>
-#include <mutex>
-#include <vector>
-
+#include "../../DeviceContext.h"
 #include "../../Objects/Viewport.h"
-#include "../../Renderer.h"
-#include "../../ShaderCompiler/Types.h"
 
 #include "Resources/Types.h"
 #include "State/GLBindState.h"
-
 #include "Types.h"
+
+#include <mutex>
+#include <vector>
 
 namespace Rendering {
 
 namespace GL {
 
-class GLRenderer : public Renderer {
+class OpenGLContext : public DeviceContext {
  public:
-  virtual ~GLRenderer() {}
+  OpenGLContext(const RendererSettings& settings)
+      : DeviceContext(settings), _bindState() {}
 
-  // from Renderer
-  void initialize() final;
+  virtual ~OpenGLContext() {}
 
-  int32_t getGpuId() const final;
-  bool queryDeviceCapability(const DeviceCapability cap) const final;
-
-  std::string getShaderTypeDefinesMacro() const final;
-  std::string getShaderExtensionStr() const final;
-
-  // GLRenderer
-
-  // TODO(croot): add a renderer type enum and get the renderer type?
-  bool isGLRenderer() final { return true; }
+  // GLDeviceContext
   GLResourceManagerShPtr getResourceManager() const;
-  ShaderCompiler::LibraryShPtr getShaderLibrary() const;
-
-  const GLWindow* getGLWindow() const;
-  GLWindow* getGLWindow();
 
   // State related functions
 
@@ -147,70 +131,68 @@ class GLRenderer : public Renderer {
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
 
-  void bindResource(const Resources::GLResourceShPtr& rsrc);
+  void bindResource(const GLResourceShPtr& rsrc);
   void unbindAllTextureResources();
-  void bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc);
-  void bindTexture2dArray(const Resources::GLTexture2dArrayShPtr& texArrayRsrc);
-  void bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc);
-  void bindFramebuffer(
-      const Resources::GLFramebufferShPtr& fboRsrc,
-      const Resources::FboBind bindType = Resources::FboBind::READ_AND_DRAW);
-  void bindShader(const Resources::GLShaderShPtr& shaderRsrc);
-  void bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc);
-  void bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
-  void bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc);
-  void bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc);
-  void bindIndexBuffer(const Resources::GLIndexBufferShPtr& uboRsrc);
-  void bindIndirectDrawBuffer(const Resources::GLIndirectDrawBufferShPtr& indirectRsrc);
-  void bindShaderStorageBuffer(const Resources::GLShaderStorageBufferShPtr& ssboRsrc);
+  void bindTexture2d(const GLTexture2dShPtr& texRsrc);
+  void bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc);
+  void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
+  void bindFramebuffer(const GLFramebufferShPtr& fboRsrc,
+                       const FboBind bindType = FboBind::READ_AND_DRAW);
+  void bindShader(const GLShaderShPtr& shaderRsrc);
+  void bindVertexArray(const GLVertexArrayShPtr& vaoRsrc);
+  void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
+  void bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
+  void bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc);
+  void bindIndexBuffer(const GLIndexBufferShPtr& uboRsrc);
+  void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
+  void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
 
-  Resources::GLTexture2dShPtr getBoundTexture2d() const;
+  GLTexture2dShPtr getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
 
-  Resources::GLTexture2dArrayShPtr getBoundTexture2dArray() const;
+  GLTexture2dArrayShPtr getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
-  Resources::GLVertexBufferShPtr getBoundVertexBuffer() const;
+  GLVertexBufferShPtr getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
-  Resources::GLFramebufferShPtr getBoundFramebuffer(
-      const Resources::FboBind bindType) const;
-  bool hasBoundFramebuffer(const Resources::FboBind bindType) const;
+  GLFramebufferShPtr getBoundFramebuffer(const FboBind bindType) const;
+  bool hasBoundFramebuffer(const FboBind bindType) const;
 
-  Resources::GLShaderShPtr getBoundShader() const;
+  GLShaderShPtr getBoundShader() const;
   bool hasBoundShader() const;
 
-  Resources::GLVertexArrayShPtr getBoundVertexArray() const;
+  GLVertexArrayShPtr getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
 
-  Resources::GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
+  GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
   bool hasBoundReadPixelBuffer() const;
 
-  Resources::GLPixelBuffer2dShPtr getBoundWritePixelBuffer() const;
+  GLPixelBuffer2dShPtr getBoundWritePixelBuffer() const;
   bool hasBoundWritePixelBuffer() const;
 
-  Resources::GLUniformBufferShPtr getBoundUniformBuffer() const;
+  GLUniformBufferShPtr getBoundUniformBuffer() const;
   bool hasBoundUniformBuffer() const;
 
-  Resources::GLIndexBufferShPtr getBoundIndexBuffer() const;
+  GLIndexBufferShPtr getBoundIndexBuffer() const;
   bool hasBoundIndexBuffer() const;
 
-  Resources::GLIndirectDrawBufferShPtr getBoundIndirectDrawBuffer() const;
+  GLIndirectDrawBufferShPtr getBoundIndirectDrawBuffer() const;
   bool hasBoundIndirectDrawBuffer() const;
 
-  Resources::GLIndirectDrawVertexBufferShPtr getBoundIndirectDrawVertexBuffer() const;
+  GLIndirectDrawVertexBufferShPtr getBoundIndirectDrawVertexBuffer() const;
   bool hasBoundIndirectDrawVertexBuffer() const;
 
-  Resources::GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
+  GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
 
-  Resources::GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
+  GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
   bool hasBoundShaderStorageBuffer() const;
 
   void drawVertexBuffers(const gl::GLenum primitiveMode,
                          const uint32_t startIndex = 0,
                          int32_t numItemsToDraw = -1,
-                         const Resources::GLBufferLayoutShPtr& layoutPtr = nullptr);
+                         const GLBufferLayoutShPtr& layoutPtr = nullptr);
 
   void drawIndirectVertexBuffers(const gl::GLenum primitiveMode,
                                  const uint32_t startIndex = 0,
@@ -247,14 +229,17 @@ class GLRenderer : public Renderer {
   // TODO(scb) possibly move this directly into GLTexture2d. It is currently
   // only used by accumulation to read back the extents texture. In Vulkan
   // it will need to come through a staging buffer, and will also need to be
-  // properly fenced, so maybe just wait until I formalize that API.
-  void getTexture2dPixels(const Resources::GLTexture2dShPtr& texturePtr,
+  // properly fenced, so maybe just wait until we formalize that API.
+  void getTexture2dPixels(const GLTexture2dShPtr& texturePtr,
                           const uint32_t width,
                           const uint32_t height,
                           const gl::GLenum format,
                           const gl::GLenum type,
                           gl::GLsizei numBytes,
                           gl::GLvoid* data);
+
+  // flush pending command buffers to make sure they're on the gpu
+  void flush();
 
   // force completion on current thread, for timing purposes
   void finish();
@@ -267,75 +252,58 @@ class GLRenderer : public Renderer {
   GLProfilerShPtr getProfiler();
 
  protected:
-  GLRenderer(const RendererSettings& settings)
-      : Renderer(settings), _glloaderInitialized(false), _bindState() {}
-
-  void _initGLLoader();
   void _cleanupResources();
 
   GLResourceManagerShPtr _glRsrcMgrPtr;
   GLProfilerShPtr _glProfilerPtr;
-  ShaderCompiler::LibraryShPtr _shaderLibraryPtr;
 
  private:
   template <typename T>
   struct TypeToGLGetSelector {};
 
-  virtual void initializeGL() = 0;
-  void _initExtensionsAndCapabilities();
-  bool _supportsExtension(const std::string& extStr) const;
+  void _createResourceManager(DeviceContextShPtr prnt) final;
 
-  void setResourceManager(const GLResourceManagerShPtr& glRsrcMgr);
-  void setShaderLibrary(ShaderCompiler::LibraryShPtr shaderLibrary);
-
-  bool _glloaderInitialized;
-
-  std::set<std::string> _supportedExtensions;
-  std::set<DeviceCapability> _deviceCapabilities;
-  State::GLBindState _bindState;
-
-  friend class GLWindow;
-  friend class ::Rendering::RendererFactory;
+  GLBindState _bindState;
 };
 
 // specializations
 template <>
-struct GLRenderer::TypeToGLGetSelector<bool> {
+struct OpenGLContext::TypeToGLGetSelector<bool> {
   using gltype = gl::GLboolean;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 template <>
-struct GLRenderer::TypeToGLGetSelector<int32_t> {
+struct OpenGLContext::TypeToGLGetSelector<int32_t> {
   using gltype = int32_t;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 template <>
-struct GLRenderer::TypeToGLGetSelector<float> {
+struct OpenGLContext::TypeToGLGetSelector<float> {
   using gltype = float;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 template <>
-struct GLRenderer::TypeToGLGetSelector<double> {
+struct OpenGLContext::TypeToGLGetSelector<double> {
   using gltype = double;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 template <>
-struct GLRenderer::TypeToGLGetSelector<int64_t> {
+struct OpenGLContext::TypeToGLGetSelector<int64_t> {
   using gltype = int64_t;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 template <>
-struct GLRenderer::TypeToGLGetSelector<gl::GLenum> {
+struct OpenGLContext::TypeToGLGetSelector<gl::GLenum> {
   using gltype = gl::GLenum;
   static void getFunc(const gl::GLenum, gltype*);
   static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
@@ -345,4 +313,4 @@ struct GLRenderer::TypeToGLGetSelector<gl::GLenum> {
 
 }  // namespace Rendering
 
-#endif  // RENDERING_GL_GLRENDERER_H_
+#endif  // RENDERING_GL_GLDEVICE_CONTEXT_H_

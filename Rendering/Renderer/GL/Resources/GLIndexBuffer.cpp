@@ -4,7 +4,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 std::string to_string(const GLIndexBuffer::IndexType value) {
   switch (value) {
@@ -33,11 +32,11 @@ static uint32_t getIndexTypeSize(GLIndexBuffer::IndexType indexType) {
   return 0;
 }
 
-GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              IndexType indexType,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLBaseBuffer(rendererPtr,
+    : GLBaseBuffer(deviceCtxPtr,
                    GLResourceType::INDEX_BUFFER,
                    GLBufferType::INDEX_BUFFER,
                    GL_ELEMENT_ARRAY_BUFFER,
@@ -47,28 +46,28 @@ GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
     , _indexType(indexType)
     , _numItems(0) {}
 
-GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              uint64_t numBytes,
                              IndexType indexType,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(rendererPtr, indexType, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtxPtr, indexType, accessType, accessFreq) {
   create(nullptr, numBytes);
 }
 
-GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              const std::vector<uint16_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(rendererPtr, IndexType::UNSIGNED_SHORT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtxPtr, IndexType::UNSIGNED_SHORT, accessType, accessFreq) {
   create(items);
 }
 
-GLIndexBuffer::GLIndexBuffer(const RendererWkPtr& rendererPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              const std::vector<uint32_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(rendererPtr, IndexType::UNSIGNED_INT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtxPtr, IndexType::UNSIGNED_INT, accessType, accessFreq) {
   create(items);
 }
 
@@ -138,12 +137,11 @@ void GLIndexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFl
   vao->_setDirtyFlag(dirtyFlag);
 }
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 
 std::ostream& operator<<(std::ostream& os,
-                         const Rendering::GL::Resources::GLIndexBuffer::IndexType value) {
-  os << ::Rendering::GL::Resources::to_string(value);
+                         const Rendering::GL::GLIndexBuffer::IndexType value) {
+  os << ::Rendering::GL::to_string(value);
   return os;
 }

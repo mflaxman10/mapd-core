@@ -331,24 +331,16 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
     include_directories(ThirdParty/muparserx)
     add_subdirectory(ThirdParty/muparserx)
 
-    option(ENABLE_RENDERER_PROFILING "Log timing information for rendering tasks" OFF)
-    if(ENABLE_RENDERER_PROFILING)
-      add_definitions("-DENABLE_RENDERER_PROFILING")
-    endif()
-
     option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
 
     add_definitions("-DHAVE_RENDERING")
     add_subdirectory(Rendering)
     add_subdirectory(QueryRenderer)
 
-    include_directories(${RENDERING_INCLUDE_DIRS})
-    set(MAPD_RENDERING_LIBRARIES QueryRenderer Rendering)
+    include_directories(${GFXDRIVER_INCLUDE_DIRS})
+    set(MAPD_RENDERING_LIBRARIES QueryRenderer GfxDriver)
 
     set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
-    if(${RENDERER_CONTEXT_TYPE} STREQUAL "GLX")
-      set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-glx")
-    endif()
   endif()
 else()
   set(ENABLE_RENDERING OFF CACHE BOOL "Build backend renderer" FORCE)

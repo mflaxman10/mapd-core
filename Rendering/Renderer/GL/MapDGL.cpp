@@ -1,13 +1,11 @@
 #include "MapDGL.h"
 #include "../../RenderError.h"
-#include "GLRenderer.h"
 
 #include <glbinding/gl/functions.h>
 
 using namespace gl;
 
 namespace Rendering {
-
 namespace GL {
 
 std::string getGLErrorStr(const GLenum err) {

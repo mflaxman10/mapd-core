@@ -15,7 +15,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLResource {
  public:
@@ -28,24 +27,24 @@ class GLResource {
   bool isUsable() const;
   bool isUsableOnThread() const;
 
-  GLRendererShPtr getGLRendererShPtr_deprecated();
+  OpenGLContextShPtr getOpenGLContextShPtr_deprecated();
   GLResourceManagerShPtr getGLResourceManager();
 
-  Renderer* getRenderer();
+  DeviceContext* getDeviceContext();
 
  protected:
-  GLResource(const RendererWkPtr& rendererPtr, GLResourceType rsrcType);
+  GLResource(const DeviceContextWkPtr& deviceCtxPtr, GLResourceType rsrcType);
 
-  RendererWkPtr _rendererPtr;
+  DeviceContextWkPtr _deviceCtxPtr;
 
-  GLRenderer* getGLRenderer();
+  OpenGLContext* getOpenGLContext();
 
   void setUsable() { _usable = true; }
   void setUnusable() { _usable = false; }
 
-  void validateRenderer_maybe_deprecate(const char* filename,
-                                        int lineno,
-                                        bool checkThread = true);
+  void validateDevice_maybe_deprecate(const char* filename,
+                                      int lineno,
+                                      bool checkThread = true);
   void validateUsability(const char* filename, int lineno, bool checkThread = true);
 
   // Does not check renderer or thread
@@ -75,11 +74,10 @@ class GLResource {
   GLResourceType _rsrcType;
   ResourceId _rsrcId;
 
-  friend class ::Rendering::GL::State::GLBindState;
+  friend class ::Rendering::GL::GLBindState;
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

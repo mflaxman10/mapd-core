@@ -14,13 +14,12 @@
 
 namespace QueryRenderer {
 
-void thrust::ThrustOpEvaluator::runOp(
-    std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
-    const std::shared_ptr<int64_t>& invalidkey) {
+void thrust::ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
+                                      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                                      const size_t numbytes,
+                                      const CudaMappedBuffers::InputInfo& inputinfo,
+                                      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+                                      const std::shared_ptr<int64_t>& invalidkey) {
   CHECK(op_evaluator);
   const auto& attrInfo = inputinfo.dataLayout->getAttributeInfo(inputinfo.attrName);
   const auto dataType = convertToQueryDataType(attrInfo.type);
@@ -31,7 +30,7 @@ void thrust::ThrustOpEvaluator::runOp(
   std::shared_ptr<thrust::ThrustVboColumn<int64_t>> keycol;
   if (invalidkey && inputinfo.dataLayout->hasAttribute("key") &&
       inputinfo.dataLayout->getAttributeType("key") ==
-          ::Rendering::GL::Resources::GLBufferAttrType::INT64) {
+          ::Rendering::GL::GLBufferAttrType::INT64) {
     keycol = thrust::getThrustVboColumn<int64_t>(
         dataPtr, bytestouse, "key", inputinfo.dataLayout);
   }
@@ -59,7 +58,7 @@ void AggCountOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   uint32_t val(0);
   if (keyCol) {
@@ -100,7 +99,7 @@ struct ValidEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
@@ -128,7 +127,7 @@ void AggValidOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<ValidEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -164,7 +163,7 @@ struct MissingEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
@@ -192,7 +191,7 @@ void AggMissingOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MissingEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -263,7 +262,7 @@ struct MinimumEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
@@ -304,7 +303,7 @@ void AggMinOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MinimumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -354,7 +353,7 @@ struct MaximumEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
@@ -394,7 +393,7 @@ void AggMaxOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MaximumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -438,7 +437,7 @@ struct SumEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
@@ -486,7 +485,7 @@ void AggSumOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<SumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -543,7 +542,7 @@ struct SqDiffSumEval {
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
-                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                          const ::Rendering::GL::GLLayoutManagerBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     using OutType = typename FloatingPtTypeSelector<T>::type;
@@ -630,7 +629,7 @@ struct SqDiffSumEval<int64_t> {
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
-                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                          const ::Rendering::GL::GLLayoutManagerBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     double val(0);
@@ -666,7 +665,7 @@ void AggSqDiffSumOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   CHECK(avg_result_);
   ThrustOpEvaluator::runMultiTypeOp<SqDiffSumEval>(
@@ -697,7 +696,7 @@ struct DistinctEval {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
@@ -774,7 +773,7 @@ void AggDistinctOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
@@ -829,7 +828,7 @@ struct DistinctHistogramEval {
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
-                          const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+                          const ::Rendering::GL::GLLayoutManagerBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AggDistinctHistogramOp::Props& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
@@ -1133,7 +1132,7 @@ void AggDistinctHistogramOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::Resources::GLLayoutManagerBuffer* buf,
+    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol, props_);

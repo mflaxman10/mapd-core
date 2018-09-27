@@ -8,7 +8,7 @@ using ::Rendering::Colors::ColorHSL;
 using ::Rendering::Colors::ColorLAB;
 using ::Rendering::Colors::ColorRGBA;
 using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::Resources::GLBufferAttrType;
+using ::Rendering::GL::GLBufferAttrType;
 
 std::string to_string(QueryDataType dataType) {
   switch (dataType) {
@@ -210,8 +210,7 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType convertToQueryDataType(
-    const ::Rendering::GL::Resources::GLBufferAttrType attrType) {
+QueryDataType convertToQueryDataType(const ::Rendering::GL::GLBufferAttrType attrType) {
   switch (attrType) {
     case GLBufferAttrType::UINT:
       return QueryDataType::UINT;

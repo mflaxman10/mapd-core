@@ -17,7 +17,6 @@ using namespace gl;
 
 namespace Rendering {
 namespace GL {
-namespace State {
 
 #ifndef NDEBUG
 #define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)                                     \
@@ -35,19 +34,19 @@ namespace State {
 #define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)
 #endif
 
-void GLBindState::bindResource(const Resources::GLResourceShPtr& rsrc) {
-  Resources::GLResourceType type = rsrc->getResourceType();
+void GLBindState::bindResource(const GLResourceShPtr& rsrc) {
+  GLResourceType type = rsrc->getResourceType();
   switch (type) {
-    case Resources::GLResourceType::FRAMEBUFFER:
-      bindFramebuffer(std::static_pointer_cast<Resources::GLFramebuffer>(rsrc),
-                      Resources::FboBind::READ_AND_DRAW);
+    case GLResourceType::FRAMEBUFFER:
+      bindFramebuffer(std::static_pointer_cast<GLFramebuffer>(rsrc),
+                      FboBind::READ_AND_DRAW);
       break;
-    case Resources::GLResourceType::SHADER:
-      bindShader(std::static_pointer_cast<Resources::GLShader>(rsrc));
+    case GLResourceType::SHADER:
+      bindShader(std::static_pointer_cast<GLShader>(rsrc));
       break;
     default:
       THROW_RUNTIME_EX("Cannot bind unsupported resource of type " +
-                       Rendering::GL::Resources::to_string(type) + " to renderer.");
+                       Rendering::GL::to_string(type) + " to renderer.");
       break;
   }
 }
@@ -68,7 +67,7 @@ void GLBindState::unbindAllTextureResources() {
   boundTex2dArray.reset();
 }
 
-void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
+void GLBindState::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
   // TODO(croot): Currently binding a texture2d will handle both multi-sampled
   // and non-multi-sampled textures. But do we want to separate the two? Is
   // there ever a case where we'd want to bind a non multi-sampled and a mult-
@@ -89,7 +88,7 @@ void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
 
   if (bind) {
     if (texRsrc) {
-      texRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      texRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, multiSampleTexId));
@@ -102,8 +101,7 @@ void GLBindState::bindTexture2d(const Resources::GLTexture2dShPtr& texRsrc) {
   CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_MULTISAMPLE, multiSampleTexId);
 }
 
-void GLBindState::bindTexture2dArray(
-    const Resources::GLTexture2dArrayShPtr& texArrayRsrc) {
+void GLBindState::bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc) {
   // TODO(croot): Currently binding a Texture2dArray will handle both multi-sampled
   // and non-multi-sampled textures. But do we want to separate the two? Is
   // there ever a case where we'd want to bind a non multi-sampled and a mult-
@@ -125,7 +123,7 @@ void GLBindState::bindTexture2dArray(
 
   if (bind) {
     if (texArrayRsrc) {
-      texArrayRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      texArrayRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, multiSampleTexId));
@@ -138,14 +136,14 @@ void GLBindState::bindTexture2dArray(
   CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_MULTISAMPLE_ARRAY, multiSampleTexId);
 }
 
-void GLBindState::bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc) {
+void GLBindState::bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc) {
   GLuint vboId = (vboRsrc ? vboRsrc->getId() : 0);
 
   bool bind = (boundVbo.owner_before(vboRsrc) || vboRsrc.owner_before(boundVbo));
 
   if (bind) {
     if (vboRsrc) {
-      vboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      vboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vboId));
@@ -156,21 +154,20 @@ void GLBindState::bindVertexBuffer(const Resources::GLVertexBufferShPtr& vboRsrc
   CHECK_IN_SYNC_GL_STATE(GL_ARRAY_BUFFER_BINDING, vboId);
 }
 
-void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc,
-                                  Resources::FboBind bindType) {
+void GLBindState::bindFramebuffer(const GLFramebufferShPtr& fbRsrc, FboBind bindType) {
   GLuint fboId = (fbRsrc ? fbRsrc->getId() : 0);
 
   bool bindRead = false;
   bool bindDraw = false;
 
   switch (bindType) {
-    case Resources::FboBind::READ:
+    case FboBind::READ:
       bindRead = (boundReadFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundReadFbo));
       break;
-    case Resources::FboBind::DRAW:
+    case FboBind::DRAW:
       bindDraw = (boundDrawFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundDrawFbo));
       break;
-    case Resources::FboBind::READ_AND_DRAW:
+    case FboBind::READ_AND_DRAW:
       bindRead = (boundReadFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundReadFbo));
       bindDraw = (boundDrawFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundDrawFbo));
       break;
@@ -178,7 +175,7 @@ void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc,
 
   if (bindRead || bindDraw) {
     if (fbRsrc) {
-      fbRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      fbRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<GLenum>(bindType), fboId));
@@ -198,7 +195,7 @@ void GLBindState::bindFramebuffer(const Resources::GLFramebufferShPtr& fbRsrc,
                          (boundDrawFbo.expired() ? 0 : boundDrawFbo.lock()->getId()));
 }
 
-void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
+void GLBindState::bindShader(const GLShaderShPtr& shaderRsrc) {
   GLuint programId = (shaderRsrc ? shaderRsrc->getId() : 0);
 
   bool bind =
@@ -206,7 +203,7 @@ void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
 
   if (bind) {
     if (shaderRsrc) {
-      shaderRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      shaderRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glUseProgram(programId));
@@ -217,7 +214,7 @@ void GLBindState::bindShader(const Resources::GLShaderShPtr& shaderRsrc) {
   CHECK_IN_SYNC_GL_STATE(GL_CURRENT_PROGRAM, programId);
 }
 
-void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) {
+void GLBindState::bindVertexArray(const GLVertexArrayShPtr& vaoRsrc) {
   GLuint vao = 0;
 
   if (vaoRsrc) {
@@ -242,14 +239,14 @@ void GLBindState::bindVertexArray(const Resources::GLVertexArrayShPtr& vaoRsrc) 
   CHECK_IN_SYNC_GL_STATE(GL_VERTEX_ARRAY_BINDING, vao);
 }
 
-void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
+void GLBindState::bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc) {
   GLuint pbo = (pboRsrc ? pboRsrc->getId() : 0);
 
   bool bind = (boundReadPbo.owner_before(pboRsrc) || pboRsrc.owner_before(boundReadPbo));
 
   if (bind) {
     if (pboRsrc) {
-      pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      pboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo));
@@ -260,7 +257,7 @@ void GLBindState::bindReadPixelBuffer(const Resources::GLPixelBuffer2dShPtr& pbo
   CHECK_IN_SYNC_GL_STATE(GL_PIXEL_UNPACK_BUFFER_BINDING, pbo);
 }
 
-void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pboRsrc) {
+void GLBindState::bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc) {
   GLuint pbo = (pboRsrc ? pboRsrc->getId() : 0);
 
   bool bind =
@@ -268,7 +265,7 @@ void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pb
 
   if (bind) {
     if (pboRsrc) {
-      pboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      pboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo));
@@ -279,14 +276,14 @@ void GLBindState::bindWritePixelBuffer(const Resources::GLPixelBuffer2dShPtr& pb
   CHECK_IN_SYNC_GL_STATE(GL_PIXEL_PACK_BUFFER_BINDING, pbo);
 }
 
-void GLBindState::bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRsrc) {
+void GLBindState::bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc) {
   GLuint ubo = (uboRsrc ? uboRsrc->getId() : 0);
 
   bool bind = (boundUbo.owner_before(uboRsrc) || uboRsrc.owner_before(boundUbo));
 
   if (bind) {
     if (uboRsrc) {
-      uboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      uboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_UNIFORM_BUFFER, ubo));
@@ -297,14 +294,14 @@ void GLBindState::bindUniformBuffer(const Resources::GLUniformBufferShPtr& uboRs
   CHECK_IN_SYNC_GL_STATE(GL_UNIFORM_BUFFER_BINDING, ubo);
 }
 
-void GLBindState::bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc) {
+void GLBindState::bindIndexBuffer(const GLIndexBufferShPtr& iboRsrc) {
   GLuint ibo = (iboRsrc ? iboRsrc->getId() : 0);
 
   bool bind = (boundIbo.owner_before(iboRsrc) || iboRsrc.owner_before(boundIbo));
 
   if (bind) {
     if (iboRsrc) {
-      iboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      iboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo));
@@ -315,8 +312,7 @@ void GLBindState::bindIndexBuffer(const Resources::GLIndexBufferShPtr& iboRsrc) 
   CHECK_IN_SYNC_GL_STATE(GL_ELEMENT_ARRAY_BUFFER_BINDING, ibo);
 }
 
-void GLBindState::bindIndirectDrawBuffer(
-    const Resources::GLIndirectDrawBufferShPtr& indirectRsrc) {
+void GLBindState::bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc) {
   GLuint indirect = (indirectRsrc ? indirectRsrc->getId() : 0);
 
   bool bind = (boundIndirectBuffer.owner_before(indirectRsrc) ||
@@ -324,7 +320,7 @@ void GLBindState::bindIndirectDrawBuffer(
 
   if (bind) {
     if (indirectRsrc) {
-      indirectRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      indirectRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect));
@@ -335,15 +331,14 @@ void GLBindState::bindIndirectDrawBuffer(
   CHECK_IN_SYNC_GL_STATE(GL_DRAW_INDIRECT_BUFFER_BINDING, indirect);
 }
 
-void GLBindState::bindShaderStorageBuffer(
-    const Resources::GLShaderStorageBufferShPtr& ssboRsrc) {
+void GLBindState::bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc) {
   GLuint ssbo = (ssboRsrc ? ssboRsrc->getId() : 0);
 
   bool bind = (boundSsbo.owner_before(ssboRsrc) || ssboRsrc.owner_before(boundSsbo));
 
   if (bind) {
     if (ssboRsrc) {
-      ssboRsrc->validateRenderer_maybe_deprecate(__FILE__, __LINE__);
+      ssboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
     }
 
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo));
@@ -354,7 +349,7 @@ void GLBindState::bindShaderStorageBuffer(
   CHECK_IN_SYNC_GL_STATE(GL_SHADER_STORAGE_BUFFER_BINDING, ssbo);
 }
 
-Resources::GLTexture2dShPtr GLBindState::getBoundTexture2d() const {
+GLTexture2dShPtr GLBindState::getBoundTexture2d() const {
   return boundTex2d.lock();
 }
 
@@ -362,7 +357,7 @@ bool GLBindState::hasBoundTexture2d() const {
   return boundTex2d.lock() != nullptr;
 }
 
-Resources::GLTexture2dArrayShPtr GLBindState::getBoundTexture2dArray() const {
+GLTexture2dArrayShPtr GLBindState::getBoundTexture2dArray() const {
   return boundTex2dArray.lock();
 }
 
@@ -370,7 +365,7 @@ bool GLBindState::hasBoundTexture2dArray() const {
   return boundTex2dArray.lock() != nullptr;
 }
 
-Resources::GLVertexBufferShPtr GLBindState::getBoundVertexBuffer() const {
+GLVertexBufferShPtr GLBindState::getBoundVertexBuffer() const {
   return boundVbo.lock();
 }
 
@@ -378,14 +373,13 @@ bool GLBindState::hasBoundVertexBuffer() const {
   return boundVbo.lock() != nullptr;
 }
 
-Resources::GLFramebufferShPtr GLBindState::getBoundFramebuffer(
-    const Resources::FboBind bindType) const {
+GLFramebufferShPtr GLBindState::getBoundFramebuffer(const FboBind bindType) const {
   switch (bindType) {
-    case Resources::FboBind::READ:
+    case FboBind::READ:
       return boundReadFbo.lock();
-    case Resources::FboBind::DRAW:
+    case FboBind::DRAW:
       return boundDrawFbo.lock();
-    case Resources::FboBind::READ_AND_DRAW:
+    case FboBind::READ_AND_DRAW:
       if (!boundReadFbo.owner_before(boundDrawFbo) &&
           !boundDrawFbo.owner_before(boundReadFbo)) {
         return boundReadFbo.lock();
@@ -398,20 +392,20 @@ Resources::GLFramebufferShPtr GLBindState::getBoundFramebuffer(
   return nullptr;
 }
 
-bool GLBindState::hasBoundFramebuffer(const Resources::FboBind bindType) const {
+bool GLBindState::hasBoundFramebuffer(const FboBind bindType) const {
   switch (bindType) {
-    case Resources::FboBind::READ:
+    case FboBind::READ:
       return boundReadFbo.lock() != nullptr;
-    case Resources::FboBind::DRAW:
+    case FboBind::DRAW:
       return boundDrawFbo.lock() != nullptr;
-    case Resources::FboBind::READ_AND_DRAW:
+    case FboBind::READ_AND_DRAW:
       return (boundReadFbo.lock() != nullptr && boundDrawFbo.lock() != nullptr);
   }
 
   return false;
 }
 
-Resources::GLShaderShPtr GLBindState::getBoundShader() const {
+GLShaderShPtr GLBindState::getBoundShader() const {
   return boundShader.lock();
 }
 
@@ -419,7 +413,7 @@ bool GLBindState::hasBoundShader() const {
   return boundShader.lock() != nullptr;
 }
 
-Resources::GLVertexArrayShPtr GLBindState::getBoundVertexArray() const {
+GLVertexArrayShPtr GLBindState::getBoundVertexArray() const {
   return boundVao.lock();
 }
 
@@ -427,7 +421,7 @@ bool GLBindState::hasBoundVertexArray() const {
   return boundVao.lock() != nullptr;
 }
 
-Resources::GLPixelBuffer2dShPtr GLBindState::getBoundReadPixelBuffer() const {
+GLPixelBuffer2dShPtr GLBindState::getBoundReadPixelBuffer() const {
   return boundReadPbo.lock();
 }
 
@@ -435,7 +429,7 @@ bool GLBindState::hasBoundReadPixelBuffer() const {
   return !boundReadPbo.expired();
 }
 
-Resources::GLPixelBuffer2dShPtr GLBindState::getBoundWritePixelBuffer() const {
+GLPixelBuffer2dShPtr GLBindState::getBoundWritePixelBuffer() const {
   return boundWritePbo.lock();
 }
 
@@ -443,7 +437,7 @@ bool GLBindState::hasBoundWritePixelBuffer() const {
   return !boundWritePbo.expired();
 }
 
-Resources::GLUniformBufferShPtr GLBindState::getBoundUniformBuffer() const {
+GLUniformBufferShPtr GLBindState::getBoundUniformBuffer() const {
   return boundUbo.lock();
 }
 
@@ -451,7 +445,7 @@ bool GLBindState::hasBoundUniformBuffer() const {
   return !boundUbo.expired();
 }
 
-Resources::GLIndexBufferShPtr GLBindState::getBoundIndexBuffer() const {
+GLIndexBufferShPtr GLBindState::getBoundIndexBuffer() const {
   return boundIbo.lock();
 }
 
@@ -459,7 +453,7 @@ bool GLBindState::hasBoundIndexBuffer() const {
   return !boundIbo.expired();
 }
 
-Resources::GLIndirectDrawBufferShPtr GLBindState::getBoundIndirectDrawBuffer() const {
+GLIndirectDrawBufferShPtr GLBindState::getBoundIndirectDrawBuffer() const {
   return boundIndirectBuffer.lock();
 }
 
@@ -467,33 +461,29 @@ bool GLBindState::hasBoundIndirectDrawBuffer() const {
   return !boundIndirectBuffer.expired();
 }
 
-Resources::GLIndirectDrawVertexBufferShPtr GLBindState::getBoundIndirectDrawVertexBuffer()
-    const {
-  return std::static_pointer_cast<Resources::GLIndirectDrawVertexBuffer>(
-      boundIndirectBuffer.lock());
+GLIndirectDrawVertexBufferShPtr GLBindState::getBoundIndirectDrawVertexBuffer() const {
+  return std::static_pointer_cast<GLIndirectDrawVertexBuffer>(boundIndirectBuffer.lock());
 }
 
 bool GLBindState::hasBoundIndirectDrawVertexBuffer() const {
-  Resources::GLIndirectDrawBufferShPtr boundBuffer = boundIndirectBuffer.lock();
+  GLIndirectDrawBufferShPtr boundBuffer = boundIndirectBuffer.lock();
   return (boundBuffer ? (boundBuffer->getResourceType() ==
-                         Resources::GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER)
+                         GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER)
                       : false);
 }
 
-Resources::GLIndirectDrawIndexBufferShPtr GLBindState::getBoundIndirectDrawIndexBuffer()
-    const {
-  return std::static_pointer_cast<Resources::GLIndirectDrawIndexBuffer>(
-      boundIndirectBuffer.lock());
+GLIndirectDrawIndexBufferShPtr GLBindState::getBoundIndirectDrawIndexBuffer() const {
+  return std::static_pointer_cast<GLIndirectDrawIndexBuffer>(boundIndirectBuffer.lock());
 }
 
 bool GLBindState::hasBoundIndirectDrawIndexBuffer() const {
-  Resources::GLIndirectDrawBufferShPtr boundBuffer = boundIndirectBuffer.lock();
+  GLIndirectDrawBufferShPtr boundBuffer = boundIndirectBuffer.lock();
   return (boundBuffer ? (boundBuffer->getResourceType() ==
-                         Resources::GLResourceType::INDIRECT_DRAW_INDEX_BUFFER)
+                         GLResourceType::INDIRECT_DRAW_INDEX_BUFFER)
                       : false);
 }
 
-Resources::GLShaderStorageBufferShPtr GLBindState::getBoundShaderStorageBuffer() const {
+GLShaderStorageBufferShPtr GLBindState::getBoundShaderStorageBuffer() const {
   return boundSsbo.lock();
 }
 
@@ -501,6 +491,5 @@ bool GLBindState::hasBoundShaderStorageBuffer() const {
   return !boundSsbo.expired();
 }
 
-}  // namespace State
 }  // namespace GL
 }  // namespace Rendering

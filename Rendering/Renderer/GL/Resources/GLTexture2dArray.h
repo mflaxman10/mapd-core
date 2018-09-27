@@ -10,8 +10,6 @@
 namespace Rendering {
 namespace GL {
 
-namespace Resources {
-
 class GLTexture2dArray : public GLResource {
  public:
   ~GLTexture2dArray();
@@ -84,7 +82,7 @@ class GLTexture2dArray : public GLResource {
                  gl::GLvoid* pixelData);
 
  private:
-  GLTexture2dArray(const RendererWkPtr& rendererPtr,
+  GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
                    uint32_t width,
                    uint32_t height,
                    uint32_t depth,
@@ -92,7 +90,7 @@ class GLTexture2dArray : public GLResource {
                    uint32_t numSamples = 1,
                    const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
-  GLTexture2dArray(const RendererWkPtr& rendererPtr,
+  GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
                    const std::vector<GLTexture2dShPtr>& initTextures);
 
   void _initResource();
@@ -116,7 +114,6 @@ class GLTexture2dArray : public GLResource {
   friend class ::Rendering::GL::GLResourceManager;
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

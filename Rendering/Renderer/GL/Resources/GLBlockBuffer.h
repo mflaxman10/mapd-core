@@ -8,7 +8,6 @@
 
 namespace Rendering {
 namespace GL {
-namespace Resources {
 
 class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
  public:
@@ -42,7 +41,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
   }
 
  protected:
-  explicit GLBlockBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          GLResourceType rsrcType,
                          GLBufferType type,
                          gl::GLenum target,
@@ -50,7 +49,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 
-  explicit GLBlockBuffer(const RendererWkPtr& rendererPtr,
+  explicit GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                          GLResourceType rsrcType,
                          GLBufferType type,
                          gl::GLenum target,
@@ -74,7 +73,6 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                       int idx);
 };
 
-}  // namespace Resources
 }  // namespace GL
 }  // namespace Rendering
 

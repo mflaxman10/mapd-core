@@ -44,7 +44,7 @@ class BaseScaleRef {
   virtual std::string getGLSLCode(const std::string& extraSuffix = "");
 
   virtual void bindUniformsToRenderer(
-      ::Rendering::GL::Resources::GLShader* activeShader,
+      ::Rendering::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix = "");
 
@@ -279,7 +279,7 @@ class ScaleRef : public BaseScaleRef {
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
-  void bindUniformsToRenderer(::Rendering::GL::Resources::GLShader* activeShader,
+  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "") {
     _verifyScalePointer();

@@ -16,6 +16,7 @@ set(QUERY_RENDERER_SOURCES
   ThriftUtils.cpp 
   RenderQueryExecuteTypes.cpp 
   JSONRefObject.cpp
+  RenderCmdQueue.cpp
 
   Data/BaseQueryDataTable.cpp 
   Data/QueryDataTable.cpp 

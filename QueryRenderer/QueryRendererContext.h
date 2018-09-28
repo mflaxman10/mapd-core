@@ -335,6 +335,7 @@ class QueryRendererContext {
   EventedProperty<size_t> _height;
   EventedProperty<::GfxDriver::Math::Matrix2d<float>> _viewProjMatrix;
 };
-};  // namespace QueryRenderer
+
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_QUERYRENDERERCONTEXT_H_

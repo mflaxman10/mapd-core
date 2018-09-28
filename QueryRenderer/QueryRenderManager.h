@@ -17,13 +17,12 @@ class LeafAggregator;
 
 namespace QueryRenderer {
 
+class RenderCmdQueue;
+
 typedef std::pair<const std::string&, int> UserWidgetPair;
 
 class QueryRenderManager {
  public:
-  class RenderCmdQueue;
-  class RenderCmdExecutor;
-
   static const int16_t AGGREGATOR_NODE_IDX;
   static const int64_t NON_DISTRIBUTED_NODE_IDX;
 
@@ -371,8 +370,7 @@ class QueryRenderManager {
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
-  std::shared_ptr<RenderCmdQueue> _rndrCmdQueue;
-  std::shared_ptr<RenderCmdExecutor> _rndrCmdExecutor;
+  std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
 
   void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;

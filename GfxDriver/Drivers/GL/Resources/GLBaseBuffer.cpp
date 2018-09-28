@@ -101,7 +101,9 @@ void GLBaseBuffer::updateSubData(const void* data,
 
   validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
-  RUNTIME_EX_ASSERT(_usage == GL_DYNAMIC_DRAW, "Cannot update a non-dynamic GL buffer.");
+  RUNTIME_EX_ASSERT(
+      _usage & static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
+      "Cannot update a non-dynamic GL buffer.");
   MAPD_CHECK_GL_ERROR(glNamedBufferSubData(_bufferId, byteOffset, numBytes, data));
 }
 

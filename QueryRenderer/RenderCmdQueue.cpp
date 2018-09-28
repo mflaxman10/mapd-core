@@ -40,15 +40,14 @@ RenderCmdQueue::~RenderCmdQueue() {
 void RenderCmdQueue::submit(RenderFunc renderFunc, CleanupFunc cleanFunc) {
   if (std::this_thread::get_id() == _executor_thread_id) {
     ScopeGuard reset_renderer = [cleanFunc] {
-      // TODO(scb): ContextGuard
-      // PRIORITIZE FIGURING OUT THE ScopeGuard/ContextGuard OVERLAP
-      ::GfxDriver::DeviceContext* currDevice =
-          ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-      if (currDevice) {
-        currDevice->makeInactive();
-      }
       if (cleanFunc) {
         cleanFunc();
+      }
+      // TODO(scb): ContextGuard
+      // PRIORITIZE FIGURING OUT THE ScopeGuard/ContextGuard OVERLAP
+      auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
+      if (currDevice) {
+        currDevice->makeInactive();
       }
     };
     renderFunc();
@@ -129,13 +128,12 @@ void RenderCmdQueue::_start() {
     }
     try {
       ScopeGuard unset_renderer = [&cmd] {
-        ::GfxDriver::DeviceContext* currDevice =
-            ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-        if (currDevice) {
-          currDevice->makeInactive();
-        }
         if (cmd.cleanFunc) {
           cmd.cleanFunc();
+        }
+        auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
+        if (currDevice) {
+          currDevice->makeInactive();
         }
       };
       cmd.renderFunc();

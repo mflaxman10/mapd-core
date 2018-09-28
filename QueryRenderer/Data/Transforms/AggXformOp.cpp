@@ -11,18 +11,18 @@
 #include <Shared/thread_count.h>
 #include <boost/algorithm/string.hpp>
 
-using ::Rendering::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLBufferAttrType;
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLBufferLayoutShPtr;
-using ::Rendering::GL::GLBufferLayoutType;
+using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::GL::GLBufferLayoutType;
 
 namespace {
 
 void validateDataLayoutForThrust(const AggOp* currOp,
                                  const std::string& attr,
-                                 const ::Rendering::GL::GLBufferLayoutShPtr& dataLayout) {
+                                 const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
   CHECK(currOp && dataLayout && dataLayout->hasAttribute(attr));
 
   switch (dataLayout->getLayoutType()) {
@@ -362,7 +362,7 @@ void AggCountOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Count op is not implemented yet without CUDA.");
 }
@@ -408,7 +408,7 @@ void AggValidOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Valid op is not implemented yet without CUDA.");
 }
@@ -454,7 +454,7 @@ void AggMissingOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Missing op is not implemented yet without CUDA.");
 }
@@ -500,7 +500,7 @@ void AggMinOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Min op is not implemented yet without CUDA.");
 }
@@ -556,7 +556,7 @@ void AggMaxOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Max op is not implemented yet without CUDA.");
 }
@@ -612,7 +612,7 @@ void AggSumOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Sum op is not implemented yet without CUDA.");
 }
@@ -726,7 +726,7 @@ void AggSqDiffSumOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("SqDiffSum op is not implemented yet without CUDA.");
 }
@@ -991,7 +991,7 @@ void AggDistinctOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("Distinct op is not implemented yet without CUDA.");
 }
@@ -1292,7 +1292,7 @@ void AggDistinctHistogramOp::Evaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) {
   THROW_RUNTIME_EX("DinstinctHistogram op is not implemented yet without CUDA.");
 }

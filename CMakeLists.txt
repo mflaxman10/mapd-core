@@ -19,7 +19,7 @@ endif()
 
 project(mapd)
 
-if(NOT EXISTS "${CMAKE_SOURCE_DIR}/Rendering")
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/GfxDriver")
   set(MAPD_EDITION "OS")
 elseif(NOT DEFINED MAPD_EDITION)
   set(MAPD_EDITION "EE")
@@ -334,7 +334,7 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
     option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
 
     add_definitions("-DHAVE_RENDERING")
-    add_subdirectory(Rendering)
+    add_subdirectory(GfxDriver)
     add_subdirectory(QueryRenderer)
 
     include_directories(${GFXDRIVER_INCLUDE_DIRS})

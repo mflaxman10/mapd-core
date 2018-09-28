@@ -5,9 +5,9 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLBufferAttrType;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 
 FormulaXform::FormulaXform(const QueryRendererContextShPtr& ctx,
                            const QueryDataTableShPtr& dataPtr)

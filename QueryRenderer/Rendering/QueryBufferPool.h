@@ -8,7 +8,7 @@ namespace QueryRenderer {
 template <typename T>
 class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  public:
-  QueryBufferPool(const ::Rendering::GL::GLResourceManagerShPtr& rsrcMgrPtr)
+  QueryBufferPool(const ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgrPtr)
       : BaseQueryRsrcPool<T, 300000, size_t>(rsrcMgrPtr), _totalUsedBytes(0) {}
   ~QueryBufferPool() {}
 

@@ -5,10 +5,10 @@
 #include "../Utils/ShaderUtils.h"
 #include "MarkProjectionShaderPolicy.h"
 
-#include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <GfxDriver/Drivers/GL/GLProfiler.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ShaderCompiler/Library.h>
 
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
@@ -17,9 +17,9 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::GL::GLShader;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
-using ::Rendering::GL::GLShader;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 PointMark::PointMark(const Value& obj,
                      const rapidjson::Pointer& objPath,
@@ -223,12 +223,12 @@ void PointMark::_updateShader() {
   BaseMark::_insertPropertyCodeInShaderSrcs(
       shaderSrcs, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
     auto glContext =
-        dynamic_cast<::Rendering::GL::OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+        dynamic_cast<::GfxDriver::GL::OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(glContext);
     itr.second.shaderPtr = glContext->getResourceManager()->createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
@@ -242,8 +242,8 @@ void PointMark::_updateShader() {
 }
 
 void PointMark::_buildFillVAO(const GpuId& gpuId,
-                              ::Rendering::GL::OpenGLContext* glContext,
-                              ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                              ::GfxDriver::GL::OpenGLContext* glContext,
+                              ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                               PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
@@ -320,7 +320,7 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ct
   }
 }
 
-bool PointMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -330,7 +330,7 @@ bool PointMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpu
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
   CHECK(itr->second.shaderPtr && dvc == glContext && itr->second.vaoPtr);
 
   // now bind the shader

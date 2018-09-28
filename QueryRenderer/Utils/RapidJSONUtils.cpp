@@ -109,8 +109,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const rapidjson::Value& obj,
       std::string val = obj.GetString();
       if (supportString) {
         rtn.set(QueryDataType::STRING, val);
-      } else if (::Rendering::Colors::isColorString(val)) {
-        rtn.set(QueryDataType::COLOR, ::Rendering::Colors::ColorUnion(val));
+      } else if (::GfxDriver::Colors::isColorString(val)) {
+        rtn.set(QueryDataType::COLOR, ::GfxDriver::Colors::ColorUnion(val));
       } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
         rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
       } else {
@@ -463,7 +463,7 @@ void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& 
     } break;
     case QueryDataType::COLOR: {
       writer.String(
-          std::string(val.getColorRef<::Rendering::Colors::ColorUnion>()).c_str());
+          std::string(val.getColorRef<::GfxDriver::Colors::ColorUnion>()).c_str());
     } break;
     case QueryDataType::STRING:
       writer.String(val.getStringVal().c_str());

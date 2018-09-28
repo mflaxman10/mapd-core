@@ -8,8 +8,8 @@
 #include "Types.h"
 #include "Utils.h"
 
-#include <Rendering/Renderer/GL/Resources/GLShader.h>
-#include <Rendering/Renderer/GL/TypeGL.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
+#include <GfxDriver/Drivers/GL/TypeGL.h>
 
 #include <QueryEngine/Execute.h>
 
@@ -31,20 +31,20 @@ class BaseScaleRef {
   virtual QueryDataType getDomainDataType() const = 0;
   virtual QueryDataType getRangeDataType() const = 0;
 
-  virtual const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL();
-  virtual const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL();
+  virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
+  virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
 
   std::string getDomainGLSLTypeName(const std::string& extraSuffix = "");
   std::string getRangeGLSLTypeName(const std::string& extraSuffix = "");
   std::string getScaleGLSLFuncName(const std::string& extraSuffix = "");
 
-  const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL() const;
-  const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL() const;
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const;
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const;
 
   virtual std::string getGLSLCode(const std::string& extraSuffix = "");
 
   virtual void bindUniformsToRenderer(
-      ::Rendering::GL::GLShader* activeShader,
+      ::GfxDriver::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix = "");
 
@@ -113,7 +113,7 @@ template <class T, class TT>
 struct ConvertDomainRangeData<
     T,
     TT,
-    typename std::enable_if<::Rendering::Colors::is_color<T>::value &&
+    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value &&
                             std::is_arithmetic<TT>::value>::type> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
@@ -129,7 +129,7 @@ struct ConvertDomainRangeData<
     T,
     TT,
     typename std::enable_if<std::is_arithmetic<T>::value &&
-                            Rendering::Colors::is_color<TT>::value>::type> {
+                            GfxDriver::Colors::is_color<TT>::value>::type> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -143,8 +143,8 @@ template <class T, class TT>
 struct ConvertDomainRangeData<
     T,
     TT,
-    typename std::enable_if<::Rendering::Colors::is_color<T>::value &&
-                            Rendering::Colors::is_color<TT>::value>::type> {
+    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value &&
+                            GfxDriver::Colors::is_color<TT>::value>::type> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -202,7 +202,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeDataType();
   }
 
-  const ::Rendering::GL::TypeGLShPtr& getDomainTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() {
     _verifyScalePointer();
     if (_coercedDomainData) {
       return _coercedDomainData->getTypeGL();
@@ -211,7 +211,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getDomainTypeGL();
   }
 
-  const ::Rendering::GL::TypeGLShPtr& getRangeTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() {
     _verifyScalePointer();
     if (_coercedRangeData) {
       return _coercedRangeData->getTypeGL();
@@ -279,7 +279,7 @@ class ScaleRef : public BaseScaleRef {
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
-  void bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader,
+  void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix = "") {
     _verifyScalePointer();
@@ -377,10 +377,10 @@ class ScaleRef : public BaseScaleRef {
     ScaleDomainRangeData<int64_t>* int64Domain;
     ScaleDomainRangeData<double>* doubleDomain;
     ScaleDomainRangeData<std::string>* stringDomain;
-    ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>* colorRGBADomain;
-    ScaleDomainRangeData<::Rendering::Colors::ColorHSL>* colorHSLDomain;
-    ScaleDomainRangeData<::Rendering::Colors::ColorLAB>* colorLABDomain;
-    ScaleDomainRangeData<::Rendering::Colors::ColorHCL>* colorHCLDomain;
+    ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>* colorRGBADomain;
+    ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>* colorHSLDomain;
+    ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>* colorLABDomain;
+    ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>* colorHCLDomain;
 
     bool prevSorted = _sorted, doSort = false;
 
@@ -496,24 +496,24 @@ class ScaleRef : public BaseScaleRef {
         }
         // TODO(croot): support other strings?
         else if ((colorRGBADomain =
-                      dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>*>(
+                      dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(
                           rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::Rendering::Colors::ColorRGBA>()(
+          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorRGBA>()(
               _ctx, _coercedRangeData, colorRGBADomain);
         } else if ((colorHSLDomain = dynamic_cast<
-                        ScaleDomainRangeData<::Rendering::Colors::ColorHSL>*>(
+                        ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
                         rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::Rendering::Colors::ColorHSL>()(
+          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorHSL>()(
               _ctx, _coercedRangeData, colorHSLDomain);
         } else if ((colorLABDomain = dynamic_cast<
-                        ScaleDomainRangeData<::Rendering::Colors::ColorLAB>*>(
+                        ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
                         rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::Rendering::Colors::ColorLAB>()(
+          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorLAB>()(
               _ctx, _coercedRangeData, colorLABDomain);
         } else if ((colorHCLDomain = dynamic_cast<
-                        ScaleDomainRangeData<::Rendering::Colors::ColorHCL>*>(
+                        ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
                         rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::Rendering::Colors::ColorHCL>()(
+          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorHCL>()(
               _ctx, _coercedRangeData, colorHCLDomain);
         } else {
           THROW_RUNTIME_EX(std::string(*this) +

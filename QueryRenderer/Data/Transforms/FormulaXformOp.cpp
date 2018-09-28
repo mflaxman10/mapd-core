@@ -4,7 +4,7 @@
 #include "../Utils.h"
 #include "BaseXform.h"
 
-using ::Rendering::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLBufferAttrType;
 
 namespace QueryRenderer {
 

@@ -11,8 +11,8 @@
 #include "../Types.h"
 #include "Types.h"
 
-#include <Rendering/Colors/ColorUnion.h>
-#include <Rendering/Renderer/GL/Resources/GLVertexArray.h>
+#include <GfxDriver/Colors/ColorUnion.h>
+#include <GfxDriver/Drivers/GL/Resources/GLVertexArray.h>
 
 #include <boost/any.hpp>
 #include <set>
@@ -71,11 +71,11 @@ class BaseRenderProperty {
 
   std::string getInGLSLName() const { return "inT" + _name; }
   std::string getInGLSLType() const;
-  const ::Rendering::GL::TypeGLShPtr& getInTypeGL() const;
+  const ::GfxDriver::GL::TypeGLShPtr& getInTypeGL() const;
 
   std::string getOutGLSLName() const { return "outT" + _name; }
   std::string getOutGLSLType() const;
-  const ::Rendering::GL::TypeGLShPtr& getOutTypeGL() const;
+  const ::GfxDriver::GL::TypeGLShPtr& getOutTypeGL() const;
 
   bool hasVboPtr() const;
   bool hasVboPtr(const GpuId& gpuId) const;
@@ -85,10 +85,10 @@ class BaseRenderProperty {
 
   bool isDecimal() const { return _decimalExpScale != 0; }
 
-  ::Rendering::GL::TypeGLShPtr getDecimalTypeGL() const {
+  ::GfxDriver::GL::TypeGLShPtr getDecimalTypeGL() const {
     auto rootGpuCache = _ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    return std::make_shared<::Rendering::GL::TypeGL<double, 1>>(true);
+    return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(true);
   }
 
   bool isUndefined() const { return !_inType && !_outType; }
@@ -117,12 +117,12 @@ class BaseRenderProperty {
   }
 
   void addToVboAttrMap(const GpuId& gpuId,
-                       ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) const;
+                       ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
-  virtual void bindUniformToRenderer(::Rendering::GL::GLShader* activeShader,
+  virtual void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& uniformAttrName) const = 0;
 
-  void bindUniformScaleToRenderer(::Rendering::GL::GLShader* activeShader) const;
+  void bindUniformScaleToRenderer(::GfxDriver::GL::GLShader* activeShader) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
   const std::string& getDataColumnNameRef() const { return _vboAttrName; }
@@ -173,7 +173,7 @@ class BaseRenderProperty {
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
       // TODO(croot): reset to previously active renderer?
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
                                                          false);
     }
   };
@@ -186,8 +186,8 @@ class BaseRenderProperty {
 
   QueryRendererContextShPtr _ctx;
 
-  ::Rendering::GL::TypeGLShPtr _inType;
-  ::Rendering::GL::TypeGLShPtr _outType;
+  ::GfxDriver::GL::TypeGLShPtr _inType;
+  ::GfxDriver::GL::TypeGLShPtr _outType;
 
   ScaleRefShPtr _scaleConfigPtr;
   ScaleShPtr _scalePtr;
@@ -216,10 +216,10 @@ class BaseRenderProperty {
                                  const RefObjShPtr& refObjPtr) = 0;
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
-  virtual ::Rendering::GL::TypeGLShPtr _createDefaultType(
+  virtual ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
       const RootCacheShPtr& rootGpuCache) const = 0;
-  virtual bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
-  virtual bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) = 0;
+  virtual bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
+  virtual bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
 
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
   void _clearFieldPath();
@@ -278,8 +278,8 @@ class RenderProperty : public BaseRenderProperty {
     _resetValue();
     auto rootGpuCache = ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    _inType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
-    _outType.reset(new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+    _inType.reset(new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+    _outType.reset(new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
   }
 
   virtual ~RenderProperty() {}
@@ -306,27 +306,27 @@ class RenderProperty : public BaseRenderProperty {
 
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
 
-  void bindUniformToRenderer(::Rendering::GL::GLShader* activeShader,
+  void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
                              const std::string& uniformAttrName) const {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
-        if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(_inType.get())) {
+        if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
           activeShader->setUniformAttribute<int>(uniformAttrName,
                                                  _uniformVal.getVal<int>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(
+        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
                        _inType.get())) {
           activeShader->setUniformAttribute<unsigned int>(
               uniformAttrName, _uniformVal.getVal<unsigned int>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
           activeShader->setUniformAttribute<float>(uniformAttrName,
                                                    _uniformVal.getVal<float>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
           activeShader->setUniformAttribute<double>(uniformAttrName,
                                                     _uniformVal.getVal<double>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
           activeShader->setUniformAttribute<int64_t>(uniformAttrName,
                                                      _uniformVal.getVal<int64_t>());
-        } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
           activeShader->setUniformAttribute<uint64_t>(uniformAttrName,
                                                       _uniformVal.getVal<uint64_t>());
         } else {
@@ -334,7 +334,7 @@ class RenderProperty : public BaseRenderProperty {
                        << std::string(*_inType);
         }
       } else {
-        auto checkptr = dynamic_cast<::Rendering::GL::TypeGL<T, 1>*>(_inType.get());
+        auto checkptr = dynamic_cast<::GfxDriver::GL::TypeGL<T, 1>*>(_inType.get());
         CHECK(checkptr);
         activeShader->setUniformAttribute<T>(uniformAttrName, _uniformVal.getVal<T>());
       }
@@ -349,10 +349,10 @@ class RenderProperty : public BaseRenderProperty {
  protected:
   AnyDataType _uniformVal;
 
-  ::Rendering::GL::TypeGLShPtr _createDefaultType(
+  ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
       const RootCacheShPtr& rootGpuCache) const final {
-    return ::Rendering::GL::TypeGLShPtr(
-        new ::Rendering::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+    return ::GfxDriver::GL::TypeGLShPtr(
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
   }
 
  private:
@@ -434,18 +434,18 @@ class RenderProperty : public BaseRenderProperty {
 
       if (isDecimal()) {
         _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
                      inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<unsigned int, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<int, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<float, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<int64_t, T>(_ctx, scalePtr, this));
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<uint64_t, T>(_ctx, scalePtr, this));
       } else {
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
@@ -603,7 +603,7 @@ class RenderProperty : public BaseRenderProperty {
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
         typeToUse.reset(
-            new ::Rendering::GL::TypeGL<double, 1>(rootGpuCache->useInt64, false, false));
+            new ::GfxDriver::GL::TypeGL<double, 1>(rootGpuCache->useInt64, false, false));
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -625,7 +625,7 @@ class RenderProperty : public BaseRenderProperty {
     return std::make_pair(inchanged, outchanged);
   }
 
-  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) {
+  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) {
     auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
     CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
                              << " = " << (typeToUse ? std::string(*typeToUse) : "null")
@@ -633,7 +633,7 @@ class RenderProperty : public BaseRenderProperty {
     return (*typeToUse) == (*type);
   }
 
-  bool _validateOutType(const ::Rendering::GL::TypeGLShPtr& type) {
+  bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) {
     CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null")
                            << " = " << (_inType ? std::string(*_inType) : "null")
                            << " for " << _name << " property";
@@ -692,7 +692,7 @@ class RenderProperty : public BaseRenderProperty {
 };
 
 template <>
-RenderProperty<::Rendering::Colors::ColorUnion, 1>::RenderProperty(
+RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::RenderProperty(
     BaseMark* prntMark,
     const std::string& name,
     const QueryRendererContextShPtr& ctx,
@@ -706,34 +706,34 @@ RenderProperty<::Rendering::Colors::ColorUnion, 1>::RenderProperty(
     const bool resetOnEmptyDataUpdate);
 
 template <>
-::Rendering::Colors::ColorUnion
-RenderProperty<::Rendering::Colors::ColorUnion, 1>::getUniformValue() const;
+::GfxDriver::Colors::ColorUnion
+RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::getUniformValue() const;
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::bindUniformToRenderer(
-    ::Rendering::GL::GLShader* activeShader,
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::bindUniformToRenderer(
+    ::GfxDriver::GL::GLShader* activeShader,
     const std::string& uniformAttrName) const;
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
     const ScaleShPtr& scalePtr);
 
 template <>
-::Rendering::GL::TypeGLShPtr
-RenderProperty<::Rendering::Colors::ColorUnion, 1>::_createDefaultType(
+::GfxDriver::GL::TypeGLShPtr
+RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_createDefaultType(
     const RootCacheShPtr& rootGpuCache) const;
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_resetValue();
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_resetValue();
 
 template <>
-bool RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateInType(
-    const ::Rendering::GL::TypeGLShPtr& type);
+bool RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_validateInType(
+    const ::GfxDriver::GL::TypeGLShPtr& type);
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_validateScale();
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_validateScale();
 
-class ColorRenderProperty : public RenderProperty<::Rendering::Colors::ColorUnion> {
+class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnion> {
  public:
   ColorRenderProperty(BaseMark* prntMark,
                       const std::string& name,
@@ -741,7 +741,7 @@ class ColorRenderProperty : public RenderProperty<::Rendering::Colors::ColorUnio
                       const bool useScale = true,
                       const bool allowsAccumulatorScale = true,
                       const bool resetOnEmptyDataUpdate = false)
-      : RenderProperty<::Rendering::Colors::ColorUnion>(prntMark,
+      : RenderProperty<::GfxDriver::Colors::ColorUnion>(prntMark,
                                                         name,
                                                         ctx,
                                                         useScale,
@@ -751,7 +751,7 @@ class ColorRenderProperty : public RenderProperty<::Rendering::Colors::ColorUnio
 
   ~ColorRenderProperty() {}
 
-  ::Rendering::Colors::ColorType getColorType() const;
+  ::GfxDriver::Colors::ColorType getColorType() const;
   bool isColorPacked() const;
 
  private:
@@ -778,7 +778,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
                                 resetOnEmptyDataUpdate) {}
 
  private:
-  bool _validateInType(const ::Rendering::GL::TypeGLShPtr& type) final {
+  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) final {
     // NOTE(adb): The key property can be either int64_t or int32_t depending on whether
     // the underlying graphics hardware supports 64-bit integers as vertex buffer
     // attributes. Here, we simply ensure that the glsl types match, as an int64_t key

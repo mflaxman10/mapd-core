@@ -6,7 +6,7 @@
 #include <thrust/functional.h>
 #include <thrust/transform.h>
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include "../../Utils/thrust/ThrustGLBufferAttrItr.h"
 
 #include <string>
@@ -24,7 +24,7 @@ class ThrustProjectionTransform {
   static void transform(void* cuda_ptr,
                         unsigned int num_bytes,
                         const std::string& attr_name,
-                        const ::Rendering::GL::GLBufferLayoutShPtr& data_layout_ptr,
+                        const ::GfxDriver::GL::GLBufferLayoutShPtr& data_layout_ptr,
                         T op) {
     std::shared_ptr<ThrustVboColumn<double>> vertex_attr_col;
     ::thrust::device_ptr<int8_t> cuda_thrust_ptr(static_cast<int8_t*>(cuda_ptr));

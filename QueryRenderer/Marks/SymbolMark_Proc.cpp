@@ -1,8 +1,8 @@
 #include "SymbolMark_Proc.h"
-#include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <GfxDriver/Drivers/GL/GLProfiler.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ShaderCompiler/Library.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 #include <regex>
@@ -14,11 +14,11 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLShader;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLShader;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 // This determines if the shape is constant or scale mapped
 static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
@@ -379,7 +379,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _fillColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -434,7 +434,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _strokeColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -571,7 +571,7 @@ void SymbolMark_Proc::_updateShader() {
       _usedPropsConst,
       MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
@@ -706,11 +706,11 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
   CHECK(dvc == glContext);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  Rendering::GL::GLTimerQuery gltimer;
+  GfxDriver::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
 

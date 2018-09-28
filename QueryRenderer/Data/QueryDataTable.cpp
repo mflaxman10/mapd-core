@@ -2,7 +2,7 @@
 #include "../QueryRenderer.h"
 #include "../QueryRendererContext.h"
 
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
 
 #include <QueryEngine/Execute.h>
 
@@ -13,16 +13,16 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorHCL;
-using ::Rendering::Colors::ColorHSL;
-using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorRGBA;
-using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::GLBufferAttrType;
-using ::Rendering::GL::GLBufferLayoutShPtr;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLSequentialBufferLayout;
-using ::Rendering::GL::GLVertexBufferShPtr;
+using ::GfxDriver::Colors::ColorHCL;
+using ::GfxDriver::Colors::ColorHSL;
+using ::GfxDriver::Colors::ColorLAB;
+using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLSequentialBufferLayout;
+using ::GfxDriver::GL::GLVertexBufferShPtr;
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;
@@ -419,21 +419,21 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
                                            "Cannot create color column \"" + columnName +
                                                "\". Colors must be defined as strings."));
 
-  auto colorType = ::Rendering::Colors::getColorTypeFromColorString(rowItem.GetString());
+  auto colorType = ::GfxDriver::Colors::getColorTypeFromColorString(rowItem.GetString());
   switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
+    case ::GfxDriver::Colors::ColorType::RGBA:
       return DataColumnUqPtr(new TDataColumn<ColorRGBA>(
           columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::Rendering::Colors::ColorType::HSL:
+    case ::GfxDriver::Colors::ColorType::HSL:
       return DataColumnUqPtr(new TDataColumn<ColorHSL>(
           columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::Rendering::Colors::ColorType::LAB:
+    case ::GfxDriver::Colors::ColorType::LAB:
       return DataColumnUqPtr(new TDataColumn<ColorLAB>(
           columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::Rendering::Colors::ColorType::HCL:
+    case ::GfxDriver::Colors::ColorType::HCL:
       return DataColumnUqPtr(new TDataColumn<ColorHCL>(
           columnName, dataArray, DataColumn::InitType::ROW_MAJOR));
       break;
@@ -592,7 +592,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
               mitr2->name.GetString(), mitr2->value, mitr1->value));
         } else if (mitr2->value.IsString()) {
           std::string val = mitr2->value.GetString();
-          if (::Rendering::Colors::isColorString(val)) {
+          if (::GfxDriver::Colors::isColorString(val)) {
             _columns.push_back(createColorDataColumnFromRowMajorObj(
                 mitr2->name.GetString(), mitr2->value, mitr1->value));
           } else {
@@ -711,7 +711,7 @@ void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) cons
   if (perGpuData.vbo == nullptr) {
     auto deviceContext = perGpuData.getDeviceContextShPtr().get();
     CHECK(deviceContext != nullptr);
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 
     std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
         _createVBOData();

@@ -1,14 +1,14 @@
 #include "ShaderUtils.h"
 #include "../Marks/RenderProperty.h"
 
-#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
 #include <sstream>
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLShaderShPtr;
-using ::Rendering::GL::OpenGLContext;
+using ::GfxDriver::GL::GLShaderShPtr;
+using ::GfxDriver::GL::OpenGLContext;
 
 ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(
     std::string& codeStr,

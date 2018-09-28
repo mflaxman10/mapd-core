@@ -7,8 +7,8 @@
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
-#include <Rendering/Colors/Types.h>
-#include <Rendering/RenderError.h>
+#include <GfxDriver/Colors/Types.h>
+#include <GfxDriver/RenderError.h>
 
 #include <boost/any.hpp>
 #include "../Utils/RapidJSONUtils.h"
@@ -27,7 +27,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
 QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
                                                const QueryRendererContextShPtr& ctx,
                                                const ScaleType scaleType);
-std::pair<::Rendering::Colors::ColorType, ScaleInterpType>
+std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
 getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj);
 
 ScaleShPtr createScale(const rapidjson::Value& obj,
@@ -45,19 +45,19 @@ bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inT
 QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
 template <>
-Rendering::Colors::ColorRGBA convertType(const QueryDataType type,
+GfxDriver::Colors::ColorRGBA convertType(const QueryDataType type,
                                          const boost::any& value);
 
 template <>
-Rendering::Colors::ColorHSL convertType(const QueryDataType type,
+GfxDriver::Colors::ColorHSL convertType(const QueryDataType type,
                                         const boost::any& value);
 
 template <>
-Rendering::Colors::ColorLAB convertType(const QueryDataType type,
+GfxDriver::Colors::ColorLAB convertType(const QueryDataType type,
                                         const boost::any& value);
 
 template <>
-Rendering::Colors::ColorHCL convertType(const QueryDataType type,
+GfxDriver::Colors::ColorHCL convertType(const QueryDataType type,
                                         const boost::any& value);
 
 }  // namespace QueryRenderer

@@ -1,12 +1,12 @@
 #include "../thrust/SpatialProjectionTransform.h"
 #include "MercatorPolicy.h"
 
-#include <Rendering/Math/Constants.h>
+#include <GfxDriver/Math/Constants.h>
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLLayoutManagerBuffer;
-using ::Rendering::Math::DEGTORAD_d;
+using ::GfxDriver::GL::GLLayoutManagerBuffer;
+using ::GfxDriver::Math::DEGTORAD_d;
 
 struct x_functor : thrust::ThrustProjectionFunctor {
   __host__ __device__ double operator()(const double& x) const {

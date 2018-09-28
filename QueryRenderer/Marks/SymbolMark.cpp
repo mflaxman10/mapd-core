@@ -3,10 +3,10 @@
 #include "../Utils/ShaderUtils.h"
 #include "MarkProjectionShaderPolicy.h"
 
-#include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLProfiler.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 
@@ -14,14 +14,14 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLShader;
+using ::GfxDriver::GL::GLVertexBuffer;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLShader;
-using ::Rendering::GL::GLVertexBuffer;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
   if (gpuId >= 0) {
@@ -33,11 +33,11 @@ static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuI
 }
 
 static void buildInstancedGeomData(
-    ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
-    ::Rendering::GL::GLVertexBufferShPtr& instancedGeomVboPtr,
-    ::Rendering::GL::GLIndexBufferShPtr& instancedGeomIboPtr,
-    std::vector<::Rendering::GL::IndirectDrawIndexData>& geomFillData,
-    std::vector<::Rendering::GL::IndirectDrawVertexData>& geomStrokeData) {
+    ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
+    ::GfxDriver::GL::GLVertexBufferShPtr& instancedGeomVboPtr,
+    ::GfxDriver::GL::GLIndexBufferShPtr& instancedGeomIboPtr,
+    std::vector<::GfxDriver::GL::IndirectDrawIndexData>& geomFillData,
+    std::vector<::GfxDriver::GL::IndirectDrawVertexData>& geomStrokeData) {
   // clang-format off
   if (!instancedGeomVboPtr) {
     std::vector<float> rectData({
@@ -149,8 +149,8 @@ static SymbolMark::CoordDimensionTypes getPosAndDimensionTypes(
   return {x, y, width, height};
 }
 
-std::vector<::Rendering::GL::IndirectDrawIndexData> SymbolMark::geomFillData = {};
-std::vector<::Rendering::GL::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
+std::vector<::GfxDriver::GL::IndirectDrawIndexData> SymbolMark::geomFillData = {};
+std::vector<::GfxDriver::GL::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
 
 SymbolMark::SymbolMark(const Value& obj,
                        const rapidjson::Pointer& objPath,
@@ -492,7 +492,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _fillColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -547,7 +547,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _strokeColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -670,7 +670,7 @@ void SymbolMark::_updateShader() {
   const bool staticShape = isEnumExplicitlyDefined(_shape);
   const bool doFill = _doFill();
 
-  ::Rendering::ShaderCompiler::BuilderShPtr builder = _ctx->getShaderBuilder();
+  ::GfxDriver::ShaderCompiler::BuilderShPtr builder = _ctx->getShaderBuilder();
   if (doFill) {
     std::string fillVertSrc(builder->getTemplate("Marks/symbolTemplate.vert"));
     std::string fillFragSrc(builder->getTemplate("Marks/symbolTemplate.frag"));
@@ -760,7 +760,7 @@ void SymbolMark::_updateShader() {
     _buildShaderSrc(strokeShaders, _usedStrokePropsConst);
   }
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
@@ -813,8 +813,8 @@ void SymbolMark::_updateShader() {
 }
 
 void SymbolMark::_buildFillVAO(const GpuId& gpuId,
-                               ::Rendering::GL::OpenGLContext* glContext,
-                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               ::GfxDriver::GL::OpenGLContext* glContext,
+                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   buildInstancedGeomData(rsrcMgr,
@@ -893,8 +893,8 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
 }
 
 void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
-                                 ::Rendering::GL::OpenGLContext* glContext,
-                                 ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                                 ::GfxDriver::GL::OpenGLContext* glContext,
+                                 ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                  PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   buildInstancedGeomData(rsrcMgr,
@@ -977,7 +977,7 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
   gpuData.strokeVaoPtr = gpuData.extraStrokeVaos[0];
 }
 
-void SymbolMark::_bindUniformProperties(::Rendering::GL::GLShader* activeShader,
+void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                         const BaseRenderPropertyConstSet& props,
                                         const bool isFillPass) {
   BaseMark::_bindKeyPropUniformAttributes(activeShader);
@@ -1059,11 +1059,11 @@ bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
   CHECK(dvc == glContext);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  Rendering::GL::GLTimerQuery gltimer;
+  GfxDriver::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
 

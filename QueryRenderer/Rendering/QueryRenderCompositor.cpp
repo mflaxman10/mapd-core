@@ -1,15 +1,15 @@
 #include "QueryRenderCompositor.h"
-#include <Rendering/RenderError.h>
+#include <GfxDriver/RenderError.h>
 #include "egl/EglQueryRenderCompositorImpl.h"
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLTexture2d;
-using ::Rendering::GL::GLTexture2dShPtr;
-using ::Rendering::GL::OpenGLContext;
+using ::GfxDriver::GL::GLTexture2d;
+using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::OpenGLContext;
 
 QueryRenderCompositor::QueryRenderCompositor(
     QueryRenderManager* prnt,
-    ::Rendering::DeviceContextShPtr& deviceContextPtr,
+    ::GfxDriver::DeviceContextShPtr& deviceContextPtr,
     const size_t width,
     const size_t height,
     const size_t numSamples,
@@ -59,7 +59,7 @@ bool QueryRenderCompositor::doStencil() const {
   return _implPtr->doStencil();
 }
 
-::Rendering::DeviceContext* QueryRenderCompositor::getDeviceContext() {
+::GfxDriver::DeviceContext* QueryRenderCompositor::getDeviceContext() {
   CHECK(_implPtr);
   return _implPtr->getDeviceContext();
 }
@@ -121,15 +121,15 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return _implPtr->copyTableIdBufferToPbo(pbo);
 }
 
-::Rendering::GL::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
-    ::Rendering::GL::OpenGLContext* glContext,
+::GfxDriver::GL::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
+    ::GfxDriver::GL::OpenGLContext* glContext,
     FboAttachment texType) {
   GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(glContext, texType);
   return rtn;
 }
 
 void QueryRenderCompositor::registerAccumulatorTexture(
-    ::Rendering::GL::GLTexture2dShPtr& tex,
+    ::GfxDriver::GL::GLTexture2dShPtr& tex,
     size_t accumIdx,
     size_t numTexturesInArray) {
   CHECK(_implPtr);
@@ -137,7 +137,7 @@ void QueryRenderCompositor::registerAccumulatorTexture(
 }
 
 void QueryRenderCompositor::unregisterAccumulatorTexture(
-    const ::Rendering::GL::GLTexture2dShPtr& tex,
+    const ::GfxDriver::GL::GLTexture2dShPtr& tex,
     size_t accumIdx) {
   CHECK(_implPtr);
   return _implPtr->unregisterAccumulatorTexture(tex, accumIdx);
@@ -148,7 +148,7 @@ void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
   return _implPtr->unregisterAllAccumulatorTextures();
 }
 
-::Rendering::GL::GLTexture2dArrayShPtr
+::GfxDriver::GL::GLTexture2dArrayShPtr
 QueryRenderCompositor::getAccumulationTextureArrayPtr() {
   CHECK(_implPtr);
   return _implPtr->getAccumulationTextureArrayPtr();

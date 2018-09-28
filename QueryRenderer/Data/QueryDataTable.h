@@ -1,9 +1,9 @@
 #ifndef QUERYRENDERER_QUERYDATATABLE_H_
 #define QUERYRENDERER_QUERYDATATABLE_H_
 
-#include <Rendering/DeviceContext.h>
-#include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/DeviceContext.h>
+#include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 
 #include "../PerGpuData.h"
 #include "../Utils/RapidJSONUtils.h"
@@ -50,7 +50,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
     ~PerGpuData() {
       // TODO(scb) yes this is slightly obnoxious for now, but need to get context binding
       // working through a single RAII class. More localized refactors to come later
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
                                                          false);
     }
   };
@@ -85,9 +85,9 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
+  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
@@ -233,31 +233,31 @@ class TDataColumn : public DataColumn {
 };
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorRGBA>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::Colors::ColorRGBA>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorRGBA>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::Colors::ColorRGBA>::_initFromRowMajorJSONObj(
     const rapidjson::Value& dataArrayObj);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorHSL>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::Colors::ColorHSL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorHSL>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::Colors::ColorHSL>::_initFromRowMajorJSONObj(
     const rapidjson::Value& dataArrayObj);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorLAB>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::Colors::ColorLAB>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorLAB>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::Colors::ColorLAB>::_initFromRowMajorJSONObj(
     const rapidjson::Value& dataArrayObj);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorHCL>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::Colors::ColorHCL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::Rendering::Colors::ColorHCL>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::Colors::ColorHCL>::_initFromRowMajorJSONObj(
     const rapidjson::Value& dataArrayObj);
 
 class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
@@ -296,9 +296,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   std::set<std::string> getAllAttrNames() const final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::Rendering::GL::GLBufferAttrType getAttributeGLType(
+  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const final;
-  ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -342,7 +342,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   void _readFromCsvFile(const std::string& filename);
 
   void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const;
-  std::pair<::Rendering::GL::GLBufferLayoutShPtr,
+  std::pair<::GfxDriver::GL::GLBufferLayoutShPtr,
             std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData() const;
 

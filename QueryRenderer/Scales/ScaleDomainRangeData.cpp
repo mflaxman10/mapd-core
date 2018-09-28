@@ -1,15 +1,15 @@
 #include "ScaleDomainRangeData.h"
-#include <Rendering/Colors/ColorUnion.h>
+#include <GfxDriver/Colors/ColorUnion.h>
 #include "Scale.h"
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorHCL;
-using ::Rendering::Colors::ColorHSL;
-using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorRGBA;
-using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::TypeGLShPtr;
+using ::GfxDriver::Colors::ColorHCL;
+using ::GfxDriver::Colors::ColorHSL;
+using ::GfxDriver::Colors::ColorLAB;
+using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::GL::TypeGLShPtr;
 
 void BaseScaleDomainRangeData::_subscribeToDataEvent(
     const QueryDataTableShPtr& dataRefPtr) {

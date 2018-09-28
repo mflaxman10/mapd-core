@@ -357,7 +357,7 @@ class AnyDataType {
 
   template <typename T,
             typename std::enable_if<
-                ::Rendering::Colors::is_color_union<T>::value>::type* = nullptr>
+                ::GfxDriver::Colors::is_color_union<T>::value>::type* = nullptr>
   const T& getColorRef() const {
     RUNTIME_EX_ASSERT(_sz == -1,
                       "Can only call getColorRef() on a singular value AnyDataType. This "
@@ -373,7 +373,7 @@ class AnyDataType {
         "Cannot get reference to a color. The AnyDataType object is not initialized");
 
     try {
-      return boost::any_cast<const ::Rendering::Colors::ColorUnion&>(_val);
+      return boost::any_cast<const ::GfxDriver::Colors::ColorUnion&>(_val);
     } catch (boost::bad_any_cast& err) {
       THROW_RUNTIME_EX(
           "Cannot get the value of the AnyDataType. Its internals have gotten out of "
@@ -384,7 +384,7 @@ class AnyDataType {
 
   template <typename T,
             typename std::enable_if<
-                ::Rendering::Colors::is_color_union<T>::value>::type* = nullptr>
+                ::GfxDriver::Colors::is_color_union<T>::value>::type* = nullptr>
   T& getColorRef() {
     return const_cast<T&>(static_cast<const AnyDataType&>(*this).getColorRef<T>());
   }

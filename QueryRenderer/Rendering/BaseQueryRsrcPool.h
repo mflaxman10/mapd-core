@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 #define QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/Types.h>
+#include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/RenderError.h>
 #include "../Utils/TimeUtils.h"
 
 #include <boost/multi_index/hashed_index.hpp>
@@ -17,7 +17,7 @@ namespace QueryRenderer {
 template <typename T, size_t maxInactiveTime, class... InitTypes>
 class BaseQueryRsrcPool {
  public:
-  BaseQueryRsrcPool(const ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr)
+  BaseQueryRsrcPool(const ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr)
       : _rsrcMgrPtr(rsrcMgr) {}
   virtual ~BaseQueryRsrcPool() {}
 
@@ -80,7 +80,7 @@ class BaseQueryRsrcPool {
   virtual void _updateRsrc(std::shared_ptr<T>& rsrcPtr, InitTypes... args) = 0;
   virtual void _inactivateRsrc(T* inactivatedRsrcPtr) noexcept {}
   virtual void _deleteRsrc(const T* deletedRsrcPtr) {}
-  ::Rendering::GL::GLResourceManagerWkPtr _rsrcMgrPtr;
+  ::GfxDriver::GL::GLResourceManagerWkPtr _rsrcMgrPtr;
 
  private:
   void _flushInactiveQueue() {

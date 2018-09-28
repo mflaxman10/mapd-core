@@ -19,8 +19,8 @@
 
 #include "Shared/ShapeDrawData.h"
 
-#include <Rendering/Math/AABox.h>
-#include <Rendering/Math/Point.h>
+#include <GfxDriver/Math/AABox.h>
+#include <GfxDriver/Math/Point.h>
 
 #include <boost/geometry.hpp>
 #include <boost/geometry/geometries/box.hpp>
@@ -30,8 +30,8 @@ template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
   typedef T datatype;
 
-  typedef Rendering::Math::AABox<T, 2> Bounds;
-  typedef Rendering::Math::Point<T, 2> Point;
+  typedef GfxDriver::Math::AABox<T, 2> Bounds;
+  typedef GfxDriver::Math::Point<T, 2> Point;
   typedef boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian> BoostPoint;
   typedef boost::geometry::model::box<BoostPoint> BoostBox;
   typedef std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*> BoostRectangle;

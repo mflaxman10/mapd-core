@@ -1,5 +1,5 @@
 #include "AggXform.h"
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
 #include "../../QueryRendererContext.h"
 #include "../../Utils/RapidJSONUtils.h"
 #include "../../Utils/StringUtils.h"
@@ -7,9 +7,9 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLBufferAttrType;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 
 namespace {
 

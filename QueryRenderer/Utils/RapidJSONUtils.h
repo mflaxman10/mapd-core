@@ -5,9 +5,9 @@
 #include "../Types.h"
 #include "AnyDataType.h"
 
-#include <Rendering/Colors/ColorUnion.h>
-#include <Rendering/Colors/Types.h>
-#include <Rendering/RenderError.h>
+#include <GfxDriver/Colors/ColorUnion.h>
+#include <GfxDriver/Colors/Types.h>
+#include <GfxDriver/RenderError.h>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>

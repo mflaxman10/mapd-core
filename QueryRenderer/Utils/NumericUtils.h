@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_NUMERICUTILS_H_
 #define QUERYRENDERER_NUMERICUTILS_H_
 
-#include <Rendering/RenderError.h>
+#include <GfxDriver/RenderError.h>
 #include <Shared/sqltypes.h>
 #include <string>
 #include <typeinfo>

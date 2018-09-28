@@ -4,10 +4,10 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorHCL;
-using ::Rendering::Colors::ColorHSL;
-using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorRGBA;
+using ::GfxDriver::Colors::ColorHCL;
+using ::GfxDriver::Colors::ColorHSL;
+using ::GfxDriver::Colors::ColorLAB;
+using ::GfxDriver::Colors::ColorRGBA;
 
 BaseScaleRef::BaseScaleRef(const QueryRendererContextShPtr& ctx,
                            const ScaleShPtr& scalePtr,
@@ -24,12 +24,12 @@ const std::string& BaseScaleRef::getNameRef() {
   return _scalePtr->getNameRef();
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() {
   _verifyScalePointer();
   return _scalePtr->getDomainTypeGL();
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() {
   _verifyScalePointer();
   return _scalePtr->getRangeTypeGL();
 }
@@ -49,12 +49,12 @@ std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extraSuffix) {
   return _scalePtr->getScaleGLSLFuncName(extraSuffix);
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() const {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() const {
   _verifyScalePointer();
   return _scalePtr->getDomainTypeGL();
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() const {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() const {
   _verifyScalePointer();
   return _scalePtr->getRangeTypeGL();
 }
@@ -65,7 +65,7 @@ std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
 }
 
 void BaseScaleRef::bindUniformsToRenderer(
-    ::Rendering::GL::GLShader* activeShader,
+    ::GfxDriver::GL::GLShader* activeShader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix) {
   _verifyScalePointer();

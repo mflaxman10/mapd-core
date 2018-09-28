@@ -17,7 +17,7 @@
 #ifndef SHARED_SHAPEDRAWDATA_H_
 #define SHARED_SHAPEDRAWDATA_H_
 
-namespace Rendering {
+namespace GfxDriver {
 namespace GL {
 
 struct IndirectDrawVertexData {
@@ -83,6 +83,6 @@ struct IndirectDrawIndexData {
 };
 
 }  // namespace GL
-}  // namespace Rendering
+}  // namespace GfxDriver
 
 #endif  // SHARED_SHAPEDRAWDATA_H_

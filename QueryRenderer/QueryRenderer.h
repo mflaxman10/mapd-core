@@ -2,10 +2,10 @@
 #define QUERYRENDERER_QUERYRENDERER_H_
 
 #include "Data/Types.h"
+#include "GfxDriver/Types.h"
 #include "Interop/Types.h"
 #include "Marks/Types.h"
 #include "Projections/Types.h"
-#include "Rendering/Types.h"
 #include "RootCache.h"
 #include "Scales/Types.h"
 #include "Types.h"
@@ -14,9 +14,9 @@
 #include "Rendering/QueryRenderCompositor.h"
 #include "Utils/RapidJSONUtils.h"
 
-#include <Rendering/Objects/Array2d.h>
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <Rendering/ShaderCompiler/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <GfxDriver/Objects/Array2d.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
 
 #include <map>
 #include <set>
@@ -34,7 +34,7 @@ class QueryRenderer {
                          const std::string& userId,
                          const int widgetId,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
-                         ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
+                         ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                          const bool doHitTest = false,
                          const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
@@ -93,8 +93,8 @@ class QueryRenderer {
   QueryIdMapPixelBufferIntShPtr _pbo2;  // id buffers - this is for the table id
   QueryIdMapPixelBufferIntWkPtr _pbo2wk;
 
-  typedef ::Rendering::Objects::Array2d<uint32_t> Array2dui;
-  typedef ::Rendering::Objects::Array2d<int32_t> Array2di;
+  typedef ::GfxDriver::Objects::Array2d<uint32_t> Array2dui;
+  typedef ::GfxDriver::Objects::Array2d<int32_t> Array2di;
 
   bool _idPixelsDirty;
   std::shared_ptr<Array2dui> _id1APixels;

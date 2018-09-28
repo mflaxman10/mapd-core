@@ -2,10 +2,10 @@
 #include "QueryRenderer.h"
 #include "Utils/TimeUtils.h"
 
+#include <GfxDriver/DriverInstance.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/Library.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
-#include <Rendering/DriverInstance.h>
-#include <Rendering/ShaderCompiler/Builder.h>
-#include <Rendering/ShaderCompiler/Library.h>
 #include <Shared/measure.h>
 #include <Shared/scope.h>
 
@@ -19,8 +19,8 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::DeviceContext;
-using ::Rendering::GL::GLResourceManagerShPtr;
+using ::GfxDriver::DeviceContext;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
 
 class QueryRenderManager::RenderCmdQueue {
  public:
@@ -153,8 +153,8 @@ class QueryRenderManager::RenderCmdExecutor {
       }
       try {
         ScopeGuard unset_device_context = [&cmd] {
-          ::Rendering::DeviceContext* device_context =
-              ::Rendering::DeviceContext::getCurrentThreadDevice();
+          ::GfxDriver::DeviceContext* device_context =
+              ::GfxDriver::DeviceContext::getCurrentThreadDevice();
           if (device_context) {
             device_context->makeInactive();
           }
@@ -182,8 +182,8 @@ void runInternalExternalRenderCommand(
   if (std::this_thread::get_id() == rndrCmdExecutor.getId()) {
     ScopeGuard reset_renderer = [cleanFunc] {
       // TODO(scb): ContextGuard
-      ::Rendering::DeviceContext* device_context =
-          ::Rendering::DeviceContext::getCurrentThreadDevice();
+      ::GfxDriver::DeviceContext* device_context =
+          ::GfxDriver::DeviceContext::getCurrentThreadDevice();
       if (device_context) {
         device_context->makeInactive();
       }
@@ -453,7 +453,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   blosc_init();
 #endif
 
-  auto shaderLibraryPtr = std::make_unique<::Rendering::ShaderCompiler::Library>();
+  auto shaderLibraryPtr = std::make_unique<::GfxDriver::ShaderCompiler::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
   shaderLibraryPtr->addFromManifestFile("ShaderManifest.json",
@@ -466,10 +466,10 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
 #endif
 
   _shaderBuilderPtr =
-      std::make_shared<::Rendering::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
+      std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
 
-  _gfxDriverPtr = std::make_shared<::Rendering::DriverInstance>(
-      ::Rendering::DriverType::OpenGL, _shaderBuilderPtr);
+  _gfxDriverPtr = std::make_shared<::GfxDriver::DriverInstance>(
+      ::GfxDriver::DriverType::OpenGL, _shaderBuilderPtr);
   _gpuCache->init(this, _gfxDriverPtr);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
@@ -855,7 +855,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
         _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
 #else   // !HAVE_CUDA
     runInternalExternalRenderCommand(*_rndrCmdQueue, *_rndrCmdExecutor, [&] {
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           inOrder[gpuIdx]->getDeviceContextShPtr().get(), false);
       inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
 
@@ -881,7 +881,7 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) cons
       *_rndrCmdQueue, *_rndrCmdExecutor, [&inOrder, &gpuIdx, &numBytes] {
         DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
                                               false);
-        numBytes = ::Rendering::GL::GLShaderBlockLayout::getUniformBufferAlignmentBytes();
+        numBytes = ::GfxDriver::GL::GLShaderBlockLayout::getUniformBufferAlignmentBytes();
       });
   return numBytes;
 }
@@ -902,7 +902,7 @@ int QueryRenderManager::getShaderStorageBufferAlignmentBytes(const size_t gpuIdx
         DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
                                               false);
         numBytes =
-            ::Rendering::GL::GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
+            ::GfxDriver::GL::GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
       });
   return numBytes;
 }
@@ -1023,7 +1023,7 @@ void QueryRenderManager::createPolyTableCache(
                                            initTableData,
                                            vertLayoutPtr,
                                            nullptr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1064,7 +1064,7 @@ void QueryRenderManager::updatePolyTableCache(
                                            initTableData,
                                            vertLayoutPtr,
                                            nullptr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1097,7 +1097,7 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
                                                              polyTableName,
                                                              queryStr,
                                                              rowsAndPolysPerRenderGroup);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1179,7 +1179,7 @@ void QueryRenderManager::releasePolyTableCacheForRendering(
     try {
       _gpuCache->polyCacheMap->updateCachePostQuery(
           inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1210,7 +1210,7 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1229,7 +1229,7 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1247,9 +1247,9 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     const std::string& polyTableName,
     const std::string& queryStr,
     const size_t gpuIdx,
-    const std::vector<::Rendering::GL::IndirectDrawVertexData>& lineDrawData,
-    const std::vector<::Rendering::GL::IndirectDrawVertexData>& polyDrawData,
-    const std::vector<::Rendering::GL::IndirectDrawVertexData>& boundsDrawData,
+    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& lineDrawData,
+    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& polyDrawData,
+    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& boundsDrawData,
     const PolyTableByteData& polyByteData) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -1270,7 +1270,7 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1295,7 +1295,7 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1340,7 +1340,7 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1355,7 +1355,7 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
           _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
-    } catch (const ::Rendering::RenderError& e) {
+    } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
     }
@@ -1484,8 +1484,8 @@ void QueryRenderManager::bufferLineData(
     const std::unique_ptr<char[]>& renderQueryResultData,
     const size_t numRenderDataBytes,
     const ::QueryRenderer::LineTableByteData& lineByteData,
-    const std::vector<::Rendering::GL::IndirectDrawVertexData>& indvboData,
-    const std::vector<::Rendering::GL::IndirectDrawIndexData>& indiboData,
+    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& indvboData,
+    const std::vector<::GfxDriver::GL::IndirectDrawIndexData>& indiboData,
     const QueryDataLayoutShPtr& ssboLayoutPtr,
     const QueryDataLayoutShPtr& vertLayoutPtr,
     const bool use_index_buffer,

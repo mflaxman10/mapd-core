@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_QUERYIDMAPPIXELBUFFER_H_
 #define QUERYRENDERER_QUERYIDMAPPIXELBUFFER_H_
 
-#include <Rendering/Renderer/GL/Resources/GLPixelBuffer2d.h>
-#include <Rendering/Renderer/GL/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h>
+#include <GfxDriver/Drivers/GL/Types.h>
 
 #include <memory>
 
@@ -11,7 +11,7 @@ namespace QueryRenderer {
 template <typename T>
 class QueryIdMapPixelBuffer {
  public:
-  QueryIdMapPixelBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+  QueryIdMapPixelBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                         uint32_t width,
                         uint32_t height)
       : _pbo(nullptr) {
@@ -42,18 +42,18 @@ class QueryIdMapPixelBuffer {
 
   void readIdBuffer(uint32_t width, uint32_t height, T* idBuffer);
 
-  ::Rendering::GL::GLPixelBuffer2dShPtr getPixelBuffer2d() const { return _pbo; }
+  ::GfxDriver::GL::GLPixelBuffer2dShPtr getPixelBuffer2d() const { return _pbo; }
 
  private:
-  void _init(::Rendering::GL::GLResourceManager* rsrcMgr,
+  void _init(::GfxDriver::GL::GLResourceManager* rsrcMgr,
              uint32_t width,
              uint32_t height);
 
-  ::Rendering::GL::GLPixelBuffer2dShPtr _pbo;
+  ::GfxDriver::GL::GLPixelBuffer2dShPtr _pbo;
 };
 
 template <>
-void QueryIdMapPixelBuffer<uint32_t>::_init(::Rendering::GL::GLResourceManager* rsrcMgr,
+void QueryIdMapPixelBuffer<uint32_t>::_init(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                                             uint32_t width,
                                             uint32_t height);
 
@@ -63,7 +63,7 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
                                                    uint32_t* idBuffer);
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::Rendering::GL::GLResourceManager* rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                                            uint32_t width,
                                            uint32_t height);
 

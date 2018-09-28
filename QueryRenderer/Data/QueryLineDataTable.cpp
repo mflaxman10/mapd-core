@@ -4,29 +4,29 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorRGBA;
-using ::Rendering::GL::GLBufferAttrType;
-using ::Rendering::GL::GLBufferLayoutShPtr;
-using ::Rendering::GL::GLBufferType;
-using ::Rendering::GL::GLIndexBufferShPtr;
-using ::Rendering::GL::GLIndexBufferWkPtr;
-using ::Rendering::GL::GLIndirectDrawIndexBufferShPtr;
-using ::Rendering::GL::GLIndirectDrawIndexBufferWkPtr;
-using ::Rendering::GL::GLIndirectDrawVertexBufferShPtr;
-using ::Rendering::GL::GLIndirectDrawVertexBufferWkPtr;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLSequentialBufferLayout;
-using ::Rendering::GL::GLShaderBlockLayout;
-using ::Rendering::GL::GLShaderBlockLayoutShPtr;
-using ::Rendering::GL::GLShaderStorageBufferShPtr;
-using ::Rendering::GL::GLShaderStorageBufferWkPtr;
-using ::Rendering::GL::GLUniformBufferShPtr;
-using ::Rendering::GL::GLUniformBufferWkPtr;
-using ::Rendering::GL::GLVertexBufferShPtr;
-using ::Rendering::GL::GLVertexBufferWkPtr;
-using ::Rendering::GL::IndirectDrawIndexData;
-using ::Rendering::GL::IndirectDrawVertexData;
-using ::Rendering::GL::ShaderBlockLayoutType;
+using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::GL::GLBufferType;
+using ::GfxDriver::GL::GLIndexBufferShPtr;
+using ::GfxDriver::GL::GLIndexBufferWkPtr;
+using ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr;
+using ::GfxDriver::GL::GLIndirectDrawIndexBufferWkPtr;
+using ::GfxDriver::GL::GLIndirectDrawVertexBufferShPtr;
+using ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLSequentialBufferLayout;
+using ::GfxDriver::GL::GLShaderBlockLayout;
+using ::GfxDriver::GL::GLShaderBlockLayoutShPtr;
+using ::GfxDriver::GL::GLShaderStorageBufferShPtr;
+using ::GfxDriver::GL::GLShaderStorageBufferWkPtr;
+using ::GfxDriver::GL::GLUniformBufferShPtr;
+using ::GfxDriver::GL::GLUniformBufferWkPtr;
+using ::GfxDriver::GL::GLVertexBufferShPtr;
+using ::GfxDriver::GL::GLVertexBufferWkPtr;
+using ::GfxDriver::GL::IndirectDrawIndexData;
+using ::GfxDriver::GL::IndirectDrawVertexData;
+using ::GfxDriver::GL::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::xcoordName = "x";
 const std::string BaseQueryLineDataTable::ycoordName = "y";
@@ -1425,7 +1425,7 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) co
   if (gpuData.vbo == nullptr) {
     RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
     CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
                                                        false);
     auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
 

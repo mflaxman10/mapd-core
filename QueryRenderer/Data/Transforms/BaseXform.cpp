@@ -44,13 +44,13 @@ QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
   return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfo(attrName));
 }
 
-::Rendering::GL::GLBufferAttrType BaseXform::getAttributeGLType(
+::GfxDriver::GL::GLBufferAttrType BaseXform::getAttributeGLType(
     const std::string& attrName) const {
   CHECK(_dataLayoutPtr);
   return _dataLayoutPtr->getBufferLayout()->getAttributeType(attrName);
 }
 
-::Rendering::GL::GLBufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
+::GfxDriver::GL::GLBufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
     const std::string& attrName) {
   RUNTIME_EX_ASSERT(_dataLayoutPtr,
                     std::string(*this) + ": Cannot get the layout for attribute \"" +

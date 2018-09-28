@@ -1,19 +1,19 @@
 #include "QueryDataLayout.h"
 #include <Analyzer/Analyzer.h>
 #include <Catalog/Catalog.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShaderBlockLayout.h>
 #include <QueryEngine/SqlTypesLayout.h>
 #include <QueryEngine/TargetMetaInfo.h>
-#include <Rendering/Renderer/GL/Resources/GLShaderBlockLayout.h>
 #include <Shared/sqltypes.h>
 
 namespace QueryRenderer {
 
-using Rendering::GL::GLBufferAttrType;
-using Rendering::GL::GLBufferLayoutShPtr;
-using Rendering::GL::GLInterleavedBufferLayout;
-using Rendering::GL::GLSequentialBufferLayout;
-using Rendering::GL::GLShaderBlockLayout;
-using Rendering::GL::GLShaderBlockLayoutShPtr;
+using GfxDriver::GL::GLBufferAttrType;
+using GfxDriver::GL::GLBufferLayoutShPtr;
+using GfxDriver::GL::GLInterleavedBufferLayout;
+using GfxDriver::GL::GLSequentialBufferLayout;
+using GfxDriver::GL::GLShaderBlockLayout;
+using GfxDriver::GL::GLShaderBlockLayoutShPtr;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
@@ -326,8 +326,8 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout(const bool useInt6
   if (!_convertedLayout) {
     int dummyCnt = 0;
     _convertedLayout = std::make_shared<GLShaderBlockLayout>(
-        Rendering::GL::GLBufferType::SHADER_STORAGE_BUFFER,
-        Rendering::GL::ShaderBlockLayoutType::STD430);
+        GfxDriver::GL::GLBufferType::SHADER_STORAGE_BUFFER,
+        GfxDriver::GL::ShaderBlockLayoutType::STD430);
     GLShaderBlockLayout* layout =
         dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
 

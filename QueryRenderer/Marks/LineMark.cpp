@@ -1,8 +1,8 @@
 #include "LineMark.h"
 
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 
 #include "../Data/QueryLineDataTable.h"
 #include "../Projections/Projection.h"
@@ -13,12 +13,12 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::GL::GLIndexBufferShPtr;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLShaderBlockLayout;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
-using ::Rendering::GL::GLIndexBufferShPtr;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLShaderBlockLayout;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -225,7 +225,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _strokeColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
     BaseMark::initIdPropertyFromJSONObj(*this, _id, _idJsonPath, dataChanged, propObj);
@@ -339,7 +339,7 @@ void LineMark::_updateShader() {
     _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
   }
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
@@ -376,9 +376,9 @@ void LineMark::_updateShader() {
 void LineMark::_buildVAOData(const GpuId& gpuId,
                              const BaseMark::PropMap& vboProps,
                              const QueryDataTableShPtr& dataPtr,
-                             ::Rendering::GL::GLShader* activeShader,
-                             ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap,
-                             ::Rendering::GL::GLIndexBufferShPtr& ibo) {
+                             ::GfxDriver::GL::GLShader* activeShader,
+                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,
+                             ::GfxDriver::GL::GLIndexBufferShPtr& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -410,8 +410,8 @@ void LineMark::_buildVAOData(const GpuId& gpuId,
 }
 
 void LineMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::OpenGLContext* glContext,
-                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               ::GfxDriver::GL::OpenGLContext* glContext,
+                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
   GLIndexBufferShPtr ibo;
@@ -419,7 +419,7 @@ void LineMark::_buildStrokeVAO(const GpuId& gpuId,
   gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
 }
 
-void LineMark::_bindUniformProperties(::Rendering::GL::GLShader* activeShader,
+void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
@@ -485,7 +485,7 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   }
 }
 
-bool LineMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -495,7 +495,7 @@ bool LineMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuI
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
   CHECK(dvc == glContext);
 
   CHECK(_dataPtr);
@@ -503,7 +503,7 @@ bool LineMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuI
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  ::Rendering::GL::GLShaderStorageBufferShPtr ssbo;
+  ::GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
 
   // draw lines
   if (itr->second.strokeShaderPtr) {

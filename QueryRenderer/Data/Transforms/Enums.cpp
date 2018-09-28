@@ -1,5 +1,5 @@
 #include "Enums.h"
-#include <Rendering/RenderError.h>
+#include <GfxDriver/RenderError.h>
 #include "../../Utils/StringUtils.h"
 
 namespace QueryRenderer {

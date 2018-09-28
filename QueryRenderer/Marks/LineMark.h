@@ -12,7 +12,7 @@ class LineMark : public BaseMark {
            const QueryRendererContextShPtr& ctx);
   ~LineMark();
 
-  bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
+  bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 
   operator std::string() const final;
 
@@ -50,11 +50,11 @@ class LineMark : public BaseMark {
   void _updateShader() final;
 
   void _buildStrokeVAO(const GpuId& gpuId,
-                       ::Rendering::GL::OpenGLContext* glContext,
-                       ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                       ::GfxDriver::GL::OpenGLContext* glContext,
+                       ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                        PerGpuData& gpuData) final;
 
-  void _bindUniformProperties(::Rendering::GL::GLShader* activeShader,
+  void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
@@ -65,9 +65,9 @@ class LineMark : public BaseMark {
   static void _buildVAOData(const GpuId& gpuId,
                             const PropMap& vboProps,
                             const QueryDataTableShPtr& dataPtr,
-                            ::Rendering::GL::GLShader* activeShader,
-                            ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap,
-                            ::Rendering::GL::GLIndexBufferShPtr& ibo);
+                            ::GfxDriver::GL::GLShader* activeShader,
+                            ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,
+                            ::GfxDriver::GL::GLIndexBufferShPtr& ibo);
 };
 
 };  // namespace QueryRenderer

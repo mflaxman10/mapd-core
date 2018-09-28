@@ -20,12 +20,12 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <GfxDriver/Drivers/GL/Resources/Enums.h>
 #include <QueryRenderer/Interop/QueryBuffer.h>
-#include <Rendering/Renderer/GL/Resources/Enums.h>
 #include <Shared/sqltypes.h>
 
 namespace QueryEngine {
-namespace Rendering {
+namespace GfxDriver {
 namespace thrust {
 
 class PolygonDataConverter {
@@ -74,7 +74,7 @@ class PolygonDataConverter {
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
-      const std::vector<::Rendering::GL::GLBufferAttrType> per_row_data_buffer_col_types,
+      const std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
       const ::QueryRenderer::PolyCudaHandles& cuda_handles,
       std::vector<uint32_t>& active_render_groups,
@@ -95,7 +95,7 @@ class PolygonDataConverter {
 };
 
 }  // namespace thrust
-}  // namespace Rendering
+}  // namespace GfxDriver
 }  // namespace QueryEngine
 
 #endif  // _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_

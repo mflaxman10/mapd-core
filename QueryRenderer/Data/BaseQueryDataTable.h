@@ -7,7 +7,7 @@
 #include "../Types.h"
 #include "Types.h"
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
@@ -32,9 +32,9 @@ class BaseQueryDataTable {
       const std::string& attrName) = 0;
   virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const = 0;
   virtual QueryDataType getAttributeType(const std::string& attrName) const = 0;
-  virtual ::Rendering::GL::GLBufferAttrType getAttributeGLType(
+  virtual ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
       const std::string& attrName) const = 0;
-  virtual ::Rendering::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  virtual ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) = 0;
 
   QueryDataTableType getType() const { return _type; }
@@ -139,8 +139,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const {
     return _ssboQueryDataLayoutPtr;
   }
-  ::Rendering::GL::GLBufferLayoutShPtr getVboGLBufferLayout() const;
-  ::Rendering::GL::GLBufferLayoutShPtr getSsboGLBufferLayout() const;
+  ::GfxDriver::GL::GLBufferLayoutShPtr getVboGLBufferLayout() const;
+  ::GfxDriver::GL::GLBufferLayoutShPtr getSsboGLBufferLayout() const;
   const ResultSet* getResultRows() const { return _resultRows.get(); }
   const std::shared_ptr<RowSetMemoryOwner> getRowSetMemoryOwner() const {
     return _rowSetMemOwner;

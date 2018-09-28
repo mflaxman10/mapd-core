@@ -1,5 +1,5 @@
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Renderer/GL/Resources/GLTexture2dArray.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
 
 #include "Data/QueryDataTable.h"
 #include "Data/Utils.h"
@@ -28,14 +28,14 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::DeviceContext;
-using ::Rendering::DeviceContextShPtr;
-using ::Rendering::GL::FboBind;
-using ::Rendering::GL::OpenGLContext;
+using ::GfxDriver::DeviceContext;
+using ::GfxDriver::DeviceContextShPtr;
+using ::GfxDriver::GL::FboBind;
+using ::GfxDriver::GL::OpenGLContext;
 
 static const GpuId EMPTY_GPUID = 1000000000;
 
-using Array2df = ::Rendering::Objects::Array2d<float>;
+using Array2df = ::GfxDriver::Objects::Array2d<float>;
 
 static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
   // NOTE: it is reasonable to create the gaussian kernel as a 2D
@@ -80,7 +80,7 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              const std::string& userId,
                              const int widgetId,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
-                             ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
+                             ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
     : _ctx(new QueryRendererContext(cudaMgr,
@@ -134,7 +134,7 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
     qrmItr = qrmPerGpuDataPtr->find(qrmGpuCache->getCompositorGpuId());
     CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
-    ::Rendering::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
                                                        false);
     (*qrmItr)->resize(width, height, compositorPtr, distCompPtr);
 
@@ -151,7 +151,7 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
     }
   } else {
     for (auto& gpuDataItr : (*qrmPerGpuDataPtr)) {
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           gpuDataItr->deviceContextPtr.get(), false);
       gpuDataItr->resize(width, height, compositorPtr, distCompPtr);
     }
@@ -679,7 +679,7 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       auto itr = qrmPerGpuData->find(_pboGpu);
       CHECK(itr != qrmPerGpuData->end());
 
-      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
                                                          false);
       _pbo1A->resize(width, height);
       if (_pbo1B) {
@@ -693,10 +693,10 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
 void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdate) {
   try {
     _initFromJSON(configJSON, forceUpdate);
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -710,10 +710,10 @@ void QueryRenderer::setJSONDocument(
     bool forceUpdate) {
   try {
     _initFromJSON(jsonDocumentPtr, forceUpdate);
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -726,10 +726,10 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
   try {
     // now update the query result buffers
     _ctx->executor_ = executor;
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -792,7 +792,7 @@ void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus,
       CHECK(qrmItr != qrmPerGpuDataPtr->end());
     }
 
-    ::Rendering::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*qrmItr)->deviceContextPtr.get(),
                                                        makeContextInactive);
 
     auto widthToUse = (width < 0 ? _ctx->getWidth() : width);
@@ -821,7 +821,7 @@ void QueryRenderer::_releasePbo(bool makeContextInactive) {
         CHECK(itr != qrmPerGpuData->end())
             << "Couldn't find gpu data for gpuid: " << _pboGpu << ". Can't release pb";
 
-        ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
                                                            makeContextInactive);
 
         if (_pbo1A) {
@@ -889,7 +889,7 @@ void QueryRenderer::_releaseLineOrPolyBuffers() {
     auto qrmPerGpuData = qrmGpuCache->perGpuData;
     if (qrmPerGpuData) {
       for (auto dataPtr : *qrmPerGpuData) {
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             dataPtr->deviceContextPtr.get(), false);
         dataPtr->releaseLineAndPolyBuffers();
       }
@@ -946,7 +946,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData->find(gpuId);
       CHECK(itr != qrmPerGpuData->end());
-      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
                                                          false);
 
       if (prevScale) {
@@ -1059,7 +1059,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
 
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData->find(gpuId);
-      ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
                                                          false);
       activeScale->accumulationPostRender(gpuId);
     }
@@ -1141,7 +1141,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
         if (_ctx->doHitTest()) {
           CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
                 usedFbo->getDeviceContext()->getGpuId() == _pboGpu);
-          ::Rendering::DeviceContext::ContextGuard ctx_guard(usedFbo->getDeviceContext(),
+          ::GfxDriver::DeviceContext::ContextGuard ctx_guard(usedFbo->getDeviceContext(),
                                                              false);
 
           usedFbo->copyRowIdBufferToPbo(_pbo1A, true);
@@ -1157,16 +1157,16 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
 
     // TODO(scb) ContextGuard
     if (inactivateDeviceOnThread) {
-      auto currDevice = Rendering::DeviceContext::getCurrentThreadDevice();
+      auto currDevice = GfxDriver::DeviceContext::getCurrentThreadDevice();
       if (currDevice) {
         currDevice->makeInactive();
       }
     }
 
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -1343,7 +1343,7 @@ RawRenderData QueryRenderer::renderRawData() {
                 ScaleShPtr& accumulatorScalePtr) {
               if (passUsedGpus.size()) {
                 auto deviceContext = compositorPtr->getDeviceContext();
-                ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+                ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
                 auto fboToUse = compositorPtr->getFramebuffer();
                 fboToUse->bindToDeviceContext(deviceContext);
 
@@ -1411,7 +1411,7 @@ RawRenderData QueryRenderer::renderRawData() {
           if (_ctx->doHitTest()) {
             // only need to blit the id buffers
             auto deviceContext = finalFboToUse->getDeviceContext();
-            ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+            ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
             finalFboToUse->blitToFramebuffer(
                 *aaFbo, 0, 0, _ctx->getWidth(), _ctx->getHeight(), false, true, false);
           }
@@ -1425,7 +1425,7 @@ RawRenderData QueryRenderer::renderRawData() {
         auto deviceContext = finalFboToUse->getDeviceContext();
         CHECK(_id1APixels && _id2Pixels && _pbo1A && _pbo2 &&
               deviceContext->getGpuId() == _pboGpu);
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 
         finalFboToUse->copyRowIdBufferToPbo(_pbo1A, true);
         if (_id1BPixels && _pbo1B) {
@@ -1437,10 +1437,10 @@ RawRenderData QueryRenderer::renderRawData() {
       _idPixelsDirty = true;
     }
     return rtn;
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -1490,7 +1490,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
         CHECK(qrmGpuCache->compositorPtr);
 
         auto deviceContext = qrmGpuCache->compositorPtr->getDeviceContext();
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
         auto framebufferPtr = (*itr)->getAntiAliasingFramebuffer().get();
         if (framebufferPtr) {
@@ -1508,7 +1508,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
         CHECK(deviceContext != nullptr);
         CHECK(framebufferPtr && framebufferPtr->getDeviceContext() == deviceContext);
 
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
         framebufferPtr->bindToDeviceContext(deviceContext, FboBind::READ);
         pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
@@ -1533,10 +1533,10 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     STOP_RENDERER_TIMER(png_timer, nullptr, INFO, "makepng");
 
     return r;
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -1582,7 +1582,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         auto qrmItr = qrmPerGpuDataPtr->find(deviceContext->getGpuId());
         CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             deviceContext,
             false);  // TODO(scb): deactivate?
         distCompositorPtr->render(_ctx, buffers);
@@ -1622,10 +1622,10 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     }
 
     return PngData(width, height, pixelsPtr, compressionLevel);
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {
@@ -1651,7 +1651,7 @@ bool QueryRenderer::_updateIdBuffers() {
       auto itr = qrmPerGpuData->find(_pboGpu);
 
       if (itr != qrmPerGpuData->end()) {
-        ::Rendering::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard((*itr)->deviceContextPtr.get(),
                                                            true);
         _pbo1A->readIdBuffer(width, height, rawIds1A);
         if (_id1BPixels && _pbo1B) {
@@ -1716,7 +1716,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                     pixelRadius,
                                     pixelRadius,
                                     pixelRadius,
-                                    ::Rendering::Objects::WrapType::USE_DEFAULT);
+                                    ::GfxDriver::Objects::WrapType::USE_DEFAULT);
 
           if (_id1BPixels) {
             ids1B.copyFromPixelCenter(*_id1BPixels,
@@ -1726,7 +1726,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                       pixelRadius,
                                       pixelRadius,
                                       pixelRadius,
-                                      ::Rendering::Objects::WrapType::USE_DEFAULT);
+                                      ::GfxDriver::Objects::WrapType::USE_DEFAULT);
           }
 
           ids2.copyFromPixelCenter(*_id2Pixels,
@@ -1736,7 +1736,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                    pixelRadius,
                                    pixelRadius,
                                    pixelRadius,
-                                   ::Rendering::Objects::WrapType::USE_DEFAULT);
+                                   ::GfxDriver::Objects::WrapType::USE_DEFAULT);
 
           // build up the counter
           std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>>
@@ -1809,10 +1809,10 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
     auto dataId = static_cast<uint8_t>((std::abs(tableId) >> 12) & 31);
     auto nodeIdx = static_cast<int16_t>(std::abs(tableId) & 4095);
     return HitInfo(rtnTableId, id, dataId, nodeIdx);
-  } catch (const ::Rendering::OutOfGpuMemoryError& e) {
+  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;
-  } catch (const ::Rendering::RenderError& e) {
+  } catch (const ::GfxDriver::RenderError& e) {
     _clearAll(true);
     throw e;
   } catch (const std::exception& e) {

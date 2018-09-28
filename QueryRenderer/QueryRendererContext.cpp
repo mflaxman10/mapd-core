@@ -32,7 +32,7 @@ QueryRendererContext::QueryRendererContext(
     const std::string& userId,
     int widgetId,
     const std::shared_ptr<RootCache>& qrmGpuCache,
-    ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
+    ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
     bool doHitTest,
     bool doDepthTest)
     : _cudaMgr(cudaMgr)
@@ -113,7 +113,7 @@ void QueryRendererContext::setWidthHeight(const size_t width, const size_t heigh
   auto fheight = static_cast<float>(height);
   auto proja = 2.0f / fwidth;
   auto projb = 2.0f / fheight;
-  ::Rendering::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
+  ::GfxDriver::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
   _viewProjMatrix = tmp;
 }
 
@@ -399,8 +399,8 @@ PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
 
 PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
     const std::string& propName,
-    std::function<void(const ::Rendering::Math::Matrix2d<float>&,
-                       const ::Rendering::Math::Matrix2d<float>&)> cbFunc) {
+    std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
+                       const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc) {
   auto cbId = ++_currPropCbId;
   if (propName == "viewProjMatrix") {
     _viewProjMatrix.addCallback(cbId, cbFunc);

@@ -1,7 +1,7 @@
 #include "PolyMark.h"
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <Shared/scope.h>
 #include <regex>
 #include "../Data/QueryPolyDataTable.h"
@@ -14,12 +14,12 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::GL::GLIndexBufferShPtr;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLShaderBlockLayout;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
-using ::Rendering::GL::GLIndexBufferShPtr;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLShaderBlockLayout;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getFillBlockName() {
@@ -176,7 +176,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _fillColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -256,7 +256,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this](const Value&) {
                    _strokeColor.initializeValue(
-                       ::Rendering::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
     initPropFunc(propObj,
@@ -411,7 +411,7 @@ void PolyMark::_updateShader() {
   }
 
   RootPerGpuDataShPtr qrmGpuData;
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     qrmGpuData = itr.second.getRootPerGpuData();
     auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
@@ -451,8 +451,8 @@ void PolyMark::_updateShader() {
 
 void PolyMark::_buildAttrMap(const GpuId& gpuId,
                              const BaseMark::PropMap& vboProps,
-                             ::Rendering::GL::GLShader* activeShader,
-                             ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) {
+                             ::GfxDriver::GL::GLShader* activeShader,
+                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -478,8 +478,8 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
 }
 
 void PolyMark::_buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::OpenGLContext* glContext,
-                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             ::GfxDriver::GL::OpenGLContext* glContext,
+                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuId, _vboProps, gpuData.shaderPtr.get(), attrMap);
@@ -487,15 +487,15 @@ void PolyMark::_buildFillVAO(const GpuId& gpuId,
 }
 
 void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::OpenGLContext* glContext,
-                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               ::GfxDriver::GL::OpenGLContext* glContext,
+                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuId, _vboProps, gpuData.strokeShaderPtr.get(), attrMap);
   gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, nullptr);
 }
 
-void PolyMark::_bindUniformProperties(::Rendering::GL::GLShader* activeShader,
+void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
@@ -569,7 +569,7 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx
   }
 }
 
-bool PolyMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
   // NOTE: shader should have been updated before calling this
   auto itr = _perGpuData.find(gpuId);
   if (itr == _perGpuData.end() || _isEmpty) {
@@ -581,7 +581,7 @@ bool PolyMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuI
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::Rendering::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
   CHECK(dvc == glContext);
 
   CHECK(_dataPtr);
@@ -604,7 +604,7 @@ bool PolyMark::draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuI
   }
   CHECK(polyTable);
 
-  ::Rendering::GL::GLShaderStorageBufferShPtr ssbo;
+  ::GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
@@ -790,7 +790,7 @@ PolyMark::operator std::string() const {
 }
 
 void PolyMark::_configureRendererForStencilThenCoverStage(
-    ::Rendering::GL::OpenGLContext* glContext,
+    ::GfxDriver::GL::OpenGLContext* glContext,
     StencilThenCoverStage eStencilThenCoverStage) {
   switch (eStencilThenCoverStage) {
     case kStencilThenCoverStage_Start: {

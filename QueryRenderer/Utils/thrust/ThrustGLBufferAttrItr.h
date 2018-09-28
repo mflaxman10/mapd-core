@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_
 #define QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_
 
-#include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
 
 #include <thrust/device_ptr.h>
 
@@ -141,18 +141,18 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const std::string& attrName,
-    const ::Rendering::GL::GLBufferLayoutShPtr& dataLayout) {
+    const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::Rendering::GL::GLBufferLayoutType::INTERLEAVED:
+    case ::GfxDriver::GL::GLBufferLayoutType::INTERLEAVED:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::Rendering::GL::to_string(dataLayout->getLayoutType()));
+          ::GfxDriver::GL::to_string(dataLayout->getLayoutType()));
   }
   const auto numverts = numbytes / dataLayout->getNumBytesPerItem();
   return std::make_shared<ThrustVboColumn<T, numElems>>(
@@ -164,18 +164,18 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numRows,
     const std::string& attrName,
-    const ::Rendering::GL::GLBufferLayoutShPtr& dataLayout) {
+    const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::Rendering::GL::GLBufferLayoutType::INTERLEAVED:
+    case ::GfxDriver::GL::GLBufferLayoutType::INTERLEAVED:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::Rendering::GL::to_string(dataLayout->getLayoutType()));
+          ::GfxDriver::GL::to_string(dataLayout->getLayoutType()));
   }
   return std::make_shared<ThrustVboColumn<T, numElems>>(
       thrustDataPtr, offset, stride, numRows);

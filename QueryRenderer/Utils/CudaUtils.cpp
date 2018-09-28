@@ -1,9 +1,9 @@
 #include "CudaUtils.h"
 
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Renderer/GL/Resources/GLLayoutBuffer.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
+#include <GfxDriver/RenderError.h>
 
 #include "../Data/BaseQueryDataTable.h"
 #include "../RootCache.h"
@@ -12,7 +12,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLLayoutManagerBuffer;
+using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
 #ifdef HAVE_CUDA
 
@@ -21,7 +21,7 @@ void checkRenderCudaErrors(const CUresult result,
                            const char* filename,
                            const int lineno) {
   if (result == CUDA_ERROR_INVALID_GRAPHICS_CONTEXT) {
-    auto deviceContext = ::Rendering::DeviceContext::getCurrentThreadDevice();
+    auto deviceContext = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
     if (!deviceContext) {
       CHECK(false) << "CUDA error code=" << result
                    << ". No gl context is set as current. " << filename << ":" << lineno;
@@ -32,7 +32,7 @@ void checkRenderCudaErrors(const CUresult result,
                    << lineno;
     }
   } else if (result == CUDA_ERROR_OUT_OF_MEMORY) {
-    throw Rendering::OutOfGpuMemoryError("Cuda out of memory error on gpu: " +
+    throw GfxDriver::OutOfGpuMemoryError("Cuda out of memory error on gpu: " +
                                          std::to_string(gpuId));
   } else {
     CHECK(result == CUDA_SUCCESS)
@@ -60,7 +60,7 @@ CudaMappedBuffers::~CudaMappedBuffers() {
   ScopeGuard atexit = [this] {
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
   };
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& item : mapped_buffers) {
@@ -131,7 +131,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
               auto perGpuItr = _rootCache->perGpuData->find(gpuId);
               CHECK(perGpuItr != _rootCache->perGpuData->end());
               // TODO(scb) pull this out and capture in the lambda instead?
-              ::Rendering::DeviceContext::ContextGuard ctx_guard(
+              ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
                   (*perGpuItr)->getDeviceContextShPtr().get(), false);
               auto cudaHandle = buffer->getCudaHandleForCudaUse();
               auto insert = itr->second.insert({buffer, cudaHandle});

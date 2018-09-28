@@ -1,7 +1,7 @@
 #include "BaseMark.h"
 
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
 #include "../Projections/Projection.h"
 #include "../Scales/Utils.h"
@@ -12,9 +12,9 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::VboLayoutAttrToShaderAttrMap;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
 rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
     const QueryRendererContextShPtr& ctx,
@@ -743,7 +743,7 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
                                                      queryDataLayoutPtr->invalidKey);
         } else {
           THROW_RUNTIME_EX("Unsupported invalid key gl type " +
-                           ::Rendering::GL::gl_type_to_string(type));
+                           ::GfxDriver::GL::gl_type_to_string(type));
         }
       }
     }
@@ -760,28 +760,28 @@ void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
   std::string unpackName("unpack" + colorProp.getName());
   std::string transformName("transform" + colorProp.getName() + "ToRGB");
 
-  ::Rendering::Colors::ColorType colorType = colorProp.getColorType();
+  ::GfxDriver::Colors::ColorType colorType = colorProp.getColorType();
   // Note that some GLSL compilers do not optimize out all subroutines. Here we check to
   // see if the unpackColor subroutine still exists in the shader.
   auto unpackColor = colorProp.isColorPacked() || activeShader->hasSubroutine(unpackName);
 
   switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
+    case ::GfxDriver::Colors::ColorType::RGBA:
       subroutineMap[transformName] = "transformRGBtoRGB";
       if (unpackColor) {
         subroutineMap[unpackName] = "unpackRGBAColor";
       }
       break;
-    case ::Rendering::Colors::ColorType::HSL:
+    case ::GfxDriver::Colors::ColorType::HSL:
       subroutineMap[transformName] = "transformHSLtoRGB";
       break;
-    case ::Rendering::Colors::ColorType::LAB:
+    case ::GfxDriver::Colors::ColorType::LAB:
       subroutineMap[transformName] = "transformLABtoRGB";
       if (unpackColor) {
         subroutineMap[unpackName] = "unpackLABColor";
       }
       break;
-    case ::Rendering::Colors::ColorType::HCL:
+    case ::GfxDriver::Colors::ColorType::HCL:
       subroutineMap[transformName] = "transformHCLtoRGB";
       break;
     default:
@@ -809,7 +809,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
 
     glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     CHECK(glContext != nullptr);
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
     GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
     bool deleteVao = true;
@@ -881,7 +881,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         CHECK(beginItr != _perGpuData.end());
 
         // TODO(scb): restore state?
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             beginItr->second.getDeviceContextShPtr().get(), false);
 
         std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
@@ -985,7 +985,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           CHECK(beginItr != _perGpuData.end() && beginItr->second.shaderPtr);
 
           // TODO(scb): restore state?
-          ::Rendering::DeviceContext::ContextGuard ctx_guard(
+          ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
               beginItr->second.getDeviceContextShPtr().get(), false);
 
           std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
@@ -1097,7 +1097,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         CHECK(deviceContext);
         auto glContext = dynamic_cast<OpenGLContext*>(deviceContext.get());
         auto rsrcMgr = glContext->getResourceManager();
-        ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
         if (itr.second.shaderPtr) {
           glContext->bindShader(itr.second.shaderPtr);
@@ -1120,16 +1120,16 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 }
 
 void BaseMark::_buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::OpenGLContext* glContext,
-                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             ::GfxDriver::GL::OpenGLContext* glContext,
+                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
 }
 
 void BaseMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::OpenGLContext* glContext,
-                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               ::GfxDriver::GL::OpenGLContext* glContext,
+                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
@@ -1422,7 +1422,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        *ssboName, *ssboInstanceName, ::Rendering::GL::StorageQualifier::BUFFER);
+        *ssboName, *ssboInstanceName, ::GfxDriver::GL::StorageQualifier::BUFFER);
 
     for (auto& shaderSrc : shaderSrcs) {
       boost::replace_first(shaderSrc, "<" + *ssboInstanceName + ">", shaderBlockCode);

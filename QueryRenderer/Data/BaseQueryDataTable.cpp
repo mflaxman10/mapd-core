@@ -47,7 +47,7 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     , _renderQueryType(renderQueryType)
     , _query_was_in_situ(false) {}
 
-::Rendering::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout()
+::GfxDriver::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout()
     const {
   auto qlayout = getVboQueryDataLayout();
   if (qlayout) {
@@ -56,7 +56,7 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
   return nullptr;
 }
 
-::Rendering::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout()
+::GfxDriver::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout()
     const {
   auto qlayout = getSsboQueryDataLayout();
   if (qlayout) {

@@ -3,7 +3,7 @@
 
 #include "QueryFramebuffer.h"
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include "../RenderQueryExecuteTypes.h"
 
 #include <array>
@@ -15,7 +15,7 @@ class DistributedRenderBufferCompositor {
                                     const bool supportsInt64);
   ~DistributedRenderBufferCompositor();
 
-  ::Rendering::DeviceContext* getDeviceContext();
+  ::GfxDriver::DeviceContext* getDeviceContext();
   QueryFramebufferShPtr getFramebufferPtr() { return _framebufferPtr; }
 
   size_t getWidth() const;
@@ -28,24 +28,24 @@ class DistributedRenderBufferCompositor {
  private:
   QueryFramebufferShPtr _framebufferPtr;
 
-  ::Rendering::GL::GLVertexBufferShPtr _rectvbo;
-  ::Rendering::GL::GLShaderShPtr _shader;
-  ::Rendering::GL::GLVertexArrayShPtr _vao;
+  ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
+  ::GfxDriver::GL::GLShaderShPtr _shader;
+  ::GfxDriver::GL::GLVertexArrayShPtr _vao;
 
-  ::Rendering::GL::GLTexture2dShPtr _rgbaTexture;
-  ::Rendering::GL::GLTexture2dShPtr _id1ATexture;
-  ::Rendering::GL::GLTexture2dShPtr _id1BTexture;
-  ::Rendering::GL::GLTexture2dShPtr _id2Texture;
+  ::GfxDriver::GL::GLTexture2dShPtr _rgbaTexture;
+  ::GfxDriver::GL::GLTexture2dShPtr _id1ATexture;
+  ::GfxDriver::GL::GLTexture2dShPtr _id1BTexture;
+  ::GfxDriver::GL::GLTexture2dShPtr _id2Texture;
 
-  ::Rendering::GL::GLShaderShPtr _accumulatorShader;
-  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
-  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
+  ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
 
   // TODO(croot): do depth
 
   void _initResources(const bool supportsInt64);
   void _combineAccumulationLayers(
-      ::Rendering::DeviceContext* deviceContext,
+      ::GfxDriver::DeviceContext* deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,
       const std::vector<RawRenderData>::const_iterator& endDataItr,
       const RawPassData& startAccumPassData,

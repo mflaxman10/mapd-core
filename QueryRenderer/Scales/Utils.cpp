@@ -1,18 +1,18 @@
 #include "Utils.h"
-#include <Rendering/Colors/ColorHCL.h>
-#include <Rendering/Colors/ColorHSL.h>
-#include <Rendering/Colors/ColorLAB.h>
-#include <Rendering/Colors/ColorRGBA.h>
+#include <GfxDriver/Colors/ColorHCL.h>
+#include <GfxDriver/Colors/ColorHSL.h>
+#include <GfxDriver/Colors/ColorLAB.h>
+#include <GfxDriver/Colors/ColorRGBA.h>
 #include <boost/any.hpp>
 #include <type_traits>
 #include "Scale.h"
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorHCL;
-using ::Rendering::Colors::ColorHSL;
-using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorRGBA;
+using ::GfxDriver::Colors::ColorHCL;
+using ::GfxDriver::Colors::ColorHSL;
+using ::GfxDriver::Colors::ColorLAB;
+using ::GfxDriver::Colors::ColorRGBA;
 
 std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
                                               const QueryRendererContextShPtr& ctx,
@@ -340,32 +340,32 @@ ScaleShPtr createScalePtr(const rapidjson::Value& obj,
   }
 }
 
-::Rendering::Colors::ColorType getColorTypeFromScaleInterpType(
+::GfxDriver::Colors::ColorType getColorTypeFromScaleInterpType(
     const ScaleInterpType interpType) {
   switch (interpType) {
     case ScaleInterpType::InterpolateRgb:
-      return ::Rendering::Colors::ColorType::RGBA;
+      return ::GfxDriver::Colors::ColorType::RGBA;
     case ScaleInterpType::InterpolateHsl:
     case ScaleInterpType::InterpolateHslLong:
-      return ::Rendering::Colors::ColorType::HSL;
+      return ::GfxDriver::Colors::ColorType::HSL;
     case ScaleInterpType::InterpolateLab:
-      return ::Rendering::Colors::ColorType::LAB;
+      return ::GfxDriver::Colors::ColorType::LAB;
     case ScaleInterpType::InterpolateHcl:
     case ScaleInterpType::InterpolateHclLong:
-      return ::Rendering::Colors::ColorType::HCL;
+      return ::GfxDriver::Colors::ColorType::HCL;
     default:
-      throw ::Rendering::RenderError("ScaleInterpType " +
+      throw ::GfxDriver::RenderError("ScaleInterpType " +
                                      std::to_string(static_cast<int>(interpType)) +
                                      " is not a valid color interpolator");
   }
 
-  return ::Rendering::Colors::ColorType::RGBA;
+  return ::GfxDriver::Colors::ColorType::RGBA;
 }
 }  // namespace
 
-std::pair<::Rendering::Colors::ColorType, ScaleInterpType>
+std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
 getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj) {
-  ::Rendering::Colors::ColorType colorType = ::Rendering::Colors::ColorType::RGBA;
+  ::GfxDriver::Colors::ColorType colorType = ::GfxDriver::Colors::ColorType::RGBA;
 
   CHECK(obj.IsObject());
   auto itr = obj.FindMember("range");
@@ -377,9 +377,9 @@ getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj) {
   auto interpType = getScaleInterpTypeFromJSONObj(obj);
   try {
     colorType = getColorTypeFromScaleInterpType(interpType);
-  } catch (::Rendering::RenderError& err) {
+  } catch (::GfxDriver::RenderError& err) {
     colorType =
-        ::Rendering::Colors::getColorTypeFromColorString(firstRangeItem.GetString());
+        ::GfxDriver::Colors::getColorTypeFromColorString(firstRangeItem.GetString());
   }
 
   return std::make_pair(colorType, interpType);
@@ -395,21 +395,21 @@ ScaleShPtr createRangeColorScalePtr(const rapidjson::Value& obj,
                                     const std::string& scaleName,
                                     ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::COLOR);
-  ::Rendering::Colors::ColorType colorType;
+  ::GfxDriver::Colors::ColorType colorType;
   ScaleInterpType interpType;
   std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(obj);
 
   switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
+    case ::GfxDriver::Colors::ColorType::RGBA:
       return createScalePtr<DomainType, ColorRGBA>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::Rendering::Colors::ColorType::HSL:
+    case ::GfxDriver::Colors::ColorType::HSL:
       return createScalePtr<DomainType, ColorHSL>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::Rendering::Colors::ColorType::LAB:
+    case ::GfxDriver::Colors::ColorType::LAB:
       return createScalePtr<DomainType, ColorLAB>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::Rendering::Colors::ColorType::HCL:
+    case ::GfxDriver::Colors::ColorType::HCL:
       return createScalePtr<DomainType, ColorHCL>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType, interpType);
     default:
@@ -450,18 +450,18 @@ ScaleShPtr createDomainColorScalePtr(const rapidjson::Value& obj,
 
   CHECK(firstItem.IsString());
   auto colorType =
-      ::Rendering::Colors::getColorTypeFromColorString(firstItem.GetString());
+      ::GfxDriver::Colors::getColorTypeFromColorString(firstItem.GetString());
   switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
+    case ::GfxDriver::Colors::ColorType::RGBA:
       return createScalePtr<ColorRGBA, RangeType>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::Rendering::Colors::ColorType::HSL:
+    case ::GfxDriver::Colors::ColorType::HSL:
       return createScalePtr<ColorHSL, RangeType>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::Rendering::Colors::ColorType::LAB:
+    case ::GfxDriver::Colors::ColorType::LAB:
       return createScalePtr<ColorLAB, RangeType>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::Rendering::Colors::ColorType::HCL:
+    case ::GfxDriver::Colors::ColorType::HCL:
       return createScalePtr<ColorHCL, RangeType>(
           obj, objPath, ctx, domainType, rangeType, scaleName, scaleType);
     default:
@@ -890,13 +890,13 @@ QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId) {
     return QueryDataType::UINT64;
   } else if (srcTypeId == typeid(double)) {
     return QueryDataType::DOUBLE;
-  } else if (srcTypeId == typeid(::Rendering::Colors::ColorRGBA)) {
+  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorRGBA)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::Rendering::Colors::ColorHSL)) {
+  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorHSL)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::Rendering::Colors::ColorLAB)) {
+  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorLAB)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::Rendering::Colors::ColorHCL)) {
+  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorHCL)) {
     return QueryDataType::COLOR;
   } else {
     THROW_RUNTIME_EX("Type id: " + std::string(srcTypeId.name()) +

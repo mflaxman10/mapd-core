@@ -11,7 +11,7 @@ class AggOp : public XformOp {
   virtual ~AggOp() {}
 
   virtual SQLTypeInfo getOutputType() const;
-  virtual ::Rendering::GL::GLBufferAttrType getOutputGLType() const;
+  virtual ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const;
 
   // extracts the input attr name for aggregator ops.
   // The should all only have 1 input.
@@ -80,8 +80,8 @@ class AggCountOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
@@ -97,7 +97,7 @@ class AggCountOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -130,8 +130,8 @@ class AggValidOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT_VALID; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
@@ -147,7 +147,7 @@ class AggValidOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -180,8 +180,8 @@ class AggMissingOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT_MISSING; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
   class Evaluator : public thrust::ThrustSumOpEvaluator {
@@ -198,7 +198,7 @@ class AggMissingOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -246,7 +246,7 @@ class AggMinOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -295,7 +295,7 @@ class AggMaxOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -342,7 +342,7 @@ class AggSumOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     friend class OpEvaluator;
@@ -374,8 +374,8 @@ class AggAvgOp : public AggDepOp {
   static OpType operatorType() { return OpType::AVG; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -422,8 +422,8 @@ class AggSqDiffSumOp : public AggDepOp {
   static OpType operatorType() { return OpType::SQDIFFSUM; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -445,7 +445,7 @@ class AggSqDiffSumOp : public AggDepOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     std::shared_ptr<AnyDataType> avg_result_;
@@ -486,8 +486,8 @@ class AggVarianceOp : public AggDepOp {
   }
   OpType getOpType() const { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -555,8 +555,8 @@ class AggStdDevOp : public AggDepOp {
   }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const override;
   void setDependency(const XformOpShPtr& op) override;
@@ -633,7 +633,7 @@ class AggDistinctOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -669,8 +669,8 @@ class AggCountDistinctOp : public AggDepOp {
 
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -780,7 +780,7 @@ class AggDistinctHistogramOp : public AggOp {
                const size_t numbytes,
                const CudaMappedBuffers::InputInfo& inputinfo,
                const QueryDataType columnDataType,
-               const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
     void initWithEmptyData() final;
@@ -887,8 +887,8 @@ class AggQuantileOp : public AggDepOp {
   // NOTE: quantile is a floating-pt value to properly handle the case
   // where the quantile lands in-between two values.
   SQLTypeInfo getOutputType() const final;
-  ::Rendering::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::Rendering::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
+    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;

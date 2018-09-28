@@ -7,7 +7,7 @@
 #include <EGL/eglext.h>
 
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/Renderer/GL/egl/Types.h>
+#include <GfxDriver/Drivers/GL/egl/Types.h>
 
 #include "../../PerGpuData.h"
 #include "../../Scales/Types.h"
@@ -31,19 +31,19 @@ namespace Impl {
 namespace EGL {
 
 using AccumulatorMap =
-    std::unordered_map<::Rendering::GL::GLTexture2d*, ::Rendering::GL::GLTexture2dWkPtr>;
+    std::unordered_map<::GfxDriver::GL::GLTexture2d*, ::GfxDriver::GL::GLTexture2dWkPtr>;
 
 typedef std::vector<AccumulatorMap> AccumulatorArray;
 
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
-    ::Rendering::DeviceContextShPtr deviceContextPtr;
+    ::GfxDriver::DeviceContextShPtr deviceContextPtr;
     CUcontext ctx;
     std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
 
     CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const ::Rendering::DeviceContextShPtr deviceContextPtr,
+    CudaStateGuard(const ::GfxDriver::DeviceContextShPtr deviceContextPtr,
                    const CUcontext& ctx);
     ~CudaStateGuard();
 
@@ -55,15 +55,15 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ~EglQueryRenderCompositorImpl();
 
-  ::Rendering::GL::GLTexture2dShPtr createFboTexture2d(
-      ::Rendering::GL::OpenGLContext* glContext,
+  ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
+      ::GfxDriver::GL::OpenGLContext* glContext,
       FboAttachment texType) final;
 
-  void registerAccumulatorTexture(::Rendering::GL::GLTexture2dShPtr& tex,
+  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray) final;
 
-  void unregisterAccumulatorTexture(const ::Rendering::GL::GLTexture2dShPtr& tex,
+  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2dShPtr& tex,
                                     size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
@@ -72,7 +72,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
 
-  ::Rendering::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() final {
+  ::GfxDriver::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() final {
     return _accumulationTextureArray;
   }
 
@@ -80,7 +80,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   static const int maxAccumColors;
 
   EglQueryRenderCompositorImpl(QueryRenderManager* prnt,
-                               ::Rendering::DeviceContextShPtr deviceContextPtr,
+                               ::GfxDriver::DeviceContextShPtr deviceContextPtr,
                                const size_t width,
                                const size_t height,
                                const size_t numSamples,
@@ -94,7 +94,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   void _cleanupAccumResources();
   void _initResources(QueryRenderManager* queryRenderer, const bool supportsInt64);
 
-  void _postPassPerGpuCB(::Rendering::DeviceContext* srcDeviceContext,
+  void _postPassPerGpuCB(::GfxDriver::DeviceContext* srcDeviceContext,
                          QueryFramebufferShPtr& framebufferPtr,
                          const size_t width,
                          const size_t height,
@@ -121,39 +121,39 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   // but I want to more carefully audit startup/shutdown ownership at the
   // system level before changing.
   // NOTE that CudaStateGuard also stores a shared_ptr
-  ::Rendering::DeviceContextShPtr _deviceContextPtr;
-  ::Rendering::GL::OpenGLContext* _glContext;
-  ::Rendering::GL::GLVertexBufferShPtr _rectvbo;
-  ::Rendering::GL::GLShaderShPtr _shader;
-  ::Rendering::GL::GLVertexArrayShPtr _vao;
+  ::GfxDriver::DeviceContextShPtr _deviceContextPtr;
+  ::GfxDriver::GL::OpenGLContext* _glContext;
+  ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
+  ::GfxDriver::GL::GLShaderShPtr _shader;
+  ::GfxDriver::GL::GLVertexArrayShPtr _vao;
 
-  std::vector<::Rendering::GL::GLTexture2dArrayShPtr> _rgbaTextureArrays;
+  std::vector<::GfxDriver::GL::GLTexture2dArrayShPtr> _rgbaTextureArrays;
   std::vector<CUgraphicsResource> _rgbaRsrcs;
 
-  ::Rendering::GL::GLTexture2dArrayShPtr _id1ATextureArray;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _id1ATextureArray;
   CUgraphicsResource _id1ARsrc;
 
-  ::Rendering::GL::GLTexture2dArrayShPtr _id1BTextureArray;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _id1BTextureArray;
   CUgraphicsResource _id1BRsrc;
 
-  ::Rendering::GL::GLTexture2dArrayShPtr _id2TextureArray;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _id2TextureArray;
   CUgraphicsResource _id2Rsrc;
 
-  ::Rendering::GL::GLShaderShPtr _accumulatorShader;
-  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
-  ::Rendering::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
+  ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
   CUgraphicsResource _accumulationCpRsrc;
 
   struct ConsumedRsrc {
-    ::Rendering::GL::GLTexture2d* txPtr;
-    ::Rendering::GL::GLTexture2dWkPtr txWkPtr;
+    ::GfxDriver::GL::GLTexture2d* txPtr;
+    ::GfxDriver::GL::GLTexture2dWkPtr txWkPtr;
     CUgraphicsResource txCudaRsrc;
 
     ConsumedRsrc() : txPtr(nullptr), txWkPtr(), txCudaRsrc(0) {}
-    ConsumedRsrc(::Rendering::GL::GLTexture2dShPtr& txShPtr)
+    ConsumedRsrc(::GfxDriver::GL::GLTexture2dShPtr& txShPtr)
         : txPtr(txShPtr.get()), txWkPtr(txShPtr) {}
 
-    void set(::Rendering::GL::GLTexture2dShPtr& tx) {
+    void set(::GfxDriver::GL::GLTexture2dShPtr& tx) {
       txPtr = tx.get();
       txWkPtr = tx;
     }
@@ -183,7 +183,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
           // hashed on resource pointer
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::member<ConsumedRsrc,
-                                           ::Rendering::GL::GLTexture2d*,
+                                           ::GfxDriver::GL::GLTexture2d*,
                                            &ConsumedRsrc::txPtr>>,
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
       ConsumedRsrcMap;

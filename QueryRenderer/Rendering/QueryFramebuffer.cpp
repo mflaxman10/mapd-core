@@ -2,8 +2,8 @@
 #include "QueryIdMapPixelBuffer.h"
 #include "QueryRenderCompositor.h"
 
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
 #include <cstring>
 
@@ -11,11 +11,11 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::FboBind;
-using ::Rendering::GL::GLFramebufferAttachmentMap;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLTexture2dShPtr;
-using ::Rendering::GL::OpenGLContext;
+using ::GfxDriver::GL::FboBind;
+using ::GfxDriver::GL::GLFramebufferAttachmentMap;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t startx,
                                      uint32_t starty,
@@ -55,10 +55,10 @@ static void readIdBuffer(uint32_t startx,
                          int32_t height,
                          T* idBuffer,
                          const GLenum atchmt,
-                         ::Rendering::GL::GLTexture2dShPtr& txt,
-                         ::Rendering::GL::GLFramebufferShPtr& fbo) {}
+                         ::GfxDriver::GL::GLTexture2dShPtr& txt,
+                         ::GfxDriver::GL::GLFramebufferShPtr& fbo) {}
 
-QueryFramebuffer::QueryFramebuffer(::Rendering::DeviceContext* deviceContext,
+QueryFramebuffer::QueryFramebuffer(::GfxDriver::DeviceContext* deviceContext,
                                    int32_t width,
                                    int32_t height,
                                    bool doHitTest,
@@ -76,7 +76,7 @@ QueryFramebuffer::QueryFramebuffer(::Rendering::DeviceContext* deviceContext,
 }
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
-                                   ::Rendering::DeviceContext* deviceContext,
+                                   ::GfxDriver::DeviceContext* deviceContext,
                                    const bool useInt64Id,
                                    const bool* overrideDepth,
                                    const bool* overrideStencil)
@@ -99,7 +99,7 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
 
 QueryFramebuffer::~QueryFramebuffer() {}
 
-void QueryFramebuffer::_init(::Rendering::DeviceContext* deviceContext,
+void QueryFramebuffer::_init(::GfxDriver::DeviceContext* deviceContext,
                              int32_t width,
                              int32_t height,
                              uint32_t numSamples,
@@ -141,7 +141,7 @@ void QueryFramebuffer::_init(::Rendering::DeviceContext* deviceContext,
 }
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
-                             ::Rendering::DeviceContext* deviceContext,
+                             ::GfxDriver::DeviceContext* deviceContext,
                              const bool useInt64Id) {
   OpenGLContext* glContext = dynamic_cast<OpenGLContext*>(deviceContext);
   GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
@@ -225,7 +225,7 @@ void QueryFramebuffer::setDepthTest(bool doDepthTest) {
   _doDepthTest = doDepthTest;
 }
 
-::Rendering::DeviceContext* QueryFramebuffer::getDeviceContext() {
+::GfxDriver::DeviceContext* QueryFramebuffer::getDeviceContext() {
   return _fbo->getDeviceContext();
 }
 
@@ -276,7 +276,7 @@ QueryFramebuffer::_getEnabledDisabledAttachments() const {
   return {std::move(enableAttachments), std::move(disableAttachments)};
 }
 
-void QueryFramebuffer::bindToDeviceContext(::Rendering::DeviceContext* deviceContext,
+void QueryFramebuffer::bindToDeviceContext(::GfxDriver::DeviceContext* deviceContext,
                                            FboBind bindType) {
   dynamic_cast<OpenGLContext*>(deviceContext)->bindFramebuffer(_fbo, bindType);
 

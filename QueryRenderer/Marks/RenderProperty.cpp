@@ -6,15 +6,15 @@
 #include "../Scales/Scale.h"
 #include "BaseMark.h"
 
-#include <Rendering/Renderer/GL/Resources/GLShader.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
 
 #include <boost/algorithm/string/join.hpp>
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::GLShader;
-using ::Rendering::GL::TypeGLShPtr;
+using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::GL::GLShader;
+using ::GfxDriver::GL::TypeGLShPtr;
 
 BaseRenderProperty::~BaseRenderProperty() {
   _unsubscribeFromDataEvent();
@@ -315,7 +315,7 @@ std::string BaseRenderProperty::getInGLSLType() const {
   return _inType->glslType();
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
+const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
   RUNTIME_EX_ASSERT(_inType != nullptr,
                     std::string(*this) + " getInTypeGL(): input type for \"" + _name +
                         "\" is uninitialized.");
@@ -338,7 +338,7 @@ std::string BaseRenderProperty::getOutGLSLType() const {
   return (_outType->glslType());
 }
 
-const ::Rendering::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
+const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
   if (_scaleConfigPtr) {
     return _scaleConfigPtr->getRangeTypeGL();
   } else if (_scalePtr) {
@@ -354,7 +354,7 @@ const ::Rendering::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
 
 void BaseRenderProperty::addToVboAttrMap(
     const GpuId& gpuId,
-    ::Rendering::GL::VboLayoutAttrToShaderAttrMap& attrMap) const {
+    ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) const {
   auto itr = _perGpuData.find(gpuId);
 
   CHECK(itr != _perGpuData.end()) << std::string(*this);
@@ -364,7 +364,7 @@ void BaseRenderProperty::addToVboAttrMap(
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  ::Rendering::GL::GLVertexBufferShPtr glVbo =
+  ::GfxDriver::GL::GLVertexBufferShPtr glVbo =
       itr->second.vbo.lock()->getGLVertexBufferPtr();
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   auto pair =
@@ -378,7 +378,7 @@ void BaseRenderProperty::addToVboAttrMap(
 }
 
 void BaseRenderProperty::bindUniformScaleToRenderer(
-    ::Rendering::GL::GLShader* activeShader) const {
+    ::GfxDriver::GL::GLShader* activeShader) const {
   if (_decimalExpScale > 0 && _outType) {
     if (_ctx->supportsInt64()) {
       activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
@@ -408,11 +408,11 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
           QueryBufferShPtr bufferPtr =
               _dataPtr->getAttributeDataBuffer(gpuId, _vboAttrName).lock();
           switch (bufferPtr->getGLResourceType()) {
-            case ::Rendering::GL::GLResourceType::VERTEX_BUFFER:
+            case ::GfxDriver::GL::GLResourceType::VERTEX_BUFFER:
               gpuData.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(bufferPtr);
               CHECK(!gpuData.vbo.expired());
               break;
-            case ::Rendering::GL::GLResourceType::SHADER_STORAGE_BUFFER:
+            case ::GfxDriver::GL::GLResourceType::SHADER_STORAGE_BUFFER:
               gpuData.ssbo =
                   std::dynamic_pointer_cast<QueryShaderStorageBuffer>(bufferPtr);
               CHECK(!gpuData.ssbo.expired());
@@ -509,7 +509,7 @@ bool BaseRenderProperty::_initBuffers(
   auto rsrcType = firstItem->second.lock()->getGLResourceType();
 
   switch (rsrcType) {
-    case ::Rendering::GL::GLResourceType::VERTEX_BUFFER: {
+    case ::GfxDriver::GL::GLResourceType::VERTEX_BUFFER: {
       QueryVertexBufferShPtr qvbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
@@ -521,7 +521,7 @@ bool BaseRenderProperty::_initBuffers(
         myItr->second.vbo = qvbo;
       }
     } break;
-    case ::Rendering::GL::GLResourceType::SHADER_STORAGE_BUFFER: {
+    case ::GfxDriver::GL::GLResourceType::SHADER_STORAGE_BUFFER: {
       QueryShaderStorageBufferShPtr qssbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
@@ -702,13 +702,13 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
 }
 
 template <>
-::Rendering::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
+::GfxDriver::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
     const RootCacheShPtr& rootGpuCache) const {
   return ColorUnion::getTypeGLPtr(rootGpuCache->useInt64);
 }
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_resetValue() {
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_resetValue() {
   _uniformVal.set(QueryDataType::COLOR, ColorUnion());
 }
 
@@ -733,22 +733,22 @@ void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
     const std::string& uniformAttrName) const {
   if (_inType) {
     if (_vboInitType == VboInitType::FROM_SCALEREF) {
-      if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(_inType.get())) {
+      if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<int>(uniformAttrName,
                                                _uniformVal.getVal<int>());
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<unsigned int>(
             uniformAttrName, _uniformVal.getVal<unsigned int>());
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<float>(uniformAttrName,
                                                  _uniformVal.getVal<float>());
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<double>(uniformAttrName,
                                                   _uniformVal.getVal<double>());
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<int64_t>(uniformAttrName,
                                                    _uniformVal.getVal<int64_t>());
-      } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
         activeShader->setUniformAttribute<uint64_t>(uniformAttrName,
                                                     _uniformVal.getVal<uint64_t>());
       } else {
@@ -773,7 +773,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
   std::string colorSpaceProp = "colorSpace";
 
   if ((mitr = obj.FindMember(colorSpaceProp.c_str())) != obj.MemberEnd()) {
-    auto colorType = ::Rendering::Colors::ColorType::RGBA;
+    auto colorType = ::GfxDriver::Colors::ColorType::RGBA;
 
     RUNTIME_EX_ASSERT(mitr->value.IsString(),
                       RapidJSONUtils::getJsonParseErrorStr(
@@ -783,14 +783,14 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
 
     auto colorString = std::string(mitr->value.GetString());
     try {
-      colorType = ::Rendering::Colors::getColorTypeFromColorPrefix(colorString);
-    } catch (::Rendering::RenderError& err) {
+      colorType = ::GfxDriver::Colors::getColorTypeFromColorPrefix(colorString);
+    } catch (::GfxDriver::RenderError& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getUserWidgetIds(),
           mitr->value,
           "The string \"" + colorString +
               "\" is not a valid color space. The supported color spaces are: [" +
-              boost::algorithm::join(::Rendering::Colors::getAllColorPrefixes(), ",") +
+              boost::algorithm::join(::GfxDriver::Colors::getAllColorPrefixes(), ",") +
               "]"));
     }
 
@@ -802,7 +802,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
           auto packedColor = uniformColor.getPackedColor();
           try {
             uniformColor.initFromPackedUInt(packedColor, colorType);
-          } catch (::Rendering::RenderError& err) {
+          } catch (::GfxDriver::RenderError& err) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getUserWidgetIds(),
                 obj,
@@ -817,7 +817,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
                 _ctx->getUserWidgetIds(),
                 obj,
                 "The color space \"" + colorString + "\" does not match the " +
-                    ::Rendering::Colors::to_string(uniformColor.getType()) +
+                    ::GfxDriver::Colors::to_string(uniformColor.getType()) +
                     " color space defined by value"));
       }
     } else if (_vboInitType == VboInitType::FROM_DATAREF) {
@@ -861,7 +861,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale) {
       auto num = _uniformVal.getVal<uint32_t>();
       try {
         color.initFromPackedUInt(num);
-      } catch (::Rendering::RenderError& err) {
+      } catch (::GfxDriver::RenderError& err) {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getUserWidgetIds(),
             "The packed color " + std::to_string(num) + " is not a valid packed color. " +
@@ -874,26 +874,26 @@ void ColorRenderProperty::_validateValue(const bool hasScale) {
 }
 
 template <typename T>
-static ScaleRefShPtr createColorScaleRef(const ::Rendering::Colors::ColorType colorType,
+static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::Colors::ColorType colorType,
                                          const QueryRendererContextShPtr& ctx,
                                          const ScaleShPtr& scalePtr,
                                          BaseRenderProperty* rndrProp) {
   switch (colorType) {
-    case ::Rendering::Colors::ColorType::RGBA:
+    case ::GfxDriver::Colors::ColorType::RGBA:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::Rendering::Colors::ColorRGBA>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::Colors::ColorRGBA>(ctx, scalePtr, rndrProp));
       break;
-    case ::Rendering::Colors::ColorType::HSL:
+    case ::GfxDriver::Colors::ColorType::HSL:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::Rendering::Colors::ColorHSL>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::Colors::ColorHSL>(ctx, scalePtr, rndrProp));
       break;
-    case ::Rendering::Colors::ColorType::LAB:
+    case ::GfxDriver::Colors::ColorType::LAB:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::Rendering::Colors::ColorLAB>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::Colors::ColorLAB>(ctx, scalePtr, rndrProp));
       break;
-    case ::Rendering::Colors::ColorType::HCL:
+    case ::GfxDriver::Colors::ColorType::HCL:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::Rendering::Colors::ColorHCL>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::Colors::ColorHCL>(ctx, scalePtr, rndrProp));
       break;
     default:
       THROW_RUNTIME_EX(
@@ -905,7 +905,7 @@ static ScaleRefShPtr createColorScaleRef(const ::Rendering::Colors::ColorType co
 }
 
 template <>
-void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
+void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
     const ScaleShPtr& scalePtr) {
   CHECK(scalePtr);
   const bool isCurrentScale = (scalePtr == _scalePtr);
@@ -938,18 +938,18 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
 
     auto* rangeData = scalePtr->getRangeData();
 
-    ::Rendering::Colors::ColorType colorType = ::Rendering::Colors::ColorType::RGBA;
-    if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>*>(rangeData)) {
-      colorType = ::Rendering::Colors::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHSL>*>(
+    ::GfxDriver::Colors::ColorType colorType = ::GfxDriver::Colors::ColorType::RGBA;
+    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData)) {
+      colorType = ::GfxDriver::Colors::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
                    rangeData)) {
-      colorType = ::Rendering::Colors::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorLAB>*>(
+      colorType = ::GfxDriver::Colors::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
                    rangeData)) {
-      colorType = ::Rendering::Colors::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHCL>*>(
+      colorType = ::GfxDriver::Colors::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
                    rangeData)) {
-      colorType = ::Rendering::Colors::ColorType::HCL;
+      colorType = ::GfxDriver::Colors::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
@@ -958,19 +958,19 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
 
     if (isDecimal()) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<unsigned int, 1>*>(
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
                    inTypeToUse.get())) {
       _scaleConfigPtr =
           createColorScaleRef<unsigned int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<float>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int64_t>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::Rendering::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<uint64_t>(colorType, _ctx, scalePtr, this);
     } else {
       RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
@@ -1008,7 +1008,7 @@ void RenderProperty<::Rendering::Colors::ColorUnion, 1>::_updateScalePtr(
 
 template <>
 bool RenderProperty<ColorUnion, 1>::_validateInType(
-    const ::Rendering::GL::TypeGLShPtr& type) {
+    const ::GfxDriver::GL::TypeGLShPtr& type) {
   auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
   return uniformColor.isValidTypeGL(type);
 }
@@ -1024,32 +1024,32 @@ void RenderProperty<ColorUnion, 1>::_validateScale() {
       (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
 
   RUNTIME_EX_ASSERT(
-      dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHSL>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorLAB>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHCL>*>(rangeData),
+      dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(rangeData),
       std::string(*this) + ": The scale \"" +
           (_scaleConfigPtr ? _scaleConfigPtr->getName() : _scalePtr->getName()) +
           " does not have a range with a valid color type for mark property \"" + _name +
           "\".");
 }
 
-::Rendering::Colors::ColorType ColorRenderProperty::getColorType() const {
+::GfxDriver::Colors::ColorType ColorRenderProperty::getColorType() const {
   if (_scaleConfigPtr || _scalePtr) {
     auto* rangeData =
         (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
 
-    if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>*>(rangeData)) {
-      return ::Rendering::Colors::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHSL>*>(
+    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData)) {
+      return ::GfxDriver::Colors::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
                    rangeData)) {
-      return ::Rendering::Colors::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorLAB>*>(
+      return ::GfxDriver::Colors::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
                    rangeData)) {
-      return ::Rendering::Colors::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::Rendering::Colors::ColorHCL>*>(
+      return ::GfxDriver::Colors::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
                    rangeData)) {
-      return ::Rendering::Colors::ColorType::HCL;
+      return ::GfxDriver::Colors::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
@@ -1059,18 +1059,18 @@ void RenderProperty<ColorUnion, 1>::_validateScale() {
     auto embeddedData = std::dynamic_pointer_cast<DataTable>(_dataPtr);
     if (embeddedData) {
       auto column = embeddedData->getColumn(_vboAttrName);
-      if (std::dynamic_pointer_cast<TDataColumn<::Rendering::Colors::ColorRGBA>>(
+      if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorRGBA>>(
               column)) {
-        return ::Rendering::Colors::ColorType::RGBA;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::Rendering::Colors::ColorHSL>>(
+        return ::GfxDriver::Colors::ColorType::RGBA;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorHSL>>(
                      column)) {
-        return ::Rendering::Colors::ColorType::HSL;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::Rendering::Colors::ColorLAB>>(
+        return ::GfxDriver::Colors::ColorType::HSL;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorLAB>>(
                      column)) {
-        return ::Rendering::Colors::ColorType::LAB;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::Rendering::Colors::ColorHCL>>(
+        return ::GfxDriver::Colors::ColorType::LAB;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorHCL>>(
                      column)) {
-        return ::Rendering::Colors::ColorType::HCL;
+        return ::GfxDriver::Colors::ColorType::HCL;
       } else if (std::dynamic_pointer_cast<TDataColumn<int>>(column) ||
                  std::dynamic_pointer_cast<TDataColumn<unsigned int>>(column)) {
         // The color is packed into an int here, so the type of the packed color will be

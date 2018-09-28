@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_QUERYDATALAYOUT_H_
 #define QUERYRENDERER_QUERYDATALAYOUT_H_
 
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
 #include <Shared/sqltypes.h>
 #include <string>
 
@@ -45,7 +45,7 @@ struct QueryDataLayout {
 
     struct AliasInfoByAliasTag {};
   };
-  typedef std::function<::Rendering::GL::GLBufferAttrType(const std::string&,
+  typedef std::function<::GfxDriver::GL::GLBufferAttrType(const std::string&,
                                                           const SQLTypeInfo&)>
       TypeConversionFunc;
 
@@ -86,11 +86,11 @@ struct QueryDataLayout {
 
   inline size_t numAttributes() const { return _aliasInfoMap.size(); }
 
-  Rendering::GL::GLBufferLayoutShPtr convertToBufferLayout(const bool useInt64);
-  Rendering::GL::GLShaderBlockLayoutShPtr convertToSSBOLayout(const bool useInt64);
+  GfxDriver::GL::GLBufferLayoutShPtr convertToBufferLayout(const bool useInt64);
+  GfxDriver::GL::GLShaderBlockLayoutShPtr convertToSSBOLayout(const bool useInt64);
 
   bool hasBeenConverted() const { return _convertedLayout != nullptr; }
-  Rendering::GL::GLBufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
+  GfxDriver::GL::GLBufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
 
   bool hasAttribute(const std::string& attr) const;
 
@@ -122,18 +122,18 @@ struct QueryDataLayout {
   // is currently always placed into 64-bit chunks, so this function handles
   // that conversion.
   // So, bool -> int64, int -> int64, dict-encoded str -> int64, float->double, etc.
-  static ::Rendering::GL::GLBufferAttrType query_sql_type_to_render_type(
+  static ::GfxDriver::GL::GLBufferAttrType query_sql_type_to_render_type(
       const std::string& attr,
       const SQLTypeInfo& ti);
 
   // this utility conversion function does a default 1-to-1 conversion from SQLTypeInfo
   // to GLBufferAttrType
   // So, bool->bool, int->int, bigint->int64, float->float, etc.
-  static ::Rendering::GL::GLBufferAttrType sql_type_to_render_type(
+  static ::GfxDriver::GL::GLBufferAttrType sql_type_to_render_type(
       const std::string& attr,
       const SQLTypeInfo& ti);
   static SQLTypeInfo render_type_to_sql_type(
-      const ::Rendering::GL::GLBufferAttrType gltype);
+      const ::GfxDriver::GL::GLBufferAttrType gltype);
 
   // utility function to get the table and column id from an analyzer expr. One way these
   // ids are potentially used is for string id lookups if the column is a dict-encoded str
@@ -157,7 +157,7 @@ struct QueryDataLayout {
   typedef AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type AliasInfoMap_by_alias;
 
   static const std::string dummyPrefix;
-  ::Rendering::GL::GLBufferLayoutShPtr _convertedLayout;
+  ::GfxDriver::GL::GLBufferLayoutShPtr _convertedLayout;
   ProjectionType _projectedState = ProjectionType::UNDEFINED;
 
   AliasInfoMap _aliasInfoMap;

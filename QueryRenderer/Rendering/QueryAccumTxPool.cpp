@@ -3,10 +3,10 @@
 #include "shaders/accumulatorTx_findExtents_frag.h"
 #include "shaders/accumulatorTx_findStdDev_frag.h"
 
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/RenderError.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 
 #include <limits>
 
@@ -14,9 +14,9 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLTexture2dShPtr;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::OpenGLContextShPtr;
+using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::OpenGLContextShPtr;
 
 bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
                                     const AccumTxContainer* b) {
@@ -43,19 +43,19 @@ QueryAccumTxPool::~QueryAccumTxPool() {
       // make the renderer active to delete all the resources
       // TODO(scb): get control of resource teardown. The owner of the shared resource
       // objects and pools needs to explictly trigger their destruction.
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(glContextPtr.get(), false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContextPtr.get(), false);
     }
   }
 }
 
-void QueryAccumTxPool::_createTx(::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+void QueryAccumTxPool::_createTx(::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                  uint32_t width,
                                  uint32_t height,
                                  uint32_t idx,
                                  uint32_t numTextures) {
   RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures,
                     "Max number of accumulation textures in pool reached!");
-  auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
+  auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
       GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
   auto txPtr = rsrcMgr->createTexture2d(
       width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
@@ -218,8 +218,8 @@ void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& t
 RenderAccumStats QueryAccumTxPool::_runExtentsPass(
     OpenGLContextShPtr& glContextPtr,
     GLTexture2dShPtr& extentTx,
-    const ::Rendering::GL::GLTexture2dShPtr& tx,
-    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+    const ::GfxDriver::GL::GLTexture2dShPtr& tx,
+    const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
     bool calcStdDev) {
   // flushing to make sure all commands from the previous passes are complete
   // to ensure that the accumulation buffers are updated properly
@@ -321,10 +321,10 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
   return stats;
 }
 
-std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
+std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
 QueryAccumTxPool::_getInactiveExtentsTxInternal(
-    const ::Rendering::GL::GLTexture2dShPtr& tx,
-    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+    const ::GfxDriver::GL::GLTexture2dShPtr& tx,
+    const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
     const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
   OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
@@ -357,7 +357,7 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
   if (!rectvbo) {
     CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
     auto rsrcMgr = glContextPtr->getResourceManager();
-    auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
+    auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
     rectvbo = rsrcMgr->createVertexBuffer<float>(
@@ -372,7 +372,7 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
 
   if (_inactiveExtentTxQueue.size() == 0) {
     auto rsrcMgr = glContextPtr->getResourceManager();
-    auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
+    auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
         GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
     rtn = rsrcMgr->createTexture2d(
         5, 1, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
@@ -385,8 +385,8 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
   return std::make_pair(rtn, _runExtentsPass(glContextPtr, rtn, tx, txArray, calcStdDev));
 }
 
-std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
-QueryAccumTxPool::getInactiveExtentsTx(::Rendering::GL::GLTexture2dShPtr& tx,
+std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
+QueryAccumTxPool::getInactiveExtentsTx(::GfxDriver::GL::GLTexture2dShPtr& tx,
                                        const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
@@ -395,16 +395,16 @@ QueryAccumTxPool::getInactiveExtentsTx(::Rendering::GL::GLTexture2dShPtr& tx,
   return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
 }
 
-std::pair<::Rendering::GL::GLTexture2dShPtr, RenderAccumStats>
+std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
 QueryAccumTxPool::getInactiveExtentsTx(
-    const ::Rendering::GL::GLTexture2dArrayShPtr& txArray,
+    const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   return _getInactiveExtentsTxInternal(nullptr, txArray, calcStdDev);
 }
 
-void QueryAccumTxPool::setExtentsTxInactive(::Rendering::GL::GLTexture2dShPtr& tx) {
+void QueryAccumTxPool::setExtentsTxInactive(::GfxDriver::GL::GLTexture2dShPtr& tx) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   auto itr = _extentTxMap.find(tx);

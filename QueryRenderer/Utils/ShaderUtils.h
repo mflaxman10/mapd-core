@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_UTILS_SHADERUTILS_H_
 #define QUERYRENDERER_UTILS_SHADERUTILS_H_
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
-#include <Rendering/Renderer/GL/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Types.h>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 #include "../Marks/Types.h"
@@ -23,8 +23,8 @@ struct ShaderUtils {
                                                    bool isUniform);
 
   enum class ViewportBindMode { All, HeightWidth, Position };
-  static void bindViewportToShader(const Rendering::GL::OpenGLContext* glContext,
-                                   const Rendering::GL::GLShaderShPtr& shaderPtr,
+  static void bindViewportToShader(const GfxDriver::GL::OpenGLContext* glContext,
+                                   const GfxDriver::GL::GLShaderShPtr& shaderPtr,
                                    const ViewportBindMode bindPosition);
 };
 

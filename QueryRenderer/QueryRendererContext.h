@@ -2,8 +2,8 @@
 #define QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/Math/Matrix2d.h>
-#include <Rendering/ShaderCompiler/Types.h>
+#include <GfxDriver/Math/Matrix2d.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
 #include "Data/Transforms/Enums.h"
 #include "Data/Types.h"
 #include "Marks/Types.h"
@@ -30,14 +30,14 @@ class QueryRendererContext {
                                 const std::string& userId,
                                 int widgetId,
                                 const RootCacheShPtr& qrmGpuCache,
-                                ::Rendering::ShaderCompiler::BuilderShPtr shaderBuilder,
+                                ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
   ~QueryRendererContext();
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  const ::Rendering::ShaderCompiler::BuilderShPtr getShaderBuilder() const {
+  const ::GfxDriver::ShaderCompiler::BuilderShPtr getShaderBuilder() const {
     return _shaderBuilder;
   }
 
@@ -45,7 +45,7 @@ class QueryRendererContext {
   size_t getHeight() const { return _height; }
   void setWidthHeight(const size_t width, const size_t height);
 
-  const ::Rendering::Math::Matrix2d<float>& getViewProjMatrix() const {
+  const ::GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const {
     return _viewProjMatrix.getDataRef();
   }
 
@@ -112,8 +112,8 @@ class QueryRendererContext {
 
   PropUpdateCallbackId subscribeToPropEvent(
       const std::string& propName,
-      std::function<void(const ::Rendering::Math::Matrix2d<float>&,
-                         const ::Rendering::Math::Matrix2d<float>&)> cbFunc);
+      std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
+                         const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc);
 
   void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
@@ -228,7 +228,7 @@ class QueryRendererContext {
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::weak_ptr<RootCache> _qrmGpuCache;
-  ::Rendering::ShaderCompiler::BuilderShPtr _shaderBuilder;
+  ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilder;
 
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;
@@ -333,7 +333,7 @@ class QueryRendererContext {
 
   EventedProperty<size_t> _width;
   EventedProperty<size_t> _height;
-  EventedProperty<::Rendering::Math::Matrix2d<float>> _viewProjMatrix;
+  EventedProperty<::GfxDriver::Math::Matrix2d<float>> _viewProjMatrix;
 };
 };  // namespace QueryRenderer
 

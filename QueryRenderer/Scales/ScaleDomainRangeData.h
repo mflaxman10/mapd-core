@@ -13,7 +13,7 @@
 #include "../Utils/NumericUtils.h"
 #include "../Utils/StringUtils.h"
 
-#include <Rendering/Renderer/GL/TypeGL.h>
+#include <GfxDriver/Drivers/GL/TypeGL.h>
 
 #include <vector>
 
@@ -41,7 +41,7 @@ class BaseScaleDomainRangeData {
   virtual ~BaseScaleDomainRangeData() {}
   virtual int size() const = 0;
   QueryDataType getType() const { return _dataType; }
-  virtual const ::Rendering::GL::TypeGLShPtr& getTypeGL() = 0;
+  virtual const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
   virtual void evalToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
 
@@ -294,7 +294,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   static T getNullValue() { return ::QueryRenderer::getNullValue<T>(); }
 
-  const ::Rendering::GL::TypeGLShPtr& getTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() {
     if (!_cachedTypeGL) {
       auto rootGpuCache = _ctx->getRootGpuCache();
       CHECK(rootGpuCache);
@@ -316,7 +316,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
  private:
   std::shared_ptr<std::vector<T>> _vectorPtr;
-  ::Rendering::GL::TypeGLShPtr _cachedTypeGL;
+  ::GfxDriver::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
   std::function<void(const T&)> _validateValFunc;
 
@@ -475,46 +475,46 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  * RGBA specializations
  */
 template <>
-double ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::getDifference(
     const double divisor) const;
 
 template <>
-::Rendering::Colors::ColorRGBA
-ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::getDataValueFromJSONObj(
+::GfxDriver::Colors::ColorRGBA
+ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
 template <>
 std::pair<bool, bool>
-ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_updateDataFromDataRef(
+ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::_updateDataFromDataRef(
     const ScaleType type,
     const rapidjson::Value& dataObj,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorRGBA>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::_setFromStringValue(
     const std::string& strVal,
     const ScaleType type);
 /*
  * HSL specializations
  */
 template <>
-double ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::getDifference(
     const double divisor) const;
 
 template <>
-::Rendering::Colors::ColorHSL
-ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::getDataValueFromJSONObj(
+::GfxDriver::Colors::ColorHSL
+ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
 template <>
 std::pair<bool, bool>
-ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_updateDataFromDataRef(
+ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::_updateDataFromDataRef(
     const ScaleType type,
     const rapidjson::Value& dataObj,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::_setFromStringValue(
     const std::string& strVal,
     const ScaleType type);
 
@@ -522,23 +522,23 @@ void ScaleDomainRangeData<::Rendering::Colors::ColorHSL>::_setFromStringValue(
  * LAB specializations
  */
 template <>
-double ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::getDifference(
     const double divisor) const;
 
 template <>
-::Rendering::Colors::ColorLAB
-ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::getDataValueFromJSONObj(
+::GfxDriver::Colors::ColorLAB
+ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
 template <>
 std::pair<bool, bool>
-ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_updateDataFromDataRef(
+ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::_updateDataFromDataRef(
     const ScaleType type,
     const rapidjson::Value& dataObj,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::_setFromStringValue(
     const std::string& strVal,
     const ScaleType type);
 
@@ -546,23 +546,23 @@ void ScaleDomainRangeData<::Rendering::Colors::ColorLAB>::_setFromStringValue(
  * HCL specializations
  */
 template <>
-double ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::getDifference(
     const double divisor) const;
 
 template <>
-::Rendering::Colors::ColorHCL
-ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::getDataValueFromJSONObj(
+::GfxDriver::Colors::ColorHCL
+ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::getDataValueFromJSONObj(
     const rapidjson::Value& obj);
 
 template <>
 std::pair<bool, bool>
-ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_updateDataFromDataRef(
+ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::_updateDataFromDataRef(
     const ScaleType type,
     const rapidjson::Value& dataObj,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::Rendering::Colors::ColorHCL>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::_setFromStringValue(
     const std::string& strVal,
     const ScaleType type);
 

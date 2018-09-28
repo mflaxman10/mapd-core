@@ -1,5 +1,5 @@
 #include "PngData.h"
-#include <Rendering/RenderError.h>
+#include <GfxDriver/RenderError.h>
 #include <png.h>
 #include <cassert>
 #include <cstring>
@@ -29,11 +29,11 @@ PngData::PngData(int width,
                  int compressionLevel)
     : pngDataPtr(nullptr), pngSize(0) {
   if (!pixelsPtr || width == 0 || height == 0) {
-    throw ::Rendering::RenderError("Cannot create PngData(). The pixels are empty.");
+    throw ::GfxDriver::RenderError("Cannot create PngData(). The pixels are empty.");
   }
 
   if (compressionLevel < -1 || compressionLevel > 9) {
-    throw ::Rendering::RenderError(
+    throw ::GfxDriver::RenderError(
         "Invalid compression level argument " + std::to_string(compressionLevel) +
         ". Must be a value between 0 and 9 and -1 would mean use default.");
   }
@@ -147,7 +147,7 @@ PngData::PngData(int width,
 
 void PngData::writeToFile(const std::string& filename) {
   if (!pngDataPtr) {
-    throw ::Rendering::RenderError("Cannot write file " + filename +
+    throw ::GfxDriver::RenderError("Cannot write file " + filename +
                                    ". The pixels are empty.");
   }
   std::ofstream pngFile(filename, std::ios::binary);

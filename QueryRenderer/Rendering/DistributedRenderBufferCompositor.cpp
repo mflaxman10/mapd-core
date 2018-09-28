@@ -1,8 +1,8 @@
 #include "DistributedRenderBufferCompositor.h"
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include "../Marks/BaseMark.h"
 #include "../QueryRendererContext.h"
 #include "QueryRenderSMAAPass.h"
@@ -10,9 +10,9 @@
 #include <Shared/measure.h>
 
 using namespace gl;
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::GLTexture2dSampleProps;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::GL::GLTexture2dSampleProps;
 
 namespace QueryRenderer {
 
@@ -28,15 +28,15 @@ DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
   // make our renderer active on the current thread to ensure
   // all resources are properly deleted
   auto deviceContext = _framebufferPtr->getDeviceContext();
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 }
 
 void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64) {
   auto deviceContext = _framebufferPtr->getDeviceContext();
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
-  auto glContext = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext);
+  auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
   auto rsrcMgr = glContext->getResourceManager();
   auto builder = glContext->getShaderBuilder();  // TODO(scb) move library
 
@@ -75,7 +75,7 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
       QueryFramebuffer::createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, 1);
 }
 
-::Rendering::DeviceContext* DistributedRenderBufferCompositor::getDeviceContext() {
+::GfxDriver::DeviceContext* DistributedRenderBufferCompositor::getDeviceContext() {
   return _framebufferPtr->getDeviceContext();
 }
 
@@ -101,7 +101,7 @@ void DistributedRenderBufferCompositor::resize(const size_t width, const size_t 
 }
 
 void DistributedRenderBufferCompositor::_combineAccumulationLayers(
-    ::Rendering::DeviceContext* deviceContext,
+    ::GfxDriver::DeviceContext* deviceContext,
     const std::vector<RawRenderData>::const_iterator& startDataItr,
     const std::vector<RawRenderData>::const_iterator& endDataItr,
     const RawPassData& startAccumPassData,
@@ -111,7 +111,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   auto accumData = startAccumPassData.getUncompressedAccumData(width, height);
   auto depth = accumData.size() / (width * height);
 
-  auto glContext = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext);
+  auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
   if (!_accumulationCpTextureArray) {
     auto rsrcMgr = glContext->getResourceManager();
     auto builder = glContext->getShaderBuilder();
@@ -199,9 +199,9 @@ void DistributedRenderBufferCompositor::render(
     const QueryRendererContextShPtr& ctx,
     const std::vector<RawRenderData>& pixelData) {
   auto deviceContext = _framebufferPtr->getDeviceContext();
-  auto glContext = dynamic_cast<Rendering::GL::OpenGLContext*>(deviceContext);
+  auto glContext = dynamic_cast<GfxDriver::GL::OpenGLContext*>(deviceContext);
   // TODO(scb): restore state?
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
 
   bool doHitTest = false;
   bool doDepthTest = false;
@@ -285,7 +285,7 @@ void DistributedRenderBufferCompositor::render(
               scalePtr->_initGpuResources(ctx.get(), false);
 
               glContext->bindFramebuffer(rndrFbo,
-                                         ::Rendering::GL::FboBind::READ_AND_DRAW);
+                                         ::GfxDriver::GL::FboBind::READ_AND_DRAW);
               rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
               rndrFbo->activateEnabledAttachmentsForDrawing();
               deviceContext->clearAll();

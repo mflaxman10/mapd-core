@@ -14,9 +14,9 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLBufferAttrType;
-using ::Rendering::GL::GLBufferLayoutShPtr;
-using ::Rendering::GL::GLLayoutManagerBuffer;
+using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
 void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
                                     const CudaMappedBuffers::InputMap& inputs,
@@ -28,7 +28,7 @@ void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
             attrType == GLBufferAttrType::FLOAT || attrType == GLBufferAttrType::DOUBLE ||
             attrType == GLBufferAttrType::UINT64 || attrType == GLBufferAttrType::INT64,
         "Input \"" + inputinfo.attrName + "\" is of type " +
-            ::Rendering::GL::to_string(attrType) +
+            ::GfxDriver::GL::to_string(attrType) +
             ". Only numeric types are currently supported as generic gl inputs for "
             "transform operator " +
             to_string(currop->getOpType()) + ".");

@@ -13,7 +13,7 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLShader;
+using ::GfxDriver::GL::GLShader;
 
 class MarkProjectionShaderPolicy;
 
@@ -67,7 +67,7 @@ class BaseMark {
   void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);
   void clearAccumulatorScale();
 
-  virtual bool draw(::Rendering::GL::OpenGLContext* glContext, const GpuId& gpuId) = 0;
+  virtual bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) = 0;
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
@@ -118,27 +118,27 @@ class BaseMark {
   QueryDataTableShPtr _dataPtr;
 
   struct PerGpuData : BasePerGpuData {
-    ::Rendering::GL::GLShaderShPtr shaderPtr;
-    ::Rendering::GL::GLVertexArrayShPtr vaoPtr;
-    ::Rendering::GL::GLShaderShPtr strokeShaderPtr;
-    ::Rendering::GL::GLVertexArrayShPtr strokeVaoPtr;
-    ::Rendering::GL::GLVertexBufferShPtr instancedGeomVboPtr;
-    ::Rendering::GL::GLIndexBufferShPtr instancedGeomIboPtr;
-    std::vector<::Rendering::GL::GLShaderShPtr> extraFillShaders;
-    std::vector<::Rendering::GL::GLVertexArrayShPtr> extraFillVaos;
-    std::vector<::Rendering::GL::GLShaderShPtr> extraStrokeShaders;
-    std::vector<::Rendering::GL::GLVertexArrayShPtr> extraStrokeVaos;
+    ::GfxDriver::GL::GLShaderShPtr shaderPtr;
+    ::GfxDriver::GL::GLVertexArrayShPtr vaoPtr;
+    ::GfxDriver::GL::GLShaderShPtr strokeShaderPtr;
+    ::GfxDriver::GL::GLVertexArrayShPtr strokeVaoPtr;
+    ::GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
+    ::GfxDriver::GL::GLIndexBufferShPtr instancedGeomIboPtr;
+    std::vector<::GfxDriver::GL::GLShaderShPtr> extraFillShaders;
+    std::vector<::GfxDriver::GL::GLVertexArrayShPtr> extraFillVaos;
+    std::vector<::GfxDriver::GL::GLShaderShPtr> extraStrokeShaders;
+    std::vector<::GfxDriver::GL::GLVertexArrayShPtr> extraStrokeVaos;
 
     PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
-                        const ::Rendering::GL::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::Rendering::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
+                        const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
+                        const ::GfxDriver::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(rootData)
         , shaderPtr(shaderPtr)
         , strokeShaderPtr(strokeShaderPtr) {}
     explicit PerGpuData(const BasePerGpuData& data,
-                        const ::Rendering::GL::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::Rendering::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
+                        const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
+                        const ::GfxDriver::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(data), shaderPtr(shaderPtr), strokeShaderPtr(strokeShaderPtr) {}
     PerGpuData(const PerGpuData& data)
         : BasePerGpuData(data)
@@ -156,7 +156,7 @@ class BaseMark {
     ~PerGpuData() {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active device?
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
                                                          false);
     }
   };
@@ -234,12 +234,12 @@ class BaseMark {
   virtual void _updateShader() = 0;
 
   virtual void _buildFillVAO(const GpuId& gpuId,
-                             ::Rendering::GL::OpenGLContext* deviceContext,
-                             ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                             ::GfxDriver::GL::OpenGLContext* deviceContext,
+                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                              PerGpuData& gpuData);
   virtual void _buildStrokeVAO(const GpuId& gpuId,
-                               ::Rendering::GL::OpenGLContext* deviceContext,
-                               ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr,
+                               ::GfxDriver::GL::OpenGLContext* deviceContext,
+                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
                                PerGpuData& gpuData);
 
   std::set<GpuId> _initUnusedGpus() const;

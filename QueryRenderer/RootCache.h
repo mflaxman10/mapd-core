@@ -3,10 +3,10 @@
 
 #include "Data/QueryLineDataTable.h"
 #include "Data/QueryPolyDataTable.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 #include "PerGpuData.h"
 #include "QueryEngine/ResultSet.h"
 #include "Rendering/QueryBufferPool.h"
-#include "Rendering/ShaderCompiler/Types.h"
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
@@ -229,7 +229,7 @@ class SqlPolyQueryCacheMap {
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
                                                          false);
     }
   };
@@ -460,7 +460,7 @@ struct RootCache {
   ~RootCache();
 
   bool isInitialized() const;
-  void init(QueryRenderManager* qrm, Rendering::DriverInstanceShPtr gfxDriverPtr);
+  void init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfxDriverPtr);
   void initCachesAndRsrcs(QueryRenderManager* qrm);
   void clearGpuMemory();
   void clearCpuMemory();

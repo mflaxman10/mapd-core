@@ -2,8 +2,8 @@
 #define QUERYRENDERER_QUERYRENDERMANAGER_H_
 
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/ShaderCompiler/Types.h>
-#include <Rendering/Types.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
+#include <GfxDriver/Types.h>
 
 #include "PngData.h"
 #include "RootCache.h"
@@ -162,9 +162,9 @@ class QueryRenderManager {
       const std::string& polyTableName,
       const std::string& queryStr,
       const size_t gpuIdx,
-      const std::vector<::Rendering::GL::IndirectDrawVertexData>& lineDrawData,
-      const std::vector<::Rendering::GL::IndirectDrawVertexData>& polyDrawData,
-      const std::vector<::Rendering::GL::IndirectDrawVertexData>& boundsDrawData,
+      const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& lineDrawData,
+      const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& polyDrawData,
+      const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& boundsDrawData,
       const PolyTableByteData& polyByteData);
 
   // push the cached SSBO
@@ -213,8 +213,8 @@ class QueryRenderManager {
       const std::unique_ptr<char[]>& renderQueryResultData,
       const size_t numRenderDataBytes,
       const ::QueryRenderer::LineTableByteData& lineByteData,
-      const std::vector<::Rendering::GL::IndirectDrawVertexData>& indvboData,
-      const std::vector<::Rendering::GL::IndirectDrawIndexData>& indiboData,
+      const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& indvboData,
+      const std::vector<::GfxDriver::GL::IndirectDrawIndexData>& indiboData,
       const QueryDataLayoutShPtr& ssboLayoutPtr,
       const QueryDataLayoutShPtr& vertLayoutPtr,
       const bool use_index_buffer,
@@ -364,8 +364,8 @@ class QueryRenderManager {
   typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  ::Rendering::DriverInstanceShPtr _gfxDriverPtr;
-  ::Rendering::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
+  ::GfxDriver::DriverInstanceShPtr _gfxDriverPtr;
+  ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
   RootCacheShPtr _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;

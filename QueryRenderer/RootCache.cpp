@@ -1,11 +1,11 @@
 #include <CudaMgr/CudaMgr.h>
-#include <Rendering/DriverInstance.h>
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Settings/RendererSettings.h>
-#include <Rendering/Settings/WindowSettings.h>
-#include <Rendering/ShaderCompiler/Library.h>
+#include <GfxDriver/DriverInstance.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/RenderError.h>
+#include <GfxDriver/Settings/RendererSettings.h>
+#include <GfxDriver/Settings/WindowSettings.h>
+#include <GfxDriver/ShaderCompiler/Library.h>
 
 #include "QueryRenderManager.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
@@ -181,7 +181,7 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(
 
   if (force || numBytes >= diff) {
     if (polyCaches.size() || sqlCaches.size()) {
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           gpuData->getDeviceContextShPtr().get(), true);
       numBytes = 0;
       for (auto& itr : polyCaches) {
@@ -227,7 +227,7 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
   size_t numbytes = 0;
   for (auto& item : gpuData->overflowPolyMap) {
     auto ptr = item;
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
         gpuData->getDeviceContextShPtr().get(), true);
     numbytes += _inactivatePolyVertCache(gpuData, ptr, false);
     PolyCache_by_ptr& polyLookup = polyTableMap.get<CachePolyPtrTag>();
@@ -582,7 +582,7 @@ void SqlPolyQueryCacheMap::updateCache(
     return bytediff;
   };
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
       gpuData.getDeviceContextShPtr().get(), true);
 
   int64_t accumByteDiff = 0;
@@ -664,7 +664,7 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName,
     // the delete.
     return;
   }
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
       gpuPtr->getDeviceContextShPtr().get(), true);
 
   size_t numBytes(0);
@@ -997,7 +997,7 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
     // cache for the poly table, then we can remove the full cache for the poly table.
     size_t numBytes;
 
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
         gpuPtr->getDeviceContextShPtr().get(), true);
 
     auto ptr = sqlitr->sqlPolyDataTablePtr;
@@ -1482,30 +1482,30 @@ RootCache::~RootCache() {
   // clear out the compositors first
   if (compositorPtr.use_count() == 1) {
     auto deviceContext = compositorPtr->getDeviceContext();
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
     compositorPtr = nullptr;
   }
 
   if (distCompPtr.use_count() == 1) {
     auto deviceContext = distCompPtr->getDeviceContext();
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
     distCompPtr = nullptr;
   }
 }
 
-void RootCache::init(QueryRenderManager* qrm, Rendering::DriverInstanceShPtr gfxDriver) {
-  using WindowSettings = ::Rendering::Settings::WindowSettings;
-  using RendererSettings = ::Rendering::Settings::RendererSettings;
-  using IntSetting = ::Rendering::Settings::IntSetting;
-  using StrSetting = ::Rendering::Settings::StrSetting;
-  using IntConstant = ::Rendering::Settings::IntConstant;
+void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfxDriver) {
+  using WindowSettings = ::GfxDriver::Settings::WindowSettings;
+  using RendererSettings = ::GfxDriver::Settings::RendererSettings;
+  using IntSetting = ::GfxDriver::Settings::IntSetting;
+  using StrSetting = ::GfxDriver::Settings::StrSetting;
+  using IntConstant = ::GfxDriver::Settings::IntConstant;
 
   auto cudaMgr = qrm->getCudaMgr();
 
 #ifdef HAVE_CUDA
   CHECK(cudaMgr);
   uint32_t cudaDeviceCount;
-  std::vector<CUdevice> cudaDevices(::Rendering::maxRenderDevices);
+  std::vector<CUdevice> cudaDevices(::GfxDriver::maxRenderDevices);
 #endif
 
   int32_t maxNumGpus = static_cast<int32_t>(gfxDriver->getNumGpus());
@@ -1557,10 +1557,10 @@ void RootCache::init(QueryRenderManager* qrm, Rendering::DriverInstanceShPtr gfx
   uint32_t startDevice = startGpu;
 
   useInt64 =
-      gfxDriver->queryCapability(::Rendering::DriverCapability::Int64VertexAttribs);
+      gfxDriver->queryCapability(::GfxDriver::DriverCapability::Int64VertexAttribs);
 
   for (uint32_t i = startDevice; i < endDevice; ++i) {
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
     windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
@@ -1580,7 +1580,7 @@ void RootCache::init(QueryRenderManager* qrm, Rendering::DriverInstanceShPtr gfx
 #if defined(HAVE_CUDA) && defined(MAPDGL)
     cuGLGetDevices(&cudaDeviceCount,
                    &cudaDevices[0],
-                   ::Rendering::maxRenderDevices,
+                   ::GfxDriver::maxRenderDevices,
                    CU_GL_DEVICE_LIST_ALL);
     CHECK(cudaDeviceCount == 1) << "Expected 1 compatible cuda device for gl context "
                                 << i << " but got " << cudaDeviceCount;
@@ -1602,7 +1602,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   const auto defaultHeight = getDefaultHeight();
 
   // deactivate renderer after initialization
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   // now build the global gpu resources. This is done after all contexts have been built
   // so we know what extensions are supported on all.
@@ -1619,9 +1619,9 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     CHECK(gpuDataPtr->deviceContextPtr != nullptr);
 
     auto deviceContext = gpuDataPtr->deviceContextPtr.get();
-    auto rsrcMgr = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext)
+    auto rsrcMgr = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext)
                        ->getResourceManager();
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
 
     if (i == startDevice && numGpus > 1) {
       compositorPtr.reset(new QueryRenderCompositor(

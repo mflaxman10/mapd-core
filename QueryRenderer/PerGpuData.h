@@ -7,7 +7,7 @@
 #include "Rendering/Types.h"
 #include "Types.h"
 
-#include <Rendering/Types.h>
+#include <GfxDriver/Types.h>
 
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/random_access_index.hpp>
@@ -55,7 +55,7 @@ typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup>
 
 struct RootPerGpuData {
   GpuId gpuId;
-  Rendering::DeviceContextShPtr deviceContextPtr;
+  GfxDriver::DeviceContextShPtr deviceContextPtr;
   QueryResultVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
@@ -85,9 +85,9 @@ struct RootPerGpuData {
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
 
-  ::Rendering::DeviceContextShPtr getDeviceContextShPtr();
-  ::Rendering::GL::OpenGLContext* _getGLContext_deprecate();
-  ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
+  ::GfxDriver::DeviceContextShPtr getDeviceContextShPtr();
+  ::GfxDriver::GL::OpenGLContext* _getGLContext_deprecate();
+  ::GfxDriver::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
   void resize(const uint32_t width,
               const uint32_t height,
@@ -155,9 +155,9 @@ struct BasePerGpuData {
 
   GpuId getGpuId() const;
   RootPerGpuDataShPtr getRootPerGpuData() const { return rootPerGpuData.lock(); }
-  ::Rendering::GL::GLResourceManagerShPtr getResourceManagerShPtr();
+  ::GfxDriver::GL::GLResourceManagerShPtr getResourceManagerShPtr();
 
-  ::Rendering::DeviceContextShPtr getDeviceContextShPtr();
+  ::GfxDriver::DeviceContextShPtr getDeviceContextShPtr();
 
   virtual void resize(uint32_t width,
                       uint32_t height,

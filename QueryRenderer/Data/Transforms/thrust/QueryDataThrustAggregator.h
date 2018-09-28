@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 #define QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include "../../../Utils/AnyDataType.h"
 #include "../../../Utils/CudaUtils.h"
 #include "../Types.h"
@@ -89,7 +89,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
-      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+      const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
       const std::shared_ptr<int64_t>& invalidkey,
       Targs&&... Fargs) {
     std::shared_ptr<ThrustOpEvaluator> op(new typename XformOpClass::Evaluator(
@@ -107,7 +107,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
                     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                     const size_t numbytes,
                     const CudaMappedBuffers::InputInfo& inputinfo,
-                    const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+                    const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                     const std::shared_ptr<int64_t>& invalidkey);
 
   template <template <typename, int> class Functor, typename... Targs>
@@ -115,7 +115,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
                       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                       const size_t numbytes,
                       const CudaMappedBuffers::InputInfo& inputinfo,
-                      const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+                      const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                       const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol,
                       Targs&&... Fargs) {
     BaseThrustOpEvaluator::runMultiTypeOp<Functor>(columnDataType,
@@ -133,7 +133,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
                      const size_t numbytes,
                      const CudaMappedBuffers::InputInfo& inputinfo,
                      const QueryDataType columnDataType,
-                     const ::Rendering::GL::GLLayoutManagerBuffer* buf,
+                     const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                      const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
     CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
                  << inputinfo.attrName << " is not supported.";

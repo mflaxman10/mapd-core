@@ -3,12 +3,12 @@
 
 namespace QueryRenderer {
 
-using ::Rendering::Colors::ColorHCL;
-using ::Rendering::Colors::ColorHSL;
-using ::Rendering::Colors::ColorLAB;
-using ::Rendering::Colors::ColorRGBA;
-using ::Rendering::Colors::ColorUnion;
-using ::Rendering::GL::GLBufferAttrType;
+using ::GfxDriver::Colors::ColorHCL;
+using ::GfxDriver::Colors::ColorHSL;
+using ::GfxDriver::Colors::ColorLAB;
+using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::GL::GLBufferAttrType;
 
 std::string to_string(QueryDataType dataType) {
   switch (dataType) {
@@ -100,108 +100,108 @@ QueryDataType TypeToQueryDataTypeSelector<uint32_t>::getQueryDataType() {
   return QueryDataType::UINT;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint32_t>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint32_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<uint32_t, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<uint32_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int32_t>::getQueryDataType() {
   return QueryDataType::INT;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int32_t>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int32_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<int32_t, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<int32_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
   return QueryDataType::FLOAT;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
   return QueryDataType::UINT64;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<uint64_t, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<uint64_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
   return QueryDataType::INT64;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<int64_t, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<int64_t, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
   return QueryDataType::DOUBLE;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<double, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
   return QueryDataType::COLOR;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
   return QueryDataType::COLOR;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
   return QueryDataType::COLOR;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
   return QueryDataType::COLOR;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
   return QueryDataType::COLOR;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<float, 4>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
 }
 
 QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
   return QueryDataType::STRING;
 }
 
-::Rendering::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
+::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
     const bool useInt64) {
-  return std::make_shared<::Rendering::GL::TypeGL<int, 1>>(useInt64);
+  return std::make_shared<::GfxDriver::GL::TypeGL<int, 1>>(useInt64);
 }
 
 bool isArithmeticQueryDataType(const QueryDataType type) {
@@ -210,7 +210,7 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType convertToQueryDataType(const ::Rendering::GL::GLBufferAttrType attrType) {
+QueryDataType convertToQueryDataType(const ::GfxDriver::GL::GLBufferAttrType attrType) {
   switch (attrType) {
     case GLBufferAttrType::UINT:
       return QueryDataType::UINT;

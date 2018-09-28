@@ -1,11 +1,11 @@
 #ifndef QUERYRENDERER_PROJECTIONS_POLICYTMPL_
 #define QUERYRENDERER_PROJECTIONS_POLICYTMPL_
 
-#include <Rendering/Renderer/GL/Resources/Types.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 
 namespace QueryRenderer {
 
-using ::Rendering::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::GL::GLBufferLayoutShPtr;
 
 class ProjectionTransformationPolicy {
  public:

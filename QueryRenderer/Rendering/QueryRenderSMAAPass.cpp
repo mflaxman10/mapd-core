@@ -5,18 +5,18 @@
 
 #include "../PngData.h"
 
-#include <Rendering/Renderer/GL/GLProfiler.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Renderer/GL/Resources/GLShader.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLProfiler.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <iostream>
 
 using namespace gl;
 
 namespace QueryRenderer {
 
-QueryRenderSMAAPass::QueryRenderSMAAPass(::Rendering::DeviceContextShPtr deviceContextPtr,
+QueryRenderSMAAPass::QueryRenderSMAAPass(::GfxDriver::DeviceContextShPtr deviceContextPtr,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,
@@ -36,29 +36,29 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(::Rendering::DeviceContextShPtr deviceC
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {}
 
-::Rendering::DeviceContextShPtr QueryRenderSMAAPass::getDeviceContextShPtr() const {
+::GfxDriver::DeviceContextShPtr QueryRenderSMAAPass::getDeviceContextShPtr() const {
   CHECK(!_deviceContextPtr.expired());
   return _deviceContextPtr.lock();
 }
 
-::Rendering::GL::OpenGLContext* QueryRenderSMAAPass::_getGLContext_deprecated() {
+::GfxDriver::GL::OpenGLContext* QueryRenderSMAAPass::_getGLContext_deprecated() {
   auto deviceContextPtr = getDeviceContextShPtr();
-  return dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContextPtr.get());
+  return dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContextPtr.get());
 }
 
 void QueryRenderSMAAPass::_initializeRsrcs(
     const size_t width,
     const size_t height,
-    ::Rendering::DeviceContextShPtr deviceContextPtr) {
+    ::GfxDriver::DeviceContextShPtr deviceContextPtr) {
   CHECK(deviceContextPtr);
   auto deviceContext = deviceContextPtr.get();
   // TODO(croot): restore active renderer state?
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
   _deviceContextPtr = deviceContextPtr;
-  auto glContext = dynamic_cast<::Rendering::GL::OpenGLContext*>(deviceContext);
+  auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
   auto rsrcMgr = glContext->getResourceManager();
 
-  auto samplingParams = ::Rendering::GL::GLTexture2dSampleProps(
+  auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
       GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
 
   _edgeDetectionTex = rsrcMgr->createTexture2d(
@@ -72,7 +72,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(
       rsrcMgr->createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
 
   if (_numSamples > 1) {
-    ::Rendering::GL::GLFramebufferAttachmentMap attachments;
+    ::GfxDriver::GL::GLFramebufferAttachmentMap attachments;
     for (size_t i = 0; i < _numSamples; ++i) {
       auto texturePtr = rsrcMgr->createTexture2d(
           width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
@@ -102,7 +102,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
 
-  auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
+  auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
 
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
@@ -155,7 +155,7 @@ size_t QueryRenderSMAAPass::getHeight() const {
 }
 
 void QueryRenderSMAAPass::_buildShaders(
-    ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr) {
+    ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr) {
   // TODO(scb): with glslang we won't need to skip the version string as it does that for
   // us when building shader strings. For now just inject the version string manually
   // instead of using regex to find the insertion point.
@@ -247,7 +247,7 @@ void QueryRenderSMAAPass::setQuality(SMAA_QUALITY_PRESET quality) {
     // need to reset the shaders
 
     // TODO(croot): restore active renderer state?
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
                                                        false);
 
     auto rsrcMgr = _getGLContext_deprecated()->getResourceManager();
@@ -272,7 +272,7 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
   // NDC transform in the vertex shader to keep pixels in the right place.
   float fwidth = static_cast<float>(width);
   float fheight = static_cast<float>(height);
-  auto bufferLayout = std::make_shared<::Rendering::GL::GLInterleavedBufferLayout>();
+  auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
   _rectvbo = rsrcMgr->createVertexBuffer<float>({0.0,
@@ -300,8 +300,8 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
 void QueryRenderSMAAPass::runSeparateMSPass(
     size_t width,
     size_t height,
-    ::Rendering::GL::OpenGLContext* glContext,
-    ::Rendering::GL::GLFramebufferShPtr& inputFbo) {
+    ::GfxDriver::GL::OpenGLContext* glContext,
+    ::GfxDriver::GL::GLFramebufferShPtr& inputFbo) {
   RUNTIME_EX_ASSERT(
       inputFbo->getNumSamples() > 1 && inputFbo->getNumSamples() == _numSamples,
       "The input fbo needs to be multisampled and needs to have " +
@@ -321,7 +321,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
-          inputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
+          inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -335,7 +335,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
   glContext->disable(GL_BLEND);
   glContext->disable(GL_MULTISAMPLE);
-  glContext->bindFramebuffer(_separateMSFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
+  glContext->bindFramebuffer(_separateMSFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
   glContext->clearAll();
   glContext->bindShader(_separateMSShader);
   glContext->bindVertexArray(_vao);
@@ -351,9 +351,9 @@ void QueryRenderSMAAPass::runSeparateMSPass(
 
 void QueryRenderSMAAPass::runPass(size_t width,
                                   size_t height,
-                                  ::Rendering::GL::OpenGLContext* glContext,
-                                  ::Rendering::GL::GLFramebufferShPtr& inputFbo,
-                                  ::Rendering::GL::GLFramebufferShPtr& outputFbo,
+                                  ::GfxDriver::GL::OpenGLContext* glContext,
+                                  ::GfxDriver::GL::GLFramebufferShPtr& inputFbo,
+                                  ::GfxDriver::GL::GLFramebufferShPtr& outputFbo,
                                   const bool clearOutputFbo) {
   GLRENDERER_PROFILE_GL(renderer->getProfiler(), "QueryRenderSMAAPass::runPass");
 
@@ -384,7 +384,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
-          inputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
+          inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -392,7 +392,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   auto outputRsrcTex = outputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       outputRsrcTex &&
-          outputRsrcTex->getResourceType() == ::Rendering::GL::GLResourceType::TEXTURE_2D,
+          outputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in output framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -420,7 +420,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   const auto currOutputAttachments = outputFbo->getEnabledAttachments();
 
   // TODO(scb) restore state?
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(glContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
   glContext->disable(GL_BLEND);
   glContext->disable(GL_DEPTH_TEST);
@@ -429,7 +429,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   glContext->setBlendColor(0, 0, 0, 0);
 
   if (doMultisample) {
-    glContext->bindFramebuffer(_separateMSFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(_separateMSFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
     _separateMSFbo->activateEnabledAttachmentsForDrawing();
     glContext->clearAll();
     glContext->bindShader(_separateMSShader);
@@ -448,7 +448,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     // TODO(croot): use a stencil buffer here to use in
     // the second pass to improve performance a bit
     glContext->bindFramebuffer(_edgeDetectionFbo,
-                               ::Rendering::GL::FboBind::READ_AND_DRAW);
+                               ::GfxDriver::GL::FboBind::READ_AND_DRAW);
     glContext->clearAll();
 
     glContext->bindShader(_edgeDetectionShader);
@@ -480,7 +480,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     // now run the blending weight calculation pass
     glContext->bindFramebuffer(_blendingWeightFbo,
-                               ::Rendering::GL::FboBind::READ_AND_DRAW);
+                               ::GfxDriver::GL::FboBind::READ_AND_DRAW);
     glContext->clearAll();
     glContext->bindShader(_blendingWeightShader);
     glContext->bindVertexArray(_vao);
@@ -500,7 +500,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
 
     // now do the neighborhood blend pass
-    glContext->bindFramebuffer(outputFbo, ::Rendering::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(outputFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
 
     // TODO(croot): restore attachments?
     outputFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});

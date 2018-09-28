@@ -1,5 +1,5 @@
 #include "Projection.h"
-#include <Rendering/Math/Matrix2d.h>
+#include <GfxDriver/Math/Matrix2d.h>
 #include "../Data/Utils.h"
 #include "../Utils/CudaUtils.h"
 #include "../Utils/ShaderUtils.h"
@@ -151,7 +151,7 @@ ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
   return {xProjectionShaderPtr, yProjectionShaderPtr};
 }
 
-void MercatorProjection::bindUniformsToRenderer(::Rendering::GL::GLShader* activeShader) {
+void MercatorProjection::bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader) {
 #ifdef HAVE_CUDA
   auto xmin_bounds = MercatorTransformationPolicy::transformX(_xbounds[0]);
   auto xmax_bounds = MercatorTransformationPolicy::transformX(_xbounds[1]);
@@ -161,13 +161,13 @@ void MercatorProjection::bindUniformsToRenderer(::Rendering::GL::GLShader* activ
   auto ymax_bounds = MercatorTransformationPolicy::transformY(_ybounds[1]);
   double yscale = 1.0 / (ymax_bounds - ymin_bounds);
 
-  ::Rendering::Math::Matrix2d<double> viewProjMatrix(
+  ::GfxDriver::Math::Matrix2d<double> viewProjMatrix(
       {xscale, 0, 0, yscale, -1.0 * xmin_bounds, -1.0 * ymin_bounds});
 #else
   // TODO(adb): If we don't have CUDA available, the projection will throw an error during
   // the transform step. Therefore, we can just set an empty matrix uniform when building
   // up the shaders.
-  ::Rendering::Math::Matrix2d<double> viewProjMatrix({0, 0, 0, 0, 0, 0});
+  ::GfxDriver::Math::Matrix2d<double> viewProjMatrix({0, 0, 0, 0, 0, 0});
 #endif  // HAVE_CUDA
   activeShader->setUniformAttribute("uProjectionViewProjMatrix",
                                     viewProjMatrix.getDataArrayRef());

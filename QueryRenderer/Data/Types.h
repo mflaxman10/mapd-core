@@ -1,11 +1,11 @@
 #ifndef QUERYRENDERER_DATA_TYPES_H_
 #define QUERYRENDERER_DATA_TYPES_H_
 
-#include <Rendering/Colors/ColorHCL.h>
-#include <Rendering/Colors/ColorHSL.h>
-#include <Rendering/Colors/ColorLAB.h>
-#include <Rendering/Colors/ColorRGBA.h>
-#include <Rendering/Renderer/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Colors/ColorHCL.h>
+#include <GfxDriver/Colors/ColorHSL.h>
+#include <GfxDriver/Colors/ColorLAB.h>
+#include <GfxDriver/Colors/ColorRGBA.h>
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
 #include <Shared/sqltypes.h>
 
 #include <memory>
@@ -92,77 +92,77 @@ struct TypeToQueryDataTypeSelector {};
 template <>
 struct TypeToQueryDataTypeSelector<uint32_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int32_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<float> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<uint64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<int64_t> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<double> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorRGBA> {
+struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorRGBA> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHSL> {
+struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorHSL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorLAB> {
+struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorLAB> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorHCL> {
+struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorHCL> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<Rendering::Colors::ColorUnion> {
+struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorUnion> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 template <>
 struct TypeToQueryDataTypeSelector<std::string> {
   static QueryDataType getQueryDataType();
-  static ::Rendering::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);
-QueryDataType convertToQueryDataType(const ::Rendering::GL::GLBufferAttrType gltype);
+QueryDataType convertToQueryDataType(const ::GfxDriver::GL::GLBufferAttrType gltype);
 QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo);
 
 template <QueryDataType dataType>
@@ -195,7 +195,7 @@ struct QueryDataTypeSelector<QueryDataType::INT64> {
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::COLOR> {
-  using type = Rendering::Colors::ColorUnion;
+  using type = GfxDriver::Colors::ColorUnion;
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::STRING> {

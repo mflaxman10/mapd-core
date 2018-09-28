@@ -1,10 +1,10 @@
 #ifndef QUERYRENDERER_INTEROP_QUERYBUFFER_H_
 #define QUERYRENDERER_INTEROP_QUERYBUFFER_H_
 
-#include <Rendering/Renderer/GL/Resources/GLIndexBuffer.h>
-#include <Rendering/Renderer/GL/Resources/GLIndirectDrawBuffer.h>
-#include <Rendering/Renderer/GL/Resources/GLShaderStorageBuffer.h>
-#include <Rendering/Renderer/GL/Resources/GLVertexBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLIndirectDrawBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShaderStorageBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
 #include "../QueryDataLayout.h"
 #include "../Types.h"
 
@@ -102,24 +102,24 @@ class QueryBuffer {
   virtual void reset() { _usedBytes = 0; }
 
   BufType getType() const { return _type; }
-  ::Rendering::GL::GLResourceType getGLResourceType() const {
+  ::GfxDriver::GL::GLResourceType getGLResourceType() const {
     CHECK(_bufRsrc);
     return _bufRsrc->getResourceType();
   }
 
-  ::Rendering::GL::GLBaseBufferShPtr getGLBufferPtr() const {
+  ::GfxDriver::GL::GLBaseBufferShPtr getGLBufferPtr() const {
     CHECK(_bufRsrc);
     return _bufRsrc;
   }
 
-  virtual ::Rendering::GL::GLBufferAttrType getAttributeType(
+  virtual ::GfxDriver::GL::GLBufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     THROW_RUNTIME_EX("QueryBuffer::getAttributeType() is undefined for " +
                      std::to_string(static_cast<int>(getType())));
   }
 
-  virtual ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(
+  virtual ::GfxDriver::GL::TypeGLShPtr getAttributeTypeGL(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     THROW_RUNTIME_EX("QueryBuffer::getAttributeTypeGL() is undefined for " +
@@ -140,7 +140,7 @@ class QueryBuffer {
   virtual operator std::string() const;
 
  protected:
-  Rendering::GL::GLBaseBufferShPtr _bufRsrc;
+  GfxDriver::GL::GLBaseBufferShPtr _bufRsrc;
 
   int32_t _getGpuId() const;
   void _setUsedBytes(uint64_t usedBytes) { _usedBytes = usedBytes; }
@@ -190,7 +190,7 @@ class BaseQueryLayoutBuffer : public QueryBuffer {
 };
 
 template <typename GLBufferType,
-          typename GLLayoutType = ::Rendering::GL::GLBaseBufferLayout>
+          typename GLLayoutType = ::GfxDriver::GL::GLBaseBufferLayout>
 class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  public:
   explicit QueryLayoutBuffer(
@@ -227,7 +227,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
         (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  ::Rendering::GL::GLBufferAttrType getAttributeType(
+  ::GfxDriver::GL::GLBufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
@@ -235,7 +235,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  ::Rendering::GL::TypeGLShPtr getAttributeTypeGL(
+  ::GfxDriver::GL::TypeGLShPtr getAttributeTypeGL(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
@@ -292,38 +292,38 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  * QueryLayoutBuffer specialization for SSBOs
  */
 template <>
-void QueryLayoutBuffer<::Rendering::GL::GLShaderStorageBuffer,
-                       ::Rendering::GL::GLShaderBlockLayout>::
+void QueryLayoutBuffer<::GfxDriver::GL::GLShaderStorageBuffer,
+                       ::GfxDriver::GL::GLShaderBlockLayout>::
     setQueryDataLayout(const bool useInt64,
                        const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes);
 
-class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::GLVertexBuffer> {
+class QueryVertexBuffer : public QueryLayoutBuffer<::GfxDriver::GL::GLVertexBuffer> {
  public:
   explicit QueryVertexBuffer(
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryVertexBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryVertexBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryVertexBuffer();
 
-  ::Rendering::GL::GLVertexBufferShPtr getGLVertexBufferPtr() const {
+  ::GfxDriver::GL::GLVertexBufferShPtr getGLVertexBufferPtr() const {
     return _getGLResource();
   }
 
@@ -335,21 +335,21 @@ class QueryVertexBuffer : public QueryLayoutBuffer<::Rendering::GL::GLVertexBuff
   }
 
  private:
-  void _initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
-                   ::Rendering::GL::BufferAccessType accessType,
-                   ::Rendering::GL::BufferAccessFreq accessFreq,
+  void _initBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+                   ::GfxDriver::GL::BufferAccessType accessType,
+                   ::GfxDriver::GL::BufferAccessFreq accessFreq,
                    uint64_t numBytes = 0);
 };
 
 class QueryResultVertexBuffer : public QueryVertexBuffer {
  public:
   using base_buffer_type = QueryVertexBuffer;
-  explicit QueryResultVertexBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
+  explicit QueryResultVertexBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                                    uint64_t numBytes,
-                                   ::Rendering::GL::BufferAccessType accessType =
-                                       ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-                                   ::Rendering::GL::BufferAccessFreq accessFreq =
-                                       ::Rendering::GL::BufferAccessFreq::DYNAMIC);
+                                   ::GfxDriver::GL::BufferAccessType accessType =
+                                       ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+                                   ::GfxDriver::GL::BufferAccessFreq accessFreq =
+                                       ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultVertexBuffer();
 };
@@ -360,39 +360,39 @@ class QueryIndexBuffer : public QueryBuffer {
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
-      Rendering::GL::GLResourceManager* rsrcMgr,
+      GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::GLIndexBuffer::IndexType indexType =
-          ::Rendering::GL::GLIndexBuffer::IndexType::UNSIGNED_INT,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::GLIndexBuffer::IndexType indexType =
+          ::GfxDriver::GL::GLIndexBuffer::IndexType::UNSIGNED_INT,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       const std::vector<uint16_t>& items,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndexBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       const std::vector<uint32_t>& items,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndexBuffer();
 
-  ::Rendering::GL::GLIndexBufferShPtr getGLIndexBufferPtr() const {
+  ::GfxDriver::GL::GLIndexBufferShPtr getGLIndexBufferPtr() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::GLIndexBuffer>(_bufRsrc);
+    return std::dynamic_pointer_cast<::GfxDriver::GL::GLIndexBuffer>(_bufRsrc);
   }
 
   int32_t numItems() const {
@@ -401,10 +401,10 @@ class QueryIndexBuffer : public QueryBuffer {
   }
 
  private:
-  void _initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
-                   ::Rendering::GL::GLIndexBuffer::IndexType indexType,
-                   ::Rendering::GL::BufferAccessType accessType,
-                   ::Rendering::GL::BufferAccessFreq accessFreq,
+  void _initBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+                   ::GfxDriver::GL::GLIndexBuffer::IndexType indexType,
+                   ::GfxDriver::GL::BufferAccessType accessType,
+                   ::GfxDriver::GL::BufferAccessFreq accessFreq,
                    uint64_t numBytes);
 };
 
@@ -412,53 +412,53 @@ class QueryResultIndexBuffer : public QueryIndexBuffer {
  public:
   using base_buffer_type = QueryIndexBuffer;
   explicit QueryResultIndexBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::GLIndexBuffer::IndexType indexType =
-          ::Rendering::GL::GLIndexBuffer::IndexType::UNSIGNED_INT,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::DYNAMIC);
+      ::GfxDriver::GL::GLIndexBuffer::IndexType indexType =
+          ::GfxDriver::GL::GLIndexBuffer::IndexType::UNSIGNED_INT,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndexBuffer();
 };
 
 class QueryShaderStorageBuffer
-    : public QueryLayoutBuffer<::Rendering::GL::GLShaderStorageBuffer,
-                               ::Rendering::GL::GLShaderBlockLayout> {
+    : public QueryLayoutBuffer<::GfxDriver::GL::GLShaderStorageBuffer,
+                               ::GfxDriver::GL::GLShaderBlockLayout> {
  public:
   explicit QueryShaderStorageBuffer(
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryShaderStorageBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryShaderStorageBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryShaderStorageBuffer();
 
-  ::Rendering::GL::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
+  ::GfxDriver::GL::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::GLShaderStorageBuffer>(_bufRsrc);
+    return std::dynamic_pointer_cast<::GfxDriver::GL::GLShaderStorageBuffer>(_bufRsrc);
   }
 
  private:
-  void _initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
-                   ::Rendering::GL::BufferAccessType accessType,
-                   ::Rendering::GL::BufferAccessFreq accessFreq,
+  void _initBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+                   ::GfxDriver::GL::BufferAccessType accessType,
+                   ::GfxDriver::GL::BufferAccessFreq accessFreq,
                    uint64_t numBytes = 0);
 };
 
@@ -466,12 +466,12 @@ class QueryResultShaderStorageBuffer : public QueryShaderStorageBuffer {
  public:
   using base_buffer_type = QueryShaderStorageBuffer;
   explicit QueryResultShaderStorageBuffer(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::BufferAccessType accessType =
-          Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          Rendering::GL::BufferAccessFreq::DYNAMIC);
+      ::GfxDriver::GL::BufferAccessType accessType =
+          GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultShaderStorageBuffer();
 };
@@ -482,28 +482,28 @@ class QueryIndirectVbo : public QueryBuffer {
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectVbo(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectVbo(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
-      const std::vector<::Rendering::GL::IndirectDrawVertexData>& items,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
+      const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& items,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndirectVbo();
 
-  ::Rendering::GL::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr() const {
+  ::GfxDriver::GL::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::GLIndirectDrawVertexBuffer>(
+    return std::dynamic_pointer_cast<::GfxDriver::GL::GLIndirectDrawVertexBuffer>(
         _bufRsrc);
   }
 
@@ -513,21 +513,21 @@ class QueryIndirectVbo : public QueryBuffer {
   }
 
  private:
-  void _initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
-                   ::Rendering::GL::BufferAccessType accessType,
-                   ::Rendering::GL::BufferAccessFreq accessFreq,
+  void _initBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+                   ::GfxDriver::GL::BufferAccessType accessType,
+                   ::GfxDriver::GL::BufferAccessFreq accessFreq,
                    uint64_t numBytes);
 };
 
 class QueryResultIndirectVbo : public QueryIndirectVbo {
  public:
   using base_buffer_type = QueryIndirectVbo;
-  explicit QueryResultIndirectVbo(::Rendering::GL::GLResourceManager* rsrcMgr,
+  explicit QueryResultIndirectVbo(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                                   uint64_t numBytes,
-                                  ::Rendering::GL::BufferAccessType accessType =
-                                      ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-                                  ::Rendering::GL::BufferAccessFreq accessFreq =
-                                      ::Rendering::GL::BufferAccessFreq::DYNAMIC);
+                                  ::GfxDriver::GL::BufferAccessType accessType =
+                                      ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+                                  ::GfxDriver::GL::BufferAccessFreq accessFreq =
+                                      ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndirectVbo();
 };
@@ -538,28 +538,28 @@ class QueryIndirectIbo : public QueryBuffer {
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectIbo(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
       uint64_t numBytes,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   explicit QueryIndirectIbo(
-      ::Rendering::GL::GLResourceManager* rsrcMgr,
-      const std::vector<::Rendering::GL::IndirectDrawIndexData>& items,
-      ::Rendering::GL::BufferAccessType accessType =
-          ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-      ::Rendering::GL::BufferAccessFreq accessFreq =
-          ::Rendering::GL::BufferAccessFreq::STATIC,
+      ::GfxDriver::GL::GLResourceManager* rsrcMgr,
+      const std::vector<::GfxDriver::GL::IndirectDrawIndexData>& items,
+      ::GfxDriver::GL::BufferAccessType accessType =
+          ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+      ::GfxDriver::GL::BufferAccessFreq accessFreq =
+          ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
   ~QueryIndirectIbo();
 
-  ::Rendering::GL::GLIndirectDrawIndexBufferShPtr getGLIndirectIboPtr() const {
+  ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr getGLIndirectIboPtr() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<::Rendering::GL::GLIndirectDrawIndexBuffer>(
+    return std::dynamic_pointer_cast<::GfxDriver::GL::GLIndirectDrawIndexBuffer>(
         _bufRsrc);
   }
 
@@ -569,21 +569,21 @@ class QueryIndirectIbo : public QueryBuffer {
   }
 
  private:
-  void _initBuffer(::Rendering::GL::GLResourceManager* rsrcMgr,
-                   ::Rendering::GL::BufferAccessType accessType,
-                   ::Rendering::GL::BufferAccessFreq accessFreq,
+  void _initBuffer(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+                   ::GfxDriver::GL::BufferAccessType accessType,
+                   ::GfxDriver::GL::BufferAccessFreq accessFreq,
                    uint64_t numBytes);
 };
 
 class QueryResultIndirectIbo : public QueryIndirectIbo {
  public:
   using base_buffer_type = QueryIndirectIbo;
-  explicit QueryResultIndirectIbo(::Rendering::GL::GLResourceManager* rsrcMgr,
+  explicit QueryResultIndirectIbo(::GfxDriver::GL::GLResourceManager* rsrcMgr,
                                   uint64_t numBytes,
-                                  ::Rendering::GL::BufferAccessType accessType =
-                                      ::Rendering::GL::BufferAccessType::DEVICE_LOCAL,
-                                  ::Rendering::GL::BufferAccessFreq accessFreq =
-                                      ::Rendering::GL::BufferAccessFreq::DYNAMIC);
+                                  ::GfxDriver::GL::BufferAccessType accessType =
+                                      ::GfxDriver::GL::BufferAccessType::DEVICE_LOCAL,
+                                  ::GfxDriver::GL::BufferAccessFreq accessFreq =
+                                      ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
   ~QueryResultIndirectIbo();
 };

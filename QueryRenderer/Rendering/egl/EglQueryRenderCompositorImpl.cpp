@@ -1,10 +1,10 @@
 #include "../../Scales/Scale.h"
 
-#include <Rendering/RenderError.h>
-#include <Rendering/Renderer/GL/GLResourceManager.h>
-#include <Rendering/Renderer/GL/OpenGLContext.h>
-#include <Rendering/Renderer/GL/egl/EglDisplayManager.h>
-#include <Rendering/ShaderCompiler/Builder.h>
+#include <GfxDriver/Drivers/GL/GLResourceManager.h>
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
+#include <GfxDriver/RenderError.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <Shared/scope.h>
 #include "../../QueryRenderManager.h"
 #include "../../QueryRenderer.h"
@@ -24,18 +24,18 @@ namespace QueryRenderer {
 namespace Impl {
 namespace EGL {
 
-using ::Rendering::GL::GLInterleavedBufferLayout;
-using ::Rendering::GL::GLInterleavedBufferLayoutShPtr;
-using ::Rendering::GL::GLResourceManagerShPtr;
-using ::Rendering::GL::GLShaderShPtr;
-using ::Rendering::GL::GLTexture2dArrayShPtr;
-using ::Rendering::GL::GLTexture2dShPtr;
-using ::Rendering::GL::GLVertexArrayShPtr;
-using ::Rendering::GL::GLVertexBufferShPtr;
-using ::Rendering::GL::OpenGLContext;
-using ::Rendering::GL::OpenGLContextShPtr;
+using ::GfxDriver::GL::GLInterleavedBufferLayout;
+using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLShaderShPtr;
+using ::GfxDriver::GL::GLTexture2dArrayShPtr;
+using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::GLVertexArrayShPtr;
+using ::GfxDriver::GL::GLVertexBufferShPtr;
+using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::GL::OpenGLContextShPtr;
 
-using ::Rendering::GL::GLTexture2dSampleProps;
+using ::GfxDriver::GL::GLTexture2dSampleProps;
 
 #ifdef HAVE_CUDA
 namespace {
@@ -126,7 +126,7 @@ CUgraphicsResource initCudaGraphicsResource(
   auto result = cuGraphicsGLRegisterImage(&rsrc, glTexId, glTarget, usageFlags);
 
   if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
-    throw ::Rendering::OutOfGpuMemoryError(
+    throw ::GfxDriver::OutOfGpuMemoryError(
         "Cuda error code=" + std::to_string(result) +
         ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu memory "
         "available on gpu " +
@@ -173,7 +173,7 @@ EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(
-    const ::Rendering::DeviceContextShPtr deviceContextPtr_,
+    const ::GfxDriver::DeviceContextShPtr deviceContextPtr_,
     const CUcontext& ctx)
     : deviceContextPtr(deviceContextPtr_), ctx(ctx) {
   CHECK(deviceContextPtr);
@@ -185,7 +185,7 @@ EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(
 EglQueryRenderCompositorImpl::CudaStateGuard::~CudaStateGuard() {
 #ifdef HAVE_CUDA
   if (mappedCudaRsrcs.size()) {
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
 
     unmapAllCudaRsrcs();
   }
@@ -275,7 +275,7 @@ const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     QueryRenderManager* prnt,
-    ::Rendering::DeviceContextShPtr deviceContextPtr,
+    ::GfxDriver::DeviceContextShPtr deviceContextPtr,
     const size_t width,
     const size_t height,
     const size_t numSamples,
@@ -307,7 +307,7 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
                                                   const bool supportsInt64) {
 #ifdef HAVE_CUDA
   auto gpuId = _deviceContextPtr->getGpuId();
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(_glContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(_glContext, false);
   GLResourceManagerShPtr rsrcMgr = _glContext->getResourceManager();
   auto shaderBuilder = _glContext->getShaderBuilder();
 
@@ -413,7 +413,7 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
     CHECK(perGpuItem != qrmPerGpuDataPtr->end())
         << itr.first << " " << qrmPerGpuDataPtr->size() << " "
         << (*qrmPerGpuDataPtr->begin())->gpuId;
-    ::Rendering::DeviceContext::ContextGuard ctx_guard(
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
         (*perGpuItem)->deviceContextPtr.get(), false);
     auto gpuIdx = itr.first - _startGpuId;
     CudaStateGuard cudaStateGuard((*perGpuItem)->deviceContextPtr, cudaCtxVector[gpuIdx]);
@@ -457,7 +457,7 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
     }
   }
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(_glContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(_glContext, false);
 
   auto gpuId = _deviceContextPtr->getGpuId();
   CudaStateGuard cudaStateGuard(this);
@@ -486,7 +486,7 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
     destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
   }
 #else
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(_glContext, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(_glContext, false);
 #endif
 }
 
@@ -494,7 +494,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 #ifdef HAVE_CUDA
   auto gpuId = _deviceContextPtr->getGpuId();
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(_glContext, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(_glContext, true);
 
   CudaStateGuard cudaStateGuard(this);
   if (_rgbaTextureArrays.size()) {
@@ -612,7 +612,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 }
 
 GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
-    ::Rendering::GL::OpenGLContext* glContext,
+    ::GfxDriver::GL::OpenGLContext* glContext,
     FboAttachment texType) {
   size_t width = getWidth();
   size_t height = getHeight();
@@ -658,7 +658,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
                                                        size_t depth) {
 #ifdef HAVE_CUDA
   GLResourceManagerShPtr rsrcMgr = nullptr;
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   auto gpuId = _deviceContextPtr->getGpuId();
   auto gpuIdx = gpuId - _startGpuId;
@@ -712,7 +712,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
 
 void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
 #ifdef HAVE_CUDA
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   // TODO(croot): should we cleanup any expired weak ptrs?
   size_t maxSize = 0;
   for (auto& itr : _consumedRsrcs) {
@@ -799,7 +799,7 @@ void EglQueryRenderCompositorImpl::registerAccumulatorTexture(GLTexture2dShPtr& 
 }
 
 void EglQueryRenderCompositorImpl::unregisterAccumulatorTexture(
-    const ::Rendering::GL::GLTexture2dShPtr& tex,
+    const ::GfxDriver::GL::GLTexture2dShPtr& tex,
     size_t accumIdx) {
   // TODO(croot): if the tex is not found at the accumIdx, should we indicate where it
   // can be found?
@@ -827,7 +827,7 @@ void EglQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
 }
 
 void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
-    ::Rendering::DeviceContext* srcDeviceContext,
+    ::GfxDriver::DeviceContext* srcDeviceContext,
     QueryFramebufferShPtr& framebufferPtr,
     const size_t width,
     const size_t height,
@@ -860,7 +860,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   std::unique_ptr<CudaStateGuard> localCudaStateGuard;
 
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   if (accumulatorScalePtr) {
     CHECK(_accumulationCpTextureArray && _accumulationTextureArray);
     CHECK_EQ(_accumulationCpTextureArray->getDepth(),
@@ -1128,7 +1128,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
                                                   const int passCnt,
                                                   ScaleShPtr& accumulatorScalePtr) {
 #ifdef HAVE_CUDA
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(_glContext);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(_glContext);
   _rndrCudaStateGuard->unmapAllCudaRsrcs();
 
   _framebufferPtr->setHitTest(accumulatorScalePtr ? false : doHitTest);
@@ -1249,7 +1249,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     for (auto& itr : _consumedRsrcs) {
       auto perGpuItem = _qrmPerGpuDataPtr->find(itr.first);
       CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
-      ::Rendering::DeviceContext::ContextGuard ctx_guard(
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           (*perGpuItem)->getDeviceContextShPtr().get());
       auto gpuIdx = itr.first - _startGpuId;
       CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContextShPtr(),
@@ -1353,7 +1353,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   _rndrCudaStateGuard = &cudaCtxGuard;
 
   GLTexture2dShPtr rgbaTex, idTex, id2Tex;
-  ::Rendering::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
 
   size_t numFbos = 0;
   for (auto& itr : _consumedRsrcs) {

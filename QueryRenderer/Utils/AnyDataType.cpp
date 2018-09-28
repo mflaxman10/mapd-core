@@ -1,6 +1,6 @@
 #include "AnyDataType.h"
-#include <Rendering/Colors/ColorUnion.h>
-#include <Rendering/Colors/Utils.h>
+#include <GfxDriver/Colors/ColorUnion.h>
+#include <GfxDriver/Colors/Utils.h>
 #include "../Marks/Enums.h"
 
 namespace QueryRenderer {
@@ -141,12 +141,12 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
       }
       case QueryDataType::COLOR: {
         if (_sz == -1) {
-          return getColorRef<::Rendering::Colors::ColorUnion>() ==
-                 other.getColorRef<::Rendering::Colors::ColorUnion>();
+          return getColorRef<::GfxDriver::Colors::ColorUnion>() ==
+                 other.getColorRef<::GfxDriver::Colors::ColorUnion>();
         } else {
-          return boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(
+          return boost::any_cast<const std::vector<::GfxDriver::Colors::ColorUnion>&>(
                      _val) ==
-                 boost::any_cast<const std::vector<::Rendering::Colors::ColorUnion>&>(
+                 boost::any_cast<const std::vector<::GfxDriver::Colors::ColorUnion>&>(
                      other._val);
         }
       }
@@ -335,7 +335,7 @@ AnyDataType::operator std::string() const {
           rtn += std::to_string(boost::any_cast<double>(_val));
           return rtn;
         case QueryDataType::COLOR:
-          rtn += std::string(boost::any_cast<::Rendering::Colors::ColorUnion>(_val));
+          rtn += std::string(boost::any_cast<::GfxDriver::Colors::ColorUnion>(_val));
           return rtn;
         case QueryDataType::STRING:
           rtn += std::string(boost::any_cast<std::string>(_val));

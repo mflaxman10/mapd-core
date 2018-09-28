@@ -11,7 +11,7 @@ template <typename T = unsigned int>
 class QueryIdMapPboPool
     : public BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t> {
  public:
-  QueryIdMapPboPool(const ::Rendering::GL::GLResourceManagerShPtr& rsrcMgr)
+  QueryIdMapPboPool(const ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr)
       : BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t>(rsrcMgr) {}
   ~QueryIdMapPboPool() {}
 

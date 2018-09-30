@@ -1245,7 +1245,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
                   crt_row[i], (*resultRowShapePtr)[i].get_type_info());
             }
           } else if (is_projection_query || isPolyCache) {
-            unusedProjIdx.push_back(std::make_pair(itr->second[idx], idx));
+            unusedProjIdx.emplace_back(itr->second[idx], idx);
           } else {
             throw std::runtime_error("get_result_row_for_pixel(): cannot find column " +
                                      colName + " in query cache.");

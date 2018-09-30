@@ -159,7 +159,7 @@ bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid,
 };
 
 void KafkaMgr::start_consumer() {
-  kafka_threads_.push_back(std::thread(&KafkaMgr::work, this));
+  kafka_threads_.emplace_back(&KafkaMgr::work, this);
   LOG(INFO) << "kafka consumer started, running as a part of HA group";
 };
 

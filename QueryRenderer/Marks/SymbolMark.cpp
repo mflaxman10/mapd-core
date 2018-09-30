@@ -744,7 +744,7 @@ void SymbolMark::_updateShader() {
 
       strokeShaders.push_back(circleStrokeVertSrc);
       strokeShaders.push_back(circleStrokeFragSrc);
-      strokeShaders.push_back("");
+      strokeShaders.emplace_back("");
     }
 
     if (!staticShape ||

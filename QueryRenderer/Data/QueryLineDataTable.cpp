@@ -1667,7 +1667,7 @@ std::vector<IndirectDrawVertexData> LineDataTable::_createLineVertexData() const
 
       // unsigned int vertex_count = 0;
       for (auto& lineData : (*lineDataVec)) {
-        vertexData.push_back(IndirectDrawVertexData(lineData.numVerts()));
+        vertexData.emplace_back(lineData.numVerts());
         // vertex_count += lineData.numVerts();
       }
     } break;
@@ -1696,8 +1696,7 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
       unsigned int vertex_count = 0;
       unsigned int index_count = 0;
       for (auto& lineData : (*lineDataVec)) {
-        indexData.push_back(
-            IndirectDrawIndexData(lineData.numVerts() + 2, index_count, vertex_count));
+        indexData.emplace_back(lineData.numVerts() + 2, index_count, vertex_count);
         vertex_count += lineData.numVerts();
         index_count += lineData.numVerts() + 2;
       }

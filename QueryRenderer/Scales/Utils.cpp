@@ -45,7 +45,7 @@ std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
               obj,
               "All items in the \"" + fieldsProp + "\" property must be strings. Item " +
                   RapidJSONUtils::getObjAsString(item) + " is not a string."));
-      columnNames.push_back(item.GetString());
+      columnNames.emplace_back(item.GetString());
     }
   }
 

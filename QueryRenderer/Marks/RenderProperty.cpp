@@ -373,7 +373,7 @@ void BaseRenderProperty::addToVboAttrMap(
   if (attrMapItr == attrMap.end()) {
     attrMap.insert({pair, {{_vboAttrName, _name}}});
   } else {
-    attrMapItr->second.push_back({_vboAttrName, _name});
+    attrMapItr->second.emplace_back(_vboAttrName, _name);
   }
 }
 

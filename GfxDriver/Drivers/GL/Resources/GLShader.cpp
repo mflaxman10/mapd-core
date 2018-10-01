@@ -5,7 +5,8 @@
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
 
-#include <glbinding/ContextInfo.h>
+#include <glbinding-aux/ContextInfo.h>
+#include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/extension.h>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -104,7 +105,7 @@ struct Uniform1ui64Attr : UniformAttrInfo {
   Uniform1ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform1ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -115,7 +116,7 @@ struct Uniform2ui64Attr : UniformAttrInfo {
   Uniform2ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform2ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -126,7 +127,7 @@ struct Uniform3ui64Attr : UniformAttrInfo {
   Uniform3ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform3ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -137,7 +138,7 @@ struct Uniform4ui64Attr : UniformAttrInfo {
   Uniform4ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform4ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -148,7 +149,7 @@ struct Uniform1i64Attr : UniformAttrInfo {
   Uniform1i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform1i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -159,7 +160,7 @@ struct Uniform2i64Attr : UniformAttrInfo {
   Uniform2i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform2i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -170,7 +171,7 @@ struct Uniform3i64Attr : UniformAttrInfo {
   Uniform3i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform3i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -181,7 +182,7 @@ struct Uniform4i64Attr : UniformAttrInfo {
   Uniform4i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
   void setAttr(const void* data, const GLint attrSize) {
-    CHECK(attrSize <= size && glbinding::ContextInfo::supported(
+    CHECK(attrSize <= size && glbinding::aux::ContextInfo::supported(
                                   {GLextension::GL_NV_vertex_attrib_integer_64bit}));
     MAPD_CHECK_GL_ERROR(
         glUniform4i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -681,7 +682,7 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
     usePublicAddAttr = true;
   }
 
-  if (glbinding::ContextInfo::supported(
+  if (glbinding::aux::ContextInfo::supported(
           {GLextension::GL_NV_vertex_attrib_integer_64bit})) {
     switch (type) {
       case GL_INT64_NV:
@@ -1082,7 +1083,7 @@ static GLint linkProgram(const GLuint& programId, std::string& errStr) {
 static std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
                                                                  const GLint size,
                                                                  const GLuint location) {
-  if (glbinding::ContextInfo::supported(
+  if (glbinding::aux::ContextInfo::supported(
           {GLextension::GL_NV_vertex_attrib_integer_64bit})) {
     switch (type) {
       case GL_INT64_NV:

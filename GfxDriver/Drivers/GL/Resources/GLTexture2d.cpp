@@ -1,4 +1,5 @@
 #include "GLTexture2d.h"
+#include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"

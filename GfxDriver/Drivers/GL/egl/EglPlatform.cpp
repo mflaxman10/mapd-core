@@ -169,7 +169,7 @@ void EglPlatform::_createInitContext() {
       MAPD_CHECK_EGL_ERROR(eglCreateContext(_initDisplay, eglCfg, EGL_NO_CONTEXT, NULL));
   MAPD_CHECK_EGL_ERROR(eglMakeCurrent(_initDisplay, eglSurf, eglSurf, _initContext));
 
-  glbinding::Binding::initialize(false);
+  glbinding::Binding::initialize(eglGetProcAddress, false);
   glbinding::Binding::useCurrentContext();
 
   const char* glVersion =

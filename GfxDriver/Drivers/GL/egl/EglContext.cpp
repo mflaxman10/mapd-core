@@ -87,7 +87,7 @@ void EglContext::_createContext(EglWindowShPtr windowPtr,
                     "Error: EglContext: Context creation failed.");
 
   // Initialize the new context with the loader
-  ::glbinding::Binding::initialize(false);
+  ::glbinding::Binding::initialize(eglGetProcAddress, false);
 }
 
 }  // namespace GL

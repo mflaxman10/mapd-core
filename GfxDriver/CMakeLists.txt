@@ -80,16 +80,10 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
 
   list(APPEND GFXDRIVER_DEFS "-DMAPDGL")
 
-  # TODO(croot): currently the glbinding build from the dependencies script is EGL-only
-  # Until glbinding version 3 comes out we'll need to continue to pull from the
-  # fork at https://github.com/vastcharade/glbinding/archive/v2.1.4_egl.tar.gz
-  # If we want glx support, we'd need the dependencies script to build two versions
-  # of glbinding, one built against glx, the other against egl
-  # Version 3 of glbinding is supposed to make this agnostic and work for either
-  # at run-time.
   find_package(GLBinding REQUIRED)
   list(APPEND GFXDRIVER_INCLUDE_DIRS "${glbinding_INCLUDE_DIR}")
-  list(APPEND GFXDRIVER_LIBS "${glbinding_LIBRARIES}")
+  list(APPEND GFXDRIVER_LIBS glbinding::glbinding glbinding::glbinding-aux)
+
 endif()
 
 add_library(GfxDriver ${GFXDRIVER_SOURCES})

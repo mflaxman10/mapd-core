@@ -1,6 +1,7 @@
 #include "MapDGL.h"
 #include "../../RenderError.h"
 
+#include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
 
 using namespace gl;

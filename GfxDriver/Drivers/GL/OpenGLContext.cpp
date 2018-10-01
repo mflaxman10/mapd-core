@@ -1,6 +1,4 @@
 #include <glbinding/Binding.h>
-#include <glbinding/ContextInfo.h>
-#include <glbinding/gl/extension.h>
 #include <glbinding/gl/gl.h>
 
 #include <Shared/scope.h>

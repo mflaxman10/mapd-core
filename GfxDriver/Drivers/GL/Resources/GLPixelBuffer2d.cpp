@@ -1,4 +1,5 @@
 #include "GLPixelBuffer2d.h"
+#include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
 #include <cstring>
 #include <sstream>

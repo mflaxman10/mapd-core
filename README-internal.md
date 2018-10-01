@@ -173,11 +173,11 @@ Most build dependencies are available via APT. Thrift is the one exception and m
     make install
     popd
 
-    wget --continue https://github.com/vastcharade/glbinding/archive/v2.1.4_egl.tar.gz
-    tar xvf v2.1.4_egl.tar.gz
-    mkdir -p glbinding-2.1.4_egl/build
-    pushd glbinding-2.1.4_egl/build
-    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local/mapd-deps -DOPTION_BUILD_DOCS=OFF -DOPTION_BUILD_EXAMPLES=OFF -DOPTION_BUILD_GPU_TESTS=OFF -DOPTION_BUILD_TESTS=OFF -DOPTION_BUILD_TOOLS=OFF -DOPTION_BUILD_WITH_BOOST_THREAD=OFF ..
+    wget --continue https://github.com/cginternals/glbinding/archive/v3.0.2.tar.gz
+    tar xvf v3.0.2.tar.gz
+    mkdir -p glbinding-v3.0.2/build
+    pushd glbinding-v3.0.2/build
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local/mapd-deps -DOPTION_BUILD_DOCS=OFF -DOPTION_BUILD_EXAMPLES=OFF -DOPTION_BUILD_TESTS=OFF -DOPTION_BUILD_TOOLS=OFF -DOPTION_BUILD_WITH_BOOST_THREAD=OFF ..
     make -j $(nproc)
     make install
     popd

@@ -323,8 +323,8 @@ void check_leaf_layout_consistency(
   for (const auto& rs : leaf_results) {
     const auto& layout = rs->getQueryMemDesc();
     CHECK(ref_layout == layout);
-    if (layout.getGroupByColRangeType() != GroupByColRangeType::MultiCol &&
-        layout.getGroupByColRangeType() != GroupByColRangeType::Projection) {
+    if (layout.getQueryDescriptionType() != QueryDescriptionType::GroupByBaselineHash &&
+        layout.getQueryDescriptionType() != QueryDescriptionType::Projection) {
       CHECK_EQ(ref_layout.getEntryCount(), layout.getEntryCount());
     }
     // TODO(adb): the below check might be unnecessary since presumably the `ref_layout`

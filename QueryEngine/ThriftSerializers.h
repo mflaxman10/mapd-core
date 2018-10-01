@@ -30,17 +30,16 @@
 
 namespace ThriftSerializers {
 
-#define THRIFT_LAYOUT_CASE(layout)  \
-  case GroupByColRangeType::layout: \
+#define THRIFT_LAYOUT_CASE(layout)   \
+  case QueryDescriptionType::layout: \
     return TResultSetLayout::layout;
 
-inline TResultSetLayout::type layout_to_thrift(const GroupByColRangeType layout) {
+inline TResultSetLayout::type layout_to_thrift(const QueryDescriptionType layout) {
   switch (layout) {
-    THRIFT_LAYOUT_CASE(OneColKnownRange)
-    THRIFT_LAYOUT_CASE(MultiColPerfectHash)
-    THRIFT_LAYOUT_CASE(MultiCol)
+    THRIFT_LAYOUT_CASE(GroupByPerfectHash)
+    THRIFT_LAYOUT_CASE(GroupByBaselineHash)
     THRIFT_LAYOUT_CASE(Projection)
-    THRIFT_LAYOUT_CASE(Scan)
+    THRIFT_LAYOUT_CASE(NonGroupedAggregate)
     default:
       CHECK(false);
   }
@@ -51,15 +50,14 @@ inline TResultSetLayout::type layout_to_thrift(const GroupByColRangeType layout)
 
 #define UNTHRIFT_LAYOUT_CASE(layout) \
   case TResultSetLayout::layout:     \
-    return GroupByColRangeType::layout;
+    return QueryDescriptionType::layout;
 
-inline GroupByColRangeType layout_from_thrift(const TResultSetLayout::type layout) {
+inline QueryDescriptionType layout_from_thrift(const TResultSetLayout::type layout) {
   switch (layout) {
-    UNTHRIFT_LAYOUT_CASE(OneColKnownRange)
-    UNTHRIFT_LAYOUT_CASE(MultiColPerfectHash)
-    UNTHRIFT_LAYOUT_CASE(MultiCol)
+    UNTHRIFT_LAYOUT_CASE(GroupByPerfectHash)
+    UNTHRIFT_LAYOUT_CASE(GroupByBaselineHash)
     UNTHRIFT_LAYOUT_CASE(Projection)
-    UNTHRIFT_LAYOUT_CASE(Scan)
+    UNTHRIFT_LAYOUT_CASE(NonGroupedAggregate)
     default:
       CHECK(false);
   }

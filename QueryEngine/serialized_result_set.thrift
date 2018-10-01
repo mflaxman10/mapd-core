@@ -1,11 +1,10 @@
 include "mapd.thrift"
 
 enum TResultSetLayout {
-  OneColKnownRange,
-  MultiColPerfectHash,
-  MultiCol,
+  GroupByPerfectHash,
+  GroupByBaselineHash,
   Projection,
-  Scan
+  NonGroupedAggregate
 }
 
 struct TColWidths {

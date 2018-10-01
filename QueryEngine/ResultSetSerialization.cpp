@@ -16,7 +16,7 @@
 
 std::string ResultSet::serialize() const {
   if (!just_explain_ &&
-      (query_mem_desc_.getGroupByColRangeType() == GroupByColRangeType::Projection ||
+      (query_mem_desc_.getQueryDescriptionType() == QueryDescriptionType::Projection ||
        !permutation_.empty())) {
     return serializeProjection();
   }
@@ -253,7 +253,7 @@ std::string ResultSet::serializeProjection() const {
                            // redundant since we only serialize non-empty entries.
 
   auto proj_query_mem_desc = query_mem_desc_;
-  proj_query_mem_desc.setGroupByColRangeType(GroupByColRangeType::Projection);
+  proj_query_mem_desc.setQueryDescriptionType(QueryDescriptionType::Projection);
   proj_query_mem_desc.setHasKeylessHash(false);
   proj_query_mem_desc.resetGroupColWidths({8});
   proj_query_mem_desc.clearTargetGroupbyIndices();

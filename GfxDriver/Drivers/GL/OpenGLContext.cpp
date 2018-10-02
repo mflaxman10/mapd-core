@@ -10,6 +10,8 @@
 #include "OpenGLContext.h"
 #include "Resources/GLFramebuffer.h"
 
+#include "../../DriverInstance.h"
+
 #include <array>
 #include <thread>
 
@@ -19,6 +21,12 @@ namespace GfxDriver {
 namespace GL {
 
 using Colors::ColorRGBA;
+
+OpenGLContext::OpenGLContext(BaseDriverShPtr prnt, const RendererSettings& settings)
+    : DeviceContext(settings)
+    , _bindState()
+    , _supports64BitIntAttribs(
+          prnt->queryCapability(DriverCapability::Int64VertexAttribs)) {}
 
 GLResourceManagerShPtr OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(

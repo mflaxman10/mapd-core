@@ -52,6 +52,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/GLIndirectDrawBuffer.cpp 
     Drivers/GL/Resources/GLPixelBuffer2d.cpp 
     Drivers/GL/Resources/GLShader.cpp 
+    Drivers/GL/Resources/GLShaderAttrInfo.cpp
     Drivers/GL/Resources/GLShaderBlockLayout.cpp 
     Drivers/GL/Resources/GLTexture2d.cpp 
     Drivers/GL/Resources/GLTexture2dArray.cpp 

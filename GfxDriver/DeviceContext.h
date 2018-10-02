@@ -1,12 +1,13 @@
 #ifndef GFXDRIVER_DEVICE_CONTEXT_H_
 #define GFXDRIVER_DEVICE_CONTEXT_H_
 
-#include "ShaderCompiler/Types.h"
+#include "Enums.h"
 #include "Types.h"
 
 #include "Colors/Types.h"
 #include "Settings/RendererSettings.h"
 #include "Settings/WindowSettings.h"
+#include "ShaderCompiler/Types.h"
 
 #include <mutex>
 #include <vector>
@@ -49,7 +50,9 @@ class DeviceContext {
   bool isActiveOnCurrentThread();
   void makeInactive();
 
+  // System accessors
   ShaderCompiler::BuilderShPtr getShaderBuilder() const;
+  const bool queryDriverCapability(const DriverCapability flag) const;
 
   // TODO(scb): Move these to a rasterizer state controlling class
   virtual void setClearColor(const Colors::ColorRGBA& color) = 0;

@@ -155,7 +155,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   bool _addingAttrs;
 
   friend class ::GfxDriver::GL::GLShader;
-  friend struct ::GfxDriver::GL::detail::ShaderBlockAttrInfo;
+  friend struct ::GfxDriver::GL::ShaderBlockAttrInfo;
 };
 
 }  // namespace GL

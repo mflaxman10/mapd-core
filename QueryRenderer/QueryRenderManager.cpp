@@ -4,6 +4,7 @@
 #include "Utils/TimeUtils.h"
 
 #include <GfxDriver/DriverInstance.h>
+#include <GfxDriver/Enums.h>
 #include <GfxDriver/ShaderCompiler/Builder.h>
 #include <GfxDriver/ShaderCompiler/Library.h>
 #include <QueryEngine/Rendering/RenderInfo.h>

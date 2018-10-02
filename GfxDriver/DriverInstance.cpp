@@ -32,7 +32,7 @@ DriverInstance::DriverInstance(DriverType type,
 
   switch (type) {
     case DriverType::OpenGL:
-      _driverPtr = std::make_unique<GL::OpenGLDriver>();
+      _driverPtr = std::make_shared<GL::OpenGLDriver>();
       break;
     case DriverType::Vulkan:
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
@@ -41,7 +41,7 @@ DriverInstance::DriverInstance(DriverType type,
       THROW_RUNTIME_EX("Unknown GfxDriver type " +
                        std::to_string(static_cast<int>(type)));
   }
-  LOG(INFO) << "GfxDriver: " << _driverPtr->_getName() << ".";
+  LOG(INFO) << "GfxDriver: " << _driverPtr->getName() << ".";
 
   shaderBuilder->init(_driverPtr->_getShaderTypeDefinesMacro(),
                       _driverPtr->_getShaderExtensionStr());
@@ -51,12 +51,12 @@ DriverInstance::~DriverInstance() {}
 
 bool DriverInstance::queryCapability(DriverCapability cap) const {
   CHECK(_driverPtr != nullptr);
-  return _driverPtr->_queryCapability(cap);
+  return _driverPtr->queryCapability(cap);
 }
 
 uint32_t DriverInstance::getNumGpus() const {
   CHECK(_driverPtr != nullptr);
-  return _driverPtr->_getNumGpus();
+  return _driverPtr->getNumGpus();
 }
 
 DeviceContextShPtr DriverInstance::createDeviceContext(
@@ -65,7 +65,7 @@ DeviceContextShPtr DriverInstance::createDeviceContext(
   CHECK(_driverPtr != nullptr);
 
   auto deviceContextPtr =
-      _driverPtr->_createDeviceContext(windowSettings, rendererSettings);
+      _driverPtr->_createDeviceContext(_driverPtr, windowSettings, rendererSettings);
 
   RUNTIME_EX_ASSERT(deviceContextPtr != nullptr, "Failed to create DeviceContext");
 

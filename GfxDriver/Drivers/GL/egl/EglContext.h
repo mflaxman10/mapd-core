@@ -11,7 +11,9 @@ namespace GL {
 
 class EglContext : public OpenGLContext {
  public:
-  explicit EglContext(const RendererSettings& settings, const DeviceId gpuId);
+  explicit EglContext(BaseDriverShPtr prnt,
+                      const RendererSettings& settings,
+                      const DeviceId gpuId);
   ~EglContext();
 
   // from DeviceContext

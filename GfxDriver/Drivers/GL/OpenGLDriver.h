@@ -7,10 +7,6 @@
 namespace GfxDriver {
 namespace GL {
 
-namespace EGL {
-class EglGLPlatform;
-}
-
 /**
  * Base class for OpenGL driver implementations. Handles some of the common required
  * methods that are not implementation specific.
@@ -20,14 +16,16 @@ class OpenGLDriver : public BaseDriver {
   OpenGLDriver();
   virtual ~OpenGLDriver();
 
+  // from BaseDriver
+  std::string getName() const final { return "OpenGL"; }
+
+  uint32_t getNumGpus() const final;
+  bool queryCapability(const DriverCapability cap) const final;
+
  private:
-  std::string _getName() const final { return "OpenGL"; }
-
-  uint32_t _getNumGpus() const final;
-  bool _queryCapability(const DriverCapability cap) const final;
-
   // From BaseDriver
   DeviceContextShPtr _createDeviceContext(
+      const BaseDriverShPtr prnt,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings) final;
 

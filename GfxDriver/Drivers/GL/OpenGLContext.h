@@ -20,13 +20,14 @@ namespace GL {
 
 class OpenGLContext : public DeviceContext {
  public:
-  OpenGLContext(const RendererSettings& settings)
-      : DeviceContext(settings), _bindState() {}
-
+  OpenGLContext(BaseDriverShPtr prnt, const RendererSettings& settings);
   virtual ~OpenGLContext() {}
 
   // GLDeviceContext
   GLResourceManagerShPtr getResourceManager() const;
+
+  // Capabilities
+  bool support64BitIntAttribs() const { return _supports64BitIntAttribs; }
 
   // State related functions
 
@@ -264,6 +265,7 @@ class OpenGLContext : public DeviceContext {
   void _createResourceManager(DeviceContextShPtr prnt) final;
 
   GLBindState _bindState;
+  bool _supports64BitIntAttribs;
 };
 
 // specializations

@@ -1,9 +1,11 @@
 #ifndef GFXDRIVER_DRIVERINSTANCE_H_
 #define GFXDRIVER_DRIVERINSTANCE_H_
 
+#include "Enums.h"
+#include "Types.h"
+
 #include "Settings/Types.h"
 #include "ShaderCompiler/Types.h"
-#include "Types.h"
 
 #include <cstdint>
 #include <string>
@@ -15,23 +17,6 @@ namespace GfxDriver {
  * Maximum number of render devices currently supported by the GfxDriver api.
  * */
 const uint32_t maxRenderDevices = 32;
-
-/**
- * Optional capability flags that can be retrieved via queryCapability. These
- * allow checking for features that we will take advantage of if available like
- * 64-bit vertex attributes and pipeline statistics, along with in-development
- * features such as Spir-V support. If an optional feature becomes mandatory, the
- * flag will be deprecated and later removed.
- * */
-enum class DriverCapability : uint8_t {
-  Int64VertexAttribs,
-  NoError,
-  SpirV,
-  PipelineStats,
-  ShaderAtomicCounter,
-  ExternalMemoryObject,
-  ExternalSemaphore
-};
 
 /**
  * Public interface for selecting and configuring the graphics driver,
@@ -46,9 +31,8 @@ class DriverInstance {
   explicit DriverInstance(DriverType type, ShaderCompiler::BuilderShPtr shaderBuilder);
   ~DriverInstance();
 
-  bool queryCapability(const DriverCapability cap) const;
-
   uint32_t getNumGpus() const;
+  bool queryCapability(DriverCapability cap) const;
 
   //! Configure device for rendering.
   DeviceContextShPtr createDeviceContext(
@@ -62,7 +46,7 @@ class DriverInstance {
  private:
   static const std::thread::id _mainThread;
 
-  BaseDriverUqPtr _driverPtr;
+  BaseDriverShPtr _driverPtr;
   ShaderCompiler::BuilderShPtr _shaderBuilder;
 };
 
@@ -78,13 +62,19 @@ class BaseDriver {
   BaseDriver(const BaseDriver&) = delete;
   BaseDriver& operator=(const BaseDriver&) = delete;
 
+  /**
+   * Methods in the public scope are primarily for access by created DeviceContexts
+   * and should not change the internal state of the driver implementation.
+   * If you can't make it const, it probably shouldn't be here!
+   * */
+  virtual std::string getName() const = 0;
+
+  virtual bool queryCapability(const DriverCapability cap) const = 0;
+  virtual uint32_t getNumGpus() const = 0;
+
  private:
-  virtual std::string _getName() const = 0;
-
-  virtual bool _queryCapability(const DriverCapability cap) const = 0;
-  virtual uint32_t _getNumGpus() const = 0;
-
   virtual DeviceContextShPtr _createDeviceContext(
+      const BaseDriverShPtr prnt,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings) = 0;
 

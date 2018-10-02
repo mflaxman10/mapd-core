@@ -42,7 +42,7 @@ OpenGLDriver::OpenGLDriver() {
   _initializePlatform();
 
   GLBaseBufferLayout::initializeAttributeTypes(
-      _queryCapability(DriverCapability::Int64VertexAttribs));
+      queryCapability(DriverCapability::Int64VertexAttribs));
 
   // Check OpenGL version >= 4.5
   MajorMinorPair gl_vers = _platformPtr->_getOpenGLVersion();
@@ -67,8 +67,12 @@ void OpenGLDriver::_initializePlatform() {
   _initExtensionsAndCapabilities();
 }
 
-bool OpenGLDriver::_queryCapability(const DriverCapability cap) const {
+bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
   return _driverCapabilities.find(cap) != _driverCapabilities.end();
+}
+
+uint32_t OpenGLDriver::getNumGpus() const {
+  return _platformPtr->_getNumGpus();
 }
 
 bool OpenGLDriver::_supportsGLExtension(const std::string& extStr) const {
@@ -79,15 +83,11 @@ bool OpenGLDriver::_supportsSpirvExtension(const std::string& extStr) const {
   return _supportedSpirvExtensions.find(extStr) != _supportedSpirvExtensions.end();
 }
 
-uint32_t OpenGLDriver::_getNumGpus() const {
-  return _platformPtr->_getNumGpus();
-}
-
 DeviceContextShPtr OpenGLDriver::_createDeviceContext(
+    const BaseDriverShPtr prnt,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
-  // TODO(scb): check required versus available OpenGL version
-  return _platformPtr->_createDeviceContext(windowSettings, rendererSettings);
+  return _platformPtr->_createDeviceContext(prnt, windowSettings, rendererSettings);
 }
 
 void OpenGLDriver::_initExtensionsAndCapabilities() {
@@ -116,7 +116,7 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
   }
 
   // Gather spir-v extension list if available
-  if (_queryCapability(DriverCapability::SpirV)) {
+  if (queryCapability(DriverCapability::SpirV)) {
     _supportedSpirvExtensions.clear();
     GLint num_spirv_extensions;
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
@@ -211,7 +211,7 @@ std::string OpenGLDriver::_getShaderTypeDefinesMacro() const {
       "\n"
       "#define UNSIGNED_INT_VEC4 " +
       std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
-  if (_queryCapability(DriverCapability::Int64VertexAttribs)) {
+  if (queryCapability(DriverCapability::Int64VertexAttribs)) {
     rtn +=
         ""
         "#define UNSIGNED_INT64_NV " +

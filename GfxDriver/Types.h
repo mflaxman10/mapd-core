@@ -5,14 +5,11 @@
 
 namespace GfxDriver {
 
-/** Driver API in use **/
-enum class DriverType : uint8_t { OpenGL, Vulkan };
-
 class DriverInstance;
 using DriverInstanceShPtr = std::shared_ptr<DriverInstance>;
 
 class BaseDriver;
-using BaseDriverUqPtr = std::unique_ptr<BaseDriver>;
+using BaseDriverShPtr = std::shared_ptr<BaseDriver>;
 
 /** Device handle. This should be used to identify a logical device
  *  and treated as an opaque type. Currently it is enforced that this

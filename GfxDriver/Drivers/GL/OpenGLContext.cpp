@@ -677,7 +677,7 @@ void OpenGLContext::_cleanupResources() {
 }
 
 void OpenGLContext::flush() {
-  MAPD_CHECK_GL_ERROR(glFlush);
+  MAPD_CHECK_GL_ERROR(glFlush());
 }
 
 void OpenGLContext::finish() {

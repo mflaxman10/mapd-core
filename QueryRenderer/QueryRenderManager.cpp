@@ -93,6 +93,8 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
       lineBufferShPtrs.verts->setBufferLayout(
           vertLayoutPtr->convertToBufferLayout(useInt64), usedBytes, 0);
     }
+  } else if (vertLayoutPtr && !vertLayoutPtr->hasBeenConverted()) {
+    vertLayoutPtr->convertToBufferLayout(useInt64);
   }
 
   if (lineBufferShPtrs.perRowData) {
@@ -103,6 +105,8 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
       lineBufferShPtrs.perRowData->setBufferLayout(
           ssboLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, 0);
     }
+  } else if (ssboLayoutPtr && !ssboLayoutPtr->hasBeenConverted()) {
+    ssboLayoutPtr->convertToSSBOLayout(useInt64);
   }
 
   if (lineBufferShPtrs.indices) {

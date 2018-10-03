@@ -22,7 +22,7 @@ if(ENABLE_CUDA)
       -D_FORCE_INLINES
       ${MAPD_DEFINITIONS}
       -arch sm_30
-      -std=c++11
+      -std=c++14
       ${NVCC_BUILD_TYPE_ARGS}
       -c ${CMAKE_CURRENT_SOURCE_DIR}/VegaRenderTestCudaSetup.cu
     )

@@ -63,7 +63,7 @@ if(ENABLE_CUDA)
         -D_FORCE_INLINES
         ${MAPD_DEFINITIONS}
         -arch sm_30
-        -std=c++11
+        -std=c++14
         -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
         ${NVCC_BUILD_TYPE_ARGS}
         -c ${CMAKE_CURRENT_SOURCE_DIR}/Data/Transforms/thrust/QueryDataThrustAggregator.cu
@@ -81,7 +81,7 @@ if(ENABLE_CUDA)
       -D_FORCE_INLINES
       ${MAPD_DEFINITIONS}
       -arch sm_30
-      -std=c++11
+      -std=c++14
       -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
       ${NVCC_BUILD_TYPE_ARGS}
       -c ${CMAKE_CURRENT_SOURCE_DIR}/Projections/Mercator/MercatorImpl.cu

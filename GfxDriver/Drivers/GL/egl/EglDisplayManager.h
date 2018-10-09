@@ -44,6 +44,8 @@ class EglDisplayManager {
   EglDisplayShPtr _openEGLDisplay(uint32_t deviceNum,
                                   int& eglMajorVersion,
                                   int& eglMinorVersion);
+
+  friend class EglPlatform;
 };
 
 }  // namespace GL

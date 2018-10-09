@@ -3,6 +3,7 @@
 #version 450 core
 #extension GL_ARB_shader_draw_parameters : require
 
+#define supportsGeoAccum 1  // set to 1 to handle accumulation rendering in a geometry shader
 #define useSSBO <useSSBO>
 
 #define inTx <inTxType>

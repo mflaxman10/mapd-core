@@ -30,7 +30,7 @@ LineMark::LineMark(const Value& obj,
                    const rapidjson::Pointer& objPath,
                    const QueryRendererContextShPtr& ctx)
     : BaseMark(GeomType::LINES, ctx, obj, objPath, QueryDataTableBaseType::LINE, true)
-    , _strokeColor(this, "strokeColor", ctx, true, false)
+    , _strokeColor(this, "strokeColor", ctx, true, true)
     , _strokeWidth(this, "strokeWidth", ctx)
     , _strokeOpacity(this, "strokeOpacity", ctx)
     , _lineJoin(this,
@@ -271,6 +271,10 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
     boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
   }
 
+  // setup the geom shader for potential accumulation rendering
+  boost::replace_first(
+      shaderSrcs[2], "<doStrokeAccum>", std::to_string(_strokeColor.hasAccumulator()));
+
   // Inject all the remaining code
   BaseMark::_insertPropertyCodeInShaderSrcs(shaderSrcs,
                                             props,
@@ -447,14 +451,12 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   }
 
   for (auto prop : _uniformProps) {
-    if (props.find(prop) != props.end() &&
-        activeShader->hasUniformAttribute(prop->getName())) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-      if (scalePtr != nullptr) {
-        scalePtr->bindUniformsToRenderer(
-            activeShader, subroutines, "_" + prop->getName());
-      }
+    const auto& scalePtr = prop->getScaleReference();
+    if (scalePtr != nullptr) {
+      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    }
 
+    if (activeShader->hasUniformAttribute(prop->getName())) {
       prop->bindUniformToRenderer(activeShader, prop->getName());
     }
   }

@@ -29,6 +29,8 @@ uniform Viewport viewport;
 #define usePerVertOpacity <usePerVertOpacity>
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 
+#define doStrokeAccum <doStrokeAccum>
+
 // start input data
 in inTid gId[];
 in vec4 gColor[];
@@ -37,6 +39,9 @@ in float gStrokeWidth[];
 in float gStrokeOpacity[];
 in int gLineJoin[];
 in float gMiterLimit[];
+#if doStrokeAccum == 1
+in int gAccumIdx[];
+#endif
 // end input data
 
 #define useSSBO <useSSBO>
@@ -63,6 +68,9 @@ flat out float fOpacity;
 out float fStrokeOpacity;
 #else
 flat out float fStrokeOpacity;
+#endif
+#if doStrokeAccum == 1
+flat out int accumIdx;
 #endif
 // end output data
 
@@ -423,6 +431,12 @@ void emitShapeInfo() {
   fLineJoin = gLineJoin[1];
 }
 
+#if doStrokeAccum == 1
+void emitAccumInfo() {
+  accumIdx = gAccumIdx[1];
+}
+#endif
+
 void renderStroke(
   in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
   in inTid id1,
@@ -511,6 +525,9 @@ void renderStroke(
     bool swap = (dot(prevLineNorm, nextLineNorm) < 0);
 
     emitShapeInfo();
+#if doStrokeAccum == 1
+    emitAccumInfo();
+#endif
     if (fLineJoin == 0) {
       emitBevelVertexData(
         pos1, zw1,
@@ -591,7 +608,11 @@ void renderStroke(
 }
 
 void main() {
+#if doStrokeAccum == 1
+  if (true) { // force geometry build for all lines when doing accumulation rendering
+#else
   if (gColor[1].a > 0.0) {
+#endif
     vec2 pos0 = gl_in[0].gl_Position.xy;
     vec2 pos1 = gl_in[1].gl_Position.xy;
     vec2 pos2 = gl_in[2].gl_Position.xy;

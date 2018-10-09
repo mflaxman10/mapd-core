@@ -751,6 +751,7 @@ void SymbolMark::_updateShader() {
         _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
       boost::replace_first(strokeVertSrc, "<isCircle>", "0");
       std::string strokeGeomSrc(builder->getTemplate("Marks/lineTemplate.geom"));
+      boost::replace_first(strokeGeomSrc, "<doStrokeAccum>", std::to_string(false));
       std::string strokeFragSrc(builder->getTemplate("Marks/lineTemplate.frag"));
       strokeShaders.push_back(strokeVertSrc);
       strokeShaders.push_back(strokeFragSrc);

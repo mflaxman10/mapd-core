@@ -753,6 +753,7 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnio
 
   ::GfxDriver::Colors::ColorType getColorType() const;
   bool isColorPacked() const;
+  bool hasAccumulator() const;
 
  private:
   enum class ColorInitType { FROM_STRING = 0, FROM_PACKED_UINT };

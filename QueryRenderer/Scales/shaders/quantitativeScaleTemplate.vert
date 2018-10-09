@@ -30,7 +30,11 @@ subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name
 #define doAccum_QuantitativeScale_<name> <doAccum>
 
 #if doAccum_QuantitativeScale_<name> == 1
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
 flat out int accumIdx;   // the ordinal domain index for accumulations
+#endif
 #else
 
 subroutine domainType_<name> QuantTransformFunc_<name>(in domainType_<name>);
@@ -138,8 +142,12 @@ rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
   int idx1, idx2;
 
 #if doAccum_QuantitativeScale_<name> == 1
+#if supportsGeoAccum == 1
+  gAccumIdx = 0;
+#else
   accumIdx = 0;
-  return uRanges_<name>[accumIdx];
+#endif
+  return uRanges_<name>[0];
 #else
   if (isNullValFunc_<name>(domainVal)) {
     return nullRangeVal_<name>;

@@ -26,7 +26,11 @@ subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name
 #define doAccum_QuantizeScale_<name> <doAccum>
 
 #if doAccum_QuantizeScale_<name> == 1
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
 flat out int accumIdx;   // the ordinal domain index for accumulations
+#endif
 #endif
 
 // TODO(croot): right now, if the quantize scale is a density
@@ -58,7 +62,11 @@ rangeType_<name> getQuantizeScale_<name>(in domainType_<name> category) {
   if (idx < 0) {
     idx = 0;
   }
+#if supportsGeoAccum == 1
+  gAccumIdx = idx;
+#else
   accumIdx = idx;
+#endif
   return vec4(0,0,0,0);
 #else
   return val;

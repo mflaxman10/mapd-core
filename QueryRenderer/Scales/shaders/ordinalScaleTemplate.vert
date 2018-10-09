@@ -28,7 +28,11 @@ subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name
 #define doAccum_OrdinalScale_<name> <doAccum>
 
 #if doAccum_OrdinalScale_<name> == 1
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
 flat out int accumIdx;   // the ordinal domain index for accumulations
+#endif
 #endif
 
 rangeType_<name> getOrdinalScale_<name>(in domainType_<name> category) {
@@ -57,7 +61,11 @@ rangeType_<name> getOrdinalScale_<name>(in domainType_<name> category) {
   if (idx < 0) {
     idx = numDomains_<name>;
   }
+#if supportsGeoAccum == 1
+  gAccumIdx = idx;
+#else
   accumIdx = idx;
+#endif
 #endif
 
   return val;

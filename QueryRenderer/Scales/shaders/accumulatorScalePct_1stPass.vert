@@ -7,14 +7,22 @@
 uniform domainType_<name> uPctVal_<name>;
 uniform domainType_<name> uPctMargin_<name>;
 
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
 flat out int accumIdx;
+#endif
 
 rangeType_<name> getPctScale_<name>(in domainType_<name> inval) {
   int idx = -1;
   if (inval >= uPctVal_<name> - uPctMargin_<name> && inval <= uPctVal_<name> + uPctMargin_<name>) {
     idx = 0;
   }
+#if supportsGeoAccum == 1
+  gAccumIdx = idx;
+#else
   accumIdx = idx;
+#endif
   return rangeType_<name>(0);
 }
 

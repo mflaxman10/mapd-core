@@ -408,6 +408,8 @@ void PolyMark::_updateShader() {
                    builder->getTemplate("Marks/lineTemplate.geom")};
 
     _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
+
+    boost::replace_first(lineShaders[2], "<doStrokeAccum>", std::to_string(false));
   }
 
   RootPerGpuDataShPtr qrmGpuData;
@@ -523,9 +525,8 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   }
 
   for (auto prop : _uniformProps) {
-    if (props.find(prop) != props.end() &&
-        activeShader->hasUniformAttribute(prop->getName())) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
+    if (props.find(prop) != props.end()) {
+      const auto& scalePtr = prop->getScaleReference();
       if (scalePtr != nullptr) {
         scalePtr->bindUniformsToRenderer(
             activeShader, subroutines, "_" + prop->getName());

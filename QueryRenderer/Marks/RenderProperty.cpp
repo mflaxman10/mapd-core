@@ -1111,6 +1111,16 @@ bool ColorRenderProperty::isColorPacked() const {
   return ColorUnion::isPackedTypeGL(_inType);
 }
 
+bool ColorRenderProperty::hasAccumulator() const {
+  if (_scaleConfigPtr) {
+    return _scaleConfigPtr->hasAccumulator();
+  }
+  if (_scalePtr) {
+    return _scalePtr->hasAccumulator();
+  }
+  return false;
+}
+
 void EnumRenderProperty::_validateValue(const bool hasScale) {
   int val = 0;
   if (_uniformVal.getType() == QueryDataType::STRING) {

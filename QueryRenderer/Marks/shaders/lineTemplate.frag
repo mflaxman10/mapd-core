@@ -24,7 +24,7 @@ in vec4 fColor;
 #else
 flat in vec4 fColor;
 #endif
-    
+
 #define usePerVertOpacity <usePerVertOpacity>
 #if usePerVertOpacity == 1
 in float fOpacity;
@@ -45,9 +45,11 @@ in vec2 fNormDistCoords;
 flat in int fIsCorner;
 // end input data
 
+vec4 getFragColor(in vec4 originalColor) {
+  return originalColor;
+}
+
 void main() {
-  finalColor = vec4(fColor.rgb, fColor.a * fOpacity * fStrokeOpacity);
-    
   if (fIsCorner == 1) {
     if ((fLineJoin == 1 && length(fNormDistCoords) > 1) ||
         (fLineJoin != 1 && fNormDistCoords[0] > 1)) {
@@ -67,7 +69,11 @@ void main() {
   finalIdB = 0;
 #endif
 
+  vec4 fragColor = getFragColor(fColor);
+  finalColor = vec4(fragColor.rgb, fragColor.a * fOpacity * fStrokeOpacity);
+
   // make sure the output color is premultiplied
   finalColor.rgb *= finalColor.a;
-  finalTableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+  finalTableId = sign(uTableId) *
+                 ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

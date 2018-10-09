@@ -275,23 +275,17 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
     glContextPtr->flush();
 
     if (tx) {
-      RUNTIME_EX_ASSERT(stdDevShaderPtr,
-                        "StdDev shader must be defined for computing the extents of a "
-                        "non-composited buffer.");
-
+      _buildStdDevShader(tx.get());
+      CHECK(stdDevShaderPtr);
       glContextPtr->bindShader(stdDevShaderPtr);
       stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-
       stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
       stdDevShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
-      RUNTIME_EX_ASSERT(stdDevArrShaderPtr,
-                        "Extents Array shader must be defined for computing the extents "
-                        "of a composited buffer.");
-
+      _buildStdDevShader(txArray.get());
+      CHECK(stdDevArrShaderPtr);
       glContextPtr->bindShader(stdDevArrShaderPtr);
       stdDevArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-
       stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter",
                                                      GL_TEXTURE1);
       stdDevArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
@@ -322,6 +316,31 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
 #endif
 
   return stats;
+}
+
+void QueryAccumTxPool::_buildStdDevShader(const ::GfxDriver::GL::GLTexture2d* tx) {
+  if (!stdDevShaderPtr) {
+    auto glContextPtr = _glContextWkPtr.lock();
+    CHECK(glContextPtr);
+    auto rsrcMgr = glContextPtr->getResourceManager();
+    const std::string& vertSrc = glContextPtr->getShaderBuilder()->getTemplate(
+        "Rendering/accumulator_passThru.vert");
+    stdDevShaderPtr =
+        rsrcMgr->createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(false));
+  }
+}
+
+void QueryAccumTxPool::_buildStdDevShader(
+    const ::GfxDriver::GL::GLTexture2dArray* txArray) {
+  if (!stdDevArrShaderPtr) {
+    auto glContextPtr = _glContextWkPtr.lock();
+    CHECK(glContextPtr);
+    auto rsrcMgr = glContextPtr->getResourceManager();
+    const std::string& vertSrc = glContextPtr->getShaderBuilder()->getTemplate(
+        "Rendering/accumulator_passThru.vert");
+    stdDevArrShaderPtr =
+        rsrcMgr->createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(true));
+  }
 }
 
 std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>

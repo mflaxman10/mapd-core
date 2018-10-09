@@ -27,7 +27,11 @@ subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name
 #define doAccum_ThresholdScale_<name> <doAccum>
 
 #if doAccum_ThresholdScale_<name> == 1
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
 flat out int accumIdx;   // the ordinal domain index for accumulations
+#endif
 #endif
 
 rangeType_<name> getThresholdScale_<name>(in domainType_<name> category) {
@@ -49,7 +53,11 @@ rangeType_<name> getThresholdScale_<name>(in domainType_<name> category) {
             val = uRanges_<name>[idx];
     }
     #if doAccum_ThresholdScale_<name> == 1
+    #if supportsGeoAccum == 1
+        gAccumIdx = idx;
+    #else
         accumIdx = idx;
+    #endif
         return vec4(0,0,0,0);
     #else
         return val;

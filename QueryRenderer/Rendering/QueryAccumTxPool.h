@@ -87,6 +87,8 @@ class QueryAccumTxPool {
                                    const ::GfxDriver::GL::GLTexture2dShPtr& tx,
                                    const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
                                    bool calcStdDev);
+  void _buildStdDevShader(const ::GfxDriver::GL::GLTexture2d* tx);
+  void _buildStdDevShader(const ::GfxDriver::GL::GLTexture2dArray* txArray);
   std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
   _getInactiveExtentsTxInternal(const ::GfxDriver::GL::GLTexture2dShPtr& tx,
                                 const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,

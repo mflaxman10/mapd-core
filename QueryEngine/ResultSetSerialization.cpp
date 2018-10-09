@@ -418,11 +418,11 @@ void ResultSet::create_active_buffer_set(
       if (ref_ptr != int64_t{-1}) {
         count_distinct_active_buffer_set.emplace(ref_ptr);
       }
-      rowwise_target_ptr = advance_target_ptr(rowwise_target_ptr,
-                                              agg_info,
-                                              agg_col_idx,
-                                              query_mem_desc_,
-                                              separate_varlen_storage_valid_);
+      rowwise_target_ptr = advance_target_ptr_row_wise(rowwise_target_ptr,
+                                                       agg_info,
+                                                       agg_col_idx,
+                                                       query_mem_desc_,
+                                                       separate_varlen_storage_valid_);
 
       agg_col_idx = advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
     }

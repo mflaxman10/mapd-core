@@ -240,7 +240,7 @@ ExecutionResult run_select_query(
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId);
   CompilationOptions co = {
       device_type, true, ExecutorOptLevel::LoopStrengthReduction, false};
-  ExecutionOptions eo = {false,
+  ExecutionOptions eo = {g_enable_columnar_output,
                          true,
                          just_explain,
                          allow_loop_joins,
@@ -270,7 +270,7 @@ ExecutionResult run_select_query_with_filter_push_down(
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId);
   CompilationOptions co = {
       device_type, true, ExecutorOptLevel::LoopStrengthReduction, false};
-  ExecutionOptions eo = {false,
+  ExecutionOptions eo = {g_enable_columnar_output,
                          true,
                          just_explain,
                          allow_loop_joins,
@@ -346,8 +346,15 @@ std::shared_ptr<ResultSet> run_sql_distributed(
                                         to_execute_mode(device_type));
 
     if (!pw.is_ddl && !pw.is_update_dml && !pw.is_other_explain) {
-      ExecutionOptions eo = {
-          false, true, false, allow_loop_joins, false, false, false, false, 10000};
+      ExecutionOptions eo = {g_enable_columnar_output,
+                             true,
+                             false,
+                             allow_loop_joins,
+                             false,
+                             false,
+                             false,
+                             false,
+                             10000};
       const auto& cat = session->get_catalog();
       auto& calcite_mgr = cat.get_calciteMgr();
       const auto query_ra =

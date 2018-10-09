@@ -259,6 +259,11 @@ class HAHandler : public MapDIf {
                           const std::string& table_name);
   // DB Object Privileges
   void get_roles(std::vector<std::string>& _return, const TSessionId& session);
+  bool has_object_privilege(const TSessionId& sessionId,
+                            const std::string& granteeName,
+                            const std::string& objectName,
+                            const TDBObjectType::type object_type,
+                            const TDBObjectPermissions& permissions);
   void get_db_objects_for_grantee(std::vector<TDBObject>& _return,
                                   const TSessionId& session,
                                   const std::string& roleName);

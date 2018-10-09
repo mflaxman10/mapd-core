@@ -486,6 +486,15 @@ void HAHandler::get_roles(std::vector<std::string>& roles, const TSessionId& ses
   return mapd_handler_->get_roles(roles, session);
 }
 
+bool HAHandler::has_object_privilege(const TSessionId& sessionId,
+                                     const std::string& granteeName,
+                                     const std::string& objectName,
+                                     const TDBObjectType::type object_type,
+                                     const TDBObjectPermissions& permissions) {
+  return mapd_handler_->has_object_privilege(
+      sessionId, granteeName, objectName, object_type, permissions);
+}
+
 void HAHandler::get_db_objects_for_grantee(std::vector<TDBObject>& TDBObjectsForRole,
                                            const TSessionId& session,
                                            const std::string& roleName) {

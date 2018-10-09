@@ -125,6 +125,7 @@ void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
 // TODO(croot): add to a utility somewhere?
 SQLTypeInfo getFltEquivType(const SQLTypeInfo& type) {
   switch (type.get_size()) {
+    case 1:
     case 2:
     case 4:
       return SQLTypeInfo(kFLOAT, type.get_notnull());

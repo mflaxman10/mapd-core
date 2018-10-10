@@ -366,11 +366,20 @@ class QueryRenderManager {
   std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
   ::GfxDriver::DriverInstanceShPtr _gfxDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
+
   RootCacheShPtr _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
   const size_t _renderCacheLimit;
+
+#ifdef HAVE_VULKAN
+  // Temporary dual driver for Vulkan development
+  ::GfxDriver::DriverInstanceShPtr _vkDriverPtr;
+  ::GfxDriver::ShaderCompiler::BuilderShPtr _vkShaderBuilderPtr;
+  void _initVulkanDriver();
+  void _destroyVulkanDriver();
+#endif
 
   void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;

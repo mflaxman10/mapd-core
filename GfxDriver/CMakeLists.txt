@@ -28,6 +28,24 @@ set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")
 set(GFXDRIVER_LIBS "")
 
+if(ENABLE_VULKAN)
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/VulkanDriver.cpp
+    Drivers/Vulkan/Platform.cpp
+    Drivers/Vulkan/Instance.cpp
+    Drivers/Vulkan/Result.cpp
+    Drivers/Vulkan/PhysicalDevice.cpp
+    Drivers/Vulkan/Queue.cpp
+    Drivers/Vulkan/Device.cpp
+    Drivers/Vulkan/DeviceMemoryMgr.cpp
+    )
+
+  # Vulkan required packages
+  find_package(Vulkan REQUIRED)
+  list(APPEND GFXDRIVER_INCLUDE_DIRS ${VULKAN_INCLUDE_DIR})
+  list(APPEND GFXDRIVER_LIBS ${VULKAN_LIBRARY})
+endif()
+
 if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
   list(APPEND GFXDRIVER_SOURCES 
     Drivers/GL/MapDGL.cpp 

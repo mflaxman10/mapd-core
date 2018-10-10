@@ -12,6 +12,10 @@
 #include "Drivers/GL/OpenGLDriver.h"
 #endif
 
+#ifdef HAVE_VULKAN
+#include "Drivers/Vulkan/VulkanDriver.h"
+#endif
+
 namespace GfxDriver {
 
 using Settings::RendererSettings;
@@ -32,16 +36,25 @@ DriverInstance::DriverInstance(DriverType type,
 
   switch (type) {
     case DriverType::OpenGL:
-      _driverPtr = std::make_shared<GL::OpenGLDriver>();
+#ifdef MAPDGL
+      _driverPtr = std::make_unique<GL::OpenGLDriver>();
+#else
+      THROW_RUNTIME_EX("OpenGL is not supported in this build");
+#endif
       break;
+
     case DriverType::Vulkan:
+#ifdef HAVE_VULKAN
+      _driverPtr = std::make_unique<Vulkan::VulkanDriver>();
+#else
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
+#endif
       break;
     default:
       THROW_RUNTIME_EX("Unknown GfxDriver type " +
                        std::to_string(static_cast<int>(type)));
   }
-  LOG(INFO) << "GfxDriver: " << _driverPtr->getName() << ".";
+  LOG(INFO) << "Using GfxDriver: " << _driverPtr->getName() << ".";
 
   shaderBuilder->init(_driverPtr->_getShaderTypeDefinesMacro(),
                       _driverPtr->_getShaderExtensionStr());

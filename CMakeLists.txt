@@ -331,6 +331,11 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
     include_directories(ThirdParty/muparserx)
     add_subdirectory(ThirdParty/muparserx)
 
+    option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
+    if(ENABLE_VULKAN)
+      add_definitions("-DHAVE_VULKAN")
+    endif()
+    
     option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
 
     add_definitions("-DHAVE_RENDERING")

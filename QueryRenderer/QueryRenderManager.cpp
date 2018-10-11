@@ -299,8 +299,10 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   _shaderBuilderPtr =
       std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
 
-  _gfxDriverPtr = std::make_shared<::GfxDriver::DriverInstance>(
-      ::GfxDriver::DriverType::OpenGL, _shaderBuilderPtr);
+  _gfxDriverPtr =
+      std::make_shared<::GfxDriver::DriverInstance>(::GfxDriver::DriverType::OpenGL,
+                                                    _shaderBuilderPtr,
+                                                    static_cast<uint32_t>(startGpu));
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development

@@ -48,7 +48,7 @@ class EglPlatform {
       const Settings::RendererSettings& rendererSettings);
 
   // Create and activate a temporary EglContext for use in querying OpenGL
-  void _createInitContext();
+  void _createInitContext(uint32_t startGpu);
 
   // Destroy the temporary context
   void _destroyInitContext();

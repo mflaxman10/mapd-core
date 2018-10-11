@@ -13,7 +13,7 @@ namespace GL {
  * */
 class OpenGLDriver : public BaseDriver {
  public:
-  OpenGLDriver();
+  explicit OpenGLDriver(uint32_t startGpu);
   virtual ~OpenGLDriver();
 
   // from BaseDriver
@@ -21,6 +21,8 @@ class OpenGLDriver : public BaseDriver {
 
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability cap) const final;
+
+  OpenGLDriver() = delete;
 
  private:
   // From BaseDriver
@@ -33,7 +35,7 @@ class OpenGLDriver : public BaseDriver {
   std::string _getShaderExtensionStr() const override;
 
   // OpenGLDriver
-  void _initializePlatform();
+  void _initializePlatform(uint32_t startGpu);
   void _createResourceManager(DeviceContextShPtr deviceCtxPtr);
   void _initExtensionsAndCapabilities();
   bool _supportsGLExtension(const std::string& extension) const;

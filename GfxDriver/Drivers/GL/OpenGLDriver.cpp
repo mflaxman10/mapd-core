@@ -35,11 +35,11 @@ const std::vector<extensionCapability> extensionCapabilities{
     {DriverCapability::ExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
 // clang-format on
 
-OpenGLDriver::OpenGLDriver() {
+OpenGLDriver::OpenGLDriver(uint32_t startGpu) {
   _platformPtr = std::make_unique<EglPlatform>();
   CHECK(_platformPtr);
 
-  _initializePlatform();
+  _initializePlatform(startGpu);
 
   GLBaseBufferLayout::initializeAttributeTypes(
       queryCapability(DriverCapability::Int64VertexAttribs));
@@ -61,8 +61,8 @@ OpenGLDriver::OpenGLDriver() {
 
 OpenGLDriver::~OpenGLDriver() {}
 
-void OpenGLDriver::_initializePlatform() {
-  _platformPtr->_createInitContext();
+void OpenGLDriver::_initializePlatform(uint32_t startGpu) {
+  _platformPtr->_createInitContext(startGpu);
   ScopeGuard const initContextGuard = [&] { _platformPtr->_destroyInitContext(); };
   _initExtensionsAndCapabilities();
 }

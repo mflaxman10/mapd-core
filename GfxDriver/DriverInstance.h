@@ -28,7 +28,9 @@ const uint32_t maxRenderDevices = 32;
  */
 class DriverInstance {
  public:
-  explicit DriverInstance(DriverType type, ShaderCompiler::BuilderShPtr shaderBuilder);
+  explicit DriverInstance(DriverType type,
+                          ShaderCompiler::BuilderShPtr shaderBuilder,
+                          uint32_t startGpu);
   ~DriverInstance();
 
   uint32_t getNumGpus() const;

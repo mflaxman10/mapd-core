@@ -26,7 +26,8 @@ using Settings::WindowSettings;
 const std::thread::id DriverInstance::_mainThread = std::this_thread::get_id();
 
 DriverInstance::DriverInstance(DriverType type,
-                               ShaderCompiler::BuilderShPtr shaderBuilder)
+                               ShaderCompiler::BuilderShPtr shaderBuilder,
+                               uint32_t start_gpu)
     : _driverPtr(nullptr), _shaderBuilder(shaderBuilder) {
   if (std::this_thread::get_id() != _mainThread) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
@@ -37,7 +38,7 @@ DriverInstance::DriverInstance(DriverType type,
   switch (type) {
     case DriverType::OpenGL:
 #ifdef MAPDGL
-      _driverPtr = std::make_unique<GL::OpenGLDriver>();
+      _driverPtr = std::make_unique<GL::OpenGLDriver>(start_gpu);
 #else
       THROW_RUNTIME_EX("OpenGL is not supported in this build");
 #endif

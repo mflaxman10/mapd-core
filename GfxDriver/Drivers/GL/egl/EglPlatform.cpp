@@ -139,7 +139,7 @@ static const EGLint pbufferAttribs[] = {
     EGL_NONE,
 };
 
-void EglPlatform::_createInitContext() {
+void EglPlatform::_createInitContext(uint32_t startGpu) {
   // Grab the EGLDisplay for the first device in the list in order to query API versions
   // and extensions. In cases where we support Cuda and enumeration, then this will be
   // the first cuda device in the list and give us the nvidia API versions. In cases where
@@ -147,7 +147,7 @@ void EglPlatform::_createInitContext() {
   // default display, which is the only other possible option here.
   // We don't bother adding this to the active Display map as it is a temporary context
   // only for API version queries.
-  _initDisplay = _displayMgrPtr->_getEGLDisplayFromDevice(0);
+  _initDisplay = _displayMgrPtr->_getEGLDisplayFromDevice(startGpu);
   EGLint major, minor;
   MAPD_CHECK_EGL_ERROR(eglInitialize(_initDisplay, &major, &minor));
 

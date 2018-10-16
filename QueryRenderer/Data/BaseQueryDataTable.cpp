@@ -185,6 +185,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
 
       // capture whether the render was in-situ
       _query_was_in_situ = render_execute_info.in_situ_data;
+      _query_could_run_in_situ = render_execute_info.could_run_insitu;
 
       _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
       _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();

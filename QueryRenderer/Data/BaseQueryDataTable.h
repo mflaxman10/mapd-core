@@ -146,6 +146,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
     return _rowSetMemOwner;
   }
 
+  inline bool couldRunInSitu() const { return _query_could_run_in_situ; }
+
  protected:
   std::string _printInfo() const {
     return BaseQueryDataTableJSON::_printInfo() + ", " +
@@ -174,6 +176,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 
   bool _query_was_in_situ;
+  bool _query_could_run_in_situ;
 
  private:
   void _clear(const bool clear_row_set_mem_owner);

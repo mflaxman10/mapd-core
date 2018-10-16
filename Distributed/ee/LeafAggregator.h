@@ -71,13 +71,15 @@ class LeafAggregator {
       const bool do_depth_test = false);
 #endif  // HAVE_RENDERING
 
-  TPixelTableRowResult getResultRowForPixel(
+  TPixelTableRowResult getResultRowForPixelOnLeaf(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const int64_t widget_id,
       const TPixel& pixel,
       const std::map<std::string, std::vector<std::string>>& table_col_names,
       const bool column_format,
-      const int32_t pixelRadius);
+      const int32_t pixelRadius,
+      const std::string& nonce,
+      const size_t leaf_idx);
 
   // Used for DDL statements
   std::vector<TQueryResult> forwardQueryToLeaves(

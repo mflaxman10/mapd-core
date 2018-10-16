@@ -238,6 +238,16 @@ size_t QueryRendererContext::getNumTotalMarks() const {
   return _geomConfigs.size();
 }
 
+namespace {
+bool isAggRenderableMark(const BaseQueryDataTableSQLJSON* query_data_ptr) {
+  if (!query_data_ptr ||
+      (query_data_ptr->getResultRows() && !query_data_ptr->couldRunInSitu())) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
 size_t QueryRendererContext::getNumAggRenderableMarks() const {
   // TODO(croot): Improve the logic here to determine what's determined an agg query and
   // what's not. Perhaps add a bool to BaseQueryDataTableJSON that is true if it's an agg
@@ -248,9 +258,7 @@ size_t QueryRendererContext::getNumAggRenderableMarks() const {
         if (dataPtr) {
           auto queryDataPtr =
               std::dynamic_pointer_cast<const BaseQueryDataTableSQLJSON>(dataPtr);
-          if (!queryDataPtr || queryDataPtr->getResultRows()) {
-            return true;
-          }
+          return isAggRenderableMark(queryDataPtr.get());
         } else {
           return true;
         }
@@ -264,7 +272,7 @@ size_t QueryRendererContext::getNumSoloAggRenderableMarks() const {
         const auto dataRefPtrs = geomConfig->getDataRefs();
         for (const auto& dataRefPtr : dataRefPtrs) {
           auto queryDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataRefPtr.get());
-          if (queryDataPtr && !queryDataPtr->getResultRows()) {
+          if (!isAggRenderableMark(queryDataPtr)) {
             return false;
           } else if (!queryDataPtr) {
             auto querySourceDataPtr =

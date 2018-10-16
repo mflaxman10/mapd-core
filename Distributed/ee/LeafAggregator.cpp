@@ -814,55 +814,30 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 }
 #endif  // HAVE_RENDERING
 
-TPixelTableRowResult LeafAggregator::getResultRowForPixel(
+TPixelTableRowResult LeafAggregator::getResultRowForPixelOnLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int64_t widget_id,
     const TPixel& pixel,
     const std::map<std::string, std::vector<std::string>>& table_col_names,
     const bool column_format,
-    const int32_t pixel_radius) {
-  std::lock_guard<std::mutex> execution_lock(execution_mutex_);
+    const int32_t pixelRadius,
+    const std::string& nonce,
+    const size_t leaf_idx) {
+  std::lock_guard<std::mutex> execution_lock(execution_mutex_);  // feels like overkill
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto session_it = getSessionIterator(parent_session_info.get_session_id());
   auto& leaf_session_ids = session_it->second;
-  std::vector<std::future<TPixelTableRowResult>> leaf_futures;
-  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async,
-                                         [&leaf_session_ids,
-                                          &pixel,
-                                          &table_col_names,
-                                          column_format,
-                                          leaf_idx,
-                                          pixel_radius,
-                                          widget_id,
-                                          this] {
-                                           TPixelTableRowResult lookup_result;
-                                           leaves_[leaf_idx]->get_result_row_for_pixel(
-                                               lookup_result,
-                                               leaf_session_ids[leaf_idx],
-                                               widget_id,
-                                               pixel,
-                                               table_col_names,
-                                               column_format,
-                                               pixel_radius,
-                                               "");
-                                           return lookup_result;
-                                         }));
-  }
-  for (auto& leaf_future : leaf_futures) {
-    leaf_future.wait();
-  }
-  // iterate in reverse order to be consistent with compositing
-  for (auto& leaf_future : boost::adaptors::reverse(leaf_futures)) {
-    const auto lookup_result = leaf_future.get();
-    if (lookup_result.row_id != -1) {
-      return lookup_result;
-    }
-  }
-  TPixelTableRowResult not_found;
-  not_found.table_id = -1;
-  not_found.row_id = -1;
-  return not_found;
+  CHECK_LT(leaf_idx, leaves_.size());
+  TPixelTableRowResult hittest_result;
+  leaves_[leaf_idx]->get_result_row_for_pixel(hittest_result,
+                                              leaf_session_ids[leaf_idx],
+                                              widget_id,
+                                              pixel,
+                                              table_col_names,
+                                              column_format,
+                                              pixelRadius,
+                                              nonce);
+  return hittest_result;
 }
 
 std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(

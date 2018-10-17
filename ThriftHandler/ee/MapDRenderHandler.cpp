@@ -1168,6 +1168,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
         return leaf_aggregator.forwardQueryToLeaf(session_info, query_str, node_idx);
 #else
         throw_distributed_render_disabled();
+        return TQueryResult();
 #endif  // MAPD_EDITION_EE
       };
     }
@@ -1214,6 +1215,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
 
         if (resultRowPtr->definitelyHasNoRows() && is_projection_query &&
             leaf_aggregator.leafCount() > 0) {
+#ifdef MAPD_EDITION_EE
           // this is a scenario where a query was forced to run non-insitu in distributed
           // mode, but could've run in-situ. In this case an empty results is stored in
           // the cache as an indicator that we need to run the hit-test query on the leaf
@@ -1226,6 +1228,9 @@ void MapDRenderHandler::get_result_row_for_pixel(
                                                                         nonce,
                                                                         node_idx);
           ret.row_set = leaf_result.row_set;
+#else
+          throw_distributed_render_disabled();
+#endif
         } else {
           std::regex projectAsRegex(
               "\\s*(\\w+)\\s+as\\s+(\\w+)\\s*",

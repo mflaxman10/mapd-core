@@ -68,6 +68,8 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
 
+  virtual bool jsonNeedsUpdating() const { return false; }
+
   virtual operator std::string() const = 0;
 
  protected:

@@ -179,6 +179,8 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
   QueryDataLayoutShPtr getSsboQueryDataLayout() const final;
 
+  bool jsonNeedsUpdating() const final { return true; }
+
   operator std::string() const final;
 
  protected:

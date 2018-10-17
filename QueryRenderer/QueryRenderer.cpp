@@ -183,7 +183,8 @@ void QueryRenderer::_initFromJSON(
     _clear();
   }
 
-  if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr) {
+  if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr ||
+      _ctx->jsonNeedsUpdating()) {
     RUNTIME_EX_ASSERT(
         obj->IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(

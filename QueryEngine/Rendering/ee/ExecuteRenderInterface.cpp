@@ -2177,14 +2177,15 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     RenderAllocator* ra =
         render_query_data->render_allocator_map_ptr->getRenderAllocator(gpuId);
     CHECK(ra);
-    size_t num_query_output_buffer_bytes = ra->getAllocatedSize();
-    int8_t* query_output_buffer_base_ptr = ra->getBasePtr();
+    const auto query_output_buffer_offset = ra->getCurrentChunkOffset();
+    const size_t num_query_output_buffer_bytes = ra->getCurrentChunkSize();
+    int8_t* query_output_buffer_base_ptr = ra->getBasePtr() + query_output_buffer_offset;
+    ScopeGuard chunk_finish = [ra] { ra->markChunkComplete(); };
 
     if (!num_query_output_buffer_bytes) {
-      // TODO(croot): should we revert to non-insitu?
-      throw std::runtime_error(
-          "There is no memory allocated for in-situ render buffers. Cannot render "
-          "polygons in-situ");
+      // This means there was no data written to the buffer via the render allocator so
+      // skip
+      continue;
     }
 
     // now we can deduce the number of rows
@@ -2336,7 +2337,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsInSitu(
     // map buffers back to GL for rendering
     render_manager_->releasePolyTableInSituBuffersForRendering(
         bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
-
   }  // end of gpu loop
 
   // @TODO (simon) some of these cases should be silent

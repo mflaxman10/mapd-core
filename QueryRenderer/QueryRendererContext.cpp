@@ -201,6 +201,15 @@ const rapidjson::Value* QueryRendererContext::getJSONObj(
   return nullptr;
 }
 
+bool QueryRendererContext::jsonNeedsUpdating() const {
+  for (auto dataPtr : _dataTableMap) {
+    if (dataPtr->jsonNeedsUpdating()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(
     const uint16_t passIdx) const {
   GeomConfigVector rtn;

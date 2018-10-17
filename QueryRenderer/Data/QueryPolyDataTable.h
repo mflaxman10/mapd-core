@@ -248,6 +248,8 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
     return std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_sqlCache);
   }
 
+  bool jsonNeedsUpdating() const final { return _query_was_in_situ; }
+
   operator std::string() const final;
 
   void setRowsAndPolysPerRenderGroup(

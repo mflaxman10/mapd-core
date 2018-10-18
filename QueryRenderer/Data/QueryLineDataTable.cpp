@@ -500,27 +500,19 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
 
 SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
-  auto itr = _perGpuData.begin();
-  // all buffers should have the same set of attributes, so only need to check the first
-  // one.
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute type info for attribute " +
-                        attrName + ". There is no line data defined.");
-
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  if (vbolayout->hasAttribute(attrName)) {
-    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+  if (vbolayout && vbolayout->hasAttribute(attrName)) {
     return vbolayout->getAttrSQLTypeInfo(attrName);
   }
 
-  if (ssbolayout->hasAttribute(attrName)) {
-    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+  if (ssbolayout && ssbolayout->hasAttribute(attrName)) {
     return ssbolayout->getAttrSQLTypeInfo(attrName);
   }
 
+  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
+                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
+                        attrName + "\". The line vega data table has no data.");
   THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
                    "\" does not exist in the line data.");
   return SQLTypeInfo();
@@ -533,32 +525,22 @@ QueryDataType SqlQueryLineDataTableJSON::getAttributeType(
 
 GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
-  // all buffers should have the same set of attributes, so only need to check the first
-  // one.
-  auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute type for attribute " +
-                        attrName + ". There is no line data defined.");
-
   bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  const auto gllayout =
-      ((invbo = vbolayout->hasAttribute(attrName))
-           ? vbolayout->getBufferLayout()
-           : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
-                                                 : nullptr));
+  const auto gllayout = ((invbo = vbolayout && vbolayout->hasAttribute(attrName))
+                             ? vbolayout->getBufferLayout()
+                             : (ssbolayout && ssbolayout->hasAttribute(attrName)
+                                    ? ssbolayout->getBufferLayout()
+                                    : nullptr));
   if (gllayout) {
-    if (invbo) {
-      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-    } else {
-      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-    }
     return gllayout->getAttributeType(attrName);
   }
 
+  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
+                    _printInfo(true) + ": Cannot get attribute type for attribute \"" +
+                        attrName + "\" in vega table \"" + getName() +
+                        "\". The line table has not been initialized with data yet.");
   THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
                    "\" does not exist in the line data.");
   return GLBufferAttrType::INT;
@@ -566,30 +548,21 @@ GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
 
 GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
-  // all buffers should have the same set of attributes, so only need to check the first
-  // one.
-  auto itr = _perGpuData.begin();
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get layout for attribute \"" + attrName +
-                        "\". There is no line data defined.");
   bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  const auto gllayout =
-      ((invbo = vbolayout->hasAttribute(attrName))
-           ? vbolayout->getBufferLayout()
-           : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
-                                                 : nullptr));
+  const auto gllayout = ((invbo = vbolayout && vbolayout->hasAttribute(attrName))
+                             ? vbolayout->getBufferLayout()
+                             : (ssbolayout && ssbolayout->hasAttribute(attrName)
+                                    ? ssbolayout->getBufferLayout()
+                                    : nullptr));
   if (gllayout) {
-    if (invbo) {
-      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-    } else {
-      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-    }
     return gllayout;
   }
+
+  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
+                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
+                        attrName + "\". The line vega data table has no data.");
 
   THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
                    "\" does not exist in the line data.");

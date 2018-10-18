@@ -185,6 +185,8 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
                                     const std::string& lineTableName = "");
 
+  bool isCleared() const;
+
  private:
   std::weak_ptr<RootCache> _qrmGpuCache;
   std::string _polyTableName;

@@ -627,6 +627,11 @@ void SqlQueryPolyDataTableCache::clear() {
   _cachedSsboQueryDataLayoutPtr.reset();
 }
 
+bool SqlQueryPolyDataTableCache::isCleared() const {
+  return !_perGpuData.size() && !_resultRows && !_rowSetMemOwner &&
+         !_cachedVboQueryDataLayoutPtr && !_cachedSsboQueryDataLayoutPtr;
+}
+
 #ifdef HAVE_CUDA
 PolyCudaHandles SqlQueryPolyDataTableCache::getCudaHandlesPreQuery(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
@@ -1107,7 +1112,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
   }
   const auto primaryTableName = getPrimaryTableName();
   const auto sqlStrToUsePtr = _getSqlStrToUse();
-  const auto rtn = _rootCachePtr->hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
+  auto rtn = _rootCachePtr->hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
   if (rtn) {
     // Need to tell the poly cache manager that this cache will be used. This is necessary
     // in a scenario such as this:
@@ -1129,6 +1134,12 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     // a little tricky tho. This is the easiest fix for now and is generally a rare
     // instance.
     _rootCachePtr->polyCacheMap->notifyCacheToBeUsed(primaryTableName, *sqlStrToUsePtr);
+
+    // now make sure we're pointing at a reasonable cache. If we have a scenario where
+    // we're looking at overflow buffers that another layer is also using, the sqlCache
+    // here could be cleared from the previous render, but rtn is true because the
+    // overflow buffers exist from the other layer.
+    rtn = rtn && _sqlCache && !_sqlCache->isCleared();
   }
   return rtn;
 }
@@ -1374,7 +1385,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
     bool resetCache = false;
     auto sqlStrToUse = _getSqlStrToUse();
     std::string currPrimaryTableName = (_sqlCache ? getPrimaryTableName() : "");
-    if (!_sqlCache ||
+    if (!_sqlCache || _sqlCache->isCleared() ||
         (currPrimaryTableName.size() &&
          _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
         (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse) ||

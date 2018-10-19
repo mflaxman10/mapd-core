@@ -19,11 +19,11 @@ namespace QueryRenderer {
 
 struct CudaHandle {
   void* handle;
-  unsigned int numBytes;
+  uint64_t numBytes;
   bool mapped;
 
   CudaHandle() : handle(nullptr), numBytes(0), mapped(false) {}
-  CudaHandle(void* handle, const unsigned int numBytes, const bool mapped)
+  explicit CudaHandle(void* handle, const uint64_t numBytes, const bool mapped)
       : handle(handle), numBytes(numBytes), mapped(mapped) {}
 };
 

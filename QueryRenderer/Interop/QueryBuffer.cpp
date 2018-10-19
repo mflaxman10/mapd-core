@@ -89,6 +89,16 @@ std::string QueryBuffer::_printInfo() const {
 }
 
 #ifdef HAVE_CUDA
+namespace {
+constexpr uint64_t maxBufSize() {
+  return 0x1660000000;  // max buf size of 96GB (max gpu mem using NVLink)
+}
+
+constexpr uint64_t max4ByteInt() {
+  return 0xFFFFFFFF;
+}
+}  // namespace
+
 CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes) {
   const auto gpuId = _getGpuId();
 
@@ -102,12 +112,41 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool useAllAllocatedBytes)
     _mapCudaGraphicsResource(cudaRsrc);
 
     CHECK(_bufRsrc);
-    uint64_t numBufBytes = _bufRsrc->getNumBytes();
+    auto numBufBytes = _bufRsrc->getNumBytes();
 
+    // NOTE: so it seems that although the second argument to
+    // cuGraphicsResourceGetMappedPointer() is a size_t*, from experimentation its seems
+    // the nvidia driver only works on a 32-bit unsigned value. What's also odd, from
+    // experimentation, that if you map a buffer with a size > uint32_t limit (i.e.
+    // 4294967296), the returned value of the size_t* argument is the difference between
+    // max(uint32_t) and value. So there is odd logic below in an attempt to get the
+    // appopriate mapped byte size into a 64-bit value. This was observed with empirical
+    // evidence on 410.66 drivers on ubuntu 18.04 (10/18/2018).
+    // The logic below is an attempt to be safe in case the driver were to change in the
+    // future and work appropriately on 64-bit size_t
+    RUNTIME_EX_ASSERT(numBufBytes <= maxBufSize(),
+                      "Only buffers less than size " + std::to_string(maxBufSize()) +
+                          " are supported.");
+    uint64_t mappedBytes = 0;
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsResourceGetMappedPointer(&_activeDevPtr, &_activeUsedBytes, cudaRsrc),
+        cuGraphicsResourceGetMappedPointer(
+            &_activeDevPtr, reinterpret_cast<size_t*>(&mappedBytes), cudaRsrc),
         gpuId,
         "mapping cuda buffer " + std::string(*this));
+
+    _activeUsedBytes = mappedBytes;
+    if (numBufBytes == mappedBytes || numBufBytes == (mappedBytes & max4ByteInt())) {
+      _activeUsedBytes = numBufBytes;
+    } else if (numBufBytes > max4ByteInt()) {
+      for (uint64_t i = 1; i <= (maxBufSize() >> 32); ++i) {
+        // only going 0x8FFFFFFFF deep here, so max of 38.5GB buffer
+        // TODO(croot): should we go higher than this?
+        if (numBufBytes == (i << 32) + (mappedBytes & max4ByteInt())) {
+          _activeUsedBytes = numBufBytes;
+          break;
+        }
+      }
+    }
 
     if (useAllAllocatedBytes) {
       LOG_IF(ERROR, _activeUsedBytes != numBufBytes)

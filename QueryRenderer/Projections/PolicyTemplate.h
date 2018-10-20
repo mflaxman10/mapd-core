@@ -10,10 +10,10 @@ using ::GfxDriver::GL::GLBufferLayoutShPtr;
 class ProjectionTransformationPolicy {
  public:
   virtual void x(void* handle,
-                 unsigned int num_bytes,
+                 uint64_t num_bytes,
                  const GLBufferLayoutShPtr& data_layout) const = 0;
   virtual void y(void* handle,
-                 unsigned int num_bytes,
+                 uint64_t num_bytes,
                  const GLBufferLayoutShPtr& data_layout) const = 0;
 };
 

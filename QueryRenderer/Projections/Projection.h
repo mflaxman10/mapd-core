@@ -59,7 +59,7 @@ class Projection : public JSONRefObject {
   template <class PROJECTION_TRANSFORM_POLICY>
   static void applyProjectionTransform(
       void* handle,
-      const unsigned int num_bytes,
+      const uint64_t num_bytes,
       const GLBufferLayoutShPtr& data_layout,
       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
     TransformPolicy.x(handle, num_bytes, data_layout);

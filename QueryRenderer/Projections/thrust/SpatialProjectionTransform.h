@@ -22,7 +22,7 @@ class ThrustProjectionTransform {
  public:
   template <class T>
   static void transform(void* cuda_ptr,
-                        unsigned int num_bytes,
+                        uint64_t num_bytes,
                         const std::string& attr_name,
                         const ::GfxDriver::GL::GLBufferLayoutShPtr& data_layout_ptr,
                         T op) {

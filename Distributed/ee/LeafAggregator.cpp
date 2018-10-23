@@ -378,7 +378,6 @@ AggregatedResult LeafAggregator::execute(
   CHECK(executor);
   const auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
   auto pending_queries =
       startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
@@ -686,7 +685,6 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
 
   auto pending_renders = startRenderOnLeaves(parent_session_info, widget_id, vega_json);
@@ -825,9 +823,7 @@ TPixelTableRowResult LeafAggregator::getResultRowForPixelOnLeaf(
     const std::string& nonce,
     const size_t leaf_idx) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);  // feels like overkill
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_LT(leaf_idx, leaves_.size());
   TPixelTableRowResult hittest_result;
   leaves_[leaf_idx]->get_result_row_for_pixel(hittest_result,
@@ -845,9 +841,7 @@ std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_str) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   std::vector<std::future<TQueryResult>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(
@@ -873,9 +867,7 @@ TQueryResult LeafAggregator::forwardQueryToLeaf(
     const std::string& query_str,
     const size_t leaf_idx) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);  // feels like overkill
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_LT(leaf_idx, leaves_.size());
   TQueryResult query_result;
   leaves_[leaf_idx]->sql_execute(
@@ -887,9 +879,7 @@ void LeafAggregator::insertDataToLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const size_t leaf_idx,
     const TInsertData& thrift_insert_data) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_LT(leaf_idx, leaves_no_timeout_.size());
   leaves_no_timeout_[leaf_idx]->insert_data(leaf_session_ids[leaf_idx],
                                             thrift_insert_data);
@@ -899,8 +889,7 @@ void LeafAggregator::checkpointLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int32_t db_id,
     const int32_t table_id) {
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -922,8 +911,7 @@ int32_t LeafAggregator::get_table_epochLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int32_t db_id,
     const int32_t table_id) {
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<int32_t>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -962,8 +950,7 @@ void LeafAggregator::set_table_epochLeaf(
     const int32_t db_id,
     const int32_t table_id,
     const int32_t new_epoch) {
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -983,8 +970,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
     const bool just_explain) {
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<TPendingQuery>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1001,10 +987,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
             leaves_[leaf_idx]->start_query(
                 pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
           } catch (const TException&) {
-            const auto credentials_it =
-                session_credentials_.find(parent_session_info.get_session_id());
-            CHECK(credentials_it != session_credentials_.end());
-            const auto& credentials = credentials_it->second;
+            const auto credentials = getSessionCredentials(parent_session_info);
             leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
                 credentials.user, credentials.passwd, credentials.dbname);
             leaves_[leaf_idx]->start_query(
@@ -1027,9 +1010,7 @@ std::vector<TPendingRenderQuery> LeafAggregator::startRenderOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int64_t widget_id,
     const std::string& vega_json) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(parent_session_info.get_session_id());
-  auto& leaf_session_ids = session_it->second;
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<TPendingRenderQuery>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1049,10 +1030,7 @@ std::vector<TPendingRenderQuery> LeafAggregator::startRenderOnLeaves(
                                                   leaf_idx,
                                                   vega_json);
           } catch (const TException&) {
-            const auto credentials_it =
-                session_credentials_.find(parent_session_info.get_session_id());
-            CHECK(credentials_it != session_credentials_.end());
-            const auto& credentials = credentials_it->second;
+            const auto credentials = getSessionCredentials(parent_session_info);
             leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
                 credentials.user, credentials.passwd, credentials.dbname);
             leaves_[leaf_idx]->start_render_query(pending_render,
@@ -1097,7 +1075,7 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
 
 void LeafAggregator::disconnect(const TSessionId session) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(session);
+  const auto session_it = leaf_sessions_.find(session);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1109,9 +1087,7 @@ void LeafAggregator::disconnect(const TSessionId session) {
 }
 
 void LeafAggregator::interrupt(const TSessionId session) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
@@ -1121,9 +1097,7 @@ void LeafAggregator::interrupt(const TSessionId session) {
 
 void LeafAggregator::set_execution_mode(const TSessionId session,
                                         const TExecuteMode::type mode) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
@@ -1136,9 +1110,7 @@ size_t LeafAggregator::leafCount() const {
 }
 
 void LeafAggregator::clear_leaf_cpu_memory(const TSessionId session) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
@@ -1147,9 +1119,7 @@ void LeafAggregator::clear_leaf_cpu_memory(const TSessionId session) {
 }
 
 void LeafAggregator::clear_leaf_gpu_memory(const TSessionId session) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
@@ -1158,8 +1128,7 @@ void LeafAggregator::clear_leaf_gpu_memory(const TSessionId session) {
 }
 
 std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<std::vector<TServerStatus>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1183,8 +1152,7 @@ std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
 std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(
     TSessionId session,
     Data_Namespace::MemoryLevel memory_level) {
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
 
   std::vector<TNodeMemoryInfo> results;
@@ -1207,8 +1175,7 @@ std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(
 }
 
 TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
-  const auto session_it = getSessionIterator(session);
-  const auto& leaf_session_ids = session_it->second;
+  const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
 
   TClusterHardwareInfo result;
@@ -1256,14 +1223,27 @@ void LeafAggregator::broadcastResultSet(
   }
 }
 
-LeafAggregator::SessionMap::iterator LeafAggregator::getSessionIterator(
-    const TSessionId session) {
-  auto session_it = leaf_sessions_.find(session);
+std::vector<TSessionId> LeafAggregator::getClientSessionIds(const TSessionId& sessionId) {
+  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  auto session_it = leaf_sessions_.find(sessionId);
   if (session_it == leaf_sessions_.end()) {
     TMapDException ex;
     ex.error_msg = "Session not valid.";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
-  return session_it;
+  return session_it->second;
+}
+
+LeafAggregator::Credentials LeafAggregator::getSessionCredentials(
+    const Catalog_Namespace::SessionInfo& parent_session_info) {
+  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  auto session_it = session_credentials_.find(parent_session_info.get_session_id());
+  if (session_it == session_credentials_.end()) {
+    TMapDException ex;
+    ex.error_msg = "Session not valid.";
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+  return session_it->second;
 }

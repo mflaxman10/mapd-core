@@ -104,13 +104,10 @@ class PersistentLeafClient {
   void clear_gpu_memory(const TSessionId session);
 
  private:
-  void setupClientIfNull();
-  void setupClient();
+  std::unique_ptr<MapDClient> getClient();
 
   const LeafHostInfo leaf_host_;
   const bool with_timeout_;
-  std::unique_ptr<MapDClient> client_;
-  std::mutex client_mutex_;
 };
 
 #endif  // PERSISTENTLEAFCLIENT_H

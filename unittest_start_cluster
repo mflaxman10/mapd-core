@@ -73,15 +73,16 @@ echo
 ./bin/StringDictionaryServer --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
 MAPD_SDS1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf1 --port 9191 --http-port 9190 --calcite-port 9192 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
+./bin/mapd_server unittest_cluster_data/leaf1 --port 9191 --http-port 9190 --calcite-port 9193 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
 MAPD_LEAD1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf2 --port 9291 --http-port 9290 --calcite-port 9292 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
+./bin/mapd_server unittest_cluster_data/leaf2 --port 9291 --http-port 9290 --calcite-port 9293 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/mapd_server Tests/tmp --port 9091 --http-port 9090 --calcite-port 9092 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
+  ./bin/mapd_server Tests/tmp --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
   MAPD_AGG_PID=$!
+  ./bin/mapd_web_server --port 9092 --backend-url "http://localhost:9090"
 else
   MAPD_AGG_PID=$MAPD_LEAD2_PID
 fi

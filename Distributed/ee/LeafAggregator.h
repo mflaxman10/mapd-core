@@ -17,6 +17,7 @@
 #ifndef LEAFAGGREGATOR_H
 #define LEAFAGGREGATOR_H
 
+#include "../../Catalog/Catalog.h"
 #include "../AggregatedResult.h"
 #include "DataMgr/MemoryLevel.h"
 #include "LeafHostInfo.h"
@@ -150,13 +151,19 @@ class LeafAggregator {
 
   typedef std::map<TSessionId, std::vector<TSessionId>> SessionMap;
 
-  SessionMap::iterator getSessionIterator(const TSessionId session);
-
   struct Credentials {
     const std::string user;
     const std::string passwd;
     const std::string dbname;
   };
+
+  std::vector<TSessionId> getClientSessionIds(const TSessionId& sessionId);
+  std::vector<TSessionId> getClientSessionIds(
+      const Catalog_Namespace::SessionInfo& parent_session_info) {
+    return getClientSessionIds(parent_session_info.get_session_id());
+  }
+  Credentials getSessionCredentials(
+      const Catalog_Namespace::SessionInfo& parent_session_info);
 
   std::vector<std::unique_ptr<PersistentLeafClient>> leaves_;
   std::vector<std::unique_ptr<PersistentLeafClient>> leaves_no_timeout_;

@@ -82,6 +82,7 @@ void EglContext::_createContext(EglWindowShPtr windowPtr,
   EGLConfig cfg = _eglWindowPtr->getEGLConfig();
   RUNTIME_EX_ASSERT(cfg != nullptr, "Attempted to create EGLContext with NULL EGLConfig");
 
+  eglBindAPI(EGL_OPENGL_API);
   _eglContext =
       MAPD_CHECK_EGL_ERROR(eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, attributes.data()));
 

@@ -2,7 +2,7 @@
 
 set -e
 
-OPTS=`getopt -o ihaz: --long init-db,help,aggregator,zummy: -n 'parse-options' -- "$@"`
+OPTS=`getopt -o ihacz: --long init-db,help,aggregator,columnar,zummy: -n 'parse-options' -- "$@"`
 
 if [ $? != 0 ] ; then echo "Failed parsing options." >&2 ; exit 1 ; fi
 
@@ -11,17 +11,18 @@ eval set -- "$OPTS"
 INITDB=false
 HELP=false
 AGGREGATOR=false
+COLUMNAR=false
 
 while true; do
   case "$1" in
     -i | --init-db ) INITDB=true; shift ;;
     -h | --help )    HELP=true; shift ;;
     -a | --aggregator ) AGGREGATOR=true; shift ;;
+    -c | --columnar ) COLUMNAR=true; shift ;;
     -- ) shift; break ;;
     * ) break ;;
   esac
 done
-
 
 trap 'trap - SIGTERM && kill -- -$$' SIGINT SIGTERM EXIT
 
@@ -29,7 +30,8 @@ if $HELP ; then
   echo "Usage $0 "
   echo "  "
   echo "  -i/--init-db     - initialise DBs"
-  echo "  -a/--aggregatorb - also start an aggregator node (on port 9091)"
+  echo "  -a/--aggregator  - also start an aggregator node (on port 9091)"
+  echo "  -c/--columnar    - enables columnar memory layout"
   exit 0
 fi;
 
@@ -61,11 +63,16 @@ echo Using config
 cat unittest_cluster_data/cluster.js
 echo
 
+if  $COLUMNAR ; then
+  echo "Columnar output enabled"
+fi
+echo
+
 if  $AGGREGATOR ; then
   echo "Also starting an aggregator node on port localhost:9091"
 else
   echo "You can start ExecuteTest in aggregator mode in the following way:"
-  echo "./ExecuteTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"
+  echo "./ExecuteTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291 --enable-columnar-output=$COLUMNAR"
 fi
 echo
 echo
@@ -73,14 +80,14 @@ echo
 ./bin/StringDictionaryServer --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
 MAPD_SDS1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf1 --port 9191 --http-port 9190 --calcite-port 9193 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
+./bin/mapd_server unittest_cluster_data/leaf1 --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
 MAPD_LEAD1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf2 --port 9291 --http-port 9290 --calcite-port 9293 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
+./bin/mapd_server unittest_cluster_data/leaf2 --enable-columnar-output=$COLUMNAR --port 9291 --http-port 9290 --calcite-port 9293 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/mapd_server Tests/tmp --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
+  ./bin/mapd_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
   MAPD_AGG_PID=$!
   ./bin/mapd_web_server --port 9092 --backend-url "http://localhost:9090"
 else

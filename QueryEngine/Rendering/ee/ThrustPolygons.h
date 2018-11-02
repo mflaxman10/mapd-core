@@ -24,16 +24,16 @@
 #include <QueryRenderer/Interop/QueryBuffer.h>
 #include <Shared/sqltypes.h>
 
+#include "ThrustTransform.h"
+
 namespace QueryEngine {
-namespace GfxDriver {
+namespace Rendering {
 namespace thrust {
 
 class PolygonDataConverter {
  public:
   PolygonDataConverter() {}
   ~PolygonDataConverter() {}
-
-  enum class TransformMode { kPassThrough, kLonLatToMercator };
 
   //
   // Stage 1
@@ -81,9 +81,6 @@ class PolygonDataConverter {
       std::vector<uint32_t>& num_rows_per_active_render_group,
       std::vector<uint32_t>& num_polys_per_active_render_group);
 
-  // vertex transform function pointer type
-  using TransformFunctionPtr = void (*)(double&, double&);
-
  private:
   // device persistent between the two stages
   ::thrust::device_vector<uint32_t> d_sorted_row_index;
@@ -95,7 +92,7 @@ class PolygonDataConverter {
 };
 
 }  // namespace thrust
-}  // namespace GfxDriver
+}  // namespace Rendering
 }  // namespace QueryEngine
 
 #endif  // _QUERYENGINE_RENDERING_EE_THRUSTPOLYGONS_H_

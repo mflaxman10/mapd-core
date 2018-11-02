@@ -201,7 +201,7 @@ class QueryRenderManager {
       const QueryDataLayoutShPtr& ssboLayoutPtr);
 
   //
-  // lines
+  // cached lines
   //
 
   void bufferLineData(
@@ -219,6 +219,27 @@ class QueryRenderManager {
       const bool use_index_buffer,
       const size_t bytesPerRow,
       const size_t gpuIdx);
+
+  //
+  // in-situ lines
+  //
+
+  // create in-situ poly buffers
+  // @TODO does this still need the table name for per-table buffer pooling?
+  LineBufferPtrs createLineTableInSituBuffers(const std::string& lineTableName,
+                                              const size_t gpuIdx,
+                                              const LineTableByteData& initTableData);
+
+  // switch buffers to CUDA mode for Thrust population
+  LineCudaHandles getLineTableInSituBuffersCudaHandles(const LineBufferPtrs& buffers,
+                                                       const size_t gpuIdx);
+
+  // release in-situ line buffers for rendering (INCOMPLETE)
+  void releaseLineTableInSituBuffersForRendering(
+      const LineBufferPtrs& buffers,
+      const size_t gpuIdx,
+      const QueryDataLayoutShPtr& vertLayoutPtr,
+      const QueryDataLayoutShPtr& ssboLayoutPtr);
 
   /* Deprecated render API */
   void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
@@ -370,7 +391,7 @@ class QueryRenderManager {
   RootCacheShPtr _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
-  mutable std::mutex _renderMtx, _bufferMtx, _polyMtx;
+  mutable std::mutex _renderMtx, _bufferMtx, _polyMtx, _lineMtx;
   const size_t _renderCacheLimit;
 
 #ifdef HAVE_VULKAN

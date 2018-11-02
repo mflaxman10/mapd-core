@@ -36,26 +36,14 @@
 #include <float.h>  // for DBL_MAX
 
 namespace QueryEngine {
-namespace GfxDriver {
+namespace Rendering {
 namespace thrust {
-
-//
-// TRANSFORMS
-//
-
-__host__ __device__ void LonLatToMercator(double& x, double& y) {
-  // standard conversion from EPSG:4326 to EPSG:3857
-  x = x * 111319.490778;
-  y = 6378136.99911 * log(tan(0.00872664626 * y + 0.785398163397));
-}
-
-// device function pointers to the available transform functions
-__device__ PolygonDataConverter::TransformFunctionPtr
-    d_transform_function_ptr_lon_lat_to_mercator = LonLatToMercator;
 
 //
 // THRUST FUNCTORS
 //
+
+namespace {
 
 struct GetRenderGroupFunctor {
   int8_t* _query_output_buffer_base_ptr;
@@ -162,7 +150,6 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
   uint32_t _coords_ptr_idx;
-  uint32_t _coords_num_idx;
   uint32_t _ring_sizes_ptr_idx;
   uint32_t _ring_sizes_num_idx;
   uint32_t _bounds_ptr_idx;
@@ -170,21 +157,19 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
 
   double* _pd_vertex_data;
 
-  PolygonDataConverter::TransformFunctionPtr _transform_function_ptr;
+  TransformFunctionPtr _transform_function_ptr;
 
-  CopyAndTransformVertexAndBoundsDataFunctor(
-      int8_t* query_output_buffer_base_ptr,
-      uint32_t query_output_buffer_stride,
-      uint32_t coords_ptr_idx,
-      uint32_t ring_sizes_ptr_idx,
-      uint32_t bounds_ptr_idx,
-      double* pd_vertex_data,
-      PolygonDataConverter::TransformFunctionPtr transform_function_ptr,
-      EncodingType coords_encoding)
+  CopyAndTransformVertexAndBoundsDataFunctor(int8_t* query_output_buffer_base_ptr,
+                                             uint32_t query_output_buffer_stride,
+                                             uint32_t coords_ptr_idx,
+                                             uint32_t ring_sizes_ptr_idx,
+                                             uint32_t bounds_ptr_idx,
+                                             double* pd_vertex_data,
+                                             TransformFunctionPtr transform_function_ptr,
+                                             EncodingType coords_encoding)
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
       , _query_output_buffer_stride(query_output_buffer_stride)
       , _coords_ptr_idx(coords_ptr_idx)
-      , _coords_num_idx(coords_ptr_idx + 1)
       , _ring_sizes_ptr_idx(ring_sizes_ptr_idx)
       , _ring_sizes_num_idx(ring_sizes_ptr_idx + 1)
       , _bounds_ptr_idx(bounds_ptr_idx)
@@ -233,82 +218,66 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
     // copy coords and bounds to verts
     uint32_t vertex_data_idx = this_first_vert_per_row * 2;
     uint32_t coords_ring_start = 0;
+    uint32_t coords_ring_idx = 0;
 
-    // are we compressed or uncompressed?
+    auto copy_vert_compressed =
+        [this, p_coords_compressed, &coords_ring_idx, &vertex_data_idx]() {
+          int32_t xc = p_coords_compressed[coords_ring_idx++];
+          int32_t yc = p_coords_compressed[coords_ring_idx++];
+          double x = (180.0 / double(INT32_MAX)) * double(xc);
+          double y = (90.0 / double(INT32_MAX)) * double(yc);
+          if (_transform_function_ptr)
+            _transform_function_ptr(x, y);
+          _pd_vertex_data[vertex_data_idx++] = x;
+          _pd_vertex_data[vertex_data_idx++] = y;
+        };
+
+    auto copy_vert_uncompressed =
+        [this, p_coords_uncompressed, &coords_ring_idx, &vertex_data_idx]() {
+          double x = p_coords_uncompressed[coords_ring_idx++];
+          double y = p_coords_uncompressed[coords_ring_idx++];
+          if (_transform_function_ptr)
+            _transform_function_ptr(x, y);
+          _pd_vertex_data[vertex_data_idx++] = x;
+          _pd_vertex_data[vertex_data_idx++] = y;
+        };
+
+    auto copy_rings = [this,
+                       p_ring_sizes,
+                       num_ring_sizes,
+                       &coords_ring_idx,
+                       &coords_ring_start,
+                       &vertex_data_idx](auto copy_vert_functor) {
+      uint32_t last_ring = num_ring_sizes - 1;
+      for (uint32_t i = 0; i < num_ring_sizes; i++) {
+        // ring vertices
+        coords_ring_idx = coords_ring_start;
+        for (uint32_t j = 0; j < p_ring_sizes[i]; j++) {
+          copy_vert_functor();
+        }
+
+        // repeats
+        coords_ring_idx = coords_ring_start;
+        for (uint32_t j = 0; j < 3; j++) {
+          copy_vert_functor();
+        }
+
+        // separator (between rings only)
+        if (i < last_ring) {
+          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
+          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
+        }
+
+        // next ring
+        coords_ring_start += p_ring_sizes[i] * 2;
+      }
+    };
+
+    // copy rings
     if (_coords_encoding == kENCODING_GEOINT) {
-      // compressed coords
-      uint32_t last_ring = num_ring_sizes - 1;
-      for (uint32_t i = 0; i < num_ring_sizes; i++) {
-        // ring vertices
-        uint32_t k = coords_ring_start;
-        for (uint32_t j = 0; j < p_ring_sizes[i]; j++) {
-          int32_t xc = p_coords_compressed[k++];
-          int32_t yc = p_coords_compressed[k++];
-          double x = (180.0 / double(INT32_MAX)) * double(xc);
-          double y = (90.0 / double(INT32_MAX)) * double(yc);
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        }
-
-        // repeats
-        k = coords_ring_start;
-        for (uint32_t j = 0; j < 3; j++) {
-          int32_t xc = p_coords_compressed[k++];
-          int32_t yc = p_coords_compressed[k++];
-          double x = (180.0 / double(INT32_MAX)) * double(xc);
-          double y = (90.0 / double(INT32_MAX)) * double(yc);
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        }
-
-        // separator (between rings only)
-        if (i < last_ring) {
-          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
-          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
-        }
-
-        // next ring
-        coords_ring_start += p_ring_sizes[i] * 2;
-      }
+      copy_rings(copy_vert_compressed);
     } else {
-      // uncompressed coords
-      uint32_t last_ring = num_ring_sizes - 1;
-      for (uint32_t i = 0; i < num_ring_sizes; i++) {
-        // ring vertices
-        uint32_t k = coords_ring_start;
-        for (uint32_t j = 0; j < p_ring_sizes[i]; j++) {
-          double x = p_coords_uncompressed[k++];
-          double y = p_coords_uncompressed[k++];
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        }
-
-        // repeats
-        k = coords_ring_start;
-        for (uint32_t j = 0; j < 3; j++) {
-          double x = p_coords_uncompressed[k++];
-          double y = p_coords_uncompressed[k++];
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        }
-
-        // separator (between rings only)
-        if (i < last_ring) {
-          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
-          _pd_vertex_data[vertex_data_idx++] = -DBL_MAX;
-        }
-
-        // next ring
-        coords_ring_start += p_ring_sizes[i] * 2;
-      }
+      copy_rings(copy_vert_uncompressed);
     }
 
     // bounds (uncompressed)
@@ -529,6 +498,8 @@ struct BuildPerRowDataFunctor {
   }
 };
 
+}  // end namespace
+
 //
 // MAIN CLASS
 //
@@ -701,9 +672,7 @@ void PolygonDataConverter::ConvertStage2(
       // leave function pointer null
       break;
     case TransformMode::kLonLatToMercator:
-      cudaMemcpyFromSymbol(&h_transform_function_ptr,
-                           d_transform_function_ptr_lon_lat_to_mercator,
-                           sizeof(void*));
+      cudaMemcpyFromSymbol(&h_transform_function_ptr, LonLatToMercator, sizeof(void*));
       break;
     default:
       throw std::runtime_error("In-Situ Poly Data Conversion has invalid Transform Mode");
@@ -866,5 +835,5 @@ void PolygonDataConverter::ConvertStage2(
 }
 
 }  // namespace thrust
-}  // namespace GfxDriver
+}  // namespace Rendering
 }  // namespace QueryEngine

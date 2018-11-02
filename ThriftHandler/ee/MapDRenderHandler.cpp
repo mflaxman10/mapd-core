@@ -233,13 +233,14 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
       case QueryRenderer::RenderQuerySpecialtyType::POLYS: {
 #ifdef HAVE_CUDA
         auto rendered_results =
-            executor->renderPolygonsInSitu(query_str,
-                                           exe_result,
-                                           session_info,
-                                           1,
-                                           *data_desc,
-                                           render_info,
-                                           referenced_tables[0].tableName);
+            executor->renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
+                                      query_str,
+                                      exe_result,
+                                      session_info,
+                                      1,
+                                      *data_desc,
+                                      render_info,
+                                      referenced_tables[0].tableName);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -248,7 +249,21 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
+#ifdef HAVE_CUDA
+        auto rendered_results =
+            executor->renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
+                                      query_str,
+                                      exe_result,
+                                      session_info,
+                                      1,
+                                      *data_desc,
+                                      render_info,
+                                      referenced_tables[0].tableName);
+        render_timer.render_time_ms += rendered_results->getRenderTime();
+        render_timer.queue_time_ms += rendered_results->getQueueTime();
+#else
         throw std::runtime_error("In-Situ Line Rendering not supported!");
+#endif
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
@@ -900,50 +915,54 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          // in-situ polys must be explicitly enabled in the Vega for now
-          bool vega_enable_in_situ_polys = false;
-          if (dataObj && dataObj->HasMember("enableInSituPolys")) {
-            vega_enable_in_situ_polys = json_bool(field(*dataObj, "enableInSituPolys"));
-          }
+          // decide if we attempt in-situ rendering
+          bool attempt_in_situ_rendering = false;
 
 #ifdef HAVE_CUDA
-          // points and polys (unless force cached) in-situ
-          if ((render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS &&
-               !vega_enable_in_situ_polys) ||
-              render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            render_info
-                ->setForceNonInSituData();  // do not perform the render post query
-                                            // so force the data to be non-insitu
-                                            // For polys, we call an explicit
-                                            // executor->renderPolygons() For lines, we
-                                            // call an explicit executor->renderLines()
+          // in-situ is possible for all three render query types
+          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
+            // in-situ polys if explicitly enabled in the Vega
+            if (dataObj && dataObj->HasMember("enableInSituPolys")) {
+              attempt_in_situ_rendering = json_bool(field(*dataObj, "enableInSituPolys"));
+            }
+          } else if (render_query_type ==
+                     QueryRenderer::RenderQuerySpecialtyType::LINES) {
+            // in-situ lines if the Vega "coords" tag is in short-form (LINESTRINGS only)
+            if (dataObj && dataObj->HasMember("format")) {
+              auto formatItr = dataObj->FindMember("format");
+              if (formatItr->value.IsObject() && formatItr->value.HasMember("coords")) {
+                auto coordsItr = formatItr->value.FindMember("coords");
+                // if "coords" is a string, we allow in-situ lines
+                // if "coords" is an object, we disable in-situ lines
+                attempt_in_situ_rendering = coordsItr->value.IsString();
+              }
+            }
           } else {
-            init_render_allocator(*render_info,
-                                  render_manager_.get(),
-                                  session_info,
-                                  mapd_handler_->mapd_parameters_);
+            // in-situ points always
+            attempt_in_situ_rendering = true;
           }
 #else
+          // in-situ possible only for points
+          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
+            attempt_in_situ_rendering = true;
+          }
+
           // no CUDA at all
           render_info->disableCudaBuffers();
+#endif
 
-          // points only in-situ
-          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
-              render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            render_info
-                ->setForceNonInSituData();  // do not perform the render post query
-                                            // so force the data to be non-insitu
-                                            // For polys, we call an explicit
-                                            // executor->renderPolygons() For lines, we
-                                            // call an explicit executor->renderLines()
-          } else {
+          // if we're trying in-situ, init the render allocator, otherwise force
+          // non-in-situ
+          if (attempt_in_situ_rendering) {
             init_render_allocator(*render_info,
                                   render_manager_.get(),
                                   session_info,
                                   mapd_handler_->mapd_parameters_);
+          } else {
+            render_info->setForceNonInSituData();
           }
-#endif
 
+          // now run the query
           auto rtnData = execute_render_query(mapd_handler_,
                                               render_timer,
                                               query_ra,

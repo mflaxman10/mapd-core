@@ -81,8 +81,8 @@ LineBufferPtrs createTheLineTableBuffers(const std::string& data_table_name,
 }
 
 void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs,
-                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
                                           const QueryDataLayoutShPtr& vertLayoutPtr,
+                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
                                           const bool useInt64) {
   // NOTE: it is assumed that all bytes allocated are used
   if (lineBufferShPtrs.verts) {
@@ -119,8 +119,8 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
   }
 
   if (lineBufferShPtrs.indirectIndexStruct) {
-    lineBufferShPtrs.indirectVertexStruct->updatePostQuery(
-        lineBufferShPtrs.indirectVertexStruct->getNumBytes());
+    lineBufferShPtrs.indirectIndexStruct->updatePostQuery(
+        lineBufferShPtrs.indirectIndexStruct->getNumBytes());
   }
 }
 
@@ -1394,7 +1394,7 @@ void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
 }
 
 //
-// lines
+// cached lines
 //
 
 void QueryRenderManager::bufferLineData(
@@ -1551,9 +1551,96 @@ void QueryRenderManager::bufferLineData(
     }
 #endif  // HAVE_CUDA
     setTheLineTableBuffersReadyForRender(
-        lineDataBufferPtrs, ssboLayoutPtr, vertLayoutPtr, _gpuCache->useInt64);
+        lineDataBufferPtrs, vertLayoutPtr, ssboLayoutPtr, _gpuCache->useInt64);
   });
 }
+
+//
+// in-situ lines
+//
+
+LineBufferPtrs QueryRenderManager::createLineTableInSituBuffers(
+    const std::string& lineTableName,
+    const size_t gpuIdx,
+    const LineTableByteData& initTableData) {
+  std::lock_guard<std::mutex> render_lock(_lineMtx);
+
+  CHECK(_gpuCache && _gpuCache->perGpuData);
+  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
+  RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
+                    "QueryRenderManager::createLineTableBuffers(): Invalid gpu index " +
+                        std::to_string(gpuIdx) + ". There are only " +
+                        std::to_string(inOrder.size()) + " gpus available.");
+
+  LineBufferPtrs rtn;
+  // creating GPU resources, so must run on the render thread
+  _rndrCmdQueue->submit([&] {
+    _cudaMgr->setContext(gpuIdx);
+    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    rtn = createTheLineTableBuffers(lineTableName, initTableData, inOrder[gpuIdx]);
+  });
+  return rtn;
+}
+
+LineCudaHandles QueryRenderManager::getLineTableInSituBuffersCudaHandles(
+    const LineBufferPtrs& buffers,
+    const size_t gpuIdx) {
+  std::lock_guard<std::mutex> render_lock(_lineMtx);
+
+  CHECK(_gpuCache && _gpuCache->perGpuData);
+  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
+  RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
+                    "QueryRenderManager::createLineTableBuffers(): Invalid gpu index " +
+                        std::to_string(gpuIdx) + ". There are only " +
+                        std::to_string(inOrder.size()) + " gpus available.");
+
+  LineCudaHandles rtn;
+#ifdef HAVE_CUDA
+  // accessing GPU resources, so must run on the render thread
+  _rndrCmdQueue->submit([&] {
+    _cudaMgr->setContext(gpuIdx);
+    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    if (buffers.verts) {
+      rtn.verts = buffers.verts->getCudaHandlePreQuery();
+    }
+    if (buffers.perRowData) {
+      rtn.perRowData = buffers.perRowData->getCudaHandlePreQuery();
+    }
+    if (buffers.indirectVertexStruct) {
+      rtn.lineDrawStruct = buffers.indirectVertexStruct->getCudaHandlePreQuery();
+    }
+  });
+#endif
+  return rtn;
+}
+
+void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
+    const LineBufferPtrs& buffers,
+    const size_t gpuIdx,
+    const QueryDataLayoutShPtr& vertLayoutPtr,
+    const QueryDataLayoutShPtr& ssboLayoutPtr) {
+  std::lock_guard<std::mutex> render_lock(_lineMtx);
+
+  CHECK(_gpuCache && _gpuCache->perGpuData);
+  RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
+  RUNTIME_EX_ASSERT(
+      gpuIdx < inOrder.size(),
+      "QueryRenderManager::releaseLineTableBuffersForRendering(): Invalid gpu index " +
+          std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
+          " gpus available.");
+
+  // accessing GPU resources, so must run on the render thread
+  _rndrCmdQueue->submit([&] {
+    _cudaMgr->setContext(gpuIdx);
+    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    setTheLineTableBuffersReadyForRender(
+        buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache->useInt64);
+  });
+}
+
+//
+// other
+//
 
 void QueryRenderManager::_configureRenderInternal(
     const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr) {

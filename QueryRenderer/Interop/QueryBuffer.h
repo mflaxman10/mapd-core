@@ -78,6 +78,14 @@ struct LineTableDataInfo {
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
 };
 
+struct LineCudaHandles {
+  CudaHandle verts;
+  CudaHandle lineDrawStruct;
+  CudaHandle perRowData;
+
+  LineCudaHandles() {}
+};
+
 // extra data passed to poly cache
 using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>>;
 using FirstVertPerRow = std::vector<size_t>;

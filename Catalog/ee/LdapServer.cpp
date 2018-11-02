@@ -56,7 +56,8 @@ void LdapServer::perform_ldap_login(const std::string& dbname,
                                                        db_meta,
                                                        syscat.dataMgr_,
                                                        *syscat.string_dict_hosts_,
-                                                       syscat.calciteMgr_);
+                                                       syscat.calciteMgr_,
+                                                       false);
     Catalog_Namespace::Catalog::set(dbname, cat);
   }
 

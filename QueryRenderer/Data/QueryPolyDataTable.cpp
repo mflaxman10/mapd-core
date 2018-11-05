@@ -1135,11 +1135,13 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     // instance.
     _rootCachePtr->polyCacheMap->notifyCacheToBeUsed(primaryTableName, *sqlStrToUsePtr);
 
-    // now make sure we're pointing at a reasonable cache. If we have a scenario where
-    // we're looking at overflow buffers that another layer is also using, the sqlCache
-    // here could be cleared from the previous render, but rtn is true because the
-    // overflow buffers exist from the other layer.
-    rtn = rtn && _sqlCache && !_sqlCache->isCleared();
+    if (_sqlCache) {
+      // now make sure we're pointing at a reasonable cache. If we have a scenario where
+      // we're looking at overflow buffers that another layer is also using, the sqlCache
+      // here could be cleared from the previous render, but rtn is true because the
+      // overflow buffers exist from the other layer.
+      rtn = rtn && !_sqlCache->isCleared();
+    }
   }
   return rtn;
 }

@@ -25,7 +25,7 @@ class PendingExecutionClosure {
  public:
   static void flush();
   static PendingExecutionClosure* create(std::shared_ptr<const RelAlgNode> ra,
-                                         std::unique_ptr<RelAlgExecutor>& ra_executor,
+                                         std::unique_ptr<RelAlgExecutor> ra_executor,
                                          const Catalog_Namespace::Catalog& cat,
                                          const RelAlgExecutionOptions& rel_alg_eo);
 
@@ -53,7 +53,7 @@ class PendingExecutionClosure {
   static void flushWithExternalLock();
   PendingExecutionClosure(std::shared_ptr<const RelAlgNode> ra,
                           const int64_t id,
-                          std::unique_ptr<RelAlgExecutor>& ra_executor,
+                          std::unique_ptr<RelAlgExecutor> ra_executor,
                           const Catalog_Namespace::Catalog& cat,
                           const RelAlgExecutionOptions& rel_alg_eo);
 
@@ -71,7 +71,6 @@ class PendingExecutionClosure {
   ssize_t crt_subquery_idx_;
   std::unique_ptr<RelAlgExecutor> ra_executor_;
   RelAlgExecutionOptions rel_alg_eo_;
-  std::unique_ptr<std::lock_guard<std::mutex>> executor_lock_;
   AggregatedColRange col_range_cache_;
   StringDictionaryGenerations string_dictionary_generations_;
   TableGenerations table_generations_;

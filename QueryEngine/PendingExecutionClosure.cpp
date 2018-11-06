@@ -5,7 +5,7 @@
 PendingExecutionClosure::PendingExecutionClosure(
     std::shared_ptr<const RelAlgNode> ra,
     const int64_t id,
-    std::unique_ptr<RelAlgExecutor>& ra_executor,
+    std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
     : ra_(ra)
@@ -13,8 +13,6 @@ PendingExecutionClosure::PendingExecutionClosure(
     , crt_subquery_idx_(-1)
     , ra_executor_(std::move(ra_executor))
     , rel_alg_eo_(rel_alg_eo)
-    , executor_lock_(
-          new std::lock_guard<std::mutex>(ra_executor_->getExecutor()->execute_mutex_))
     , col_range_cache_(ra_executor_->computeColRangesCache(ra.get()))
     , string_dictionary_generations_(
           ra_executor_->computeStringDictionaryGenerations(ra.get()))
@@ -48,7 +46,7 @@ void PendingExecutionClosure::flushWithExternalLock() {
 
 PendingExecutionClosure* PendingExecutionClosure::create(
     std::shared_ptr<const RelAlgNode> ra,
-    std::unique_ptr<RelAlgExecutor>& ra_executor,
+    std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo) {
   std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
@@ -56,7 +54,7 @@ PendingExecutionClosure* PendingExecutionClosure::create(
   const auto it_ok = pending_queries_.emplace(
       pending_query_next_id_,
       std::unique_ptr<PendingExecutionClosure>(new PendingExecutionClosure(
-          ra, pending_query_next_id_, ra_executor, cat, rel_alg_eo)));
+          ra, pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
   ++pending_query_next_id_;
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
@@ -127,6 +125,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
+  std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
   ++crt_subquery_idx_;
   if (crt_subquery_idx_ == 0) {
     ra_executor_->prepareLeafExecution(

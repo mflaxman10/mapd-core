@@ -295,7 +295,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         nullptr);
   auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
   const auto ra = deserialize_ra_dag(query_ra, cat, ra_executor.get());
-  auto closure = PendingExecutionClosure::create(ra, ra_executor, cat, ra_eo);
+  auto closure = PendingExecutionClosure::create(ra, std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
   _return.dictionary_generations =

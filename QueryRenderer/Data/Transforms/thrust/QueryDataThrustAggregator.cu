@@ -104,7 +104,7 @@ struct ValidEval {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -168,7 +168,7 @@ struct MissingEval {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -267,7 +267,7 @@ struct MinimumEval {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -280,6 +280,9 @@ struct MinimumEval {
       auto minelem = ::thrust::min_element(
           ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
       val = *minelem;
+    }
+    if (val == nullval) {
+      val = getNullValue<T>();
     }
     return getReturnVal(inputinfo.typeInfo, val);
   }
@@ -358,7 +361,7 @@ struct MaximumEval {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -371,6 +374,9 @@ struct MaximumEval {
       auto maxelem = ::thrust::max_element(
           ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
       val = *maxelem;
+    }
+    if (val == nullval) {
+      val = getNullValue<T>();
     }
     return getReturnVal(inputinfo.typeInfo, val);
   }
@@ -442,7 +448,7 @@ struct SumEval {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
 
     // TODO(croot): handle overflow
     if (keyCol) {
@@ -549,7 +555,7 @@ struct SqDiffSumEval {
     OutType val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValue<T>(inputinfo.typeInfo);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -593,7 +599,7 @@ struct SqDiffSumEval<int64_t> {
     DecimalConverter conv;
     const bool conv_decimal;
     squarediff(const double val, const SQLTypeInfo& type_info)
-        : isNull(getNullValue<int64_t>(type_info))
+        : isNull(getNullValueFromTypeInfo<int64_t>(type_info))
         , _val(val)
         , conv(type_info.get_scale())
         , conv_decimal(type_info.is_decimal()) {}

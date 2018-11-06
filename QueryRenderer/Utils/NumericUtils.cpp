@@ -3,7 +3,7 @@
 namespace QueryRenderer {
 
 template <>
-float getNullValue<float>(const SQLTypeInfo& type_info) {
+float getNullValueFromTypeInfo<float>(const SQLTypeInfo& type_info) {
   switch (type_info.get_type()) {
     case kNUMERIC:
     case kDECIMAL:
@@ -22,7 +22,7 @@ float getNullValue<float>(const SQLTypeInfo& type_info) {
 }
 
 template <>
-double getNullValue<double>(const SQLTypeInfo& type_info) {
+double getNullValueFromTypeInfo<double>(const SQLTypeInfo& type_info) {
   switch (type_info.get_type()) {
     case kNUMERIC:
     case kDECIMAL:

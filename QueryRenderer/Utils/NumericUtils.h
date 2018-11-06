@@ -16,7 +16,7 @@ T getNullValue() {
 }
 
 template <typename T>
-T getNullValue(const SQLTypeInfo& type_info) {
+T getNullValueFromTypeInfo(const SQLTypeInfo& type_info) {
   // TODO(croot): make specializations so that larger integral types cannot be converted
   // to smaller ones
   switch (type_info.get_type()) {
@@ -44,7 +44,7 @@ T getNullValue(const SQLTypeInfo& type_info) {
 }
 
 template <typename T>
-bool isNullValue(const T val) {
+inline bool isNullValue(const T val) {
   return val == getNullValue<T>();
 }
 
@@ -123,13 +123,13 @@ struct FloatingPtTypeSelector<uint64_t> {
  * float specializations
  */
 template <>
-float getNullValue<float>(const SQLTypeInfo& type_info);
+float getNullValueFromTypeInfo<float>(const SQLTypeInfo& type_info);
 
 /*
  * double specializations
  */
 template <>
-double getNullValue<double>(const SQLTypeInfo& type_info);
+double getNullValueFromTypeInfo<double>(const SQLTypeInfo& type_info);
 
 }  // namespace QueryRenderer
 

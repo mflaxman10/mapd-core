@@ -366,7 +366,8 @@ class AggAvgOp : public AggDepOp {
   AggAvgOp(const XformShPtr& prntXform,
            const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false)
+      , depoutputs(buildDependencyOutputs(inputInfo)) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -386,14 +387,17 @@ class AggAvgOp : public AggDepOp {
     static OpEvaluatorShPtr create(const AggAvgOp* prnt_xform_op,
                                    const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& countattr,
-                                   const std::string& sumattr);
+                                   const std::string& sumattr,
+                                   const std::string* const nullcountattr);
 
    protected:
     Evaluator(const AggAvgOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
   };
 
  private:
-  static const DepOpDefsMap depoutputs;
+  static DepOpDefsMap buildDependencyOutputs(
+      const CudaMappedBuffers::InputInfo& inputInfo);
+  const DepOpDefsMap depoutputs;
 
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,
@@ -476,7 +480,9 @@ class AggVarianceOp : public AggDepOp {
                 const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const bool is_pop)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false), is_pop_(is_pop) {
+      : AggDepOp(prntXform, inputInfo, visitedInputs, false)
+      , depoutputs(buildDependencyOutputs(inputInfo))
+      , is_pop_(is_pop) {
     _validateInputs();
     _validateInputBuffers();
   }
@@ -501,8 +507,9 @@ class AggVarianceOp : public AggDepOp {
         const XformOp::EvaluatedDepOpMap& dependencyResults,
         const std::string& countattr,
         const std::string& sqdiffsumattr,
-        const bool
-            is_pop);  // if true, calculate population variance, otherwise sample variance
+        const std::string* const nullcountattr,
+        // if true, calculate population variance, otherwise sample variance
+        const bool is_pop);
 
    protected:
     Evaluator(const AggVarianceOp* prnt_xform_op)
@@ -515,7 +522,9 @@ class AggVarianceOp : public AggDepOp {
   };
 
  protected:
-  static const DepOpDefsMap depoutputs;
+  static DepOpDefsMap buildDependencyOutputs(
+      const CudaMappedBuffers::InputInfo& inputInfo);
+  const DepOpDefsMap depoutputs;
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,

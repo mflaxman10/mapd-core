@@ -332,20 +332,22 @@ std::string ResultSet::serializeProjection() const {
   return buffer->getBufferAsString();
 }
 
-#define TEST_BLOCK_SIZE 2000
-
+static constexpr size_t TEST_BLOCK_SIZE = 2000;
 static const char testblock[TEST_BLOCK_SIZE]{};
 
 inline bool is_block_all_zeros(const int8_t* block, size_t block_size) {
   size_t crt_offset = 0;
 
-  for (; crt_offset < block_size - TEST_BLOCK_SIZE; crt_offset += TEST_BLOCK_SIZE) {
-    if (memcmp(testblock, block + crt_offset, TEST_BLOCK_SIZE)) {
+  while (static_cast<int>(crt_offset * TEST_BLOCK_SIZE) <
+         static_cast<int>(block_size - TEST_BLOCK_SIZE)) {
+    if (memcmp(testblock, block + crt_offset * TEST_BLOCK_SIZE, TEST_BLOCK_SIZE)) {
       return false;
     }
+    ++crt_offset;
   }
-  for (; crt_offset < block_size; crt_offset++) {
-    if (block[crt_offset] != 0) {
+
+  for (size_t i = crt_offset * TEST_BLOCK_SIZE; i < block_size; i++) {
+    if (block[i] != 0) {
       return false;
     }
   }

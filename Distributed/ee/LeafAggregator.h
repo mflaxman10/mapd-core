@@ -82,6 +82,10 @@ class LeafAggregator {
       const std::string& nonce,
       const size_t leaf_idx);
 
+  // Run before any commands that modify catalog or data on disk
+  void leafCatalogConsistencyCheck(
+      const Catalog_Namespace::SessionInfo& parent_session_info);
+
   // Used for DDL statements
   std::vector<TQueryResult> forwardQueryToLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,

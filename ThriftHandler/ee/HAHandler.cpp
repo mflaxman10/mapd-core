@@ -558,6 +558,12 @@ void HAHandler::import_geo_table(const TSessionId& session,
   }
 };
 
+void HAHandler::check_table_consistency(TTableMeta& _return,
+                                        const TSessionId& session,
+                                        const int32_t table_id) {
+  mapd_handler_->check_table_consistency(_return, session, table_id);
+}
+
 void HAHandler::start_query(TPendingQuery& _return,
                             const TSessionId& session,
                             const std::string& query_ra,

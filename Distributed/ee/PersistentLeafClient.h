@@ -99,6 +99,8 @@ class PersistentLeafClient {
 
   TClusterHardwareInfo get_hardware_info(const TSessionId);
 
+  TTableMeta check_table_consistency(const TSessionId, const int32_t table_id);
+
   void clear_cpu_memory(const TSessionId session);
 
   void clear_gpu_memory(const TSessionId session);

@@ -110,7 +110,10 @@ const TTableGeneration& find_table_generation(const TTableGenerations& table_gen
       table_generations.begin(),
       table_generations.end(),
       [table_id](const TTableGeneration& needle) { return table_id == needle.table_id; });
-  CHECK(it != table_generations.end());
+  if (it == table_generations.end()) {
+    throw std::runtime_error("Unable to find table id " + std::to_string(table_id) +
+                             ". Possible catalog inconsistency.");
+  }
   return *it;
 }
 
@@ -248,7 +251,10 @@ TDictionaryGenerations aggregate_two_leaf_dictionary_generations(
                      [&lhs_dictionary_generation](const TDictionaryGeneration& r) {
                        return r.dict_id == lhs_dictionary_generation.dict_id;
                      });
-    CHECK(it != rhs.end());
+    if (it == rhs.end()) {
+      throw std::runtime_error(
+          "Detected string dictionary ID mismatch. Possible catalog inconsistency.");
+    }
     const auto& rhs_dictionary_generation = *it;
     TDictionaryGeneration dictionary_generation;
     dictionary_generation.dict_id = lhs_dictionary_generation.dict_id;
@@ -335,34 +341,32 @@ void check_leaf_layout_consistency(
   }
 }
 
-void check_replicated_table_consistency(const std::vector<TPendingQuery>& pending_queries,
-                                        const Catalog_Namespace::Catalog& cat,
-                                        const int table_id) {
+void check_query_table_consistency(const std::vector<TPendingQuery>& pending_queries,
+                                   const Catalog_Namespace::Catalog& cat,
+                                   const int table_id) {
   CHECK(!pending_queries.empty());
   const auto td = cat.getMetadataForTable(table_id);
   CHECK(td);
-  if (!table_is_replicated(td)) {
-    return;
-  }
   const auto& ref_table_generation =
       find_table_generation(pending_queries.front().table_generations, table_id);
   for (const auto& pending_query : pending_queries) {
     const auto& crt_table_generation =
         find_table_generation(pending_query.table_generations, table_id);
-    if (crt_table_generation.tuple_count != ref_table_generation.tuple_count) {
-      throw std::runtime_error("Inconsistent size for replicated table " + td->tableName +
-                               " across leaves not supported yet");
+    if (table_is_replicated(td)) {
+      if (crt_table_generation.tuple_count != ref_table_generation.tuple_count) {
+        throw std::runtime_error("Inconsistent size for replicated table " +
+                                 td->tableName + " across leaves not supported yet");
+      }
     }
   }
 }
 
-void check_replicated_tables_consistency(
-    const std::vector<TPendingQuery>& pending_queries,
-    const Catalog_Namespace::Catalog& cat) {
+void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_queries,
+                                    const Catalog_Namespace::Catalog& cat) {
   CHECK(!pending_queries.empty());
   const TPendingQuery& pending_query = pending_queries.front();
   for (const TTableGeneration& table_generation : pending_query.table_generations) {
-    check_replicated_table_consistency(pending_queries, cat, table_generation.table_id);
+    check_query_table_consistency(pending_queries, cat, table_generation.table_id);
   }
 }
 
@@ -381,9 +385,9 @@ AggregatedResult LeafAggregator::execute(
   const auto queue_time_ms = timer_stop(clock_begin);
   auto pending_queries =
       startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
-  // Don't support inconsistent replicated table size across leaves, we need to
-  // add an API for retrieving tables at a given generation in the fragmenter.
-  check_replicated_tables_consistency(pending_queries, parent_session_info.get_catalog());
+  // Don't support inconsistent catalogs or replicated table size across leaves, we need
+  // to add an API for retrieving tables at a given generation in the fragmenter.
+  check_query_tables_consistency(pending_queries, parent_session_info.get_catalog());
   aggregate_table_generations(pending_queries, parent_session_info.get_catalog());
   const auto column_ranges =
       aggregate_leaf_ranges(parent_session_info.get_catalog(), pending_queries);
@@ -835,6 +839,48 @@ TPixelTableRowResult LeafAggregator::getResultRowForPixelOnLeaf(
                                               pixelRadius,
                                               nonce);
   return hittest_result;
+}
+
+void LeafAggregator::leafCatalogConsistencyCheck(
+    const Catalog_Namespace::SessionInfo& parent_session_info) {
+  std::lock_guard<std::mutex> execution_lock(execution_mutex_);
+
+  const auto& cat = parent_session_info.get_catalog();
+  const auto td_list = cat.getAllTableMetadata();
+  if (td_list.empty()) {
+    return;
+  }
+  const auto last_td = td_list.back();
+  TTableMeta td_table_meta;
+  td_table_meta.table_name = last_td->tableName;
+  td_table_meta.num_cols = last_td->nColumns;
+  td_table_meta.is_view = last_td->isView;
+  td_table_meta.is_replicated = table_is_replicated(last_td);
+  td_table_meta.shard_count = last_td->nShards;
+  td_table_meta.max_rows = last_td->maxRows;
+
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
+  std::vector<std::future<TTableMeta>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, &last_td, this] {
+          TTableMeta ret;
+          ret = leaves_[leaf_idx]->check_table_consistency(leaf_session_ids[leaf_idx],
+                                                           last_td->tableId);
+          return ret;
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+  for (auto& leaf_future : leaf_futures) {
+    const auto leaf_table_meta = leaf_future.get();
+    if (leaf_table_meta != td_table_meta) {
+      throw std::runtime_error("Table consistency check failed for table " +
+                               last_td->tableName +
+                               " (id: " + std::to_string(last_td->tableId) + ").");
+    }
+  }
 }
 
 std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(

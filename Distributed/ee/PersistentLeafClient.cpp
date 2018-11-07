@@ -220,6 +220,14 @@ TClusterHardwareInfo PersistentLeafClient::get_hardware_info(const TSessionId se
   return result;
 }
 
+TTableMeta PersistentLeafClient::check_table_consistency(const TSessionId session,
+                                                         const int32_t table_id) {
+  auto client = getClient();
+  TTableMeta result;
+  client->check_table_consistency(result, session, table_id);
+  return result;
+}
+
 void PersistentLeafClient::clear_cpu_memory(const TSessionId session) {
   auto client = getClient();
   client->clear_cpu_memory(session);

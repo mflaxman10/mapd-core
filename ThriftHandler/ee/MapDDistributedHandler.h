@@ -60,6 +60,10 @@ class MapDLeafHandler {
     CHECK(g_cluster && mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() == 0);
   }
 
+  void check_table_consistency(TTableMeta& _return,
+                               const TSessionId& session,
+                               const int32_t table_id);
+
   void start_query(TPendingQuery& _return,
                    const TSessionId& session,
                    const std::string& query_ra,

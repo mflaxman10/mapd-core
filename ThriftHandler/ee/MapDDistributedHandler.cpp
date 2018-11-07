@@ -154,6 +154,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     mapd_handler_->convert_rows(
         _return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
   } else if (pw.is_update_dml) {
+    leaf_aggregator.leafCatalogConsistencyCheck(session_info);
+
     std::unique_ptr<Planner::RootPlan> plan_ptr(mapd_handler_->parse_to_plan_legacy(
         MapDHandler::apply_copy_to_shim(query_str), session_info, "validate"));
     const auto stmt_type = plan_ptr->get_stmt_type();
@@ -176,6 +178,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = leaf_aggregator.forwardQueryToLeaf(session_info, query_str, leaf_idx);
     }
   } else {
+    leaf_aggregator.leafCatalogConsistencyCheck(session_info);
+
     if (pw.is_copy) {
       mapd_handler_->sql_execute_impl(_return,
                                       session_info,
@@ -209,6 +213,30 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = aggregate_execution_times(all_results);
     }
   }
+#else
+  throw_distributed_disabled();
+#endif  // MAPD_EDITION_EE
+}
+
+void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
+                                              const TSessionId& session,
+                                              const int32_t table_id) {
+#ifdef MAPD_EDITION_EE
+  const auto session_info = mapd_handler_->get_session(session);
+  const auto& cat = session_info.get_catalog();
+
+  const auto td = cat.getMetadataForTable(table_id);
+  if (!td) {
+    throw std::runtime_error("Failed to find table with id " + std::to_string(table_id) +
+                             " on leaf");
+  }
+
+  _return.table_name = td->tableName;
+  _return.num_cols = td->nColumns;
+  _return.is_view = td->isView;
+  _return.is_replicated = table_is_replicated(td);
+  _return.shard_count = td->nShards;
+  _return.max_rows = td->maxRows;
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE

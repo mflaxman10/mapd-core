@@ -41,8 +41,6 @@ namespace {
 static const int DefaultNumBytesPerColumnType = 8;
 static const size_t kMinRowCountWorthMultiThreading = 10000;
 
-const std::string LEGACY_GEO_PREFIX{"mapd_geo"};
-
 void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
                        const std::string& session_id,
                        const int render_widget_id) {
@@ -631,7 +629,7 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
   // TODO(adb): Determine whether or not to use indices based on the vega specification
   bool use_index_buffer = false;
 
-  std::unordered_map<std::string, unsigned int> query_column_indices;
+  ::QueryRenderer::SqlQueryLineJSONParser::QueryColumnInfoMap query_column_info_map;
   unsigned int query_column_index_ctr = 0;
   for (const auto& target : resultTargets) {
     const auto type_info = target.get_type_info();
@@ -648,22 +646,24 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
       const auto msg =
           std::string("Unable to complete line rendering request. Geo column " +
                       target.get_resname() + " (" + type_info.get_type_name() +
-                      ") is not of type `kLINESTIRNG` or `kPOINT`.");
+                      ") is not of type `kLINESTRING` or `kPOINT`.");
       LOG(ERROR) << msg;
       throw std::runtime_error(msg);
     }
-    query_column_indices.insert(
-        std::make_pair(target.get_resname(), query_column_index_ctr++));
+    query_column_info_map.insert(
+        std::make_pair(target.get_resname(),
+                       std::make_pair(query_column_index_ctr, type_info.get_type())));
+    query_column_index_ctr++;
   }
 
   // Parse vega specification to get vertex layout and indices of vertex columns in query
   auto itr = data_desc.FindMember("format");
   CHECK(itr != data_desc.MemberEnd());
   auto vertex_layout =
-      ::QueryRenderer::SqlQueryLineJSONParser::SetVertexLayout(itr->value);
+      ::QueryRenderer::SqlQueryLineJSONParser::SetVertexLayout(data_desc);
   const auto lineVertexQueryTargets =
       ::QueryRenderer::SqlQueryLineJSONParser::SetVertexQueryTargets(
-          itr->value, query_column_indices, vertex_layout);
+          data_desc, query_column_info_map);
 
   // Populate data query indices
   std::vector<unsigned int> data_query_indices;
@@ -1918,53 +1918,53 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
 
   START_RENDERER_TIMER(total_timer);
 
-  // the geo column prefix
-  // default, but override from Vega
-  std::string geo_column_prefix = OMNISCI_GEO_PREFIX;
-  if (data_desc.HasMember("geocolumn")) {
-    geo_column_prefix = json_str(field(data_desc, "geocolumn"));
-  }
-  if (geo_column_prefix.size() == 0) {
-    throw std::runtime_error("Invalid geocolumn");
-  }
-
-  // initialize the geo rendering data
-  const auto& cat = session.get_catalog();
-  const auto td = cat.getMetadataForTable(geo_table_name);
-  if (!td) {
-    throw std::runtime_error("Failed to access table '" + geo_table_name + "'");
+  // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is
+  // empty
+  // @TODO (croot) the one in the ResultSet should not be empty, so fix that
+  std::vector<TargetMetaInfo> resultTargets;
+  for (const auto& t : render_query_data->targets) {
+    const std::string& name = t->get_resname();
+    const auto& ti = t->get_expr()->get_type_info();
+    resultTargets.emplace_back(name, ti);
   }
 
-  // check that we have the specified geo column
-  auto cd_geo = cat.getMetadataForColumn(td->tableId, geo_column_prefix);
-  if (!cd_geo) {
-    // Try the legacy geo prefix
-    if (geo_column_prefix == OMNISCI_GEO_PREFIX) {
-      cd_geo = cat.getMetadataForColumn(td->tableId, LEGACY_GEO_PREFIX);
-      if (cd_geo) {
-        geo_column_prefix = LEGACY_GEO_PREFIX;
-      }
-    }
-    if (!cd_geo) {
-      throw std::runtime_error("Failed to find geo column '" + geo_column_prefix +
-                               "' in geo '" + geo_table_name + "'");
-    }
-  }
-
-  // ...and that it's of an appropriate type
-  SQLTypes cd_geo_type = cd_geo->columnType.get_type();
+  // scan the query result columns for ONE geo column of the appropriate type
+  std::string geo_column_name;
+  SQLTypeInfo geo_column_type_info;
   switch (in_situ_geo_render_type) {
     case InSituGeoRenderType::kPOLYGONS:
-      if (cd_geo_type != kPOLYGON && cd_geo_type != kMULTIPOLYGON) {
-        throw std::runtime_error("Geo column '" + geo_column_prefix + "' in table '" +
-                                 geo_table_name +
-                                 "' is not of type POLYGON or MULTIPOLYGON");
+      for (const auto& t : resultTargets) {
+        const auto& ti = t.get_type_info();
+        if (ti.get_type() == kPOLYGON || ti.get_type() == kMULTIPOLYGON) {
+          if (geo_column_name.size()) {
+            throw std::runtime_error(
+                "Found more than one POLYGON or MULTIPOLYGON column in query result");
+          } else {
+            geo_column_name = t.get_resname();
+            geo_column_type_info = ti;
+          }
+        }
+      }
+      if (geo_column_name.size() == 0) {
+        throw std::runtime_error(
+            "Query result does not contain a POLYGON or MULTIPOLYGON column");
       }
       break;
     case InSituGeoRenderType::kLINES:
-      if (cd_geo_type != kLINESTRING) {
-        throw std::runtime_error("Geo column '" + geo_column_prefix + "' in table '" +
-                                 geo_table_name + "' is not of type LINESTRING");
+      for (const auto& t : resultTargets) {
+        const auto ti = t.get_type_info();
+        if (ti.get_type() == kLINESTRING) {
+          if (geo_column_name.size()) {
+            throw std::runtime_error(
+                "Found more than one LINESTRING column in query result");
+          } else {
+            geo_column_name = t.get_resname();
+            geo_column_type_info = ti;
+          }
+        }
+      }
+      if (geo_column_name.size() == 0) {
+        throw std::runtime_error("Query result does not contain a LINESTRING column");
       }
       break;
     default:
@@ -1975,27 +1975,17 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   // determine if the coords column is compressed
   // we only support uncompressed and compressed(32) for now
   // @TODO support more
-  EncodingType coords_encoding = cd_geo->columnType.get_compression();
-  int coords_comp_param = cd_geo->columnType.get_comp_param();
+  EncodingType coords_encoding = geo_column_type_info.get_compression();
+  int coords_comp_param = geo_column_type_info.get_comp_param();
   if (!(coords_encoding == kENCODING_NONE ||
         (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
     throw std::runtime_error(
-        "Geo column '" + geo_column_prefix + "' in table '" + geo_table_name +
+        "Geo column '" + geo_column_name + "' in table '" + geo_table_name +
         "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
   }
 
   // start the timer
   clock_begin = timer_start();
-
-  // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is
-  // empty
-  // @TODO (croot) the one in the ResultSet should not be empty, so fix that
-  std::vector<TargetMetaInfo> resultTargets;
-  for (const auto& t : render_query_data->targets) {
-    const std::string& name = t->get_resname();
-    const auto& ti = t->get_expr()->get_type_info();
-    resultTargets.emplace_back(name, ti);
-  }
 
   // @TODO (simon) combine these sets of indices into a struct to be passed around
 
@@ -2027,7 +2017,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
       CHECK(ti.get_type() == kBIGINT);
       rowid_buffer_col_idx = buffer_col_idx++;
       rowid_target_col_idx = (int)i;
-    } else if (t.get_resname() == geo_column_prefix) {
+    } else if (t.get_resname() == geo_column_name) {
       // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
       switch (in_situ_geo_render_type) {
         case InSituGeoRenderType::kLINES:
@@ -2043,20 +2033,20 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
           ring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
           buffer_col_idx++;  // skip over ring_sizes_num
           geo_target_col_idx = (unsigned int)i;
-          if (cd_geo_type == kMULTIPOLYGON) {
+          if (geo_column_type_info.get_type() == kMULTIPOLYGON) {
             buffer_col_idx += 2;  // skip over poly_rings_ptr and poly_rings_num
           }
           break;
         default:
           break;
       }
-    } else if (t.get_resname() == geo_column_prefix + "_bounds") {
+    } else if (t.get_resname() == geo_column_name + "_bounds") {
       // capture bounds (just the ptr, cast to a BIGINT)
       CHECK(in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS);
       CHECK(ti.get_type() == kBIGINT);
       bounds_ptr_buffer_col_idx = buffer_col_idx++;
       bounds_target_col_idx = (unsigned int)i;
-    } else if (t.get_resname() == geo_column_prefix + "_render_group") {
+    } else if (t.get_resname() == geo_column_name + "_render_group") {
       // capture render group
       CHECK(in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS);
       CHECK(ti.get_type() == kINT);
@@ -2075,20 +2065,20 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     throw std::runtime_error("Failed to find 'rowid' in query result");
   }
   if (coords_ptr_buffer_col_idx == 0) {
-    throw std::runtime_error("Failed to find '" + geo_column_prefix +
+    throw std::runtime_error("Failed to find '" + geo_column_name +
                              "_coords' in query result");
   }
   if (in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS) {
     if (ring_sizes_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + geo_column_prefix +
+      throw std::runtime_error("Failed to find '" + geo_column_name +
                                "_ring_sizes' in query result");
     }
     if (bounds_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + geo_column_prefix +
+      throw std::runtime_error("Failed to find '" + geo_column_name +
                                "_bounds' in query result");
     }
     if (render_group_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + geo_column_prefix +
+      throw std::runtime_error("Failed to find '" + geo_column_name +
                                "_render_group' in query result");
     }
   }

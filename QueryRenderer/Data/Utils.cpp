@@ -55,6 +55,8 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
       std::string format = itr->value.GetString();
       if (format == "polys") {
         baseType = QueryDataTableBaseType::POLY;
+      } else if (format == "lines") {
+        baseType = QueryDataTableBaseType::LINE;
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
             itr->value, "Unsupported table format type \"" + format + "\""));

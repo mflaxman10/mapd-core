@@ -921,21 +921,17 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
 #ifdef HAVE_CUDA
           // in-situ is possible for all three render query types
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
-            // in-situ polys if explicitly enabled in the Vega
+            // attempt in-situ polys if explicitly enabled
             if (dataObj && dataObj->HasMember("enableInSituPolys")) {
               attempt_in_situ_rendering = json_bool(field(*dataObj, "enableInSituPolys"));
             }
           } else if (render_query_type ==
                      QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            // in-situ lines if the Vega "coords" tag is in short-form (LINESTRINGS only)
-            if (dataObj && dataObj->HasMember("format")) {
-              auto formatItr = dataObj->FindMember("format");
-              if (formatItr->value.IsObject() && formatItr->value.HasMember("coords")) {
-                auto coordsItr = formatItr->value.FindMember("coords");
-                // if "coords" is a string, we allow in-situ lines
-                // if "coords" is an object, we disable in-situ lines
-                attempt_in_situ_rendering = coordsItr->value.IsString();
-              }
+            // attempt in-situ lines depending on the coords format
+            if (dataObj) {
+              attempt_in_situ_rendering =
+                  ::QueryRenderer::SqlQueryLineJSONParser::ShouldAttemptInSituRender(
+                      *dataObj);
             }
           } else {
             // in-situ points always

@@ -145,10 +145,14 @@ struct SqlQueryLineJSONParser {
     std::vector<unsigned int> secondary_vertex_query_indices;
   };  // TODO(adb): pass this by ref?
 
+  using QueryColumnInfoMap =
+      std::unordered_map<std::string, std::pair<unsigned int, SQLTypes>>;
+
   static LineVertexQueryTargetInfo SetVertexQueryTargets(
       const rapidjson::Value& format_obj_value,
-      const std::unordered_map<std::string, unsigned int>& query_column_indices,
-      const ::QueryRenderer::QueryDataLayout::LayoutType vertex_layout);
+      const QueryColumnInfoMap& query_column_info_map);
+
+  static bool ShouldAttemptInSituRender(const rapidjson::Value& format_obj_value);
 };
 
 class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,

@@ -60,6 +60,8 @@ sudo apt install -y \
     automake \
     bison \
     flex-old \
+    jq \
+    python-yaml \
     libxerces-c-dev \
     libxmlsec1-dev
 

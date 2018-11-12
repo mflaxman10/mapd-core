@@ -310,13 +310,7 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
   auto itr = dataObj.FindMember("format");
 
   // short form?
-  if (itr->value.IsString() ||
-      (itr->value.IsObject() &&
-       itr->value.FindMember("coords") != itr->value.MemberEnd() &&
-       itr->value.FindMember("coords")->value.IsString())) {
-    // "format" is "lines", or "coords" is a simple string
-    // @TODO DEPRECATE SUPPORT FOR COORDS SIMPLE STRING
-
+  if (itr->value.IsString()) {
     // short-form only supports LINESTRING
     for (const auto& entry : query_column_info_map) {
       if (entry.second.second == kLINESTRING) {
@@ -392,22 +386,9 @@ bool SqlQueryLineJSONParser::ShouldAttemptInSituRender(
     const rapidjson::Value& data_obj_value) {
   auto dataObj = data_obj_value.GetObject();
   auto itr1 = dataObj.FindMember("format");
-  if (itr1 == dataObj.MemberEnd()) {
-    // no "format"
-    return false;
-  }
-  if (itr1->value.IsString()) {
+  if (itr1 != dataObj.MemberEnd() && itr1->value.IsString()) {
     // no need to check string value or we wouldn't be here
     // short-form Vega for LINESTRING only
-    return true;
-  }
-  auto formatObj = itr1->value.GetObject();
-  auto itr2 = formatObj.FindMember("coords");
-  if (itr2 == formatObj.MemberEnd()) {
-    // no "coords"
-    return true;
-  } else if (itr2->value.IsString()) {
-    // @TODO DEPRECATE SUPPORT FOR COORDS SIMPLE STRING
     return true;
   }
   // @TODO support in-situ render for long-form Vega coords mapping
@@ -730,56 +711,51 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     auto formatObj = itr->value.GetObject();
     itr = formatObj.FindMember("coords");
     RUNTIME_EX_ASSERT(
-        itr != formatObj.MemberEnd() && (itr->value.IsObject() || itr->value.IsString()),
+        itr != formatObj.MemberEnd() && itr->value.IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(obj,
                                              "Line data object \"" + _name +
                                                  "\" must contain a \"coords\" property "
-                                                 "and it must be an object or a string"));
-    // @TODO DEPRECATE SUPPORT FOR COORDS SIMPLE STRING
-    if (itr->value.IsObject()) {
-      auto coordsObj = itr->value.GetObject();
-      auto x_itr = coordsObj.FindMember("x");
+                                                 "and it must be an object"));
+    auto coordsObj = itr->value.GetObject();
+    auto x_itr = coordsObj.FindMember("x");
+    RUNTIME_EX_ASSERT(x_itr != coordsObj.MemberEnd() && x_itr->value.IsArray(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          obj,
+                          "Line data object \"" + _name +
+                              "\" must contain a coords object consisting of arrays of x "
+                              "and y indices."));
+
+    auto y_itr = coordsObj.FindMember("y");
+    RUNTIME_EX_ASSERT(y_itr != coordsObj.MemberEnd() && y_itr->value.IsArray(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          obj,
+                          "Line data object \"" + _name +
+                              "\" must contain a coords object consisting of arrays of x "
+                              "and y indices."));
+
+    RUNTIME_EX_ASSERT(x_itr->value.GetArray().Size() == y_itr->value.GetArray().Size(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          obj,
+                          "Line data object \"" + _name +
+                              "\" vertex arrays must both be the same size."));
+
+    const auto x_arr = x_itr->value.GetArray();
+    const auto y_arr = y_itr->value.GetArray();
+    for (size_t i = 0; i < x_arr.Size(); i++) {
       RUNTIME_EX_ASSERT(
-          x_itr != coordsObj.MemberEnd() && x_itr->value.IsArray(),
+          x_arr[i].IsString() || x_arr[i].IsObject(),
           RapidJSONUtils::getJsonParseErrorStr(
               obj,
               "Line data object \"" + _name +
-                  "\" must contain a coords object consisting of arrays of x "
-                  "and y indices."));
-
-      auto y_itr = coordsObj.FindMember("y");
+                  "\" coordinates must be either strings (column references) "
+                  "or objeccts (array column references)."));
       RUNTIME_EX_ASSERT(
-          y_itr != coordsObj.MemberEnd() && y_itr->value.IsArray(),
+          y_arr[i].IsString() || y_arr[i].IsObject(),
           RapidJSONUtils::getJsonParseErrorStr(
               obj,
               "Line data object \"" + _name +
-                  "\" must contain a coords object consisting of arrays of x "
-                  "and y indices."));
-
-      RUNTIME_EX_ASSERT(x_itr->value.GetArray().Size() == y_itr->value.GetArray().Size(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            obj,
-                            "Line data object \"" + _name +
-                                "\" vertex arrays must both be the same size."));
-
-      const auto x_arr = x_itr->value.GetArray();
-      const auto y_arr = y_itr->value.GetArray();
-      for (size_t i = 0; i < x_arr.Size(); i++) {
-        RUNTIME_EX_ASSERT(
-            x_arr[i].IsString() || x_arr[i].IsObject(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                obj,
-                "Line data object \"" + _name +
-                    "\" coordinates must be either strings (column references) "
-                    "or objeccts (array column references)."));
-        RUNTIME_EX_ASSERT(
-            y_arr[i].IsString() || y_arr[i].IsObject(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                obj,
-                "Line data object \"" + _name +
-                    "\" coordinates must be either strings (column references) "
-                    "or objeccts (array column references)."));
-      }
+                  "\" coordinates must be either strings (column references) "
+                  "or objeccts (array column references)."));
     }
   }
 

@@ -177,7 +177,7 @@ SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(
   RUNTIME_EX_ASSERT(layout,
                     _printInfo(true) + ": Cannot get the layout for attribute \"" +
                         attrName + "\". The vega data table has no data.");
-  return layout->getAttrSQLTypeInfo(attrName);
+  return layout->getAttrSQLTypeInfoRef(attrName);
 }
 
 QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrName) const {

@@ -540,11 +540,11 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
   if (vbolayout && vbolayout->hasAttribute(attrName)) {
-    return vbolayout->getAttrSQLTypeInfo(attrName);
+    return vbolayout->getAttrSQLTypeInfoRef(attrName);
   }
 
   if (ssbolayout && ssbolayout->hasAttribute(attrName)) {
-    return ssbolayout->getAttrSQLTypeInfo(attrName);
+    return ssbolayout->getAttrSQLTypeInfoRef(attrName);
   }
 
   RUNTIME_EX_ASSERT(vbolayout || ssbolayout,

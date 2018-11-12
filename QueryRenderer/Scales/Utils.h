@@ -46,19 +46,23 @@ QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
 template <>
 GfxDriver::Colors::ColorRGBA convertType(const QueryDataType type,
-                                         const boost::any& value);
+                                         const boost::any& value,
+                                         const bool ignore_null);
 
 template <>
 GfxDriver::Colors::ColorHSL convertType(const QueryDataType type,
-                                        const boost::any& value);
+                                        const boost::any& value,
+                                        const bool ignore_null);
 
 template <>
 GfxDriver::Colors::ColorLAB convertType(const QueryDataType type,
-                                        const boost::any& value);
+                                        const boost::any& value,
+                                        const bool ignore_null);
 
 template <>
 GfxDriver::Colors::ColorHCL convertType(const QueryDataType type,
-                                        const boost::any& value);
+                                        const boost::any& value,
+                                        const bool ignore_null);
 
 }  // namespace QueryRenderer
 

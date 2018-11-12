@@ -286,7 +286,7 @@ void XformOp::_validateInputs() const {
     for (const auto& inputinfo : _inputs) {
       auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attrName);
       CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfo(inputinfo.attrName);
+      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attrName);
       RUNTIME_EX_ASSERT(typeinfo.is_number(),
                         "Input \"" + inputinfo.attrName + "\" is of type " +
                             typeinfo.get_type_name() +

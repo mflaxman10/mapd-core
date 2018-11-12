@@ -103,7 +103,7 @@ void MercatorProjection::applyProjectionTransformToData(
     const auto gl_layout = data_ptr->getAttributeGLDataLayout("x");
 
     CudaMappedBuffers::InputMap inputs;
-    inputs.emplace("x", query_data_layout->getAttrSQLTypeInfo("x"), gl_layout);
+    inputs.emplace("x", query_data_layout->getAttrSQLTypeInfoRef("x"), gl_layout);
 
     CudaMappedBuffers mappedBuffers(cuda_mgr_ptr, root_cache_ptr);
     auto bufferInfo = mappedBuffers.getCudaBuffersForInputs(data_ptr, inputs);

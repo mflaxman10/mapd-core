@@ -94,7 +94,8 @@ struct QueryDataLayout {
 
   bool hasAttribute(const std::string& attr) const;
 
-  const SQLTypeInfo& getAttrSQLTypeInfo(const std::string& attr) const;
+  const SQLTypeInfo* getAttrSQLTypeInfoPtr(const std::string& attr) const;
+  const SQLTypeInfo& getAttrSQLTypeInfoRef(const std::string& attr) const;
   bool isDecimalAttr(const std::string& attr) const;
   uint64_t getDecimalExp(const std::string& attr) const;
 

@@ -86,79 +86,61 @@ std::string to_string(QueryDataType dataType);
 std::string to_string(QueryDataTableType dataTableType);
 std::string to_string(QueryDataTableBaseType dataTableBaseType);
 
+template <typename T, class Enable = void>
+struct TypeToQueryDataTypeSelector {
+  using BufferType = T;
+  static constexpr int numComponents() { return 1; }
+  static QueryDataType getQueryDataType() {
+    CHECK(false) << "Needs to be defined in a specialization";
+    return QueryDataType::INT;
+  }
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
+        useInt64);
+  }
+};
+
 template <typename T>
-struct TypeToQueryDataTypeSelector {};
-
-template <>
-struct TypeToQueryDataTypeSelector<uint32_t> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+struct TypeToQueryDataTypeSelector<
+    T,
+    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value ||
+                            ::GfxDriver::Colors::is_color_union<T>::value>::type> {
+  using BufferType = float;
+  static constexpr int numComponents() { return 4; }
+  static QueryDataType getQueryDataType() { return QueryDataType::COLOR; }
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
+        useInt64);
+  }
 };
 
 template <>
-struct TypeToQueryDataTypeSelector<int32_t> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<uint32_t>::getQueryDataType();
 
 template <>
-struct TypeToQueryDataTypeSelector<float> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<int32_t>::getQueryDataType();
 
 template <>
-struct TypeToQueryDataTypeSelector<uint64_t> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType();
 
 template <>
-struct TypeToQueryDataTypeSelector<int64_t> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType();
 
 template <>
-struct TypeToQueryDataTypeSelector<double> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType();
 
 template <>
-struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorRGBA> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
-
-template <>
-struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorHSL> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
-
-template <>
-struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorLAB> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
-
-template <>
-struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorHCL> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
-
-template <>
-struct TypeToQueryDataTypeSelector<GfxDriver::Colors::ColorUnion> {
-  static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
-};
+QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType();
 
 template <>
 struct TypeToQueryDataTypeSelector<std::string> {
+  using BufferType = int32_t;
+  static constexpr int numComponents() { return 1; }
   static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
+        useInt64);
+  }
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);

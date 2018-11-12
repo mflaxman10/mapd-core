@@ -932,22 +932,30 @@ static C0 convertColorType(const QueryDataType type, const boost::any& value) {
 }
 
 template <>
-ColorRGBA convertType(const QueryDataType type, const boost::any& value) {
+ColorRGBA convertType(const QueryDataType type,
+                      const boost::any& value,
+                      const bool ignore_null) {
   return convertColorType<ColorRGBA, ColorHSL, ColorLAB, ColorHCL>(type, value);
 }
 
 template <>
-ColorHSL convertType(const QueryDataType type, const boost::any& value) {
+ColorHSL convertType(const QueryDataType type,
+                     const boost::any& value,
+                     const bool ignore_null) {
   return convertColorType<ColorHSL, ColorRGBA, ColorLAB, ColorHCL>(type, value);
 }
 
 template <>
-ColorLAB convertType(const QueryDataType type, const boost::any& value) {
+ColorLAB convertType(const QueryDataType type,
+                     const boost::any& value,
+                     const bool ignore_null) {
   return convertColorType<ColorLAB, ColorRGBA, ColorHSL, ColorHCL>(type, value);
 }
 
 template <>
-ColorHCL convertType(const QueryDataType type, const boost::any& value) {
+ColorHCL convertType(const QueryDataType type,
+                     const boost::any& value,
+                     const bool ignore_null) {
   return convertColorType<ColorHCL, ColorRGBA, ColorHSL, ColorLAB>(type, value);
 }
 

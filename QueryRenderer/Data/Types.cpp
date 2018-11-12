@@ -96,112 +96,38 @@ std::string getBaseDataTableTypesAsStr() {
       [](const QueryDataTableType val) { return isBaseDataTableType(val); });
 }
 
+template <>
 QueryDataType TypeToQueryDataTypeSelector<uint32_t>::getQueryDataType() {
   return QueryDataType::UINT;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint32_t>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<uint32_t, 1>>(useInt64);
-}
-
+template <>
 QueryDataType TypeToQueryDataTypeSelector<int32_t>::getQueryDataType() {
   return QueryDataType::INT;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int32_t>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<int32_t, 1>>(useInt64);
-}
-
+template <>
 QueryDataType TypeToQueryDataTypeSelector<float>::getQueryDataType() {
   return QueryDataType::FLOAT;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<float>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 1>>(useInt64);
-}
-
+template <>
 QueryDataType TypeToQueryDataTypeSelector<uint64_t>::getQueryDataType() {
   return QueryDataType::UINT64;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<uint64_t>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<uint64_t, 1>>(useInt64);
-}
-
+template <>
 QueryDataType TypeToQueryDataTypeSelector<int64_t>::getQueryDataType() {
   return QueryDataType::INT64;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<int64_t>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<int64_t, 1>>(useInt64);
-}
-
+template <>
 QueryDataType TypeToQueryDataTypeSelector<double>::getQueryDataType() {
   return QueryDataType::DOUBLE;
 }
 
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<double>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(useInt64);
-}
-
-QueryDataType TypeToQueryDataTypeSelector<ColorRGBA>::getQueryDataType() {
-  return QueryDataType::COLOR;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorRGBA>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
-}
-
-QueryDataType TypeToQueryDataTypeSelector<ColorHSL>::getQueryDataType() {
-  return QueryDataType::COLOR;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHSL>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
-}
-
-QueryDataType TypeToQueryDataTypeSelector<ColorLAB>::getQueryDataType() {
-  return QueryDataType::COLOR;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorLAB>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
-}
-
-QueryDataType TypeToQueryDataTypeSelector<ColorHCL>::getQueryDataType() {
-  return QueryDataType::COLOR;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorHCL>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
-}
-
-QueryDataType TypeToQueryDataTypeSelector<ColorUnion>::getQueryDataType() {
-  return QueryDataType::COLOR;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<ColorUnion>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<float, 4>>(useInt64);
-}
-
 QueryDataType TypeToQueryDataTypeSelector<std::string>::getQueryDataType() {
   return QueryDataType::STRING;
-}
-
-::GfxDriver::GL::TypeGLShPtr TypeToQueryDataTypeSelector<std::string>::getTypeGLPtr(
-    const bool useInt64) {
-  return std::make_shared<::GfxDriver::GL::TypeGL<int, 1>>(useInt64);
 }
 
 bool isArithmeticQueryDataType(const QueryDataType type) {
@@ -241,6 +167,8 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
   }
 
   switch (typeinfo.get_type()) {
+    case kTINYINT:
+    case kSMALLINT:
     case kINT:
       return QueryDataType::INT;
     case kNUMERIC:

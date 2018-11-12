@@ -1,6 +1,7 @@
 #ifndef QUERYRENDERER_SCALES_SCALEREF_H_
 #define QUERYRENDERER_SCALES_SCALEREF_H_
 
+#include "../Data/Utils.h"
 #include "../Marks/Types.h"
 #include "../Types.h"
 #include "Scale.h"
@@ -291,19 +292,30 @@ class ScaleRef : public BaseScaleRef {
     bool coerceRange =
         (accumType == AccumulatorType::UNDEFINED && _coercedRangeData != nullptr);
 
+    const SQLTypeInfo* sql_type_info = nullptr;
+    const auto column_name = _getDataColumnName();
+    if (column_name.length()) {
+      auto layout_ptr = getDataLayoutForAttribute(_getDataTablePtr(), column_name);
+      if (layout_ptr) {
+        sql_type_info = layout_ptr->getAttrSQLTypeInfoPtr(column_name);
+      }
+    }
+
     if (coerceDomain) {
       activeShader->setUniformAttribute(
           _scalePtr->getDomainGLSLUniformName() + extraSuffix,
           _coercedDomainData->getVectorDataRef());
 
       auto domainUniformData =
-          _scalePtr->getDomainTypeUniforms(extraSuffix, _coercedDomainData.get());
+          _scalePtr->getDomainTypeUniforms(extraSuffix, sql_type_info);
       auto& domainType = domainUniformData.first;
       auto& uniformMap = domainUniformData.second;
+      const auto ignore_null_conversion = true;
 
       for (auto& itr : uniformMap) {
         activeShader->setUniformAttribute(
-            itr.first, convertType<DomainType>(domainType, itr.second));
+            itr.first,
+            convertType<DomainType>(domainType, itr.second, ignore_null_conversion));
       }
     }
 
@@ -329,8 +341,14 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
-    _scalePtr->bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, coerceDomain, coerceRange, ignoreAccum);
+    _scalePtr->bindUniformsToRenderer(activeShader,
+                                      subroutineMap,
+                                      extraSuffix,
+                                      coerceDomain,
+                                      coerceRange,
+                                      ignoreAccum,
+                                      false,
+                                      sql_type_info);
   }
 
   BaseScaleDomainRangeData* getDomainData() final {
@@ -535,15 +553,13 @@ class ScaleRef : public BaseScaleRef {
         std::string(*this) +
             ": An executor is not defined. Cannot numerically convert a string column.");
 
-    const QueryDataTableShPtr& dataTable = _getDataTablePtr();
-
+    auto& dataTable = _getDataTablePtr();
     RUNTIME_EX_ASSERT(
         dataTable != nullptr,
         std::string(*this) + ": A data table is not referenced by render property \"" +
             _getRndrPropName() + "\". Cannot numerically convert a string column.");
 
-    BaseQueryDataTableSQLJSON* sqlDataTable =
-        dynamic_cast<BaseQueryDataTableSQLJSON*>(dataTable.get());
+    auto sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataTable.get());
     RUNTIME_EX_ASSERT(
         sqlDataTable != nullptr,
         std::string(*this) + ": The data table referenced by render property \"" +

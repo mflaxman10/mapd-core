@@ -496,13 +496,13 @@ SQLTypeInfo SqlQueryPolyDataTableCache::getAttributeTypeInfo(
   if (_cachedVboQueryDataLayoutPtr->hasAttribute(attrName)) {
     CHECK(!itr->second.vbo ||
           itr->second.vbo->hasBufferLayout(_cachedVboQueryDataLayoutPtr));
-    return _cachedVboQueryDataLayoutPtr->getAttrSQLTypeInfo(attrName);
+    return _cachedVboQueryDataLayoutPtr->getAttrSQLTypeInfoRef(attrName);
   }
 
   if (_cachedSsboQueryDataLayoutPtr->hasAttribute(attrName)) {
     CHECK(!itr->second.ssbo ||
           itr->second.ssbo->hasBufferLayout(_cachedSsboQueryDataLayoutPtr));
-    return _cachedSsboQueryDataLayoutPtr->getAttrSQLTypeInfo(attrName);
+    return _cachedSsboQueryDataLayoutPtr->getAttrSQLTypeInfoRef(attrName);
   }
 
   THROW_RUNTIME_EX(printInfo(true) + " attribute \"" + attrName +
@@ -921,11 +921,11 @@ SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
     CHECK(ssbolayout);
     if (vbolayout->hasAttribute(attrName)) {
       CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-      return vbolayout->getAttrSQLTypeInfo(attrName);
+      return vbolayout->getAttrSQLTypeInfoRef(attrName);
     }
     if (ssbolayout->hasAttribute(attrName)) {
       CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-      return ssbolayout->getAttrSQLTypeInfo(attrName);
+      return ssbolayout->getAttrSQLTypeInfoRef(attrName);
     }
     THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
                      "\" does not exist in the line data.");

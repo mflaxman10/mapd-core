@@ -226,8 +226,13 @@ uniform inTkey invalidKey;
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
+#define NULL_DECIMAL (int64_t(1) << 63)
 double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
-    return double(val) / double(scale);
+  double rtn = double(val);
+  if (val != NULL_DECIMAL) {
+    rtn /= double(scale);
+  }
+  return rtn;
 }
 
 outTshape getshape(in inTshape shape) {

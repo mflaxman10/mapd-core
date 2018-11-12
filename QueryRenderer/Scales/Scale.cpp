@@ -205,6 +205,7 @@ BaseScale::BaseScale(const rapidjson::Value& obj,
     , _rangeTypeGL(nullptr)
     , _ctx(ctx)
     , _allowsAccumulator(allowsAccumulator)
+    , _useNullVal(false)
     , _accumType(AccumulatorType::UNDEFINED)
     , _accumTypeChanged(false)
     , _accumTypeMask(accumTypeMask)
@@ -260,6 +261,62 @@ const std::unordered_set<QueryDataTableShPtr> BaseScale::getDataRefs() const {
   if (rangeDataRef) {
     rtn.insert(rangeDataRef);
   }
+  return rtn;
+}
+
+std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
+BaseScale::getDomainTypeUniforms(const std::string& extra_suffix,
+                                 const SQLTypeInfo* sql_type_info_ptr) const {
+  const auto type = sql_type_info_ptr ? convertToQueryDataType(*sql_type_info_ptr)
+                                      : getDomainDataType();
+  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
+      type, std::unordered_map<std::string, boost::any>());
+  if (sql_type_info_ptr) {
+    if (_useNullVal) {
+      boost::any null_val;
+      switch (rtn.first) {
+        case QueryDataType::INT:
+          null_val =
+              getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::INT>::type>(
+                  *sql_type_info_ptr);
+          break;
+        case QueryDataType::INT64:
+          null_val =
+              getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::INT64>::type>(
+                  *sql_type_info_ptr);
+          break;
+        case QueryDataType::FLOAT:
+          null_val =
+              getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
+                  *sql_type_info_ptr);
+          break;
+        case QueryDataType::DOUBLE:
+          null_val = getNullValueFromTypeInfo<
+              QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(*sql_type_info_ptr);
+          break;
+        case QueryDataType::BOOL:
+          null_val =
+              getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::BOOL>::type>(
+                  *sql_type_info_ptr);
+          break;
+        case QueryDataType::STRING:  // strings will be int32_t (dict-encoded). So update
+                                     // the return type and null value accordingly
+          rtn.first = TypeToQueryDataTypeSelector<TypeToQueryDataTypeSelector<
+              QueryDataTypeSelector<QueryDataType::STRING>::type>::BufferType>::
+              getQueryDataType();
+          null_val = getNullValue<TypeToQueryDataTypeSelector<
+              QueryDataTypeSelector<QueryDataType::STRING>::type>::BufferType>();
+          break;
+        default:
+          CHECK(false) << "Unsupported sql type conversion from "
+                       << sql_type_info_ptr->get_type_name() << " to " << type;
+      }
+      rtn.second.emplace(_getNullGLSLAttrName(extra_suffix), null_val);
+    }
+  }
+
+  _getDomainTypeUniformsInternal(rtn, extra_suffix, sql_type_info_ptr);
+
   return rtn;
 }
 

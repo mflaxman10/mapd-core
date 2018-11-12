@@ -36,12 +36,12 @@ std::map<GpuId, QueryBufferWkPtr> BaseXform::getAttributeDataBuffers(
 
 SQLTypeInfo BaseXform::getAttributeTypeInfo(const std::string& attrName) const {
   CHECK(_dataLayoutPtr);
-  return _dataLayoutPtr->getAttrSQLTypeInfo(attrName);
+  return _dataLayoutPtr->getAttrSQLTypeInfoRef(attrName);
 }
 
 QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
   CHECK(_dataLayoutPtr);
-  return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfo(attrName));
+  return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfoRef(attrName));
 }
 
 ::GfxDriver::GL::GLBufferAttrType BaseXform::getAttributeGLType(

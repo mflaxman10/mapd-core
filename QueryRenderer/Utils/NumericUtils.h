@@ -34,7 +34,7 @@ T getNullValueFromTypeInfo(const SQLTypeInfo& type_info) {
       return static_cast<T>(NULL_BIGINT);
     default:
 #ifndef __CUDACC__
-      THROW_RUNTIME_EX("Converting integral null values to SQL type " +
+      THROW_RUNTIME_EX("Converting integral null values from SQL type " +
                        type_info.get_type_name() + " is not currently supported.");
 #else
       CHECK(false) << type_info.get_type();

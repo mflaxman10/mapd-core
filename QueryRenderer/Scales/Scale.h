@@ -120,7 +120,8 @@ class BaseScale : public JSONRefObject {
       bool ignoreDomain = false,
       bool ignoreRange = false,
       bool ignoreAccumAttrs = false,
-      bool ignoreAccum = false) = 0;
+      bool ignoreAccum = false,
+      const SQLTypeInfo* sql_type_info_ptr = nullptr) = 0;
 
   virtual const BaseScaleDomainRangeData* getDomainData(
       const bool getOrig = false) const = 0;
@@ -163,33 +164,10 @@ class BaseScale : public JSONRefObject {
 
   bool isMarkedForDeletion() const { return _markedForDeletion; }
 
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<int>* domainOverride) const = 0;
+  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
+  getDomainTypeUniforms(const std::string& extra_suffix,
+                        const SQLTypeInfo* sql_type_info_ptr) const;
 
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(
-      const std::string& extraSuffix,
-      const ScaleDomainRangeData<unsigned int>* domainOverride) const = 0;
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<float>* domainOverride) const = 0;
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<double>* domainOverride) const = 0;
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<int64_t>* domainOverride) const = 0;
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<uint64_t>* domainOverride) const = 0;
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix) const = 0;
   virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
   getRangeTypeUniforms(const std::string& extraSuffix) const = 0;
 
@@ -260,6 +238,47 @@ class BaseScale : public JSONRefObject {
 
   virtual void _evalToJSONInternal(
       rapidjson::Writer<rapidjson::StringBuffer>& writer) const;
+
+  inline std::string _getNullGLSLAttrName(const std::string& extraSuffix) const {
+    return "nullDomainVal_" + this->_name + extraSuffix;
+  }
+  bool _useNullVal;
+
+  virtual void _getDomainTypeUniformsInternal(
+      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
+      const std::string& extra_suffix,
+      const SQLTypeInfo* sql_type_info_ptr) const = 0;
+
+  template <typename T,
+            typename std::enable_if<std::is_arithmetic<T>::value ||
+                                    std::is_same<T, std::string>::value>::type* = nullptr>
+  void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
+                                     const std::string& extraSuffix,
+                                     ScaleDomainRangeData<T>& domain,
+                                     const SQLTypeInfo* sql_type_info_ptr) {
+    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
+                                      domain.getVectorDataRef());
+    if (_useNullVal) {
+      using OutputBufferType = typename TypeToQueryDataTypeSelector<T>::BufferType;
+      activeShader->setUniformAttribute(
+          _getNullGLSLAttrName(extraSuffix),
+          sql_type_info_ptr
+              ? getNullValueFromTypeInfo<OutputBufferType>(*sql_type_info_ptr)
+              : getNullValue<OutputBufferType>());
+    }
+  }
+
+  template <
+      typename T,
+      typename std::enable_if<::GfxDriver::Colors::is_color<T>::value>::type* = nullptr>
+  void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
+                                     const std::string& extraSuffix,
+                                     ScaleDomainRangeData<T>& domain,
+                                     const SQLTypeInfo* sql_type_info_ptr) {
+    RUNTIME_EX_ASSERT(!_useNullVal, "NULL values not yet supported for colors.");
+    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
+                                      domain.getVectorDataRef());
+  }
 
  private:
   struct PerGpuData : BasePerGpuData {
@@ -374,7 +393,7 @@ class BaseScale : public JSONRefObject {
   friend class BaseScaleRef;
   friend class DistributedRenderBufferCompositor;
   friend class BaseScaleDomainRangeData;
-};
+};  // namespace QueryRenderer
 
 template <typename DomainType, typename RangeType>
 class Scale : public BaseScale {
@@ -391,8 +410,7 @@ class Scale : public BaseScale {
       : BaseScale(obj, objPath, ctx, name, type, allowsAccumulator, accumTypeMask)
       , _domainPtr(this, ctx, true, "domain", domainDataType, false)
       , _rangePtr(this, ctx, false, "range", rangeDataType, true)
-      , _nullVal()
-      , _useNullVal(false) {
+      , _nullVal() {
     _initGLTypes();
   }
 
@@ -420,103 +438,21 @@ class Scale : public BaseScale {
     return _getRangeColorTypeInternal();
   }
 
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<int>* domainOverride) const {
-    return _getDomainTypeUniforms<int>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<unsigned int>* domainOverride) const {
-    return _getDomainTypeUniforms<unsigned int>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<float>* domainOverride) const {
-    return _getDomainTypeUniforms<float>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<double>* domainOverride) const {
-    return _getDomainTypeUniforms<double>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<int64_t>* domainOverride) const {
-    return _getDomainTypeUniforms<int64_t>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix,
-                        const ScaleDomainRangeData<uint64_t>* domainOverride) const {
-    return _getDomainTypeUniforms<uint64_t>(extraSuffix, domainOverride);
-  }
-
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getDomainTypeUniforms(const std::string& extraSuffix) const {
-    auto overridePtr = _domainOverrideData.dataPtr;
-    if (overridePtr) {
-      auto uintDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<unsigned int>>(overridePtr);
-      if (uintDomain) {
-        return _getDomainTypeUniforms<unsigned int>(extraSuffix, uintDomain.get());
+  void _getDomainTypeUniformsInternal(
+      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
+      const std::string& extra_suffix,
+      const SQLTypeInfo* sql_type_info_ptr) const final {
+    if (!sql_type_info_ptr) {
+      using OutputBufferType =
+          typename TypeToQueryDataTypeSelector<DomainType>::BufferType;
+      CHECK_EQ(uniform_data.second.size(), 0);
+      uniform_data.first =
+          TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
+      if (_useNullVal) {
+        uniform_data.second.emplace(_getNullGLSLAttrName(extra_suffix),
+                                    getNullValue<OutputBufferType>());
       }
-      auto intDomain = std::dynamic_pointer_cast<ScaleDomainRangeData<int>>(overridePtr);
-      if (intDomain) {
-        return _getDomainTypeUniforms<int>(extraSuffix, intDomain.get());
-      }
-      auto floatDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<float>>(overridePtr);
-      if (floatDomain) {
-        return _getDomainTypeUniforms<float>(extraSuffix, floatDomain.get());
-      }
-      auto doubleDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<double>>(overridePtr);
-      if (doubleDomain) {
-        return _getDomainTypeUniforms<double>(extraSuffix, doubleDomain.get());
-      }
-      auto stringDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<std::string>>(overridePtr);
-      if (stringDomain) {
-        return _getDomainTypeUniforms<std::string>(extraSuffix, stringDomain.get());
-      }
-      auto colorRGBADomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>>(
-              overridePtr);
-      if (colorRGBADomain) {
-        return _getDomainTypeUniforms<::GfxDriver::Colors::ColorRGBA>(
-            extraSuffix, colorRGBADomain.get());
-      }
-      auto colorHSLDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>>(
-              overridePtr);
-      if (colorHSLDomain) {
-        return _getDomainTypeUniforms<::GfxDriver::Colors::ColorHSL>(
-            extraSuffix, colorHSLDomain.get());
-      }
-      auto colorLABDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>>(
-              overridePtr);
-      if (colorLABDomain) {
-        return _getDomainTypeUniforms<::GfxDriver::Colors::ColorLAB>(
-            extraSuffix, colorLABDomain.get());
-      }
-      auto colorHCLDomain =
-          std::dynamic_pointer_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>>(
-              overridePtr);
-      if (colorHCLDomain) {
-        return _getDomainTypeUniforms<::GfxDriver::Colors::ColorHCL>(
-            extraSuffix, colorHCLDomain.get());
-      }
-
-      THROW_RUNTIME_EX("Override domain type not supported.");
     }
-
-    return _getDomainTypeUniforms<DomainType>(extraSuffix, &_domainPtr);
   }
 
   virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
@@ -726,126 +662,40 @@ class Scale : public BaseScale {
       const bool ignoreRange,
       const bool ignoreAccumAttrs,
       const bool ignoreAccum,
-      const bool ignoreNull = false,
+      const bool ignoreNull,
+      const SQLTypeInfo* sql_type_info_ptr,
       std::function<DomainType(const DomainType&)> domainValConvert = nullptr) {
     const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
     if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
-      auto overridePtr = _domainOverrideData.dataPtr;
+      auto overridePtr = _domainOverrideData.dataPtr.get();
       if (overridePtr) {
-        // NOTE: an overridePtr should only be set when strings are used in the domain and
-        // accumulation rendering is activated.
-        // So there's no need to do any value conversion
+        // NOTE: an overridePtr should only be set when strings are used in the domain
+        // and accumulation rendering is activated. So there's no need to do any value
+        // conversion
         CHECK(!domainValConvert);
-        auto uintDomain =
-            std::dynamic_pointer_cast<ScaleDomainRangeData<unsigned int>>(overridePtr);
-        if (uintDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            uintDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix, uintDomain->getNullValue());
-          }
+        if (auto uintDomain =
+                dynamic_cast<ScaleDomainRangeData<unsigned int>*>(overridePtr)) {
+          _bindDomainUniformsToRenderer(
+              activeShader, extraSuffix, *uintDomain, sql_type_info_ptr);
+        } else if (auto intDomain =
+                       dynamic_cast<ScaleDomainRangeData<int>*>(overridePtr)) {
+          _bindDomainUniformsToRenderer(
+              activeShader, extraSuffix, *intDomain, sql_type_info_ptr);
+        } else if (auto floatDomain =
+                       dynamic_cast<ScaleDomainRangeData<float>*>(overridePtr)) {
+          _bindDomainUniformsToRenderer(
+              activeShader, extraSuffix, *floatDomain, sql_type_info_ptr);
+        } else if (auto doubleDomain =
+                       dynamic_cast<ScaleDomainRangeData<double>*>(overridePtr)) {
+          _bindDomainUniformsToRenderer(
+              activeShader, extraSuffix, *doubleDomain, sql_type_info_ptr);
+        } else {
+          THROW_RUNTIME_EX("Override domain type " + to_string(overridePtr->getType()) +
+                           " not supported.");
         }
-        auto intDomain =
-            std::dynamic_pointer_cast<ScaleDomainRangeData<int>>(overridePtr);
-        if (intDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            intDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix, intDomain->getNullValue());
-          }
-        }
-        auto floatDomain =
-            std::dynamic_pointer_cast<ScaleDomainRangeData<float>>(overridePtr);
-        if (floatDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            floatDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                floatDomain->getNullValue());
-          }
-        }
-        auto doubleDomain =
-            std::dynamic_pointer_cast<ScaleDomainRangeData<double>>(overridePtr);
-        if (doubleDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            doubleDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                doubleDomain->getNullValue());
-          }
-        }
-        auto stringDomain =
-            std::dynamic_pointer_cast<ScaleDomainRangeData<std::string>>(overridePtr);
-        if (stringDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            stringDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                stringDomain->getNullValue());
-          }
-        }
-        auto colorRGBADomain = std::dynamic_pointer_cast<
-            ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>>(overridePtr);
-        if (colorRGBADomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            colorRGBADomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                colorRGBADomain->getNullValue());
-          }
-        }
-
-        auto colorHSLDomain = std::dynamic_pointer_cast<
-            ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>>(overridePtr);
-        if (colorHSLDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            colorHSLDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                colorHSLDomain->getNullValue());
-          }
-        }
-
-        auto colorLABDomain = std::dynamic_pointer_cast<
-            ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>>(overridePtr);
-        if (colorLABDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            colorLABDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                colorLABDomain->getNullValue());
-          }
-        }
-
-        auto colorHCLDomain = std::dynamic_pointer_cast<
-            ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>>(overridePtr);
-        if (colorHCLDomain) {
-          activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                            colorHCLDomain->getVectorDataRef());
-          if (_useNullVal) {
-            activeShader->setUniformAttribute(
-                "nullDomainVal_" + this->_name + extraSuffix,
-                colorHCLDomain->getNullValue());
-          }
-        }
-
-        THROW_RUNTIME_EX("Override domain type not supported.");
       } else {
-        activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                          _domainPtr.getVectorData(domainValConvert));
-
-        if (_useNullVal) {
-          activeShader->setUniformAttribute("nullDomainVal_" + this->_name + extraSuffix,
-                                            _domainPtr.getNullValue());
-        }
+        _bindDomainUniformsToRenderer(
+            activeShader, extraSuffix, _domainPtr, sql_type_info_ptr);
       }
     }
 
@@ -907,7 +757,6 @@ class Scale : public BaseScale {
   ScaleDomainRangeData<DomainType> _domainPtr;
   ScaleDomainRangeData<RangeType> _rangePtr;
   RangeType _nullVal;
-  bool _useNullVal;
 
  private:
   void _pushDomainItem(const rapidjson::Value& obj);
@@ -916,21 +765,6 @@ class Scale : public BaseScale {
   void _initGLTypes() {
     _domainTypeGL = _domainPtr.getTypeGL();
     _rangeTypeGL = _rangePtr.getTypeGL();
-  }
-
-  template <typename T>
-  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  _getDomainTypeUniforms(const std::string& extraSuffix,
-                         const ScaleDomainRangeData<T>* domainPtr) const {
-    std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
-        domainPtr->getType(), std::unordered_map<std::string, boost::any>());
-
-    if (_useNullVal) {
-      rtn.second.emplace("nullDomainVal_" + this->_name + extraSuffix,
-                         domainPtr->getNullValue());
-    }
-
-    return rtn;
   }
 
   template <
@@ -945,7 +779,7 @@ class Scale : public BaseScale {
   ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
     THROW_RUNTIME_EX(std::string(*this) + " The range values are not color types.");
   }
-};
+};  // namespace QueryRenderer
 
 template <typename DomainType, typename RangeType>
 class QuantitativeScale : public Scale<DomainType, RangeType> {
@@ -984,6 +818,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       bool ignoreRange,
       const bool ignoreAccumAttrs,
       const bool ignoreAccum,
+      const SQLTypeInfo* sql_type_info_ptr,
       std::function<DomainType(const DomainType&)> domainValConvert) {
     bool doAccum = false;
     if (!ignoreAccum && this->hasAccumulator()) {
@@ -999,6 +834,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                   ignoreAccumAttrs,
                                   ignoreAccum,
                                   doAccum,
+                                  sql_type_info_ptr,
                                   domainValConvert);
 
     if (!doAccum) {
@@ -1054,7 +890,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       bool ignoreDomain = false,
       bool ignoreRange = false,
       bool ignoreAccumAttrs = false,
-      bool ignoreAccum = false) {
+      bool ignoreAccum = false,
+      const SQLTypeInfo* sql_type_info_ptr = nullptr) {
     _bindQuantitativeUniformsToRenderer(activeShader,
                                         subroutineMap,
                                         extraSuffix,
@@ -1062,6 +899,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                         ignoreRange,
                                         ignoreAccumAttrs,
                                         ignoreAccum,
+                                        sql_type_info_ptr,
                                         nullptr);
   }
 
@@ -1294,7 +1132,8 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     this->_bindQuantitativeUniformsToRenderer(activeShader,
                                               subroutineMap,
                                               extraSuffix,
@@ -1302,6 +1141,7 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
                                               ignoreRange,
                                               ignoreAccumAttrs,
                                               ignoreAccum,
+                                              sql_type_info_ptr,
                                               logFunc);
   }
 
@@ -1352,7 +1192,8 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     this->_bindQuantitativeUniformsToRenderer(
         activeShader,
         subroutineMap,
@@ -1361,6 +1202,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
         ignoreRange,
         ignoreAccumAttrs,
         ignoreAccum,
+        sql_type_info_ptr,
         std::bind(powFunc, std::placeholders::_1, _exponent));
 
     if (this->hasAccumulator() == ignoreAccum) {
@@ -1476,7 +1318,8 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     this->_bindQuantitativeUniformsToRenderer(activeShader,
                                               subroutineMap,
                                               extraSuffix,
@@ -1484,6 +1327,7 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
                                               ignoreRange,
                                               ignoreAccumAttrs,
                                               ignoreAccum,
+                                              sql_type_info_ptr,
                                               sqrtFunc);
   }
 
@@ -1538,7 +1382,8 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     if (!ignoreAccum && this->hasAccumulator()) {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1546,7 +1391,9 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     true,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
     } else {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1554,7 +1401,9 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     ignoreRange,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
 
       if (!ignoreRange) {
         activeShader->setUniformAttribute(
@@ -1704,7 +1553,8 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     if (!ignoreAccum && this->hasAccumulator()) {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1712,7 +1562,9 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     true,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
     } else {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1720,7 +1572,9 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     ignoreRange,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
     }
   }
 
@@ -1804,7 +1658,8 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                               bool ignoreDomain = false,
                               bool ignoreRange = false,
                               bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false) final {
+                              bool ignoreAccum = false,
+                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
     if (!ignoreAccum && this->hasAccumulator()) {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1812,7 +1667,9 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     true,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
     } else {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
@@ -1820,7 +1677,9 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                                     ignoreDomain,
                                     ignoreRange,
                                     ignoreAccumAttrs,
-                                    ignoreAccum);
+                                    ignoreAccum,
+                                    false,
+                                    sql_type_info_ptr);
     }
   }
 

@@ -107,7 +107,7 @@ void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
     for (const auto& inputinfo : inputs) {
       auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attrName);
       CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfo(inputinfo.attrName);
+      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attrName);
       RUNTIME_EX_ASSERT(
           typeinfo.is_number() ||
               (typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT),
@@ -319,7 +319,7 @@ SQLTypeInfo AggOp::getOutputType() const {
   const auto itr = _inputs.begin();
   auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
   if (layout) {
-    return layout->getAttrSQLTypeInfo(itr->attrName);
+    return layout->getAttrSQLTypeInfoRef(itr->attrName);
   }
   return QueryDataLayout::render_type_to_sql_type(
       inDataPtr->getAttributeGLType(itr->attrName));

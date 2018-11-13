@@ -1119,9 +1119,25 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
   }
 }
 
+namespace {
+
+LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
+                                                   LeafSessionMap& session_map) {
+  auto session_it = session_map.find(session);
+  if (session_it == session_map.end()) {
+    TMapDException ex;
+    ex.error_msg = "Session not valid.";
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+  return session_it;
+}
+
+}  // namespace
+
 void LeafAggregator::disconnect(const TSessionId session) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
-  const auto session_it = leaf_sessions_.find(session);
+  auto session_it = get_leaf_session_from_map(session, leaf_sessions_);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
@@ -1271,13 +1287,7 @@ void LeafAggregator::broadcastResultSet(
 
 std::vector<TSessionId> LeafAggregator::getClientSessionIds(const TSessionId& sessionId) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
-  auto session_it = leaf_sessions_.find(sessionId);
-  if (session_it == leaf_sessions_.end()) {
-    TMapDException ex;
-    ex.error_msg = "Session not valid.";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-  }
+  auto session_it = get_leaf_session_from_map(sessionId, leaf_sessions_);
   return session_it->second;
 }
 

@@ -46,6 +46,8 @@ class QueryRenderManager;
 
 struct ExecutionOptions;
 
+using LeafSessionMap = std::map<TSessionId, std::vector<TSessionId>>;
+
 class LeafAggregator {
  public:
   LeafAggregator(const std::vector<LeafHostInfo>& leaves);
@@ -153,8 +155,6 @@ class LeafAggregator {
       const int64_t widget_id,
       const std::string& vega_json);
 
-  typedef std::map<TSessionId, std::vector<TSessionId>> SessionMap;
-
   struct Credentials {
     const std::string user;
     const std::string passwd;
@@ -171,7 +171,7 @@ class LeafAggregator {
 
   std::vector<std::unique_ptr<PersistentLeafClient>> leaves_;
   std::vector<std::unique_ptr<PersistentLeafClient>> leaves_no_timeout_;
-  SessionMap leaf_sessions_;  // map from aggregator session to leaf sessions
+  LeafSessionMap leaf_sessions_;  // map from aggregator session to leaf sessions
   std::unordered_map<TSessionId, Credentials> session_credentials_;
   mapd_shared_mutex leaf_sessions_mutex_;
   std::mutex execution_mutex_;

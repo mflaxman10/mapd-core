@@ -1,10 +1,6 @@
 #include "RenderQueryExecuteTypes.h"
 
-#ifdef HAVE_BLOSC
-#include <blosc.h>
-#endif
-
-#include <Shared/measure.h>
+#include <Shared/Compressor.h>
 
 namespace QueryRenderer {
 
@@ -16,29 +12,14 @@ RawPassData::RawPassData(const int width,
                          const std::shared_ptr<uint32_t>& inRowIdsB,
                          const std::shared_ptr<int32_t>& inTableIds)
     : numChannels(numChannels) {
-  auto pxsz = width * height * numChannels * sizeof(unsigned char);
+  const auto numPixels = width * height * numChannels;
 
-#ifdef HAVE_BLOSC
-  blosc_set_nthreads(numCompressThreads);  // how many threads?
-  auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
-  RUNTIME_EX_ASSERT(
-      rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
-
-  std::vector<uint8_t> tmppixels(pxsz);
-
-  auto newsz = blosc_compress(
-      5, 1, sizeof(unsigned char), pxsz, inPixels.get(), &tmppixels[0], pxsz);
-  RUNTIME_EX_ASSERT(
-      newsz >= 0,
-      "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
-  pixels.resize(newsz);
-  std::memcpy(&pixels[0], &tmppixels[0], newsz);
-
-#else
-  pixels.resize(width * height * numChannels);
-  std::memcpy(&pixels[0], inPixels.get(), pxsz);
-#endif
-
+  const auto pixelBytes = numPixels * sizeof(unsigned char);
+  pixels.resize(pixelBytes);
+  const auto compressor = BloscCompressor::getCompressor();
+  const auto updated_len = compressor->compressOrMemcpy(
+      (uint8_t*)inPixels.get(), (uint8_t*)&pixels[0], pixelBytes);
+  pixels.resize(updated_len);
   _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
 }
 
@@ -52,9 +33,9 @@ RawPassData::RawPassData(const int width,
                          const std::shared_ptr<uint32_t>& inRowIdsB,
                          const std::shared_ptr<int32_t>& inTableIds)
     : numChannels(0) {
-  auto fullBytes = width * height * dataDepth * sizeof(uint32_t);
+  const auto numIds = width * height * dataDepth;
+  const auto fullBytes = numIds * sizeof(uint32_t);
   accumData.resize(fullBytes);
-  auto rawData = &accumData[0];
   auto rawInData = &inAccumData[0];
 
   if (width < dataWidth || height < dataHeight) {
@@ -71,22 +52,11 @@ RawPassData::RawPassData(const int width,
     }
   }
 
-#ifdef HAVE_BLOSC
-  blosc_set_nthreads(numCompressThreads);  // how many threads?
-  auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
-  RUNTIME_EX_ASSERT(
-      rcode >= 0, "Cannot compress pixel data using " + std::string(BLOSC_ZSTD_COMPNAME));
+  const auto compressor = BloscCompressor::getCompressor();
+  auto updated_len =
+      compressor->compressOrMemcpy((uint8_t*)rawInData, &accumData[0], fullBytes);
 
-  auto newsz =
-      blosc_compress(5, 1, sizeof(uint32_t), fullBytes, rawInData, rawData, fullBytes);
-  RUNTIME_EX_ASSERT(
-      newsz >= 0,
-      "Error compressing pixel data with blosc. Error code: " + std::to_string(newsz));
-  accumData.resize(newsz);
-  accumData.shrink_to_fit();
-#else
-  std::memcpy(rawData, rawInData, fullBytes);
-#endif
+  accumData.resize(updated_len);
 
   _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
 }
@@ -96,47 +66,25 @@ void RawPassData::_initIdData(const int width,
                               const std::shared_ptr<uint32_t>& inRowIdsA,
                               const std::shared_ptr<uint32_t>& inRowIdsB,
                               const std::shared_ptr<int32_t>& inTableIds) {
-  auto idsz = width * height * sizeof(int32_t);
+  const auto numId = width * height;
+  const auto idBytes = numId * sizeof(uint32_t);
+  const auto compressor = BloscCompressor::getCompressor();
   if (inRowIdsA) {
-#ifdef HAVE_BLOSC
-    std::vector<uint8_t> tmprowIdsA(idsz);
-    std::vector<uint8_t> tmptableIds(idsz);
-    auto newsz = blosc_compress(
-        5, 1, sizeof(uint32_t), idsz, inRowIdsA.get(), &tmprowIdsA[0], idsz);
-    RUNTIME_EX_ASSERT(newsz >= 0,
-                      "Error compressing id1A pixel data with blosc. Error code: " +
-                          std::to_string(newsz));
-    rowIdsA.resize(newsz);
-    std::memcpy(&rowIdsA[0], &tmprowIdsA[0], newsz);
+    rowIdsA.resize(idBytes);
+    const auto compressedRowIdA_len =
+        compressor->compressOrMemcpy((uint8_t*)inRowIdsA.get(), &rowIdsA[0], idBytes);
+    rowIdsA.resize(compressedRowIdA_len);
 
-    newsz = blosc_compress(
-        5, 1, sizeof(int32_t), idsz, inTableIds.get(), &tmptableIds[0], idsz);
-    RUNTIME_EX_ASSERT(newsz >= 0,
-                      "Error compressing id1B pixel data with blosc. Error code: " +
-                          std::to_string(newsz));
-    tableIds.resize(newsz);
-    std::memcpy(&tableIds[0], &tmptableIds[0], newsz);
-#else
-    rowIdsA.resize(width * height * 4);
-    tableIds.resize(width * height * 4);
-    std::memcpy(&rowIdsA[0], inRowIdsA.get(), idsz);
-    std::memcpy(&tableIds[0], inTableIds.get(), idsz);
-#endif
+    tableIds.resize(idBytes);
+    const auto compressedTableId_len =
+        compressor->compressOrMemcpy((uint8_t*)inTableIds.get(), &tableIds[0], idBytes);
+    tableIds.resize(compressedTableId_len);
 
     if (inRowIdsB) {
-#ifdef HAVE_BLOSC
-      std::vector<uint8_t> tmprowIdsB(idsz);
-      newsz = blosc_compress(
-          5, 1, sizeof(uint32_t), idsz, inRowIdsB.get(), &tmprowIdsB[0], idsz);
-      RUNTIME_EX_ASSERT(newsz >= 0,
-                        "Error compressing id1B pixel data with blosc. Error code: " +
-                            std::to_string(newsz));
-      rowIdsB.resize(newsz);
-      std::memcpy(&rowIdsB[0], &tmprowIdsB[0], newsz);
-#else
-      rowIdsB.resize(width * height * 4);
-      std::memcpy(&rowIdsB[0], inRowIdsB.get(), idsz);
-#endif
+      rowIdsB.resize(idBytes);
+      const auto compressedRowIdsB_len =
+          compressor->compressOrMemcpy((uint8_t*)inRowIdsB.get(), &rowIdsB[0], idBytes);
+      rowIdsB.resize(compressedRowIdsB_len);
     } else {
       rowIdsB.clear();
     }
@@ -153,16 +101,13 @@ std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(
   std::unique_ptr<unsigned char[]> data;
 
   if (!pixels.empty()) {
-    const auto pxsz = width * height * numChannels;
-    const auto px_bytesz = pxsz * sizeof(unsigned char);
-    data.reset(new unsigned char[pxsz]);
-
-#ifdef HAVE_BLOSC
-    blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&pixels[0], data.get(), px_bytesz);
-#else
-    std::memcpy(data.get(), &pixels[0], px_bytesz);
-#endif
+    const auto numPixels = width * height * numChannels;
+    const auto pixelBytes = numPixels * sizeof(unsigned char);
+    data.reset(new unsigned char[numPixels]);
+    auto obj_ptr = data.get();
+    const auto compressor = BloscCompressor::getCompressor();
+    compressor->decompressOrMemcpy(
+        (uint8_t*)&pixels[0], pixels.size(), (uint8_t*)&obj_ptr[0], pixelBytes);
   }
 
   return data;
@@ -176,13 +121,10 @@ std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsA(const int width,
     const auto pxsz = width * height;
     const auto px_bytesz = pxsz * sizeof(uint32_t);
     data.reset(new uint32_t[pxsz]);
-
-#ifdef HAVE_BLOSC
-    blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&rowIdsA[0], data.get(), px_bytesz);
-#else
-    std::memcpy(data.get(), &rowIdsA[0], px_bytesz);
-#endif
+    auto obj_ptr = data.get();
+    const auto compressor = BloscCompressor::getCompressor();
+    compressor->decompressOrMemcpy(
+        (uint8_t*)&rowIdsA[0], rowIdsA.size(), (uint8_t*)&obj_ptr[0], px_bytesz);
   }
 
   return data;
@@ -196,13 +138,10 @@ std::unique_ptr<uint32_t[]> RawPassData::getUncompressedRowIdsB(const int width,
     const auto pxsz = width * height;
     const auto px_bytesz = pxsz * sizeof(uint32_t);
     data.reset(new uint32_t[pxsz]);
-
-#ifdef HAVE_BLOSC
-    blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&rowIdsB[0], data.get(), px_bytesz);
-#else
-    std::memcpy(data.get(), &rowIdsB[0], px_bytesz);
-#endif
+    auto obj_ptr = data.get();
+    const auto compressor = BloscCompressor::getCompressor();
+    compressor->decompressOrMemcpy(
+        (uint8_t*)&rowIdsB[0], rowIdsB.size(), (uint8_t*)&obj_ptr[0], px_bytesz);
   }
 
   return data;
@@ -216,13 +155,10 @@ std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width,
     const auto pxsz = width * height;
     const auto px_bytesz = pxsz * sizeof(int32_t);
     data.reset(new int32_t[pxsz]);
-
-#ifdef HAVE_BLOSC
-    blosc_set_nthreads(numCompressThreads);
-    blosc_decompress(&tableIds[0], data.get(), px_bytesz);
-#else
-    std::memcpy(data.get(), &tableIds[0], px_bytesz);
-#endif
+    auto obj_ptr = data.get();
+    const auto compressor = BloscCompressor::getCompressor();
+    compressor->decompressOrMemcpy(
+        (uint8_t*)&tableIds[0], tableIds.size(), (uint8_t*)&obj_ptr[0], px_bytesz);
   }
 
   return data;
@@ -231,28 +167,14 @@ std::unique_ptr<int32_t[]> RawPassData::getUncompressedTableIds(const int width,
 std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width,
                                                             const int height) const {
   std::vector<uint32_t> data;
-
   if (!accumData.empty()) {
-    auto accumLayerSz = width * height * sizeof(uint32_t);
-#ifdef HAVE_BLOSC
-    blosc_set_nthreads(numCompressThreads);
-
-    size_t numBytesCompressed, numBytesUncompressed, blockSize;
-    blosc_cbuffer_sizes(
-        &accumData[0], &numBytesUncompressed, &numBytesCompressed, &blockSize);
-
-    CHECK(numBytesUncompressed % accumLayerSz == 0);
-    CHECK(numBytesUncompressed % sizeof(uint32_t) == 0);
-    data.resize(numBytesUncompressed / sizeof(uint32_t));
-    blosc_decompress(&accumData[0], &data[0], numBytesUncompressed);
-#else
-    CHECK(accumData.size() % accumLayerSz == 0);
-    auto depth = accumData.size() / accumLayerSz;
-    data.resize(width * height * depth);
-    std::memcpy(&data[0], &accumData[0], accumData.size());
-#endif
+    const auto accumLayerSz = width * height;
+    const auto accumLayerBytes = accumLayerSz * sizeof(int32_t);
+    data.resize(accumLayerSz);
+    const auto compressor = BloscCompressor::getCompressor();
+    compressor->decompressOrMemcpy(
+        (uint8_t*)&accumData[0], accumData.size(), (uint8_t*)&data[0], accumLayerBytes);
   }
-
   return data;
 }
 

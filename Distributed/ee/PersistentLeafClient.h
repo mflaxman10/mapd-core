@@ -55,6 +55,7 @@ class PersistentLeafClient {
   void execute_first_step(TStepResult& _return, const TPendingQuery& pending_query);
   void broadcast_serialized_rows(const std::string& serialized_rows,
                                  const TRowDescriptor& row_desc,
+                                 const int64_t uncompresed_result_size,
                                  const TQueryId query_id);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
   void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);

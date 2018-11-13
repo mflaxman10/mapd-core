@@ -578,8 +578,10 @@ void HAHandler::execute_first_step(TStepResult& _return,
 
 void HAHandler::broadcast_serialized_rows(const std::string& serialized_rows,
                                           const TRowDescriptor& row_desc,
+                                          const int64_t result_size,
                                           const TQueryId query_id) {
-  mapd_handler_->broadcast_serialized_rows(serialized_rows, row_desc, query_id);
+  mapd_handler_->broadcast_serialized_rows(
+      serialized_rows, row_desc, result_size, query_id);
 };
 
 void HAHandler::insert_data(const TSessionId& session, const TInsertData& insert_data) {

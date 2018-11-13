@@ -1,11 +1,7 @@
 #include "ThriftUtils.h"
 #include "Data/Transforms/Types.h"
+#include "Shared/Compressor.h"
 #include "Utils/AnyDataType.h"
-
-#ifdef HAVE_BLOSC
-#include <Shared/thread_count.h>
-#include <blosc.h>
-#endif
 
 namespace QueryRenderer {
 
@@ -44,70 +40,39 @@ std::shared_ptr<AnyDataType> convert_value_renderdatum_to_anydatatype(
 std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(
     const TRenderDatum& data) {
   CHECK_GE(data.cnt, 1);
-
-#ifdef HAVE_BLOSC
-  // TODO(croot): what's a good configuration for number of threads to use for the
-  // compressor? Perhaps just use the env settings to make it configurable in the env:
-  // see: https://github.com/Blosc/c-blosc/blob/master/blosc/blosc.h#L172
-  blosc_set_nthreads((cpu_threads() / 2) + 1);
-#endif  // HAVE_BLOSC
-
+  const auto compressor = BloscCompressor::getCompressor();
   switch (data.type) {
     case TDatumType::SMALLINT:
     case TDatumType::INT: {
       std::vector<int> vals(data.cnt);
       const auto bytesz = data.cnt * sizeof(int);
-#ifdef HAVE_BLOSC
-      if (data.value.size() < bytesz) {
-        blosc_decompress(data.value.data(), &vals[0], bytesz);
-      } else {
-        std::memcpy(&vals[0], data.value.data(), bytesz);
-      }
-#else
-      std::memcpy(&vals[0], data.value.data(), bytesz);
-#endif
+      compressor->decompressOrMemcpy(
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::BIGINT: {
       std::vector<int64_t> vals(data.cnt);
       const auto bytesz = data.cnt * sizeof(int64_t);
-#ifdef HAVE_BLOSC
-      if (data.value.size() < bytesz) {
-        blosc_decompress(data.value.data(), &vals[0], bytesz);
-      } else {
-        std::memcpy(&vals[0], data.value.data(), bytesz);
-      }
-#else
-      std::memcpy(&vals[0], data.value.data(), bytesz);
-#endif
+      compressor->decompressOrMemcpy(
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::FLOAT: {
       std::vector<float> vals(data.cnt);
       const auto bytesz = data.cnt * sizeof(float);
-#ifdef HAVE_BLOSC
-      if (data.value.size() < bytesz) {
-        blosc_decompress(data.value.data(), &vals[0], bytesz);
-      } else {
-        std::memcpy(&vals[0], data.value.data(), bytesz);
-      }
-#else
-      std::memcpy(&vals[0], data.value.data(), bytesz);
-#endif
+      compressor->decompressOrMemcpy(
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::DOUBLE: {
       std::vector<double> vals(data.cnt);
       const auto bytesz = data.cnt * sizeof(double);
-#ifdef HAVE_BLOSC
-      if (data.value.size() < bytesz) {
-        blosc_decompress(data.value.data(), &vals[0], bytesz);
-      } else {
-        std::memcpy(&vals[0], data.value.data(), bytesz);
-      }
-#else
-      std::memcpy(&vals[0], data.value.data(), bytesz);
-#endif
+      compressor->decompressOrMemcpy(
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     default:
@@ -172,25 +137,12 @@ TRenderDatum convert_value_anydatatype_to_thrift(
 TRenderDatum convert_vector_anydatatype_to_thrift(
     const std::shared_ptr<AnyDataType>& value,
     size_t* total_sz) {
-#ifdef HAVE_BLOSC
-  // TODO(croot): what's a good configuration for number of threads to use for the
-  // compressor? Perhaps just use the env settings to make it configurable in the env:
-  // see: https://github.com/Blosc/c-blosc/blob/master/blosc/blosc.h#L172
-  blosc_set_nthreads((cpu_threads() / 2) + 1);
-
-  // TODO(croot): also, do we want to make the compressor configurable, maybe via the env?
-  // See above link
-  auto rcode = blosc_set_compressor(BLOSC_ZSTD_COMPNAME);
-  RUNTIME_EX_ASSERT(
-      rcode >= 0,
-      "Cannot compress render data using " + std::string(BLOSC_ZSTD_COMPNAME));
   std::vector<uint8_t> compressed_data;
 
   // NOTE: as of 03/14/18 blosc returns an int for blosc_compress, meaning that it has a
   // max 2GB compressed size. Seems it could has limits then. Hopefully we never hit those
   // limits here.
   int newsz;
-#endif  // HAVE_BLOSC
 
   CHECK(value);
   CHECK(value->isVector());
@@ -253,24 +205,18 @@ TRenderDatum convert_vector_anydatatype_to_thrift(
   }
 
   size_t bytesz = value->size() * typesz;
-#ifdef HAVE_BLOSC
   compressed_data.resize(bytesz);
+  const auto compressor = BloscCompressor::getCompressor();
+
   // TODO(croot): expose an option for the compression level, or use a env-defined
   // variable: see: https://github.com/Blosc/c-blosc/blob/master/blosc/blosc.h#L179
-  newsz = blosc_compress(5, 1, typesz, bytesz, dataptr, &compressed_data[0], bytesz);
-
-  RUNTIME_EX_ASSERT(newsz >= 0,
-                    "Error compressing vector anydatatype of type " +
-                        to_string(value->getType()) +
-                        " to thrift with blosc. Error code: " + std::to_string(newsz));
-  if (newsz) {
+  try {
+    newsz = compressor->compress(
+        (uint8_t*)dataptr, bytesz, (uint8_t*)&compressed_data[0], bytesz);
     rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), newsz);
-  } else {
+  } catch (CompressionFailedError e) {
     rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
   }
-#else
-  rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
-#endif  // HAVE_BLOSC
 
   if (total_sz) {
     (*total_sz) += rtn.value.size();

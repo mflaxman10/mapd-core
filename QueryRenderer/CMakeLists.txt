@@ -134,12 +134,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Interop/QueryBuffer.cpp)
 
 find_package(BLOSC)
-if(BLOSC_FOUND)
-  message(STATUS "Using BLOSC compression library: ${BLOSC_LIBRARIES}")
-  list(APPEND QUERY_RENDERER_INCLUDE_DIRS "${BLOSC_INCLUDE_DIRS}")
-  list(APPEND QUERY_RENDERER_LIBS "${BLOSC_LIBRARIES}")
-  add_definitions("-DHAVE_BLOSC")
-endif()
 
 if(HOTLOAD_SHADER_TEMPLATE_FILES)
   message(STATUS "Hotloading of shader template strings enabled")

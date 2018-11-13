@@ -1,7 +1,11 @@
 #include "MapDDistributedHandler.h"
+#include <blosc.h>
 #include "MapDServer.h"
 #include "QueryEngine/PendingExecutionClosure.h"
+#include "Shared/Compressor.h"
 #include "gen-cpp/CalciteServer.h"
+
+extern int64_t g_compression_limit_bytes;
 
 namespace {
 
@@ -321,8 +325,13 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-  auto ms =
-      measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
+  auto ms = measure<>::execution([&]() {
+    auto compressor = BloscCompressor::getCompressor();
+    const std::string serialized_rows = result_set->serialize();
+    _return.uncompressed_size = serialized_rows.size();
+    // zip data here
+    _return.serialized_rows = compressor->compress(serialized_rows);
+  });
   LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was "
             << ms << "ms, serialized to " << _return.serialized_rows.size() << " bytes";
 
@@ -345,10 +354,17 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
 
 void MapDLeafHandler::broadcast_serialized_rows(const std::string& serialized_rows,
                                                 const TRowDescriptor& row_desc,
+                                                const int64_t uncompressed_size,
                                                 const TQueryId query_id) {
 #ifdef MAPD_EDITION_EE
-  auto unserialized_result_set = ResultSet::unserialize(
-      serialized_rows, PendingExecutionClosure::getExecutor(query_id));
+
+  std::unique_ptr<ResultSet> unserialized_result_set;
+  auto compressor = BloscCompressor::getCompressor();
+  // unzip data here
+  unserialized_result_set =
+      ResultSet::unserialize(compressor->decompress(serialized_rows, uncompressed_size),
+                             PendingExecutionClosure::getExecutor(query_id));
+
   std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
   const auto target_meta = target_meta_infos_from_thrift(row_desc);
   const auto subquery_result =

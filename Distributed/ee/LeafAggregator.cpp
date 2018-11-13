@@ -8,6 +8,7 @@
 #include "MapDServer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
+#include "Shared/Compressor.h"
 #include "Shared/scope.h"
 #include "ThriftHandler/MapDHandler.h"
 #ifdef HAVE_RENDERING
@@ -446,33 +447,37 @@ AggregatedResult LeafAggregator::execute(
     std::vector<TargetInfo> target_infos;
     std::vector<std::future<std::unique_ptr<ResultSet>>> leaf_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(
-          std::async(std::launch::async,
-                     [&execution_finished,
-                      &leaves_mutex,
-                      &merge_type,
-                      &node_id,
-                      &pending_queries,
-                      &ra_executor,
-                      &row_desc,
-                      &target_infos,
-                      leaf_idx,
-                      this] {
-                       TStepResult step_result;
-                       const auto& leaf = leaves_[leaf_idx];
-                       leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
-                       auto result_set = ResultSet::unserialize(
-                           step_result.serialized_rows, ra_executor.getExecutor());
-                       std::lock_guard<std::mutex> lock(leaves_mutex);
-                       target_infos = result_set->getTargetInfos();
-                       if (leaf_idx == 0) {
-                         execution_finished = step_result.execution_finished;
-                         merge_type = step_result.merge_type;
-                         row_desc = step_result.row_desc;
-                         node_id = step_result.node_id;
-                       }
-                       return result_set;
-                     }));
+      leaf_futures.emplace_back(std::async(
+          std::launch::async,
+          [&execution_finished,
+           &leaves_mutex,
+           &merge_type,
+           &node_id,
+           &pending_queries,
+           &ra_executor,
+           &row_desc,
+           &target_infos,
+           leaf_idx,
+           this] {
+            TStepResult step_result;
+            const auto& leaf = leaves_[leaf_idx];
+            leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
+            // unzip data here
+            auto compressor = BloscCompressor::getCompressor();
+            const auto uncompressed_result = compressor->decompress(
+                step_result.serialized_rows, step_result.uncompressed_size);
+            auto unserialized_result_set =
+                ResultSet::unserialize(uncompressed_result, ra_executor.getExecutor());
+
+            target_infos = unserialized_result_set->getTargetInfos();
+            if (leaf_idx == 0) {
+              execution_finished = step_result.execution_finished;
+              merge_type = step_result.merge_type;
+              row_desc = step_result.row_desc;
+              node_id = step_result.node_id;
+            }
+            return unserialized_result_set;
+          }));
     }
     for (auto& leaf_future : leaf_futures) {
       leaf_future.wait();
@@ -1250,16 +1255,27 @@ void LeafAggregator::broadcastResultSet(
     const TRowDescriptor& row_desc,
     const std::vector<TPendingQuery>& pending_queries) const {
   CHECK_EQ(leaves_.size(), pending_queries.size());
-  const auto serialized_result_set = result_set->serialize();
+  auto serialized_result_set = result_set->serialize();
+  const auto uncompressed_len = serialized_result_set.size();
+  auto compressor = BloscCompressor::getCompressor();
+  // zip data here
+  std::string result_to_broadcast = compressor->compress(serialized_result_set);
+
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(
-        std::launch::async,
-        [&pending_queries, &row_desc, &serialized_result_set, leaf_idx, this] {
-          const auto& leaf = leaves_[leaf_idx];
-          const auto query_id = pending_queries[leaf_idx].id;
-          leaf->broadcast_serialized_rows(serialized_result_set, row_desc, query_id);
-        }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async,
+                   [&pending_queries,
+                    &row_desc,
+                    &result_to_broadcast,
+                    leaf_idx,
+                    uncompressed_len,
+                    this] {
+                     const auto& leaf = leaves_[leaf_idx];
+                     const auto query_id = pending_queries[leaf_idx].id;
+                     leaf->broadcast_serialized_rows(
+                         result_to_broadcast, row_desc, uncompressed_len, query_id);
+                   }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();

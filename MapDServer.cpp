@@ -15,6 +15,7 @@
  */
 
 #include "MapDServer.h"
+#include <blosc.h>
 #include "ThriftHandler/MapDHandler.h"
 #ifdef MAPD_EDITION_EE
 #include "ThriftHandler/ee/HAHandler.h"
@@ -33,6 +34,7 @@
 
 #include "MapDRelease.h"
 
+#include "Shared/Compressor.h"
 #include "Shared/MapDParameters.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/measure.h"
@@ -61,6 +63,7 @@ extern unsigned g_recv_timeout;
 extern unsigned g_send_timeout;
 extern bool g_aggregator;
 extern size_t g_leaf_count;
+extern size_t g_compression_limit_bytes;
 
 TableGenerations table_generations_from_thrift(
     const std::vector<TTableGeneration>& thrift_table_generations) {
@@ -209,6 +212,26 @@ void run_warmup_queries(mapd::shared_ptr<MapDHandler> handler,
                  << std::endl;
   }
 }
+
+namespace {
+void initialize_blosc(std::string& compressor_name) {
+  const auto compressor = BloscCompressor::getCompressor();
+
+  // The number of threads for now is arbitrary. We can micro optimize it later if
+  // needed
+  compressor->setThreads(std::thread::hardware_concurrency());
+
+  // We chosse faster compressor, accepting slightly lower compression ratio
+  // https://lz4.github.io/lz4/
+  auto rcode = compressor->setCompressor(compressor_name);
+
+  if (rcode < 0) {
+    LOG(ERROR) << "Cannot compress data using " << std::string(compressor_name)
+               << "Try to use default compressor for the session.";
+  }
+}
+
+}  // namespace
 
 int main(int argc, char** argv) {
   int http_port = 9090;
@@ -560,6 +583,7 @@ int main(int argc, char** argv) {
       "range for the overlaps hash join");
 
 #ifdef MAPD_EDITION_EE
+  std::string compressor = std::string(BLOSC_LZ4HC_COMPNAME);
   desc_adv.add_options()("leaf-conn-timeout",
                          po::value<unsigned>(&g_connect_timeout)
                              ->default_value(g_connect_timeout)
@@ -583,6 +607,17 @@ int main(int argc, char** argv) {
       "auth-rest-url",
       po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
       "URL for REST-based authentication. Enterprise only.");
+
+  desc_adv.add_options()("compression-limit-bytes",
+                         po::value<size_t>(&g_compression_limit_bytes)
+                             ->default_value(g_compression_limit_bytes)
+                             ->implicit_value(g_compression_limit_bytes),
+                         "Compress resultsets which are transfered between leafs.");
+  desc_adv.add_options()("compressor",
+                         po::value<std::string>(&compressor)->default_value(compressor),
+                         "Compressor algorithm to be used by the server to compress data "
+                         "being transferred between server.");
+  initialize_blosc(compressor);
 #endif  // MAPD_EDITION_EE
 
   po::positional_options_description positionalOptions;

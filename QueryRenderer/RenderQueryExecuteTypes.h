@@ -12,8 +12,6 @@ class Executor;
 
 namespace QueryRenderer {
 
-static const int numCompressThreads = 4;
-
 enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
 
 using TableId = decltype(TableDescriptor::tableId);

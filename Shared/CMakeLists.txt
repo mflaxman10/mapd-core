@@ -4,9 +4,11 @@ set(shared_source_files
     mapd_glob.cpp
     StringTransform.cpp
     geo_types.cpp
+    Compressor.cpp
 )
 
 add_library(Shared ${shared_source_files})
+target_link_libraries(Shared ${BLOSC_LIBRARIES})
 
 find_package(Boost COMPONENTS filesystem REQUIRED QUIET)
 add_library(ThriftClient ThriftClient.cpp)

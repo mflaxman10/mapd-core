@@ -75,11 +75,14 @@ void PersistentLeafClient::execute_first_step(TStepResult& _return,
   client->execute_first_step(_return, pending_query);
 }
 
-void PersistentLeafClient::broadcast_serialized_rows(const std::string& serialized_rows,
-                                                     const TRowDescriptor& row_desc,
-                                                     const TQueryId query_id) {
+void PersistentLeafClient::broadcast_serialized_rows(
+    const std::string& serialized_rows,
+    const TRowDescriptor& row_desc,
+    const int64_t uncompressed_result_size,
+    const TQueryId query_id) {
   auto client = getClient();
-  client->broadcast_serialized_rows(serialized_rows, row_desc, query_id);
+  client->broadcast_serialized_rows(
+      serialized_rows, row_desc, uncompressed_result_size, query_id);
 }
 
 void PersistentLeafClient::insert_data(const TSessionId session,

@@ -1,6 +1,7 @@
+find_package(BLOSC REQUIRED)
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ee")
   add_library(Distributed ee/LeafHostInfo.cpp ee/DistributedLoader.cpp ee/LeafAggregator.cpp ee/PersistentLeafClient.cpp)
-  target_link_libraries(Distributed QueryEngine mapd_thrift)
+  target_link_libraries(Distributed QueryEngine mapd_thrift ${BLOSC_LIBRARIES})
   if (ENABLE_RENDERING)
       target_link_libraries(Distributed QueryEngine mapd_thrift QueryRenderer)
   endif()

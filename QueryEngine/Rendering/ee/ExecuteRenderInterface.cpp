@@ -40,6 +40,7 @@ namespace {
 
 static const int DefaultNumBytesPerColumnType = 8;
 static const size_t kMinRowCountWorthMultiThreading = 10000;
+constexpr char kRowIdColumnName[] = "rowid";
 
 void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
                        const std::string& session_id,
@@ -53,7 +54,7 @@ void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
 
 int get_rowid_idx(const std::vector<TargetMetaInfo>& targets) {
   for (size_t i = 0; i < targets.size(); ++i) {
-    if (targets[i].get_resname() == "rowid") {
+    if (targets[i].get_resname() == kRowIdColumnName) {
       const auto& col_ti = targets[i].get_type_info();
       CHECK_EQ(kBIGINT, col_ti.get_type());
       return i;
@@ -140,7 +141,7 @@ RenderDataQueryResult getRenderDataTemplate(
   }
 
   if (rowid_idx < 0) {
-    attr_info.emplace_back("rowid", SQLTypeInfo(kBIGINT, true), -1, -1);
+    attr_info.emplace_back(kRowIdColumnName, SQLTypeInfo(kBIGINT, true), -1, -1);
   }
 
   // For some rendering queries, we may want to pad the returned result with additional
@@ -2012,7 +2013,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   for (size_t i = 0; i < resultTargets.size(); i++) {
     const auto& t = resultTargets[i];
     const auto& ti = t.get_type_info();
-    if (t.get_resname() == "rowid") {
+    if (t.get_resname() == kRowIdColumnName) {
       // capture rowid
       CHECK(ti.get_type() == kBIGINT);
       rowid_buffer_col_idx = buffer_col_idx++;
@@ -2062,7 +2063,8 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
 
   // check we've got everything we need
   if (rowid_buffer_col_idx == 0) {
-    throw std::runtime_error("Failed to find 'rowid' in query result");
+    throw std::runtime_error("Failed to find '" + std::string(kRowIdColumnName) +
+                             "' in query result");
   }
   if (coords_ptr_buffer_col_idx == 0) {
     throw std::runtime_error("Failed to find '" + geo_column_name +
@@ -2137,8 +2139,9 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types;
 
   // add rowid
-  per_row_data_buffer_col_idxs.push_back(1);  // enforced to be 1
-  per_row_data_ssbo_offsets.push_back(0);     // enforced to be 0
+  per_row_data_buffer_col_idxs.push_back(rowid_buffer_col_idx);
+  per_row_data_ssbo_offsets.push_back(
+      pSSBOLayout->getAttributeByteOffset(kRowIdColumnName));
   per_row_data_buffer_col_types.push_back(::GfxDriver::GL::GLBufferAttrType::INT64);
 
   // then the other attrs in buffer_col_idx order (implicit from being a std::set)

@@ -346,7 +346,10 @@ void check_query_table_consistency(const std::vector<TPendingQuery>& pending_que
                                    const int table_id) {
   CHECK(!pending_queries.empty());
   const auto td = cat.getMetadataForTable(table_id);
-  CHECK(td);
+  if (!td) {
+    throw std::runtime_error("Failed to find table id " + std::to_string(table_id) +
+                             " on aggregator. Possible catalog inconsistency.");
+  }
   const auto& ref_table_generation =
       find_table_generation(pending_queries.front().table_generations, table_id);
   for (const auto& pending_query : pending_queries) {

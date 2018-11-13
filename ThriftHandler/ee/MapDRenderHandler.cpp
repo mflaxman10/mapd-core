@@ -52,8 +52,9 @@ void init_render_allocator(RenderInfo& render_info,
     // Had to pull that code out as the Executor might not
     // have been properly initialized with a catalog yet,
     // which is required
-    CHECK(catalog.get_dataMgr().cudaMgr_);
-    const auto& dev_props = catalog.get_dataMgr().cudaMgr_->deviceProperties;
+    const auto cuda_mgr = catalog.get_dataMgr().getCudaMgr();
+    CHECK(cuda_mgr);
+    const auto& dev_props = cuda_mgr->deviceProperties;
 
     size_t t_cuda_block_size = mapd_parameters.cuda_block_size;
     size_t t_cuda_grid_size = mapd_parameters.cuda_grid_size;
@@ -623,7 +624,7 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
   if (!mapd_handler->cpu_mode_only_) {
     auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
-        mapd_handler->data_mgr_->cudaMgr_,
+        mapd_handler->data_mgr_->getCudaMgr(),
         (leaf_aggregator.leafCount() > 0 ? 1 : num_gpus),
         start_gpu,
         render_mem_bytes,

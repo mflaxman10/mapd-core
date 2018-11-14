@@ -2447,19 +2447,17 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     }
   }  // end of gpu loop
 
-  // @TODO (simon) some of these cases should be silent
-
+#ifndef NDEBUG
   if (total_query_output_buffer_row_count == 0) {
-    throw std::runtime_error("Geo Render Query returned no result rows on any GPU");
+    LOG(INFO) << "renderGeo: Query returned no result rows on any GPU";
   }
-
   if (total_row_count == 0) {
-    throw std::runtime_error("Geo Render Query returned no non-empty rows");
+    LOG(INFO) << "renderGeo: Query returned no non-empty rows";
   }
-
   if (total_vert_count == 0 || total_item_count == 0) {
-    throw std::runtime_error("Geo Render Query returned no renderable geometry");
+    LOG(INFO) << "renderGeo: Query returned no renderable geometry";
   }
+#endif
 
   // update the render query data
   render_query_data->setInSituDataIfUnset(true);

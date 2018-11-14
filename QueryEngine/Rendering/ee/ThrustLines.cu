@@ -371,8 +371,14 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
 
   try {
     d_valid_row_indices.resize(query_row_count);
-  } catch (...) {
-    throw std::runtime_error("In-Situ Line Data Conversion ran out of GPU memory");
+  } catch (std::bad_alloc& e) {
+    std::string msg = "In-Situ Line Data Conversion ran out of GPU memory (query rows " +
+                      std::to_string(query_row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
+  } catch (::thrust::system_error& e) {
+    std::string msg = "In-Situ Line Data Conversion suffered an error (query rows " +
+                      std::to_string(query_row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
   }
 
   //
@@ -421,8 +427,14 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
     d_num_lines_per_valid_row.resize(row_count);
     d_first_vert_per_valid_row.resize(row_count);
     d_first_line_per_valid_row.resize(row_count);
-  } catch (...) {
-    throw std::runtime_error("In-Situ Line Data Conversion ran out of GPU memory");
+  } catch (std::bad_alloc& e) {
+    std::string msg = "In-Situ Line Data Conversion ran out of GPU memory (valid rows " +
+                      std::to_string(row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
+  } catch (::thrust::system_error& e) {
+    std::string msg = "In-Situ Line Data Conversion suffered an error (valid rows " +
+                      std::to_string(row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
   }
 
   //

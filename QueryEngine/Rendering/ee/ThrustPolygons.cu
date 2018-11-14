@@ -519,8 +519,14 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   try {
     d_sorted_row_index.resize(query_row_count);
     d_render_groups.resize(query_row_count);
-  } catch (...) {
-    throw std::runtime_error("In-Situ Poly Data Conversion ran out of GPU memory");
+  } catch (std::bad_alloc& e) {
+    std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (query rows " +
+                      std::to_string(query_row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
+  } catch (::thrust::system_error& e) {
+    std::string msg = "In-Situ Poly Data Conversion suffered an error (query rows " +
+                      std::to_string(query_row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
   }
 
   //
@@ -587,8 +593,14 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
     d_num_polys_per_row.resize(row_count);
     d_first_vert_per_row.resize(row_count);
     d_first_poly_per_row.resize(row_count);
-  } catch (...) {
-    throw std::runtime_error("In-Situ Poly Data Conversion ran out of GPU memory");
+  } catch (std::bad_alloc& e) {
+    std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (valid rows " +
+                      std::to_string(row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
+  } catch (::thrust::system_error& e) {
+    std::string msg = "In-Situ Poly Data Conversion suffered an error (valid rows " +
+                      std::to_string(row_count) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
   }
 
   //
@@ -729,8 +741,15 @@ void PolygonDataConverter::ConvertStage2(
     d_active_render_groups.resize(num_render_groups);
     d_num_rows_per_active_render_group.resize(num_render_groups);
     d_num_polys_per_active_render_group.resize(num_render_groups);
-  } catch (...) {
-    throw std::runtime_error("In-Situ Poly Data Conversion ran out of GPU memory");
+  } catch (std::bad_alloc& e) {
+    std::string msg =
+        "In-Situ Poly Data Conversion ran out of GPU memory (render groups " +
+        std::to_string(num_render_groups) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
+  } catch (::thrust::system_error& e) {
+    std::string msg = "In-Situ Poly Data Conversion suffered an error (render groups " +
+                      std::to_string(num_render_groups) + ", " + e.what() + ")";
+    throw std::runtime_error(msg);
   }
 
   auto out_its_rows =

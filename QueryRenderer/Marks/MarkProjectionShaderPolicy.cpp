@@ -15,11 +15,12 @@ void MarkProjectionShaderPolicy::updateShader(
     return;
   }
 
-  auto yDeclStr = xProjectionShaderSrcPtr->getDecl();
-  markShaderSrc.insert(declFuncRange.begin(), yDeclStr.begin(), yDeclStr.end());
+  const auto insert_pos = declFuncRange.begin() - markShaderSrc.begin();
+  auto xDeclStr = xProjectionShaderSrcPtr->getDecl();
+  markShaderSrc.insert(insert_pos, xDeclStr);
 
-  auto xDeclStr = yProjectionShaderSrcPtr->getDecl();
-  markShaderSrc.insert(declFuncRange.begin(), xDeclStr.begin(), xDeclStr.end());
+  auto yDeclStr = yProjectionShaderSrcPtr->getDecl();
+  markShaderSrc.insert(insert_pos, yDeclStr);
 
   for (const auto& prop : proj_props_) {
     const auto prop_name = prop->getName();

@@ -982,7 +982,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           if (beginItr == rtn.first) {
             beginItr++;
           }
-          CHECK(beginItr != _perGpuData.end() && beginItr->second.shaderPtr);
+          CHECK(beginItr != _perGpuData.end() &&
+                (beginItr->second.shaderPtr || beginItr->second.strokeShaderPtr));
 
           // TODO(scb): restore state?
           ::GfxDriver::DeviceContext::ContextGuard ctx_guard(

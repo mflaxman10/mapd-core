@@ -48,11 +48,17 @@ namespace {
 struct GetValidRowIndexFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
+  uint32_t _coords_num_idx;
+  uint32_t _coords_bytes_to_verts_shift;
 
   GetValidRowIndexFunctor(int8_t* query_output_buffer_base_ptr,
-                          uint32_t query_output_buffer_stride)
+                          uint32_t query_output_buffer_stride,
+                          uint32_t coords_ptr_idx,
+                          uint32_t coords_bytes_to_verts_shift)
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride) {}
+      , _query_output_buffer_stride(query_output_buffer_stride)
+      , _coords_num_idx(coords_ptr_idx + 1)
+      , _coords_bytes_to_verts_shift(coords_bytes_to_verts_shift) {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -67,14 +73,19 @@ struct GetValidRowIndexFunctor {
     // key (first value)
     int64_t key = *p_row_values;
 
+    // coords num bytes
+    // buffer 64-bit value can be cast down to uint32_t
+    uint32_t num_coords_bytes = (uint32_t)p_row_values[_coords_num_idx];
+    uint32_t num_verts = num_coords_bytes >> _coords_bytes_to_verts_shift;
+
     // valid index
     uint32_t valid_row_index;
-    if (key != EMPTY_KEY_64) {
-      // valid key row, use this index
-      valid_row_index = row_index;
-    } else {
-      // invalid key row, sort to the end
+    if (key == EMPTY_KEY_64 || num_verts < 2) {
+      // invalid key or insufficient verts, sort to the end
       valid_row_index = UINT32_MAX;
+    } else {
+      // valid row, use this index
+      valid_row_index = row_index;
     }
 
     // outputs
@@ -219,12 +230,12 @@ struct BuildDrawDataFunctor {
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
     // inputs
-    uint32_t valid_row_index = ::thrust::get<0>(t);
+    uint32_t output_row_index = ::thrust::get<0>(t);
     uint32_t this_first_vert_per_row = ::thrust::get<1>(t);
     uint32_t this_num_verts_per_row = ::thrust::get<2>(t);
 
     // indirect draw struct start indices
-    uint32_t line_index = valid_row_index * 4;
+    uint32_t line_index = output_row_index * 4;
 
     // typedef  struct {
     //    uint  count;
@@ -276,7 +287,11 @@ struct BuildPerRowDataFunctor {
       , _pd_per_row_buffer_col_offsets(pd_per_row_buffer_col_offsets)
       , _pd_per_row_buffer_col_types(pd_per_row_buffer_col_types) {}
 
-  __host__ __device__ void operator()(uint32_t valid_row_index) {
+  template <typename Tuple>
+  __host__ __device__ void operator()(Tuple t) {
+    uint32_t valid_row_index = ::thrust::get<0>(t);
+    uint32_t output_row_index = ::thrust::get<1>(t);
+
     // row base
     int8_t* p_row_bytes =
         _query_output_buffer_base_ptr + (valid_row_index * _query_output_buffer_stride);
@@ -284,7 +299,7 @@ struct BuildPerRowDataFunctor {
 
     // output base
     int8_t* p_output_bytes =
-        _pd_per_row_data + (valid_row_index * _per_row_buffer_stride);
+        _pd_per_row_data + (output_row_index * _per_row_buffer_stride);
 
     // outputs
     // @TODO simon.eves
@@ -365,6 +380,11 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
                                       uint32_t& row_count,
                                       uint32_t& vert_count,
                                       uint32_t& line_count) {
+  // how many bits to shift to convert from num bytes to num verts
+  // compressed is four bytes per value, eight bytes per vert, shift 3
+  // uncompressed is eight bytes per value, sixteen bytes per vert, shift 4
+  uint32_t coords_bytes_to_verts_shift = (coords_encoding == kENCODING_GEOINT) ? 3 : 4;
+
   //
   // SIZE THIS
   //
@@ -393,7 +413,9 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
       ::thrust::make_zip_iterator(::thrust::make_tuple(row_index_it + query_row_count,
                                                        d_valid_row_indices.end())),
       GetValidRowIndexFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                              query_output_buffer_stride));
+                              query_output_buffer_stride,
+                              coords_ptr_buffer_col_idx,
+                              coords_bytes_to_verts_shift));
 
   // sort (invalid sorted to the end)
   ::thrust::sort(
@@ -440,11 +462,6 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   //
   // GET NUM VERTS AND LINES PER ROW
   //
-
-  // how many bits to shift to convert from num bytes to num verts
-  // compressed is four bytes per value, eight bytes per vert, shift 3
-  // uncompressed is eight bytes per value, sixteen bytes per vert, shift 4
-  uint32_t coords_bytes_to_verts_shift = (coords_encoding == kENCODING_GEOINT) ? 3 : 4;
 
   // run the functor
   ::thrust::for_each(
@@ -551,12 +568,15 @@ void LineDataConverter::ConvertStage2(
   // BUILD INDIRECT DRAW DATA
   //
 
+  uint32_t row_count = d_valid_row_indices.size();
+
+  ::thrust::counting_iterator<uint32_t> output_row_index_it1(0);
   ::thrust::for_each(
       ::thrust::make_zip_iterator(
-          ::thrust::make_tuple(d_valid_row_indices.begin(),
+          ::thrust::make_tuple(output_row_index_it1,
                                d_first_vert_per_valid_row.begin(),
                                d_num_verts_per_valid_row.begin())),
-      ::thrust::make_zip_iterator(::thrust::make_tuple(d_valid_row_indices.end(),
+      ::thrust::make_zip_iterator(::thrust::make_tuple(output_row_index_it1 + row_count,
                                                        d_first_vert_per_valid_row.end(),
                                                        d_num_verts_per_valid_row.end())),
       BuildDrawDataFunctor(::thrust::raw_pointer_cast(pd_line_draw_data)));
@@ -576,9 +596,12 @@ void LineDataConverter::ConvertStage2(
     d_per_row_data_buffer_col_types[i] = (uint32_t)per_row_data_buffer_col_types[i];
   }
 
+  ::thrust::counting_iterator<uint32_t> output_row_index_it2(0);
   ::thrust::for_each(
-      d_valid_row_indices.begin(),
-      d_valid_row_indices.end(),
+      ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(d_valid_row_indices.begin(), output_row_index_it2)),
+      ::thrust::make_zip_iterator(::thrust::make_tuple(d_valid_row_indices.end(),
+                                                       output_row_index_it2 + row_count)),
       BuildPerRowDataFunctor(
           ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
           query_output_buffer_stride,

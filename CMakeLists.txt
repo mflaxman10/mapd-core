@@ -369,11 +369,6 @@ if(TIME_LIMITED_BUILD)
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-${TIME_LIMITED_NUMBER_OF_DAYS}d")
 endif()
 
-option(ENABLE_ONE_TO_MANY_HASH_JOIN "Enable hash join on a column w/ duplicate values" ON)
-if(ENABLE_ONE_TO_MANY_HASH_JOIN)
-  add_definitions("-DENABLE_ONE_TO_MANY_HASH_JOIN")
-endif()
-
 option(ENABLE_COMPACTION "Enable Compaction and Overflow/Underflow Detection" OFF)
 if(ENABLE_COMPACTION)
   add_definitions("-DENABLE_COMPACTION")

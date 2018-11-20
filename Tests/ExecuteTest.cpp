@@ -43,7 +43,6 @@ using namespace std;
 using namespace TestHelpers;
 
 extern bool g_aggregator;
-extern bool g_multi_subquery_exc;
 
 extern int g_test_against_columnId_gap;
 extern bool g_enable_smem_group_by;
@@ -12603,11 +12602,6 @@ int main(int argc, char** argv) {
       "string-server",
       po::value<std::vector<std::string>>(),
       "a string-servers (host:port), use multiple times to define multiple servers");
-  desc.add_options()("multi-subquery-exec",
-                     po::value<bool>(&g_multi_subquery_exc)
-                         ->default_value(g_multi_subquery_exc)
-                         ->implicit_value(g_multi_subquery_exc),
-                     "Enable Multi subquery execution.");
 #endif
 
   desc.add_options()(

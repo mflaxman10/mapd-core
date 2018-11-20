@@ -60,7 +60,6 @@ extern unsigned g_connect_timeout;
 extern unsigned g_recv_timeout;
 extern unsigned g_send_timeout;
 extern bool g_aggregator;
-extern bool g_multi_subquery_exc;
 extern size_t g_leaf_count;
 
 TableGenerations table_generations_from_thrift(
@@ -589,11 +588,6 @@ int main(int argc, char** argv) {
       "auth-rest-url",
       po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
       "URL for REST-based authentication. Enterprise only.");
-  desc_adv.add_options()("multi-subquery-exec",
-                         po::value<bool>(&g_multi_subquery_exc)
-                             ->default_value(g_multi_subquery_exc)
-                             ->implicit_value(g_multi_subquery_exc),
-                         "Enable Multi subquery execution.");
 #endif  // MAPD_EDITION_EE
 
   po::positional_options_description positionalOptions;

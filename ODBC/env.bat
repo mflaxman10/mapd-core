@@ -1,11 +1,19 @@
-set PATH=%PATH%;c:\opt\Vim\Vim81;c:\Users\mapd\script;c:\opt\nasm;
-set PATH=%PATH%;c:\opt\thrift-0.10.0\;c:\opt\cmake\bin;
+echo off
+set BITNESS=64
+if [%1] == [32] goto X32
+goto body
+:X32
+set BITNESS=32
+:body
+echo Building for %BITNESS%
+set PATH=%PATH%;c:\opt\thrift\0.10.0\;c:\opt\cmake\11\bin;
 set PATH=%PATH%;c:\opt\Python27
+set PATH=%PATH%;c:\opt\7-Zip
 
 :: lib event is needed for thrift build - seems to only be an include file
 set LIBEVENT_ROOT=c:\opt\libevent-2.1.8-stable
 :: lib openssl is needed for thrift build
-set OPENSSL_ROOT_DIR=c:\opt\openssl\x64
+set OPENSSL_ROOT_DIR=c:\opt\openssl\x%BITNESS%
 
 ::BOOST_ROOT is needed by thrift and must point to include
 set BOOST_ROOT=c:\opt\boost\boost_1_68_0\include\boost-1_68
@@ -13,14 +21,10 @@ set BOOST_ROOT=c:\opt\boost\boost_1_68_0\include\boost-1_68
 set BOOST=c:\opt\boost\boost_1_68_0
 
 set THRIFT_ROOT=c:\opt\thrift\0.10.0\
+set THRIFT_LIB_ROOT=%THRIFT_ROOT%\x%BITNESS%\
 
 set SIMBAENGINE_DIR=C:\opt\Simba\SimbaEngineSDK\10.1\DataAccessComponents
 set SIMBAENGINE_THIRDPARTY_DIR=C:\opt\Simba\SimbaEngineSDK\10.1\DataAccessComponents\ThirdParty
+set PATH=%PATH%;C:\opt\Strawberry%BITNESS%\perl\bin
 
-echo "C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\Common7\IDE\devenv.exe"
-
-set PATH=%PATH%;C:\opt\Strawberry64\perl\bin
-
-echo "C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\Common7\IDE\devenv.exe"
-"C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\VC\Auxiliary\Build\vcvars64.bat"
-
+call "C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\VC\Auxiliary\Build\vcvars%BITNESS%.bat"

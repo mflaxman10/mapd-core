@@ -530,7 +530,7 @@ int main(int argc, char* argv[]) {
   try {
     po::options_description desc("Test config options");
 
-    desc.add_options()("dsn", po::value<std::string>()->default_value("MapD"), "dsn")(
+    desc.add_options()("dsn", po::value<std::string>()->default_value("OmniSci"), "dsn")(
         "host", po::value<std::string>()->default_value("10.100.0.14"), "database host")(
         "port", po::value<int>()->default_value(9091), "database port");
 
@@ -551,7 +551,7 @@ int main(int argc, char* argv[]) {
     std::wstring port = std::to_wstring(vm["port"].as<int>());
 
     Driver_connection::default_connection_str =
-        L"DRIVER=MapDDriver;HOST=" + host + L";PORT=" + port +
+        L"DRIVER=OmniSciDriver;HOST=" + host + L";PORT=" + port +
         L";Database=mapd;UID=mapd;PWD=HyperInteractive";
 
   } catch (const po::error& ex) {

@@ -1,5 +1,8 @@
 // MapDInstaller.cpp : Defines the entry point for the console application.
 //
+#include <boost/filesystem.hpp>
+#include <boost/system/error_code.hpp>
+#include <sstream>
 
 #include <Windows.h>
 #include <atlstr.h>
@@ -9,14 +12,19 @@
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+#include <algorithm>
+#include <array>
 #include <iostream>
 #include "resource.h"
 
-#define INSTALL_DIRECTORY "C:\\MapD\\ODBC\\bin\\"
-#define DRIVER32_IMAGE "MapDODBC32.dll"
-#define MESSAGE_DIRECTORY "C:\\MapD\\ODBC\\ErrorMessages\\en-US\\"
-#define ERR_MESSAGE_DIR "C:\\MapD\\ODBC\\ErrorMessages\\"
-#define DRIVER_NAME "MapDDriver"
+#define DRIVER32_IMAGE "OmniSciODBC32.dll"
+#define MESSAGE_DIRECTORY "\\ErrorMessages\\en-US\\"
+#define ERR_MESSAGE_DIR "C:\\Program Files\\OmniSci\\ODBC\\ErrorMessages\\"
+#define DRIVER_NAME "OmniSciODBCDriver"
+#include <string>
+using std::string;
+std::string program_dir = getenv("ProgramFiles");
+std::string default_install_dir = program_dir + std::string("\\OmniSci\\ODBC");
 
 void DisplayError(HWND handle, DWORD err, char* auxMsg) {
   LPTSTR msg = NULL;
@@ -37,44 +45,45 @@ void DisplayError(HWND handle, DWORD err, char* auxMsg) {
       MB_OK);
 }
 
-void InstallDriver(HWND hwndDlg, char* path) {
+void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   char outPath[MAX_PATH];
   DWORD UsageCount, prevUsageCount;
   WORD retPathLen;
   BOOL ret;
   DWORD errCode;
   char errMsg[255];
-  std::string pathStr = path;
+  std::string pathStr = path.string();
   HKEY regHandle;
   int i;
   char sourcePath[MAX_PATH];
 
-  char* manifest[12] = {"MapDODBC64.dll",
+  char* manifest[12] = {"OmniSciODBC64.dll",
                         "libcrypto-1_1-x64.dll",
                         "libssl-1_1-x64.dll",
                         "sbicudt53_64.dll",
                         "sbicuin53_64.dll",
                         "sbicuuc53_64.dll",
-                        "MapDODBC32.dll",
+                        DRIVER32_IMAGE,
                         "libcrypto-1_1.dll",
                         "libssl-1_1.dll",
                         "sbicudt53_32.dll",
                         "sbicuin53_32.dll",
                         "sbicuuc53_32.dll"};
 
-  char* errMessage[8] = {"CBMessages.xml",
-                         "CLIDSIMessages.xml",
-                         "ClientMessages.xml",
-                         "CSCommonMessages.xml",
-                         "NetworkMessages.xml",
-                         "ODBCMessages.xml",
-                         "SQLEngineMessages.xml",
-                         "MDMessages.xml"};
+  char* errMessage[8] = {"ErrorMessages\\en-US\\CBMessages.xml",
+                         "ErrorMessages\\en-US\\CLIDSIMessages.xml",
+                         "ErrorMessages\\en-US\\ClientMessages.xml",
+                         "ErrorMessages\\en-US\\CSCommonMessages.xml",
+                         "ErrorMessages\\en-US\\NetworkMessages.xml",
+                         "ErrorMessages\\en-US\\ODBCMessages.xml",
+                         "ErrorMessages\\en-US\\SQLEngineMessages.xml",
+                         "ErrorMessages\\en-US\\MDMessages.xml"};
 
   typedef struct {
     char* key;
     char* value;
   } REG_ENTRIES;
+
   REG_ENTRIES driver_msg_value[6] = {"DriverManagerEncoding",
                                      "UTF-16",
                                      "DriverLocale",
@@ -87,54 +96,54 @@ void InstallDriver(HWND hwndDlg, char* path) {
                                      "",
                                      "LogPath",
                                      ""};
-  REG_ENTRIES driver32_value[7] = {
-      "Driver",
-      (char*)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
-      "Setup",
-      (char*)(std::string(INSTALL_DIRECTORY) + std::string(DRIVER32_IMAGE)).c_str(),
-      "APILevel",
-      "1",
-      "ConnectFunctions",
-      "YYY",
-      "Description",
-      "32-bit MapD Driver",
-      "DriverODBCVer",
-      "03.80",
-      "SQLLevel",
-      "1"};
+  boost::filesystem::path b32 = path;
+  b32 /= DRIVER32_IMAGE;
+  std::string b32_path = b32.string();
+  REG_ENTRIES driver32_value[7] = {"Driver",
+                                   (char*)(b32_path.c_str()),
+                                   "Setup",
+                                   (char*)(b32_path.c_str()),
+                                   "APILevel",
+                                   "1",
+                                   "ConnectFunctions",
+                                   "YYY",
+                                   "Description",
+                                   "32-bit MapD Driver",
+                                   "DriverODBCVer",
+                                   "03.80",
+                                   "SQLLevel",
+                                   "1"};
 
   if (!GetModuleFileName(NULL, sourcePath, MAX_PATH)) {
     DisplayError(hwndDlg, GetLastError(), sourcePath);
     return;
   }
 
-  std::string::size_type loc = std::string(sourcePath).find("setup.exe", 0);
+  std::string::size_type loc = std::string(sourcePath).find("installer.exe", 0);
 
   sourcePath[loc] = '\0';
   char destPath[MAX_PATH];
   char sourceManifest[MAX_PATH];
   char pathCstr[MAX_PATH];
 
-  strcpy(pathCstr, pathStr.c_str());
+  if (pathStr.back() != '\\')
+    pathStr.append("\\");
+  strcpy(pathCstr, std::string(pathStr + "libs\\").c_str());
   for (i = 0; i < 12; i++) {
-    if (pathCstr[strlen(pathCstr) - 1] == '\\')
-      sprintf(destPath, "%s%s", pathCstr, manifest[i]);
-    else
-      sprintf(destPath, "%s\\%s", pathCstr, manifest[i]);
+    sprintf(destPath, "%s%s", pathCstr, manifest[i]);
     sprintf(sourceManifest, "%s%s", sourcePath, manifest[i]);
-    //	printf("Copying %s to %s\n", sourceManifest, destPath);
+    printf("Copying %s to %s\n", sourceManifest, destPath);
     if (!CopyFile(sourceManifest, destPath, FALSE)) {
-      DisplayError(hwndDlg, GetLastError(), sourcePath);
+      DisplayError(hwndDlg, GetLastError(), sourceManifest);
       return;
     }
   }
 
   for (i = 0; i < 8; i++) {
-    //	printf("%s\n", ("Copying " + std::string(sourcePath) + std::string(errMessage[i])
-    //+ " to " +
-    // std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str());
+    std::string t = pathStr + "\\" + std::string(errMessage[i]);
+    std::cout << ":" << pathStr << ":" << t << std::endl;
     if (!CopyFile((std::string(sourcePath) + std::string(errMessage[i])).c_str(),
-                  (std::string(MESSAGE_DIRECTORY) + std::string(errMessage[i])).c_str(),
+                  t.c_str(),
                   FALSE)) {
       DisplayError(
           hwndDlg,
@@ -151,7 +160,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
 
   prevUsageCount = UsageCount = 0;
   while (1) {
-    ret = SQLRemoveDriver("MapDDriver", FALSE, &UsageCount);
+    ret = SQLRemoveDriver("OmniSciDriver", FALSE, &UsageCount);
     if (!ret)
       break;
     else if (!UsageCount)
@@ -170,10 +179,11 @@ void InstallDriver(HWND hwndDlg, char* path) {
   // Install the driver attributes in the registry.
 
   ret = SQLInstallDriverEx(
-      "MapDDriver\0Driver=MapDODBC64.DLL\0Description=MapD ODBC "
-      "Driver\0Setup=MapDODBC64.DLL\0APILevel=1\0ConnectFunctions=YYY\0DriverODBCVer=03."
+      "OmniSciDriver\0Driver=OmniSciODBC64.DLL\0Description=OmniSci ODBC "
+      "Driver\0Setup=OmniSciODBC64.DLL\0APILevel=1\0ConnectFunctions=YYY\0DriverODBCVer="
+      "03."
       "80\0SQLLevel=1\0\0",
-      path,
+      pathCstr,
       outPath,
       MAX_PATH,
       &retPathLen,
@@ -194,7 +204,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
   // is the error message path.
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "Software\\MapD\\ODBC\\Driver",
+                           "Software\\OmniSci\\ODBC\\Driver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,
@@ -203,7 +213,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
                            &regHandle,
                            NULL);
   if (errCode != ERROR_SUCCESS) {
-    DisplayError(hwndDlg, errCode, "Software\\MapD\\ODBC\\Driver");
+    DisplayError(hwndDlg, errCode, "Software\\OmniSci\\ODBC\\Driver");
     return;
   }
 
@@ -227,7 +237,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
   }
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver",
+                           "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\OmniSciDriver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,
@@ -237,7 +247,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
                            NULL);
   if (errCode != ERROR_SUCCESS) {
     DisplayError(
-        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\MapDDriver");
+        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\OmniSciDriver");
     return;
   }
 
@@ -310,7 +320,7 @@ void InstallDriver(HWND hwndDlg, char* path) {
   }
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "Software\\Wow6432Node\\MapD\\ODBC\\Driver",
+                           "Software\\Wow6432Node\\OmniSci\\ODBC\\Driver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,
@@ -388,11 +398,12 @@ INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lPar
   BROWSEINFO info = {0};
 
   char path[MAX_PATH];
+  std::array<char, MAX_PATH> input_path;
   DWORD errCode;
 
   switch (message) {
     case WM_INITDIALOG: {
-      SetDlgItemText(hwndDlg, IDC_EDIT1, INSTALL_DIRECTORY);
+      SetDlgItemText(hwndDlg, IDC_EDIT1, default_install_dir.c_str());
       return TRUE;
     }
     case WM_COMMAND: {
@@ -416,95 +427,70 @@ INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lPar
         }
 
         case IDOK: {
-          GetDlgItemText(hwndDlg, IDC_EDIT1, path, MAX_PATH);
-          if (!strlen(path)) {
+          GetDlgItemText(hwndDlg, IDC_EDIT1, &(input_path[0]), MAX_PATH);
+          auto std_end = std::find(input_path.begin(), input_path.end(), '\0');
+          // make sure the string started and ended
+          if (std_end == input_path.end() || std_end == input_path.begin()) {
             MessageBox(hwndDlg,
                        "You must spefcify a valid installation path.",
                        "Installer Error",
                        MB_OK);
             return TRUE;
-          } else if (!PathFileExists(path)) {
-            if (strcmp(path, INSTALL_DIRECTORY)) {
-              std::string err =
-                  std::string("The path ") + std::string("path") +
-                  std::string(" does not exist and is not the default MapD path.");
-              MessageBox(hwndDlg, err.c_str(), "Installer Error", MB_OK);
-              return TRUE;
-            } else {
-              if (!CreateDirectory("C:\\MapD\\", NULL)) {
-                errCode = GetLastError();
-                if (errCode != ERROR_ALREADY_EXISTS) {
-                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
-                  return TRUE;
-                }
-              }
-              if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL)) {
-                errCode = GetLastError();
-                if (errCode != ERROR_ALREADY_EXISTS) {
-                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
-                  return TRUE;
-                }
-              }
-              if (!CreateDirectory(INSTALL_DIRECTORY, NULL)) {
-                errCode = GetLastError();
-                if (errCode != ERROR_ALREADY_EXISTS) {
-                  DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
-                  return TRUE;
-                }
-              }
-              if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL)) {
-                errCode = GetLastError();
-                if (errCode != ERROR_ALREADY_EXISTS) {
-                  DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
-                  return TRUE;
-                }
-              }
-              if (!CreateDirectory(MESSAGE_DIRECTORY, NULL)) {
-                errCode = GetLastError();
-                if (errCode != ERROR_ALREADY_EXISTS) {
-                  DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
-                  return TRUE;
-                }
-              }
-              InstallDriver(hwndDlg, path);
-            }
-          } else {
-            // Create the ErrorMessage directory in the default location regardless of
-            // the ODBC Driver installation path.
-            if (!CreateDirectory("C:\\MapD\\", NULL)) {
-              errCode = GetLastError();
-              if (errCode != ERROR_ALREADY_EXISTS) {
-                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\");
-                return TRUE;
-              }
-            }
-            if (!CreateDirectory("C:\\MapD\\ODBC\\", NULL)) {
-              if (errCode != ERROR_ALREADY_EXISTS) {
-                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\");
-                return TRUE;
-              }
-            }
-            if (!CreateDirectory(INSTALL_DIRECTORY, NULL)) {
-              if (errCode != ERROR_ALREADY_EXISTS) {
-                DisplayError(hwndDlg, GetLastError(), INSTALL_DIRECTORY);
-                return TRUE;
-              }
-            }
-            if (!CreateDirectory("C:\\MapD\\ODBC\\ErrorMessages", NULL)) {
-              if (errCode != ERROR_ALREADY_EXISTS) {
-                DisplayError(hwndDlg, GetLastError(), "C:\\MapD\\ODBC\\ErrorMessages");
-                return TRUE;
-              }
-            }
-            if (!CreateDirectory(MESSAGE_DIRECTORY, NULL)) {
-              errCode = GetLastError();
-              if (errCode != ERROR_ALREADY_EXISTS) {
-                DisplayError(hwndDlg, GetLastError(), MESSAGE_DIRECTORY);
-                return TRUE;
-              }
-            }
-            InstallDriver(hwndDlg, path);
           }
+
+          boost::filesystem::path base_path(input_path.begin(), std_end);
+
+          if (!boost::filesystem::is_directory(base_path)) {
+            std::string err = std::string("The path ") + std::string("path") +
+                              std::string(" does not exist. Create it?");
+            const int rc =
+                MessageBox(hwndDlg, err.c_str(), "Installer Warning", MB_OKCANCEL);
+            if (rc == IDCANCEL)
+              return TRUE;
+          }
+
+          boost::system::error_code ec;
+
+          if (!boost::filesystem::create_directories(base_path, ec) &&
+              ec.value() != boost::system::errc::success) {
+            std::stringstream sstr;
+
+            sstr << "Error [" << ec.message() << "]. Creating [" << base_path << "]";
+            DisplayError(hwndDlg, GetLastError(), const_cast<char*>(sstr.str().c_str()));
+            return TRUE;
+          }
+          boost::filesystem::path lib_dir = base_path;
+          lib_dir /= boost::filesystem::path("libs");
+          if (!boost::filesystem::create_directories(lib_dir, ec) &&
+              ec.value() != boost::system::errc::success) {
+            std::stringstream sstr;
+
+            sstr << "Error [" << ec.message() << "]. Creating [" << lib_dir << "]";
+            DisplayError(hwndDlg, GetLastError(), const_cast<char*>(sstr.str().c_str()));
+            return TRUE;
+          }
+          boost::filesystem::path err_msg_dir = base_path;
+          err_msg_dir /= boost::filesystem::path("ErrorMessages");
+          if (!boost::filesystem::create_directories(err_msg_dir, ec) &&
+              ec.value() != boost::system::errc::success) {
+            std::stringstream sstr;
+
+            sstr << "Error [" << ec.message() << "]. Creating [" << err_msg_dir << "]";
+            DisplayError(hwndDlg, GetLastError(), const_cast<char*>(sstr.str().c_str()));
+            return TRUE;
+          }
+          boost::filesystem::path err_msg_language_dir = err_msg_dir;
+          err_msg_language_dir /= "en-US";
+          if (!boost::filesystem::create_directories(err_msg_language_dir) &&
+              ec.value() != boost::system::errc::success) {
+            std::stringstream sstr;
+            sstr << "Error [" << ec.message() << "]. Creating [" << err_msg_language_dir
+                 << "]";
+            DisplayError(hwndDlg, GetLastError(), const_cast<char*>(sstr.str().c_str()));
+            return TRUE;
+          }
+
+          InstallDriver(hwndDlg, base_path);
           EndDialog(hwndDlg, FALSE);
           break;
         }

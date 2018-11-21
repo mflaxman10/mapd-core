@@ -30,9 +30,35 @@
 #      target_link_libraries(<YourTarget> ${Simba_LIBRARIES})
 #    endif()
 
-set(ARCH Linux_x86_gcc/release64)
-set(Simba_LIBRARY_DIR $ENV{SIMBAENGINE_DIR}/Lib/${ARCH})
-set(Simba_3RD_ICU_DIR $ENV{SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/${ARCH}/lib)
+set(SIMBAENGINE_DIR $ENV{SIMBAENGINE_DIR})
+set(SIMBAENGINE_THIRDPARTY_DIR $ENV{SIMBAENGINE_THIRDPARTY_DIR})
+if(NOT DEFINED SIMBAENGINE_DIR OR NOT DEFINED SIMBAENGINE_THIRDPARTY_DIR)
+  message(ERROR " The environment variables SIMBAENGINE_DIR and SIMBAENGINE_THIRDPARTY_DIR must be set")
+endif()
+file(TO_CMAKE_PATH ${SIMBAENGINE_DIR} SIMBAENGINE_DIR)
+file(TO_CMAKE_PATH ${SIMBAENGINE_THIRDPARTY_DIR} SIMBAENGINE_THIRDPARTY_DIR)
+
+
+
+if (MSVC)
+  if(NOT DEFINED RELEASE_TYPE)
+    message(WARNING " RELEASE_TYPE should be set to release or debug. Default to debug")
+    set(RELEASE_TYPE "debug")
+  endif()
+  if(NOT DEFINED BITNESS)
+    message(WARNING " For a windows build 'BITNESS' must be set to either 32 or 64. Default to 64")
+    set(local_bits "64")
+  else()
+    set(local_bits ${BITNESS})
+  endif()
+    # MAPD_VERSION_EXTRA and BITNESS set in top level CMakeLists file
+    set(ARCH Windows_vs2015/${RELEASE_TYPE}${local_bits}md)
+else()
+  set(ARCH Linux_x86_gcc/release64)
+endif()
+
+set(Simba_LIBRARY_DIR ${SIMBAENGINE_DIR}/Lib/${ARCH})
+set(Simba_3RD_ICU_DIR ${SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/${ARCH}/lib)
 
 macro(find_simba_lib libname)
   find_library(${libname}_LIBRARY
@@ -42,9 +68,14 @@ macro(find_simba_lib libname)
   )
   set(Simba_LIBRARIES ${Simba_LIBRARIES} ${${libname}_LIBRARY})
 endmacro()
-set(Simba_LIBS SimbaDSI SimbaSupport AEProcessor
-	Core DSIExt Executor Parser SimbaODBC
-	sicudata_sb64 sicui18n_sb64 sicuuc_sb64)
+
+if (MSVC)
+	set(Simba_LIBS SimbaDSI SimbaODBC SimbaSupport)
+else()
+  set(Simba_LIBS SimbaDSI SimbaSupport AEProcessor
+    Core DSIExt Executor Parser SimbaODBC
+    sicudata_sb64 sicui18n_sb64 sicuuc_sb64)
+endif()
 
 foreach(LL ${Simba_LIBS})
 	find_simba_lib(${LL})
@@ -67,8 +98,13 @@ find_path(${headername}_INCLUDE_DIR_X
 set(Simba_INCLUDE_DIRS ${Simba_INCLUDE_DIRS} ${${headername}_INCLUDE_DIR_X})
 endmacro()
 
+
 set(Simba_include_seeds sbext.h Client Exceptions AETree ServerAPI.h
-TypeDefines.h AEAdd.h DSIExtIndex.h ErrorException.h sql.h DSIMetadataSource.h)
+TypeDefines.h AEAdd.h DSIExtIndex.h ErrorException.h DSIMetadataSource.h)
+# if not windows add sql.h to the discovery
+if(NOT MSVC)
+	set(Simba_include_seeds ${Simba_include_seeds} sql.h)
+endif()
 foreach(II ${Simba_include_seeds})
 	find_simba_incs(${II})
 endforeach()

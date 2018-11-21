@@ -1,0 +1,17 @@
+[ODBC]
+Trace = yes
+TraceFile=<FULL_NAME_ODBC_TRACE_FILE>
+
+[ODCB Drivers]
+OmniSciDriver=Installed
+
+[OmniSciDriver]
+APILevel=1
+DriverODBCVer=04.80
+SQLLevel=1
+ConnectionFunction=YYY
+Description=OmniSciDriver
+Driver=<PATH_TO_LIBRARY>
+LogLevel=6
+LogPath=<PATH_TO_OMNISCI_LOGFILE>
+

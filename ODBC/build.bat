@@ -1,17 +1,74 @@
-@echo on
+@echo off
 setlocal EnableExtensions DisableDelayedExpansion
-call c:\users\mapd\scripts\env64.bat
-
-set BUILD_DIR=C:\Users\mapd\source\mapd-core-internal\ODBC
-cd %BUILD_DIR%
-dir
-set CMAKE_BUILD_DIR=XXX
-mkdir %CMAKE_BUILD_DIR%
-cd %CMAKE_BUILD_DIR%
-cmake ..
+if ["%1"] == [""] goto err
+if NOT EXIST %1 goto err
+echo %1
+rem goto COPY_PART
+cd %1
+call env.bat 32
+cd %1
+if EXIST xxx32 rd/s/q xxx32
+mkdir xxx32
+cd xxx32
+cmake -G "NMake Makefiles" ..
+nmake 
+echo Done 32
 cd ..
-devenv MapD_vs2015.sln /Clean
-devenv MapD_vs2015.sln /Build "Release|x64"
-x64\Release\odbc_test --host "kali.mapd.com"
 
+call env.bat 64
+cd %1
+if EXIST xxx32 rd/s/q xxx64
+mkdir xxx64
+cd xxx64
+cmake -G "NMake Makefiles" ..
+nmake 
+echo Done 64
+cd ..
+
+:COPY_PART
+call env.bat 64
+cd %1
+cd installer 
+if EXIST xxxInstaller rd/s/q xxxInstaller
+mkdir xxxInstaller
+cd xxxInstaller
+cmake -G "NMake Makefiles" ..
+nmake 
+
+echo Done Installer
+copy ..\..\xxx32\OmniSciODBC32.dll
+copy ..\..\xxx64\OmniSciODBC64.dll
+echo Copy Simba 3rd party
+copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libcrypto-1_1-x64.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libssl-1_1-x64.dll
+
+copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release32md\bin\libcrypto-1_1.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release32md\bin\libssl-1_1.dll
+
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicudt53_64.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicuin53_64.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicuuc53_64.dll
+
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicudt53_32.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuin53_32.dll
+copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuuc53_32.dll
+mkdir ErrorMessages
+xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
+del OmniSciInstall.zip
+7z a -r OmniSciInstall.zip -w *.xml *.dll *.exe *.txt
+
+del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC32.dll
+del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll
+copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
+copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
+cd %1
+
+xxx64\odbc_test\odbc_test --host "kali.mapd.com"  --gtest_filter="-*08*:*05*"
+goto endend
+
+:err
+echo Need build dir as a parameter
+goto endend
+
+:endend
 echo "DONE"

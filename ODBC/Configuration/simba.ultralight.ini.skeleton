@@ -1,0 +1,13 @@
+
+[Driver]
+
+DriverManagerEncoding=UTF-32
+DriverLocale=en-US
+ErrorMessagesPath=<PATH_TO_ERRORMESSAGE_DIR>
+
+LogLevel=6
+LogNamespace=
+LogPath=<PATH_TO_SIMBA_LOGFILE>
+
+ODBCInstLib=libodbcinst.so
+

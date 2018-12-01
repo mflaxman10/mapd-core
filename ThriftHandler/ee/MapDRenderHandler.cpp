@@ -42,11 +42,10 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id,
 
 void init_render_allocator(RenderInfo& render_info,
                            QueryRenderer::QueryRenderManager* render_manager,
-                           const Catalog_Namespace::SessionInfo& session_info,
                            const MapDParameters& mapd_parameters) {
   if (!render_info.render_allocator_map_ptr) {
 #ifdef HAVE_CUDA
-    const auto& catalog = session_info.get_catalog();
+    const auto& catalog = render_info.getSessionInfo().get_catalog();
     // NOTE: the following code calculating block_size_x &
     // grid_size_x was copied from Executor::blockSize() &
     // Executor::gridSize() respectively.
@@ -172,13 +171,13 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    const Catalog_Namespace::SessionInfo& session_info,
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type =
         QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
+  const auto& session_info = render_info->getSessionInfo();
   const auto& cat = session_info.get_catalog();
 
   // TODO(croot): have a utility function to execute queries, probably in MapDHandler
@@ -368,12 +367,12 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    const Catalog_Namespace::SessionInfo& session_info,
     Executor* executor,
     const rapidjson::Value* data_desc,
     RenderInfo* render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
   CHECK(render_info);
+  const auto& session_info = render_info->getSessionInfo();
   const auto& cat = session_info.get_catalog();
 
   const auto clock_begin = timer_start();
@@ -452,7 +451,6 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
 
 QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     MapDHandler* mapd_handler,
-    const Catalog_Namespace::SessionInfo& session_info,
     const std::string& query_ra,
     Executor* executor,
     ::QueryRenderer::QueryRenderManager* render_manager,
@@ -470,6 +468,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
   render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
+  const auto& session_info = render_info->getSessionInfo();
   if (is_aggregate_query(query_ra, session_info)) {
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
@@ -488,8 +487,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     render_timer.query_parse_time_ms += measure<>::execution([&]() {
       std::tie(result, query_data_layout) =
           getDataLayoutFromQuery(mapd_handler, executor, cat, render_info, query_ra);
-      init_render_allocator(
-          *render_info, render_manager, session_info, mapd_handler->mapd_parameters_);
+      init_render_allocator(*render_info, render_manager, mapd_handler->mapd_parameters_);
       CHECK(render_info->render_allocator_map_ptr);
       render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
     });
@@ -532,8 +530,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                            // executor->renderPolygons() For lines, we
                                            // call an explicit executor->renderLines()
   } else {
-    init_render_allocator(
-        *render_info, render_manager, session_info, mapd_handler->mapd_parameters_);
+    init_render_allocator(*render_info, render_manager, mapd_handler->mapd_parameters_);
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to
@@ -556,7 +553,6 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                       render_timer,
                                       query_ra,
                                       query_str,
-                                      session_info,
                                       executor,
                                       dataObj,
                                       render_info,
@@ -661,25 +657,27 @@ MapDRenderHandler::~MapDRenderHandler() {}
 void MapDRenderHandler::disconnect(const TSessionId& session) {
 #ifdef HAVE_RENDERING
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  if (render_manager_->hasUser(session)) {
-    render_manager_->removeUser(session);
+  if (render_manager_->hasSessionId(session)) {
+    render_manager_->removeSessionId(session);
   }
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::render_vega(TRenderResult& _return,
-                                    const Catalog_Namespace::SessionInfo& session_info,
-                                    const int64_t widget_id,
-                                    const std::string& vega_json,
-                                    const int32_t compression_level,
-                                    const std::string& nonce) {
+void MapDRenderHandler::render_vega(
+    TRenderResult& _return,
+    const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+    const int64_t widget_id,
+    const std::string& vega_json,
+    const int32_t compression_level,
+    const std::string& nonce) {
 #ifdef HAVE_RENDERING
   _return.execution_time_ms = 0;
   _return.render_time_ms = 0;
   _return.nonce = nonce;
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  const auto& cat = session_info.get_catalog();
+  CHECK(session_info);
+  const auto& cat = session_info->get_catalog();
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
@@ -687,15 +685,14 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                         render_manager_.get());
 
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-  const auto session_id = session_info.get_session_id();
-  std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
+  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
+      session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
+  auto render_info = std::make_unique<RenderInfo>(render_session);
   QueryRenderer::RenderRequestInfo render_request_info;
 
   if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
     render_request_info = leaf_aggregator.render(
-        session_info,
-        widget_id,
         vega_json,
         nonce,
         executor.get(),
@@ -718,7 +715,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           }
           return ::QueryRenderer::RenderQueryParseData();
         },
-        [this, &session_info, &cat, &render_info](
+        [this, &cat, &render_info](
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,
@@ -727,7 +724,8 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+            query_ra =
+                mapd_handler_->parse_to_ra(query_str, {}, render_info->getSessionInfo());
           });
 
           // reset any layouts from prior executions
@@ -737,7 +735,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          if (!is_aggregate_query(query_ra, session_info)) {
+          if (!is_aggregate_query(query_ra, render_info->getSessionInfo())) {
             ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
             ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                                ExecutorDeviceType::CPU,
@@ -752,10 +750,8 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
               std::tie(result, query_data_layout) = getDataLayoutFromQuery(
                   mapd_handler_, executor, cat, render_info.get(), query_ra);
 
-              init_render_allocator(*render_info,
-                                    render_manager_.get(),
-                                    session_info,
-                                    mapd_handler_->mapd_parameters_);
+              init_render_allocator(
+                  *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
               CHECK(render_info->render_allocator_map_ptr);
               render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
             });
@@ -799,17 +795,14 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
 
           render_info->setForceNonInSituData();
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
-            init_render_allocator(*render_info,
-                                  render_manager_.get(),
-                                  session_info,
-                                  mapd_handler_->mapd_parameters_);
+            init_render_allocator(
+                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
           }
 
           auto rtnData = execute_agg_render_query(mapd_handler_,
                                                   render_timer,
                                                   query_ra,
                                                   query_str,
-                                                  session_info,
                                                   executor,
                                                   dataObj,
                                                   render_info.get(),
@@ -832,12 +825,10 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
 #endif  // MAPD_EDITION_EE
   } else {
     render_request_info = render_manager_->runRenderRequest(
-        session_id,
-        widget_id,
         vega_json,
         executor.get(),
         render_info.get(),
-        [this, &session_info, &cat, &session_id, &widget_id](
+        [this, &session_info, &cat, &render_session](
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,
@@ -854,7 +845,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // the parse/execution of the next layer's query
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+            query_ra = mapd_handler_->parse_to_ra(query_str, {}, *session_info);
           });
 
           // TODO(croot):
@@ -862,8 +853,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // referenced tables, during the execution of the query. We should find a way
           // that these parse-steps can be ignored during execution (and re-use the
           // RenderQueryParseData generated here during the execution)
-          RenderInfo render_info(session_id,
-                                 widget_id,
+          RenderInfo render_info(render_session,
                                  "",
                                  true);  // true = force non-in-situ. This needs to be set
           ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
@@ -905,7 +895,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // the parse/execution of the next layer's query
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+            query_ra = mapd_handler_->parse_to_ra(query_str, {}, *session_info);
           });
 
           // reset any layouts from prior executions
@@ -950,10 +940,8 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
           // if we're trying in-situ, init the render allocator, otherwise force
           // non-in-situ
           if (attempt_in_situ_rendering) {
-            init_render_allocator(*render_info,
-                                  render_manager_.get(),
-                                  session_info,
-                                  mapd_handler_->mapd_parameters_);
+            init_render_allocator(
+                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
           } else {
             render_info->setForceNonInSituData();
           }
@@ -963,7 +951,6 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
                                               render_timer,
                                               query_ra,
                                               query_str,
-                                              session_info,
                                               executor,
                                               dataObj,
                                               render_info.get(),
@@ -979,7 +966,7 @@ void MapDRenderHandler::render_vega(TRenderResult& _return,
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
   _return.render_time_ms = render_request_info.total_render_time_ms;
   _return.image = boost::get<std::string>(render_request_info.renderData);
-  _return.vega_metadata = render_manager_->getVegaMetaData(session_id, widget_id);
+  _return.vega_metadata = render_manager_->getVegaMetaData(*render_session);
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING
@@ -1002,8 +989,8 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 #endif
 
   // TODO(croot): do we need to lock the render_mutex_ here?
-  const auto session_info = mapd_handler_->get_session(session);
-  const auto& cat = session_info.get_catalog();
+  const auto session_it = mapd_handler_->get_session_it(session);
+  const auto& cat = session_it->second->get_catalog();
 
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
@@ -1013,13 +1000,13 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 
   auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
 
-  const auto session_id = session_info.get_session_id();
-  std::unique_ptr<RenderInfo> render_info(new RenderInfo(session_id, widget_id));
+  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
+      session_it->second, widget_id);
+  auto render_info = std::make_unique<RenderInfo>(render_session);
 
   auto closure = ::QueryRenderer::PendingRenderClosure::create(
       node_idx,
       ra_executor,
-      session_info,
       render_manager_.get(),
       vega_json,
       render_info,
@@ -1049,7 +1036,6 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
         });
 
         return execute_leaf_render_query(mapd_handler_,
-                                         session_info,
                                          query_ra,
                                          executor,
                                          render_manager_.get(),
@@ -1116,7 +1102,7 @@ void MapDRenderHandler::execute_next_render_step(
 
 void MapDRenderHandler::get_result_row_for_pixel(
     TPixelTableRowResult& _return,
-    const Catalog_Namespace::SessionInfo& session_info,
+    const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
     const TPixel& pixel,
     const std::map<std::string, std::vector<std::string>>& table_col_names,
@@ -1126,24 +1112,27 @@ void MapDRenderHandler::get_result_row_for_pixel(
 #ifdef HAVE_RENDERING
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  auto& cat = session_info.get_catalog();
+  CHECK(session_info);
+  auto& cat = session_info->get_catalog();
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         "",
                                         "",
                                         mapd_handler_->mapd_parameters_,
                                         render_manager_.get());
   CHECK(executor && render_manager_);
+  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
+      session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
 
   _return.pixel = pixel;
 
-  if (!render_manager_->hasUserWidget(session_info.get_session_id(), widget_id)) {
+  if (!render_manager_->hasRenderSession(*render_session)) {
     _return.table_id = -1;
     _return.row_id = -1;
     _return.vega_table_name = "";
     return;
   }
 
-  render_manager_->setActiveUserWidget(session_info.get_session_id(), widget_id);
+  render_manager_->setActiveRenderSession(*render_session);
 
   int32_t table_id;
   int64_t row_id;
@@ -1180,7 +1169,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
             << "Attempting to hit test in a distributed network failed - leaf index: "
             << node_idx << ", number of leaves: " << leaf_aggregator.leafCount()
             << ", sql: " << query_str;
-        return leaf_aggregator.forwardQueryToLeaf(session_info, query_str, node_idx);
+        return leaf_aggregator.forwardQueryToLeaf(*session_info, query_str, node_idx);
 #else
         throw_distributed_render_disabled();
         return TQueryResult();
@@ -1234,8 +1223,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
           // this is a scenario where a query was forced to run non-insitu in distributed
           // mode, but could've run in-situ. In this case an empty results is stored in
           // the cache as an indicator that we need to run the hit-test query on the leaf
-          auto leaf_result = leaf_aggregator.getResultRowForPixelOnLeaf(session_info,
-                                                                        widget_id,
+          auto leaf_result = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
                                                                         pixel,
                                                                         table_col_names,
                                                                         column_format,
@@ -1420,7 +1408,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 tmpResult = execute_query_on_leaf(query_str, node_idx);
               } else {
                 mapd_handler_->sql_execute_impl(tmpResult,
-                                                session_info,
+                                                *session_info,
                                                 query_str,
                                                 column_format,
                                                 nonce,
@@ -1474,7 +1462,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
         ret = execute_query_on_leaf(query_str, node_idx);
       } else {
         mapd_handler_->sql_execute_impl(ret,
-                                        session_info,
+                                        *session_info,
                                         query_str,
                                         column_format,
                                         nonce,

@@ -15,17 +15,31 @@
  */
 
 #include "../RenderInfo.h"
+#ifdef HAVE_RENDERING
+#include <QueryRenderer/RenderSession.h>
+#endif  // HAVE_RENDERING
 
-RenderInfo::RenderInfo(const std::string& session_id,
-                       const int render_widget_id,
-                       const std::string& render_vega,
-                       const bool force_non_in_situ_data)
-    : session_id(session_id)
-    , render_widget_id(render_widget_id)
+RenderInfo::RenderInfo(
+    const std::shared_ptr<const QueryRenderer::RenderSession> in_render_session,
+    const std::string& render_vega,
+    const bool force_non_in_situ_data)
+    : render_session(in_render_session)
     , disallow_in_situ_only_if_final_ED_is_aggregate(false)
     , in_situ_data(InSituState::UNSET)
     , force_non_in_situ_data(force_non_in_situ_data)
     , buffer_mode_(RendererBufferMode::CUDA) {}
+
+const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
+#ifdef HAVE_RENDERING
+  CHECK(render_session);
+  return render_session->getSessionInfo();
+#else
+  CHECK(false);
+  static const Catalog_Namespace::SessionInfo tmp(
+      nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, "");
+  return tmp;
+#endif  // HAVE_RENDERING
+}
 
 void RenderInfo::setForceNonInSituData() {
   force_non_in_situ_data = true;

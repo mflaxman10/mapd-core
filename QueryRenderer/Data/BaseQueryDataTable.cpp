@@ -24,7 +24,7 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj,
 }
 
 std::string BaseQueryDataTableJSON::_printInfo() const {
-  return "{" + to_string(_ctx->getUserWidgetIds()) + ", name: " + _name +
+  return "{" + std::string(_ctx->getRenderSession()) + ", name: " + _name +
          ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 

@@ -1990,19 +1990,19 @@ void PolyDataTable::_readDataFromFile(const std::string& filename) {
 
   RUNTIME_EX_ASSERT(boost::filesystem::exists(p),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         std::string(*this) + ": File " + filename + " does not exist."));
 
   RUNTIME_EX_ASSERT(
       boost::filesystem::is_regular_file(p),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                            std::string(*this) + ": File " + filename +
                                                " is not a regular file. Cannot read "
                                                "contents to build a poly data table."));
 
   RUNTIME_EX_ASSERT(
       p.has_extension(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                            std::string(*this) + ": File " + filename +
                                                " does not have an extension. Cannot read "
                                                "contents to build a poly data table."));
@@ -2013,7 +2013,7 @@ void PolyDataTable::_readDataFromFile(const std::string& filename) {
   // TODO(croot): import from shapefile/geojson here
 
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getUserWidgetIds(),
+      _ctx->getRenderSession(),
       std::string(*this) + ": File " + filename + " with extension \"" + ext +
           "\" is not a supported poly data file."));
 }
@@ -2025,7 +2025,7 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         item,
                         "every row of JSON polygon data must be defined as an object."));
 
@@ -2036,7 +2036,7 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.FindMember("z") == item.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         item,
                         "Z coordinates for polygons are currently unsupported."));
 
@@ -2059,7 +2059,7 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
       std::string val = mitr->value.GetString();
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(val),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             item,
                             "Unsupported string for polygonal data column \"" + colName +
                                 "\". Only color strings are currently supported."));
@@ -2067,7 +2067,7 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
           DataTable::createColorDataColumnFromRowMajorObj(colName, mitr->value, obj));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           item,
           "Unsupported type for polygonal data column \"" +
               std::string(mitr->name.GetString()) + "\""));
@@ -2080,7 +2080,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
                                               bool buildIdColumn) {
   RUNTIME_EX_ASSERT(obj.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "data must be an object. Cannot build data table from JSON."));
 
@@ -2089,7 +2089,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       (mitr1 = obj.FindMember("format")) != obj.MemberEnd() && mitr1->value.IsString() &&
           std::string(mitr1->value.GetString()) == "polys",
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                            obj,
                                            "polygon data must have a \"format\" string "
                                            "property that is set to \"polys\""));
@@ -2097,7 +2097,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
   if ((mitr1 = obj.FindMember("values")) != obj.MemberEnd()) {
     RUNTIME_EX_ASSERT(mitr1->value.IsArray(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "\"values\" property in the json must be an array."));
 
@@ -2107,7 +2107,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         !mitr1->value.Empty(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), mitr1->value, "there is no polygon data defined."));
+            _ctx->getRenderSession(), mitr1->value, "there is no polygon data defined."));
 
     _buildPolyRowsFromJSONObj(mitr1->value);
 
@@ -2115,12 +2115,12 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         mitr1->value.IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), obj, "\"url\" property must be a string."));
+            _ctx->getRenderSession(), obj, "\"url\" property must be a string."));
 
     _readDataFromFile(mitr1->value.GetString());
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getUserWidgetIds(),
+        _ctx->getRenderSession(),
         obj,
         "JSON data object must contain either a \"values\" or \"url\" property."));
   }
@@ -2129,7 +2129,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       _columns.size(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), obj, "there are no columns in the poly data table."));
+          _ctx->getRenderSession(), obj, "there are no columns in the poly data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {

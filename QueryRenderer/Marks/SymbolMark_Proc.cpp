@@ -144,7 +144,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
   RUNTIME_EX_ASSERT((mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "mark objects must have a \"properties\" property."));
 
@@ -157,7 +157,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     RUNTIME_EX_ASSERT(propObj.IsObject(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           propObj,
                           "The \"properties\" property of marks must be a json object."));
 
@@ -191,7 +191,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                    RUNTIME_EX_ASSERT(jsonval.IsObject() || jsonval.IsInt() ||
                                          jsonval.IsUint64() || jsonval.IsString(),
                                      RapidJSONUtils::getJsonParseErrorStr(
-                                         _ctx->getUserWidgetIds(),
+                                         _ctx->getRenderSession(),
                                          jsonval,
                                          "\"" + propName +
                                              "\" symbol mark property must be a "
@@ -258,7 +258,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                              nullptr,
                              [this, &propObj](const Value&) {
                                THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                                   _ctx->getUserWidgetIds(),
+                                   _ctx->getRenderSession(),
                                    propObj,
                                    "An \"" + _x.getName() + "\", \"" + _x2.getName() +
                                        "\", or \"" + _xc.getName() +
@@ -308,7 +308,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                              nullptr,
                              [this, &propObj](const Value&) {
                                THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                                   _ctx->getUserWidgetIds(),
+                                   _ctx->getRenderSession(),
                                    propObj,
                                    "An \"" + _y.getName() + "\", \"" + _y2.getName() +
                                        "\", or \"" + _yc.getName() +
@@ -328,7 +328,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
           nullptr,
           [this, &propObj](const Value&) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 propObj,
                 "A \"" + _width.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
@@ -349,7 +349,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
           nullptr,
           [this, &propObj](const Value&) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 propObj,
                 "A \"" + _height.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
@@ -411,7 +411,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             propObj,
             "Color property \"" + _fillColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
@@ -772,7 +772,7 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
 }
 
 SymbolMark_Proc::operator std::string() const {
-  return "SymbolMark_Proc " + to_string(_ctx->getUserWidgetIds());
+  return "SymbolMark_Proc " + std::string(_ctx->getRenderSession());
 }
 
 }  // namespace QueryRenderer

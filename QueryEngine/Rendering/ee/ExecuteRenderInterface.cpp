@@ -42,16 +42,6 @@ static const int DefaultNumBytesPerColumnType = 8;
 static const size_t kMinRowCountWorthMultiThreading = 10000;
 constexpr char kRowIdColumnName[] = "rowid";
 
-void set_render_widget(::QueryRenderer::QueryRenderManager* render_manager,
-                       const std::string& session_id,
-                       const int render_widget_id) {
-  CHECK(render_manager);
-  if (!render_manager->hasUserWidget(session_id, render_widget_id)) {
-    render_manager->addUserWidget(session_id, render_widget_id, true, true);
-  }
-  render_manager->setActiveUserWidget(session_id, render_widget_id);
-}
-
 int get_rowid_idx(const std::vector<TargetMetaInfo>& targets) {
   for (size_t i = 0; i < targets.size(); ++i) {
     if (targets[i].get_resname() == kRowIdColumnName) {
@@ -482,28 +472,6 @@ std::shared_ptr<ResultSet> Executor::renderPointsInSitu(RenderInfo* render_query
 #else
   CHECK(false);
   return nullptr;
-#endif  // HAVE_RENDERING
-}
-
-int64_t Executor::getRowidForPixel(const int64_t x,
-                                   const int64_t y,
-                                   const std::string& session_id,
-                                   const int render_widget_id,
-                                   const int pixelRadius) {
-#ifdef HAVE_RENDERING
-  // DEPRECATED
-  set_render_widget(render_manager_, session_id, render_widget_id);
-
-  auto pixelData = render_manager_->getIdAt(x, y, pixelRadius);
-
-  // NOTE: the table id of the above call should be -1,
-  // indicating the use of the old APIs
-  CHECK(std::get<0>(pixelData) == -1);
-
-  return std::get<1>(pixelData);
-#else
-  CHECK(false);
-  return 0;
 #endif  // HAVE_RENDERING
 }
 

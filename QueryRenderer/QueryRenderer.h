@@ -6,6 +6,7 @@
 #include "Interop/Types.h"
 #include "Marks/Types.h"
 #include "Projections/Types.h"
+#include "RenderSession.h"
 #include "RootCache.h"
 #include "Scales/Types.h"
 #include "Types.h"
@@ -31,8 +32,7 @@ namespace QueryRenderer {
 class QueryRenderer {
  public:
   explicit QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                         const std::string& userId,
-                         const int widgetId,
+                         const RenderSession* render_session,
                          const std::shared_ptr<RootCache>& qrmGpuCache,
                          ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                          const bool doHitTest = false,

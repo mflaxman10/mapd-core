@@ -6,6 +6,7 @@
 #include <GfxDriver/Types.h>
 
 #include "PngData.h"
+#include "RenderSession.h"
 #include "RootCache.h"
 #include "Types.h"
 
@@ -18,8 +19,6 @@ class LeafAggregator;
 namespace QueryRenderer {
 
 class RenderCmdQueue;
-
-typedef std::pair<const std::string&, int> UserWidgetPair;
 
 class QueryRenderManager {
  public:
@@ -39,26 +38,19 @@ class QueryRenderManager {
   GpuId getStartGpuId() const;
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
 
-  bool hasUser(const std::string& userId) const;
-  bool hasUserWidget(const std::string& userId, int widgetId) const;
-  bool hasUserWidget(const UserWidgetPair& userWidgetPair) const;
+  bool hasSessionId(const SessionId& session_id) const;
+  bool hasRenderSession(const RenderSession& render_session) const;
 
-  void addUserWidget(const std::string& userId,
-                     int widgetId,
-                     bool doHitTest = false,
-                     bool doDepthTest = false);
-  void addUserWidget(const UserWidgetPair& userWidgetPair,
-                     bool doHitTest = false,
-                     bool doDepthTest = false);
+  void addRenderSession(const std::shared_ptr<const RenderSession> render_session,
+                        bool doHitTest = false,
+                        bool doDepthTest = false);
 
-  void removeUserWidget(const std::string& userId, int widgetId);
-  void removeUserWidget(const UserWidgetPair& userWidgetPair);
+  void removeRenderSession(const RenderSession& render_session);
 
-  // Removes all widgets/sessions for a particular user id.
-  void removeUser(const std::string& userId);
+  // Removes all widgets/sessions for a particular session id.
+  void removeSessionId(const SessionId& session_id);
 
-  void setActiveUserWidget(const std::string& userId, int widgetId);
-  void setActiveUserWidget(const UserWidgetPair& userWidgetPair);
+  void setActiveRenderSession(const RenderSession& render_session);
 
   size_t getNumGpus() const;
   std::vector<GpuId> getAllGpuIds() const;
@@ -250,8 +242,6 @@ class QueryRenderManager {
 
   /* Updated render API */
   RenderRequestInfo runCustomRenderRequest(
-      const std::string& userId,
-      const int widgetId,
       const std::string& jsonStr,
       Executor* executor,
       RenderInfo* renderInfo,
@@ -262,21 +252,7 @@ class QueryRenderManager {
       const bool doDepthTest = false,
       const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
-  RenderRequestInfo runCustomRenderRequest(
-      const UserWidgetPair& userWidgetPair,
-      const std::string& jsonStr,
-      Executor* executor,
-      RenderInfo* renderInfo,
-      QueryParseCB queryParseFunc,
-      QueryExecCB queryExecFunc,
-      QueryRenderCB queryRenderFunc,
-      const bool doHitTest = false,
-      const bool doDepthTest = false,
-      const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
-
-  RenderRequestInfo runPixelDataRenderRequest(const std::string& userId,
-                                              const int widgetId,
-                                              const int16_t nodeIdx,
+  RenderRequestInfo runPixelDataRenderRequest(const int16_t node_idx,
                                               const std::string& jsonStr,
                                               Executor* executor,
                                               RenderInfo* renderInfo,
@@ -285,19 +261,7 @@ class QueryRenderManager {
                                               const bool doHitTest = false,
                                               const bool doDepthTest = false);
 
-  RenderRequestInfo runPixelDataRenderRequest(const UserWidgetPair& userWidgetPair,
-                                              const int16_t node_idx,
-                                              const std::string& jsonStr,
-                                              Executor* executor,
-                                              RenderInfo* renderInfo,
-                                              QueryParseCB queryParseFunc,
-                                              QueryExecCB queryExecFunc,
-                                              const bool doHitTest = false,
-                                              const bool doDepthTest = false);
-
-  RenderRequestInfo runRenderRequest(const std::string& userId,
-                                     const int widgetId,
-                                     const std::string& jsonStr,
+  RenderRequestInfo runRenderRequest(const std::string& jsonStr,
                                      Executor* executor,
                                      RenderInfo* renderInfo,
                                      QueryParseCB queryParseFunc,
@@ -306,17 +270,12 @@ class QueryRenderManager {
                                      const bool doHitTest = false,
                                      const bool doDepthTest = false);
 
-  PngData compositeRenderDataToPng(const UserWidgetPair& userWidgetPair,
-                                   const std::string& jsonStr,
-                                   const std::vector<RawRenderData>& buffers,
-                                   const int compressionLevel = -1);
-  PngData compositeRenderDataToPng(const std::string& userId,
-                                   const int widgetId,
-                                   const std::string& jsonStr,
-                                   const std::vector<RawRenderData>& buffers,
-                                   const int compressionLevel = -1);
-
-  std::string getVegaMetaData(const std::string& userId, const int widgetId) const;
+  PngData compositeRenderDataToPng(
+      const std::shared_ptr<const RenderSession> render_session,
+      const std::string& jsonStr,
+      const std::vector<RawRenderData>& buffers,
+      const int compressionLevel = -1);
+  std::string getVegaMetaData(const RenderSession& render_session) const;
 
   // get the id at a specific pixel
   std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x,
@@ -339,49 +298,51 @@ class QueryRenderManager {
   void clearCpuMemory();
 
  private:
-  struct UserId {};
-  struct UserWidgetIds {};
-  struct LastRenderTime {};
+  struct SessionIdTag {};
+  struct RenderSessionTag {};
+  struct LastRenderTimeTag {};
 
-  struct SessionData {
-    std::string userId;
-    int widgetId;
+  struct RenderSessionInfo {
+    const std::shared_ptr<const RenderSession> render_session;
     QueryRendererUqPtr renderer;
     std::chrono::milliseconds lastRenderTime;
 
-    SessionData(const std::string& userId, int widgetId, QueryRenderer* newRenderer);
+    const RenderSession& getRenderSession() const { return *render_session; }
+    SessionId getSessionId() const { return render_session->getSessionId(); }
+    WidgetId getWidgetId() const { return render_session->getWidgetId(); }
+
+    RenderSessionInfo(std::shared_ptr<const RenderSession> in_render_session,
+                      QueryRenderer* newRenderer);
   };
 
   struct ChangeLastRenderTime {
     ChangeLastRenderTime();
-    void operator()(SessionData& sd);
+    void operator()(RenderSessionInfo& sd);
 
    private:
     std::chrono::milliseconds new_time;
   };
 
   typedef ::boost::multi_index_container<
-      SessionData,
+      RenderSessionInfo,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::tag<UserWidgetIds>,
-              ::boost::multi_index::composite_key<
-                  SessionData,
-                  ::boost::multi_index::
-                      member<SessionData, std::string, &SessionData::userId>,
-                  ::boost::multi_index::
-                      member<SessionData, int, &SessionData::widgetId>>>,
+              ::boost::multi_index::tag<RenderSessionTag>,
+              ::boost::multi_index::const_mem_fun<RenderSessionInfo,
+                                                  const RenderSession&,
+                                                  &RenderSessionInfo::getRenderSession>>,
 
           ::boost::multi_index::ordered_non_unique<
-              ::boost::multi_index::tag<UserId>,
-              ::boost::multi_index::
-                  member<SessionData, std::string, &SessionData::userId>>,
+              ::boost::multi_index::tag<SessionIdTag>,
+              ::boost::multi_index::const_mem_fun<RenderSessionInfo,
+                                                  SessionId,
+                                                  &RenderSessionInfo::getSessionId>>,
 
-          ::boost::multi_index::sequenced<::boost::multi_index::tag<LastRenderTime>>>>
+          ::boost::multi_index::sequenced<::boost::multi_index::tag<LastRenderTimeTag>>>>
       RendererMap;
 
-  typedef RendererMap::index<UserId>::type RendererMap_by_UserId;
-  typedef RendererMap::index<LastRenderTime>::type RendererMap_by_LastRenderTime;
+  typedef RendererMap::index<SessionIdTag>::type RendererMap_by_UserId;
+  typedef RendererMap::index<LastRenderTimeTag>::type RendererMap_by_LastRenderTime;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
@@ -407,46 +368,39 @@ class QueryRenderManager {
 
   void _setCudaContext(const size_t gpuIdx) const;
 
-  void _setActiveUserWidget(const std::string& userId, int widgetId) const;
-
   static const std::chrono::milliseconds maxWidgetIdleTime;
-  void _clearActiveUserWidget();
-  void _purgeUnusedWidgetsInternal() const;
+  void _clearActiveRenderSession();
+  void _purgeUnusedRenderSessionsInternal() const;
   void _updateActiveLastRenderTime() const;
 
-  bool _hasUserInternal(const std::string& userId) const;
-  bool _hasUserWidgetInternal(const std::string& userId, int widgetId) const;
-  void _addUserWidgetInternal(const std::string& userId,
-                              int widgetId,
-                              bool doHitTest = false,
-                              bool doDepthTest = false);
-  void _removeUserWidgetInternal(const std::string& userId, int widgetId);
-  void _removeUserInternal(const std::string& userId);
-  void _setActiveUserWidgetInternal(const std::string& userId, int widgetId) const;
+  bool _hasSessionIdInternal(const SessionId& session_id) const;
+  bool _hasRenderSessionInternal(const RenderSession& render_session) const;
+  void _addRenderSessionInternal(std::shared_ptr<const RenderSession> render_session,
+                                 bool doHitTest = false,
+                                 bool doDepthTest = false);
+  void _removeRenderSessionInternal(const RenderSession& render_session);
+  void _removeSessionIdInternal(const SessionId& session_id);
+  void _setActiveRenderSessionInternal(const RenderSession& render_session) const;
   void _configureRenderInternal(
       const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr);
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
   PngData _renderToPngInternal(int compressionLevel = -1);
 
-  void _executeVegaParse(const std::string& userId,
-                         const int widgetId,
-                         const std::string& jsonStr,
+  void _executeVegaParse(const std::string& jsonStr,
                          RenderInfo* renderInfo,
                          std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
 
   void _applyProjectionTransform();
 
   RenderRequestInfo _executeRender(
-      const std::string& userId,
-      const int widgetId,
+      const RenderSession& render_session,
       const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
       QueryRenderCB queryRenderFunc);
 
-  void _cleanupDistributedRender(const std::string& userId, const int widgetId);
+  void _cleanupDistributedRender(const RenderSession& render_session);
   void _setDistributedExecutionParamsInternal(
-      const std::string& userId,
-      const int widgetId,
+      const std::shared_ptr<const RenderSession> render_session,
       Executor* executor,
       QueryParseCB queryParseFunc,
       QueryExecCB queryExecFunc,
@@ -455,33 +409,26 @@ class QueryRenderManager {
       const bool doHitTest,
       const bool doDepthTest);
   void _executeDistributedParseInternal(
-      const std::string& userId,
-      const int widgetId,
+      const RenderSession& render_session,
       const std::string& jsonStr,
       RenderInfo* renderInfo,
       std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
-  AggDataMap _getDistributedMergeData(const std::string& userId,
-                                      const int widgetId) const;
-  void _setDistributedMergeData(const std::string& userId,
-                                const int widgetId,
+  AggDataMap _getDistributedMergeData(const RenderSession& render_session) const;
+  void _setDistributedMergeData(const RenderSession& render_session,
                                 const AggDataMap& mergedData);
   RenderRequestInfo _executeDistributedRenderInternal(
-      const std::string& userId,
-      const int widgetId,
+      const RenderSession& render_session,
       const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
   RenderRequestInfo _executeCustomDistributedRenderInternal(
-      const std::string& userId,
-      const int widgetId,
+      const RenderSession& render_session,
       QueryRenderCB queryRenderFunc,
       const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
   PngData _executeDistributedCompositeRenderInternal(
-      const std::string& userId,
-      const int widgetId,
+      const RenderSession& render_session,
       const std::string& jsonStr,
       const std::vector<RawRenderData>& buffers,
       const int compressionLevel = -1);
-  std::string _getDistributedVegaMetaData(const std::string& userId,
-                                          const int widgetId) const;
+  std::string _getDistributedVegaMetaData(const RenderSession& render_session) const;
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

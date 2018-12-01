@@ -90,7 +90,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT(
       isBaseDataTableType(_dataPtr->getType()),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "Aggregator transform objects only support aggregation on input data of one of "
           "these types " +
@@ -105,7 +105,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT((fieldItr = obj.FindMember(fieldProp.c_str())) != obj.MemberEnd() &&
                         fieldItr->value.IsArray(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "Aggregator transform object must contain a \"" + fieldProp +
                             "\" property and it must be an array of strings."));
@@ -147,7 +147,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
     RUNTIME_EX_ASSERT(
         fieldArray[i].IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             fieldItr->value,
             "The value of index " + std::to_string(i) + " in the \"" + fieldProp +
                 "\" array has the value " +
@@ -165,7 +165,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
              : nullptr);
     RUNTIME_EX_ASSERT(attrExistsInData || distribAggLayout,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           fieldItr->value,
                           "The column \"" + colName + "\" specified at index " +
                               std::to_string(i) + " in the \"" + fieldProp +
@@ -181,7 +181,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
           XformOp::getOpTypeAndSerializeOperatorFromJSONObj(opsArray[i]);
     } catch (std::runtime_error& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           opsItr->value,
           "Error parsing the value of index " + std::to_string(i) + " in the \"" +
               opsProp + "\" array. " + err.what()));
@@ -190,7 +190,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
     RUNTIME_EX_ASSERT(
         isAggOpType(opType),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             opsItr->value,
             "The value of index " + std::to_string(i) + " in the \"" + opsProp +
                 "\" array has the value " + RapidJSONUtils::getObjAsString(opsArray[i]) +
@@ -201,7 +201,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
     RUNTIME_EX_ASSERT(
         asArray[i].IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             asItr->value,
             "The value of index " + std::to_string(i) + " in the \"" + asProp +
                 "\" array has the value " + RapidJSONUtils::getObjAsString(asArray[i]) +
@@ -212,7 +212,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
     RUNTIME_EX_ASSERT(
         outitr == _outputs.end(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             asItr->value,
             "The value of index " + std::to_string(i) + " in the \"" + asProp +
                 "\" array with the value\"" + RapidJSONUtils::getObjAsString(asArray[i]) +
@@ -313,7 +313,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr,
         }
       } catch (std::runtime_error& err) {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             obj,
             "The column \"" + colName + "\" specified at index " + std::to_string(i) +
                 " in the \"" + fieldProp + "\" property array is not valid. " +

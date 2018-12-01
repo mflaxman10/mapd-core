@@ -93,7 +93,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
   RUNTIME_EX_ASSERT(
       (mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "poly mark objects must have a \"" + propertiesProp + "\" property."));
 
@@ -104,7 +104,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
   if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     RUNTIME_EX_ASSERT(propObj.IsObject(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           propObj,
                           "The \"properties\" property of marks must be a json object."));
 
@@ -135,7 +135,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _x.getName() + "\" mark property must exist for poly marks."));
         });
@@ -150,7 +150,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _y.getName() + "\" mark property must exist for poly marks."));
         });
@@ -201,7 +201,7 @@ void PolyMark::_initPropertiesFromJSONObj(const Value& obj,
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             propObj,
             "Color property \"" + _fillColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
@@ -787,7 +787,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 }
 
 PolyMark::operator std::string() const {
-  return "PolyMark " + to_string(_ctx->getUserWidgetIds());
+  return "PolyMark " + std::string(_ctx->getRenderSession());
 }
 
 void PolyMark::_configureRendererForStencilThenCoverStage(

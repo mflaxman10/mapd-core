@@ -547,7 +547,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
                                          bool buildIdColumn) {
   RUNTIME_EX_ASSERT(obj.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "data must be an object. Cannot build data table from JSON."));
 
@@ -559,7 +559,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         (isObject = mitr1->value.IsObject()) || mitr1->value.IsArray(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             obj,
             "\"values\" property in the json must be an object or an array."));
 
@@ -567,7 +567,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
       // in column format
       // TODO: fill out
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), mitr1->value, "column format not supported yet."));
+          _ctx->getRenderSession(), mitr1->value, "column format not supported yet."));
     } else {
       // in row format in an array
 
@@ -575,13 +575,13 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
       RUNTIME_EX_ASSERT(
           !mitr1->value.Empty(),
           RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), mitr1->value, "there is no data defined."));
+              _ctx->getRenderSession(), mitr1->value, "there is no data defined."));
 
       const rapidjson::Value& item = mitr1->value[0];
 
       RUNTIME_EX_ASSERT(item.IsObject(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             mitr1->value,
                             "every row of JSON data must be defined as an object."));
 
@@ -597,7 +597,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
                 mitr2->name.GetString(), mitr2->value, mitr1->value));
           } else {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 mitr2->value,
                 "Currently only color strings are supported in embedded data tables. \"" +
                     val + "\" is not a valid color string."));
@@ -612,12 +612,12 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         mitr1->value.IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), obj, "\"url\" property must be a string."));
+            _ctx->getRenderSession(), obj, "\"url\" property must be a string."));
 
     _readDataFromFile(mitr1->value.GetString());
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getUserWidgetIds(),
+        _ctx->getRenderSession(),
         obj,
         "JSON data object must contain either a \"values\" or \"url\" property."));
   }
@@ -626,7 +626,7 @@ void DataTable::_buildColumnsFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       _columns.size(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), obj, "there are no columns in the data table."));
+          _ctx->getRenderSession(), obj, "there are no columns in the data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {
@@ -911,7 +911,7 @@ void DataTable::_updateFromJSONObj(const rapidjson::Value& obj,
                                    const rapidjson::Pointer& objPath,
                                    const bool force) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getUserWidgetIds(),
+      _ctx->getRenderSession(),
       obj,
       "Updating a JSON-embedded data table is not yet supported."));
 }

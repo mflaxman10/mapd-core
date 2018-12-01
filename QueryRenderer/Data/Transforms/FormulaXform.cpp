@@ -82,7 +82,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT(
       _dataPtr->getType() == QueryDataTableType::TRANSFORMED,
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "Formula transform objects only currently support expressions run against "
           "other transform data table inputs. The input data table is of type " +
@@ -95,7 +95,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
       prnt->getXformType() == XformType::AGGREGATE ||
           prnt->getXformType() == XformType::FORMULA,
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "Formula transform objects only currently support expressions run against "
           "aggregate/formula transform inputs. The input transform table is of type " +
@@ -107,7 +107,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT((exprItr = obj.FindMember(exprProp.c_str())) != obj.MemberEnd() &&
                         exprItr->value.IsString(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "Formula transform object must contain an \"" + exprProp +
                             "\" property and it must be a string."));
@@ -115,7 +115,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT((asItr = obj.FindMember(asProp.c_str())) != obj.MemberEnd() &&
                         asItr->value.IsString(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "Formula transform object must contain an \"" + asProp +
                             "\" property and it must be a string."));
@@ -126,7 +126,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
   RUNTIME_EX_ASSERT(
       !prnt->hasOutput(asStr),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "The formula transform object already has the output \"" + asStr +
               "\" specified by the \"" + asProp +
@@ -140,7 +140,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
     vmap = p.GetExprVar();
   } catch (::mup::ParserError& err) {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getUserWidgetIds(),
+        _ctx->getRenderSession(),
         obj,
         "Could not properly compile the expression \"" + exprStr +
             "\". Error: " + err.GetMsg()));
@@ -156,7 +156,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
         RUNTIME_EX_ASSERT(
             prnt->hasOutput(item.first),
             RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 obj,
                 "The expression variable \"" + item.first + "\" cannot be found. The \"" +
                     exprProp +
@@ -168,7 +168,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,
 
         RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               obj,
                               "The expression variable \"" + item.first +
                                   "\" results in an array. Arrays cannot be used in "

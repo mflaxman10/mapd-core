@@ -53,15 +53,15 @@ std::string RapidJSONUtils::getJsonParseErrorStr(const rapidjson::Value& obj,
   return jsonErrorStrPrefix + " obj: " + getObjAsString(obj) + ": " + errStr;
 }
 
-std::string RapidJSONUtils::getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+std::string RapidJSONUtils::getJsonParseErrorStr(const RenderSession& render_session,
                                                  const std::string& errStr) {
-  return jsonErrorStrPrefix + " " + to_string(userWidget) + ": " + errStr;
+  return jsonErrorStrPrefix + " " + std::string(render_session) + ": " + errStr;
 }
 
-std::string RapidJSONUtils::getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+std::string RapidJSONUtils::getJsonParseErrorStr(const RenderSession& render_session,
                                                  const rapidjson::Value& obj,
                                                  const std::string& errStr) {
-  return jsonErrorStrPrefix + " " + to_string(userWidget) +
+  return jsonErrorStrPrefix + " " + std::string(render_session) +
          " obj: " + getObjAsString(obj) + ": " + errStr;
 }
 

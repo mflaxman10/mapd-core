@@ -81,7 +81,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
   RUNTIME_EX_ASSERT(
       (mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "line mark objects must have a \"" + propertiesProp + "\" property."));
 
@@ -93,7 +93,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
     RUNTIME_EX_ASSERT(
         propObj.IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             propObj,
             "The \"" + propertiesProp + "\" property of marks must be a json object."));
 
@@ -124,7 +124,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _x.getName() + "\" mark property must exist for line marks."));
         });
@@ -138,7 +138,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value& jsonval) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _y.getName() + "\" mark property must exist for line marks."));
         });
@@ -183,7 +183,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_strokeOpacity.isDataDriven() && _strokeOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             propObj,
             "Color property \"" + _strokeColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
@@ -561,7 +561,7 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 }
 
 LineMark::operator std::string() const {
-  return "LineMark " + to_string(_ctx->getUserWidgetIds());
+  return "LineMark " + std::string(_ctx->getRenderSession());
 }
 
 };  // namespace QueryRenderer

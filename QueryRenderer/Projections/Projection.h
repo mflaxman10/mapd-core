@@ -77,7 +77,7 @@ class Projection : public JSONRefObject {
   QueryRendererContextShPtr _ctx;
 
   std::string _printInfo() const {
-    return "VegaProjection(name: " + _name + ") " + to_string(_ctx->getUserWidgetIds());
+    return "VegaProjection(name: " + _name + ") " + std::string(_ctx->getRenderSession());
   }
 
   virtual void _evalToJSONInternal(
@@ -121,7 +121,7 @@ class MercatorProjection : public Projection {
 
   operator std::string() const override {
     return "MercatorProjection(name: " + _name + ")" +
-           to_string(_ctx->getUserWidgetIds());
+           std::string(_ctx->getRenderSession());
   }
 
  protected:

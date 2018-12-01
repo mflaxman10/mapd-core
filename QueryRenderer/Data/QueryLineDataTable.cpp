@@ -1302,7 +1302,7 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         item,
                         "every row of JSON line data must be defined as an object."));
 
@@ -1313,7 +1313,7 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
 
   RUNTIME_EX_ASSERT(item.FindMember("z") == item.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         item,
                         "Z coordinates for lines are currently unsupported."));
 
@@ -1339,7 +1339,7 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
       std::string val = mitr->value.GetString();
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(val),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             item,
                             "Unsupported string for line data column \"" + colName +
                                 "\". Only color strings are currently supported."));
@@ -1347,7 +1347,7 @@ void LineDataTable::_buildLineRowsFromJSONObj(const rapidjson::Value& obj) {
           DataTable::createColorDataColumnFromRowMajorObj(colName, mitr->value, obj));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           item,
           "Unsupported type for line data column \"" +
               std::string(mitr->name.GetString()) + "\""));
@@ -1360,7 +1360,7 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
                                               bool buildIdColumn) {
   RUNTIME_EX_ASSERT(obj.IsObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "data must be an object. Cannot build data table from JSON."));
 
@@ -1370,7 +1370,7 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       (mitr1 = obj.FindMember("format")) != obj.MemberEnd() && mitr1->value.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "Line data must have a \"format\" object property"));
 
@@ -1378,7 +1378,7 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
       (mitr2 = mitr1->value.FindMember("type")) != mitr1->value.MemberEnd() &&
           mitr2->value.IsString() && std::string(mitr2->value.GetString()) == "lines",
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           obj,
           "Line data \"format\" object property must contain a \"type\" string field "
           "with value \"lines\""));
@@ -1386,7 +1386,7 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
   if ((mitr1 = obj.FindMember("values")) != obj.MemberEnd()) {
     RUNTIME_EX_ASSERT(mitr1->value.IsArray(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "\"values\" property in the json must be an array."));
 
@@ -1396,13 +1396,13 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         !mitr1->value.Empty(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), mitr1->value, "there is no line data defined."));
+            _ctx->getRenderSession(), mitr1->value, "there is no line data defined."));
 
     _buildLineRowsFromJSONObj(mitr1->value);
 
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getUserWidgetIds(),
+        _ctx->getRenderSession(),
         obj,
         "JSON data object must contain a \"values\" property."));
   }
@@ -1411,7 +1411,7 @@ void LineDataTable::_buildLineDataFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       _columns.size(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), obj, "there are no columns in the line data table."));
+          _ctx->getRenderSession(), obj, "there are no columns in the line data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {

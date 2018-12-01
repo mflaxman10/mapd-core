@@ -170,7 +170,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     mitr = obj.FindMember(_name.c_str());
     RUNTIME_EX_ASSERT(mitr != obj.MemberEnd(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "scale objects must have a \"" + _name + "\" property."));
 
@@ -180,14 +180,14 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         RUNTIME_EX_ASSERT(
             ((isObject = mitr->value.IsObject()) || (isString = mitr->value.IsString()) ||
              (mitr->value.IsArray() && mitr->value.Size())),
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                                  mitr->value,
                                                  "scale " + _name + " is invalid."));
       } else {
         RUNTIME_EX_ASSERT(
             ((isObject = mitr->value.IsObject()) ||
              (mitr->value.IsArray() && mitr->value.Size())),
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                                  mitr->value,
                                                  "scale " + _name + " is invalid."));
       }
@@ -203,7 +203,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       if (isObject) {
         RUNTIME_EX_ASSERT(_isDomain,
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               jsonObj,
                               "Only domains support data references currently"));
 
@@ -212,7 +212,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
             (mitr = jsonObj.FindMember("data")) != jsonObj.MemberEnd() &&
                 mitr->value.IsString(),
             RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 jsonObj,
                 "scale data reference must have a \"data\" string property."));
         tablePtr = _ctx->getDataTable(mitr->value.GetString());
@@ -372,7 +372,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     RUNTIME_EX_ASSERT(tableType == QueryDataTableType::EMBEDDED ||
                           tableType == QueryDataTableType::SOURCED,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           dataObj,
                           "scale data references only support JSON-embedded or sourced "
                           "data tables currently."));
@@ -390,7 +390,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
           (*_vectorPtr) = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
         } catch (std::exception& e) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), dataObj, e.what()));
+              _ctx->getRenderSession(), dataObj, e.what()));
         }
       }
     } else {
@@ -398,7 +398,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         (*_vectorPtr) = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
       } catch (std::exception& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), dataObj, e.what()));
+            _ctx->getRenderSession(), dataObj, e.what()));
       }
     }
     if (_validateValFunc) {

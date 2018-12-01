@@ -28,7 +28,7 @@ std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
           ((mitr = obj.FindMember(fieldsProp.c_str())) != obj.MemberEnd() &&
            mitr->value.IsArray() && mitr->value.Size()),
       RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getUserWidgetIds(),
+          ctx->getRenderSession(),
           obj,
           "data reference object must have a \"" + fieldProp + "\" (string) or \"" +
               fieldsProp + "\" (array of strings) property."));
@@ -41,7 +41,7 @@ std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
       RUNTIME_EX_ASSERT(
           item.IsString(),
           RapidJSONUtils::getJsonParseErrorStr(
-              ctx->getUserWidgetIds(),
+              ctx->getRenderSession(),
               obj,
               "All items in the \"" + fieldsProp + "\" property must be strings. Item " +
                   RapidJSONUtils::getObjAsString(item) + " is not a string."));
@@ -53,7 +53,7 @@ std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         tablePtr->hasAttribute(col),
         RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getUserWidgetIds(),
+            ctx->getRenderSession(),
             obj,
             "Attribute \"" + col +
                 "\" in the \"fields\" array does not exist in the data table \"" +
@@ -69,13 +69,13 @@ QueryDataType getDataTypeFromDataRefJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       obj.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getUserWidgetIds(), obj, "data reference is not a JSON object."));
+          ctx->getRenderSession(), obj, "data reference is not a JSON object."));
 
   rapidjson::Value::ConstMemberIterator mitr;
   RUNTIME_EX_ASSERT(
       (mitr = obj.FindMember("data")) != obj.MemberEnd() && mitr->value.IsString(),
       RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getUserWidgetIds(),
+          ctx->getRenderSession(),
           obj,
           "data reference object doesn't contain a \"data\" string property."));
   std::string dataTableName = mitr->value.GetString();
@@ -83,7 +83,7 @@ QueryDataType getDataTypeFromDataRefJSONObj(const rapidjson::Value& obj,
 
   RUNTIME_EX_ASSERT(tablePtr != nullptr,
                     RapidJSONUtils::getJsonParseErrorStr(
-                        ctx->getUserWidgetIds(),
+                        ctx->getRenderSession(),
                         obj,
                         "data table \"" + dataTableName + "\" doesn't exist."));
 
@@ -101,7 +101,7 @@ QueryDataType getDataTypeFromDataRefJSONObj(const rapidjson::Value& obj,
       }
     } catch (const std::runtime_error& e) {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getUserWidgetIds(),
+          ctx->getRenderSession(),
           obj,
           "scale domain item at index " + std::to_string(i) +
               " has an incompatible type. " + to_string(rtntype) +

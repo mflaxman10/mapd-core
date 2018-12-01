@@ -2,7 +2,7 @@
 #define QUERYRENDERER_RAPIDJSONUTILS_H_
 
 #include "../Marks/Enums.h"
-#include "../Types.h"
+#include "../RenderSession.h"
 #include "AnyDataType.h"
 
 #include <GfxDriver/Colors/ColorUnion.h>
@@ -28,9 +28,9 @@ struct RapidJSONUtils {
   static std::string getJsonParseErrorStr(const std::string& errStr);
   static std::string getJsonParseErrorStr(const rapidjson::Value& obj,
                                           const std::string& errStr);
-  static std::string getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+  static std::string getJsonParseErrorStr(const RenderSession& render_session,
                                           const std::string& errStr);
-  static std::string getJsonParseErrorStr(const UserWidgetIdPair& userWidget,
+  static std::string getJsonParseErrorStr(const RenderSession& render_session,
                                           const rapidjson::Value& obj,
                                           const std::string& errStr);
 

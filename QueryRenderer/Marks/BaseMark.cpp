@@ -84,7 +84,7 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
       if (!mark._ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
         RUNTIME_EX_ASSERT(mitr->value.IsObject(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              mark._ctx->getUserWidgetIds(),
+                              mark._ctx->getRenderSession(),
                               mitr->value,
                               "\"" + propName +
                                   "\" is a special mark property that must be defined by "
@@ -95,7 +95,7 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
       }
       RUNTIME_EX_ASSERT(id.getDataTablePtr(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            mark._ctx->getUserWidgetIds(),
+                            mark._ctx->getRenderSession(),
                             mitr->value,
                             "\"" + propName +
                                 "\" is a special mark property that must be defined by a "
@@ -129,7 +129,7 @@ BaseMark::validateNumPropFunc(BaseMark& mark) {
     RUNTIME_EX_ASSERT(
         (jsonval.IsObject() || jsonval.IsNumber()),
         RapidJSONUtils::getJsonParseErrorStr(
-            mark._ctx->getUserWidgetIds(),
+            mark._ctx->getRenderSession(),
             jsonval,
             "\"" + propName +
                 "\" mark property must be a scale/data reference or a number."));
@@ -142,7 +142,7 @@ BaseMark::validateColorPropFunc(BaseMark& mark) {
     RUNTIME_EX_ASSERT(
         (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
         RapidJSONUtils::getJsonParseErrorStr(
-            mark._ctx->getUserWidgetIds(),
+            mark._ctx->getRenderSession(),
             jsonval,
             "\"" + propName +
                 "\" mark color property must be a scale/data "
@@ -156,7 +156,7 @@ BaseMark::validateEnumPropFunc(BaseMark& mark) {
   return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
     RUNTIME_EX_ASSERT(
         jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getUserWidgetIds(),
+        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getRenderSession(),
                                              jsonval,
                                              "\"" + propName +
                                                  "\" mark enum property must be an enum "
@@ -303,7 +303,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT(
       obj.IsObject(),
       RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(), obj, "definition for marks must be an object."));
+          _ctx->getRenderSession(), obj, "definition for marks must be an object."));
 
   rapidjson::Value::ConstMemberIterator mitr;
 
@@ -316,7 +316,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
     if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, fromObj)) {
       RUNTIME_EX_ASSERT(
           fromObj.IsObject(),
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                                fromObj,
                                                "mark data reference must be an object."));
 
@@ -324,7 +324,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
           (mitr = fromObj.FindMember("data")) != fromObj.MemberEnd() &&
               mitr->value.IsString(),
           RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               fromObj,
               "mark data reference must contain a \"data\" string property."));
 
@@ -332,14 +332,14 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
 
       RUNTIME_EX_ASSERT(currDataPtr,
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             fromObj,
                             "Data reference \"" + std::string(mitr->value.GetString()) +
                                 "\" does not exist in the vega."));
 
       RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             fromObj,
                             "\"" + std::string(mitr->value.GetString()) + "\" is a " +
                                 to_string(currDataPtr->getType()) +
@@ -349,7 +349,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
 
       RUNTIME_EX_ASSERT(currDataPtr->getBaseType() == _baseType,
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             fromObj,
                             "mark data table reference is the wrong type. It is a " +
                                 to_string(currDataPtr->getBaseType()) + " table but a " +
@@ -362,7 +362,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
     dataRefChanged = (_dataPtr != nullptr);
     RUNTIME_EX_ASSERT(!mustUseDataRef,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "A data reference (i.e. \"" + fromProp +
                               "\") is not defined for mark. It is required."));
@@ -379,7 +379,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
     if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, transformObj)) {
       RUNTIME_EX_ASSERT(transformObj.IsObject(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             transformObj,
                             "mark transform reference must be an object."));
 
@@ -398,7 +398,7 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
         const auto projectionPtr = _ctx->getProjection(projectionName);
         RUNTIME_EX_ASSERT(
             projectionPtr,
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                                  transformObj,
                                                  "unable to find projection \"" +
                                                      std::string(projectionName) +

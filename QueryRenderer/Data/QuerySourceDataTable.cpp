@@ -200,7 +200,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
   const std::string srcProp = "source";
   RUNTIME_EX_ASSERT(
       (itr = obj.FindMember(srcProp.c_str())) != obj.MemberEnd() && itr->value.IsString(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                            obj,
                                            "Source data object \"" + _name +
                                                "\" must contain an \"" + srcProp +
@@ -215,7 +215,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         dataPtr,
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             obj,
             "Source data reference \"" + sourceName + "\" does not exist in the vega."));
 
@@ -233,7 +233,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
   RUNTIME_EX_ASSERT((itr = obj.FindMember(xformProp.c_str())) != obj.MemberEnd() &&
                         itr->value.IsArray(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "Source data object \"" + _name + "\" must contain a \"" +
                             xformProp + "\" property and it must be an array."));

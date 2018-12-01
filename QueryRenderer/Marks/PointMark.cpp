@@ -63,7 +63,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
 
   RUNTIME_EX_ASSERT((mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getUserWidgetIds(),
+                        _ctx->getRenderSession(),
                         obj,
                         "mark objects must have a \"properties\" property."));
 
@@ -74,7 +74,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
   if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
     RUNTIME_EX_ASSERT(propObj.IsObject(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           propObj,
                           "The \"properties\" property of marks must be a json object."));
 
@@ -104,7 +104,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _x.getName() + "\" mark property must exist for point marks."));
         });
@@ -119,7 +119,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _y.getName() + "\" mark property must exist for point marks."));
         });
@@ -134,7 +134,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
         nullptr,
         [this, &propObj](const Value&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(),
+              _ctx->getRenderSession(),
               propObj,
               "\"" + _size.getName() + "\" mark property must exist for point marks."));
         });
@@ -148,7 +148,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
                  nullptr,
                  [this, &propObj](const Value& jsonval) {
                    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                       _ctx->getUserWidgetIds(),
+                       _ctx->getRenderSession(),
                        propObj,
                        "\"" + _fillColor.getName() +
                            "\" mark property must exist for point marks."));
@@ -188,7 +188,7 @@ void PointMark::_initPropertiesFromJSONObj(const Value& obj,
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             propObj,
             "Color property \"" + _fillColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
@@ -362,7 +362,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
 }
 
 PointMark::operator std::string() const {
-  return "PointMark " + to_string(_ctx->getUserWidgetIds());
+  return "PointMark " + std::string(_ctx->getRenderSession());
 }
 
 }  // namespace QueryRenderer

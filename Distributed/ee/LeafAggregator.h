@@ -60,8 +60,6 @@ class LeafAggregator {
 
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderRequestInfo render(
-      const Catalog_Namespace::SessionInfo& parent_session_info,
-      const int64_t widget_id,
       const std::string& vega_json,
       const std::string& nonce,
       Executor* executor,
@@ -72,17 +70,16 @@ class LeafAggregator {
       const int compress_level = -1,
       const bool do_hit_test = false,
       const bool do_depth_test = false);
-#endif  // HAVE_RENDERING
 
   TPixelTableRowResult getResultRowForPixelOnLeaf(
-      const Catalog_Namespace::SessionInfo& parent_session_info,
-      const int64_t widget_id,
+      const ::QueryRenderer::RenderSession& render_session,
       const TPixel& pixel,
       const std::map<std::string, std::vector<std::string>>& table_col_names,
       const bool column_format,
       const int32_t pixelRadius,
       const std::string& nonce,
       const size_t leaf_idx);
+#endif  // HAVE_RENDERING
 
   // Run before any commands that modify catalog or data on disk
   void leafCatalogConsistencyCheck(
@@ -150,10 +147,11 @@ class LeafAggregator {
                           const TRowDescriptor& row_desc,
                           const std::vector<TPendingQuery>& pending_queries) const;
 
+#ifdef HAVE_RENDERING
   std::vector<TPendingRenderQuery> startRenderOnLeaves(
-      const Catalog_Namespace::SessionInfo& parent_session_info,
-      const int64_t widget_id,
+      const ::QueryRenderer::RenderSession& render_session,
       const std::string& vega_json);
+#endif  // HAVE_RENDERING
 
   struct Credentials {
     const std::string user;

@@ -29,8 +29,7 @@ QueryRendererContext::DataTableTypeKey::operator()(
 
 QueryRendererContext::QueryRendererContext(
     CudaMgr_Namespace::CudaMgr* cudaMgr,
-    const std::string& userId,
-    int widgetId,
+    const RenderSession* render_session,
     const std::shared_ptr<RootCache>& qrmGpuCache,
     ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
     bool doHitTest,
@@ -39,7 +38,7 @@ QueryRendererContext::QueryRendererContext(
     , _qrmGpuCache(qrmGpuCache)
     , _shaderBuilder(shaderBuilder)
     , executor_(nullptr)
-    , _userWidget(userId, widgetId)
+    , _renderSession(render_session)
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
     , _supportsInt64(qrmGpuCache->useInt64)
@@ -308,26 +307,26 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
   switch (refType) {
     case RefType::DATA: {
       RUNTIME_EX_ASSERT(hasDataTable(eventObjName),
-                        "QueryRendererContext " + to_string(_userWidget) +
+                        "QueryRendererContext " + std::string(*_renderSession) +
                             ": Cannot subscribe to event for data table \"" +
                             eventObj->getNameRef() +
                             "\". The data table does not exist.");
     } break;
     case RefType::SCALE:
       RUNTIME_EX_ASSERT(hasScale(eventObjName),
-                        "QueryRendererContext " + to_string(_userWidget) +
+                        "QueryRendererContext " + std::string(*_renderSession) +
                             ": Cannot subscribe to event for scale \"" +
                             eventObj->getNameRef() + "\". The scale does not exist.");
       break;
     case RefType::PROJECTION:
       RUNTIME_EX_ASSERT(hasProjection(eventObjName),
-                        "QueryRendererContext " + to_string(_userWidget) +
+                        "QueryRendererContext " + std::string(*_renderSession) +
                             ": Cannot subscribe to event for projection \"" +
                             eventObj->getNameRef() +
                             "\". The projection does not exist.");
       break;
     default:
-      THROW_RUNTIME_EX("QueryRendererContext " + to_string(_userWidget) +
+      THROW_RUNTIME_EX("QueryRendererContext " + std::string(*_renderSession) +
                        ": Cannot subscribe to event for an object of type " +
                        to_string(refType) + ". " + to_string(refType) +
                        " is an unsupported type.");

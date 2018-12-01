@@ -9,7 +9,6 @@ set(QUERY_RENDERER_SOURCES
   QueryRenderManager.cpp 
   QueryRenderer.cpp 
   QueryRendererContext.cpp 
-  Types.cpp 
   PerGpuData.cpp 
   RootCache.cpp 
   PendingRenderClosure.cpp 
@@ -17,6 +16,7 @@ set(QUERY_RENDERER_SOURCES
   RenderQueryExecuteTypes.cpp 
   JSONRefObject.cpp
   RenderCmdQueue.cpp
+  RenderSession.cpp
 
   Data/BaseQueryDataTable.cpp 
   Data/QueryDataTable.cpp 

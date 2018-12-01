@@ -363,13 +363,13 @@ class RenderProperty : public BaseRenderProperty {
     RUNTIME_EX_ASSERT(
         obj.IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             obj,
             "scale reference for mark property \"" + _name + "\" must be a string."));
 
     RUNTIME_EX_ASSERT(_ctx != nullptr && !_scaleConfigPtr && !_scalePtr,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "cannot initialize mark property \"" + _name +
                               "\" from a scale. The context is uninitialized or a scale "
@@ -383,7 +383,7 @@ class RenderProperty : public BaseRenderProperty {
     ScaleShPtr scalePtr = _ctx->getScale(obj.GetString());
     RUNTIME_EX_ASSERT(scalePtr != nullptr,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           obj,
                           "the scale \"" + std::string(obj.GetString()) +
                               "\" does not exist in the json."));

@@ -77,15 +77,13 @@ static bool idCounterCompare(const std::pair<unsigned int, float>& a,
 }
 
 QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                             const std::string& userId,
-                             const int widgetId,
+                             const RenderSession* render_session,
                              const std::shared_ptr<RootCache>& qrmGpuCache,
                              ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
     : _ctx(new QueryRendererContext(cudaMgr,
-                                    userId,
-                                    widgetId,
+                                    render_session,
                                     qrmGpuCache,
                                     shaderBuilder,
                                     doHitTest,
@@ -188,27 +186,27 @@ void QueryRenderer::_initFromJSON(
     RUNTIME_EX_ASSERT(
         obj->IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(), *obj, "Root object is not a JSON object."));
+            _ctx->getRenderSession(), *obj, "Root object is not a JSON object."));
 
     rapidjson::Value::ConstMemberIterator mitr;
     rapidjson::Value::ConstValueIterator vitr, vvitr;
 
     RUNTIME_EX_ASSERT((mitr = obj->FindMember("width")) != obj->MemberEnd(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(), *obj, "\"width\" is not defined."));
+                          _ctx->getRenderSession(), *obj, "\"width\" is not defined."));
     RUNTIME_EX_ASSERT(
         mitr->value.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                              mitr->value,
                                              "\"width\" is not an unsigned integer."));
     size_t width = mitr->value.GetUint();
 
     RUNTIME_EX_ASSERT((mitr = obj->FindMember("height")) != obj->MemberEnd(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(), *obj, "\"height\" is not defined."));
+                          _ctx->getRenderSession(), *obj, "\"height\" is not defined."));
     RUNTIME_EX_ASSERT(
         mitr->value.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getUserWidgetIds(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
                                              mitr->value,
                                              "\"height\" is not an unsigned integer."));
     size_t height = mitr->value.GetUint();
@@ -227,7 +225,7 @@ void QueryRenderer::_initFromJSON(
 
         RUNTIME_EX_ASSERT(mitr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               mitr->value,
                               "the \"" + propName + "\" member must be an array."));
 
@@ -297,7 +295,7 @@ void QueryRenderer::_initFromJSON(
           RUNTIME_EX_ASSERT(
               visitedNames.find(tableName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(),
+                  _ctx->getRenderSession(),
                   *vitr,
                   "a data table with the name \"" + tableName + "\" already exists."));
 
@@ -318,7 +316,7 @@ void QueryRenderer::_initFromJSON(
 
               RUNTIME_EX_ASSERT(vvitr != mitr->value.End(),
                                 RapidJSONUtils::getJsonParseErrorStr(
-                                    _ctx->getUserWidgetIds(),
+                                    _ctx->getRenderSession(),
                                     *vitr,
                                     "Source data reference \"" + sourcedTableName +
                                         "\" does not exist in the vega."));
@@ -374,7 +372,7 @@ void QueryRenderer::_initFromJSON(
 
         RUNTIME_EX_ASSERT(mitr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               mitr->value,
                               "the \"" + propName + "\" member must be an array."));
 
@@ -393,7 +391,7 @@ void QueryRenderer::_initFromJSON(
 
           RUNTIME_EX_ASSERT(visitedNames.find(projectionName) == visitedNames.end(),
                             RapidJSONUtils::getJsonParseErrorStr(
-                                _ctx->getUserWidgetIds(),
+                                _ctx->getRenderSession(),
                                 *vitr,
                                 "a projection with the name \"" + projectionName +
                                     "\" already exists."));
@@ -445,7 +443,7 @@ void QueryRenderer::_initFromJSON(
 
         RUNTIME_EX_ASSERT(mitr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               mitr->value,
                               "the \"" + propName + "\" member must be an array."));
 
@@ -465,7 +463,7 @@ void QueryRenderer::_initFromJSON(
           RUNTIME_EX_ASSERT(
               visitedNames.find(scaleName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(),
+                  _ctx->getRenderSession(),
                   *vitr,
                   "a scale with the name \"" + scaleName + "\" already exists."));
 
@@ -546,7 +544,7 @@ void QueryRenderer::_initFromJSON(
 
         RUNTIME_EX_ASSERT(mitr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               mitr->value,
                               "the \"" + propName + "\" member must be an array"));
 
@@ -644,7 +642,7 @@ size_t QueryRenderer::getHeight() {
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
   RUNTIME_EX_ASSERT(
       width >= 0 && height >= 0,
-      to_string(_ctx->getUserWidgetIds()) + ": Cannot set a negative width/height.");
+      std::string(_ctx->getRenderSession()) + ": Cannot set a negative width/height.");
 
   _ctx->setWidthHeight(width, height);
   _resizeFramebuffers(width, height);
@@ -964,7 +962,7 @@ void QueryRenderer::renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPe
       auto framebufferPtr = (*itr)->getRenderFramebuffer();
 
       RUNTIME_EX_ASSERT(framebufferPtr != nullptr,
-                        "QueryRenderer " + to_string(ctx->getUserWidgetIds()) +
+                        "QueryRenderer " + std::string(ctx->getRenderSession()) +
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpuId) + ". Cannot render.");
 
@@ -1452,7 +1450,7 @@ RawRenderData QueryRenderer::renderRawData() {
 
 PngData QueryRenderer::renderToPng(int compressionLevel) {
   RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                    "QueryRenderer " + std::string(_ctx->getRenderSession()) +
                         ": Invalid compression level " +
                         std::to_string(compressionLevel) + ". It must be a " +
                         "value between 0 (no zlib compression) to 9 (most zlib "
@@ -1549,7 +1547,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
                                                 int compressionLevel) {
   RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                    "QueryRenderer " + std::string(_ctx->getRenderSession()) +
                         ": Invalid compression level " +
                         std::to_string(compressionLevel) + ". It must be a " +
                         "value between 0 (no zlib compression) to 9 (most zlib "
@@ -1672,7 +1670,7 @@ bool QueryRenderer::_updateIdBuffers() {
 
 HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   RUNTIME_EX_ASSERT(_ctx->doHitTest(),
-                    "QueryRenderer " + to_string(_ctx->getUserWidgetIds()) +
+                    "QueryRenderer " + std::string(_ctx->getRenderSession()) +
                         " was not initialized for hit-testing.");
 
   try {
@@ -1852,7 +1850,7 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
             baseType = baseTablePtr->getBaseType();
           } else {
             RUNTIME_EX_ASSERT(baseTablePtr->getBaseType() == baseType,
-                              to_string(_ctx->getUserWidgetIds()) +
+                              std::string(_ctx->getRenderSession()) +
                                   ": There is more than 1 table in the vega with the "
                                   "same table id, but the tables have "
                                   "differing table types. Cannot distinguish the table "
@@ -1863,7 +1861,7 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
       });
 
   RUNTIME_EX_ASSERT(baseType != QueryDataTableBaseType::UNSUPPORTED,
-                    to_string(_ctx->getUserWidgetIds()) + ": The table id " +
+                    std::string(_ctx->getRenderSession()) + ": The table id " +
                         std::to_string(tableId) +
                         " is not used by any of the vega tables.");
 

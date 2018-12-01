@@ -1,3 +1,4 @@
+#include <Catalog/Catalog.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
@@ -538,6 +539,10 @@ int main(int argc, char* argv[]) {
   std::string configJSON;
   const std::string userId = "1";
   const int widgetId = 1;
+  auto session_info = std::make_shared<Catalog_Namespace::SessionInfo>(
+      nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
+  auto render_session =
+      std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widgetId);
 
   for (size_t i = 0; i < inputVegas.size(); ++i) {
     const auto& vega = inputVegas[i];
@@ -550,7 +555,7 @@ int main(int argc, char* argv[]) {
                         std::istreambuf_iterator<char>());
       inFile.close();
 
-      RenderInfo render_info(userId, widgetId);
+      RenderInfo render_info(render_session);
 
 #ifdef HAVE_CUDA
       auto queryExecFunc = [&cudaMgr, &renderManager](
@@ -597,15 +602,8 @@ int main(int argc, char* argv[]) {
                                       nullptr);
       };
 
-      auto renderInfo = renderManager->runRenderRequest(userId,
-                                                        widgetId,
-                                                        configJSON,
-                                                        nullptr,
-                                                        &render_info,
-                                                        nullptr,
-                                                        queryExecFunc,
-                                                        5,
-                                                        true);
+      auto renderInfo = renderManager->runRenderRequest(
+          configJSON, nullptr, &render_info, nullptr, queryExecFunc, 5, true);
 
       auto image = boost::get<std::string>(renderInfo.renderData);
       std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png",

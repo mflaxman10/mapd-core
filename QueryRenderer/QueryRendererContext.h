@@ -9,6 +9,7 @@
 #include "Marks/Types.h"
 #include "Projections/Types.h"
 #include "QueryRenderer.h"
+#include "RenderSession.h"
 #include "Scales/Types.h"
 #include "Types.h"
 #include "Utils/RapidJSONUtils.h"
@@ -27,8 +28,7 @@ class QueryRendererContext {
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { PRE_AGGREGATION = 0, POST_AGGREGATION };
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                const std::string& userId,
-                                int widgetId,
+                                const RenderSession* render_session,
                                 const RootCacheShPtr& qrmGpuCache,
                                 ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                                 bool doHitTest = false,
@@ -49,9 +49,9 @@ class QueryRendererContext {
     return _viewProjMatrix.getDataRef();
   }
 
-  const std::string& getUserId() const { return _userWidget.userId; }
-  int getWidgetId() const { return _userWidget.widgetId; }
-  const UserWidgetIdPair& getUserWidgetIds() const { return _userWidget; }
+  SessionId getUserId() const { return _renderSession->getSessionId(); }
+  WidgetId getWidgetId() const { return _renderSession->getWidgetId(); }
+  const RenderSession& getRenderSession() const { return *_renderSession; }
 
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
@@ -244,7 +244,7 @@ class QueryRendererContext {
   std::shared_ptr<RenderQueryExecuteTimer> renderTimer_;
   int16_t nodeIdx_;
 
-  UserWidgetIdPair _userWidget;
+  const RenderSession* _renderSession;
 
   bool _doHitTest;
   bool _doDepthTest;

@@ -244,10 +244,10 @@ const int64_t QueryRenderManager::NON_DISTRIBUTED_NODE_IDX = -1;
 const std::chrono::milliseconds QueryRenderManager::maxWidgetIdleTime =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 
-QueryRenderManager::SessionData::SessionData(const std::string& userId,
-                                             int widgetId,
-                                             QueryRenderer* newRenderer)
-    : userId(userId), widgetId(widgetId), renderer(newRenderer) {
+QueryRenderManager::RenderSessionInfo::RenderSessionInfo(
+    std::shared_ptr<const RenderSession> in_render_session,
+    QueryRenderer* newRenderer)
+    : render_session(in_render_session), renderer(newRenderer) {
   lastRenderTime = getCurrentTimeMS();
 }
 
@@ -255,7 +255,7 @@ QueryRenderManager::ChangeLastRenderTime::ChangeLastRenderTime() {
   new_time = getCurrentTimeMS();
 }
 
-void QueryRenderManager::ChangeLastRenderTime::operator()(SessionData& sd) {
+void QueryRenderManager::ChangeLastRenderTime::operator()(RenderSessionInfo& sd) {
   sd.lastRenderTime = new_time;
 }
 
@@ -382,57 +382,54 @@ void QueryRenderManager::_setCudaContext(const size_t gpuIdx) const {
 #endif  // HAVE_CUDA
 }
 
-void QueryRenderManager::_setActiveUserWidgetInternal(const std::string& userId,
-                                                      int widgetId) const {
-  // purge any idle users
-  if (_activeItr == _rendererMap.end() ||
-      (userId != _activeItr->userId || widgetId != _activeItr->widgetId)) {
-    auto itr = _rendererMap.find(std::make_tuple(userId, widgetId));
+void QueryRenderManager::_setActiveRenderSessionInternal(
+    const RenderSession& render_session) const {
+  // purge any idle sessions
+  if (_activeItr == _rendererMap.end() || render_session != *_activeItr->render_session) {
+    auto itr = _rendererMap.find(render_session);
 
-    RUNTIME_EX_ASSERT(itr != _rendererMap.end(),
-                      "User id: " + userId + ", Widget Id: " + std::to_string(widgetId) +
-                          " does not exist.");
+    RUNTIME_EX_ASSERT(
+        itr != _rendererMap.end(),
+        "Render session: " + std::string(render_session) + " does not exist.");
 
     _activeItr = itr;
-    LOG(INFO) << "Active render session [userId: " << _activeItr->userId
-              << ", widgetId: " << _activeItr->widgetId << "]";
+    LOG(INFO) << "Active render session " << render_session;
   }
 
   _updateActiveLastRenderTime();
-  _purgeUnusedWidgetsInternal();
+  _purgeUnusedRenderSessionsInternal();
 }
 
-bool QueryRenderManager::_hasUserInternal(const std::string& userId) const {
-  auto& userIdMap = _rendererMap.get<UserId>();
-
-  return (userIdMap.find(userId) != userIdMap.end());
+bool QueryRenderManager::_hasSessionIdInternal(const SessionId& session_id) const {
+  auto& session_id_map = _rendererMap.get<SessionIdTag>();
+  return (session_id_map.find(session_id) != session_id_map.end());
 }
 
-bool QueryRenderManager::_hasUserWidgetInternal(const std::string& userId,
-                                                int widgetId) const {
-  return (_rendererMap.find(std::make_tuple(userId, widgetId)) != _rendererMap.end());
+bool QueryRenderManager::_hasRenderSessionInternal(
+    const RenderSession& render_session) const {
+  return (_rendererMap.find(render_session) != _rendererMap.end());
 }
 
-void QueryRenderManager::_addUserWidgetInternal(const std::string& userId,
-                                                int widgetId,
-                                                bool doHitTest,
-                                                bool doDepthTest) {
+void QueryRenderManager::_addRenderSessionInternal(
+    std::shared_ptr<const RenderSession> render_session,
+    bool doHitTest,
+    bool doDepthTest) {
   if (!_gpuCache->isInitialized()) {
     _initGpuRsrcMgr();
   }
-  RUNTIME_EX_ASSERT(
-      _rendererMap.find(std::make_tuple(userId, widgetId)) == _rendererMap.end(),
-      "Cannot add user widget. User id: " + userId +
-          " with widget id: " + std::to_string(widgetId) + " already exists.");
+  CHECK(render_session);
+  RUNTIME_EX_ASSERT(_rendererMap.find(*render_session) == _rendererMap.end(),
+                    "Cannot add render session " + std::string(*render_session) +
+                        ". Session already exists");
 
   // Check if the current num of connections is maxed out, NOTE: can only add 1 at a
   // time here
   if (_rendererMap.size() == _renderCacheLimit) {
-    auto& lastRenderTimeList = _rendererMap.get<LastRenderTime>();
+    auto& lastRenderTimeList = _rendererMap.get<LastRenderTimeTag>();
     auto itr = lastRenderTimeList.begin();
 
     if (_activeItr != _rendererMap.end()) {
-      auto activeItr = _rendererMap.project<LastRenderTime>(_activeItr);
+      auto activeItr = _rendererMap.project<LastRenderTimeTag>(_activeItr);
 
       if (itr == activeItr) {
         // We won't remove the active itr if it is the most idle one
@@ -440,134 +437,112 @@ void QueryRenderManager::_addUserWidgetInternal(const std::string& userId,
         // active itr is forcibly removed.
         // TODO(croot): Should we always remove the active itr?
         if (_renderCacheLimit == 1) {
-          _clearActiveUserWidget();
+          _clearActiveRenderSession();
         } else {
           itr++;
         }
       }
     }
 
-    LOG(INFO) << "QueryRenderManager render cache limit reached. Removing longest-idle "
-                 "connection ("
-              << itr->userId << ", " << itr->widgetId << ")";
+    LOG(INFO) << "QueryRenderManager render session limit reached. Removing longest-idle "
+                 "session "
+              << itr->render_session;
     lastRenderTimeList.erase(itr);
   }
 
-  _rendererMap.emplace(userId,
-                       widgetId,
+  _rendererMap.emplace(render_session,
                        new QueryRenderer(_cudaMgr,
-                                         userId,
-                                         widgetId,
+                                         render_session.get(),
                                          _gpuCache,
                                          _shaderBuilderPtr,
                                          doHitTest,
                                          doDepthTest));
 }
 
-void QueryRenderManager::_removeUserWidgetInternal(const std::string& userId,
-                                                   int widgetId) {
-  auto itr = _rendererMap.find(std::make_tuple(userId, widgetId));
+void QueryRenderManager::_removeRenderSessionInternal(
+    const RenderSession& render_session) {
+  auto itr = _rendererMap.find(render_session);
 
-  RUNTIME_EX_ASSERT(itr != _rendererMap.end(),
-                    "User id: " + userId + "Widget id: " + std::to_string(widgetId) +
-                        " does not exist. Cannot remove their caches.");
-
+  if (itr == _rendererMap.end()) {
+    return;
+  }
   _rendererMap.erase(itr);
 
   if (itr == _activeItr) {
-    _clearActiveUserWidget();
+    _clearActiveRenderSession();
   }
 }
 
-void QueryRenderManager::_removeUserInternal(const std::string& userId) {
-  auto& userIdMap = _rendererMap.get<UserId>();
+void QueryRenderManager::_removeSessionIdInternal(const SessionId& session_id) {
+  auto& session_id_map = _rendererMap.get<SessionIdTag>();
 
-  auto startEndItr = userIdMap.equal_range(userId);
-  RUNTIME_EX_ASSERT(startEndItr.first != userIdMap.end(),
-                    "User id " + userId + " does not exist. Cannot remove its caches.");
-
-  if (userId == _activeItr->userId) {
-    _clearActiveUserWidget();
+  auto range_itr = session_id_map.equal_range(session_id);
+  if (range_itr.first == session_id_map.end()) {
+    return;
   }
 
-  userIdMap.erase(startEndItr.first, startEndItr.second);
+  if (session_id == _activeItr->getSessionId()) {
+    _clearActiveRenderSession();
+  }
+
+  session_id_map.erase(range_itr.first, range_itr.second);
 }
 
 GpuId QueryRenderManager::getStartGpuId() const {
   return _gpuCache->getStartGpuId();
 }
 
-void QueryRenderManager::setActiveUserWidget(const std::string& userId, int widgetId) {
+void QueryRenderManager::setActiveRenderSession(const RenderSession& render_session) {
   // DEPRECATED
 
-  // purge any idle users
+  // purge any idle sessions
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  _rndrCmdQueue->submit([&] { _setActiveUserWidgetInternal(userId, widgetId); });
+  _rndrCmdQueue->submit([&] { _setActiveRenderSessionInternal(render_session); });
 }
 
-void QueryRenderManager::setActiveUserWidget(const UserWidgetPair& userWidgetPair) {
-  // DEPRECATED
-  setActiveUserWidget(std::get<0>(userWidgetPair), std::get<1>(userWidgetPair));
-}
-
-bool QueryRenderManager::hasUser(const std::string& userId) const {
+bool QueryRenderManager::hasSessionId(const SessionId& session_id) const {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  return _hasUserInternal(userId);
+  return _hasSessionIdInternal(session_id);
 }
 
-bool QueryRenderManager::hasUserWidget(const std::string& userId, int widgetId) const {
+bool QueryRenderManager::hasRenderSession(const RenderSession& render_session) const {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  return _hasUserWidgetInternal(userId, widgetId);
+  return _hasRenderSessionInternal(render_session);
 }
 
-bool QueryRenderManager::hasUserWidget(const UserWidgetPair& userWidgetPair) const {
-  return hasUserWidget(std::get<0>(userWidgetPair), std::get<1>(userWidgetPair));
-}
-
-void QueryRenderManager::addUserWidget(const std::string& userId,
-                                       int widgetId,
-                                       bool doHitTest,
-                                       bool doDepthTest) {
+void QueryRenderManager::addRenderSession(
+    const std::shared_ptr<const RenderSession> render_session,
+    bool doHitTest,
+    bool doDepthTest) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  return _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
+  return _addRenderSessionInternal(render_session, doHitTest, doDepthTest);
 }
 
-void QueryRenderManager::addUserWidget(const UserWidgetPair& userWidgetPair,
-                                       bool doHitTest,
-                                       bool doDepthTest) {
-  addUserWidget(
-      std::get<0>(userWidgetPair), std::get<1>(userWidgetPair), doHitTest, doDepthTest);
-}
-
-void QueryRenderManager::removeUserWidget(const std::string& userId, int widgetId) {
+void QueryRenderManager::removeRenderSession(const RenderSession& render_session) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  _rndrCmdQueue->submit([&] { _removeUserWidgetInternal(userId, widgetId); });
+  _rndrCmdQueue->submit([&] { _removeRenderSessionInternal(render_session); });
 }
 
-void QueryRenderManager::removeUserWidget(const UserWidgetPair& userWidgetPair) {
-  removeUserWidget(std::get<0>(userWidgetPair), std::get<1>(userWidgetPair));
-}
-
-// Removes all widgets/sessions for a particular user id.
-void QueryRenderManager::removeUser(const std::string& userId) {
+// Removes all render sessions for a particular session id.
+void QueryRenderManager::removeSessionId(const SessionId& session_id) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  _rndrCmdQueue->submit([&] { _removeUserInternal(userId); });
+  _rndrCmdQueue->submit([&] { _removeSessionIdInternal(session_id); });
 }
 
-void QueryRenderManager::_clearActiveUserWidget() {
+void QueryRenderManager::_clearActiveRenderSession() {
   if (_activeItr != _rendererMap.end()) {
     _activeItr = _rendererMap.end();
-    LOG(INFO) << "Active render session [userId: -1, widgetId: -1] (unset)";
+    LOG(INFO) << "Active render session UNSET";
   }
 }
 
-void QueryRenderManager::_purgeUnusedWidgetsInternal() const {
+void QueryRenderManager::_purgeUnusedRenderSessionsInternal() const {
   std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxWidgetIdleTime;
 
   // the currently active itr should not be a purgable
   CHECK(_activeItr == _rendererMap.end() || _activeItr->lastRenderTime >= cutoffTime);
 
-  auto& lastRenderTimeList = _rendererMap.get<LastRenderTime>();
+  auto& lastRenderTimeList = _rendererMap.get<LastRenderTimeTag>();
 
   int cnt = 0;
   auto itr = lastRenderTimeList.begin();
@@ -576,7 +551,8 @@ void QueryRenderManager::_purgeUnusedWidgetsInternal() const {
     itr++;
   }
 
-  LOG_IF(INFO, cnt > 0) << "QueryRenderManager - purging " << cnt << " idle connections.";
+  LOG_IF(INFO, cnt > 0) << "QueryRenderManager - purging " << cnt
+                        << " idle render sessions.";
 
   lastRenderTimeList.erase(lastRenderTimeList.begin(), itr);
 }
@@ -588,8 +564,8 @@ void QueryRenderManager::_updateActiveLastRenderTime() const {
 
   _rendererMap.modify(_activeItr, ChangeLastRenderTime());
 
-  auto& lastRenderTimeList = _rendererMap.get<LastRenderTime>();
-  auto lastRenderTimeItr = _rendererMap.project<LastRenderTime>(_activeItr);
+  auto& lastRenderTimeList = _rendererMap.get<LastRenderTimeTag>();
+  auto lastRenderTimeItr = _rendererMap.project<LastRenderTimeTag>(_activeItr);
 
   lastRenderTimeList.relocate(lastRenderTimeList.end(), lastRenderTimeItr);
 }
@@ -1658,9 +1634,8 @@ void QueryRenderManager::configureRender(
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "ConfigureRender: There is no active user/widget id. Must set a "
-                    "user/widget id active before "
-                    "configuring the render.");
+                    "ConfigureRender: There is no active render session. Must set a "
+                    "render session active before configuring the render.");
 
   _rndrCmdQueue->submit([&] {
     // need to update the data layout of the query result buffer before building up
@@ -1696,8 +1671,8 @@ void QueryRenderManager::render() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "render(): There is no active user/widget id. Must set a user/widget "
-                    "id active before rendering.");
+                    "render(): There is no active render session. Must set a render "
+                    "session active before rendering.");
 
   _rndrCmdQueue->submit([this] { _renderInternal(); },
                         [this] { _resetQueryResultBuffers(); });
@@ -1716,7 +1691,7 @@ RawRenderData QueryRenderManager::renderAndGetPixelData() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "There is no active user/widget id. Must set a user/widget id active "
+                    "There is no active render_session. Must set a render_session active "
                     "before rendering.");
 
   RawRenderData rtn;
@@ -1735,7 +1710,7 @@ PngData QueryRenderManager::renderToPng(const int compressionLevel) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "There is no active user/widget id. Must set a user/widget id active "
+                    "There is no active render_session. Must set a render_session active "
                     "before rendering.");
 
   PngData rtn;
@@ -1745,8 +1720,6 @@ PngData QueryRenderManager::renderToPng(const int compressionLevel) {
 }
 
 void QueryRenderManager::_executeVegaParse(
-    const std::string& userId,
-    const int widgetId,
     const std::string& jsonStr,
     RenderInfo* renderInfo,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
@@ -1777,13 +1750,13 @@ void QueryRenderManager::_applyProjectionTransform() {
 }
 
 RenderRequestInfo QueryRenderManager::_executeRender(
-    const std::string& userId,
-    const int widgetId,
+    const RenderSession& render_session,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
     QueryRenderCB queryRenderFunc) {
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   CHECK(renderTimerPtr);
 
   // NOTE: we are not capturing a lock here as the PendingRenderClosure should've
@@ -1805,11 +1778,11 @@ RenderRequestInfo QueryRenderManager::_executeRender(
                            renderTimerPtr->getFullRenderTime());
 }
 
-void QueryRenderManager::_cleanupDistributedRender(const std::string& userId,
-                                                   const int widgetId) {
+void QueryRenderManager::_cleanupDistributedRender(const RenderSession& render_session) {
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   _rndrCmdQueue->submit([&] {
     _activeItr->renderer->unsetQueryExecutionParams();
     _resetQueryResultBuffers();
@@ -1817,8 +1790,7 @@ void QueryRenderManager::_cleanupDistributedRender(const std::string& userId,
 }
 
 void QueryRenderManager::_setDistributedExecutionParamsInternal(
-    const std::string& userId,
-    const int widgetId,
+    const std::shared_ptr<const RenderSession> render_session,
     Executor* executor,
     QueryParseCB queryParseFunc,
     QueryExecCB queryExecFunc,
@@ -1826,19 +1798,19 @@ void QueryRenderManager::_setDistributedExecutionParamsInternal(
     const int16_t nodeIdx,
     const bool doHitTest,
     const bool doDepthTest) {
+  CHECK(render_session);
   _rndrCmdQueue->submit([&] {
-    if (!_hasUserWidgetInternal(userId, widgetId)) {
-      _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
+    if (!_hasRenderSessionInternal(*render_session)) {
+      _addRenderSessionInternal(render_session, doHitTest, doDepthTest);
     }
-    _setActiveUserWidgetInternal(userId, widgetId);
+    _setActiveRenderSessionInternal(*render_session);
     _activeItr->renderer->setQueryExecutionParams(
         executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
   });
 }
 
 void QueryRenderManager::_executeDistributedParseInternal(
-    const std::string& userId,
-    const int widgetId,
+    const RenderSession& render_session,
     const std::string& jsonStr,
     RenderInfo* renderInfo,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
@@ -1848,43 +1820,44 @@ void QueryRenderManager::_executeDistributedParseInternal(
   // buffers as that should also be handled in the destructor of the
   // PendingRenderClosuere.
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
-  _rndrCmdQueue->submit(
-      [&] { _executeVegaParse(userId, widgetId, jsonStr, renderInfo, renderTimerPtr); });
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
+  _rndrCmdQueue->submit([&] { _executeVegaParse(jsonStr, renderInfo, renderTimerPtr); });
 }
 
-AggDataMap QueryRenderManager::_getDistributedMergeData(const std::string& userId,
-                                                        const int widgetId) const {
+AggDataMap QueryRenderManager::_getDistributedMergeData(
+    const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << _activeItr->render_session << " != " << render_session;
   return _activeItr->renderer->getAggDataMapAndClearOpp();
 }
 
-void QueryRenderManager::_setDistributedMergeData(const std::string& userId,
-                                                  const int widgetId,
+void QueryRenderManager::_setDistributedMergeData(const RenderSession& render_session,
                                                   const AggDataMap& mergedData) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   _rndrCmdQueue->submit([&] { _activeItr->renderer->setAggDataMap(mergedData); });
 }
 
 RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
-    const std::string& userId,
-    const int widgetId,
+    const RenderSession& render_session,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << _activeItr->render_session << " != " << render_session;
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit([&] {
     rtn = _executeRender(
-        userId, widgetId, renderTimerPtr, [](const QueryRendererUqPtr& activeRenderer) {
+        render_session, renderTimerPtr, [](const QueryRendererUqPtr& activeRenderer) {
           return activeRenderer->renderRawData();
         });
   });
@@ -1892,48 +1865,48 @@ RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
 }
 
 RenderRequestInfo QueryRenderManager::_executeCustomDistributedRenderInternal(
-    const std::string& userId,
-    const int widgetId,
+    const RenderSession& render_session,
+
     QueryRenderCB queryRenderFunc,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit(
-      [&] { rtn = _executeRender(userId, widgetId, renderTimerPtr, queryRenderFunc); });
+      [&] { rtn = _executeRender(render_session, renderTimerPtr, queryRenderFunc); });
   return rtn;
 }
 
 PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
-    const std::string& userId,
-    const int widgetId,
+    const RenderSession& render_session,
     const std::string& jsonStr,
     const std::vector<RawRenderData>& buffers,
     const int compressionLevel) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   PngData rtn;
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   _rndrCmdQueue->submit([&] {
     rtn = _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel);
   });
   return rtn;
 }
 
-std::string QueryRenderManager::_getDistributedVegaMetaData(const std::string& userId,
-                                                            const int widgetId) const {
+std::string QueryRenderManager::_getDistributedVegaMetaData(
+    const RenderSession& render_session) const {
   CHECK(_activeItr != _rendererMap.end());
-  CHECK_EQ(_activeItr->userId, userId);
-  CHECK_EQ(_activeItr->widgetId, widgetId);
+  CHECK(_activeItr->render_session);
+  CHECK(*_activeItr->render_session == render_session)
+      << *_activeItr->render_session << " != " << render_session;
   return _activeItr->renderer->getVegaMetaData();
 }
 
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
-    const std::string& userId,
-    const int widgetId,
     const std::string& jsonStr,
     Executor* executor,
     RenderInfo* renderInfo,
@@ -1946,18 +1919,20 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
   auto renderTimerPtr = std::make_shared<RenderQueryExecuteTimer>();
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
+  CHECK(renderInfo->render_session);
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit(
       [&] {
-        if (!_hasUserWidgetInternal(userId, widgetId)) {
-          _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
+        if (!_hasRenderSessionInternal(*renderInfo->render_session)) {
+          _addRenderSessionInternal(renderInfo->render_session, doHitTest, doDepthTest);
         }
-        _setActiveUserWidgetInternal(userId, widgetId);
+        _setActiveRenderSessionInternal(*renderInfo->render_session);
 
         _activeItr->renderer->setQueryExecutionParams(
             executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
-        _executeVegaParse(userId, widgetId, jsonStr, renderInfo, renderTimerPtr);
-        rtn = _executeRender(userId, widgetId, renderTimerPtr, queryRenderFunc);
+        _executeVegaParse(jsonStr, renderInfo, renderTimerPtr);
+        rtn =
+            _executeRender(*renderInfo->render_session, renderTimerPtr, queryRenderFunc);
       },
       [this] {
         if (_activeItr != _rendererMap.end()) {
@@ -1968,55 +1943,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
   return rtn;
 }
 
-RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
-    const UserWidgetPair& userWidgetPair,
-    const std::string& jsonStr,
-    Executor* executor,
-    RenderInfo* renderInfo,
-    QueryParseCB queryParseFunc,
-    QueryExecCB queryExecFunc,
-    QueryRenderCB queryRenderFunc,
-    const bool doHitTest,
-    const bool doDepthTest,
-    const int16_t nodeIdx) {
-  return runCustomRenderRequest(userWidgetPair.first,
-                                userWidgetPair.second,
-                                jsonStr,
-                                executor,
-                                renderInfo,
-                                queryParseFunc,
-                                queryExecFunc,
-                                queryRenderFunc,
-                                doHitTest,
-                                doDepthTest,
-                                nodeIdx);
-}
-
 RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(
-    const UserWidgetPair& userWidgetPair,
-    const int16_t node_idx,
-    const std::string& jsonStr,
-    Executor* executor,
-    RenderInfo* renderInfo,
-    QueryParseCB queryParseFunc,
-    QueryExecCB queryExecFunc,
-    const bool doHitTest,
-    const bool doDepthTest) {
-  return runPixelDataRenderRequest(userWidgetPair.first,
-                                   userWidgetPair.second,
-                                   node_idx,
-                                   jsonStr,
-                                   executor,
-                                   renderInfo,
-                                   queryParseFunc,
-                                   queryExecFunc,
-                                   doHitTest,
-                                   doDepthTest);
-}
-
-RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(
-    const std::string& userId,
-    const int widgetId,
     const int16_t nodeIdx,
     const std::string& jsonStr,
     Executor* executor,
@@ -2025,9 +1952,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(
     QueryExecCB queryExecFunc,
     const bool doHitTest,
     const bool doDepthTest) {
-  return runCustomRenderRequest(userId,
-                                widgetId,
-                                jsonStr,
+  return runCustomRenderRequest(jsonStr,
                                 executor,
                                 renderInfo,
                                 queryParseFunc,
@@ -2040,9 +1965,7 @@ RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(
                                 nodeIdx);
 }
 
-RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& userId,
-                                                       const int widgetId,
-                                                       const std::string& jsonStr,
+RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& jsonStr,
                                                        Executor* executor,
                                                        RenderInfo* renderInfo,
                                                        QueryParseCB queryParseFunc,
@@ -2051,14 +1974,12 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& userId
                                                        const bool doHitTest,
                                                        const bool doDepthTest) {
   return runCustomRenderRequest(
-      userId,
-      widgetId,
       jsonStr,
       executor,
       renderInfo,
       queryParseFunc,
       queryExecFunc,
-      [this, &compressionLevel](const QueryRendererUqPtr& activeRenderer) {
+      [&compressionLevel](const QueryRendererUqPtr& activeRenderer) {
         auto pngdata = activeRenderer->renderToPng(compressionLevel);
         return std::string(std::string(pngdata.pngDataPtr.get(), pngdata.pngSize));
       },
@@ -2067,17 +1988,7 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& userId
 }
 
 PngData QueryRenderManager::compositeRenderDataToPng(
-    const UserWidgetPair& userWidgetPair,
-    const std::string& jsonStr,
-    const std::vector<RawRenderData>& buffers,
-    const int compressionLevel) {
-  return compositeRenderDataToPng(
-      userWidgetPair.first, userWidgetPair.second, jsonStr, buffers, compressionLevel);
-}
-
-PngData QueryRenderManager::compositeRenderDataToPng(
-    const std::string& userId,
-    const int widgetId,
+    const std::shared_ptr<const RenderSession> render_session,
     const std::string& jsonStr,
     const std::vector<RawRenderData>& buffers,
     const int compressionLevel) {
@@ -2085,7 +1996,7 @@ PngData QueryRenderManager::compositeRenderDataToPng(
   PngData rtn;
   _rndrCmdQueue->submit(
       [&] {
-        if (!_hasUserWidgetInternal(userId, widgetId)) {
+        if (!_hasRenderSessionInternal(*render_session)) {
           bool doHitTest = false;
           bool doDepthTest = false;
           for (auto& renderData : buffers) {
@@ -2099,9 +2010,9 @@ PngData QueryRenderManager::compositeRenderDataToPng(
               break;
             }
           }
-          _addUserWidgetInternal(userId, widgetId, doHitTest, doDepthTest);
+          _addRenderSessionInternal(render_session, doHitTest, doDepthTest);
         }
-        _setActiveUserWidgetInternal(userId, widgetId);
+        _setActiveRenderSessionInternal(*render_session);
 
         // NOTE: not setting the query execution parameters here.
         // This should allow the data structures to be built from
@@ -2118,15 +2029,14 @@ PngData QueryRenderManager::compositeRenderDataToPng(
   return rtn;
 }
 
-std::string QueryRenderManager::getVegaMetaData(const std::string& userId,
-                                                const int widgetId) const {
+std::string QueryRenderManager::getVegaMetaData(
+    const RenderSession& render_session) const {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
-  if (_activeItr == _rendererMap.end() || _activeItr->userId != userId ||
-      _activeItr->widgetId != widgetId) {
-    RUNTIME_EX_ASSERT(_hasUserWidgetInternal(userId, widgetId),
-                      "The user/widget id pair: " + userId + ":" +
-                          std::to_string(widgetId) + " does not exist.");
-    _rndrCmdQueue->submit([&] { _setActiveUserWidgetInternal(userId, widgetId); });
+  if (_activeItr == _rendererMap.end() || *_activeItr->render_session != render_session) {
+    RUNTIME_EX_ASSERT(
+        _hasRenderSessionInternal(render_session),
+        "Render session: " + std::string(render_session) + " does not exist.");
+    _rndrCmdQueue->submit([&] { _setActiveRenderSessionInternal(render_session); });
   }
 
   return _activeItr->renderer->getVegaMetaData();
@@ -2137,8 +2047,8 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
 
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "getIdAt(): There is no active user/widget id. Must set an active "
-                    "user/widget id before "
+                    "getIdAt(): There is no active render_session. Must set an active "
+                    "render_session before "
                     "requesting pixel data.");
 
   HitInfo hitInfo;
@@ -2162,8 +2072,8 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
 bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "getIdAt(): There is no active user/widget id. Must set an active "
-                    "user/widget id before "
+                    "getIdAt(): There is no active render_session. Must set an active "
+                    "render_session before "
                     "requesting table info.");
   return _activeItr->renderer->getVegaTableTypeWithTableId(tableId) ==
          QueryDataTableBaseType::POLY;
@@ -2195,7 +2105,7 @@ void QueryRenderManager::clearGpuMemory() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   _rndrCmdQueue->submit([&] {
     _rendererMap.clear();
-    _clearActiveUserWidget();
+    _clearActiveRenderSession();
     CHECK(_gpuCache);
     _gpuCache->clearGpuMemory();
   });
@@ -2204,7 +2114,7 @@ void QueryRenderManager::clearCpuMemory() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   _rndrCmdQueue->submit([&] {
     _rendererMap.clear();
-    _clearActiveUserWidget();
+    _clearActiveRenderSession();
     CHECK(_gpuCache);
     _gpuCache->clearCpuMemory();
   });

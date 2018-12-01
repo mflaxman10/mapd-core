@@ -9,14 +9,6 @@ using GpuId = uint32_t;
 
 struct PngData;
 
-struct UserWidgetIdPair {
-  const std::string userId;
-  const int widgetId;
-
-  UserWidgetIdPair(const std::string& userId, int widgetId)
-      : userId(userId), widgetId(widgetId) {}
-};
-
 struct RootPerGpuData;
 using RootPerGpuDataWkPtr = std::weak_ptr<RootPerGpuData>;
 using RootPerGpuDataShPtr = std::shared_ptr<RootPerGpuData>;
@@ -38,10 +30,6 @@ using RootCacheShPtr = std::shared_ptr<RootCache>;
 struct NonProjectionRenderQueryCache;
 using NPRQueryCacheShPtr = std::shared_ptr<NonProjectionRenderQueryCache>;
 
-std::string to_string(const UserWidgetIdPair& value);
-
 }  // namespace QueryRenderer
-
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::UserWidgetIdPair& value);
 
 #endif  // QUERYRENDERER_TYPES_H_

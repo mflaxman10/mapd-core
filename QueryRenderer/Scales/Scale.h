@@ -583,7 +583,7 @@ class Scale : public BaseScale {
       RUNTIME_EX_ASSERT(
           obj.IsObject(),
           RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getUserWidgetIds(), obj, "scale items must be objects."));
+              _ctx->getRenderSession(), obj, "scale items must be objects."));
 
       _domainPtr.initializeFromJSONObj(obj,
                                        objPath,
@@ -613,7 +613,7 @@ class Scale : public BaseScale {
 
         RUNTIME_EX_ASSERT(areTypesCompatible(_rangePtr.getType(), itemType),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getUserWidgetIds(),
+                              this->_ctx->getRenderSession(),
                               mitr->value,
                               "the scale \"" + this->_name + "\" has a range of type " +
                                   to_string(_rangePtr.getType()) +
@@ -638,7 +638,7 @@ class Scale : public BaseScale {
             getAccumulatorType() != AccumulatorType::DENSITY ||
                 dtype == QueryDataType::FLOAT || dtype == QueryDataType::DOUBLE,
             RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(),
+                _ctx->getRenderSession(),
                 obj,
                 "density accumulator scales must have floats/doubles as its domain "
                 "values which are used as percentages of the final accumulation "
@@ -942,7 +942,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
         RUNTIME_EX_ASSERT(
             itr->value.IsBool(),
             RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getUserWidgetIds(),
+                this->_ctx->getRenderSession(),
                 obj,
                 "the \"clamp\" property for linear scales must be a boolean."));
 
@@ -966,7 +966,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
         RUNTIME_EX_ASSERT(
             _validateInterpolator(interpType),
             RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getUserWidgetIds(),
+                this->_ctx->getRenderSession(),
                 obj,
                 "the \"interpolator\" property has an invalid type " +
                     to_string(interpType) + ". " + to_string(this->_type) +
@@ -1223,7 +1223,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
         RUNTIME_EX_ASSERT(
             itr->value.IsNumber(),
             RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getUserWidgetIds(),
+                this->_ctx->getRenderSession(),
                 obj,
                 "the \"exponent\" property for pow scales must be a number."));
 
@@ -1444,7 +1444,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
         RUNTIME_EX_ASSERT(
             itemType == this->_rangePtr.getType(),
             RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getUserWidgetIds(),
+                this->_ctx->getRenderSession(),
                 mitr->value,
                 "The scale \"" + this->_name + "\" has a type for its \"default\" (" +
                     to_string(itemType) + ") that is not the same type as its range (" +

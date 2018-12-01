@@ -46,7 +46,6 @@ class PendingRenderClosure {
 
   static PendingRenderClosure* create(const int64_t node_idx,
                                       std::unique_ptr<RelAlgExecutor>& ra_executor,
-                                      const Catalog_Namespace::SessionInfo& session_info,
                                       QueryRenderManager* render_manager,
                                       const std::string& vega_json,
                                       std::unique_ptr<RenderInfo>& render_info,
@@ -62,7 +61,6 @@ class PendingRenderClosure {
   PendingRenderClosure(const int64_t id,
                        const int64_t node_idx,
                        std::unique_ptr<RelAlgExecutor>& ra_executor,
-                       const Catalog_Namespace::SessionInfo& session_info,
                        QueryRenderManager* render_manager,
                        const std::string& vega_json,
                        std::unique_ptr<RenderInfo>& render_info,
@@ -75,7 +73,6 @@ class PendingRenderClosure {
   const int64_t id_;
   const int64_t node_idx_;
   std::unique_ptr<RelAlgExecutor> ra_executor_;
-  Catalog_Namespace::SessionInfo session_info_;
   QueryRenderManager* render_manager_;
   std::string vega_json_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;

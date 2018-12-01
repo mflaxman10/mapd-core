@@ -38,7 +38,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
       RUNTIME_EX_ASSERT(
           itr->value.IsObject(),
           RapidJSONUtils::getJsonParseErrorStr(
-              this->_ctx->getUserWidgetIds(),
+              this->_ctx->getRenderSession(),
               obj,
               "the \"bounds\" property for mercator projections must be an object."));
 
@@ -46,7 +46,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
       if ((itr = boundsObj.FindMember("x")) != boundsObj.MemberEnd()) {
         RUNTIME_EX_ASSERT(itr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getUserWidgetIds(),
+                              this->_ctx->getRenderSession(),
                               boundsObj,
                               "members of the \"bounds\" property for mercator "
                               "projections must contain arrays."));
@@ -55,7 +55,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
         RUNTIME_EX_ASSERT(xBoundsArr.Size() == 2 && xBoundsArr[0].IsNumber() &&
                               xBoundsArr[1].IsNumber(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getUserWidgetIds(),
+                              this->_ctx->getRenderSession(),
                               itr->value,
                               "the \"bounds\" property \"x\" array must be of size 2 and "
                               "each element must be a number."));
@@ -65,7 +65,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
       if ((itr = boundsObj.FindMember("y")) != boundsObj.MemberEnd()) {
         RUNTIME_EX_ASSERT(itr->value.IsArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getUserWidgetIds(),
+                              this->_ctx->getRenderSession(),
                               obj,
                               "members of the \"bounds\" property for mercator "
                               "projections must contain arrays."));
@@ -74,7 +74,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
         RUNTIME_EX_ASSERT(yBoundsArr.Size() == 2 && yBoundsArr[0].IsNumber() &&
                               yBoundsArr[1].IsNumber(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getUserWidgetIds(),
+                              this->_ctx->getRenderSession(),
                               itr->value,
                               "the \"bounds\" property \"y\" array must be of size 2 and "
                               "each element must be a number."));

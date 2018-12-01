@@ -15,7 +15,7 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
   RUNTIME_EX_ASSERT(
       obj.IsArray(),
       RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getUserWidgetIds(), obj, "Transforms must be defined by an array"));
+          ctx->getRenderSession(), obj, "Transforms must be defined by an array"));
 
   rapidjson::Value::ConstMemberIterator itr;
   const std::string typeProp = "type";
@@ -25,7 +25,7 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
     RUNTIME_EX_ASSERT(
         obj[i].IsObject(),
         RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getUserWidgetIds(),
+            ctx->getRenderSession(),
             obj,
             "All elements in a transform array must be objects. The element " +
                 RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
@@ -35,7 +35,7 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
         (itr = obj[i].FindMember(typeProp.c_str())) != obj[i].MemberEnd() &&
             itr->value.IsString(),
         RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getUserWidgetIds(),
+            ctx->getRenderSession(),
             obj,
             "Transform object " + RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
                 std::to_string(i) + " has an invalid \"" + typeProp + "\" property. \"" +
@@ -46,7 +46,7 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
     RUNTIME_EX_ASSERT(
         xformType >= 0,
         RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getUserWidgetIds(),
+            ctx->getRenderSession(),
             obj,
             "Transform object " + RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
                 std::to_string(i) + " has an invalid \"" + typeProp + "\" property \"" +

@@ -3,21 +3,18 @@
 
 namespace QueryRenderer {
 
-PendingRenderClosure::PendingRenderClosure(
-    const int64_t id,
-    const int64_t node_idx,
-    std::unique_ptr<RelAlgExecutor>& ra_executor,
-    const Catalog_Namespace::SessionInfo& session_info,
-    QueryRenderManager* render_manager,
-    const std::string& vega_json,
-    std::unique_ptr<RenderInfo>& render_info,
-    PendingQueryParseCB query_parse_cb,
-    PendingQueryExecCB query_exec_cb)
+PendingRenderClosure::PendingRenderClosure(const int64_t id,
+                                           const int64_t node_idx,
+                                           std::unique_ptr<RelAlgExecutor>& ra_executor,
+                                           QueryRenderManager* render_manager,
+                                           const std::string& vega_json,
+                                           std::unique_ptr<RenderInfo>& render_info,
+                                           PendingQueryParseCB query_parse_cb,
+                                           PendingQueryExecCB query_exec_cb)
     : parsed_(false)
     , id_(id)
     , node_idx_(node_idx)
     , ra_executor_(std::move(ra_executor))
-    , session_info_(std::move(session_info))
     , render_manager_(render_manager)
     , vega_json_(vega_json)
     , render_timer_(new RenderQueryExecuteTimer())
@@ -26,13 +23,13 @@ PendingRenderClosure::PendingRenderClosure(
     , query_exec_cb_(query_exec_cb)
     , render_lock_(new std::lock_guard<std::mutex>(render_manager->_renderMtx)) {
   CHECK(render_manager_ && render_info_);
+  CHECK(render_info->render_session);
   leaf_render_cleanup_.reset(new ScopeGuard([this] {
-    render_manager_->_cleanupDistributedRender(render_info_->session_id,
-                                               render_info_->render_widget_id);
+    render_manager_->_cleanupDistributedRender(*render_info_->render_session);
   }));
 
   auto my_parse_cb = std::bind(query_parse_cb_,
-                               session_info_,
+                               render_info->getSessionInfo(),
                                render_info_.get(),
                                std::placeholders::_1,
                                std::placeholders::_2,
@@ -41,7 +38,7 @@ PendingRenderClosure::PendingRenderClosure(
                                std::placeholders::_5);
 
   auto my_exec_cb = std::bind(query_exec_cb_,
-                              session_info_,
+                              render_info->getSessionInfo(),
                               render_info_.get(),
                               std::placeholders::_1,
                               std::placeholders::_2,
@@ -49,8 +46,7 @@ PendingRenderClosure::PendingRenderClosure(
                               std::placeholders::_4,
                               std::placeholders::_5);
 
-  render_manager_->_setDistributedExecutionParamsInternal(render_info_->session_id,
-                                                          render_info_->render_widget_id,
+  render_manager_->_setDistributedExecutionParamsInternal(render_info_->render_session,
                                                           ra_executor_->getExecutor(),
                                                           my_parse_cb,
                                                           my_exec_cb,
@@ -67,25 +63,21 @@ int64_t PendingRenderClosure::getId() const {
 ExecuteStepResult PendingRenderClosure::executeNextStep(const AggDataMap& merged_data) {
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
-  render_manager_->_setDistributedMergeData(
-      render_info_->session_id, render_info_->render_widget_id, merged_data);
+  render_manager_->_setDistributedMergeData(*render_info_->render_session, merged_data);
   if (!parsed_) {
-    render_manager_->_executeDistributedParseInternal(render_info_->session_id,
-                                                      render_info_->render_widget_id,
-                                                      vega_json_,
-                                                      render_info_.get(),
-                                                      render_timer_);
+    render_manager_->_executeDistributedParseInternal(
+        *render_info_->render_session, vega_json_, render_info_.get(), render_timer_);
     parsed_ = true;
   }
 
   CHECK(parsed_);
-  auto merge_data = render_manager_->_getDistributedMergeData(
-      render_info_->session_id, render_info_->render_widget_id);
+  auto merge_data =
+      render_manager_->_getDistributedMergeData(*render_info_->render_session);
   if (merge_data.size()) {
     return {std::move(merge_data), RenderRequestInfo()};
   }
   auto render_data = render_manager_->_executeDistributedRenderInternal(
-      render_info_->session_id, render_info_->render_widget_id, render_timer_);
+      *render_info_->render_session, render_timer_);
 
   return {AggDataMap(), std::move(render_data)};
 }
@@ -108,7 +100,6 @@ void PendingRenderClosure::flushWithExternalLock() {
 PendingRenderClosure* PendingRenderClosure::create(
     const int64_t node_idx,
     std::unique_ptr<RelAlgExecutor>& ra_executor,
-    const Catalog_Namespace::SessionInfo& session_info,
     QueryRenderManager* render_manager,
     const std::string& vega_json,
     std::unique_ptr<RenderInfo>& render_info,
@@ -124,7 +115,6 @@ PendingRenderClosure* PendingRenderClosure::create(
                                    new PendingRenderClosure(pending_render_next_id_,
                                                             node_idx,
                                                             ra_executor,
-                                                            session_info,
                                                             render_manager,
                                                             vega_json,
                                                             render_info,

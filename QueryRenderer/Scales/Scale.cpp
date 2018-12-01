@@ -588,7 +588,7 @@ void BaseScale::bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
 }
 
 std::string BaseScale::_printInfo() const {
-  return "(name: " + _name + ") " + to_string(_ctx->getUserWidgetIds());
+  return "(name: " + _name + ") " + std::string(_ctx->getRenderSession());
 }
 
 bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
@@ -608,7 +608,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
 
     RUNTIME_EX_ASSERT(itemType == QueryDataType::STRING,
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getUserWidgetIds(),
+                          _ctx->getRenderSession(),
                           mitr->value,
                           "scale \"" + _name + "\" accumulator must be a string."));
 
@@ -632,7 +632,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
 
       RUNTIME_EX_ASSERT((mitr = obj.FindMember(densityMax.c_str())) != obj.MemberEnd(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             obj,
                             "A \"" + densityMax +
                                 "\" attribute is missing which is required for "
@@ -643,7 +643,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
                             itemType == QueryDataType::INT ||
                             itemType == QueryDataType::STRING,
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             obj,
                             "Density max must be an integer or the string \"max\"."));
 
@@ -652,7 +652,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
         RUNTIME_EX_ASSERT(val == "max" || (_findStdDev = (val == "1stStdDev")) ||
                               (_findStdDev = (val == "2ndStdDev")),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               obj,
                               "Density max must be an integer or the string \"max\", "
                               "\"1stStdDev\", or \"2ndStdDev\"."));
@@ -676,7 +676,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
         RUNTIME_EX_ASSERT(
             mitr->value.GetInt() >= 0,
             RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getUserWidgetIds(), obj, "Density max must be an integer > 0."));
+                _ctx->getRenderSession(), obj, "Density max must be an integer > 0."));
 
         _maxDensity = static_cast<uint32_t>(mitr->value.GetInt());
       } else {
@@ -689,7 +689,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
                               itemType == QueryDataType::INT ||
                               itemType == QueryDataType::STRING,
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               obj,
                               "Density min must be an integer or the string \"min\"."));
 
@@ -699,7 +699,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
           RUNTIME_EX_ASSERT(val == "min" || (useStdDev = (val == "-1stStdDev")) ||
                                 (useStdDev = (val == "-2ndStdDev")),
                             RapidJSONUtils::getJsonParseErrorStr(
-                                _ctx->getUserWidgetIds(),
+                                _ctx->getRenderSession(),
                                 obj,
                                 "Density min must be an integer or the string \"min\", "
                                 "\"-1stStdDev\", or \"-2ndStdDev\"."));
@@ -723,7 +723,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
           RUNTIME_EX_ASSERT(
               mitr->value.GetInt() >= 0,
               RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getUserWidgetIds(), obj, "Density min must be an integer > 0."));
+                  _ctx->getRenderSession(), obj, "Density min must be an integer > 0."));
 
           _minDensity = static_cast<uint32_t>(mitr->value.GetInt());
         } else {
@@ -740,7 +740,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
 
       RUNTIME_EX_ASSERT((mitr = obj.FindMember(pctCat.c_str())) != obj.MemberEnd(),
                         RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getUserWidgetIds(),
+                            _ctx->getRenderSession(),
                             obj,
                             "A \"" + pctCat +
                                 "\" attribute is missing which is required for "
@@ -759,7 +759,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
           (mitr = obj.FindMember(pctCatMargin.c_str())) != obj.MemberEnd()) {
         RUNTIME_EX_ASSERT(mitr->value.IsNumber(),
                           RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getUserWidgetIds(),
+                              _ctx->getRenderSession(),
                               obj,
                               "A \"" + pctCatMargin +
                                   "\" attribute must be a numeric value for "
@@ -793,7 +793,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
       }
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getUserWidgetIds(),
+          _ctx->getRenderSession(),
           mitr->value,
           "scale \"" + _name + "\" accumulator \"" + accumTypeStr +
               "\" is not a supported accumulation type."));
@@ -802,7 +802,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
     RUNTIME_EX_ASSERT(
         (_accumTypeMask & static_cast<uint8_t>(type)) > 0,
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getUserWidgetIds(),
+            _ctx->getRenderSession(),
             obj,
             "Scale of type " + to_string(_type) +
                 " does not support an accumulator of type " + to_string(type) + "."));

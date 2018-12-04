@@ -23,13 +23,13 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
     , query_exec_cb_(query_exec_cb)
     , render_lock_(new std::lock_guard<std::mutex>(render_manager->_renderMtx)) {
   CHECK(render_manager_ && render_info_);
-  CHECK(render_info->render_session);
+  CHECK(render_info_->render_session);
   leaf_render_cleanup_.reset(new ScopeGuard([this] {
     render_manager_->_cleanupDistributedRender(*render_info_->render_session);
   }));
 
   auto my_parse_cb = std::bind(query_parse_cb_,
-                               render_info->getSessionInfo(),
+                               render_info_->getSessionInfo(),
                                render_info_.get(),
                                std::placeholders::_1,
                                std::placeholders::_2,
@@ -38,7 +38,7 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
                                std::placeholders::_5);
 
   auto my_exec_cb = std::bind(query_exec_cb_,
-                              render_info->getSessionInfo(),
+                              render_info_->getSessionInfo(),
                               render_info_.get(),
                               std::placeholders::_1,
                               std::placeholders::_2,

@@ -469,6 +469,7 @@ AggregatedResult LeafAggregator::execute(
             auto unserialized_result_set =
                 ResultSet::unserialize(uncompressed_result, ra_executor.getExecutor());
 
+            std::lock_guard<std::mutex> lock(leaves_mutex);
             target_infos = unserialized_result_set->getTargetInfos();
             if (leaf_idx == 0) {
               execution_finished = step_result.execution_finished;

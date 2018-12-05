@@ -213,6 +213,7 @@ void run_warmup_queries(mapd::shared_ptr<MapDHandler> handler,
   }
 }
 
+#ifdef MAPD_EDITION_EE
 namespace {
 void initialize_blosc(std::string& compressor_name) {
   const auto compressor = BloscCompressor::getCompressor();
@@ -230,8 +231,8 @@ void initialize_blosc(std::string& compressor_name) {
                << "Try to use default compressor for the session.";
   }
 }
-
 }  // namespace
+#endif
 
 int main(int argc, char** argv) {
   int http_port = 9090;

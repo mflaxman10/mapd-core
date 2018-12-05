@@ -52,7 +52,9 @@ class QueryAccumTxPool {
  public:
   static const uint32_t maxTextures;
 
-  QueryAccumTxPool(::GfxDriver::GL::OpenGLContextShPtr& glContextPtr,
+  QueryAccumTxPool(const size_t start_tx_width,
+                   const size_t start_tx_height,
+                   ::GfxDriver::GL::OpenGLContextShPtr& glContextPtr,
                    QueryRenderCompositorShPtr compositorPtr);
   ~QueryAccumTxPool();
 
@@ -80,7 +82,7 @@ class QueryAccumTxPool {
                  uint32_t height,
                  uint32_t idx,
                  uint32_t numTextures);
-  void _initialize(uint32_t width, uint32_t height, uint32_t numTextures);
+  void _initialize(const uint32_t numTextures);
   void _cleanupUnusedTxs();
   RenderAccumStats _runExtentsPass(::GfxDriver::GL::OpenGLContextShPtr& glContextPtr,
                                    ::GfxDriver::GL::GLTexture2dShPtr& extentTx,
@@ -145,6 +147,9 @@ class QueryAccumTxPool {
           ::boost::multi_index::
               member<TxContainer, ::GfxDriver::GL::GLTexture2dShPtr, &TxContainer::tx>>>>
       TxMap;
+
+  size_t _tx_width;
+  size_t _tx_height;
 
   ::GfxDriver::GL::OpenGLContextWkPtr _glContextWkPtr;
   QueryRenderCompositorWkPtr _compositorPtr;

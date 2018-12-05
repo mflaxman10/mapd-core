@@ -168,12 +168,24 @@ std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width,
                                                             const int height) const {
   std::vector<uint32_t> data;
   if (!accumData.empty()) {
-    const auto accumLayerSz = width * height;
-    const auto accumLayerBytes = accumLayerSz * sizeof(int32_t);
-    data.resize(accumLayerSz);
     const auto compressor = BloscCompressor::getCompressor();
-    compressor->decompressOrMemcpy(
-        (uint8_t*)&accumData[0], accumData.size(), (uint8_t*)&data[0], accumLayerBytes);
+    // we don't know the depth of the accumulation data here, so we need to get the
+    // decompressed size from the compressor
+    size_t compressed_size, decompressed_size, block_size;
+    compressor->getBloscBufferSizes(
+        accumData.data(), &compressed_size, &decompressed_size, &block_size);
+    if (compressed_size) {
+      CHECK_EQ(compressed_size, accumData.size());
+      CHECK_LT(compressed_size, decompressed_size);
+      CHECK_EQ(decompressed_size % sizeof(uint32_t), 0);
+      data.resize(decompressed_size / sizeof(uint32_t));
+      compressor->decompress(
+          accumData.data(), reinterpret_cast<uint8_t*>(data.data()), decompressed_size);
+    } else {
+      CHECK_EQ(accumData.size() % sizeof(uint32_t), 0);
+      data.resize(accumData.size() / sizeof(uint32_t));
+      std::memcpy(data.data(), accumData.data(), accumData.size());
+    }
   }
   return data;
 }

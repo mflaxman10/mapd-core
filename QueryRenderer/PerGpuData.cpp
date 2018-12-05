@@ -111,7 +111,11 @@ QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
     auto glContextPtr =
         std::dynamic_pointer_cast<::GfxDriver::GL::OpenGLContext>(deviceContextPtr);
     CHECK(glContextPtr);
-    accumTxPoolPtr.reset(new QueryAccumTxPool(glContextPtr, compositorPtr));
+    CHECK(msFramebufferPtr);
+    accumTxPoolPtr.reset(new QueryAccumTxPool(msFramebufferPtr->getWidth(),
+                                              msFramebufferPtr->getHeight(),
+                                              glContextPtr,
+                                              compositorPtr));
   }
 
   return accumTxPoolPtr;

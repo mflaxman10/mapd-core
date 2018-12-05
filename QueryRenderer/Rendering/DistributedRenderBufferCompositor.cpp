@@ -282,7 +282,7 @@ void DistributedRenderBufferCompositor::render(
               CHECK(geomConfigs.size() >= 1 && geomConfigs[0]->hasAccumulator());
               auto scalePtr = geomConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
-              scalePtr->_initGpuResources(ctx.get(), false);
+              scalePtr->_initGpuResources(ctx.get(), true);
 
               glContext->bindFramebuffer(rndrFbo,
                                          ::GfxDriver::GL::FboBind::READ_AND_DRAW);

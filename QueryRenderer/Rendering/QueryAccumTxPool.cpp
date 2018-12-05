@@ -25,9 +25,13 @@ bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
 
 const uint32_t QueryAccumTxPool::maxTextures = 500;
 
-QueryAccumTxPool::QueryAccumTxPool(OpenGLContextShPtr& glContextPtr,
+QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
+                                   const size_t start_tx_height,
+                                   OpenGLContextShPtr& glContextPtr,
                                    QueryRenderCompositorShPtr compositorPtr)
-    : _glContextWkPtr(glContextPtr)
+    : _tx_width(start_tx_width)
+    , _tx_height(start_tx_height)
+    , _glContextWkPtr(glContextPtr)
     , _compositorPtr(compositorPtr)
     , _inactiveAccumTxQueue(&QueryAccumTxPool::containerCmp) {
   CHECK(glContextPtr);
@@ -69,9 +73,7 @@ void QueryAccumTxPool::_createTx(::GfxDriver::GL::GLResourceManagerShPtr& rsrcMg
   }
 }
 
-void QueryAccumTxPool::_initialize(uint32_t width,
-                                   uint32_t height,
-                                   uint32_t numTextures) {
+void QueryAccumTxPool::_initialize(const uint32_t numTextures) {
   // NOTE: call of this function must lock the _poolMtx
 
   OpenGLContextShPtr glContextPtr = _glContextWkPtr.lock();
@@ -85,11 +87,11 @@ void QueryAccumTxPool::_initialize(uint32_t width,
 
     if (itr == _inactiveAccumTxQueue.end()) {
       for (uint32_t j = i; j < numTextures; ++j) {
-        _createTx(rsrcMgr, width, height, j, numTextures);
+        _createTx(rsrcMgr, _tx_width, _tx_height, j, numTextures);
       }
       break;
     } else if ((*itr)->accumTxIdx > i) {
-      _createTx(rsrcMgr, width, height, i, numTextures);
+      _createTx(rsrcMgr, _tx_width, _tx_height, i, numTextures);
     } else {
       itr++;
     }
@@ -129,9 +131,12 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
 GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t height) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
+  CHECK_LE(width, _tx_width);
+  CHECK_LE(height, _tx_height);
+
   GLTexture2dShPtr rtn;
 
-  _initialize(width, height, 1);
+  _initialize(1);
 
   auto itr = _inactiveAccumTxQueue.begin();
   CHECK(itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx == 0);
@@ -139,15 +144,14 @@ GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t h
   rtn = (*itr)->tx;
   _inactiveAccumTxQueue.erase(itr);
 
-  auto widthToUse = std::max(width, rtn->getWidth());
-  auto heightToUse = std::max(height, rtn->getHeight());
-
-  if (widthToUse > rtn->getWidth() || heightToUse > rtn->getHeight()) {
-    rtn->resize(widthToUse, heightToUse);
-  }
+  // What if the consumer of the texture resizes it outside of here?
+  // Should we check that here? Currently that isn't done, but what if
+  // the consumer does that?
+  CHECK_EQ(rtn->getWidth(), _tx_width);
+  CHECK_EQ(rtn->getHeight(), _tx_height);
 
   // TODO(croot): clear the texture with the clear pbo before returning
-  rtn->clearRegion(0, 0, widthToUse, heightToUse);
+  rtn->clearRegion(0, 0, width, height);
 
   return rtn;
 }
@@ -157,9 +161,12 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(uint32_t widt
                                                                    uint32_t numTextures) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
+  CHECK_LE(width, _tx_width);
+  CHECK_LE(height, _tx_height);
+
   std::vector<GLTexture2dShPtr> rtn(numTextures);
 
-  _initialize(width, height, numTextures);
+  _initialize(numTextures);
 
   GLTexture2dShPtr txPtr;
   decltype(_inactiveAccumTxQueue)::iterator itr, nextitr;
@@ -178,10 +185,11 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(uint32_t widt
     _inactiveAccumTxQueue.erase(itr);
     itr = nextitr;
 
-    auto widthToUse = std::max(width, txPtr->getWidth());
-    auto heightToUse = std::max(height, txPtr->getHeight());
-
-    txPtr->resize(widthToUse, heightToUse);
+    // What if the consumer of the texture resizes it outside of here?
+    // Should we check that here? Currently that isn't done, but what if
+    // the consumer does that?
+    CHECK_EQ(txPtr->getWidth(), _tx_width);
+    CHECK_EQ(txPtr->getHeight(), _tx_height);
 
     // TODO(croot): clear the texture before returning
     txPtr->clearRegion(0, 0, width, height);
@@ -463,6 +471,8 @@ void QueryAccumTxPool::resize(uint32_t width, uint32_t height) {
 
     item->tx->resize(myWidth, myHeight);
   }
+  _tx_width = width;
+  _tx_height = height;
 }
 
 }  // namespace QueryRenderer

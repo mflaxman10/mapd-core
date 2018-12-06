@@ -18,7 +18,7 @@
 namespace QueryRenderer {
 
 struct RapidJSONUtils {
-  typedef std::shared_ptr<rapidjson::Value> JsonCachePtr;
+  typedef std::unique_ptr<rapidjson::Value> JsonCacheUqPtr;
 
   static std::string getPointerPath(const rapidjson::Pointer& ptr);
 

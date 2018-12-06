@@ -157,23 +157,17 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
 }
 
 void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdate) {
-  std::shared_ptr<rapidjson::Document> objPtr(new rapidjson::Document());
+  auto jsonDocumentPtr = std::make_unique<rapidjson::Document>();
 
-  objPtr->Parse(configJSON.c_str());
+  jsonDocumentPtr->Parse(configJSON.c_str());
 
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
-      !objPtr->HasParseError(),
+      !jsonDocumentPtr->HasParseError(),
       RapidJSONUtils::getJsonParseErrorStr(
-          "json offset: " + std::to_string(objPtr->GetErrorOffset()) +
-          ", error: " + rapidjson::GetParseError_En(objPtr->GetParseError())));
+          "json offset: " + std::to_string(jsonDocumentPtr->GetErrorOffset()) +
+          ", error: " + rapidjson::GetParseError_En(jsonDocumentPtr->GetParseError())));
 
-  _initFromJSON(objPtr);
-}
-
-void QueryRenderer::_initFromJSON(
-    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-    bool forceUpdate) {
   rapidjson::Pointer rootPath;
   rapidjson::Value* obj = jsonDocumentPtr.get();
 
@@ -574,7 +568,9 @@ void QueryRenderer::_initFromJSON(
       }
     }
 
-    _ctx->_jsonCache = jsonDocumentPtr;
+    // setting ownership of the json document to the ctx.
+    // NOTE: jsonDocumentPtr should not be used after this point
+    _ctx->_jsonCache = std::move(jsonDocumentPtr);
 
     // now fire events so dependencies are cleaned and validated
     for (size_t i = 0; i < dataEvents.size(); ++i) {
@@ -692,23 +688,6 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
 void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdate) {
   try {
     _initFromJSON(configJSON, forceUpdate);
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
-    _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
-  }
-}
-
-void QueryRenderer::setJSONDocument(
-    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-    bool forceUpdate) {
-  try {
-    _initFromJSON(jsonDocumentPtr, forceUpdate);
   } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
     _clearAll();
     throw e;

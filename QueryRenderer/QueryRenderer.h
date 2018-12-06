@@ -44,8 +44,6 @@ class QueryRenderer {
   void setWidthHeight(size_t width, size_t height);
 
   void setJSONConfig(const std::string& configJSON, bool forceUpdate = false);
-  void setJSONDocument(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-                       bool forceUpdate = false);
 
   void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
@@ -105,8 +103,6 @@ class QueryRenderer {
   void _clearGpuResources();
   void _clearAll(bool preserveDimensions = false);
 
-  void _initFromJSON(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-                     bool forceUpdate = false);
   void _initFromJSON(const std::string& configJSON, bool forceUpdate = false);
   void _resizeFramebuffers(int width, int height);
 

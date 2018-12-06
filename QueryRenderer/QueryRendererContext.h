@@ -68,7 +68,7 @@ class QueryRendererContext {
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
   int16_t getNodeIdx() const { return nodeIdx_; }
 
-  const RapidJSONUtils::JsonCachePtr& getJsonCachePtr() { return _jsonCache; }
+  const rapidjson::Value* getJsonCachePtr() { return _jsonCache.get(); }
 
   RootCacheShPtr getRootGpuCache() { return _qrmGpuCache.lock(); }
   QueryRenderCompositorShPtr getCompositorPtr() {
@@ -250,7 +250,7 @@ class QueryRendererContext {
   bool _doDepthTest;
   bool _supportsInt64;
 
-  RapidJSONUtils::JsonCachePtr _jsonCache;
+  RapidJSONUtils::JsonCacheUqPtr _jsonCache;
 
   RefCallbackId _currCbId;
   EventCallbacksMap _eventCallbacksMap;

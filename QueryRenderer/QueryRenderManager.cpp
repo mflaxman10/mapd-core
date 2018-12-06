@@ -1603,33 +1603,8 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
 // other
 //
 
-void QueryRenderManager::_configureRenderInternal(
-    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr) {
-  _activeItr->renderer->setJSONDocument(jsonDocumentPtr, false);
-}
-
 void QueryRenderManager::_configureRenderInternal(const std::string& jsonDocumentStr) {
   _activeItr->renderer->setJSONConfig(jsonDocumentStr, false);
-}
-
-void QueryRenderManager::configureRender(
-    const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-    Executor* executor) {
-  // DEPRECATED
-  std::lock_guard<std::mutex> render_lock(_renderMtx);
-
-  RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "ConfigureRender: There is no active render session. Must set a "
-                    "render session active before configuring the render.");
-
-  _rndrCmdQueue->submit([&] {
-    // need to update the data layout of the query result buffer before building up
-    // from the json obj
-    if (executor) {
-      _activeItr->renderer->updateResultsPostQuery(executor);
-    }
-    _configureRenderInternal(jsonDocumentPtr);
-  });
 }
 
 size_t QueryRenderManager::getNumGpus() const {

@@ -234,8 +234,6 @@ class QueryRenderManager {
       const QueryDataLayoutShPtr& ssboLayoutPtr);
 
   /* Deprecated render API */
-  void configureRender(const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr,
-                       Executor* executor = nullptr);
   void render();
   RawRenderData renderAndGetPixelData();
   PngData renderToPng(const int compressionLevel = -1);
@@ -381,8 +379,6 @@ class QueryRenderManager {
   void _removeRenderSessionInternal(const RenderSession& render_session);
   void _removeSessionIdInternal(const SessionId& session_id);
   void _setActiveRenderSessionInternal(const RenderSession& render_session) const;
-  void _configureRenderInternal(
-      const std::shared_ptr<rapidjson::Document>& jsonDocumentPtr);
   void _configureRenderInternal(const std::string& jsonDocumentStr);
   void _renderInternal();
   PngData _renderToPngInternal(int compressionLevel = -1);

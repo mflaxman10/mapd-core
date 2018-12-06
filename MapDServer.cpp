@@ -427,14 +427,6 @@ int main(int argc, char** argv) {
       "res-gpu-mem",
       po::value<size_t>(&reserved_gpu_mem)->default_value(reserved_gpu_mem),
       "Reserved memory for GPU, not use mapd allocator");
-#ifdef HAVE_RENDERING
-  // Deprecated on 2017-04-09
-  desc_adv.add_options()("disable-rendering",
-                         po::value<bool>(&enable_rendering)
-                             ->default_value(enable_rendering)
-                             ->implicit_value(false),
-                         "Deprecated, use --rendering=false");
-#endif  // HAVE_RENDERING
   desc_adv.add_options()("disable-legacy-syntax",
                          po::value<bool>(&enable_legacy_syntax)
                              ->default_value(enable_legacy_syntax)

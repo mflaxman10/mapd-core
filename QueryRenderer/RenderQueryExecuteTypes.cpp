@@ -18,7 +18,7 @@ RawPassData::RawPassData(const int width,
   pixels.resize(pixelBytes);
   const auto compressor = BloscCompressor::getCompressor();
   const auto updated_len = compressor->compressOrMemcpy(
-      (uint8_t*)inPixels.get(), (uint8_t*)&pixels[0], pixelBytes);
+      (uint8_t*)inPixels.get(), (uint8_t*)&pixels[0], pixelBytes, 0);
   pixels.resize(updated_len);
   _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
 }
@@ -54,7 +54,7 @@ RawPassData::RawPassData(const int width,
 
   const auto compressor = BloscCompressor::getCompressor();
   auto updated_len =
-      compressor->compressOrMemcpy((uint8_t*)rawInData, &accumData[0], fullBytes);
+      compressor->compressOrMemcpy((uint8_t*)rawInData, &accumData[0], fullBytes, 0);
 
   accumData.resize(updated_len);
 
@@ -72,18 +72,18 @@ void RawPassData::_initIdData(const int width,
   if (inRowIdsA) {
     rowIdsA.resize(idBytes);
     const auto compressedRowIdA_len =
-        compressor->compressOrMemcpy((uint8_t*)inRowIdsA.get(), &rowIdsA[0], idBytes);
+        compressor->compressOrMemcpy((uint8_t*)inRowIdsA.get(), &rowIdsA[0], idBytes, 0);
     rowIdsA.resize(compressedRowIdA_len);
 
     tableIds.resize(idBytes);
-    const auto compressedTableId_len =
-        compressor->compressOrMemcpy((uint8_t*)inTableIds.get(), &tableIds[0], idBytes);
+    const auto compressedTableId_len = compressor->compressOrMemcpy(
+        (uint8_t*)inTableIds.get(), &tableIds[0], idBytes, 0);
     tableIds.resize(compressedTableId_len);
 
     if (inRowIdsB) {
       rowIdsB.resize(idBytes);
-      const auto compressedRowIdsB_len =
-          compressor->compressOrMemcpy((uint8_t*)inRowIdsB.get(), &rowIdsB[0], idBytes);
+      const auto compressedRowIdsB_len = compressor->compressOrMemcpy(
+          (uint8_t*)inRowIdsB.get(), &rowIdsB[0], idBytes, 0);
       rowIdsB.resize(compressedRowIdsB_len);
     } else {
       rowIdsB.clear();

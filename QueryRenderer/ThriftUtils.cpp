@@ -208,13 +208,11 @@ TRenderDatum convert_vector_anydatatype_to_thrift(
   compressed_data.resize(bytesz);
   const auto compressor = BloscCompressor::getCompressor();
 
-  // TODO(croot): expose an option for the compression level, or use a env-defined
-  // variable: see: https://github.com/Blosc/c-blosc/blob/master/blosc/blosc.h#L179
   try {
     newsz = compressor->compress(
-        (uint8_t*)dataptr, bytesz, (uint8_t*)&compressed_data[0], bytesz);
+        (uint8_t*)dataptr, bytesz, (uint8_t*)&compressed_data[0], bytesz, 0);
     rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), newsz);
-  } catch (CompressionFailedError e) {
+  } catch (const CompressionFailedError& e) {
     rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
   }
 

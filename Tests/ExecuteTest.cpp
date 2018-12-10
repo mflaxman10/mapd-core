@@ -22,6 +22,7 @@
 #include "../QueryEngine/Execute.h"
 #include "../QueryEngine/RelAlgExecutionDescriptor.h"
 #include "../QueryRunner/QueryRunner.h"
+#include "../Shared/Compressor.h"
 #include "../Shared/ConfigResolve.h"
 #include "../Shared/TimeGM.h"
 #include "../SqliteConnector/SqliteConnector.h"
@@ -46,6 +47,7 @@ extern bool g_aggregator;
 
 extern int g_test_against_columnId_gap;
 extern bool g_enable_smem_group_by;
+extern size_t g_compression_limit_bytes;
 
 extern bool g_enable_overlaps_hashjoin;
 
@@ -12977,7 +12979,6 @@ int main(int argc, char** argv) {
       po::value<std::vector<std::string>>(),
       "a string-servers (host:port), use multiple times to define multiple servers");
 #endif
-
   desc.add_options()(
       "test-help",
       "Print all ExecuteTest specific options (for gtest options use `--help`).");
@@ -12997,6 +12998,8 @@ int main(int argc, char** argv) {
   }
 
 #ifdef MAPD_EDITION_EE
+
+  g_compression_limit_bytes = 128;
   std::vector<std::string> string_servers;
   if (vm.count("string-server")) {
     string_servers =

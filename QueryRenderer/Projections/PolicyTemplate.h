@@ -9,12 +9,16 @@ using ::GfxDriver::GL::GLBufferLayoutShPtr;
 
 class ProjectionTransformationPolicy {
  public:
-  virtual void x(void* handle,
+  virtual void x(int8_t* handle,
                  uint64_t num_bytes,
-                 const GLBufferLayoutShPtr& data_layout) const = 0;
-  virtual void y(void* handle,
+                 const GLBufferLayoutShPtr& data_layout,
+                 const std::string& x_attr_name,
+                 const int64_t* const invalidkey) const = 0;
+  virtual void y(int8_t* handle,
                  uint64_t num_bytes,
-                 const GLBufferLayoutShPtr& data_layout) const = 0;
+                 const GLBufferLayoutShPtr& data_layout,
+                 const std::string& y_attr_name,
+                 const int64_t* const invalidkey) const = 0;
 };
 
 }  // namespace QueryRenderer

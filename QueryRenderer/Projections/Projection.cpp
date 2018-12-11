@@ -6,6 +6,10 @@
 
 #include "Mercator/MercatorPolicy.h"
 
+#ifdef HAVE_CUDA
+#include <thrust/device_ptr.h>
+#endif  // HAVE_CUDA
+
 namespace QueryRenderer {
 
 void Projection::updateShaderFunction(
@@ -90,55 +94,130 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
 void MercatorProjection::applyProjectionTransformToData(
     const QueryDataTableShPtr data_ptr,
     const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-    const RootCache* root_cache_ptr) const {
+    const RootCache* root_cache_ptr,
+    const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
 #ifdef HAVE_CUDA
-  if (!data_ptr->hasData()) {
+  if (!data_ptr->hasData() || !coord_prop_info.size()) {
     // early out
+    // TODO(croot): what about if a user puts in a uniform for x/y?
+    // For example:
+    //
+    //   {
+    //     ...,
+    //     "projections": [
+    //       {
+    //         "type": "mercator",
+    //         "name": "merc",
+    //         ...
+    //       }
+    //     ],
+    //     "marks": [
+    //       {
+    //         "type": "point",
+    //         ...
+    //         "properties": {
+    //           "x": 0,
+    //           "y": 0,
+    //           ...
+    //         },
+    //         "transform": {
+    //           "projection": "merc"
+    //         }
+    //       }
+    //     ]
+    //   }
+    //
+    // Should we properly handle this case? If so, how do we apply? If we use uniform
+    // buffers (see: https://github.com/omnisci/mapd-core-internal/issues/2780), then we
+    // can continue to use the code below as long as getDataLayoutForAttribute() works
+    // with uniform buffers too
     return;
   }
-  auto query_data_layout = getDataLayoutForAttribute(data_ptr, "x");
-  CHECK(query_data_layout == getDataLayoutForAttribute(data_ptr, "y"));
 
-  if (query_data_layout && !query_data_layout->hasSpatialProjection()) {
-    const auto gl_layout = data_ptr->getAttributeGLDataLayout("x");
+  CudaMappedBuffers::InputMap inputs;
+  std::unordered_map<std::string, std::string> xy_map;
 
-    CudaMappedBuffers::InputMap inputs;
-    inputs.emplace("x", query_data_layout->getAttrSQLTypeInfoRef("x"), gl_layout);
+  for (const auto& coord_prop : coord_prop_info) {
+    // NOTE: it is assumed here that the x/y attrs for each coordinate exist in the same
+    // buffer
+    const auto x_col = coord_prop.getXAttr();
+    const auto y_col = coord_prop.getYAttr();
 
-    CudaMappedBuffers mappedBuffers(cuda_mgr_ptr, root_cache_ptr);
-    auto bufferInfo = mappedBuffers.getCudaBuffersForInputs(data_ptr, inputs);
-
-    auto perGpuWork =
-        [cuda_mgr_ptr, &gl_layout](
-            const size_t gpu_idx,
-            const std::unordered_map<QueryBufferShPtr, CudaHandle>& buffer_map) {
-          cuda_mgr_ptr->setContext(gpu_idx);
-          for (const auto& buf_itr : buffer_map) {
-            Projection::applyProjectionTransform(buf_itr.second.handle,
-                                                 buf_itr.second.numBytes,
-                                                 gl_layout,
-                                                 MercatorTransformationPolicy());
-          }
-        };
-
-    if (mappedBuffers.mapped_buffers.size() == 1) {
-      const auto gpu_itr = mappedBuffers.mapped_buffers.begin();
-      perGpuWork(gpu_itr->first, gpu_itr->second);
+    if (x_col && y_col) {
+      const auto& x_attr = *x_col;
+      const auto& y_attr = *y_col;
+      auto query_data_layout = getDataLayoutForAttribute(data_ptr, x_attr);
+      CHECK(query_data_layout == getDataLayoutForAttribute(data_ptr, y_attr));
+      if (query_data_layout) {
+        query_data_layout->setSpatialProjection(ProjectionType::MERCATOR);
+        if (!query_data_layout->hasSpatialProjectionForAttr(x_attr)) {
+          query_data_layout->setSpatialProjectionForAttr(x_attr, true);
+          const auto gl_layout = data_ptr->getAttributeGLDataLayout(x_attr);
+          inputs.emplace(
+              x_attr, query_data_layout->getAttrSQLTypeInfoRef(x_attr), gl_layout);
+          xy_map.insert({x_attr, y_attr});
+        }
+      }
     } else {
-      std::vector<std::future<void>> threads;
-      for (const auto& gpu_itr : mappedBuffers.mapped_buffers) {
-        threads.push_back(
-            std::async(std::launch::async, perGpuWork, gpu_itr.first, gpu_itr.second));
-      }
-      for (auto& child : threads) {
-        child.wait();
-      }
-      for (auto& child : threads) {
-        child.get();
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          "Applying projections to mark coordinate properties \"" +
+          coord_prop.x_prop->getName() + "\" (" +
+          RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) + ") and \"" +
+          coord_prop.y_prop->getName() + "\" (" +
+          RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
+          ") is not currently supported for non data referenced properties."))
+    }
+  }
+
+  if (inputs.size()) {
+    CudaMappedBuffers buffer_interop_handler(cuda_mgr_ptr, root_cache_ptr);
+    auto all_input_info =
+        buffer_interop_handler.getCudaBuffersForInputs(data_ptr, inputs);
+
+    auto perGpuWork = [cuda_mgr_ptr](const auto& gpu_item,
+                                     const auto& data_layout,
+                                     const auto& x_attr_name,
+                                     const auto& y_attr_name) {
+      cuda_mgr_ptr->setContext(gpu_item.first);
+      const auto offset = gpu_item.second.buf->getOffsetBytes(data_layout);
+      const auto bytestouse = gpu_item.second.buf->getNumUsedBytes(data_layout);
+      Projection::applyProjectionTransform(
+#ifdef HAVE_CUDA
+          reinterpret_cast<int8_t*>(
+              ::thrust::raw_pointer_cast(gpu_item.second.thrustDataPtr + offset)),
+#else
+          nullptr,
+#endif  // HAVE_CUDA
+          bytestouse,
+          data_layout,
+          x_attr_name,
+          y_attr_name,
+          gpu_item.second.invalidKey.get(),
+          MercatorTransformationPolicy());
+    };
+    for (auto& input_info : all_input_info) {
+      if (input_info.bufferDataMap.size()) {
+        if (input_info.bufferDataMap.size() == 1) {
+          perGpuWork(*(input_info.bufferDataMap.begin()),
+                     input_info.dataLayout,
+                     input_info.attrName,
+                     xy_map.at(input_info.attrName));
+        } else {
+          std::vector<std::future<void>> threads;
+          for (auto& item : input_info.bufferDataMap) {
+            threads.push_back(std::async(std::launch::async,
+                                         perGpuWork,
+                                         item,
+                                         input_info.dataLayout,
+                                         input_info.attrName,
+                                         xy_map.at(input_info.attrName)));
+          }
+          for (auto& child : threads) {
+            child.get();
+          }
+        }
       }
     }
-
-    query_data_layout->setSpatialProjection(ProjectionType::MERCATOR);
   }
 #else
   CHECK(false);

@@ -18,13 +18,8 @@ class PointMark : public BaseMark {
 
  private:
   RenderProperty<float> _size;
-  rapidjson::Pointer _sizeJsonPath;
-
   ColorRenderProperty _fillColor;
-  rapidjson::Pointer _fillColorJsonPath;
-
   RenderProperty<float> _fillOpacity;
-  rapidjson::Pointer _fillOpacityJsonPath;
 
   BaseRenderPropertySet _usedProps;
   BaseRenderPropertyConstSet _usedPropsConst;

@@ -18,25 +18,12 @@ class PolyMark : public BaseMark {
 
  private:
   ColorRenderProperty _fillColor;
-  rapidjson::Pointer _fillColorJsonPath;
-
   RenderProperty<float> _fillOpacity;
-  rapidjson::Pointer _fillOpacityJsonPath;
-
   ColorRenderProperty _strokeColor;
-  rapidjson::Pointer _strokeColorJsonPath;
-
   RenderProperty<float> _strokeWidth;
-  rapidjson::Pointer _strokeWidthJsonPath;
-
   RenderProperty<float> _strokeOpacity;
-  rapidjson::Pointer _strokeOpacityJsonPath;
-
   EnumRenderProperty _lineJoin;
-  rapidjson::Pointer _lineJoinJsonPath;
-
   RenderProperty<float> _miterLimit;
-  rapidjson::Pointer _miterLimitJsonPath;
 
   BaseRenderPropertySet _usedFillProps;
   BaseRenderPropertySet _usedStrokeProps;

@@ -18,19 +18,10 @@ class LineMark : public BaseMark {
 
  private:
   ColorRenderProperty _strokeColor;
-  rapidjson::Pointer _strokeColorJsonPath;
-
   RenderProperty<float> _strokeWidth;
-  rapidjson::Pointer _strokeWidthJsonPath;
-
   RenderProperty<float> _strokeOpacity;
-  rapidjson::Pointer _strokeOpacityJsonPath;
-
   EnumRenderProperty _lineJoin;
-  rapidjson::Pointer _lineJoinJsonPath;
-
   RenderProperty<float> _miterLimit;
-  rapidjson::Pointer _miterLimitJsonPath;
 
   BaseRenderPropertySet _usedProps;
   BaseRenderPropertyConstSet _usedPropsConst;

@@ -16,13 +16,34 @@ using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
+boost::optional<std::string> BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
+    const RenderProperty<float>& coord_prop) {
+  const auto& coord_attr = coord_prop.getDataColumnNameRef();
+  if (coord_attr.size()) {
+    return coord_attr;
+  }
+  return boost::none;
+}
+
+boost::optional<std::string> BaseMark::CoordAttrInfo2d::getXAttr() const {
+  if (x_prop) {
+    return constructOptFromPropCoord(*x_prop);
+  }
+  return boost::none;
+}
+boost::optional<std::string> BaseMark::CoordAttrInfo2d::getYAttr() const {
+  if (y_prop) {
+    return constructOptFromPropCoord(*y_prop);
+  }
+  return boost::none;
+}
+
 rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
     const QueryRendererContextShPtr& ctx,
     const QueryDataTableShPtr& dataPtr,
     const bool dataChanged,
     const rapidjson::Value& propObj,
     BaseRenderProperty* prop,
-    rapidjson::Pointer& propJsonPath,
     const rapidjson::Pointer& propertiesJsonPath,
     std::function<void(const std::string& propName, const rapidjson::Value&)>
         validateTypeFunc,
@@ -34,8 +55,9 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
   auto mitr = propObj.FindMember(propName.c_str());
 
   if (mitr != propObj.MemberEnd()) {
-    auto prevPath = propJsonPath;
-    propJsonPath = propertiesJsonPath.Append(propName.c_str(), propName.length());
+    const auto prevPath = prop->getJsonPath();
+    const auto propJsonPath =
+        propertiesJsonPath.Append(propName.c_str(), propName.length());
     if (!ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
       if (validateTypeFunc) {
         validateTypeFunc(propName, mitr->value);
@@ -50,17 +72,14 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
         postDataUpdateFunc(mitr->value);
       }
     } else {
+      prop->updateJsonPath(propJsonPath);
       if (postUpToDateFunc) {
         postUpToDateFunc(mitr->value);
       }
     }
   } else {
-    // empty the json path
-    propJsonPath = rapidjson::Pointer();
-
     // clear the property of all scale/data references
-    prop->clearReferences();
-
+    prop->clear();
     if (postEmptyFunc) {
       postEmptyFunc(mitr->value);
     }
@@ -71,16 +90,16 @@ rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
 
 void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                          RenderProperty<uint64_t>& id,
-                                         rapidjson::Pointer& idJsonPath,
                                          const bool dataChanged,
                                          const rapidjson::Value& propObj) {
   if (mark._ctx->doHitTest()) {
     auto propName = id.getName();
     auto mitr = propObj.FindMember(propName.c_str());
 
+    const auto prevPath = id.getJsonPath();
     if (mitr != propObj.MemberEnd()) {
-      auto prevPath = idJsonPath;
-      idJsonPath = mark._propertiesJsonPath.Append(propName.c_str(), propName.length());
+      const auto idJsonPath =
+          mark._propertiesJsonPath.Append(propName.c_str(), propName.length());
       if (!mark._ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
         RUNTIME_EX_ASSERT(mitr->value.IsObject(),
                           RapidJSONUtils::getJsonParseErrorStr(
@@ -92,6 +111,8 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
         id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
       } else if (dataChanged) {
         id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
+      } else {
+        id.updateJsonPath(idJsonPath);
       }
       RUNTIME_EX_ASSERT(id.getDataTablePtr(),
                         RapidJSONUtils::getJsonParseErrorStr(
@@ -101,7 +122,7 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                 "\" is a special mark property that must be defined by a "
                                 "data reference."));
     } else {
-      if (idJsonPath.GetTokenCount() || dataChanged ||
+      if (prevPath.GetTokenCount() || dataChanged ||
           mark._dataPtr != id.getDataTablePtr()) {
         if (mark._dataPtr != nullptr) {
           id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
@@ -110,13 +131,11 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                   // 1 row of data
         }
       }
-
-      // empty the json path
-      idJsonPath = rapidjson::Pointer();
+      id.updateJsonPath(rapidjson::Pointer());
     }
   } else {
     // clear out id path
-    idJsonPath = rapidjson::Pointer();
+    id.updateJsonPath(rapidjson::Pointer());
     if (id.getDataTablePtr()) {
       id.initializeValue(0);
     }
@@ -372,8 +391,16 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
     _updateDataPtr(currDataPtr);
   }
 
+  return dataRefChanged;
+}
+
+void BaseMark::_initTransformsFromJSONObj(
+    const rapidjson::Value& obj,
+    const rapidjson::Pointer& objPath,
+    const std::vector<CoordAttrInfo2d>& coord_props) {
   const std::string transformProp = "transform";
-  if ((mitr = obj.FindMember(transformProp.c_str())) != obj.MemberEnd()) {
+  auto mitr = obj.FindMember(transformProp.c_str());
+  if (mitr != obj.MemberEnd()) {
     const rapidjson::Value& transformObj = mitr->value;
 
     if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, transformObj)) {
@@ -403,6 +430,30 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
                                                  "unable to find projection \"" +
                                                      std::string(projectionName) +
                                                      "\" in projections list for mark."));
+
+        // validate the state of the projected attrs. All projections currently require
+        // both x/y to be data driven and in the same buffer
+        // TODO(croot): handle a validate function on the projection for this for
+        // per-projection customization
+        for (const auto coord_prop : coord_props) {
+          RUNTIME_EX_ASSERT(
+              coord_prop.getXAttr(),
+              RapidJSONUtils::getJsonParseErrorStr(
+                  _ctx->getRenderSession(),
+                  mitr->value,
+                  "Property \"" + coord_prop.x_prop->getName() + "\" at " +
+                      RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) +
+                      " must reference a data field to support transform projections"));
+
+          RUNTIME_EX_ASSERT(
+              coord_prop.getYAttr(),
+              RapidJSONUtils::getJsonParseErrorStr(
+                  _ctx->getRenderSession(),
+                  mitr->value,
+                  "Property \"" + coord_prop.y_prop->getName() + "\" at " +
+                      RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
+                      " must reference a data field to support transform projections"));
+        }
         if (hasProjection()) {
           _clearProjection();
         }
@@ -417,9 +468,8 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
     _transformPtrJsonPath = objPath.Append(transformProp.c_str(), transformProp.length());
   } else {
     _clearTransforms();
+    _transformPtrJsonPath = rapidjson::Pointer();
   }
-
-  return dataRefChanged;
 }
 
 void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps,
@@ -592,6 +642,7 @@ bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj,
   if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
     const auto dataChanged = BaseMark::_initFromJSONObj(obj, objPath, false);
     _initPropertiesFromJSONObj(obj, objPath, dataChanged, false);
+    _initTransformsFromJSONObj(obj, objPath, getCoordProps());
     _initGpuResources(_ctx.get(), false);
     rtn = true;
   } else if (_jsonPath != objPath) {
@@ -671,6 +722,10 @@ void BaseMark::update() {
   _updateProps(_getUsedProps());
   _updateShader();
   _buildVertexArrayObjectFromProperties(dataPtr, forceFill, forceStroke);
+}
+
+std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
+  return {{&_x, &_y}};
 }
 
 void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc) {

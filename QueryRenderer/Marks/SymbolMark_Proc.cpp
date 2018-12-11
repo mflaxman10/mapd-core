@@ -20,8 +20,10 @@ using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using rapidjson::Value;
 
+namespace {
+
 // This determines if the shape is constant or scale mapped
-static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
+bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
   if (gpuId >= 0) {
     return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) &&
            !enumProp.hasSsboPtr(gpuId);
@@ -30,7 +32,7 @@ static bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuI
   }
 }
 
-static SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
+SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
     const rapidjson::Pointer& xJsonPath,
     const rapidjson::Pointer& x2JsonPath,
     const rapidjson::Pointer& xcJsonPath,
@@ -64,6 +66,24 @@ static SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
 
   return {x, y, width, height};
 }
+
+const RenderProperty<float>* getPropFromCoordType(
+    const SymbolMark_Proc::CoordinateType coord_type,
+    const RenderProperty<float>& primary,
+    const RenderProperty<float>& secondary,
+    const RenderProperty<float>& center) {
+  switch (coord_type) {
+    case SymbolMark_Proc::CoordinateType::PRIMARY:
+      return &primary;
+    case SymbolMark_Proc::CoordinateType::SECONDARY:
+      return &secondary;
+    case SymbolMark_Proc::CoordinateType::CENTER:
+      return &center;
+  }
+  CHECK(false);
+  return nullptr;
+}
+}  // namespace
 
 SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
                                  const rapidjson::Pointer& objPath,
@@ -122,6 +142,7 @@ SymbolMark_Proc::SymbolMark_Proc(const Value& obj,
   _usedPropsConst.insert(_usedProps.cbegin(), _usedProps.cend());
 
   _initPropertiesFromJSONObj(obj, objPath, true, true);
+  _initTransformsFromJSONObj(obj, objPath, getCoordProps());
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -153,8 +174,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
   if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
-    _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-
     RUNTIME_EX_ASSERT(propObj.IsObject(),
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getRenderSession(),
@@ -170,13 +189,12 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                         dataChanged,
                                         std::placeholders::_1,
                                         std::placeholders::_2,
-                                        std::placeholders::_3,
                                         _propertiesJsonPath,
+                                        std::placeholders::_3,
                                         std::placeholders::_4,
                                         std::placeholders::_5,
                                         std::placeholders::_6,
-                                        std::placeholders::_7,
-                                        std::placeholders::_8);
+                                        std::placeholders::_7);
 
     const auto preIsStaticShape = isEnumExplicitlyDefined(_shape);
     auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
@@ -186,7 +204,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     initPropFunc(propObj,
                  &_shape,
-                 _shapeJsonPath,
                  [this](const std::string& propName, const Value& jsonval) {
                    RUNTIME_EX_ASSERT(jsonval.IsObject() || jsonval.IsInt() ||
                                          jsonval.IsUint64() || jsonval.IsString(),
@@ -217,41 +234,27 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
       }
     }
 
-    initPropFunc(propObj,
-                 &_x,
-                 _xJsonPath,
-                 objNumCheck,
-                 [&](const Value&) {
-                   initPropFunc(propObj,
-                                &_x2,
-                                _x2JsonPath,
-                                objNumCheck,
-                                nullptr,
-                                nullptr,
-                                nullptr,
-                                nullptr);
-                   _xc.clearReferences();
-                   _xcJsonPath = rapidjson::Pointer();
-                 },
-                 nullptr,
-                 nullptr,
-                 [&](const Value&) {
-                   initPropFunc(
-                       propObj,
+    initPropFunc(
+        propObj,
+        &_x,
+        objNumCheck,
+        [&](const Value&) {
+          initPropFunc(propObj, &_x2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
+          _xc.clear();
+        },
+        nullptr,
+        nullptr,
+        [&](const Value&) {
+          initPropFunc(propObj,
                        &_x2,
-                       _x2JsonPath,
                        objNumCheck,
-                       [&](const Value&) {
-                         _xc.clearReferences();
-                         _xcJsonPath = rapidjson::Pointer();
-                       },
+                       [&](const Value&) { _xc.clear(); },
                        nullptr,
                        nullptr,
                        [&](const Value&) {
                          initPropFunc(
                              propObj,
                              &_xc,
-                             _xcJsonPath,
                              objNumCheck,
                              nullptr,
                              nullptr,
@@ -265,43 +268,29 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                        "\" mark property must exist for symbol marks."));
                              });
                        });
-                 });
+        });
 
-    initPropFunc(propObj,
-                 &_y,
-                 _yJsonPath,
-                 objNumCheck,
-                 [&](const Value&) {
-                   initPropFunc(propObj,
-                                &_y2,
-                                _y2JsonPath,
-                                objNumCheck,
-                                nullptr,
-                                nullptr,
-                                nullptr,
-                                nullptr);
-                   _yc.clearReferences();
-                   _ycJsonPath = rapidjson::Pointer();
-                 },
-                 nullptr,
-                 nullptr,
-                 [&](const Value&) {
-                   initPropFunc(
-                       propObj,
+    initPropFunc(
+        propObj,
+        &_y,
+        objNumCheck,
+        [&](const Value&) {
+          initPropFunc(propObj, &_y2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
+          _yc.clear();
+        },
+        nullptr,
+        nullptr,
+        [&](const Value&) {
+          initPropFunc(propObj,
                        &_y2,
-                       _y2JsonPath,
                        objNumCheck,
-                       [&](const Value&) {
-                         _yc.clearReferences();
-                         _ycJsonPath = rapidjson::Pointer();
-                       },
+                       [&](const Value&) { _yc.clear(); },
                        nullptr,
                        nullptr,
                        [&](const Value&) {
                          initPropFunc(
                              propObj,
                              &_yc,
-                             _ycJsonPath,
                              objNumCheck,
                              nullptr,
                              nullptr,
@@ -315,13 +304,12 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                                        "\" mark property must exist for symbol marks."));
                              });
                        });
-                 });
+        });
 
-    if (!_xJsonPath.GetTokenCount() || !_x2JsonPath.GetTokenCount()) {
+    if (!_x.getJsonPath().GetTokenCount() || !_x2.getJsonPath().GetTokenCount()) {
       initPropFunc(
           propObj,
           &_width,
-          _widthJsonPath,
           objNumCheck,
           nullptr,
           nullptr,
@@ -335,14 +323,13 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                     _x.getName() + "\" or \"" + _x2.getName() + "\" aren't defined."));
           });
     } else {
-      _widthJsonPath = rapidjson::Pointer();
+      _width.clear();
     }
 
-    if (!_yJsonPath.GetTokenCount() || !_y2JsonPath.GetTokenCount()) {
+    if (!_y.getJsonPath().GetTokenCount() || !_y2.getJsonPath().GetTokenCount()) {
       initPropFunc(
           propObj,
           &_height,
-          _heightJsonPath,
           objNumCheck,
           nullptr,
           nullptr,
@@ -356,11 +343,15 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                     _y.getName() + "\" or \"" + _y2.getName() + "\" aren't defined."));
           });
     } else {
-      _heightJsonPath = rapidjson::Pointer();
+      _height.clear();
     }
 
-    auto posDimTypes = getPosAndDimensionTypes(
-        _xJsonPath, _x2JsonPath, _xcJsonPath, _yJsonPath, _y2JsonPath, _ycJsonPath);
+    auto posDimTypes = getPosAndDimensionTypes(_x.getJsonPath(),
+                                               _x2.getJsonPath(),
+                                               _xc.getJsonPath(),
+                                               _y.getJsonPath(),
+                                               _y2.getJsonPath(),
+                                               _yc.getJsonPath());
 
     if (posDimTypes != _posDimTypes) {
       _posDimTypes = posDimTypes;
@@ -372,7 +363,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     initPropFunc(propObj,
                  &_fillColor,
-                 _fillColorJsonPath,
                  objColorCheck,
                  nullptr,
                  nullptr,
@@ -382,18 +372,13 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
                        ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
                  });
 
-    initPropFunc(propObj,
-                 &_opacity,
-                 _opacityJsonPath,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const Value&) { _opacity.initializeValue(1.0f); });
+    initPropFunc(
+        propObj, &_opacity, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          _opacity.initializeValue(1.0f);
+        });
 
     initPropFunc(propObj,
                  &_fillOpacity,
-                 _fillOpacityJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -427,7 +412,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     initPropFunc(propObj,
                  &_strokeColor,
-                 _strokeColorJsonPath,
                  objColorCheck,
                  nullptr,
                  nullptr,
@@ -439,7 +423,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     initPropFunc(propObj,
                  &_strokeWidth,
-                 _strokeWidthJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -448,7 +431,6 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
 
     initPropFunc(propObj,
                  &_strokeOpacity,
-                 _strokeOpacityJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -459,7 +441,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const rapidjson::Value& obj,
       setShaderDirty();
     }
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, _idJsonPath, dataChanged, propObj);
+    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, propObj);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -769,6 +751,19 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
 #endif
 
   return true;
+}
+
+std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordProps() const {
+  std::vector<CoordAttrInfo2d> rtn;
+  rtn.emplace_back(getPropFromCoordType(_posDimTypes.xType, _x, _x2, _xc),
+                   getPropFromCoordType(_posDimTypes.yType, _y, _y2, _yc));
+
+  if (_posDimTypes.widthType == DimensionType::COORDS ||
+      _posDimTypes.heightType == DimensionType::COORDS) {
+    rtn.emplace_back(&_x2, &_y2);
+  }
+
+  return rtn;
 }
 
 SymbolMark_Proc::operator std::string() const {

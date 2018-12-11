@@ -1875,8 +1875,10 @@ void QueryRenderer::applyProjectionTransforms() const {
 // TODO(adb): support spatial projections w/ cuda. We error out here because we can easily
 // catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
-      proj_ptr->applyProjectionTransformToData(
-          data_ptr, _ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+      proj_ptr->applyProjectionTransformToData(data_ptr,
+                                               _ctx->getCudaMgr(),
+                                               _ctx->getRootGpuCache().get(),
+                                               mark_ptr->getCoordProps());
 #else
       THROW_RUNTIME_EX(
           "Spatial projection currently not supported in CUDA-disabled builds.");

@@ -155,6 +155,7 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
     _scaleJsonPath = rapidjson::Pointer();
     _initValueFromJSONObj(obj, false, true);
   }
+  _json_path = objPath;
 }
 
 bool BaseRenderProperty::initializeFromData(const std::string& attrName,
@@ -559,7 +560,7 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
       if ((!sqlDataPtr || sqlDataPtr->getResultRows()) && dataPtr->hasData() &&
           !dataPtr->hasAttribute(_vboAttrName)) {
         if (_resetOnEmptyDataUpdate) {
-          clearReferences();
+          _clearReferences();
         } else {
           auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(dataPtr.get());
           THROW_RUNTIME_EX(

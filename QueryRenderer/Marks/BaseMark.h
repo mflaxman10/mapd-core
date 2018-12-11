@@ -74,6 +74,22 @@ class BaseMark {
   bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
   void update();
 
+  struct CoordAttrInfo2d {
+    const RenderProperty<float>* const x_prop;
+    const RenderProperty<float>* const y_prop;
+
+    CoordAttrInfo2d(const RenderProperty<float>* in_x_prop,
+                    const RenderProperty<float>* in_y_prop)
+        : x_prop(in_x_prop), y_prop(in_y_prop) {}
+
+    static boost::optional<std::string> constructOptFromPropCoord(
+        const RenderProperty<float>& coord_prop);
+
+    boost::optional<std::string> getXAttr() const;
+    boost::optional<std::string> getYAttr() const;
+  };
+  virtual std::vector<CoordAttrInfo2d> getCoordProps() const;
+
   virtual operator std::string() const = 0;
 
  protected:
@@ -83,7 +99,6 @@ class BaseMark {
       const bool dataChanged,
       const rapidjson::Value& propObj,
       BaseRenderProperty* prop,
-      rapidjson::Pointer& propJsonPath,
       const rapidjson::Pointer& propertiesJsonPath,
       std::function<void(const std::string& propName, const rapidjson::Value&)>
           validateTypeFunc = nullptr,
@@ -94,7 +109,6 @@ class BaseMark {
 
   static void initIdPropertyFromJSONObj(BaseMark& mark,
                                         RenderProperty<uint64_t>& id,
-                                        rapidjson::Pointer& idJsonPath,
                                         const bool dataChanged,
                                         const rapidjson::Value& propObj);
 
@@ -182,20 +196,17 @@ class BaseMark {
 
   // common mark properties
   RenderProperty<uint64_t> _id;
-  rapidjson::Pointer _idJsonPath;
-
   RenderProperty<float> _x;
-  rapidjson::Pointer _xJsonPath;
-
   RenderProperty<float> _y;
-  rapidjson::Pointer _yJsonPath;
-
   RenderProperty<float> _opacity;
-  rapidjson::Pointer _opacityJsonPath;
 
   bool _initFromJSONObj(const rapidjson::Value& obj,
                         const rapidjson::Pointer& objPath,
                         bool mustUseDataRef);
+
+  void _initTransformsFromJSONObj(const rapidjson::Value& obj,
+                                  const rapidjson::Pointer& objPath,
+                                  const std::vector<CoordAttrInfo2d>& coord_props);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
   void _postJSONUpdate() {}

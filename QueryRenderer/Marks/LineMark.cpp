@@ -58,6 +58,7 @@ LineMark::LineMark(const Value& obj,
   }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj, objPath, true, true);
+  _initTransformsFromJSONObj(obj, objPath, getCoordProps());
   _initGpuResources(_ctx.get(), true);
   _jsonPath = objPath;
   _updateShader();
@@ -106,18 +107,16 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                                         dataChanged,
                                         std::placeholders::_1,
                                         std::placeholders::_2,
-                                        std::placeholders::_3,
                                         _propertiesJsonPath,
+                                        std::placeholders::_3,
                                         std::placeholders::_4,
                                         std::placeholders::_5,
                                         std::placeholders::_6,
-                                        std::placeholders::_7,
-                                        std::placeholders::_8);
+                                        std::placeholders::_7);
 
     initPropFunc(
         propObj,
         &_x,
-        _xJsonPath,
         objNumCheck,
         nullptr,
         nullptr,
@@ -131,7 +130,6 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
     initPropFunc(
         propObj,
         &_y,
-        _yJsonPath,
         objNumCheck,
         nullptr,
         nullptr,
@@ -143,18 +141,13 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
               "\"" + _y.getName() + "\" mark property must exist for line marks."));
         });
 
-    initPropFunc(propObj,
-                 &_opacity,
-                 _opacityJsonPath,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const Value&) { _opacity.initializeValue(1.0f); });
+    initPropFunc(
+        propObj, &_opacity, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
+          _opacity.initializeValue(1.0f);
+        });
 
     initPropFunc(propObj,
                  &_strokeWidth,
-                 _strokeWidthJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -163,7 +156,6 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
     initPropFunc(propObj,
                  &_strokeOpacity,
-                 _strokeOpacityJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -195,7 +187,6 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
     initPropFunc(propObj,
                  &_lineJoin,
-                 _lineJoinJsonPath,
                  objEnumCheck,
                  nullptr,
                  nullptr,
@@ -206,7 +197,6 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
     initPropFunc(propObj,
                  &_miterLimit,
-                 _miterLimitJsonPath,
                  objNumCheck,
                  nullptr,
                  nullptr,
@@ -218,7 +208,6 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
 
     initPropFunc(propObj,
                  &_strokeColor,
-                 _strokeColorJsonPath,
                  objColorCheck,
                  nullptr,
                  nullptr,
@@ -228,7 +217,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                        ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, _idJsonPath, dataChanged, propObj);
+    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, propObj);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());

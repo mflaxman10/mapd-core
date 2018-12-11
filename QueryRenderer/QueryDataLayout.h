@@ -26,12 +26,17 @@ struct QueryDataLayout {
     const SQLTypeInfo typeInfo;
     const int tableid;
     const int colid;
+    bool is_projected;
 
     AliasInfo(const std::string& attrAlias,
               const SQLTypeInfo& typeInfo,
               const int tableid = -1,
               const int colid = -1)
-        : attrAlias(attrAlias), typeInfo(typeInfo), tableid(tableid), colid(colid) {}
+        : attrAlias(attrAlias)
+        , typeInfo(typeInfo)
+        , tableid(tableid)
+        , colid(colid)
+        , is_projected(false) {}
 
     ~AliasInfo() {}
 
@@ -108,13 +113,10 @@ struct QueryDataLayout {
   bool operator==(const QueryDataLayout& layout) const;
   bool operator!=(const QueryDataLayout& layout) const { return !operator==(layout); }
 
-  ProjectionType getSpatialProjectionState() const { return _projectedState; }
-  bool hasSpatialProjection() const {
-    return _projectedState != ProjectionType::UNDEFINED;
-  }
-  void setSpatialProjection(ProjectionType projectionType) {
-    _projectedState = projectionType;
-  }
+  void setSpatialProjection(ProjectionType projectionType);
+  ProjectionType getSpatialProjection() const;
+  bool hasSpatialProjectionForAttr(const std::string& attr) const;
+  void setSpatialProjectionForAttr(const std::string& attr, const bool is_projected);
 
   // query_sql_type_to_render_type is a utility function for
   // converting SQLTypeInfo objects to GLBufferAttrTypes for rendering.
@@ -156,6 +158,16 @@ struct QueryDataLayout {
       AliasInfoMap;
 
   typedef AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type AliasInfoMap_by_alias;
+
+  struct ChangeProjectedState {
+    ChangeProjectedState(const bool in_is_projected) : is_projected(in_is_projected) {}
+    inline void operator()(AliasInfo& alias_info) {
+      alias_info.is_projected = is_projected;
+    }
+
+   private:
+    const bool is_projected;
+  };
 
   static const std::string dummyPrefix;
   ::GfxDriver::GL::GLBufferLayoutShPtr _convertedLayout;

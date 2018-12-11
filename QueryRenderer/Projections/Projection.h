@@ -1,6 +1,7 @@
 #ifndef QUERYRENDERER_PROJECTIONS_PROJECTION_H_
 #define QUERYRENDERER_PROJECTIONS_PROJECTION_H_
 
+#include "../Marks/BaseMark.h"
 #include "../QueryRendererContext.h"
 #include "../Types.h"
 #include "../Utils/ShaderUtils.h"
@@ -46,7 +47,8 @@ class Projection : public JSONRefObject {
   virtual void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,
       const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-      const RootCache* root_cache_ptr) const = 0;
+      const RootCache* root_cache_ptr,
+      const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
 
   void updateShader(std::string& shaderSrc, const ProjectionShaderPolicy& mark_policy) {
     auto projectionShaderSrc = getShaderSrc();
@@ -58,12 +60,16 @@ class Projection : public JSONRefObject {
 
   template <class PROJECTION_TRANSFORM_POLICY>
   static void applyProjectionTransform(
-      void* handle,
+      int8_t* handle,
       const uint64_t num_bytes,
       const GLBufferLayoutShPtr& data_layout,
+      const std::string& x_attr_name,
+      const std::string& y_attr_name,
+      const int64_t* const invalidkey,
       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
-    TransformPolicy.x(handle, num_bytes, data_layout);
-    TransformPolicy.y(handle, num_bytes, data_layout);
+    CHECK(handle);
+    TransformPolicy.x(handle, num_bytes, data_layout, x_attr_name, invalidkey);
+    TransformPolicy.y(handle, num_bytes, data_layout, y_attr_name, invalidkey);
   }
 
   static void updateShaderFunction(std::string& markShaderSrc,
@@ -111,9 +117,11 @@ class MercatorProjection : public Projection {
   bool updateFromJSONObj(const rapidjson::Value& obj,
                          const rapidjson::Pointer& objPath) override;
 
-  void applyProjectionTransformToData(const QueryDataTableShPtr dataPtr,
-                                      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-                                      const RootCache* root_cache_ptr) const override;
+  void applyProjectionTransformToData(
+      const QueryDataTableShPtr dataPtr,
+      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+      const RootCache* root_cache_ptr,
+      const std::vector<BaseMark::CoordAttrInfo2d>& coord_attr_info) const override;
 
   ProjectionShaderShPtrPair getShaderSrc() final;
 

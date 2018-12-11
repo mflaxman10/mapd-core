@@ -458,4 +458,48 @@ bool QueryDataLayout::operator==(const QueryDataLayout& layout) const {
   }
 }
 
+void QueryDataLayout::setSpatialProjection(ProjectionType projectionType) {
+  if (projectionType == _projectedState) {
+    return;
+  }
+  auto change_projection = ChangeProjectedState(false);
+  for (auto itr = _aliasInfoMap.begin(); itr != _aliasInfoMap.end(); ++itr) {
+    _aliasInfoMap.modify(itr, change_projection);
+  }
+  _projectedState = projectionType;
+}
+
+ProjectionType QueryDataLayout::getSpatialProjection() const {
+  return _projectedState;
+}
+
+bool QueryDataLayout::hasSpatialProjectionForAttr(const std::string& attr) const {
+  if (_projectedState == ProjectionType::UNDEFINED) {
+    return false;
+  }
+
+  const auto& alias_lookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
+  auto itr = alias_lookup.find(attr);
+  RUNTIME_EX_ASSERT(itr != alias_lookup.end(),
+                    "Cannot get spatial projection for \"" + attr +
+                        "\". The attribute is not in the QueryDataLayout.");
+
+  return itr->is_projected;
+}
+
+void QueryDataLayout::setSpatialProjectionForAttr(const std::string& attr,
+                                                  const bool is_projected) {
+  auto& alias_lookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
+  auto itr = alias_lookup.find(attr);
+  RUNTIME_EX_ASSERT(itr != alias_lookup.end(),
+                    "Cannot set spatial projection for \"" + attr +
+                        "\". The attribute is not in the QueryDataLayout.");
+
+  RUNTIME_EX_ASSERT(_projectedState != ProjectionType::UNDEFINED,
+                    "Cannot set spatial projection for \"" + attr +
+                        "\". The layout has an undefined projection.");
+
+  alias_lookup.modify(itr, ChangeProjectedState(is_projected));
+}
+
 }  // namespace QueryRenderer

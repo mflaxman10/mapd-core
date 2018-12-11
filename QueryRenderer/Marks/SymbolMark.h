@@ -13,6 +13,7 @@ class SymbolMark : public BaseMark {
   ~SymbolMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
+  std::vector<CoordAttrInfo2d> getCoordProps() const final;
 
   operator std::string() const final;
 
@@ -34,46 +35,19 @@ class SymbolMark : public BaseMark {
 
  private:
   EnumRenderProperty _shape;
-  rapidjson::Pointer _shapeJsonPath;
-
   RenderProperty<float> _x2;
-  rapidjson::Pointer _x2JsonPath;
-
   RenderProperty<float> _xc;
-  rapidjson::Pointer _xcJsonPath;
-
   RenderProperty<float> _y2;
-  rapidjson::Pointer _y2JsonPath;
-
   RenderProperty<float> _yc;
-  rapidjson::Pointer _ycJsonPath;
-
   RenderProperty<float> _width;
-  rapidjson::Pointer _widthJsonPath;
-
   RenderProperty<float> _height;
-  rapidjson::Pointer _heightJsonPath;
-
   ColorRenderProperty _fillColor;
-  rapidjson::Pointer _fillColorJsonPath;
-
   RenderProperty<float> _fillOpacity;
-  rapidjson::Pointer _fillOpacityJsonPath;
-
   ColorRenderProperty _strokeColor;
-  rapidjson::Pointer _strokeColorJsonPath;
-
   RenderProperty<float> _strokeWidth;
-  rapidjson::Pointer _strokeWidthJsonPath;
-
   RenderProperty<float> _strokeOpacity;
-  rapidjson::Pointer _strokeOpacityJsonPath;
-
   EnumRenderProperty _lineJoin;
-  rapidjson::Pointer _lineJoinJsonPath;
-
   RenderProperty<float> _miterLimit;
-  rapidjson::Pointer _miterLimitJsonPath;
 
   CoordDimensionTypes _posDimTypes;
 

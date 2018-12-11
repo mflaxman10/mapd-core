@@ -62,6 +62,9 @@ class BaseRenderProperty {
   bool initializeFromData(const std::string& attrName,
                           const QueryDataTableShPtr& dataPtr);
 
+  inline rapidjson::Pointer getJsonPath() const { return _json_path; }
+  inline void updateJsonPath(const rapidjson::Pointer& path) { _json_path = path; }
+
   int size(const GpuId& gpuId) const;
 
   std::string getName() const { return _name; }
@@ -95,7 +98,10 @@ class BaseRenderProperty {
 
   bool isDataDriven() const { return hasVboPtr() || hasSsboPtr() || usesScaleConfig(); }
 
-  virtual void clearReferences() = 0;
+  void clear() {
+    _clearReferences();
+    _json_path = rapidjson::Pointer();
+  }
 
   QueryVertexBufferShPtr getVboPtr(const GpuId& gpuId) const;
   QueryVertexBufferShPtr getVboPtr() const;
@@ -140,6 +146,7 @@ class BaseRenderProperty {
 
   BaseMark* _prntMark;
   std::string _name;
+  rapidjson::Pointer _json_path;
   const bool _useScale;
   const bool _allowsAccumulatorScale;
   const bool _allowsNonColorStrings;
@@ -248,6 +255,8 @@ class BaseRenderProperty {
                              const bool hasScale,
                              const bool updatingScale);
 
+  virtual void _clearReferences() = 0;
+
   friend class BaseScaleRef;
 };
 
@@ -288,7 +297,7 @@ class RenderProperty : public BaseRenderProperty {
     return TypeToQueryDataTypeSelector<T>::getQueryDataType();
   }
 
-  void clearReferences() final {
+  void _clearReferences() final {
     _clearFieldPath();
     _clearScalePtr();
     _resetTypes();

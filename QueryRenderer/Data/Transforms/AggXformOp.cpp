@@ -295,7 +295,12 @@ const XformOp::EvalResult evaluateThrustOperator(
     } else {
       if (is_distrib_render) {
         eval_finished = false;
-        ctx->setAggWriteMode(QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        ctx->setAggData(evaluator_name,
+                        prnt_xform->getSourceDataTableName(),
+                        inputitr->attrName,
+                        serialized_op_str,
+                        {},
+                        QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
       } else if (!must_have_data) {
         op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
       } else {

@@ -132,7 +132,6 @@ class QueryRendererContext {
   const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
   AggDataMap getAggDataMapAndClearOpp();
 
-  DistribDataAggMode getCurrentAggWriteMode() const { return _currWriteMode; }
   bool hasAggData(const DistribDataAggMode aggMode) const;
   bool hasAggData(const std::string& evaluatorName,
                   const DistribDataAggMode aggMode) const;

@@ -469,7 +469,7 @@ bool QueryRendererContext::_isReadyForRenderInternal(const BaseScale& scale) con
   for (auto data_ref : data_refs) {
     auto json_data_ref = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref);
     if (json_data_ref) {
-      if (_preAggData.find(scale.getNameRef()) != _preAggData.end()) {
+      if (_preAggData.find(json_data_ref->getNameRef()) != _preAggData.end()) {
         return false;
       }
     }

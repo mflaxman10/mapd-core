@@ -316,7 +316,8 @@ bool LineMark::_doStroke() {
 }
 
 void LineMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
+      !_ctx->isReadyForRender(*this)) {
     // early out
     return;
   }

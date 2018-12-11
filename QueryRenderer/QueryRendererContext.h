@@ -125,10 +125,8 @@ class QueryRendererContext {
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
-  bool isReadyForRender() const {
-    return (!isLeafRender() && !isAggregatorRender()) ||
-           getCurrentAggWriteMode() == DistribDataAggMode::POST_AGGREGATION;
-  }
+  bool isReadyForRender(const BaseScale& scale) const;
+  bool isReadyForRender(const BaseMark& mark) const;
   void setAggWriteMode(const DistribDataAggMode aggMode) { _currWriteMode = aggMode; }
 
   const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
@@ -292,6 +290,7 @@ class QueryRendererContext {
   void _postJSONUpdate();
 
   void _update();
+  bool _isReadyForRenderInternal(const BaseScale& scale) const;
 
   // TODO(croot): find a better way to handle evented properties generically
   template <typename T>

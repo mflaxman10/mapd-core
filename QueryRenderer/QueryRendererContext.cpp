@@ -464,6 +464,39 @@ bool QueryRendererContext::isAggregatorRender() const {
   return nodeIdx_ == QueryRenderManager::AGGREGATOR_NODE_IDX;
 }
 
+bool QueryRendererContext::_isReadyForRenderInternal(const BaseScale& scale) const {
+  auto data_refs = scale.getDataRefs();
+  for (auto data_ref : data_refs) {
+    auto json_data_ref = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref);
+    if (json_data_ref) {
+      if (_preAggData.find(scale.getNameRef()) != _preAggData.end()) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+bool QueryRendererContext::isReadyForRender(const BaseScale& scale) const {
+  if (!isLeafRender() && !isAggregatorRender()) {
+    return true;
+  }
+  return _isReadyForRenderInternal(scale);
+}
+
+bool QueryRendererContext::isReadyForRender(const BaseMark& mark) const {
+  if (!isLeafRender() && !isAggregatorRender()) {
+    return true;
+  }
+  auto mark_scales = mark.getScaleRefs();
+  for (const auto scale : mark_scales) {
+    if (!_isReadyForRenderInternal(*scale)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const AggDataMap& QueryRendererContext::getAggDataMapRef(
     const DistribDataAggMode aggMode) const {
   const auto used_agg_data = _getAggMapFromMode(aggMode);

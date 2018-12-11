@@ -524,7 +524,8 @@ bool SymbolMark_Proc::_doStandardBlend() {
 }
 
 void SymbolMark_Proc::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx->isReadyForRender()) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
+      !_ctx->isReadyForRender(*this)) {
     // early out
     return;
   }

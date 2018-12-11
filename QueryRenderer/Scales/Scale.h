@@ -1735,7 +1735,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
   }
 
   virtual void validateDomainRangeSizes() {
-    if (this->_ctx->isReadyForRender()) {
+    if (this->_ctx->isReadyForRender(*this)) {
       // Only doing this validation in the case where we're not distributed or we're not
       // in post-vega transform aggregation mode
       // TODO(croot): Find a better way to control when validation and evaulation is

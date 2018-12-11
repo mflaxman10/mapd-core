@@ -110,6 +110,10 @@ void HAHandler::get_status(std::vector<TServerStatus>& _return,
   mapd_handler_->get_status(_return, session);
 };
 
+void HAHandler::get_session_info(TSessionInfo& _return, const TSessionId& session) {
+  mapd_handler_->get_session_info(_return, session);
+};
+
 void HAHandler::sql_execute(TQueryResult& _return,
                             const TSessionId& session,
                             const std::string& query,

@@ -30,6 +30,11 @@ struct AuthMetadata {
   std::string domainComp;
   std::string restUrl;
   std::string restToken;
+#ifdef HAVE_SAML
+  std::string samlIdpMetadataFile;
+  std::string samlSpTargetUrl;
+  bool samlSyncRoles;
+#endif /* HAVE_SAML */
 };
 
 #endif /* AUTHMETADATA_H */

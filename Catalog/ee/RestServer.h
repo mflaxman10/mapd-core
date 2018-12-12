@@ -3,7 +3,6 @@
 
 #include "Catalog/AuthMetadata.h"
 
-#include <glog/logging.h>
 #include <string>
 
 class RestServer {

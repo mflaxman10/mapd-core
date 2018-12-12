@@ -6,6 +6,8 @@
  */
 
 #include "LdapServer.h"
+
+#include <glog/logging.h>
 #include <lber.h>
 #include <boost/regex.hpp>
 #include "Catalog/Catalog.h"
@@ -26,84 +28,29 @@ LdapServer::LdapServer(const AuthMetadata& authMetadata) : ldapInUse(false) {
   }
 }
 
-bool LdapServer::inUse() {
+bool LdapServer::inUse() const {
   return ldapInUse;
 }
 
-bool LdapServer::isRoleSyncInUse() {
+bool LdapServer::isRoleSyncInUse() const {
   return inUse() && !authMetadata_.ldapQueryUrl.empty();
 }
 
-std::string& LdapServer::get_superuser_rolename() {
+const std::string& LdapServer::get_superuser_rolename() const {
   return authMetadata_.ldapSuperUserRole;
 }
 
-void LdapServer::perform_ldap_login(const std::string& dbname,
-                                    const std::string& username,
-                                    const std::string& password) {
+void LdapServer::login(const std::string& username, const std::string& password) {
   auto& syscat = Catalog_Namespace::SysCatalog::instance();
-  Catalog_Namespace::DBMetadata db_meta;
-  syscat.getMetadataForDB(dbname, db_meta);
-
   std::vector<std::string> ldap_roles;
   if (!authenticate_user(username, password, ldap_roles)) {
     throw std::runtime_error("Invalid credentials.");
   }
-
-  auto cat = Catalog_Namespace::Catalog::get(dbname);
-  if (cat == nullptr) {
-    cat = std::make_shared<Catalog_Namespace::Catalog>(syscat.basePath_,
-                                                       db_meta,
-                                                       syscat.dataMgr_,
-                                                       *syscat.string_dict_hosts_,
-                                                       syscat.calciteMgr_,
-                                                       false);
-    Catalog_Namespace::Catalog::set(dbname, cat);
-  }
-
-  std::string& superUserRoleName = get_superuser_rolename();
-  bool superuser = std::find(ldap_roles.begin(), ldap_roles.end(), superUserRoleName) !=
-                   ldap_roles.end();
-
-  Catalog_Namespace::UserMetadata user_meta;
-  bool userPresent = syscat.getMetadataForUser(username, user_meta);
-
-  if (!userPresent) {
-    syscat.createUser(username, "", superuser);
-  } else {
-    if (superuser && !user_meta.isSuper) {
-      syscat.alterUser(user_meta.userId, nullptr, &superuser);
-    } else if (!superuser && user_meta.isSuper) {
-      syscat.alterUser(user_meta.userId, nullptr, &superuser);
-    }
-  }
-
-  std::vector<std::string> current_roles = {};
-  {
-    auto* user_rl = syscat.getUserGrantee(user_meta.userName);
-    if (user_rl) {
-      current_roles = user_rl->getRoles();
-    }
-  }
-
-  // first remove obsolete ones
-  for (auto& current_role_name : current_roles) {
-    if (current_role_name != username) {
-      bool is_in_ldap_roles =
-          std::find(ldap_roles.begin(), ldap_roles.end(), current_role_name) !=
-          ldap_roles.end();
-      if (!is_in_ldap_roles) {
-        syscat.revokeRole(current_role_name, username);
-      }
-    }
-  }
-
-  // now re-add them
-  for (auto& ldap_role_name : ldap_roles) {
-    auto* rl = syscat.getRoleGrantee(ldap_role_name);
-    if (rl) {
-      syscat.grantRole(ldap_role_name, username);
-    }
+  if (isRoleSyncInUse()) {
+    bool superuser =
+        std::find(ldap_roles.begin(), ldap_roles.end(), get_superuser_rolename()) !=
+        ldap_roles.end();
+    syscat.syncUserWithRemoteProvider(username, ldap_roles, &superuser);
   }
 }
 
@@ -283,13 +230,5 @@ bool LdapServer::authenticate_user(const std::string& userName,
   }
 
   ldap_unbind_ext_s(ldp, NULL, NULL);
-
-  std::string roles;
-  for (auto const& s : ldap_user_roles) {
-    roles += s;
-    roles += ", ";
-  }
-  LOG(INFO) << " User " << userName << " belongs to following roles: " << roles;
-
   return true;
 }

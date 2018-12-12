@@ -10,9 +10,9 @@
 
 #include "Catalog/AuthMetadata.h"
 
-#include <glog/logging.h>
 #include <ldap.h>
 #include <string>
+#include <vector>
 
 class LdapServer {
  public:
@@ -21,12 +21,10 @@ class LdapServer {
   bool authenticate_user(const std::string& userName,
                          const std::string& passwd,
                          std::vector<std::string>& ldap_user_roles);
-  void perform_ldap_login(const std::string& dbname,
-                          const std::string& username,
-                          const std::string& password);
-  bool inUse();
-  bool isRoleSyncInUse();
-  std::string& get_superuser_rolename();
+  void login(const std::string& username, const std::string& password);
+  bool inUse() const;
+  bool isRoleSyncInUse() const;
+  const std::string& get_superuser_rolename() const;
 
  private:
   AuthMetadata authMetadata_;

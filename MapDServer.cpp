@@ -322,6 +322,20 @@ int main(int argc, char** argv) {
                      po::value<std::string>(&authMetadata.ldapSuperUserRole)
                          ->default_value(std::string("")),
                      "The role name to identify a superuser. Enterprise only.");
+#ifdef HAVE_SAML
+  desc.add_options()("saml-metadata-file",
+                     po::value<std::string>(&authMetadata.samlIdpMetadataFile)
+                         ->default_value(std::string("")),
+                     "Path to Identity provider metadata file. Enterprise only.");
+  desc.add_options()("saml-sp-target-url",
+                     po::value<std::string>(&authMetadata.samlSpTargetUrl)
+                         ->default_value(std::string("")),
+                     "URL of the service provider for which SAML assertions should be "
+                     "generated. Enterprise only.");
+  desc.add_options()("saml-sync-roles",
+                     po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
+                     "Enable mapping of SAML groups to MapD roles. Enterprise only.");
+#endif  // HAVE_SAML
 #endif  // MAPD_EDITION_EE
   desc.add_options()(
       "flush-log",

@@ -77,6 +77,11 @@ class BaseThrustOpEvaluator : public OpEvaluator {
 
  private:
   virtual void initWithEmptyData() = 0;
+  void initWithNullData() {
+    results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, getNullValue<int>())};
+  }
+
+  friend class OpEvaluator;
 };
 
 class ThrustOpEvaluator : public BaseThrustOpEvaluator {

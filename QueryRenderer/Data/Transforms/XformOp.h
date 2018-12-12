@@ -98,7 +98,8 @@ class XformOp {
     } catch (OpEmptyDataError& err) {
       LOG(WARNING) << std::string(*this) << " " << err.what() << " Using a value of 0.";
     }
-    return {true, T(0)};
+    return {true, T(0)};  // TODO(croot): Use NULL here when immerse can properly display
+                          // NULL returned in the vega_metadata
   }
 
   template <typename T,

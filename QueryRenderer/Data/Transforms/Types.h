@@ -70,6 +70,14 @@ class OpEvaluator {
     return rtn;
   }
 
+  template <class XformOpClass>
+  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op) {
+    std::shared_ptr<typename XformOpClass::Evaluator> rtn(
+        new typename XformOpClass::Evaluator(prnt_xform_op));
+    rtn->initWithNullData();
+    return rtn;
+  }
+
   template <class XformOpClass, typename... Targs>
   static OpEvaluatorShPtr createEvaluatorFromData(const XformOpClass* prnt_xform_op,
                                                   const AggDataList& data,

@@ -33,18 +33,17 @@ namespace EGL {
 using AccumulatorMap =
     std::unordered_map<::GfxDriver::GL::GLTexture2d*, ::GfxDriver::GL::GLTexture2dWkPtr>;
 
-typedef std::vector<AccumulatorMap> AccumulatorArray;
+using AccumulatorArray = std::vector<AccumulatorMap>;
 
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
-    ::GfxDriver::DeviceContextShPtr deviceContextPtr;
+    const ::GfxDriver::DeviceContext& deviceContext;
     CUcontext ctx;
     std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
 
     CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const ::GfxDriver::DeviceContextShPtr deviceContextPtr,
-                   const CUcontext& ctx);
+    CudaStateGuard(const ::GfxDriver::DeviceContext& deviceContext, const CUcontext& ctx);
     ~CudaStateGuard();
 
     void mapCudaRsrc(CUgraphicsResource& cudaRsrc);
@@ -53,10 +52,19 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     void unmapAllCudaRsrcs();
   };
 
+  EglQueryRenderCompositorImpl(QueryRenderManager* prnt,
+                               const ::GfxDriver::DeviceContext& deviceContext,
+                               const size_t width,
+                               const size_t height,
+                               const size_t numSamples,
+                               const bool doHitTest,
+                               const bool doDepthTest,
+                               const bool doStencil,
+                               const bool supportsInt64);
   ~EglQueryRenderCompositorImpl();
 
   ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
-      ::GfxDriver::GL::OpenGLContext* glContext,
+      const ::GfxDriver::DeviceContext& deviceCtx,
       FboAttachment texType) final;
 
   void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
@@ -79,22 +87,12 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  private:
   static const int maxAccumColors;
 
-  EglQueryRenderCompositorImpl(QueryRenderManager* prnt,
-                               ::GfxDriver::DeviceContextShPtr deviceContextPtr,
-                               const size_t width,
-                               const size_t height,
-                               const size_t numSamples,
-                               const bool doHitTest,
-                               const bool doDepthTest,
-                               const bool doStencil,
-                               const bool supportsInt64);
-
   void _resizeImpl(size_t width, size_t height) final;
   void _initAccumResources(size_t width, size_t height, size_t depth);
   void _cleanupAccumResources();
   void _initResources(QueryRenderManager* queryRenderer, const bool supportsInt64);
 
-  void _postPassPerGpuCB(::GfxDriver::DeviceContext* srcDeviceContext,
+  void _postPassPerGpuCB(const ::GfxDriver::DeviceContext& srcDeviceCtx,
                          QueryFramebufferShPtr& framebufferPtr,
                          const size_t width,
                          const size_t height,
@@ -116,13 +114,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   GpuId _startGpuId;
   const CudaMgr_Namespace::CudaMgr* _cudaMgr;
 
-  // TODO(scb) ownership policy consistency
-  // glxCompositor stores a weak_ptr, and we probably should here too
-  // but I want to more carefully audit startup/shutdown ownership at the
-  // system level before changing.
-  // NOTE that CudaStateGuard also stores a shared_ptr
-  ::GfxDriver::DeviceContextShPtr _deviceContextPtr;
-  ::GfxDriver::GL::OpenGLContext* _glContext;
+  const ::GfxDriver::DeviceContext& _deviceContext;
+
   ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
   ::GfxDriver::GL::GLShaderShPtr _shader;
   ::GfxDriver::GL::GLVertexArrayShPtr _vao;

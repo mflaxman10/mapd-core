@@ -18,7 +18,6 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 
 namespace {
 
@@ -695,7 +694,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
 #else   // !HAVE_CUDA
     _rndrCmdQueue->submit([&] {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-          inOrder[gpuIdx]->getDeviceContextShPtr().get(), false);
+          &inOrder[gpuIdx]->getDeviceContext(), false);
       inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
 
       inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(

@@ -12,7 +12,6 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
@@ -865,7 +864,6 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
     glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     CHECK(glContext != nullptr);
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
-    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
 
     bool deleteVao = true;
     if (itr.second.shaderPtr &&
@@ -875,7 +873,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
-      _buildFillVAO(itr.first, glContext, rsrcMgr, itr.second);
+      _buildFillVAO(itr.second);
       deleteVao = false;
     } else if (!itr.second.shaderPtr || deleteVao) {
       itr.second.vaoPtr = nullptr;
@@ -886,7 +884,7 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
                                        !dataPtr || forceStroke || !deleteVao)) {
       glContext->bindShader(itr.second.strokeShaderPtr);
 
-      _buildStrokeVAO(itr.first, glContext, rsrcMgr, itr.second);
+      _buildStrokeVAO(itr.second);
     } else if (!itr.second.strokeShaderPtr || deleteVao) {
       itr.second.strokeVaoPtr = nullptr;
       itr.second.extraStrokeVaos.clear();
@@ -937,7 +935,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
         // TODO(scb): restore state?
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-            beginItr->second.getDeviceContextShPtr().get(), false);
+            &beginItr->second.getDeviceContext(), false);
 
         std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -975,21 +973,18 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
         }
 
-        auto deviceContext = (*qrmItr)->getDeviceContextShPtr();
-        CHECK(deviceContext);
-        ctx_guard.activate(deviceContext.get());
-        auto rsrcMgr =
-            dynamic_cast<OpenGLContext*>(deviceContext.get())->getResourceManager();
+        ctx_guard.activate(&(*qrmItr)->getDeviceContext());
+        auto& rsrcMgr = (*qrmItr)->getResourceManager();
 
         if (beginItr->second.shaderPtr) {
           // TODO(croot): make resource copy constructors which appropriately
           // deal with different contexts, including contexts on different gpus
-          gpuData.shaderPtr = rsrcMgr->createShader(vertSrc, fragSrc);
+          gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
         }
 
         if (beginItr->second.strokeShaderPtr) {
           gpuData.strokeShaderPtr =
-              rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+              rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
         }
 
         gpuData.extraFillShaders.resize(extraFillSize);
@@ -997,7 +992,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
           if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
             gpuData.extraFillShaders[i] = gpuData.shaderPtr;
           } else {
-            gpuData.extraFillShaders[i] = rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
+            gpuData.extraFillShaders[i] = rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
           }
         }
 
@@ -1007,7 +1002,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
               beginItr->second.strokeShaderPtr) {
             gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
           } else {
-            gpuData.extraStrokeShaders[i] = rsrcMgr->createShader(
+            gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
                 strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
           }
         }
@@ -1042,7 +1037,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
           // TODO(scb): restore state?
           ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-              beginItr->second.getDeviceContextShPtr().get(), false);
+              &beginItr->second.getDeviceContext(), false);
 
           std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
 
@@ -1082,21 +1077,18 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
                 beginItr->second.extraStrokeShaders[i]->getGeometrySource();
           }
 
-          auto deviceContext = (*qrmItr)->getDeviceContextShPtr();
-          CHECK(deviceContext);
-          ctx_guard.activate(deviceContext.get());
-
-          auto rsrcMgr = (*qrmItr)->getResourceManagerShPtr().get();
+          ctx_guard.activate(&(*qrmItr)->getDeviceContext());
+          auto& rsrcMgr = (*qrmItr)->getResourceManager();
 
           if (beginItr->second.shaderPtr) {
             // TODO(croot): make resource copy constructors which appropriately
             // deal with different contexts, including contexts on different gpus
-            gpuData.shaderPtr = rsrcMgr->createShader(vertSrc, fragSrc);
+            gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
           }
 
           if (beginItr->second.strokeShaderPtr) {
             gpuData.strokeShaderPtr =
-                rsrcMgr->createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+                rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
           }
 
           gpuData.extraFillShaders.resize(extraFillSize);
@@ -1105,7 +1097,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
               gpuData.extraFillShaders[i] = gpuData.shaderPtr;
             } else {
               gpuData.extraFillShaders[i] =
-                  rsrcMgr->createShader(vertSrcs[i], fragSrcs[i]);
+                  rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
             }
           }
 
@@ -1115,7 +1107,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
                 beginItr->second.strokeShaderPtr) {
               gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
             } else {
-              gpuData.extraStrokeShaders[i] = rsrcMgr->createShader(
+              gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
                   strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
             }
           }
@@ -1149,15 +1141,13 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   if (createdNewGpuRsrc) {
     for (auto& itr : _perGpuData) {
       if (!itr.second.vaoPtr) {
-        auto deviceContext = itr.second.getDeviceContextShPtr();
-        CHECK(deviceContext);
-        auto glContext = dynamic_cast<OpenGLContext*>(deviceContext.get());
-        auto rsrcMgr = glContext->getResourceManager();
-        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
+        const auto& deviceContext = itr.second.getDeviceContext();
+        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+        auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
         if (itr.second.shaderPtr) {
           glContext->bindShader(itr.second.shaderPtr);
-          _buildFillVAO(itr.first, glContext, rsrcMgr, itr.second);
+          _buildFillVAO(itr.second);
         } else {
           itr.second.vaoPtr = nullptr;
           itr.second.extraFillVaos.clear();
@@ -1165,7 +1155,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
 
         if (itr.second.strokeShaderPtr) {
           glContext->bindShader(itr.second.strokeShaderPtr);
-          _buildStrokeVAO(itr.first, glContext, rsrcMgr, itr.second);
+          _buildStrokeVAO(itr.second);
         } else {
           itr.second.strokeVaoPtr = nullptr;
           itr.second.extraStrokeVaos.clear();
@@ -1175,18 +1165,12 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   }
 }
 
-void BaseMark::_buildFillVAO(const GpuId& gpuId,
-                             ::GfxDriver::GL::OpenGLContext* glContext,
-                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                             PerGpuData& gpuData) {
+void BaseMark::_buildFillVAO(PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
 }
 
-void BaseMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::GfxDriver::GL::OpenGLContext* glContext,
-                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData) {
+void BaseMark::_buildStrokeVAO(PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
 }

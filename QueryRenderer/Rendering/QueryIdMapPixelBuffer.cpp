@@ -7,10 +7,10 @@ namespace QueryRenderer {
 
 template <>
 void QueryIdMapPixelBuffer<unsigned int>::_init(
-    ::GfxDriver::GL::GLResourceManager* rsrcMgr,
+    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
     uint32_t width,
     uint32_t height) {
-  _pbo = rsrcMgr->createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT);
+  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_UNSIGNED_INT);
 }
 
 template <>
@@ -23,10 +23,10 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
 }
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::GL::GLResourceManager* rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::GL::GLResourceManager& rsrcMgr,
                                            uint32_t width,
                                            uint32_t height) {
-  _pbo = rsrcMgr->createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_INT);
+  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, GL_RED_INTEGER, GL_INT);
 }
 
 template <>

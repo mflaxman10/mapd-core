@@ -13,10 +13,10 @@ class GLUniformBuffer : public GLBlockBuffer {
   ~GLUniformBuffer() {}
 
  private:
-  explicit GLUniformBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLUniformBuffer(const DeviceContext& deviceCtx,
                            BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(deviceCtxPtr,
+      : GLBlockBuffer(deviceCtx,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,
@@ -24,11 +24,11 @@ class GLUniformBuffer : public GLBlockBuffer {
                       accessType,
                       accessFreq){};
 
-  explicit GLUniformBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLUniformBuffer(const DeviceContext& deviceCtx,
                            uint64_t numBytes,
                            BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
-      : GLBlockBuffer(deviceCtxPtr,
+      : GLBlockBuffer(deviceCtx,
                       GLResourceType::UNIFORM_BUFFER,
                       GLBufferType::UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER,

@@ -11,14 +11,14 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContextWkPtr& deviceCtxPtr,
+GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                                  uint32_t width,
                                  uint32_t height,
                                  GLenum pixelFormat,
                                  GLenum pixelType,
                                  GLvoid* data,
                                  BufferAccessFreq accessFreq)
-    : GLBaseBuffer(deviceCtxPtr,
+    : GLBaseBuffer(deviceCtx,
                    GLResourceType::PIXEL_BUFFER_2D,
                    GLBufferType::PIXEL_BUFFER_2D,
                    GL_PIXEL_PACK_BUFFER,

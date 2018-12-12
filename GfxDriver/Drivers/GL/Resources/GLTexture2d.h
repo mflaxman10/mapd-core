@@ -81,7 +81,7 @@ class GLTexture2d : public GLResource {
 
  private:
   explicit GLTexture2d(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       uint32_t width,
       uint32_t height,
       gl::GLenum internalFormat,

@@ -85,9 +85,8 @@ struct RootPerGpuData {
   RootPerGpuData(GpuId gpuId);
   ~RootPerGpuData();
 
-  ::GfxDriver::DeviceContextShPtr getDeviceContextShPtr();
-  ::GfxDriver::GL::OpenGLContext* _getGLContext_deprecate();
-  ::GfxDriver::GL::GLResourceManagerShPtr getResourceManagerShPtr();
+  const ::GfxDriver::DeviceContext& getDeviceContext() const;
+  ::GfxDriver::GL::GLResourceManager& getResourceManager() const;
 
   void resize(const uint32_t width,
               const uint32_t height,
@@ -155,17 +154,16 @@ struct BasePerGpuData {
 
   GpuId getGpuId() const;
   RootPerGpuDataShPtr getRootPerGpuData() const { return rootPerGpuData.lock(); }
-  ::GfxDriver::GL::GLResourceManagerShPtr getResourceManagerShPtr();
-
-  ::GfxDriver::DeviceContextShPtr getDeviceContextShPtr();
+  const ::GfxDriver::DeviceContext& getDeviceContext() const;
+  ::GfxDriver::GL::GLResourceManager& getResourceManager() const;
 
   virtual void resize(uint32_t width,
                       uint32_t height,
                       QueryRenderCompositorShPtr& compositorPtr,
                       DistributedRenderBufferCompositorShPtr& distCompPtr);
 
-  QueryFramebufferShPtr getRenderFramebuffer();
-  QueryFramebufferShPtr getAntiAliasingFramebuffer();
+  QueryFramebufferShPtr getRenderFramebuffer() const;
+  QueryFramebufferShPtr getAntiAliasingFramebuffer() const;
 
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);

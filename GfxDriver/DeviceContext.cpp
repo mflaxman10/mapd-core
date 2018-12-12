@@ -7,12 +7,14 @@ using Settings::RendererSettings;
 thread_local DeviceContext* g_currentDeviceCtx;
 std::mutex DeviceContext::_currDeviceCtxMutex;
 
-DeviceContext::ContextGuard::ContextGuard(DeviceContext* deviceCtx, bool doRestore)
+DeviceContext::ContextGuard::ContextGuard(const DeviceContext* deviceCtx, bool doRestore)
     : _doRestoreOnDelete(doRestore) {
   std::lock_guard<std::mutex> lock(_currDeviceCtxMutex);
   _prevDeviceCtx = g_currentDeviceCtx;
   if (deviceCtx) {
-    deviceCtx->_makeActiveOnCurrentThread();
+    // scb - using const cast here while working on moving as much upstream code as
+    // possible to storing const device pointers and references
+    const_cast<DeviceContext*>(deviceCtx)->_makeActiveOnCurrentThread();
   }
 }
 
@@ -27,14 +29,16 @@ DeviceContext::ContextGuard::~ContextGuard() {
         g_currentDeviceCtx = nullptr;
       }
     } else if (g_currentDeviceCtx != _prevDeviceCtx) {
-      _prevDeviceCtx->_makeActiveOnCurrentThread();
+      // scb - using const cast here while working on moving as much upstream code as
+      // possible to storing const device pointers and references
+      const_cast<DeviceContext*>(_prevDeviceCtx)->_makeActiveOnCurrentThread();
     }
   }
 }
 
-void DeviceContext::ContextGuard::activate(DeviceContext* deviceCtx) {
+void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
   std::lock_guard<std::mutex> lock(_currDeviceCtxMutex);
-  deviceCtx->_makeActiveOnCurrentThread();
+  const_cast<DeviceContext*>(deviceCtx)->_makeActiveOnCurrentThread();
 }
 
 DeviceContext::DeviceContext(const RendererSettings& settings) : _settings(settings) {}
@@ -75,7 +79,7 @@ void DeviceContext::makeInactive() {
   }
 }
 
-bool DeviceContext::isActiveOnCurrentThread() {
+bool DeviceContext::isActiveOnCurrentThread() const {
   std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
   if (g_currentDeviceCtx != this) {
     return false;
@@ -83,8 +87,8 @@ bool DeviceContext::isActiveOnCurrentThread() {
   return true;
 }
 
-ShaderCompiler::BuilderShPtr DeviceContext::getShaderBuilder() const {
-  return _shaderBuilderPtr;
+ShaderCompiler::Builder* DeviceContext::getShaderBuilder() const {
+  return _shaderBuilderPtr.get();
 }
 
 void DeviceContext::_setShaderBuilder(ShaderCompiler::BuilderShPtr shaderBuilder) {

@@ -139,7 +139,7 @@ void GLTexture2dSampleProps::apply(const GLenum target) {
   MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_WRAP_T, wrapT));
 }
 
-GLTexture2d::GLTexture2d(const DeviceContextWkPtr& deviceCtxPtr,
+GLTexture2d::GLTexture2d(const DeviceContext& deviceCtx,
                          uint32_t width,
                          uint32_t height,
                          GLenum internalFormat,
@@ -148,7 +148,7 @@ GLTexture2d::GLTexture2d(const DeviceContextWkPtr& deviceCtxPtr,
                          uint32_t numSamples,
                          const GLTexture2dSampleProps& sampleProps,
                          const GLvoid* pixelData)
-    : GLResource(deviceCtxPtr, GLResourceType::TEXTURE_2D)
+    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D)
     , _width(width)
     , _height(height)
     , _internalFormat(internalFormat)
@@ -174,8 +174,6 @@ GLenum GLTexture2d::getTarget() const {
 }
 
 void GLTexture2d::_initResource(const GLvoid* pixelData) {
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
-
   RUNTIME_EX_ASSERT(_numSamples > 0,
                     "Invalid number of samples " + std::to_string(_numSamples));
 

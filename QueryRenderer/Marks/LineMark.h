@@ -40,10 +40,7 @@ class LineMark : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildStrokeVAO(const GpuId& gpuId,
-                       ::GfxDriver::GL::OpenGLContext* glContext,
-                       ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                       PerGpuData& gpuData) final;
+  void _buildStrokeVAO(PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                               const BaseRenderPropertyConstSet& props,

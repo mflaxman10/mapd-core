@@ -172,7 +172,7 @@ class GLFramebuffer : public GLResource {
   void activateEnabledAttachmentsForDrawing();
 
  private:
-  GLFramebuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  GLFramebuffer(const DeviceContext& deviceCtx,
                 const GLFramebufferAttachmentMap& attachments);
 
   // framebuffer object id

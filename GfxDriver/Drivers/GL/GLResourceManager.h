@@ -24,7 +24,7 @@ namespace GL {
 
 class GLResourceManager {
  public:
-  explicit GLResourceManager(DeviceContextShPtr prnt);
+  explicit GLResourceManager(const DeviceContext& device);
   ~GLResourceManager();
 
   GLShaderShPtr createShader(const std::string& vertexShaderSrc,
@@ -116,10 +116,8 @@ class GLResourceManager {
       const GLBufferLayoutShPtr& layoutPtr,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC) {
-    CHECK(!_prntDeviceCtx.expired());
-
     // TODO(croot): make thread safe?
-    GLVertexBufferShPtr rtn(new GLVertexBuffer(_prntDeviceCtx, accessType, accessFreq));
+    GLVertexBufferShPtr rtn(new GLVertexBuffer(_deviceCtx, accessType, accessFreq));
     _addGLResource(rtn);
 
     // NOTE: the create call must be done after the resource has been appropriately
@@ -173,11 +171,9 @@ class GLResourceManager {
       const GLShaderBlockLayoutShPtr& shaderBlockLayoutPtr,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC) {
-    CHECK(!_prntDeviceCtx.expired());
-
     // TODO(croot): make thread safe?
     GLUniformBufferShPtr rtn(new GLUniformBuffer(
-        _prntDeviceCtx, data, shaderBlockLayoutPtr, accessType, accessFreq));
+        _deviceCtx, data, shaderBlockLayoutPtr, accessType, accessFreq));
     _addGLResource(rtn);
 
     // NOTE: the create call must be done after the resource has been appropriately
@@ -212,8 +208,12 @@ class GLResourceManager {
     return std::dynamic_pointer_cast<GLResourceType>(getSharedResourcePtr(rsrc));
   }
 
+  GLResourceManager() = delete;
+  GLResourceManager(const GLResourceManager&) = delete;
+  GLResourceManager& operator=(const GLResourceManager&) = delete;
+
  private:
-  DeviceContextWkPtr _prntDeviceCtx;
+  const DeviceContext& _deviceCtx;
   ResourceId _currRsrcId;
 
   /**

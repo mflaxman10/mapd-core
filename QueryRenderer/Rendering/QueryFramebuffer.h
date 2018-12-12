@@ -30,7 +30,7 @@ enum class FboAttachment : uint8_t {
 
 class QueryFramebuffer {
  public:
-  QueryFramebuffer(::GfxDriver::DeviceContext* renderer,
+  QueryFramebuffer(const ::GfxDriver::DeviceContext& deviceCtx,
                    int32_t width,
                    int32_t height,
                    bool doHitTest = false,
@@ -40,7 +40,7 @@ class QueryFramebuffer {
                    const bool useInt64Id = true);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
-                   GfxDriver::DeviceContext* renderer,
+                   const GfxDriver::DeviceContext& deviceCtx,
                    const bool useInt64Id = true,
                    const bool* overrideDepth = nullptr,
                    const bool* overrideStencil = nullptr);
@@ -48,9 +48,7 @@ class QueryFramebuffer {
 
   void resize(int32_t width, int32_t height);
 
-  void bindToDeviceContext(
-      ::GfxDriver::DeviceContext* deviceContext,
-      ::GfxDriver::GL::FboBind bindType = ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+  void bind(::GfxDriver::GL::FboBind bindType = ::GfxDriver::GL::FboBind::READ_AND_DRAW);
 
   std::shared_ptr<uint8_t> readColorBuffer(uint32_t startx = 0,
                                            uint32_t starty = 0,
@@ -93,13 +91,13 @@ class QueryFramebuffer {
   void setHitTest(bool doHitTest);
   void setDepthTest(bool doDepthTest);
 
-  ::GfxDriver::DeviceContext* getDeviceContext();
+  const ::GfxDriver::DeviceContext& getDeviceContext();
 
   ::GfxDriver::GL::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
   ::GfxDriver::GL::GLTexture2dShPtr getGLTexture2d(FboAttachment texType) const;
 
   static ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
-      ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager& rsrcMgr,
       FboAttachment texType,
       uint32_t width,
       uint32_t height,
@@ -116,13 +114,13 @@ class QueryFramebuffer {
   ::GfxDriver::GL::GLTexture2dShPtr _depthTex;  // depth or depth+stencil
   ::GfxDriver::GL::GLFramebufferShPtr _fbo;
 
-  void _init(::GfxDriver::DeviceContext* deviceContext,
+  void _init(const ::GfxDriver::DeviceContext& deviceContext,
              int32_t width,
              int32_t height,
              uint32_t numSamples,
              const bool useInt64Id);
   void _init(QueryRenderCompositor* compositor,
-             ::GfxDriver::DeviceContext* deviceContext,
+             const ::GfxDriver::DeviceContext& deviceContext,
              const bool useInt64Id);
   std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
   _getEnabledDisabledAttachments() const;

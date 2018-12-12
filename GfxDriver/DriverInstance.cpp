@@ -79,12 +79,12 @@ DeviceContextShPtr DriverInstance::createDeviceContext(
   CHECK(_driverPtr != nullptr);
 
   auto deviceContextPtr =
-      _driverPtr->_createDeviceContext(_driverPtr, windowSettings, rendererSettings);
+      _driverPtr->_createDeviceContext(*_driverPtr, windowSettings, rendererSettings);
 
   RUNTIME_EX_ASSERT(deviceContextPtr != nullptr, "Failed to create DeviceContext");
 
   deviceContextPtr->_setShaderBuilder(_shaderBuilder);
-  deviceContextPtr->_createResourceManager(deviceContextPtr);
+  deviceContextPtr->_createResourceManager();
 
   return deviceContextPtr;
 }

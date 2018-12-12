@@ -32,11 +32,11 @@ static uint32_t getIndexTypeSize(GLIndexBuffer::IndexType indexType) {
   return 0;
 }
 
-GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              IndexType indexType,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLBaseBuffer(deviceCtxPtr,
+    : GLBaseBuffer(deviceCtx,
                    GLResourceType::INDEX_BUFFER,
                    GLBufferType::INDEX_BUFFER,
                    GL_ELEMENT_ARRAY_BUFFER,
@@ -46,28 +46,28 @@ GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
     , _indexType(indexType)
     , _numItems(0) {}
 
-GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              uint64_t numBytes,
                              IndexType indexType,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(deviceCtxPtr, indexType, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtx, indexType, accessType, accessFreq) {
   create(nullptr, numBytes);
 }
 
-GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              const std::vector<uint16_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(deviceCtxPtr, IndexType::UNSIGNED_SHORT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtx, IndexType::UNSIGNED_SHORT, accessType, accessFreq) {
   create(items);
 }
 
-GLIndexBuffer::GLIndexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              const std::vector<uint32_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(deviceCtxPtr, IndexType::UNSIGNED_INT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtx, IndexType::UNSIGNED_INT, accessType, accessFreq) {
   create(items);
 }
 

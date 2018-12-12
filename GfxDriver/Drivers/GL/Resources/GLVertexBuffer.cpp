@@ -7,10 +7,10 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-GLVertexBuffer::GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLBaseBufferLayout>(deviceCtxPtr,
+    : GLLayoutBuffer<GLBaseBufferLayout>(deviceCtx,
                                          GLResourceType::VERTEX_BUFFER,
                                          GLBufferType::VERTEX_BUFFER,
                                          GL_ARRAY_BUFFER,
@@ -18,11 +18,11 @@ GLVertexBuffer::GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                                          accessType,
                                          accessFreq) {}
 
-GLVertexBuffer::GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                uint64_t numBytes,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
-    : GLVertexBuffer(deviceCtxPtr, accessType, accessFreq) {
+    : GLVertexBuffer(deviceCtx, accessType, accessFreq) {
   create(nullptr, numBytes);
 }
 

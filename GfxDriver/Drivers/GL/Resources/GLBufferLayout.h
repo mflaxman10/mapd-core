@@ -50,6 +50,8 @@ struct GLBufferAttrInfo {
 
 class GLBaseBufferLayout {
  public:
+  GLBaseBufferLayout(const GLBaseBufferLayout& layout);
+  GLBaseBufferLayout(GLBufferLayoutType layoutType);
   virtual ~GLBaseBufferLayout() {}
 
   static void initializeAttributeTypes(const bool useInt64);
@@ -76,9 +78,6 @@ class GLBaseBufferLayout {
   }
 
  protected:
-  GLBaseBufferLayout(const GLBaseBufferLayout& layout);
-  GLBaseBufferLayout(GLBufferLayoutType layoutType);
-
   // tags for boost::multi_index_container
   struct name {};
   struct rsrcid {};

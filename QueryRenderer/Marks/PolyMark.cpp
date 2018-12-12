@@ -15,7 +15,6 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::GL::GLIndexBufferShPtr;
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
@@ -407,21 +406,21 @@ void PolyMark::_updateShader() {
     auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(glContext);
 
-    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
+    auto& rsrcMgr = qrmGpuData->getResourceManager();
 
     if (doFill) {
       itr.second.shaderPtr =
-          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(polyShaders[0]),
-                                builder->addExtensionAndPreprocessorInfo(polyShaders[1]));
+          rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(polyShaders[0]),
+                               builder->addExtensionAndPreprocessorInfo(polyShaders[1]));
     } else {
       itr.second.shaderPtr.reset();
     }
 
     if (doStroke) {
       itr.second.strokeShaderPtr =
-          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
-                                builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
-                                builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
+          rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
+                               builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
+                               builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }
@@ -467,22 +466,16 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
   }
 }
 
-void PolyMark::_buildFillVAO(const GpuId& gpuId,
-                             ::GfxDriver::GL::OpenGLContext* glContext,
-                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                             PerGpuData& gpuData) {
+void PolyMark::_buildFillVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuId, _vboProps, gpuData.shaderPtr.get(), attrMap);
-  gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap, nullptr);
+  _buildAttrMap(gpuData.getGpuId(), _vboProps, gpuData.shaderPtr.get(), attrMap);
+  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
 }
 
-void PolyMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::GfxDriver::GL::OpenGLContext* glContext,
-                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData) {
+void PolyMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuId, _vboProps, gpuData.strokeShaderPtr.get(), attrMap);
-  gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, nullptr);
+  _buildAttrMap(gpuData.getGpuId(), _vboProps, gpuData.strokeShaderPtr.get(), attrMap);
+  gpuData.strokeVaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
 }
 
 void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,

@@ -7,6 +7,7 @@
 #include "../../DeviceContext.h"
 #include "../../Objects/Viewport.h"
 
+#include "GLResourceManager.h"
 #include "Resources/Types.h"
 #include "State/GLBindState.h"
 #include "Types.h"
@@ -20,11 +21,19 @@ namespace GL {
 
 class OpenGLContext : public DeviceContext {
  public:
-  OpenGLContext(BaseDriverShPtr prnt, const RendererSettings& settings);
+  OpenGLContext(const BaseDriver& driver, const RendererSettings& settings);
   virtual ~OpenGLContext() {}
 
+  // TODO(scb) - this function will strip away the constness and perform the
+  // required down cast to get an OpenGLContext pointer that can be used in QRM.
+  // This is TEMPORARY while work on finishing up the abstraction of the GfxDriver
+  // layer. It serves as an easy function to search for to locate all the places
+  // where we need to do this conversion, instead of having the casting scattered around
+  static OpenGLContext* getGLFromDevice(const DeviceContext& deviceContext);
+
   // GLDeviceContext
-  GLResourceManagerShPtr getResourceManager() const;
+  //
+  GLResourceManager& getResourceManager() const;
 
   // Capabilities
   bool support64BitIntAttribs() const { return _supports64BitIntAttribs; }
@@ -58,10 +67,13 @@ class OpenGLContext : public DeviceContext {
   // a rasterizer state class for the fixed function raster bits (viewport, blending),
   // and command submission (draw calls, binding, etc).
 
-  void setClearColor(const Colors::ColorRGBA& color) final;
-  void setClearColor(const std::array<float, 4>& color) final;
-  void setClearColor(const float r, const float g, const float b, const float a) final;
-  void setClearDepth(const float depth) final;
+  void setClearColor(const Colors::ColorRGBA& color) const final;
+  void setClearColor(const std::array<float, 4>& color) const final;
+  void setClearColor(const float r,
+                     const float g,
+                     const float b,
+                     const float a) const final;
+  void setClearDepth(const float depth) const final;
 
   void clearColorAttachment(const Colors::ColorRGBA& color, int32_t drawBufferId = 0);
   void clearColorAttachment(const std::array<int32_t, 4>& values,
@@ -73,9 +85,9 @@ class OpenGLContext : public DeviceContext {
   void clearStencilAttachment(const int32_t stencil);
   void clearDepthAndStencil(const float depth, const int32_t stencil);
 
-  void clearColor() final;
-  void clearDepth() final;
-  void clearAll() final;
+  void clearColor() const final;
+  void clearDepth() const final;
+  void clearAll() const final;
 
   void setColorMask(const bool writeRed,
                     const bool writeGreen,
@@ -255,14 +267,14 @@ class OpenGLContext : public DeviceContext {
  protected:
   void _cleanupResources();
 
-  GLResourceManagerShPtr _glRsrcMgrPtr;
+  GLResourceManagerUqPtr _glRsrcMgrPtr;
   GLProfilerShPtr _glProfilerPtr;
 
  private:
   template <typename T>
   struct TypeToGLGetSelector {};
 
-  void _createResourceManager(DeviceContextShPtr prnt) final;
+  void _createResourceManager() final;
 
   GLBindState _bindState;
   bool _supports64BitIntAttribs;

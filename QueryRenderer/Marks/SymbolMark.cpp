@@ -16,7 +16,6 @@ namespace QueryRenderer {
 
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLVertexBuffer;
 using ::GfxDriver::GL::OpenGLContext;
@@ -34,7 +33,7 @@ bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1)
 }
 
 void buildInstancedGeomData(
-    ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
+    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
     ::GfxDriver::GL::GLVertexBufferShPtr& instancedGeomVboPtr,
     ::GfxDriver::GL::GLIndexBufferShPtr& instancedGeomIboPtr,
     std::vector<::GfxDriver::GL::IndirectDrawIndexData>& geomFillData,
@@ -111,8 +110,8 @@ void buildInstancedGeomData(
     rectLayoutPtr->addAttribute<float>("y");
     rectLayoutPtr->addAttribute<float>("u");
     rectLayoutPtr->addAttribute<float>("v");
-    instancedGeomVboPtr = rsrcMgr->createVertexBuffer(rectData, rectLayoutPtr);
-    instancedGeomIboPtr = rsrcMgr->createIndexBuffer(rectIbo);
+    instancedGeomVboPtr = rsrcMgr.createVertexBuffer(rectData, rectLayoutPtr);
+    instancedGeomIboPtr = rsrcMgr.createIndexBuffer(rectIbo);
   }
 }
 
@@ -750,12 +749,12 @@ void SymbolMark::_updateShader() {
     auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(glContext);
 
-    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
+    auto& rsrcMgr = qrmGpuData->getResourceManager();
 
     if (doFill) {
       itr.second.extraFillShaders.resize(fillShaders.size() / 2);
       for (size_t i = 0; i < fillShaders.size(); i += 2) {
-        itr.second.extraFillShaders[i / 2] = rsrcMgr->createShader(
+        itr.second.extraFillShaders[i / 2] = rsrcMgr.createShader(
             builder->addExtensionAndPreprocessorInfo(fillShaders[i]),
             builder->addExtensionAndPreprocessorInfo(fillShaders[i + 1]));
       }
@@ -768,7 +767,7 @@ void SymbolMark::_updateShader() {
     if (doStroke) {
       itr.second.extraStrokeShaders.resize(strokeShaders.size() / 3);
       for (size_t i = 0; i < strokeShaders.size(); i += 3) {
-        itr.second.extraStrokeShaders[i / 3] = rsrcMgr->createShader(
+        itr.second.extraStrokeShaders[i / 3] = rsrcMgr.createShader(
             builder->addExtensionAndPreprocessorInfo(strokeShaders[i]),
             builder->addExtensionAndPreprocessorInfo(strokeShaders[i + 1]),
             (strokeShaders[i + 2].length()
@@ -795,11 +794,12 @@ void SymbolMark::_updateShader() {
   setPropsDirty();
 }
 
-void SymbolMark::_buildFillVAO(const GpuId& gpuId,
-                               ::GfxDriver::GL::OpenGLContext* glContext,
-                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData) {
+void SymbolMark::_buildFillVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
+  auto& rsrcMgr = gpuData.getResourceManager();
+  auto gpuId = gpuData.getGpuId();
+  auto glContext = OpenGLContext::getGLFromDevice(gpuData.getDeviceContext());
+
   buildInstancedGeomData(rsrcMgr,
                          gpuData.instancedGeomVboPtr,
                          gpuData.instancedGeomIboPtr,
@@ -848,7 +848,7 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
                            {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     }
 
-    gpuData.extraFillVaos[0] = rsrcMgr->createInstancingVertexArray(
+    gpuData.extraFillVaos[0] = rsrcMgr.createInstancingVertexArray(
         instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
   } else if (gpuData.extraFillShaders.size() > 1) {
     CHECK(gpuData.extraFillShaders.size() == 2);
@@ -858,7 +858,7 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     glContext->bindShader(gpuData.extraFillShaders[0]);
-    gpuData.extraFillVaos[0] = rsrcMgr->createInstancingVertexArray(
+    gpuData.extraFillVaos[0] = rsrcMgr.createInstancingVertexArray(
         instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
 
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
@@ -866,7 +866,7 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     for (size_t i = 1; i < gpuData.extraFillShaders.size(); ++i) {
       glContext->bindShader(gpuData.extraFillShaders[i]);
-      gpuData.extraFillVaos[i] = rsrcMgr->createInstancingVertexArray(
+      gpuData.extraFillVaos[i] = rsrcMgr.createInstancingVertexArray(
           instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
     }
   }
@@ -875,11 +875,11 @@ void SymbolMark::_buildFillVAO(const GpuId& gpuId,
   gpuData.vaoPtr = gpuData.extraFillVaos[0];
 }
 
-void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
-                                 ::GfxDriver::GL::OpenGLContext* glContext,
-                                 ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                                 PerGpuData& gpuData) {
+void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
+  auto& rsrcMgr = gpuData.getResourceManager();
+  auto gpuId = gpuData.getGpuId();
+  auto glContext = OpenGLContext::getGLFromDevice(gpuData.getDeviceContext());
   buildInstancedGeomData(rsrcMgr,
                          gpuData.instancedGeomVboPtr,
                          gpuData.instancedGeomIboPtr,
@@ -926,14 +926,14 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
           {{gpuData.instancedGeomVboPtr,
             gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-      gpuData.extraStrokeVaos[0] = rsrcMgr->createInstancingVertexArray(
+      gpuData.extraStrokeVaos[0] = rsrcMgr.createInstancingVertexArray(
           instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
     } else {
       instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                             gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                            {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
       gpuData.extraStrokeVaos[0] =
-          rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1);
+          rsrcMgr.createInstancingVertexArray(instancedAttrMap, attrMap, 1);
     }
   } else if (gpuData.extraStrokeShaders.size() > 1) {
     CHECK(gpuData.extraStrokeShaders.size() == 2);
@@ -943,7 +943,7 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     glContext->bindShader(gpuData.extraStrokeShaders[0]);
-    gpuData.extraStrokeVaos[0] = rsrcMgr->createInstancingVertexArray(
+    gpuData.extraStrokeVaos[0] = rsrcMgr.createInstancingVertexArray(
         instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
 
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
@@ -952,7 +952,7 @@ void SymbolMark::_buildStrokeVAO(const GpuId& gpuId,
     for (size_t i = 1; i < gpuData.extraStrokeShaders.size(); ++i) {
       glContext->bindShader(gpuData.extraStrokeShaders[i]);
       gpuData.extraStrokeVaos[i] =
-          rsrcMgr->createInstancingVertexArray(instancedAttrMap, attrMap, 1);
+          rsrcMgr.createInstancingVertexArray(instancedAttrMap, attrMap, 1);
     }
   }
 
@@ -1042,8 +1042,7 @@ bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(qrmGpuData);
 
-  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
-  CHECK(dvc == glContext);
+  CHECK(qrmGpuData->getDeviceContext().getGpuId() == glContext->getGpuId());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   GfxDriver::GL::GLTimerQuery gltimer;

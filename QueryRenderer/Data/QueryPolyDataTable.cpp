@@ -2157,7 +2157,7 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) co
     CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
                                                        false);
-    auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
+    auto& rsrcMgr = qrmGpuData->getResourceManager();
 
     auto vboData = _createVBOData();
     gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);

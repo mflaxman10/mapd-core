@@ -27,8 +27,10 @@ namespace GL {
 EglDeviceInfo::EglDeviceInfo() : supportsDeviceEnumeration(false) {
   static const PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
+#if HAVE_CUDA
   static const PFNEGLQUERYDEVICEATTRIBEXTPROC eglQueryDeviceAttribEXT =
       (PFNEGLQUERYDEVICEATTRIBEXTPROC)eglGetProcAddress("eglQueryDeviceAttribEXT");
+#endif
 
   EGLint numDevices = 0;
   if (eglQueryDevicesEXT != nullptr) {
@@ -213,7 +215,7 @@ MajorMinorPair EglPlatform::_getOpenGLVersion() const {
 }
 
 DeviceContextShPtr EglPlatform::_createDeviceContext(
-    const BaseDriverShPtr prnt,
+    const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
   // Get the deviceId from settings for now
@@ -225,7 +227,7 @@ DeviceContextShPtr EglPlatform::_createDeviceContext(
   RUNTIME_EX_ASSERT(windowPtr != nullptr, "Failed to create EglWindow");
 
   // create the devicecontext
-  auto contextPtr = std::make_shared<EglContext>(prnt, rendererSettings, gpuId);
+  auto contextPtr = std::make_shared<EglContext>(driver, rendererSettings, gpuId);
   RUNTIME_EX_ASSERT(contextPtr != nullptr, "Failed to create EglGLDeviceContext");
   contextPtr->_createContext(windowPtr, _eglApiVersion, _openglApiVersion);
 

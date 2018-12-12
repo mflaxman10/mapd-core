@@ -8,18 +8,16 @@ namespace QueryRenderer {
 template <typename T>
 class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  public:
-  QueryBufferPool(const ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgrPtr)
-      : BaseQueryRsrcPool<T, 300000, size_t>(rsrcMgrPtr), _totalUsedBytes(0) {}
+  QueryBufferPool(::GfxDriver::GL::GLResourceManager& rsrcMgr)
+      : BaseQueryRsrcPool<T, 300000, size_t>(rsrcMgr), _totalUsedBytes(0) {}
   ~QueryBufferPool() {}
 
   size_t getTotalUsedBytes() const { return _totalUsedBytes; }
 
  private:
   std::shared_ptr<T> _initializeRsrc(size_t numBytes) final {
-    auto rsrcMgr = this->_rsrcMgrPtr.lock();
-    CHECK(rsrcMgr);
     _totalUsedBytes += numBytes;
-    return std::make_shared<T>(rsrcMgr.get(), numBytes);
+    return std::make_shared<T>(this->_rsrcMgr, numBytes);
   }
 
   void _updateRsrc(std::shared_ptr<T>& rsrcPtr, size_t numBytes) final {

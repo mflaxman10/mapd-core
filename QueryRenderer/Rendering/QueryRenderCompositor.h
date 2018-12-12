@@ -52,12 +52,12 @@ class QueryRenderCompositorImpl {
     return _framebufferPtr->doStencil();
   }
 
-  ::GfxDriver::DeviceContext* getDeviceContext() {
+  const ::GfxDriver::DeviceContext& getDeviceContext() const {
     CHECK(_framebufferPtr);
     return _framebufferPtr->getDeviceContext();
   }
 
-  QueryFramebufferShPtr getFramebuffer() { return _framebufferPtr; }
+  QueryFramebufferShPtr getFramebuffer() const { return _framebufferPtr; }
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
                                                  size_t starty = 0,
@@ -97,7 +97,7 @@ class QueryRenderCompositorImpl {
   }
 
   virtual ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
-      ::GfxDriver::GL::OpenGLContext* glContext,
+      const ::GfxDriver::DeviceContext& deviceContext,
       FboAttachment texType) = 0;
 
   virtual void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
@@ -124,7 +124,7 @@ class QueryRenderCompositorImpl {
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
-                            ::GfxDriver::DeviceContextShPtr deviceContextPtr,
+                            const ::GfxDriver::DeviceContext& deviceContext,
                             const size_t width,
                             const size_t height,
                             const size_t numSamples,
@@ -132,14 +132,8 @@ class QueryRenderCompositorImpl {
                             const bool doDepthTest,
                             const bool doStencil)
       : _renderManager(prnt), _framebufferPtr(nullptr) {
-    CHECK(deviceContextPtr);
-    _framebufferPtr = std::make_shared<QueryFramebuffer>(deviceContextPtr.get(),
-                                                         width,
-                                                         height,
-                                                         doHitTest,
-                                                         doDepthTest,
-                                                         doStencil,
-                                                         numSamples);
+    _framebufferPtr = std::make_shared<QueryFramebuffer>(
+        deviceContext, width, height, doHitTest, doDepthTest, doStencil, numSamples);
   }
   QueryRenderManager* _renderManager;
   QueryFramebufferShPtr _framebufferPtr;
@@ -153,6 +147,16 @@ class QueryRenderCompositorImpl {
 
 class QueryRenderCompositor {
  public:
+  QueryRenderCompositor(QueryRenderManager* prnt,
+                        const ::GfxDriver::DeviceContext& deviceContext,
+                        const size_t width,
+                        const size_t height,
+                        const size_t numSamples,
+                        const bool doHitTest,
+                        const bool doDepthTest,
+                        const bool doStencil,
+                        const bool supportsInt64);
+
   ~QueryRenderCompositor();
 
   size_t getWidth() const;
@@ -161,8 +165,8 @@ class QueryRenderCompositor {
   bool doHitTest() const;
   bool doDepthTest() const;
   bool doStencil() const;
-  ::GfxDriver::DeviceContext* getDeviceContext();
-  QueryFramebufferShPtr getFramebuffer();
+  const ::GfxDriver::DeviceContext& getDeviceContext() const;
+  QueryFramebufferShPtr getFramebuffer() const;
 
   void resize(size_t width, size_t height);
 
@@ -192,7 +196,7 @@ class QueryRenderCompositor {
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
   ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
-      ::GfxDriver::GL::OpenGLContext* glContext,
+      const ::GfxDriver::DeviceContext& deviceCtx,
       FboAttachment texType);
 
   void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
@@ -206,21 +210,9 @@ class QueryRenderCompositor {
   ::GfxDriver::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();
 
  private:
-  QueryRenderCompositor(QueryRenderManager* prnt,
-                        ::GfxDriver::DeviceContextShPtr& deviceContextPtr,
-                        const size_t width,
-                        const size_t height,
-                        const size_t numSamples,
-                        const bool doHitTest,
-                        const bool doDepthTest,
-                        const bool doStencil,
-                        const bool supportsInt64);
-
   std::unique_ptr<Impl::QueryRenderCompositorImpl> _implPtr;
 
   bool _doHitTest, _doDepthTest;
-
-  friend struct ::QueryRenderer::RootCache;
 };
 
 }  // namespace QueryRenderer

@@ -1440,7 +1440,7 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) co
     CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
                                                        false);
-    auto rsrcMgr = qrmGpuData->getResourceManagerShPtr().get();
+    auto& rsrcMgr = qrmGpuData->getResourceManager();
 
     // TODO(adb): flag whether or not to use index buffer
     auto vboData = _createVBOData();

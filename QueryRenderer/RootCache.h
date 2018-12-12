@@ -219,17 +219,17 @@ class SqlPolyQueryCacheMap {
 
     explicit PerGpuData(const RootPerGpuDataShPtr& rootData)
         : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
-      auto rsrcMgr = getResourceManagerShPtr();
-      vboPool.reset(new QueryBufferPool<QueryResultVertexBuffer>(rsrcMgr));
-      ssboPool.reset(new QueryBufferPool<QueryResultShaderStorageBuffer>(rsrcMgr));
-      indvboPool.reset(new QueryBufferPool<QueryResultIndirectVbo>(rsrcMgr));
+      ::GfxDriver::GL::GLResourceManager& rsrcMgr = getResourceManager();
+      vboPool = std::make_shared<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);
+      ssboPool =
+          std::make_shared<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrcMgr);
+      indvboPool = std::make_shared<QueryBufferPool<QueryResultIndirectVbo>>(rsrcMgr);
     }
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
 

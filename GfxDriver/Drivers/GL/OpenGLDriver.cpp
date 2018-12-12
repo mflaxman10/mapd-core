@@ -84,10 +84,10 @@ bool OpenGLDriver::_supportsSpirvExtension(const std::string& extStr) const {
 }
 
 DeviceContextShPtr OpenGLDriver::_createDeviceContext(
-    const BaseDriverShPtr prnt,
+    const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
-  return _platformPtr->_createDeviceContext(prnt, windowSettings, rendererSettings);
+  return _platformPtr->_createDeviceContext(driver, windowSettings, rendererSettings);
 }
 
 void OpenGLDriver::_initExtensionsAndCapabilities() {

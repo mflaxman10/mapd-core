@@ -57,17 +57,17 @@ class GLVertexArray : public GLResource {
   bool isDirty() const { return _dirty; }
 
  private:
-  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr);
+  explicit GLVertexArray(const DeviceContext& DeviceCtx);
 
-  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLVertexArray(const DeviceContext& DeviceCtx,
                          const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                          const GLIndexBufferShPtr& iboPtr = nullptr);
 
-  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLVertexArray(const DeviceContext& DeviceCtx,
                          const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
                          const GLIndexBufferShPtr& iboPtr = nullptr);
 
-  explicit GLVertexArray(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLVertexArray(const DeviceContext& DeviceCtx,
                          const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                          const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                          const uint32_t numInstancesPerAttr = 1,

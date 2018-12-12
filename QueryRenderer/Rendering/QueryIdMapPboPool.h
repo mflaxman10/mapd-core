@@ -11,16 +11,14 @@ template <typename T = unsigned int>
 class QueryIdMapPboPool
     : public BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t> {
  public:
-  QueryIdMapPboPool(const ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr)
+  QueryIdMapPboPool(::GfxDriver::GL::GLResourceManager& rsrcMgr)
       : BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t>(rsrcMgr) {}
   ~QueryIdMapPboPool() {}
 
  private:
   std::shared_ptr<QueryIdMapPixelBuffer<T>> _initializeRsrc(size_t width,
                                                             size_t height) final {
-    auto rsrcMgr = this->_rsrcMgrPtr.lock();
-    CHECK(rsrcMgr);
-    return std::make_shared<QueryIdMapPixelBuffer<T>>(rsrcMgr.get(), width, height);
+    return std::make_shared<QueryIdMapPixelBuffer<T>>(this->_rsrcMgr, width, height);
   }
 
   void _updateRsrc(std::shared_ptr<QueryIdMapPixelBuffer<T>>& rsrcPtr,

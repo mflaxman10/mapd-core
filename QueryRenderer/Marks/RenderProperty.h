@@ -180,8 +180,7 @@ class BaseRenderProperty {
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu
       // TODO(croot): reset to previously active renderer?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

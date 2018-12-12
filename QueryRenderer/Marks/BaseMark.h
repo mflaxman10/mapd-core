@@ -170,8 +170,7 @@ class BaseMark {
     ~PerGpuData() {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active device?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -244,14 +243,8 @@ class BaseMark {
                                           const bool init) = 0;
   virtual void _updateShader() = 0;
 
-  virtual void _buildFillVAO(const GpuId& gpuId,
-                             ::GfxDriver::GL::OpenGLContext* deviceContext,
-                             ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                             PerGpuData& gpuData);
-  virtual void _buildStrokeVAO(const GpuId& gpuId,
-                               ::GfxDriver::GL::OpenGLContext* deviceContext,
-                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData);
+  virtual void _buildFillVAO(PerGpuData& gpuData);
+  virtual void _buildStrokeVAO(PerGpuData& gpuData);
 
   std::set<GpuId> _initUnusedGpus() const;
 

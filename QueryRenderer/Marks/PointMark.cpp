@@ -222,7 +222,7 @@ void PointMark::_updateShader() {
     auto glContext =
         dynamic_cast<::GfxDriver::GL::OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(glContext);
-    itr.second.shaderPtr = glContext->getResourceManager()->createShader(
+    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
   }
@@ -233,10 +233,7 @@ void PointMark::_updateShader() {
   setPropsDirty();
 }
 
-void PointMark::_buildFillVAO(const GpuId& gpuId,
-                              ::GfxDriver::GL::OpenGLContext* glContext,
-                              ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                              PerGpuData& gpuData) {
+void PointMark::_buildFillVAO(PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -248,6 +245,7 @@ void PointMark::_buildFillVAO(const GpuId& gpuId,
     }
 
     cnt++;
+    auto gpuId = gpuData.getGpuId();
     itrSize = itr->size(gpuId);
     if (cnt == 1) {
       vboSize = itrSize;
@@ -263,7 +261,7 @@ void PointMark::_buildFillVAO(const GpuId& gpuId,
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap);
+  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap);
 }
 
 void PointMark::_bindUniformProperties(GLShader* activeShader) {

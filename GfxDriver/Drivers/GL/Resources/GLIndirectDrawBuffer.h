@@ -16,12 +16,12 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
   virtual uint32_t getStructByteSize() const = 0;
 
  protected:
-  explicit GLBaseIndirectDrawBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLBaseIndirectDrawBuffer(const DeviceContext& deviceCtx,
                                     GLResourceType rsrcType,
                                     GLBufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
-      : GLBaseBuffer(deviceCtxPtr,
+      : GLBaseBuffer(deviceCtx,
                      rsrcType,
                      bufferType,
                      gl::GL_DRAW_INDIRECT_BUFFER,
@@ -54,24 +54,24 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
   }
 
  protected:
-  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             GLResourceType rsrcType,
                                             GLBufferType bufferType,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawBuffer(deviceCtxPtr,
+      : GLBaseIndirectDrawBuffer(deviceCtx,
                                  rsrcType,
                                  bufferType,
                                  accessType,
                                  accessFreq) {}
 
-  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             GLResourceType rsrcType,
                                             GLBufferType bufferType,
                                             uint64_t numBytes,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawTemplateBuffer(deviceCtxPtr,
+      : GLBaseIndirectDrawTemplateBuffer(deviceCtx,
                                          rsrcType,
                                          bufferType,
                                          accessType,
@@ -85,13 +85,13 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
     GLBaseBuffer::create(nullptr, numBytes);
   }
 
-  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             GLResourceType rsrcType,
                                             GLBufferType bufferType,
                                             const std::vector<T>& items,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
-      : GLBaseIndirectDrawTemplateBuffer(deviceCtxPtr,
+      : GLBaseIndirectDrawTemplateBuffer(deviceCtx,
                                          rsrcType,
                                          bufferType,
                                          accessType,
@@ -107,18 +107,18 @@ class GLIndirectDrawVertexBuffer
 
  private:
   explicit GLIndirectDrawVertexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndirectDrawVertexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndirectDrawVertexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       const std::vector<IndirectDrawVertexData>& items,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
@@ -133,18 +133,18 @@ class GLIndirectDrawIndexBuffer
 
  private:
   explicit GLIndirectDrawIndexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndirectDrawIndexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
   explicit GLIndirectDrawIndexBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       const std::vector<IndirectDrawIndexData>& items,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);

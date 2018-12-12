@@ -25,11 +25,11 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
-  explicit GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
 
-  explicit GLVertexBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
                           uint64_t numBytes,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);

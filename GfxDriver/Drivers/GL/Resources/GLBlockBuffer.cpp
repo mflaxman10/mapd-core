@@ -21,14 +21,14 @@ static uint64_t calcNumBytesPerItem(uint64_t bytesInBlock,
   return numItems * alignmentBytes;
 }
 
-GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              GLResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLShaderBlockLayout>(deviceCtxPtr,
+    : GLLayoutBuffer<GLShaderBlockLayout>(deviceCtx,
                                           rsrcType,
                                           type,
                                           target,
@@ -36,7 +36,7 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                                           accessType,
                                           accessFreq) {}
 
-GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              GLResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
@@ -44,13 +44,7 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
                              uint64_t numBytes,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLBlockBuffer(deviceCtxPtr,
-                    rsrcType,
-                    type,
-                    target,
-                    binding,
-                    accessType,
-                    accessFreq) {
+    : GLBlockBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   if (type == GLBufferType::UNIFORM_BUFFER) {
     // only do this for UBOs
     uint64_t alignBytes = getNumAlignmentBytes();

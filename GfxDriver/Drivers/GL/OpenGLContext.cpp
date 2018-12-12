@@ -22,35 +22,39 @@ namespace GL {
 
 using Colors::ColorRGBA;
 
-OpenGLContext::OpenGLContext(BaseDriverShPtr prnt, const RendererSettings& settings)
+OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext) {
+  return const_cast<OpenGLContext*>(dynamic_cast<const OpenGLContext*>(&deviceContext));
+}
+
+OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
     : DeviceContext(settings)
     , _bindState()
     , _supports64BitIntAttribs(
-          prnt->queryCapability(DriverCapability::Int64VertexAttribs)) {}
+          driver.queryCapability(DriverCapability::Int64VertexAttribs)) {}
 
-GLResourceManagerShPtr OpenGLContext::getResourceManager() const {
+GLResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
       _glRsrcMgrPtr != nullptr,
-      "The renderer has not been properly created. Cannot get resource manager.");
-  return _glRsrcMgrPtr;
+      "OpenGLContext has not been properly created. Cannot get resource manager.");
+  return *_glRsrcMgrPtr;
 }
 
-void OpenGLContext::setClearColor(const ColorRGBA& color) {
+void OpenGLContext::setClearColor(const ColorRGBA& color) const {
   setClearColor(color.r(), color.g(), color.b(), color.a());
 }
 
-void OpenGLContext::setClearColor(const std::array<float, 4>& color) {
+void OpenGLContext::setClearColor(const std::array<float, 4>& color) const {
   setClearColor(color[0], color[1], color[2], color[3]);
 }
 
 void OpenGLContext::setClearColor(const float r,
                                   const float g,
                                   const float b,
-                                  const float a) {
+                                  const float a) const {
   MAPD_CHECK_GL_ERROR(glClearColor(r, g, b, a));
 }
 
-void OpenGLContext::setClearDepth(const float depth) {
+void OpenGLContext::setClearDepth(const float depth) const {
   MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
 }
 
@@ -86,15 +90,15 @@ void OpenGLContext::clearDepthAndStencil(const float depth, const int32_t stenci
   MAPD_CHECK_GL_ERROR(glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil));
 }
 
-void OpenGLContext::clearColor() {
+void OpenGLContext::clearColor() const {
   MAPD_CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT));
 }
 
-void OpenGLContext::clearDepth() {
+void OpenGLContext::clearDepth() const {
   MAPD_CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
 }
 
-void OpenGLContext::clearAll() {
+void OpenGLContext::clearAll() const {
   MAPD_CHECK_GL_ERROR(
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }
@@ -662,8 +666,8 @@ void OpenGLContext::getTexture2dPixels(const GLTexture2dShPtr& texturePtr,
       glGetTextureImage(texturePtr->getId(), 0, format, type, numBytes, data));
 }
 
-void OpenGLContext::_createResourceManager(DeviceContextShPtr prnt) {
-  _glRsrcMgrPtr.reset(new GL::GLResourceManager(prnt));
+void OpenGLContext::_createResourceManager() {
+  _glRsrcMgrPtr = std::make_unique<GLResourceManager>(*this);
 }
 
 void OpenGLContext::_cleanupResources() {

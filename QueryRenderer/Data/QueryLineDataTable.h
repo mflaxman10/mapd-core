@@ -97,8 +97,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

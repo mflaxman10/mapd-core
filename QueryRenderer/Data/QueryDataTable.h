@@ -48,10 +48,8 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
         : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)) {}
 
     ~PerGpuData() {
-      // TODO(scb) yes this is slightly obnoxious for now, but need to get context binding
-      // working through a single RAII class. More localized refactors to come later
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      // TODO(scb) explcit resource destruction
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;

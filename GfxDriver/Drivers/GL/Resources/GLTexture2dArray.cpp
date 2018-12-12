@@ -88,14 +88,14 @@ static GLuint createTexture2dArray(GLenum& target,
   return textureArrayId;
 }
 
-GLTexture2dArray::GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
+GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
                                    uint32_t width,
                                    uint32_t height,
                                    uint32_t depth,
                                    GLenum internalFormat,
                                    uint32_t numSamples,
                                    const GLTexture2dSampleProps& sampleProps)
-    : GLResource(deviceCtxPtr, GLResourceType::TEXTURE_2D_ARRAY)
+    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(width)
     , _height(height)
     , _depth(depth)
@@ -109,9 +109,9 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
   _initResource();
 }
 
-GLTexture2dArray::GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
+GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
                                    const std::vector<GLTexture2dShPtr>& initTextures)
-    : GLResource(deviceCtxPtr, GLResourceType::TEXTURE_2D_ARRAY)
+    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(0)
     , _height(0)
     , _depth(0)
@@ -150,8 +150,6 @@ GLenum GLTexture2dArray::getTarget() const {
 }
 
 void GLTexture2dArray::_initResource() {
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
-
   RUNTIME_EX_ASSERT(_numSamples > 0,
                     "Invalid number of samples " + std::to_string(_numSamples));
 
@@ -180,8 +178,7 @@ void GLTexture2dArray::_validateTexture(const GLTexture2dShPtr& texture) {
   // TODO(croot): verify that the texture is either created from the same
   // renderer or a sharable renderer
   RUNTIME_EX_ASSERT(
-      getOpenGLContextShPtr_deprecated() == texture->getOpenGLContextShPtr_deprecated() &&
-          texture->getWidth() == _width && texture->getHeight() == _height &&
+      texture->getWidth() == _width && texture->getHeight() == _height &&
           texture->getInternalFormat() == _internalFormat &&
           texture->getSamplingProps() == _sampleProps &&
           texture->getNumSamples() == _numSamples,

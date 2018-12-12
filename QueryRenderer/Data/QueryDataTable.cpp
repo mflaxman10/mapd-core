@@ -709,15 +709,13 @@ DataColumnShPtr DataTable::getColumn(const std::string& columnName) {
 
 void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const {
   if (perGpuData.vbo == nullptr) {
-    auto deviceContext = perGpuData.getDeviceContextShPtr().get();
-    CHECK(deviceContext != nullptr);
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&perGpuData.getDeviceContext(),
+                                                       false);
 
     std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
         _createVBOData();
 
-    perGpuData.vbo =
-        std::make_shared<QueryVertexBuffer>(perGpuData.getResourceManagerShPtr().get());
+    perGpuData.vbo = std::make_shared<QueryVertexBuffer>(perGpuData.getResourceManager());
     perGpuData.vbo->create(
         vboData.second.first.get(), _numRows * vboData.second.second, vboData.first);
   }
@@ -771,7 +769,7 @@ DataTable::_createVBOData() const {
       // now cpy the column data into one big buffer, sequentially, and
       // buffer it all to the gpu via the VBO.
       // char byteData[numBytes];
-      std::unique_ptr<char[]> byteDataPtr(new char[numBytes]);
+      std::unique_ptr<char[]> byteDataPtr = std::make_unique<char[]>(numBytes);
       char* byteData = byteDataPtr.get();
 
       // float byteData[numBytes/sizeof(float)];
@@ -836,7 +834,7 @@ DataTable::_createVBOData() const {
       // now cpy the column data into one big buffer, interleaving the data, and
       // buffer it all to the gpu via the VBO.
       // char byteData[numBytes];
-      std::unique_ptr<char[]> byteDataPtr(new char[numBytes]);
+      std::unique_ptr<char[]> byteDataPtr = std::make_unique<char[]>(numBytes);
       char* byteData = byteDataPtr.get();
       memset(byteData, 0x0, numBytes);
 

@@ -23,20 +23,20 @@ class DeviceContext {
   // down into the GL layer, but that's not feasible yet.
   class ContextGuard {
    public:
-    explicit ContextGuard(DeviceContext* deviceCtx, bool doRestoreOnDelete = false);
+    explicit ContextGuard(const DeviceContext* deviceCtx, bool doRestoreOnDelete = false);
     ~ContextGuard();
 
     // activate a different context but don't change any other state. Allows
     // sequential activation of multiple contexts while returning to the initial
     // construction state.
-    void activate(DeviceContext* deviceCtx);
+    void activate(const DeviceContext* deviceCtx);
 
     ContextGuard() = delete;
     ContextGuard(const ContextGuard&) = delete;
     ContextGuard& operator=(const ContextGuard&) = delete;
 
    private:
-    DeviceContext* _prevDeviceCtx = nullptr;
+    const DeviceContext* _prevDeviceCtx = nullptr;
     bool _doRestoreOnDelete = false;
   };
 
@@ -47,25 +47,25 @@ class DeviceContext {
 
   // Context/thread management
   static DeviceContext* getCurrentThreadDevice();
-  bool isActiveOnCurrentThread();
+  bool isActiveOnCurrentThread() const;
   void makeInactive();
 
   // System accessors
-  ShaderCompiler::BuilderShPtr getShaderBuilder() const;
+  ShaderCompiler::Builder* getShaderBuilder() const;
   const bool queryDriverCapability(const DriverCapability flag) const;
 
   // TODO(scb): Move these to a rasterizer state controlling class
-  virtual void setClearColor(const Colors::ColorRGBA& color) = 0;
-  virtual void setClearColor(const std::array<float, 4>& color) = 0;
+  virtual void setClearColor(const Colors::ColorRGBA& color) const = 0;
+  virtual void setClearColor(const std::array<float, 4>& color) const = 0;
   virtual void setClearColor(const float r,
                              const float g,
                              const float b,
-                             const float a) = 0;
-  virtual void setClearDepth(const float depth) = 0;
+                             const float a) const = 0;
+  virtual void setClearDepth(const float depth) const = 0;
 
-  virtual void clearColor() = 0;
-  virtual void clearDepth() = 0;
-  virtual void clearAll() = 0;
+  virtual void clearColor() const = 0;
+  virtual void clearDepth() const = 0;
+  virtual void clearAll() const = 0;
 
   DeviceContext() = delete;
   DeviceContext(const DeviceContext&) = delete;
@@ -84,7 +84,7 @@ class DeviceContext {
   ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
 
   void _setShaderBuilder(ShaderCompiler::BuilderShPtr shaderBuilder);
-  virtual void _createResourceManager(DeviceContextShPtr prnt) = 0;
+  virtual void _createResourceManager() = 0;
 
   friend class BaseDriver;
   friend class DriverInstance;

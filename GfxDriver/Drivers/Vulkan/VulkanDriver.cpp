@@ -44,7 +44,7 @@ bool VulkanDriver::queryCapability(const DriverCapability cap) const {
 
 // From BaseDriver
 DeviceContextShPtr VulkanDriver::_createDeviceContext(
-    const BaseDriverShPtr prnt,
+    const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
   return nullptr;

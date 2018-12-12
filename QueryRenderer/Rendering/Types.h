@@ -43,7 +43,7 @@ class DistributedRenderBufferCompositor;
 using DistributedRenderBufferCompositorShPtr =
     std::shared_ptr<DistributedRenderBufferCompositor>;
 
-using PerPassGpuCBFunc = std::function<void(::GfxDriver::DeviceContext*,
+using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             QueryFramebufferShPtr&,
                                             const size_t,
                                             const size_t,

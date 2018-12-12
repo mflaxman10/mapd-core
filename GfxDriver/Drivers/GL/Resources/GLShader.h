@@ -145,7 +145,7 @@ class GLShader : public GLResource {
   gl::GLuint getVertexAttributeLocation(const std::string& attrName) const;
 
  private:
-  GLShader(const DeviceContextWkPtr& deviceCtxPtr);
+  GLShader(const DeviceContext& deviceCtx);
 
   using AttrMap = std::unordered_map<std::string, std::unique_ptr<AttrInfo>>;
   using UniformAttrMap =

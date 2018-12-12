@@ -24,7 +24,7 @@ class VulkanDriver : public BaseDriver {
  private:
   // From BaseDriver
   DeviceContextShPtr _createDeviceContext(
-      const BaseDriverShPtr prnt,
+      const BaseDriver& driver,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings) final;
 

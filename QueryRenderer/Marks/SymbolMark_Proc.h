@@ -64,10 +64,7 @@ class SymbolMark_Proc : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildFillVAO(const GpuId& gpuId,
-                     ::GfxDriver::GL::OpenGLContext* glContext,
-                     ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                     PerGpuData& gpuData) final;
+  void _buildFillVAO(PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader);
 

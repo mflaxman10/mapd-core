@@ -200,9 +200,9 @@ void AttachmentContainer::clear() {
 
 }  // namespace detail
 
-GLFramebuffer::GLFramebuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLFramebuffer::GLFramebuffer(const DeviceContext& deviceCtx,
                              const GLFramebufferAttachmentMap& attachments)
-    : GLResource(deviceCtxPtr, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
+    : GLResource(deviceCtx, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
   _initResource(attachments);
 }
 
@@ -211,8 +211,6 @@ GLFramebuffer::~GLFramebuffer() {
 }
 
 void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments) {
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
-
   GLint currReadFbo;
   GLint currDrawFbo;
 
@@ -525,8 +523,8 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  OpenGLContextShPtr glContextPtr = getOpenGLContextShPtr_deprecated();
-  GLPixelBuffer2dShPtr pbo = glContextPtr->getBoundWritePixelBuffer();
+  GLPixelBuffer2dShPtr pbo = getOpenGLContext().getBoundWritePixelBuffer();
+
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
 
@@ -562,13 +560,12 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
                                             GLenum format,
                                             GLenum type,
                                             GLPixelBuffer2dShPtr& pbo) {
-  OpenGLContextShPtr glContextPtr = getOpenGLContextShPtr_deprecated();
-  GLPixelBuffer2dShPtr currPbo = glContextPtr->getBoundReadPixelBuffer();
+  GLPixelBuffer2dShPtr currPbo = getOpenGLContext().getBoundReadPixelBuffer();
 
-  glContextPtr->bindWritePixelBuffer(pbo);
+  getOpenGLContextNonConst().bindWritePixelBuffer(pbo);
   copyPixelsToBoundPixelBuffer(
       attachment, startx, starty, width, height, offsetBytes, format, type);
-  glContextPtr->bindWritePixelBuffer(currPbo);
+  getOpenGLContextNonConst().bindWritePixelBuffer(currPbo);
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {

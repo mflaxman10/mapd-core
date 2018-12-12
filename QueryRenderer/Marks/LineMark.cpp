@@ -14,7 +14,6 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::GL::GLIndexBufferShPtr;
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
@@ -340,13 +339,11 @@ void LineMark::_updateShader() {
     auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(glContext);
 
-    GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
-
     if (doStroke) {
-      itr.second.strokeShaderPtr =
-          rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
-                                builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
-                                builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
+      itr.second.strokeShaderPtr = qrmGpuData->getResourceManager().createShader(
+          builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
+          builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
+          builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }
@@ -403,14 +400,16 @@ void LineMark::_buildVAOData(const GpuId& gpuId,
   ibo = lineTable->getGLIndexBuffer(gpuId).lock();
 }
 
-void LineMark::_buildStrokeVAO(const GpuId& gpuId,
-                               ::GfxDriver::GL::OpenGLContext* glContext,
-                               ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                               PerGpuData& gpuData) {
+void LineMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
   GLIndexBufferShPtr ibo;
-  _buildVAOData(gpuId, _vboProps, _dataPtr, gpuData.strokeShaderPtr.get(), attrMap, ibo);
-  gpuData.strokeVaoPtr = rsrcMgr->createVertexArray(attrMap, ibo);
+  _buildVAOData(gpuData.getGpuId(),
+                _vboProps,
+                _dataPtr,
+                gpuData.strokeShaderPtr.get(),
+                attrMap,
+                ibo);
+  gpuData.strokeVaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, ibo);
 }
 
 void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,

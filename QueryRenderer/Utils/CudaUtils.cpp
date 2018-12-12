@@ -70,9 +70,8 @@ CudaMappedBuffers::~CudaMappedBuffers() {
       if (bufitem.second.mapped) {
         if (!deviceactive) {
           auto buf = bufitem.first->getGLBufferPtr();
-          auto deviceContext = buf->getDeviceContext();
-          CHECK(deviceContext);
-          ctx_guard.activate(deviceContext);
+          const auto& deviceContext = buf->getDeviceContext();
+          ctx_guard.activate(&deviceContext);
           deviceactive = true;
         }
         bufitem.first->unsetCudaHandleForRenderUse();
@@ -108,7 +107,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
             if (queryResultBuffer) {
               auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
               if (queryDataLayoutPtr) {
-                invalidKey.reset(new int64_t(queryDataLayoutPtr->invalidKey));
+                invalidKey = std::make_shared<int64_t>(queryDataLayoutPtr->invalidKey);
               }
             }
 
@@ -132,7 +131,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
               CHECK(perGpuItr != _rootCache->perGpuData->end());
               // TODO(scb) pull this out and capture in the lambda instead?
               ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-                  (*perGpuItr)->getDeviceContextShPtr().get(), false);
+                  &(*perGpuItr)->getDeviceContext(), false);
               auto cudaHandle = buffer->getCudaHandleForCudaUse();
               auto insert = itr->second.insert({buffer, cudaHandle});
               CHECK(insert.second);

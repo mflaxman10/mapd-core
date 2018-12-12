@@ -10,14 +10,14 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-GLBaseBuffer::GLBaseBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
                            GLResourceType rsrcType,
                            GLBufferType type,
                            GLenum target,
                            GLenum binding,
                            BufferAccessType accessType,
                            BufferAccessFreq accessFreq)
-    : GLResource(deviceCtxPtr, rsrcType)
+    : GLResource(deviceCtx, rsrcType)
     , _type(type)
     , _bufferId(0)
     , _target(target)
@@ -32,8 +32,6 @@ GLBaseBuffer::~GLBaseBuffer() {
 }
 
 void GLBaseBuffer::_initResource() {
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
-
   if (!_bufferId) {
     MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &_bufferId));
   }
@@ -66,7 +64,6 @@ void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
 }
 
 void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
   if (_numBytes != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated GLBuffer, use rebuild() instead.");
@@ -98,9 +95,6 @@ void GLBaseBuffer::updateSubData(const void* data,
                         " bytes starting at byteOffset: " + std::to_string(byteOffset) +
                         " as it would overrun the buffer of " +
                         std::to_string(_numBytes) + " bytes.");
-
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
-
   RUNTIME_EX_ASSERT(
       _usage & static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
       "Cannot update a non-dynamic GL buffer.");

@@ -873,7 +873,7 @@ void BaseScale::_bindUniformsToRenderer(
     const bool ignoreAccumAttrs,
     const bool ignoreAccum) {
   if (!ignoreAccum && hasAccumulator()) {
-    auto gpuId = activeShader->getDeviceContext()->getGpuId();
+    auto gpuId = activeShader->getDeviceContext().getGpuId();
     auto itr = this->_perGpuData.find(gpuId);
     CHECK(itr != this->_perGpuData.end());
     activeShader->setImageLoadStoreAttribute("inTxPixelCounter",
@@ -914,7 +914,7 @@ void BaseScale::_bindUniformsToRenderer(
 }
 
 ::GfxDriver::GL::GLShaderShPtr BaseScale::_buildAccumulatorShader(
-    ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
+    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
     size_t numTextures) {
   auto builder = _ctx->getShaderBuilder();
   std::string vertSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.vert");
@@ -933,16 +933,14 @@ void BaseScale::_bindUniformsToRenderer(
   boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
   boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
 
-  return rsrcMgr->createShader(builder->addExtensionAndPreprocessorInfo(vertSrc),
-                               builder->addExtensionAndPreprocessorInfo(fragSrc));
+  return rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(vertSrc),
+                              builder->addExtensionAndPreprocessorInfo(fragSrc));
 }
 
 void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) {
   if (!hasAccumulator()) {
     return;
   }
-
-  ::GfxDriver::GL::GLResourceManagerShPtr rsrcMgr;
 
   size_t textureArraySize = getNumAccumulatorTextures();
 
@@ -966,19 +964,18 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
                                      std::forward_as_tuple(itr));
       auto& gpuData = rtn.first->second;
 
-      auto deviceContext = itr->getDeviceContextShPtr().get();
-      CHECK(deviceContext);
-      auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
-      rsrcMgr = glContext->getResourceManager();
+      auto glContext =
+          ::GfxDriver::GL::OpenGLContext::getGLFromDevice(itr->getDeviceContext());
+      auto& rsrcMgr = itr->getResourceManager();
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
       gpuData.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
 
-      gpuData.rectvbo = rsrcMgr->createVertexBuffer<float>(
+      gpuData.rectvbo = rsrcMgr.createVertexBuffer<float>(
           {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
       glContext->bindShader(gpuData.accumulator2ndPassShaderPtr);
-      gpuData.vao = rsrcMgr->createVertexArray({{gpuData.rectvbo, {}}});
+      gpuData.vao = rsrcMgr.createVertexArray({{gpuData.rectvbo, {}}});
     }
 
     ctx->addAccumulatorScale(_name);
@@ -986,10 +983,9 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
   } else if (!_justBuilt &&
              (hasNumAccumulatorValsChanged() || hasAccumulatorTypeChanged())) {
     for (auto& gpuItr : _perGpuData) {
-      auto deviceContext = gpuItr.second.getDeviceContextShPtr().get();
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
-      rsrcMgr = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext)
-                    ->getResourceManager();
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
+          &gpuItr.second.getDeviceContext(), false);
+      auto& rsrcMgr = gpuItr.second.getResourceManager();
       gpuItr.second.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
     }
@@ -1134,7 +1130,7 @@ void BaseScale::_clearResources() {
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
-      ctx_guard.activate(gpuData.second.getDeviceContextShPtr().get());
+      ctx_guard.activate(&gpuData.second.getDeviceContext());
       auto compositorPtr = _ctx->getCompositorPtr();
       auto accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool->setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);

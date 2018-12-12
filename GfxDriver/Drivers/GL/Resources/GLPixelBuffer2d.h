@@ -27,7 +27,7 @@ class GLPixelBuffer2d : public GLBaseBuffer {
   void readPixels(uint32_t width, uint32_t height, gl::GLenum dataType, gl::GLvoid* data);
 
  private:
-  explicit GLPixelBuffer2d(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLPixelBuffer2d(const DeviceContext& deviceCtx,
                            uint32_t width,
                            uint32_t height,
                            gl::GLenum pixelFormat,

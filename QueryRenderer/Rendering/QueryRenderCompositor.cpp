@@ -1,31 +1,33 @@
 #include "QueryRenderCompositor.h"
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/RenderError.h>
 #include "egl/EglQueryRenderCompositorImpl.h"
 namespace QueryRenderer {
 
+using ::GfxDriver::DeviceContext;
 using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::GLTexture2dShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 
-QueryRenderCompositor::QueryRenderCompositor(
-    QueryRenderManager* prnt,
-    ::GfxDriver::DeviceContextShPtr& deviceContextPtr,
-    const size_t width,
-    const size_t height,
-    const size_t numSamples,
-    const bool doHitTest,
-    const bool doDepthTest,
-    const bool doStencil,
-    const bool supportsInt64)
-    : _implPtr(new Impl::EGL::EglQueryRenderCompositorImpl(prnt,
-                                                           deviceContextPtr,
-                                                           width,
-                                                           height,
-                                                           numSamples,
-                                                           doHitTest,
-                                                           doDepthTest,
-                                                           doStencil,
-                                                           supportsInt64)) {}
+QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
+                                             const DeviceContext& deviceContext,
+                                             const size_t width,
+                                             const size_t height,
+                                             const size_t numSamples,
+                                             const bool doHitTest,
+                                             const bool doDepthTest,
+                                             const bool doStencil,
+                                             const bool supportsInt64) {
+  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(prnt,
+                                                                       deviceContext,
+                                                                       width,
+                                                                       height,
+                                                                       numSamples,
+                                                                       doHitTest,
+                                                                       doDepthTest,
+                                                                       doStencil,
+                                                                       supportsInt64);
+}
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
 
@@ -59,12 +61,12 @@ bool QueryRenderCompositor::doStencil() const {
   return _implPtr->doStencil();
 }
 
-::GfxDriver::DeviceContext* QueryRenderCompositor::getDeviceContext() {
+const DeviceContext& QueryRenderCompositor::getDeviceContext() const {
   CHECK(_implPtr);
   return _implPtr->getDeviceContext();
 }
 
-QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() {
+QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() const {
   CHECK(_implPtr);
   return _implPtr->getFramebuffer();
 }
@@ -122,9 +124,9 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
 }
 
 ::GfxDriver::GL::GLTexture2dShPtr QueryRenderCompositor::createFboTexture2d(
-    ::GfxDriver::GL::OpenGLContext* glContext,
+    const ::GfxDriver::DeviceContext& deviceCtx,
     FboAttachment texType) {
-  GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(glContext, texType);
+  GLTexture2dShPtr rtn = _implPtr->createFboTexture2d(deviceCtx, texType);
   return rtn;
 }
 

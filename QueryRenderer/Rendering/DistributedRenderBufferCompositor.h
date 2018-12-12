@@ -15,7 +15,7 @@ class DistributedRenderBufferCompositor {
                                     const bool supportsInt64);
   ~DistributedRenderBufferCompositor();
 
-  ::GfxDriver::DeviceContext* getDeviceContext();
+  const ::GfxDriver::DeviceContext& getDeviceContext() const;
   QueryFramebufferShPtr getFramebufferPtr() { return _framebufferPtr; }
 
   size_t getWidth() const;
@@ -45,7 +45,7 @@ class DistributedRenderBufferCompositor {
 
   void _initResources(const bool supportsInt64);
   void _combineAccumulationLayers(
-      ::GfxDriver::DeviceContext* deviceContext,
+      const ::GfxDriver::DeviceContext& deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,
       const std::vector<RawRenderData>::const_iterator& endDataItr,
       const RawPassData& startAccumPassData,

@@ -20,22 +20,13 @@ RootPerGpuData::~RootPerGpuData() {
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), false);
 }
 
-::GfxDriver::DeviceContextShPtr RootPerGpuData::getDeviceContextShPtr() {
-  return deviceContextPtr;
+const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
+  return *deviceContextPtr;
 }
 
-::GfxDriver::GL::GLResourceManagerShPtr RootPerGpuData::getResourceManagerShPtr() {
-  CHECK(deviceContextPtr);
-  return dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContextPtr.get())
+::GfxDriver::GL::GLResourceManager& RootPerGpuData::getResourceManager() const {
+  return ::GfxDriver::GL::OpenGLContext::getGLFromDevice(*deviceContextPtr)
       ->getResourceManager();
-}
-
-::GfxDriver::GL::OpenGLContext* RootPerGpuData::_getGLContext_deprecate() {
-  if (deviceContextPtr) {
-    ::GfxDriver::DeviceContext* deviceContext = deviceContextPtr.get();
-    return dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
-  }
-  return nullptr;
 }
 
 void RootPerGpuData::resize(const uint32_t width,
@@ -52,9 +43,8 @@ void RootPerGpuData::resize(const uint32_t width,
   // need to resize the compositor first
   if (compositorPtr && (compositorPtr->getWidth() < widthToUse ||
                         compositorPtr->getHeight() < heightToUse)) {
-    auto deviceContext = compositorPtr->getDeviceContext();
-    CHECK(deviceContext);
-    ctx_guard.activate(deviceContext);
+    const auto& deviceContext = compositorPtr->getDeviceContext();
+    ctx_guard.activate(&deviceContext);
     compositorPtr->resize(widthToUse, heightToUse);
   }
 
@@ -66,19 +56,19 @@ void RootPerGpuData::resize(const uint32_t width,
 
   if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
                            aaFramebufferPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(aaFramebufferPtr->getDeviceContext());
+    ctx_guard.activate(&aaFramebufferPtr->getDeviceContext());
     aaFramebufferPtr->resize(widthToUse, heightToUse);
   }
 
   if (smaaPassPtr &&
       (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(smaaPassPtr->getDeviceContextShPtr().get());
+    ctx_guard.activate(&smaaPassPtr->getDeviceContext());
     smaaPassPtr->resize(widthToUse, heightToUse);
   }
 
   if (distCompPtr &&
       (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(distCompPtr->getDeviceContext());
+    ctx_guard.activate(&distCompPtr->getDeviceContext());
     distCompPtr->resize(widthToUse, heightToUse);
   }
 }
@@ -108,13 +98,10 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
 QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
     QueryRenderCompositorShPtr compositorPtr) {
   if (!accumTxPoolPtr) {
-    auto glContextPtr =
-        std::dynamic_pointer_cast<::GfxDriver::GL::OpenGLContext>(deviceContextPtr);
-    CHECK(glContextPtr);
     CHECK(msFramebufferPtr);
     accumTxPoolPtr.reset(new QueryAccumTxPool(msFramebufferPtr->getWidth(),
                                               msFramebufferPtr->getHeight(),
-                                              glContextPtr,
+                                              getDeviceContext(),
                                               compositorPtr));
   }
 
@@ -146,7 +133,7 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 }
 
 void RootPerGpuData::_clearResources() {
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), false);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
 
   CHECK_LE(smaaPassPtr.use_count(), 1);
   smaaPassPtr.reset();
@@ -188,25 +175,16 @@ GpuId BasePerGpuData::getGpuId() const {
   return qrmGpuDataShPtr->gpuId;
 }
 
-::GfxDriver::DeviceContextShPtr BasePerGpuData::getDeviceContextShPtr() {
+const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    return qrmGpuDataShPtr->getDeviceContextShPtr();
-  }
-
-  return nullptr;
+  CHECK(qrmGpuDataShPtr);
+  return qrmGpuDataShPtr->getDeviceContext();
 }
 
-::GfxDriver::GL::GLResourceManagerShPtr BasePerGpuData::getResourceManagerShPtr() {
+::GfxDriver::GL::GLResourceManager& BasePerGpuData::getResourceManager() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(
-        qrmGpuDataShPtr->getDeviceContextShPtr().get());
-    CHECK(glContext);
-    return glContext->getResourceManager();
-  }
-
-  return nullptr;
+  CHECK(qrmGpuDataShPtr);
+  return qrmGpuDataShPtr->getResourceManager();
 }
 
 void BasePerGpuData::resize(const uint32_t width,
@@ -219,13 +197,13 @@ void BasePerGpuData::resize(const uint32_t width,
   }
 }
 
-QueryFramebufferShPtr BasePerGpuData::getRenderFramebuffer() {
+QueryFramebufferShPtr BasePerGpuData::getRenderFramebuffer() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getRenderFramebuffer();
 }
 
-QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() {
+QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() const {
   RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
   CHECK(qrmGpuDataShPtr);
   return qrmGpuDataShPtr->getAntiAliasingFramebuffer();

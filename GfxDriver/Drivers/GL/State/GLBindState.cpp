@@ -87,10 +87,6 @@ void GLBindState::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
   bool bind = (boundTex2d.owner_before(texRsrc) || texRsrc.owner_before(boundTex2d));
 
   if (bind) {
-    if (texRsrc) {
-      texRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, multiSampleTexId));
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D, texId));
 
@@ -122,10 +118,6 @@ void GLBindState::bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc) 
                texArrayRsrc.owner_before(boundTex2dArray));
 
   if (bind) {
-    if (texArrayRsrc) {
-      texArrayRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, multiSampleTexId));
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_ARRAY, texId));
 
@@ -142,10 +134,6 @@ void GLBindState::bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc) {
   bool bind = (boundVbo.owner_before(vboRsrc) || vboRsrc.owner_before(boundVbo));
 
   if (bind) {
-    if (vboRsrc) {
-      vboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vboId));
 
     boundVbo = vboRsrc;
@@ -174,10 +162,6 @@ void GLBindState::bindFramebuffer(const GLFramebufferShPtr& fbRsrc, FboBind bind
   }
 
   if (bindRead || bindDraw) {
-    if (fbRsrc) {
-      fbRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<GLenum>(bindType), fboId));
 
     if (bindRead) {
@@ -202,10 +186,6 @@ void GLBindState::bindShader(const GLShaderShPtr& shaderRsrc) {
       (boundShader.owner_before(shaderRsrc) || shaderRsrc.owner_before(boundShader));
 
   if (bind) {
-    if (shaderRsrc) {
-      shaderRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glUseProgram(programId));
 
     boundShader = shaderRsrc;
@@ -245,10 +225,6 @@ void GLBindState::bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc) {
   bool bind = (boundReadPbo.owner_before(pboRsrc) || pboRsrc.owner_before(boundReadPbo));
 
   if (bind) {
-    if (pboRsrc) {
-      pboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo));
 
     boundReadPbo = pboRsrc;
@@ -264,10 +240,6 @@ void GLBindState::bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc) {
       (boundWritePbo.owner_before(pboRsrc) || pboRsrc.owner_before(boundWritePbo));
 
   if (bind) {
-    if (pboRsrc) {
-      pboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo));
 
     boundWritePbo = pboRsrc;
@@ -282,10 +254,6 @@ void GLBindState::bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc) {
   bool bind = (boundUbo.owner_before(uboRsrc) || uboRsrc.owner_before(boundUbo));
 
   if (bind) {
-    if (uboRsrc) {
-      uboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_UNIFORM_BUFFER, ubo));
 
     boundUbo = uboRsrc;
@@ -300,10 +268,6 @@ void GLBindState::bindIndexBuffer(const GLIndexBufferShPtr& iboRsrc) {
   bool bind = (boundIbo.owner_before(iboRsrc) || iboRsrc.owner_before(boundIbo));
 
   if (bind) {
-    if (iboRsrc) {
-      iboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo));
 
     boundIbo = iboRsrc;
@@ -319,10 +283,6 @@ void GLBindState::bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indire
                indirectRsrc.owner_before(boundIndirectBuffer));
 
   if (bind) {
-    if (indirectRsrc) {
-      indirectRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect));
 
     boundIndirectBuffer = indirectRsrc;
@@ -337,10 +297,6 @@ void GLBindState::bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssbo
   bool bind = (boundSsbo.owner_before(ssboRsrc) || ssboRsrc.owner_before(boundSsbo));
 
   if (bind) {
-    if (ssboRsrc) {
-      ssboRsrc->validateDevice_maybe_deprecate(__FILE__, __LINE__);
-    }
-
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo));
 
     boundSsbo = ssboRsrc;

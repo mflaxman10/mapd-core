@@ -11,9 +11,10 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::DeviceContext;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLFramebufferAttachmentMap;
-using ::GfxDriver::GL::GLResourceManagerShPtr;
+using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::GLTexture2dShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 
@@ -58,7 +59,7 @@ static void readIdBuffer(uint32_t startx,
                          ::GfxDriver::GL::GLTexture2dShPtr& txt,
                          ::GfxDriver::GL::GLFramebufferShPtr& fbo) {}
 
-QueryFramebuffer::QueryFramebuffer(::GfxDriver::DeviceContext* deviceContext,
+QueryFramebuffer::QueryFramebuffer(const DeviceContext& deviceContext,
                                    int32_t width,
                                    int32_t height,
                                    bool doHitTest,
@@ -76,7 +77,7 @@ QueryFramebuffer::QueryFramebuffer(::GfxDriver::DeviceContext* deviceContext,
 }
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
-                                   ::GfxDriver::DeviceContext* deviceContext,
+                                   const DeviceContext& deviceContext,
                                    const bool useInt64Id,
                                    const bool* overrideDepth,
                                    const bool* overrideStencil)
@@ -99,13 +100,12 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
 
 QueryFramebuffer::~QueryFramebuffer() {}
 
-void QueryFramebuffer::_init(::GfxDriver::DeviceContext* deviceContext,
+void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                              int32_t width,
                              int32_t height,
                              uint32_t numSamples,
                              const bool useInt64Id) {
-  GLResourceManagerShPtr rsrcMgr =
-      dynamic_cast<OpenGLContext*>(deviceContext)->getResourceManager();
+  auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
   _rgbaTex = createFboTexture2d(rsrcMgr, FboAttachment::Color, width, height, numSamples);
 
@@ -137,28 +137,27 @@ void QueryFramebuffer::_init(::GfxDriver::DeviceContext* deviceContext,
     attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
   }
 
-  _fbo = rsrcMgr->createFramebuffer(attachments);
+  _fbo = rsrcMgr.createFramebuffer(attachments);
 }
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
-                             ::GfxDriver::DeviceContext* deviceContext,
+                             const DeviceContext& deviceContext,
                              const bool useInt64Id) {
-  OpenGLContext* glContext = dynamic_cast<OpenGLContext*>(deviceContext);
-  GLResourceManagerShPtr rsrcMgr = glContext->getResourceManager();
+  auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
-  _rgbaTex = compositor->createFboTexture2d(glContext, FboAttachment::Color);
+  _rgbaTex = compositor->createFboTexture2d(deviceContext, FboAttachment::Color);
   GLFramebufferAttachmentMap attachments({{GL_COLOR_ATTACHMENT0, _rgbaTex}});
 
   if (_defaultDoHitTest) {
-    _idTex1A = compositor->createFboTexture2d(glContext, FboAttachment::ID1A);
+    _idTex1A = compositor->createFboTexture2d(deviceContext, FboAttachment::ID1A);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
     if (useInt64Id) {
-      _idTex1B = compositor->createFboTexture2d(glContext, FboAttachment::ID1B);
+      _idTex1B = compositor->createFboTexture2d(deviceContext, FboAttachment::ID1B);
       attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
     }
 
-    _idTex2 = compositor->createFboTexture2d(glContext, FboAttachment::ID2);
+    _idTex2 = compositor->createFboTexture2d(deviceContext, FboAttachment::ID2);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
   }
 
@@ -187,7 +186,7 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
     attachments.insert({GL_DEPTH_ATTACHMENT, _depthTex});
   }
 
-  _fbo = rsrcMgr->createFramebuffer(attachments);
+  _fbo = rsrcMgr.createFramebuffer(attachments);
 }
 
 void QueryFramebuffer::resize(int32_t width, int32_t height) {
@@ -225,7 +224,7 @@ void QueryFramebuffer::setDepthTest(bool doDepthTest) {
   _doDepthTest = doDepthTest;
 }
 
-::GfxDriver::DeviceContext* QueryFramebuffer::getDeviceContext() {
+const DeviceContext& QueryFramebuffer::getDeviceContext() {
   return _fbo->getDeviceContext();
 }
 
@@ -276,9 +275,9 @@ QueryFramebuffer::_getEnabledDisabledAttachments() const {
   return {std::move(enableAttachments), std::move(disableAttachments)};
 }
 
-void QueryFramebuffer::bindToDeviceContext(::GfxDriver::DeviceContext* deviceContext,
-                                           FboBind bindType) {
-  dynamic_cast<OpenGLContext*>(deviceContext)->bindFramebuffer(_fbo, bindType);
+void QueryFramebuffer::bind(FboBind bindType) {
+  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
+  glContext->bindFramebuffer(_fbo, bindType);
 
   if (bindType == FboBind::DRAW || bindType == FboBind::READ_AND_DRAW) {
     auto attachments = _getEnabledDisabledAttachments();
@@ -496,7 +495,7 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t startx,
   return pixels;
 }
 
-void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
+void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFbo,
                                          const uint32_t startx,
                                          const uint32_t starty,
                                          const uint32_t width,
@@ -504,15 +503,14 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                                          const bool doColor,
                                          const bool doHit,
                                          const bool doDepth) {
-  CHECK(dstFboPtr.getDeviceContext() == getDeviceContext());
-
+  CHECK(dstFbo.getDeviceContext().getGpuId() == getDeviceContext().getGpuId());
   uint32_t myWidth = getWidth();
   uint32_t myHeight = getHeight();
 
-  CHECK(myWidth == dstFboPtr.getWidth() && myHeight == dstFboPtr.getHeight());
+  CHECK(myWidth == dstFbo.getWidth() && myHeight == dstFbo.getHeight());
 
   if (doColor) {
-    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+    _fbo->blitToFramebuffer(*(dstFbo.getGLFramebuffer()),
                             GL_COLOR_ATTACHMENT0,
                             startx,
                             starty,
@@ -526,8 +524,8 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                             GL_NEAREST);
   }
 
-  if (_doHitTest && doHit && dstFboPtr.doHitTest()) {
-    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+  if (_doHitTest && doHit && dstFbo.doHitTest()) {
+    _fbo->blitToFramebuffer(*(dstFbo.getGLFramebuffer()),
                             GL_COLOR_ATTACHMENT1,
                             startx,
                             starty,
@@ -541,7 +539,7 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                             GL_NEAREST);
 
     if (_idTex1B) {
-      _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+      _fbo->blitToFramebuffer(*(dstFbo.getGLFramebuffer()),
                               GL_COLOR_ATTACHMENT2,
                               startx,
                               starty,
@@ -555,7 +553,7 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                               GL_NEAREST);
     }
 
-    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+    _fbo->blitToFramebuffer(*(dstFbo.getGLFramebuffer()),
                             GL_COLOR_ATTACHMENT3,
                             startx,
                             starty,
@@ -569,8 +567,8 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFboPtr,
                             GL_NEAREST);
   }
 
-  if (_doDepthTest && doDepth && dstFboPtr.doDepthTest()) {
-    _fbo->blitToFramebuffer(*(dstFboPtr.getGLFramebuffer()),
+  if (_doDepthTest && doDepth && dstFbo.doDepthTest()) {
+    _fbo->blitToFramebuffer(*(dstFbo.getGLFramebuffer()),
                             GL_DEPTH_ATTACHMENT,
                             startx,
                             starty,
@@ -612,8 +610,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(myWidth > 0 && myHeight > 0);
 
-  auto deviceContext = _fbo->getDeviceContext();
-  auto glContext = dynamic_cast<OpenGLContext*>(deviceContext);
+  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
   glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
   _fbo->copyPixelsToBoundPixelBuffer(
       (leastSignificantBits ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT2),
@@ -652,37 +649,36 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(myWidth > 0 && myHeight > 0);
 
-  auto deviceContext = _fbo->getDeviceContext();
-  auto glContext = dynamic_cast<OpenGLContext*>(deviceContext);
+  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
   glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
   _fbo->copyPixelsToBoundPixelBuffer(
       GL_COLOR_ATTACHMENT3, 0, 0, pboWidth, pboHeight, 0, GL_RED_INTEGER, GL_INT);
   glContext->bindWritePixelBuffer(nullptr);
 }
 
-GLTexture2dShPtr QueryFramebuffer::createFboTexture2d(GLResourceManagerShPtr& rsrcMgr,
+GLTexture2dShPtr QueryFramebuffer::createFboTexture2d(GLResourceManager& rsrcMgr,
                                                       FboAttachment texType,
                                                       uint32_t width,
                                                       uint32_t height,
                                                       uint32_t numSamples) {
   switch (texType) {
     case FboAttachment::Color:
-      return rsrcMgr->createTexture2d(
+      return rsrcMgr.createTexture2d(
           width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, numSamples);
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
-      return rsrcMgr->createTexture2d(
+      return rsrcMgr.createTexture2d(
           width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, numSamples);
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
-      return rsrcMgr->createTexture2d(
+      return rsrcMgr.createTexture2d(
           width, height, GL_R32I, GL_RED_INTEGER, GL_INT, numSamples);
     case FboAttachment::Depth:
-      return rsrcMgr->createTexture2d(
+      return rsrcMgr.createTexture2d(
           width, height, GL_DEPTH_COMPONENT32F, GL_DEPTH, GL_FLOAT, numSamples);
     case FboAttachment::Depth_And_Stencil:
-      return rsrcMgr->createTexture2d(
+      return rsrcMgr.createTexture2d(
           width, height, GL_DEPTH32F_STENCIL8, GL_DEPTH_STENCIL, GL_FLOAT, numSamples);
     default:
       CHECK(false);

@@ -14,7 +14,6 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLResourceManagerShPtr;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
@@ -561,7 +560,7 @@ void SymbolMark_Proc::_updateShader() {
     auto currGLContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(currGLContext);
 
-    itr.second.shaderPtr = currGLContext->getResourceManager()->createShader(
+    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
 
@@ -579,13 +578,11 @@ void SymbolMark_Proc::_updateShader() {
   setPropsDirty();
 }
 
-void SymbolMark_Proc::_buildFillVAO(const GpuId& gpuId,
-                                    OpenGLContext* glContext,
-                                    GLResourceManagerShPtr& rsrcMgr,
-                                    PerGpuData& gpuData) {
+void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
+  auto gpuId = gpuData.getGpuId();
 
   VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _vboProps) {
@@ -609,7 +606,7 @@ void SymbolMark_Proc::_buildFillVAO(const GpuId& gpuId,
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  gpuData.vaoPtr = rsrcMgr->createVertexArray(attrMap);
+  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap);
 }
 
 void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {

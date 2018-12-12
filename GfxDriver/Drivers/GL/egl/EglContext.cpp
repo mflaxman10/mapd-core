@@ -19,10 +19,10 @@ using Settings::IntSetting;
 
 namespace GL {
 
-EglContext::EglContext(BaseDriverShPtr prnt,
+EglContext::EglContext(const BaseDriver& driver,
                        const RendererSettings& settings,
                        const DeviceId gpuId)
-    : OpenGLContext(prnt, settings), _eglContext(EGL_NO_CONTEXT), _gpuId(gpuId) {}
+    : OpenGLContext(driver, settings), _eglContext(EGL_NO_CONTEXT), _gpuId(gpuId) {}
 
 EglContext::~EglContext() {
   if (_eglContext) {

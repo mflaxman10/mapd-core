@@ -8,6 +8,11 @@
 namespace GfxDriver {
 namespace GL {
 
+// TODO (scb): Once all Resource destruction is explicitly managed through
+// ResourceManager, these need to be converted to raw pointers, with the Destroy* methods
+// in ResourceManager being responsible for unbinding and NULLing bound objects before
+// destroying them.
+
 class GLBindState {
  public:
   GLTexture2dWkPtr boundTex2d;

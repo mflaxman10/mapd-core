@@ -14,8 +14,7 @@ using OpenGLContextShPtr = std::shared_ptr<OpenGLContext>;
 using OpenGLContextWkPtr = std::weak_ptr<OpenGLContext>;
 
 class GLResourceManager;
-using GLResourceManagerShPtr = std::shared_ptr<GLResourceManager>;
-using GLResourceManagerWkPtr = std::weak_ptr<GLResourceManager>;
+using GLResourceManagerUqPtr = std::unique_ptr<GLResourceManager>;
 
 class GLProfiler;
 using GLProfilerShPtr = std::shared_ptr<GLProfiler>;

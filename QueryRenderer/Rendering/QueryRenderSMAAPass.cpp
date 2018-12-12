@@ -16,13 +16,18 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-QueryRenderSMAAPass::QueryRenderSMAAPass(::GfxDriver::DeviceContextShPtr deviceContextPtr,
+using ::GfxDriver::DeviceContext;
+using ::GfxDriver::GL::GLResourceManager;
+using ::GfxDriver::GL::OpenGLContext;
+
+QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,
                                          SMAA_QUALITY_PRESET qualityPreset,
                                          SMAA_EDGE_DETECTION_TYPE edgeDetectType)
-    : _qualityPreset(qualityPreset)
+    : _deviceContext(deviceContext)
+    , _qualityPreset(qualityPreset)
     , _edgeDetectType(edgeDetectType)
     , _usePredication(false)
     , _useReprojection(false)
@@ -31,55 +36,51 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(::GfxDriver::DeviceContextShPtr deviceC
                     "SMAA Anti-aliasing is currently only supported for 1, 2, or 4 "
                     "samples per-pixel, not " +
                         std::to_string(numSamples) + " samples.");
-  _initializeRsrcs(width, height, deviceContextPtr);
+  _initializeRsrcs(width, height);
 }
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {}
 
-::GfxDriver::DeviceContextShPtr QueryRenderSMAAPass::getDeviceContextShPtr() const {
-  CHECK(!_deviceContextPtr.expired());
-  return _deviceContextPtr.lock();
+const DeviceContext& QueryRenderSMAAPass::getDeviceContext() const {
+  return _deviceContext;
 }
 
-::GfxDriver::GL::OpenGLContext* QueryRenderSMAAPass::_getGLContext_deprecated() {
-  auto deviceContextPtr = getDeviceContextShPtr();
-  return dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContextPtr.get());
+OpenGLContext* QueryRenderSMAAPass::_getOpenGLContext() {
+  // Pulling this out is a substantial refactor. A vulkan version of the SMAA pass
+  // will be so different from the GL version they probably can't really share any code
+  // (scb).
+  auto& dvcCtx = const_cast<DeviceContext&>(_deviceContext);
+  return dynamic_cast<OpenGLContext*>(&dvcCtx);
 }
 
-void QueryRenderSMAAPass::_initializeRsrcs(
-    const size_t width,
-    const size_t height,
-    ::GfxDriver::DeviceContextShPtr deviceContextPtr) {
-  CHECK(deviceContextPtr);
-  auto deviceContext = deviceContextPtr.get();
+void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t height) {
   // TODO(croot): restore active renderer state?
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
-  _deviceContextPtr = deviceContextPtr;
-  auto glContext = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext);
-  auto rsrcMgr = glContext->getResourceManager();
+  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+  auto glContext = _getOpenGLContext();
+  auto& rsrcMgr = glContext->getResourceManager();
 
   auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
       GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
 
-  _edgeDetectionTex = rsrcMgr->createTexture2d(
+  _edgeDetectionTex = rsrcMgr.createTexture2d(
       width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
   _edgeDetectionFbo =
-      rsrcMgr->createFramebuffer({{GL_COLOR_ATTACHMENT0, _edgeDetectionTex}});
+      rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _edgeDetectionTex}});
 
-  _blendingWeightTex = rsrcMgr->createTexture2d(
+  _blendingWeightTex = rsrcMgr.createTexture2d(
       width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
   _blendingWeightFbo =
-      rsrcMgr->createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
+      rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
 
   if (_numSamples > 1) {
     ::GfxDriver::GL::GLFramebufferAttachmentMap attachments;
     for (size_t i = 0; i < _numSamples; ++i) {
-      auto texturePtr = rsrcMgr->createTexture2d(
+      auto texturePtr = rsrcMgr.createTexture2d(
           width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
       _separateMSTexs.push_back(texturePtr);
       attachments.insert({GL_COLOR_ATTACHMENT0 + i, texturePtr});
     }
-    _separateMSFbo = rsrcMgr->createFramebuffer(attachments);
+    _separateMSFbo = rsrcMgr.createFramebuffer(attachments);
 
     _subsampleIndices.resize(_numSamples);
     if (_numSamples == 2) {
@@ -106,44 +107,44 @@ void QueryRenderSMAAPass::_initializeRsrcs(
 
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
-  _rectvbo = rsrcMgr->createVertexBuffer<float>({0.0,
-                                                 0.0,
-                                                 0.0,
-                                                 0.0,
-                                                 fwidth,
-                                                 0.0,
-                                                 1.0,
-                                                 0.0,
-                                                 0.0,
-                                                 fheight,
-                                                 0.0,
-                                                 1.0,
-                                                 fwidth,
-                                                 fheight,
-                                                 1.0,
-                                                 1.0},
-                                                bufferLayout);
+  _rectvbo = rsrcMgr.createVertexBuffer<float>({0.0,
+                                                0.0,
+                                                0.0,
+                                                0.0,
+                                                fwidth,
+                                                0.0,
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                                fheight,
+                                                0.0,
+                                                1.0,
+                                                fwidth,
+                                                fheight,
+                                                1.0,
+                                                1.0},
+                                               bufferLayout);
 
   glContext->bindShader(_edgeDetectionShader);
-  _vao = rsrcMgr->createVertexArray({{_rectvbo, {}}});
+  _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
-  _areaTex = rsrcMgr->createTexture2d(AREATEX_WIDTH,
-                                      AREATEX_HEIGHT,
-                                      GL_RG8,
-                                      GL_RG,
-                                      GL_UNSIGNED_BYTE,
-                                      1,
-                                      samplingParams,
-                                      areaTexBytes);
+  _areaTex = rsrcMgr.createTexture2d(AREATEX_WIDTH,
+                                     AREATEX_HEIGHT,
+                                     GL_RG8,
+                                     GL_RG,
+                                     GL_UNSIGNED_BYTE,
+                                     1,
+                                     samplingParams,
+                                     areaTexBytes);
 
-  _searchTex = rsrcMgr->createTexture2d(SEARCHTEX_WIDTH,
-                                        SEARCHTEX_HEIGHT,
-                                        GL_R8,
-                                        GL_RED,
-                                        GL_UNSIGNED_BYTE,
-                                        1,
-                                        samplingParams,
-                                        searchTexBytes);
+  _searchTex = rsrcMgr.createTexture2d(SEARCHTEX_WIDTH,
+                                       SEARCHTEX_HEIGHT,
+                                       GL_R8,
+                                       GL_RED,
+                                       GL_UNSIGNED_BYTE,
+                                       1,
+                                       samplingParams,
+                                       searchTexBytes);
 }
 
 size_t QueryRenderSMAAPass::getWidth() const {
@@ -154,8 +155,7 @@ size_t QueryRenderSMAAPass::getHeight() const {
   return _edgeDetectionFbo->getHeight();
 }
 
-void QueryRenderSMAAPass::_buildShaders(
-    ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr) {
+void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
   // TODO(scb): with glslang we won't need to skip the version string as it does that for
   // us when building shader strings. For now just inject the version string manually
   // instead of using regex to find the insertion point.
@@ -176,8 +176,8 @@ void QueryRenderSMAAPass::_buildShaders(
       break;
   }
 
-  auto glContext = _getGLContext_deprecated();
-  auto builder = glContext->getShaderBuilder();
+  auto glContext = _getOpenGLContext();
+  auto builder = _deviceContext.getShaderBuilder();
   std::string vertSrc = builder->getTemplate("Rendering/SMAAPassThru.vert");
 
   {
@@ -191,7 +191,7 @@ void QueryRenderSMAAPass::_buildShaders(
 
     std::string fragSrc = builder->getTemplate("Rendering/SMAAEdgeDetection.frag");
     fragSrc.insert(0, edgeDetectPredefineStr);
-    _edgeDetectionShader = rsrcMgr->createShader(vertSrc, fragSrc);
+    _edgeDetectionShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_edgeDetectionShader);
 
     _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
@@ -206,7 +206,7 @@ void QueryRenderSMAAPass::_buildShaders(
     std::string fragSrc =
         builder->getTemplate("Rendering/SMAABlendingWeightCalculation.frag");
     fragSrc.insert(0, blendPredefineStr);
-    _blendingWeightShader = rsrcMgr->createShader(vertSrc, fragSrc);
+    _blendingWeightShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_blendingWeightShader);
 
     _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
@@ -226,7 +226,7 @@ void QueryRenderSMAAPass::_buildShaders(
 
     std::string fragSrc = builder->getTemplate("Rendering/SMAANeighborhoodBlending.frag");
     fragSrc.insert(0, neighborPredefineStr);
-    _neighborhoodBlendShader = rsrcMgr->createShader(vertSrc, fragSrc);
+    _neighborhoodBlendShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_neighborhoodBlendShader);
 
     _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
@@ -236,7 +236,7 @@ void QueryRenderSMAAPass::_buildShaders(
   if (_numSamples > 1) {
     std::string fragSrc = builder->getTemplate("Rendering/SMAASeparateMultiSample.frag");
 
-    _separateMSShader = rsrcMgr->createShader(vertSrc, fragSrc);
+    _separateMSShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_separateMSShader);
     _separateMSShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }
@@ -247,10 +247,8 @@ void QueryRenderSMAAPass::setQuality(SMAA_QUALITY_PRESET quality) {
     // need to reset the shaders
 
     // TODO(croot): restore active renderer state?
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                       false);
-
-    auto rsrcMgr = _getGLContext_deprecated()->getResourceManager();
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+    auto& rsrcMgr = _getOpenGLContext()->getResourceManager();
 
     _qualityPreset = quality;
     _buildShaders(rsrcMgr);
@@ -264,8 +262,8 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
     _separateMSFbo->resize(width, height);
   }
 
-  auto glContext = _getGLContext_deprecated();
-  auto rsrcMgr = glContext->getResourceManager();
+  auto glContext = _getOpenGLContext();
+  auto& rsrcMgr = glContext->getResourceManager();
 
   // rebuild the vbo -- this is done because we may only render within a subimage of the
   // full fbo in a multi-user environment. Therefore we should do the
@@ -275,23 +273,23 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
   auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
   bufferLayout->addAttribute<float, 2>("pos");
   bufferLayout->addAttribute<float, 2>("texcoord");
-  _rectvbo = rsrcMgr->createVertexBuffer<float>({0.0,
-                                                 0.0,
-                                                 0.0,
-                                                 0.0,
-                                                 fwidth,
-                                                 0.0,
-                                                 1.0,
-                                                 0.0,
-                                                 0.0,
-                                                 fheight,
-                                                 0.0,
-                                                 1.0,
-                                                 fwidth,
-                                                 fheight,
-                                                 1.0,
-                                                 1.0},
-                                                bufferLayout);
+  _rectvbo = rsrcMgr.createVertexBuffer<float>({0.0,
+                                                0.0,
+                                                0.0,
+                                                0.0,
+                                                fwidth,
+                                                0.0,
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                                fheight,
+                                                0.0,
+                                                1.0,
+                                                fwidth,
+                                                fheight,
+                                                1.0,
+                                                1.0},
+                                               bufferLayout);
 
   glContext->bindShader(_edgeDetectionShader);
   _vao->initialize({{_rectvbo, {}}});
@@ -300,7 +298,7 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
 void QueryRenderSMAAPass::runSeparateMSPass(
     size_t width,
     size_t height,
-    ::GfxDriver::GL::OpenGLContext* glContext,
+    OpenGLContext* glContext,
     ::GfxDriver::GL::GLFramebufferShPtr& inputFbo) {
   RUNTIME_EX_ASSERT(
       inputFbo->getNumSamples() > 1 && inputFbo->getNumSamples() == _numSamples,
@@ -309,8 +307,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
           " samples in order to run the separateMS pass. The input fbo has " +
           std::to_string(inputFbo->getNumSamples()) + " samples.");
 
-  auto deviceContextPtr = getDeviceContextShPtr();
-  CHECK(glContext == deviceContextPtr.get() && inputFbo);
+  CHECK(glContext->getGpuId() == _deviceContext.getGpuId() && inputFbo);
 
   CHECK(width <= inputFbo->getWidth() && width <= _separateMSFbo->getWidth() &&
         height <= inputFbo->getHeight() && height <= _separateMSFbo->getHeight())
@@ -351,7 +348,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
 
 void QueryRenderSMAAPass::runPass(size_t width,
                                   size_t height,
-                                  ::GfxDriver::GL::OpenGLContext* glContext,
+                                  OpenGLContext* glContext,
                                   ::GfxDriver::GL::GLFramebufferShPtr& inputFbo,
                                   ::GfxDriver::GL::GLFramebufferShPtr& outputFbo,
                                   const bool clearOutputFbo) {
@@ -370,8 +367,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
                     "SMAA Anti-aliasing. The output fbo has " +
                         std::to_string(outputFbo->getNumSamples()) + " samples.");
 
-  auto deviceContextPtr = getDeviceContextShPtr();
-  CHECK(glContext == deviceContextPtr.get() && inputFbo && outputFbo);
+  CHECK(glContext->getGpuId() == _deviceContext.getGpuId() && inputFbo && outputFbo);
 
   CHECK(width <= inputFbo->getWidth() && width <= outputFbo->getWidth() &&
         width <= _edgeDetectionFbo->getWidth() && height <= inputFbo->getHeight() &&

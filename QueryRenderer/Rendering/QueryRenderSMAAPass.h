@@ -13,14 +13,13 @@ class QueryRenderSMAAPass {
   enum class SMAA_EDGE_DETECTION_TYPE { LUMA = 0, COLOR, DEPTH };
 
   QueryRenderSMAAPass(
-      ::GfxDriver::DeviceContextShPtr deviceContextPtr,
+      const ::GfxDriver::DeviceContext& deviceContext,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
       SMAA_QUALITY_PRESET qualityPreset = SMAA_QUALITY_PRESET::HIGH,
       SMAA_EDGE_DETECTION_TYPE edgeDetectType = SMAA_EDGE_DETECTION_TYPE::COLOR);
   ~QueryRenderSMAAPass();
-
   size_t getWidth() const;
   size_t getHeight() const;
   inline size_t getNumSamples() const { return _numSamples; }
@@ -28,7 +27,7 @@ class QueryRenderSMAAPass {
     return _separateMSTexs;
   }
 
-  ::GfxDriver::DeviceContextShPtr getDeviceContextShPtr() const;
+  const ::GfxDriver::DeviceContext& getDeviceContext() const;
 
   void setQuality(SMAA_QUALITY_PRESET quality);
   SMAA_QUALITY_PRESET getQuality() const { return _qualityPreset; }
@@ -61,7 +60,7 @@ class QueryRenderSMAAPass {
   ::GfxDriver::GL::GLFramebufferShPtr getSeparateMSFBO() const { return _separateMSFbo; }
 
  private:
-  ::GfxDriver::DeviceContextWkPtr _deviceContextPtr;
+  const ::GfxDriver::DeviceContext& _deviceContext;
 
   ::GfxDriver::GL::GLTexture2dShPtr _edgeDetectionTex;
   ::GfxDriver::GL::GLFramebufferShPtr _edgeDetectionFbo;
@@ -91,11 +90,9 @@ class QueryRenderSMAAPass {
   bool _useReprojection;  // TODO(croot)
   size_t _numSamples;
 
-  void _initializeRsrcs(const size_t width,
-                        const size_t height,
-                        ::GfxDriver::DeviceContextShPtr deviceContextPtr);
-  void _buildShaders(::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr);
-  ::GfxDriver::GL::OpenGLContext* _getGLContext_deprecated();
+  void _initializeRsrcs(const size_t width, const size_t height);
+  void _buildShaders(::GfxDriver::GL::GLResourceManager& rsrcMgr);
+  ::GfxDriver::GL::OpenGLContext* _getOpenGLContext();
 };
 
 }  // namespace QueryRenderer

@@ -310,8 +310,7 @@ class BaseScale : public JSONRefObject {
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(getDeviceContextShPtr().get(),
-                                                         false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
@@ -356,7 +355,7 @@ class BaseScale : public JSONRefObject {
   void _postJSONUpdate();
 
   ::GfxDriver::GL::GLShaderShPtr _buildAccumulatorShader(
-      ::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
+      ::GfxDriver::GL::GLResourceManager& rsrcMgr,
       size_t numTextures);
 
   void _setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,

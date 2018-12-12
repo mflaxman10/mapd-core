@@ -89,8 +89,8 @@ static std::vector<std::string> strsplit(const std::string& s, const char delim)
   return elems;
 }
 
-GLShader::GLShader(const DeviceContextWkPtr& deviceCtxPtr)
-    : GLResource(deviceCtxPtr, GLResourceType::SHADER)
+GLShader::GLShader(const DeviceContext& deviceCtx)
+    : GLResource(deviceCtx, GLResourceType::SHADER)
     , _vertShaderId(0)
     , _geomShaderId(0)
     , _fragShaderId(0)
@@ -104,8 +104,6 @@ void GLShader::_initResource(const std::string& vertSrc,
                              const std::string& fragSrc,
                              const std::string& geomSrc) {
   std::string errStr;
-
-  validateDevice_maybe_deprecate(__FILE__, __LINE__);
 
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
@@ -268,7 +266,7 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
 
-  bool useInt64 = getOpenGLContext()->support64BitIntAttribs();
+  bool useInt64 = getOpenGLContext().support64BitIntAttribs();
   for (GLint i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockName(_programId, i, 512, NULL, attrName));
     std::string attrBlockName(attrName);
@@ -384,7 +382,7 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   MAPD_CHECK_GL_ERROR(glGetProgramInterfaceiv(
       _programId, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &numAttrs));
 
-  bool useInt64 = getOpenGLContext()->support64BitIntAttribs();
+  bool useInt64 = getOpenGLContext().support64BitIntAttribs();
   for (GLint i = 0; i < numAttrs; ++i) {
     // get block name
     MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
@@ -696,8 +694,8 @@ void bindTextureSamplerRsrc(const std::string& attrName,
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
                                    const GLResourceShPtr& rsrc) {
-  auto glContext = getOpenGLContextShPtr_deprecated();
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
+  OpenGLContext& glContext = getOpenGLContextNonConst();
   switch (rsrc->getResourceType()) {
     case GLResourceType::TEXTURE_2D: {
       auto tex2dPtr = std::dynamic_pointer_cast<GLTexture2d>(rsrc);
@@ -711,8 +709,8 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // of the user, which is not ideal. It's better to
       // handle active texture unit state in GLBindState
       // and allow the user to control
-      glContext->unbindAllTextureResources();
-      glContext->bindTexture2d(tex2dPtr);
+      glContext.unbindAllTextureResources();
+      glContext.bindTexture2d(tex2dPtr);
     } break;
     case GLResourceType::TEXTURE_2D_ARRAY: {
       auto tex2dArrayPtr = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
@@ -727,8 +725,8 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
       // of the user, which is not ideal. It's better to
       // handle active texture unit state in GLBindState
       // and allow the user to control
-      glContext->unbindAllTextureResources();
-      glContext->bindTexture2dArray(tex2dArrayPtr);
+      glContext.unbindAllTextureResources();
+      glContext.bindTexture2dArray(tex2dArrayPtr);
     } break;
     default:
       THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
@@ -770,9 +768,9 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto glContext = getOpenGLContextShPtr_deprecated();
-  glContext->unbindAllTextureResources();
-  glContext->bindTexture2d(textures.back());
+  OpenGLContext& glContext = getOpenGLContextNonConst();
+  glContext.unbindAllTextureResources();
+  glContext.bindTexture2d(textures.back());
 }
 
 void GLShader::setSamplerArrayAttribute(
@@ -810,9 +808,9 @@ void GLShader::setSamplerArrayAttribute(
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  auto glContext = getOpenGLContextShPtr_deprecated();
-  glContext->unbindAllTextureResources();
-  glContext->bindTexture2dArray(textures.back());
+  OpenGLContext& glContext = getOpenGLContextNonConst();
+  glContext.unbindAllTextureResources();
+  glContext.bindTexture2dArray(textures.back());
 }
 
 void GLShader::setSamplerTextureImageUnit(const std::string& attrName,
@@ -935,8 +933,7 @@ void GLShader::setImageLoadStoreImageUnit(const std::string& attrName,
 
 void GLShader::setSubroutine(const std::string& subroutineAttrName,
                              const std::string& compatibleSubroutineName) {
-  auto glContext = getOpenGLContextShPtr_deprecated();
-  auto boundShader = glContext->getBoundShader();
+  auto boundShader = getOpenGLContext().getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
                     "to the glcontext first.");
@@ -971,8 +968,7 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName,
 }
 
 void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
-  auto glContext = getOpenGLContextShPtr_deprecated();
-  auto boundShader = glContext->getBoundShader();
+  auto boundShader = getOpenGLContext().getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
                     "to the glContext first.");

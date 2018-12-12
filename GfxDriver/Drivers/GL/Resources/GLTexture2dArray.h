@@ -82,7 +82,7 @@ class GLTexture2dArray : public GLResource {
                  gl::GLvoid* pixelData);
 
  private:
-  GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
+  GLTexture2dArray(const DeviceContext& deviceCtx,
                    uint32_t width,
                    uint32_t height,
                    uint32_t depth,
@@ -90,7 +90,7 @@ class GLTexture2dArray : public GLResource {
                    uint32_t numSamples = 1,
                    const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
-  GLTexture2dArray(const DeviceContextWkPtr& deviceCtxPtr,
+  GLTexture2dArray(const DeviceContext& deviceCtx,
                    const std::vector<GLTexture2dShPtr>& initTextures);
 
   void _initResource();

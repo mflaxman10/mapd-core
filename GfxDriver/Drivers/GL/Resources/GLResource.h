@@ -27,24 +27,19 @@ class GLResource {
   bool isUsable() const;
   bool isUsableOnThread() const;
 
-  OpenGLContextShPtr getOpenGLContextShPtr_deprecated();
-  GLResourceManagerShPtr getGLResourceManager();
-
-  DeviceContext* getDeviceContext();
+  const GLResourceManager& getResourceManager() const;
+  const DeviceContext& getDeviceContext() const;
 
  protected:
-  GLResource(const DeviceContextWkPtr& deviceCtxPtr, GLResourceType rsrcType);
+  GLResource(const DeviceContext& deviceCtx, GLResourceType rsrcType);
 
-  DeviceContextWkPtr _deviceCtxPtr;
-
-  OpenGLContext* getOpenGLContext();
+  const DeviceContext& _deviceCtx;
+  const OpenGLContext& getOpenGLContext() const;
+  OpenGLContext& getOpenGLContextNonConst() const;
 
   void setUsable() { _usable = true; }
   void setUnusable() { _usable = false; }
 
-  void validateDevice_maybe_deprecate(const char* filename,
-                                      int lineno,
-                                      bool checkThread = true);
   void validateUsability(const char* filename, int lineno, bool checkThread = true);
 
   // Does not check renderer or thread

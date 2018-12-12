@@ -181,8 +181,8 @@ bool SqlPolyQueryCacheMap::_cleanOldCachesToMakeRoom(
 
   if (force || numBytes >= diff) {
     if (polyCaches.size() || sqlCaches.size()) {
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-          gpuData->getDeviceContextShPtr().get(), true);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpuData->getDeviceContext(),
+                                                         true);
       numBytes = 0;
       for (auto& itr : polyCaches) {
         polyTableMap->erase((*itr)->polyTableName);
@@ -227,8 +227,8 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
   size_t numbytes = 0;
   for (auto& item : gpuData->overflowPolyMap) {
     auto ptr = item;
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-        gpuData->getDeviceContextShPtr().get(), true);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpuData->getDeviceContext(),
+                                                       true);
     numbytes += _inactivatePolyVertCache(gpuData, ptr, false);
     PolyCache_by_ptr& polyLookup = polyTableMap.get<CachePolyPtrTag>();
     if (polyLookup.erase(item)) {
@@ -582,8 +582,7 @@ void SqlPolyQueryCacheMap::updateCache(
     return bytediff;
   };
 
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-      gpuData.getDeviceContextShPtr().get(), true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpuData.getDeviceContext(), true);
 
   int64_t accumByteDiff = 0;
   for (int i = 0; i < BufferType::END; ++i) {
@@ -664,8 +663,7 @@ void SqlPolyQueryCacheMap::deleteCache(const std::string& polyTableName,
     // the delete.
     return;
   }
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-      gpuPtr->getDeviceContextShPtr().get(), true);
+  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpuPtr->getDeviceContext(), true);
 
   size_t numBytes(0);
   if (queryStr.length()) {
@@ -997,8 +995,7 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
     // cache for the poly table, then we can remove the full cache for the poly table.
     size_t numBytes;
 
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-        gpuPtr->getDeviceContextShPtr().get(), true);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpuPtr->getDeviceContext(), true);
 
     auto ptr = sqlitr->sqlPolyDataTablePtr;
     if (!swapQueryStr) {
@@ -1350,15 +1347,15 @@ RootCache::~RootCache() {
   // clear out the compositors first
   CHECK_LE(compositorPtr.use_count(), 1);
   if (compositorPtr) {
-    auto deviceContext = compositorPtr->getDeviceContext();
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&compositorPtr->getDeviceContext(),
+                                                       false);
     compositorPtr = nullptr;
   }
 
   CHECK_LE(distCompPtr.use_count(), 1);
   if (distCompPtr) {
-    auto deviceContext = distCompPtr->getDeviceContext();
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, false);
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&distCompPtr->getDeviceContext(),
+                                                       false);
     distCompPtr = nullptr;
   }
 }
@@ -1488,15 +1485,14 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
 
     CHECK(gpuDataPtr->deviceContextPtr != nullptr);
 
-    auto deviceContext = gpuDataPtr->deviceContextPtr.get();
-    auto rsrcMgr = dynamic_cast<::GfxDriver::GL::OpenGLContext*>(deviceContext)
-                       ->getResourceManager();
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContext, true);
+    const auto& deviceContext = gpuDataPtr->getDeviceContext();
+    auto& rsrcMgr = gpuDataPtr->getResourceManager();
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
     if (i == startDevice && numGpus > 1) {
-      compositorPtr.reset(new QueryRenderCompositor(
+      compositorPtr = std::make_shared<QueryRenderCompositor>(
           qrm,
-          gpuDataPtr->deviceContextPtr,
+          deviceContext,
           defaultWidth,
           defaultHeight,
           numSamples,
@@ -1504,12 +1500,12 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
           // TODO(croot): do depth testing/stenciling in the compositor.
           false,
           false,
-          useInt64));
+          useInt64);
     }
 
     gpuDataPtr->queryResultBufferPtr =
         (renderMemBytes
-             ? std::make_shared<QueryResultVertexBuffer>(rsrcMgr.get(), renderMemBytes)
+             ? std::make_shared<QueryResultVertexBuffer>(rsrcMgr, renderMemBytes)
              : nullptr);
 
     // create a framebuffer for anti-aliasing.
@@ -1526,7 +1522,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
         deviceContext, defaultWidth, defaultHeight, true, false, false, 1);
 
     gpuDataPtr->smaaPassPtr = std::make_shared<QueryRenderSMAAPass>(
-        gpuDataPtr->deviceContextPtr,
+        deviceContext,
         defaultWidth,
         defaultHeight,
         numSamples,
@@ -1564,7 +1560,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   }
 
   // now initialize the query caches now that everything's been initialized
-  polyCacheMap.reset(new SqlPolyQueryCacheMap(this, renderPolyCacheBytes));
+  polyCacheMap = std::make_shared<SqlPolyQueryCacheMap>(this, renderPolyCacheBytes);
 }
 
 bool RootCache::isInitialized() const {
@@ -1633,7 +1629,7 @@ DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() 
                       "to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) +
                           " samples. It needs to be a 1 sample fbo.");
-    distCompPtr.reset(new DistributedRenderBufferCompositor(fbo, useInt64));
+    distCompPtr = std::make_shared<DistributedRenderBufferCompositor>(fbo, useInt64);
   }
   return distCompPtr;
 }
@@ -1642,9 +1638,7 @@ GpuId RootCache::getCompositorGpuId() const {
   RUNTIME_EX_ASSERT(compositorPtr != nullptr,
                     "Cannot get the compositor gpu id. The compositor is uninitialized.");
 
-  auto deviceContext = compositorPtr->getDeviceContext();
-  CHECK(deviceContext);
-  return deviceContext->getGpuId();
+  return compositorPtr->getDeviceContext().getGpuId();
 }
 
 }  // namespace QueryRenderer

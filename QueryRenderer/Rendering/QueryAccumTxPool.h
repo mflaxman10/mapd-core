@@ -54,7 +54,7 @@ class QueryAccumTxPool {
 
   QueryAccumTxPool(const size_t start_tx_width,
                    const size_t start_tx_height,
-                   ::GfxDriver::GL::OpenGLContextShPtr& glContextPtr,
+                   const ::GfxDriver::DeviceContext& deviceContext,
                    QueryRenderCompositorShPtr compositorPtr);
   ~QueryAccumTxPool();
 
@@ -77,15 +77,10 @@ class QueryAccumTxPool {
   void resize(uint32_t width, uint32_t height);
 
  private:
-  void _createTx(::GfxDriver::GL::GLResourceManagerShPtr& rsrcMgr,
-                 uint32_t width,
-                 uint32_t height,
-                 uint32_t idx,
-                 uint32_t numTextures);
+  void _createTx(uint32_t width, uint32_t height, uint32_t idx, uint32_t numTextures);
   void _initialize(const uint32_t numTextures);
   void _cleanupUnusedTxs();
-  RenderAccumStats _runExtentsPass(::GfxDriver::GL::OpenGLContextShPtr& glContextPtr,
-                                   ::GfxDriver::GL::GLTexture2dShPtr& extentTx,
+  RenderAccumStats _runExtentsPass(::GfxDriver::GL::GLTexture2dShPtr& extentTx,
                                    const ::GfxDriver::GL::GLTexture2dShPtr& tx,
                                    const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
                                    bool calcStdDev);
@@ -151,7 +146,8 @@ class QueryAccumTxPool {
   size_t _tx_width;
   size_t _tx_height;
 
-  ::GfxDriver::GL::OpenGLContextWkPtr _glContextWkPtr;
+  const ::GfxDriver::DeviceContext& _deviceContext;
+  ::GfxDriver::GL::GLResourceManager& _rsrcMgr;
   QueryRenderCompositorWkPtr _compositorPtr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,

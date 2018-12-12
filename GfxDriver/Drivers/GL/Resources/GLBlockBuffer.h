@@ -11,6 +11,22 @@ namespace GL {
 
 class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
  public:
+  explicit GLBlockBuffer(const DeviceContext& deviceCtx,
+                         GLResourceType rsrcType,
+                         GLBufferType type,
+                         gl::GLenum target,
+                         gl::GLenum binding,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+
+  explicit GLBlockBuffer(const DeviceContext& deviceCtx,
+                         GLResourceType rsrcType,
+                         GLBufferType type,
+                         gl::GLenum target,
+                         gl::GLenum binding,
+                         uint64_t numBytes,
+                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
   virtual ~GLBlockBuffer();
 
   uint64_t getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
@@ -41,23 +57,6 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
   }
 
  protected:
-  explicit GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
-                         GLResourceType rsrcType,
-                         GLBufferType type,
-                         gl::GLenum target,
-                         gl::GLenum binding,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
-
-  explicit GLBlockBuffer(const DeviceContextWkPtr& deviceCtxPtr,
-                         GLResourceType rsrcType,
-                         GLBufferType type,
-                         gl::GLenum target,
-                         gl::GLenum binding,
-                         uint64_t numBytes,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
-
   void _makeEmpty() final;
 
   void _validateBufferLayout(uint64_t numBytes,

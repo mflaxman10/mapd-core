@@ -20,7 +20,7 @@ const uint32_t maxRenderDevices = 32;
 
 /**
  * Public interface for selecting and configuring the graphics driver,
- * including interogating physical Gpu device count and configuring logical
+ * including enumerating physical Gpu device count and configuring logical
  * devices for rendering. In OpenGL a logical device corresponds to an OpenGL Context.
  * In Vulkan a Device corresponds to a VkDevice.
  *
@@ -48,7 +48,7 @@ class DriverInstance {
  private:
   static const std::thread::id _mainThread;
 
-  BaseDriverShPtr _driverPtr;
+  BaseDriverUqPtr _driverPtr;
   ShaderCompiler::BuilderShPtr _shaderBuilder;
 };
 
@@ -76,7 +76,7 @@ class BaseDriver {
 
  private:
   virtual DeviceContextShPtr _createDeviceContext(
-      const BaseDriverShPtr prnt,
+      const BaseDriver& driver,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings) = 0;
 

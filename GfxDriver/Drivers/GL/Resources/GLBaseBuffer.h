@@ -9,6 +9,13 @@ namespace GL {
 
 class GLBaseBuffer : public GLResource {
  public:
+  explicit GLBaseBuffer(const DeviceContext& deviceCtx,
+                        GLResourceType rsrcType,
+                        GLBufferType bufferType,
+                        gl::GLenum target = gl::GL_ARRAY_BUFFER,
+                        gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
+                        BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
+                        BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
   virtual ~GLBaseBuffer();
 
   gl::GLuint getId() const final { return _bufferId; }
@@ -23,14 +30,6 @@ class GLBaseBuffer : public GLResource {
   virtual void updateSubData(const void* data, uint64_t numBytes, uint64_t byteOffset);
 
  protected:
-  explicit GLBaseBuffer(const DeviceContextWkPtr& deviceCtxPtr,
-                        GLResourceType rsrcType,
-                        GLBufferType bufferType,
-                        gl::GLenum target = gl::GL_ARRAY_BUFFER,
-                        gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
-                        BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                        BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
-
   void _initResource();
 
   virtual void _cleanupResource() override;

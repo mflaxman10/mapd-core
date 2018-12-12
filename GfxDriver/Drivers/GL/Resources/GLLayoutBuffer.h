@@ -55,20 +55,15 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
 
  protected:
   explicit GLLayoutManagerBuffer(
-      const DeviceContextWkPtr& deviceCtxPtr,
+      const DeviceContext& deviceCtx,
       GLResourceType rsrcType,
       GLBufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
       gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
       BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
-      : GLBaseBuffer(deviceCtxPtr,
-                     rsrcType,
-                     type,
-                     target,
-                     binding,
-                     accessType,
-                     accessFreq) {}
+      : GLBaseBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
+  }
 
   virtual void _makeEmpty() override {
     GLBaseBuffer::_makeEmpty();
@@ -193,14 +188,14 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
   }
 
  protected:
-  explicit GLLayoutBuffer(const DeviceContextWkPtr& deviceCtxPtr,
+  explicit GLLayoutBuffer(const DeviceContext& deviceCtx,
                           GLResourceType rsrcType,
                           GLBufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
                           BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                           BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
-      : GLLayoutManagerBuffer(deviceCtxPtr,
+      : GLLayoutManagerBuffer(deviceCtx,
                               rsrcType,
                               type,
                               target,

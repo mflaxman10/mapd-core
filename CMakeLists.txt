@@ -311,7 +311,7 @@ add_subdirectory(ThirdParty/bcrypt)
 # PicoSHA2
 include_directories(ThirdParty/PicoSHA2)
 # opensaml
-option(ENABLE_SAML "Enable SAML support" OFF)
+option(ENABLE_SAML "Enable SAML support" ON)
 if(ENABLE_SAML)
   find_package(OpenSaml)
   if(NOT OpenSaml_FOUND)

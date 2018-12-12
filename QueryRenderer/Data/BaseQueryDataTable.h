@@ -133,7 +133,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                             const rapidjson::Pointer& objPath,
                             const RenderQuerySpecialtyType renderQueryType);
 
-  virtual ~BaseQueryDataTableSQLJSON() {}
+  virtual ~BaseQueryDataTableSQLJSON();
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
     return _vboQueryDataLayoutPtr;
@@ -157,13 +157,12 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   }
 
   bool _hasExecutableSql() const;
-  static NPRQueryCacheShPtr _addNonInSituResultsToHitTestCache(
-      RootCacheShPtr&& rootCache,
+  void _addNonInSituResultsToHitTestCache(
       const std::shared_ptr<ResultSet>& results,
-      const std::string& sqlQuery,
-      const std::vector<TargetMetaInfo>&& targetMetaInfo,
-      const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo,
-      const bool couldRunInSitu);
+      const std::string& sql_query,
+      const std::vector<TargetMetaInfo>&& target_meta_info,
+      const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
+      const bool could_run_insitu);
   bool _executeQuery(const rapidjson::Value* dataObj = nullptr,
                      const std::string& sqlQueryOverride = "");
   virtual void _updateFromJSONObj(const rapidjson::Value& obj,
@@ -182,6 +181,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
 
  private:
   void _clear(const bool clear_row_set_mem_owner);
+  void _clearQueryCache();
 };
 
 }  // namespace QueryRenderer

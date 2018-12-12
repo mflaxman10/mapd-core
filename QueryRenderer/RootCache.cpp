@@ -1123,8 +1123,6 @@ bool SqlPolyQueryCacheMap::hasCache(const std::string& tableName,
   return found;
 }
 
-const uint16_t NonProjectionRenderQueryCacheMap::maxQueryTime = 250;  // in ms
-
 const std::chrono::milliseconds NonProjectionRenderQueryCacheMap::maxCacheIdleTime =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 const TableId NonProjectionRenderQueryCacheMap::emptyTableId = -1;
@@ -1202,22 +1200,12 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
   _purgeUnusedCaches();
 
   auto numBytes = numBytesFromResults(results);
-
-  // TODO(croot): if an error is thrown, what happens to results (which should be called
-  // with a std::move())
-  RUNTIME_EX_ASSERT(numBytes + _totalCachedBytes <= _maxTotalCachedBytes,
-                    "Can't add the query results to the render cache for hit-testing. "
-                    "The results are  " +
-                        std::to_string(numBytes) + " in size, but there's only " +
-                        std::to_string(_maxTotalCachedBytes - _totalCachedBytes) +
-                        " unused bytes remaining in the cache.");
-
   auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
   auto itr = cacheMapBySql.find(sqlStr);
   RUNTIME_EX_ASSERT(itr == cacheMapBySql.end(),
                     "The sql \"" + sqlStr +
                         "\" already exists in the cache. If there are new results, call "
-                        "NonProjectionRenderQueryCacheMap::updateQueryResultsInCache()");
+                        "updateQueryResultsInCache()");
 
   auto tableId = _getNextUnusedTableId();
   CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
@@ -1232,7 +1220,6 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
                                                                 couldRunInSitu));
 
   CHECK(rtnpair.second);
-
   _totalCachedBytes += numBytes;
 
   VLOG(1) << "Caching query \"" << sqlStr
@@ -1243,39 +1230,6 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryResultToCache(
   return *(rtnpair.first);
 }
 
-NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::addQueryOnlyToCache(
-    const std::string& sqlStr,
-    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
-    const bool couldRunInSitu) {
-  // TODO(croot): make thread safe?
-
-  _purgeUnusedCaches();
-
-  auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
-  auto itr = cacheMapBySql.find(sqlStr);
-  RUNTIME_EX_ASSERT(
-      itr == cacheMapBySql.end(),
-      "The sql \"" + sqlStr +
-          "\" already exists in the cache. If there query is fast and can run standalone "
-          "on hittests, "
-          "then run NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache()");
-
-  auto tableId = _getNextUnusedTableId();
-  CHECK(_queryResultMap.find(tableId) == _queryResultMap.end());
-
-  auto rtnpair = _queryResultMap.emplace(
-      new NonProjectionRenderQueryCache(tableId,
-                                        sqlStr,
-                                        0,
-                                        nullptr,
-                                        std::vector<TargetMetaInfo>(),
-                                        usedTablesInQuery,
-                                        couldRunInSitu));
-  CHECK(rtnpair.second);
-
-  return *(rtnpair.first);
-}
-
 NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
@@ -1291,92 +1245,41 @@ NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
 
   auto numBytes = numBytesFromResults(results);
   auto currBytes = (*itr)->cachedBytes;
-
-  // TODO(croot): if an error is thrown, what happens to results (which should be called
-  // with a std::move())
-  RUNTIME_EX_ASSERT(
-      _totalCachedBytes - currBytes + numBytes <= _maxTotalCachedBytes,
-      "Can't updated new query results to the render cache for hit-testing. The results "
-      "are  " +
-          std::to_string(numBytes) + " in size, but there's only " +
-          std::to_string(_maxTotalCachedBytes - _totalCachedBytes + (*itr)->cachedBytes) +
-          " unused bytes remaining in the cache.");
 
   cacheMapBySql.modify(itr,
                        UpdateCacheResults(results, std::move(resultRowShape), numBytes));
   _totalCachedBytes += (numBytes - currBytes);
-
   return *itr;
 }
 
-NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::updateQueryResultsInCache(
-    const TableId tableId,
-    const std::shared_ptr<ResultSet>& results,
-    const std::vector<TargetMetaInfo>&& resultRowShape) {
+void NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache(
+    const NPRQueryCacheShPtr& cache_ptr) {
   // TODO(croot): make thread safe?
+  CHECK(cache_ptr);
   _purgeUnusedCaches();
-  auto itr = _queryResultMap.find(tableId);
+  auto& cacheMapByPtr = _queryResultMap.get<NPRQueryCachePtrTag>();
+  auto itr = cacheMapByPtr.find(cache_ptr);
 
-  RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
-                    "A render query result cache for table id: " +
-                        std::to_string(tableId) + " does not exist.");
+  RUNTIME_EX_ASSERT(itr != cacheMapByPtr.end(),
+                    "A render query result cache for sql \"" + cache_ptr->sqlStr +
+                        "\" does not exist.");
 
-  auto numBytes = numBytesFromResults(results);
-  auto currBytes = (*itr)->cachedBytes;
-
-  // TODO(croot): if an error is thrown, what happens to results (which should be called
-  // with a std::move())
-  RUNTIME_EX_ASSERT(
-      _totalCachedBytes - currBytes + numBytes <= _maxTotalCachedBytes,
-      "Can't updated new query results to the render cache for hit-testing. The results "
-      "are  " +
-          std::to_string(numBytes) + " in size, but there's only " +
-          std::to_string(_maxTotalCachedBytes - _totalCachedBytes + (*itr)->cachedBytes) +
-          " unused bytes remaining in the cache.");
-
-  _queryResultMap.modify(
-      itr, UpdateCacheResults(results, std::move(resultRowShape), numBytes));
-  _totalCachedBytes += (numBytes - currBytes);
-
-  return *itr;
-}
-
-NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache(
-    const TableId tableId) {
-  // TODO(croot): make thread safe?
-  _purgeUnusedCaches();
-  auto itr = _queryResultMap.find(tableId);
-
-  RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
-                    "A render query result cache for table id: " +
-                        std::to_string(tableId) + " does not exist.");
-
-  auto bytes = (*itr)->cachedBytes;
-  _queryResultMap.modify(itr,
-                         UpdateCacheResults(nullptr, std::vector<TargetMetaInfo>(), 0));
-  _totalCachedBytes -= bytes;
-
-  return *itr;
-}
-
-NPRQueryCacheShPtr NonProjectionRenderQueryCacheMap::removeQueryResultsFromCache(
-    const std::string& sqlStr) {
-  // TODO(croot): make thread safe?
-  _purgeUnusedCaches();
-  auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
-  auto itr = cacheMapBySql.find(sqlStr);
-
-  RUNTIME_EX_ASSERT(
-      itr != cacheMapBySql.end(),
-      "A render query result cache for sql \"" + sqlStr + "\" does not exist.");
-
-  auto bytes = (*itr)->cachedBytes;
-  cacheMapBySql.modify(itr,
-                       UpdateCacheResults(nullptr, std::vector<TargetMetaInfo>(), 0));
-
-  _totalCachedBytes -= bytes;
-
-  return *itr;
+  const auto bytes = (*itr)->cachedBytes;
+  if (itr->use_count() <= 2) {
+    LOG(INFO) << "NonProjectionRenderQueryCacheMap: removing results for query \""
+              << (*itr)->sqlStr << "\". Cache id: " << (*itr)->tableId << ". Freeing up "
+              << (*itr)->cachedBytes
+              << " bytes. Remaining use_count: " << (*itr)->results.use_count();
+    cacheMapByPtr.erase(itr);
+    _totalCachedBytes -= bytes;
+  } else {
+    VLOG(1) << "Did not remove results for query \"" << cache_ptr->sqlStr
+            << "\" from hit-test cache as it's being referenced by others. Remaining use "
+               "count: "
+            << (itr->use_count() - 1)
+            << " results use count: " << (*itr)->results.use_count()
+            << ", cache id: " << (*itr)->tableId << ", cached bytes: " << bytes << ".";
+  }
 }
 
 void NonProjectionRenderQueryCacheMap::clear() {
@@ -1388,11 +1291,6 @@ bool NonProjectionRenderQueryCacheMap::hasQueryCache(const std::string& sqlStr) 
   _purgeUnusedCaches();
   auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
   return cacheMapBySql.find(sqlStr) != cacheMapBySql.end();
-}
-
-bool NonProjectionRenderQueryCacheMap::hasQueryCache(const TableId tableId) {
-  _purgeUnusedCaches();
-  return _queryResultMap.find(tableId) != _queryResultMap.end();
 }
 
 std::string NonProjectionRenderQueryCacheMap::getQueryForCache(
@@ -1411,42 +1309,6 @@ const DBTableInfo& NonProjectionRenderQueryCacheMap::getQueryCachePrimaryTableIn
                     "A render query result cache for table id " +
                         std::to_string(tableId) + " does not exist.");
   return (*itr)->getPrimaryTableInfoRef();
-}
-
-bool NonProjectionRenderQueryCacheMap::canFitResults(
-    const std::shared_ptr<ResultSet>& newResults) {
-  _purgeUnusedCaches();
-  auto numBytes = numBytesFromResults(newResults);
-  return _totalCachedBytes + numBytes <= _maxTotalCachedBytes;
-}
-
-bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(
-    const std::string& sqlStr,
-    const std::shared_ptr<ResultSet>& updatedResults) {
-  _purgeUnusedCaches();
-  auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();
-  auto itr = cacheMapBySql.find(sqlStr);
-
-  RUNTIME_EX_ASSERT(
-      itr != cacheMapBySql.end(),
-      "A render query result cache for sql \"" + sqlStr + "\" does not exist.");
-
-  auto numBytes = numBytesFromResults(updatedResults);
-  return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
-}
-
-bool NonProjectionRenderQueryCacheMap::canFitUpdatedResults(
-    const TableId tableId,
-    const std::shared_ptr<ResultSet>& updatedResults) {
-  _purgeUnusedCaches();
-  auto itr = _queryResultMap.find(tableId);
-
-  RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
-                    "A render query result cache for table id: " +
-                        std::to_string(tableId) + " does not exist.");
-
-  auto numBytes = numBytesFromResults(updatedResults);
-  return _totalCachedBytes + numBytes - (*itr)->cachedBytes <= _maxTotalCachedBytes;
 }
 
 std::tuple<ResultSet*, std::vector<TargetMetaInfo>*, bool>
@@ -1475,15 +1337,14 @@ RootCache::RootCache(const int32_t numGpus,
                      const int32_t startGpu,
                      const size_t renderMemBytes,
                      const size_t renderPolyCacheBytes,
-                     const size_t numSamples,
-                     const size_t maxCacheSize)
+                     const size_t numSamples)
     : perGpuData(new RootPerGpuDataMap())
     , numGpus(numGpus)
     , startGpu(startGpu)
     , renderMemBytes(renderMemBytes)
     , renderPolyCacheBytes(renderPolyCacheBytes)
     , numSamples(numSamples)
-    , renderQueryCacheMap(maxCacheSize) {}
+    , renderQueryCacheMap() {}
 
 RootCache::~RootCache() {
   // clear out the compositors first

@@ -47,6 +47,10 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     , _renderQueryType(renderQueryType)
     , _query_was_in_situ(false) {}
 
+BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
+  _clearQueryCache();
+}
+
 ::GfxDriver::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout()
     const {
   auto qlayout = getVboQueryDataLayout();
@@ -103,10 +107,19 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
   return (_sqlQueryStr.length() && _sqlQueryStr != "select x, y from tweets;");
 }
 
+void BaseQueryDataTableSQLJSON::_clearQueryCache() {
+  if (_queryCachePtr) {
+    auto root_cache = _ctx->getRootGpuCache();
+    CHECK(root_cache);
+    root_cache->renderQueryCacheMap.removeQueryResultsFromCache(_queryCachePtr);
+  }
+  _queryCachePtr = nullptr;
+}
+
 void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
   CHECK(_allTableInfo);
   _allTableInfo->clear();
-  _queryCachePtr = nullptr;
+  _clearQueryCache();
   _resultRows = nullptr;
   if (clear_row_set_mem_owner) {
     _rowSetMemOwner = nullptr;
@@ -114,47 +127,30 @@ void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
   _query_was_in_situ = false;
 }
 
-NPRQueryCacheShPtr BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
-    RootCacheShPtr&& rootCache,
+void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
-    const std::string& sqlQuery,
-    const std::vector<TargetMetaInfo>&& targetMetaInfo,
-    const std::shared_ptr<std::vector<DBTableInfo>>& allTableInfo,
-    const bool couldRunInSitu) {
-  CHECK(results);
-  CHECK(rootCache);
-  auto& queryCacheMap = rootCache->renderQueryCacheMap;
+    const std::string& sql_query,
+    const std::vector<TargetMetaInfo>&& target_meta_info,
+    const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
+    const bool could_run_insitu) {
+  auto root_cache = _ctx->getRootGpuCache();
+  CHECK(root_cache);
+  auto& queryCacheMap = root_cache->renderQueryCacheMap;
 
-  // cache query results if it took more than a max time
-  // and there's enough memory to store the cache
-  if (!queryCacheMap.hasQueryCache(sqlQuery)) {
-    if (queryCacheMap.canFitResults(results)) {
-      return queryCacheMap.addQueryResultToCache(
-          sqlQuery, results, std::move(targetMetaInfo), allTableInfo, couldRunInSitu);
-    } else {
-      LOG(WARNING) << "Cannot cache the query \"" << sqlQuery
-                   << "\" for hit-testing. The query requires "
-                   << results->getQueryMemDesc().getBufferSizeBytes(
-                          results->getDeviceType())
-                   << " bytes but the cache only has "
-                   << queryCacheMap.getAvailableBytes() << " bytes available.";
-      return queryCacheMap.addQueryOnlyToCache(sqlQuery, allTableInfo, couldRunInSitu);
+  // caches non-insitu results for later hit-testing
+  if (!queryCacheMap.hasQueryCache(sql_query)) {
+    if (_queryCachePtr) {
+      queryCacheMap.removeQueryResultsFromCache(_queryCachePtr);
     }
-  } else if (queryCacheMap.canFitUpdatedResults(sqlQuery, results)) {
-    return queryCacheMap.updateQueryResultsInCache(
-        sqlQuery, results, std::move(targetMetaInfo));
+    _queryCachePtr = queryCacheMap.addQueryResultToCache(sql_query,
+                                                         results,
+                                                         std::move(target_meta_info),
+                                                         all_table_info,
+                                                         could_run_insitu);
   } else {
-    // cannot store the results in the cache, so we need to force
-    // the query to run on hit-testing. That means removing the cached results
-    LOG(WARNING) << "Cannot cache the query \"" << sqlQuery
-                 << "\" for hit-testing. The query requires "
-                 << results->getQueryMemDesc().getBufferSizeBytes(
-                        results->getDeviceType())
-                 << " bytes but the cache only has " << queryCacheMap.getAvailableBytes()
-                 << " bytes available.";
-    return queryCacheMap.removeQueryResultsFromCache(sqlQuery);
+    _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
+        sql_query, results, std::move(target_meta_info));
   }
-  return nullptr;
 }
 
 bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
@@ -209,18 +205,14 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
         if (!render_execute_info.in_situ_data) {
           // should only have results returned from the query execute callback when
           // it's a non-projection query.
-          auto baseTablePtr = dynamic_cast<BaseQueryDataTable*>(this);
-          CHECK(baseTablePtr);
-
-          _queryCachePtr = _addNonInSituResultsToHitTestCache(
-              _ctx->getRootGpuCache(),
+          _addNonInSituResultsToHitTestCache(
               _resultRows,
               sqlQueryToUse,
               std::move(render_execute_info.getTargetMetaInfo()),
               _allTableInfo,
               render_execute_info.could_run_insitu);
         } else {
-          _queryCachePtr = nullptr;
+          _clearQueryCache();
         }
 
         return true;

@@ -1340,8 +1340,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
         _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
         if (_resultRows) {
           // non-in-situ data, update cache
-          _queryCachePtr = BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
-              _ctx->getRootGpuCache(),
+          BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
               _resultRows,
               *sqlStrToUse,
               std::move(renderParseInfo.target_meta_info),

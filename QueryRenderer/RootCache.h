@@ -131,7 +131,7 @@ class SqlPolyQueryCacheMap {
   struct CacheSqlTag {};
   struct CacheLastUsedTimeTag {};
 
-  typedef ::boost::multi_index_container<
+  using PolySqlCacheMap = ::boost::multi_index_container<
       PolySqlCache,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_unique<
@@ -150,12 +150,11 @@ class SqlPolyQueryCacheMap {
               ::boost::multi_index::tag<CacheLastUsedTimeTag>,
               ::boost::multi_index::member<PolySqlCache,
                                            std::chrono::milliseconds,
-                                           &PolySqlCache::lastUsedTime>>>>
-      PolySqlCacheMap;
+                                           &PolySqlCache::lastUsedTime>>>>;
 
-  typedef PolySqlCacheMap::index<CachePtrTag>::type SqlCache_by_ptr;
-  typedef PolySqlCacheMap::index<CacheSqlTag>::type SqlCache_by_sql;
-  typedef PolySqlCacheMap::index<CacheLastUsedTimeTag>::type SqlCache_by_lastTime;
+  using SqlCache_by_ptr = PolySqlCacheMap::index<CachePtrTag>::type;
+  using SqlCache_by_sql = PolySqlCacheMap::index<CacheSqlTag>::type;
+  using SqlCache_by_lastTime = PolySqlCacheMap::index<CacheLastUsedTimeTag>::type;
 
   struct PerGpuData;
 
@@ -234,7 +233,7 @@ class SqlPolyQueryCacheMap {
     }
   };
 
-  typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
+  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
   PerGpuDataMap _polyCaches;
   PolyCacheMap _polyTableMap;
@@ -328,13 +327,8 @@ struct NonProjectionRenderQueryCache {
 class NonProjectionRenderQueryCacheMap {
  public:
   static const TableId emptyTableId;
-  static const uint16_t maxQueryTime;  // non-projection queries that take longer than
-                                       // maxQueryTime can be cached (given that there's
-                                       // enough space)
-  explicit NonProjectionRenderQueryCacheMap(const size_t maxTotalCachedBytes)
-      : _totalCachedBytes(0), _maxTotalCachedBytes(maxTotalCachedBytes) {}
 
-  size_t getAvailableBytes() const { return _maxTotalCachedBytes - _totalCachedBytes; }
+  NonProjectionRenderQueryCacheMap() : _totalCachedBytes(0) {}
 
   NPRQueryCacheShPtr addQueryResultToCache(
       const std::string& sqlStr,
@@ -343,35 +337,17 @@ class NonProjectionRenderQueryCacheMap {
       const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
       const bool couldRunInSitu);
 
-  NPRQueryCacheShPtr addQueryOnlyToCache(
-      const std::string& sqlStr,
-      const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
-      const bool couldRunInSitu);
-
   NPRQueryCacheShPtr updateQueryResultsInCache(
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
       const std::vector<TargetMetaInfo>&& resultRowShape);
-  NPRQueryCacheShPtr updateQueryResultsInCache(
-      const TableId tableId,
-      const std::shared_ptr<ResultSet>& results,
-      const std::vector<TargetMetaInfo>&& resultRowShape);
 
-  NPRQueryCacheShPtr removeQueryResultsFromCache(const TableId tableId);
-  NPRQueryCacheShPtr removeQueryResultsFromCache(const std::string& sqlStr);
+  void removeQueryResultsFromCache(const NPRQueryCacheShPtr& cache_ptr);
   void clear();
 
   bool hasQueryCache(const std::string& sqlStr);
-  bool hasQueryCache(const TableId tableId);
-
   std::string getQueryForCache(const TableId tableId) const;
   const DBTableInfo& getQueryCachePrimaryTableInfoRef(const TableId tableId) const;
-
-  bool canFitResults(const std::shared_ptr<ResultSet>& newResults);
-  bool canFitUpdatedResults(const std::string& sqlStr,
-                            const std::shared_ptr<ResultSet>& updatedResults);
-  bool canFitUpdatedResults(const TableId tableId,
-                            const std::shared_ptr<ResultSet>& updatedResults);
 
   std::tuple<ResultSet*, std::vector<TargetMetaInfo>*, bool> getQueryCacheResults(
       const TableId tableId,
@@ -381,10 +357,10 @@ class NonProjectionRenderQueryCacheMap {
   static const std::chrono::milliseconds maxCacheIdleTime;
 
   size_t _totalCachedBytes;
-  size_t _maxTotalCachedBytes;
 
   struct TableIdTag {};
   struct SqlStrTag {};
+  struct NPRQueryCachePtrTag {};
 
   struct UpdateCacheResults {
     UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
@@ -411,7 +387,7 @@ class NonProjectionRenderQueryCacheMap {
     ResultSet::GeoReturnType geo_return_type_;
   };
 
-  typedef ::boost::multi_index_container<
+  using QueryResultMap = ::boost::multi_index_container<
       NPRQueryCacheShPtr,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::ordered_unique<
@@ -424,10 +400,13 @@ class NonProjectionRenderQueryCacheMap {
               ::boost::multi_index::member<NonProjectionRenderQueryCache,
                                            decltype(
                                                NonProjectionRenderQueryCache::sqlStr),
-                                           &NonProjectionRenderQueryCache::sqlStr>>>>
-      QueryResultMap;
+                                           &NonProjectionRenderQueryCache::sqlStr>>,
+          ::boost::multi_index::hashed_unique<
+              ::boost::multi_index::tag<NPRQueryCachePtrTag>,
+              ::boost::multi_index::identity<NPRQueryCacheShPtr>>>>;
 
-  typedef QueryResultMap::index<SqlStrTag>::type QueryResultMap_by_SqlStr;
+  using QueryResultMap_by_SqlStr = QueryResultMap::index<SqlStrTag>::type;
+  using QueryResultMap_by_Pointer = QueryResultMap::index<NPRQueryCachePtrTag>::type;
 
   mutable QueryResultMap _queryResultMap;
 
@@ -455,8 +434,7 @@ struct RootCache {
             const int32_t startGpu,
             const size_t renderMemBytes,
             const size_t renderPolyCacheBytes,
-            const size_t numSamples,
-            const size_t maxCacheSize = 250000000);
+            const size_t numSamples);
   ~RootCache();
 
   bool isInitialized() const;

@@ -622,14 +622,14 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
   // or cpu-mode with software rendering is supported.
   if (!mapd_handler->cpu_mode_only_) {
     auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-    render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
+    render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
         mapd_handler->data_mgr_->cudaMgr_,
         (leaf_aggregator.leafCount() > 0 ? 1 : num_gpus),
         start_gpu,
         render_mem_bytes,
         render_poly_cache_bytes,
         500,
-        4));
+        4);
   } else {
 #ifdef HAVE_CUDA
     // TODO(adb): Right now the system will not revert to CUDA-disabled rendering on a

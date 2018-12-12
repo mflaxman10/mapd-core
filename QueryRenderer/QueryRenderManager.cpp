@@ -255,23 +255,23 @@ void QueryRenderManager::ChangeLastRenderTime::operator()(RenderSessionInfo& sd)
   sd.lastRenderTime = new_time;
 }
 
-QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                       int numGpus,
-                                       int startGpu,
-                                       const size_t renderMemBytes,
-                                       const size_t renderPolyCacheBytes,
-                                       const size_t renderCacheLimit,
-                                       const size_t numSamples)
-    : _cudaMgr(cudaMgr)
+QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                       const int num_gpus,
+                                       const int start_gpu,
+                                       const size_t render_mem_bytes,
+                                       const size_t render_poly_cache_bytes,
+                                       const size_t render_cache_limit,
+                                       const size_t num_samples)
+    : _cudaMgr(cuda_mgr)
     , _rndrCmdQueue(std::make_unique<RenderCmdQueue>())
-    , _gpuCache(new RootCache(numGpus,
-                              startGpu,
-                              renderMemBytes,
-                              renderPolyCacheBytes,
-                              numSamples))
+    , _gpuCache(new RootCache(num_gpus,
+                              start_gpu,
+                              render_mem_bytes,
+                              render_poly_cache_bytes,
+                              num_samples))
     , _rendererMap()
     , _activeItr(_rendererMap.end())
-    , _renderCacheLimit(renderCacheLimit) {
+    , _renderCacheLimit(render_cache_limit) {
   auto shaderLibraryPtr = std::make_unique<::GfxDriver::ShaderCompiler::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
@@ -290,7 +290,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   _gfxDriverPtr =
       std::make_shared<::GfxDriver::DriverInstance>(::GfxDriver::DriverType::OpenGL,
                                                     _shaderBuilderPtr,
-                                                    static_cast<uint32_t>(startGpu));
+                                                    static_cast<uint32_t>(start_gpu));
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
@@ -303,11 +303,11 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cudaMgr,
   _gpuCache->init(this, _gfxDriverPtr);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
-  LOG(INFO) << "  Start GPU          " << startGpu;
-  LOG(INFO) << "  Num GPUs           " << numGpus;
-  LOG(INFO) << "  Render Cache Limit " << renderCacheLimit;
-  LOG(INFO) << "  Render Mem (bytes) " << renderMemBytes;
-  LOG(INFO) << "  Poly Cache (bytes) " << renderPolyCacheBytes;
+  LOG(INFO) << "  Start GPU          " << start_gpu;
+  LOG(INFO) << "  Num GPUs           " << num_gpus;
+  LOG(INFO) << "  Render Cache Limit " << render_cache_limit;
+  LOG(INFO) << "  Render Mem (bytes) " << render_mem_bytes;
+  LOG(INFO) << "  Poly Cache (bytes) " << render_poly_cache_bytes;
 }
 
 QueryRenderManager::~QueryRenderManager() {

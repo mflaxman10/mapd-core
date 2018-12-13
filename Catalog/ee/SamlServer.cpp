@@ -66,7 +66,7 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata) : samlInUse_(false) {
     policy_.reset(new SecurityPolicy());
     policy_->getRules().assign(rules_.begin(), rules_.end());
     sp_url_ = XMLString::transcode(authMetadata.samlSpTargetUrl.c_str());
-    policy_->getAudiences().emplace_back(sp_url_);
+    policy_->getAudiences().push_back(sp_url_);  // NOLINT
     // read IdP metadata from file system via provider (used for authentication later)
     auto md_provider_xml =
         get_idp_metadata_provider_xml(authMetadata.samlIdpMetadataFile);
@@ -143,7 +143,7 @@ static std::vector<std::string> getGroups(const saml2::Assertion* assertion) {
       if (XMLString::equals(attribute->getName(), attribute_name)) {
         for (const XMLObject* attribute_value : attribute->getAttributeValues()) {
           char* group = XMLString::transcode(attribute_value->getTextContent());
-          groups.emplace_back(group);
+          groups.push_back(group);  // NOLINT
           XMLString::release(&group);
         }
       }

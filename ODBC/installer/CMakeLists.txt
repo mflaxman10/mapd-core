@@ -9,7 +9,7 @@ set(CMAKE_RC_FLAGS "/D _UNICODE /D UNICODE /l 0x0409")
 find_package(Boost REQUIRED)
 include_directories(.  ${Boost_INCLUDE_DIRS}
 )
-
+set(CMAKE_BUILD_TYPE "Release")
 link_directories(${Boost_LIBRARY_DIRS})
 add_executable(installer ${installer_source_files})
 target_link_libraries(installer odbc32.lib odbccp32.lib legacy_stdio_definitions.lib)

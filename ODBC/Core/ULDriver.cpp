@@ -20,7 +20,7 @@ using namespace std;
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULDriver::ULDriver() : Simba::DSI::DSIDriver(), m_driverlog("MapD.log") {
+ULDriver::ULDriver() : Simba::DSI::DSIDriver(), m_driverlog("OmniSci.log") {
   ENTRANCE_LOG(&m_driverlog, "MapD::MapDDriver", "ULDriver", "ULDriver");
 
   // This registers the file that is used to look up error messages for the DSII, along

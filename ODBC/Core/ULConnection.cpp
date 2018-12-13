@@ -11,7 +11,7 @@
 
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #include <boost/algorithm/string.hpp>
-
+#include <boost/numeric/conversion/cast.hpp>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -27,6 +27,19 @@
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
+
+int string_to_numeric(const std::string& port, ILogger* log) {
+  try {
+    return std::stoi(port);
+  } catch (std::out_of_range) {
+    std::stringstream err_msg;
+    err_msg << "Value [" << port << "]";
+    log->LogDebug(
+        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
+    ULTHROW1(
+        DIAG_INVALID_AUTH_SPEC, L"OMValueTooLargerForConversion", err_msg.str().c_str());
+  }
+}
 
 // Public
 // ==========================================================================================
@@ -50,6 +63,124 @@ ULConnection::~ULConnection() {
   ;
 }
 
+MapDThriftInit::Protocol_type ULConnection::set_protocol(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  // Default to binary
+  std::string proto =
+      GetOptionalSettingOrDefault(UL_PROTOCOL_KEY, in_connectionSettings, L"binary")
+          .GetStringValue();
+  // make it all lower case.
+  boost::algorithm::to_lower(proto);
+
+  auto iter = MapDThriftInit::lookup.find(proto);
+
+  if (iter == MapDThriftInit::lookup.end()) {
+    // For an invalid specification grab out all possible options
+    // to augment the error message.
+    std::string possible_protocols;
+    for (auto x : MapDThriftInit::lookup) {
+      // Inefficient use of strings - but will only happen on error path.
+      if (!possible_protocols.empty())
+        possible_protocols += ":";
+      possible_protocols += x.first;
+    }
+    std::stringstream err_msg;
+    err_msg << "[" << proto << "]. Possible values are [" << possible_protocols << "]";
+    m_log->LogDebug(
+        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMInvalidProtocol", err_msg.str().c_str());
+  }
+  return (*iter).second;
+}
+
+int ULConnection::set_max_rows(const DSIConnSettingRequestMap& in_connectionSettings) {
+  std::string maxRowsStr =
+      GetOptionalSettingOrDefault(UL_MAX_ROWS_KEY, in_connectionSettings, L"-1")
+          .GetStringValue();
+  // match signed number
+  std::regex signed_integer_regex("(^[+-]?\\d{1,}$)");
+  if (!std::regex_search(maxRowsStr, signed_integer_regex)) {
+    std::stringstream err_msg;
+    err_msg << "Value [" << maxRowsStr << "]";
+    m_log->LogDebug(
+        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMMaxRowsNotNumeric", err_msg.str().c_str());
+  }
+
+  int maxRows = string_to_numeric(maxRowsStr, m_log);
+  if (maxRows == 0)
+    maxRows = 10000;
+  else if (maxRows < 0)
+    maxRows = -1;
+  return maxRows;
+}
+unsigned int ULConnection::validate_port(std::string port) {
+  size_t err_pos;
+  if ((err_pos = port.find_first_not_of("0123456789")) != std::string::npos) {
+    std::stringstream err_msg;
+    err_msg << "Found " << port[err_pos] << " at index " << err_pos << " from [" << port
+            << "]";
+    m_log->LogDebug(
+        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMPortNotNumeric", err_msg.str().c_str());
+  }
+  // post must be unsigned; will get caught above in find if signed.
+  return (unsigned int)string_to_numeric(port, m_log);
+}
+
+unsigned int ULConnection::set_port(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  // Port is optional as it can be supplied in the host string
+  std::string port = GetOptionalSettingOrDefault(UL_PORT_KEY, in_connectionSettings, L"0")
+                         .GetStringValue();
+  if (port == "0")
+    return 0;
+  return validate_port(port);
+}
+
+std::pair<std::string, unsigned int> ULConnection::set_server_name() {
+  std::string host =
+      GetOptionalSettingOrDefault(UL_HOST_KEY, m_connectionSettingsMap, L"")
+          .GetStringValue();
+  std::string server =
+      GetOptionalSettingOrDefault(UL_SERVER_KEY, m_connectionSettingsMap, L"")
+          .GetStringValue();
+  if (server.empty() && host.empty()) {
+    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMNoServerHost");
+  }
+  if (!server.empty() && !host.empty()) {
+    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMBothServerHost");
+  }
+  if (host.empty())
+    host = server;
+
+  std::vector<std::string> hostPortPair;
+  boost::algorithm::split(hostPortPair, host, boost::algorithm::is_any_of(":"));
+  if (hostPortPair.size() > 2)
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMTooManyHostValues", host);
+
+  if (1 == hostPortPair.size())
+    return std::pair<std::string, unsigned int>(hostPortPair[0], 0);
+
+  return std::pair<std::string, unsigned int>(hostPortPair[0],
+                                              validate_port(hostPortPair[1]));
+}
+
+unsigned int ULConnection::arbitrate_port_numbers(unsigned int source_port,
+                                                  unsigned int host_port) {
+  if (source_port == 0 && host_port == 0)
+    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMNotPortSupplied");
+  // if two supplied and different
+  if (source_port != 0 && host_port != 0 && source_port != host_port)
+    ULTHROW2(DIAG_INVALID_AUTH_SPEC,
+             L"OMTooManyPortSupplied",
+             std::to_string(source_port).c_str(),
+             std::to_string(host_port).c_str());
+  if (host_port == 0)
+    host_port = source_port;
+  return host_port;
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Connect");
@@ -69,74 +200,29 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   // connected to, if one has been used.
   m_connectionSettingsMap = in_connectionSettings;
 
-  std::string hostp, serverp;
-  const Variant *hostV, *serverV, *portV;
-
-  bool gotHost = GetOptionalSetting(UL_HOST_KEY, in_connectionSettings, &hostV);
-  bool gotServer = GetOptionalSetting(UL_SERVER_KEY, in_connectionSettings, &serverV);
-  bool gotPort = GetOptionalSetting(UL_PORT_KEY, in_connectionSettings, &portV);
-
-  if (!gotHost && !gotServer)
-    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"MDNoServerHost");
-  if (gotHost && gotServer)
-    hostp = hostV->GetStringValue();
-  else if (gotServer)
-    hostp = serverV->GetStringValue();
-  else
-    hostp = hostV->GetStringValue();
-
-  std::vector<std::string> hostPortPair;
-  boost::algorithm::split(hostPortPair, hostp, boost::algorithm::is_any_of(":"));
-  std::string host;
-  std::string portStr;
-  if (gotPort)
-    portStr = portV->GetStringValue();
-  if (hostPortPair.size() == 1) {
-    portStr = gotPort ? portV->GetStringValue() : "9091";
-    host = hostp;
-  } else if (hostPortPair.size() == 2) {
-    host = hostPortPair[0];
-    portStr = hostPortPair[1];
-  } else
-    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"MDTooManyHostValues");
-
-  for (int i = 0; i < portStr.size(); i++)
-    if (!isdigit(portStr[i]))
-      ULTHROW(DIAG_INVALID_AUTH_SPEC, L"MDPortNotNumeric");
-  int port = atoi(portStr.c_str());
-
-  simba_wstring w_uid =
-      GetRequiredSetting(UL_UID_KEY, in_connectionSettings).GetStringValue();
-  std::string uid = w_uid.GetAsPlatformString();
-  simba_wstring w_pwd =
-      GetRequiredSetting(UL_PWD_KEY, in_connectionSettings).GetStringValue();
-  std::string pwd = w_pwd.GetAsPlatformString();
-  simba_wstring w_database =
-      GetRequiredSetting(UL_DATABASE_KEY, in_connectionSettings).GetStringValue();
-  std::string database = w_database.GetAsPlatformString();
-  simba_wstring w_maxRows =
-      GetOptionalSettingOrDefault(UL_MAX_ROWS_KEY, in_connectionSettings, L"-1")
+  std::pair<std::string, unsigned int> host_and_port = set_server_name();
+  m_server = host_and_port.first;
+  m_port = arbitrate_port_numbers(set_port(in_connectionSettings), host_and_port.second);
+  m_database =
+      GetRequiredSetting(UL_DATABASE_KEY, m_connectionSettingsMap).GetStringValue();
+  m_pwd = GetRequiredSetting(UL_PWD_KEY, m_connectionSettingsMap).GetStringValue();
+  m_uid = GetRequiredSetting(UL_UID_KEY, m_connectionSettingsMap).GetStringValue();
+  m_maxRows = set_max_rows(in_connectionSettings);
+  std::string ca =
+      GetOptionalSettingOrDefault(UL_SERVER_CA_CERT_KEY, m_connectionSettingsMap, L"")
           .GetStringValue();
-  std::string maxRows = w_maxRows.GetAsPlatformString();
-  std::regex maxRowsEx("(^[+-]?\\d{1,}$)");
-  if (!std::regex_search(maxRows, maxRowsEx))
-    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"MDMaxRowsNotNumeric");
-  m_maxRows = atoi(maxRows.c_str());
-  if (!m_maxRows)
-    m_maxRows = 10000;
-  else if (m_maxRows < 0)
-    m_maxRows = -1;
-  m_uid = uid;
-  m_pwd = pwd;
-  m_server = host;
-  m_port = port;
-  m_database = database;
+  MapDThriftInit::Protocol_type protocol = set_protocol(in_connectionSettings);
+
   simba_string version;
 
-  MapDThriftInit(m_client, uid, pwd, host, port);
-  m_client->connect(m_SessionId, m_uid, pwd, database);
+  MapDThriftInit(m_client, m_server, m_port, ca, protocol, m_log);
+  m_client->connect(m_SessionId, m_uid, m_pwd, m_database);
   m_client->get_version(version);
+  set_properties(version);
+  m_isConnected = true;
+}
 
+void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_DBMS_VER,
               AttributeData::MakeNewWStringAttributeData(simba_wstring(version)));
   SetProperty(DSI_CONN_DRIVER_VER,
@@ -153,7 +239,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   //
   //  From this point, m_uid gets used as a schema for catalog functions, but schemas are
   //  not supported in MapD, only catalogs (databases), tables and columns.  Set m_uid to
-  //  an emptry string so it doesn't get misused.
+  //  an empty string so it doesn't get misused.
   //
   m_uid = "";
   SetProperty(DSI_CONN_CURRENT_CATALOG,
@@ -323,8 +409,6 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
               AttributeData::MakeNewUInt32AttributeData(0));
   SetProperty(DSI_CONN_BOOKMARK_PERSISTENCE,
               AttributeData::MakeNewUInt32AttributeData(0));
-
-  m_isConnected = true;
 }
 
 void ULConnection::VerifyRequiredSetting(

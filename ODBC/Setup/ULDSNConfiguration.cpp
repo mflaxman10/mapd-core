@@ -197,7 +197,12 @@ const simba_wstring& ULDSNConfiguration::GetDatabase() const {
 const simba_wstring& ULDSNConfiguration::GetMaxRows() const {
   GET_VALUE(UL_MAX_ROWS_KEY);
 }
-
+const simba_wstring& ULDSNConfiguration::GetCACertPath() const {
+  GET_VALUE(UL_SERVER_CA_CERT_KEY);
+}
+const simba_wstring& ULDSNConfiguration::GetProtocol() const {
+  GET_VALUE(UL_PROTOCOL_KEY);
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::Load(const simba_wstring& in_attributeString, bool in_isNewDsn) {
   m_logger->LogFunctionEntrance("MapD::MapDDriver", "ULDSNConfiguration", "Load");
@@ -476,7 +481,12 @@ void ULDSNConfiguration::SetDatabase(const simba_wstring& in_database) {
 void ULDSNConfiguration::SetMaxRows(const simba_wstring& in_maxRows) {
   m_configuration[UL_MAX_ROWS_KEY] = in_maxRows;
 }
-
+void ULDSNConfiguration::SetCACertPath(const simba_wstring& ca_cert_path) {
+  m_configuration[UL_SERVER_CA_CERT_KEY] = ca_cert_path;
+}
+void ULDSNConfiguration::SetProtocol(const simba_wstring& protocol) {
+  m_configuration[UL_PROTOCOL_KEY] = protocol;
+}
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////

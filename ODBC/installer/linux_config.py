@@ -24,7 +24,13 @@ def doit(args):
   for ini_file in args.arg.input_files:
     out_file = os.path.basename(ini_file.name)
     # insert a dot and remove trailing skeleton string if present
-    out_file = '.' + out_file[0:out_file.find('.skeleton')]
+    if out_file.endswith('.skeleton'):
+      out_file = out_file[:-len('.skeleton')]
+    # remove trailing test string if present
+    if out_file.endswith('.test'):
+      out_file = out_file[:-len('.test')]
+    out_file = '.' + out_file
+
     home_file = os.path.join(Args.Default_values['HOME'], out_file)
     out_dir = os.path.join(args.arg.cmake_binary_dir, 'Config')
     if not os.path.isdir(out_dir):
@@ -42,11 +48,14 @@ class Args(ArgumentParser):
     'USER_PASSWORD' : 'HyperInteractive',
     'USER_ID' : 'mapd',
     'SERVER_HOSTNAME': 'localhost',
+    'SERVER_NAME': 'ERROR_IN_CONFIG',
     'SERVER_PORT': '9091',
     'DATABASE_NAME': 'mapd',
     'FULL_NAME_ODBC_TRACE_FILE': '/tmp/odbc_trace.log',
     'PATH_TO_OMNISCI_LOGFILE': '/tmp',
     'PATH_TO_SIMBA_LOGFILE': '/tmp',
+    'PROTOCOL': 'BINARY',
+    'EMPTY_PATH' : ''
   }
   def __init__(self):
     super(Args, self).__init__('XXX')
@@ -57,13 +66,17 @@ class Args(ArgumentParser):
     if not os.path.isdir(self.arg.cmake_binary_dir):
       self.error('--input_dir param [' + self.arg.cmake_binary_dir + '] is not a directory')
 
+    path_to_ca = os.path.join(self.arg.cmake_binary_dir, '..', 'odbc_test', 'resources', 'server.crt')
+    path_to_ca = os.path.realpath(path_to_ca);
+    Args.Default_values['PATH_TO_SERVER_CA_CERT'] = path_to_ca
+
     path_to_library = os.path.join(self.arg.cmake_binary_dir, 'libOmniSciODBC.so')
     path_to_library = os.path.realpath(path_to_library);
     Args.Default_values['PATH_TO_LIBRARY'] = path_to_library   
 
     path_to_errmsgs = os.path.join(self.arg.cmake_binary_dir,
                                    '..',
-                                   'DataAccessComponent',
+                                   'DataAccessComponents',
                                    'ErrorMessages')
     path_to_errmsgs = os.path.realpath(path_to_errmsgs);
     Args.Default_values['PATH_TO_ERRORMESSAGE_DIR'] = path_to_errmsgs   

@@ -48,7 +48,6 @@ class ULConnection : public Simba::DSI::DSIConnection {
   /// @exception ErrorException with key DIAG_INVALID_AUTH_SPEC if there is a problem with
   ///            authorization.
   virtual void Connect(const Simba::DSI::DSIConnSettingRequestMap& in_connectionSettings);
-
   /// @brief Creates and returns a new IStatement instance.
   ///
   /// @return New IStatement instance. (OWN)
@@ -177,7 +176,14 @@ class ULConnection : public Simba::DSI::DSIConnection {
   /// This function overrides some of the default connection properties specified in
   /// DSIConnProperties.h.
   void SetConnectionPropertyValues();
-
+  MapDThriftInit::Protocol_type set_protocol(
+      const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  unsigned int set_port(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  int set_max_rows(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  std::pair<std::string, unsigned int> set_server_name();
+  unsigned int validate_port(std::string port);
+  unsigned int arbitrate_port_numbers(unsigned int source_port, unsigned int host_port);
+  void set_properties(const simba_string& version);
   // The driver log. (NOT OWN)
   ILogger* m_log;
 

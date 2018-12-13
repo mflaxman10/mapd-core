@@ -23,6 +23,7 @@ cd xxx64
 cmake -G "NMake Makefiles" ..
 nmake 
 echo Done 64
+call odbcversion.bat
 cd ..
 
 :COPY_PART
@@ -55,7 +56,7 @@ copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbic
 mkdir ErrorMessages
 xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
 del OmniSciInstall.zip
-7z a -r OmniSciInstall.zip -w *.xml *.dll *.exe *.txt
+7z a -r OmniSciInstall_%MAPD_ODBC_VERSION%.zip -w *.xml *.dll installer.exe
 
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC32.dll
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll
@@ -63,7 +64,7 @@ copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
 copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
 cd %1
 
-xxx64\odbc_test\odbc_test --host "kali.mapd.com"  --gtest_filter="-*08*:*05*"
+xxx64\odbc_test\odbc_test --host "kali.mapd.com"  --gtest_filter="-*08*:*05*:*10*"
 goto endend
 
 :err

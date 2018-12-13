@@ -20,12 +20,28 @@
 #define DRIVER32_IMAGE "OmniSciODBC32.dll"
 #define MESSAGE_DIRECTORY "\\ErrorMessages\\en-US\\"
 #define ERR_MESSAGE_DIR "C:\\Program Files\\OmniSci\\ODBC\\ErrorMessages\\"
-#define DRIVER_NAME "OmniSciODBCDriver"
+#define DRIVER_NAME "OmniSciDriver"
 #include <string>
 using std::string;
 std::string program_dir = getenv("ProgramFiles");
 std::string default_install_dir = program_dir + std::string("\\OmniSci\\ODBC");
 
+BOOL IsElevated() {
+  BOOL fRet = FALSE;
+  HANDLE hToken = NULL;
+  if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+    TOKEN_ELEVATION Elevation;
+    DWORD cbSize = sizeof(TOKEN_ELEVATION);
+    if (GetTokenInformation(
+            hToken, TokenElevation, &Elevation, sizeof(Elevation), &cbSize)) {
+      fRet = Elevation.TokenIsElevated;
+    }
+  }
+  if (hToken) {
+    CloseHandle(hToken);
+  }
+  return fRet;
+}
 void DisplayError(HWND handle, DWORD err, char* auxMsg) {
   LPTSTR msg = NULL;
 
@@ -180,7 +196,8 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
 
   ret = SQLInstallDriverEx(
       "OmniSciDriver\0Driver=OmniSciODBC64.DLL\0Description=OmniSci ODBC "
-      "Driver\0Setup=OmniSciODBC64.DLL\0APILevel=1\0ConnectFunctions=YYY\0DriverODBCVer="
+      "Driver\0Setup=OmniSciODBC64.DLL\0APILevel=1\0ConnectFunctions="
+      "YYY\0DriverODBCVer="
       "03."
       "80\0SQLLevel=1\0\0",
       pathCstr,
@@ -200,7 +217,8 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
     return;
   }
 
-  // Add configuration attributes that Simba looks for in the registry.  The key attribute
+  // Add configuration attributes that Simba looks for in the registry.  The key
+  // attribute
   // is the error message path.
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
@@ -352,8 +370,10 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
     return;
   }
 
-  // The sbi DLL's require Visual C runtime libraries.  If the target machine does not
-  // have Visual Studio installed, install the libraries from the Microsoft Redistribution
+  // The sbi DLL's require Visual C runtime libraries.  If the target machine
+  // does not
+  // have Visual Studio installed, install the libraries from the Microsoft
+  // Redistribution
   // Kit.
 
   if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
@@ -427,6 +447,11 @@ INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lPar
         }
 
         case IDOK: {
+          if (!IsElevated()) {
+            MessageBox(
+                hwndDlg, "You must run with admin privileges.", "Installer Error", MB_OK);
+            return TRUE;
+          }
           GetDlgItemText(hwndDlg, IDC_EDIT1, &(input_path[0]), MAX_PATH);
           auto std_end = std::find(input_path.begin(), input_path.end(), '\0');
           // make sure the string started and ended
@@ -508,7 +533,8 @@ INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lPar
     case WM_DESTROY:
     case WM_NCDESTROY: {
       // WM_DESTROY - Destroy the dialog box. No action needs to be taken.
-      // WM_NCDESTROY - Sent after the dialog box has been destroyed.  No action needs to
+      // WM_NCDESTROY - Sent after the dialog box has been destroyed.  No action
+      // needs to
       // be taken.
       break;
     }

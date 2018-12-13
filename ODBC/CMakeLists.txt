@@ -4,15 +4,23 @@ cmake_minimum_required(VERSION 3.7)
 set(MAPD_VERSION_MAJOR "4")
 set(MAPD_VERSION_MINOR "4")
 set(MAPD_VERSION_PATCH "0")
-set(MAPD_VERSION_EXTRA "dev")
+set(MAPD_VERSION_EXTRA "prod")
 
 set(MAPD_VERSION_ODBC_MAJOR "3")
-set(MAPD_VERSION_ODBC_MINOR "10")
+set(MAPD_VERSION_ODBC_MINOR "11")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
 if(MSVC)
   add_definitions( -DUNICODE -D_UNICODE -DSIMBA -DNDEBUG -D_LIB -DSIMBA)
+  if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
+	  set(CMAKE_BUILD_TYPE "Debug")
+    set(RELEASE_TYPE "debug")
+  else()
+    set(CMAKE_BUILD_TYPE "Release")
+    set(RELEASE_TYPE "release")
+  endif()
+  # BITNESS is used in windows Simba find package 
 else()
   add_definitions( -DICU_STATIC=1 -DSQL_ASYNC_DBC_NOT_CAPABLE=0 -DSQL_ASYNC_DBC_CAPABLE=1 -DSIZEOF_LONG_INT=8)
   set(CMAKE_FIND_LIBRARY_SUFFIXES .lib .a ${CMAKE_FIND_LIBRARY_SUFFIXES})
@@ -29,13 +37,9 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../cmake/Modules")
 configure_file ("${PROJECT_SOURCE_DIR}/odbcversion.h.in" "${PROJECT_BINARY_DIR}/odbcversion.h")
+configure_file ("${PROJECT_SOURCE_DIR}/odbcversion.bat.in" "${PROJECT_BINARY_DIR}/odbcversion.bat")
 if(MSVC)
   # RELEASE_TYPE used in FindSimba
-  set(RELEASE_TYPE "release")
-  if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
-    set(RELEASE_TYPE "debug")
-  endif()
-  # BITNESS is used in windows Simba find package 
   # to find the correct libraries to link with
   set(BITNESS $ENV{BITNESS})
   set(ODBC_TARGET "OmniSciODBC${BITNESS}")
@@ -44,8 +48,9 @@ else()
 endif()
 
 find_package(Simba REQUIRED)
+find_package(OpenSSL REQUIRED)
+include_directories(${OPENSSL_INCLUDE_DIR})
 if(MSVC)
-  find_package(Boost REQUIRED)
   file(TO_CMAKE_PATH $ENV{THRIFT_LIB_ROOT} THRIFT_ROOT)
   # A bit cheeky on windows, but FindTHRIFT will use LD_LIBRARY_PATH 
   set(ENV{LD_LIBRARY_PATH} ${THRIFT_ROOT}/${RELEASE_TYPE})
@@ -53,7 +58,9 @@ if(MSVC)
   find_package(Thrift REQUIRED)
   SET(CMAKE_FIND_LIBRARY_PREFIXES "")
   find_package(OpenSSL REQUIRED)
+  find_package(Boost REQUIRED)
 else()
+  find_package(Boost REQUIRED COMPONENTS filesystem program_options thread system REQUIRED)
   find_package(Thrift REQUIRED)
 endif()
 
@@ -96,10 +103,13 @@ set(odbc_source_files
     DataEngine/metadata/ULTypeInfoMetadataSource.cpp
     DataEngine/ULDataEngine.cpp
     DataEngine/ULQueryExecutor.cpp
+    ${CMAKE_SOURCE_DIR}/../Shared/ThriftClient.cpp
     DataEngine/ULResultSet.cpp)
 
 include_directories(
-    . 
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/..
+    ${CMAKE_BINARY_DIR}
     Resources
     Core
     DataEngine
@@ -115,6 +125,7 @@ if(MSVC)
       ${odbc_source_files}
       exports.def
       Resources/UltraLight.rc
+      Resources/UltraLightVersion.rc
       Main_Windows.cpp
       Core/ULConnectionDialog.cpp
       Setup/ConfigDSN.cpp
@@ -131,12 +142,11 @@ if(MSVC)
 else()
   list(APPEND odbc_source_files "Main_Unix.cpp")
   set(SIMBA_WHOLE -Wl,--no-undefined -Wl,--whole-archive ${Simba_LIBRARIES} -Wl,--no-whole-archive)
-
+  # Note the two of the skeletons are the ones that will be packaged.  odbc.ini.test is a test only version
   set(CONFIG_SKELETONS
-    ${CMAKE_SOURCE_DIR}/Configuration/odbc.ini.skeleton 
-    ${CMAKE_SOURCE_DIR}/Configuration/odbcinst.ini.skeleton 
+    ${CMAKE_SOURCE_DIR}/Configuration/odbc.ini.test
+    ${CMAKE_SOURCE_DIR}/Configuration/odbcinst.ini.skeleton
     ${CMAKE_SOURCE_DIR}/Configuration/simba.ultralight.ini.skeleton)
-
   set(CONFIG_FILES
     ${CMAKE_BINARY_DIR}/Config/.odbc.ini 
     ${CMAKE_BINARY_DIR}/Config/.odbcinst.ini 
@@ -155,11 +165,12 @@ link_directories(${Boost_LIBRARY_DIRS})
 add_library(${ODBC_TARGET} SHARED ${odbc_source_files})
 
 set_property(TARGET ${ODBC_TARGET} PROPERTY POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(${ODBC_TARGET} mapd_thrift ${SIMBA_WHOLE} ${Boost_LIBRARIES})
 if (MSVC)
-  target_link_libraries(${ODBC_TARGET} mapd_thrift ${SIMBA_WHOLE} ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY} ${Thrift_LIBRARIES})
+  target_link_libraries(${ODBC_TARGET} ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY} ${Thrift_LIBRARIES})
 else()
   target_compile_options(${ODBC_TARGET} PRIVATE -fPIC)
-  target_link_libraries(${ODBC_TARGET} mapd_thrift pthread dl crypto ${SIMBA_WHOLE})
+  target_link_libraries(${ODBC_TARGET} pthread dl crypto)
 endif()
 
 enable_testing()

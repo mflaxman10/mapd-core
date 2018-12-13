@@ -48,10 +48,14 @@ class MapDPersistentClient : virtual public MapDClient {
 
 class MapDThriftInit {
  public:
+  enum class Protocol_type { binary, http };
+  static std::map<std::string, Protocol_type> lookup;
+
   MapDThriftInit(boost::shared_ptr<MapDPersistentClient>& client,
-                 std::string username,
-                 std::string passwd,
-                 std::string host,
-                 int port);
+                 const std::string& host,
+                 const int port,
+                 const std::string& server_certificate_file,
+                 const Protocol_type protocol_type,
+                 ILogger* log);
 };
 #endif

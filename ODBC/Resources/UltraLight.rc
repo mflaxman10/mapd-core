@@ -23,9 +23,9 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 // Dialog
 //
 
-IDD_DIALOG_DSN_CONFIG DIALOGEX 0, 0, 273, 195
+IDD_DIALOG_DSN_CONFIG DIALOGEX 0, 0, 273, 307
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "MapD ODBC Data Source Configuration"
+CAPTION "OmniSci ODBC Data Source Configuration"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     EDITTEXT        IDC_EDIT_DSN,91,7,176,14,ES_AUTOHSCROLL
@@ -35,18 +35,25 @@ BEGIN
     EDITTEXT        IDC_EDIT_HOST,91,80,176,14,ES_AUTOHSCROLL
     EDITTEXT        IDC_EDIT_DATABASE,91,100,176,14,ES_AUTOHSCROLL
     EDITTEXT        IDC_EDIT_MAX_ROWS,91,118,176,14,ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK",IDOK,161,174,50,14
-    PUSHBUTTON      "Test...",IDC_BUTTON_TEST,107,174,50,14
-    PUSHBUTTON      "Logging Options...",IDC_BUTTON_LOGGING,172,154,94,14
-    PUSHBUTTON      "Cancel",IDCANCEL,216,174,50,14
-    LTEXT           "Data Source Name:",IDC_STATIC_DSN,7,10,71,8
-    LTEXT           "Description:",IDC_STATIC_DESC,7,29,71,8
-    LTEXT           "User:",IDC_STATIC_USER,7,47,69,8
-    LTEXT           "Password:",IDC_STATIC_PWD,7,64,69,8
-    LTEXT           "Host[:Port]:",IDC_STATIC_HOST,7,83,71,8
-    LTEXT           "Database:",IDC_STATIC_DATABASE,7,103,71,8
-    LTEXT           "Max rows fetched (-1 for no limit)",IDC_STATIC_MAX_ROWS,7,114,71,20
-    LTEXT           "v.xxxx (xx-bit)",IDC_STATIC_VERSION,7,180,91,8
+    DEFPUSHBUTTON   "OK",IDOK,161,286,50,14
+    PUSHBUTTON      "Test...",IDC_BUTTON_TEST,107,286,50,14
+    PUSHBUTTON      "Logging Options...",IDC_BUTTON_LOGGING,172,259,94,14
+    PUSHBUTTON      "Cancel",IDCANCEL,216,286,50,14
+    LTEXT           "Data Source Name:",IDC_STATIC_DSN,10,10,71,8
+    LTEXT           "Description:",IDC_STATIC_DESC,10,29,71,8
+    LTEXT           "User:",IDC_STATIC_USER,10,47,69,8
+    LTEXT           "Password:",IDC_STATIC_PWD,10,64,69,8
+    LTEXT           "Host[:Port]:",IDC_STATIC_HOST,10,83,71,8
+    LTEXT           "Database:",IDC_STATIC_DATABASE,10,103,71,8
+    LTEXT           "v.xxxx (xx-bit)",IDC_STATIC_VERSION,7,292,91,8
+    EDITTEXT        IDC_PATH_TO_CA,50,202,204,14,0,WS_EX_ACCEPTFILES
+    LTEXT           "Max Rows returned (-1 for no limit)",IDC_STATIC_MAX_ROWS2,10,119,71,20
+    GROUPBOX        "Protocol Type",IDC_STATIC,15,141,244,40
+    CONTROL         "Binary",IDC_RADIO_BINARY,"Button",BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,69,160,36,10
+    CONTROL         "JSON/HTTP",IDC_RADIO_HTTP,"Button",BS_AUTORADIOBUTTON | WS_TABSTOP,180,160,53,10
+    LTEXT           "CA File",IDC_STATIC,18,205,26,13
+    GROUPBOX        "Encrypt Connection",IDC_STATIC,15,186,244,54
+    PUSHBUTTON      "Browse",IDC_BUTTON_BROWSE,203,221,50,14
 END
 
 
@@ -63,7 +70,7 @@ BEGIN
         LEFTMARGIN, 7
         RIGHTMARGIN, 266
         TOPMARGIN, 7
-        BOTTOMMARGIN, 188
+        BOTTOMMARGIN, 300
     END
 END
 #endif    // APSTUDIO_INVOKED
@@ -76,7 +83,33 @@ END
 
 IDD_DIALOG_DSN_CONFIG AFX_DIALOG_LAYOUT
 BEGIN
-    0
+    0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    100, 0, 0, 0
 END
 
 #endif    // English (United States) resources
@@ -177,7 +210,7 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_ICON1               ICON                    "mapd_logo_primary_RGB_dk.ico"
+IDI_ICON1               ICON                    "omnisci_large.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -217,6 +250,10 @@ BEGIN
     IDS_BROWSE_LOG_TITLE    "Choose log file target directory."
     IDS_STATIC_HOST         "Host[:Port]:"
     IDS_STATIC_DATABASE     "Database:"
+END
+
+STRINGTABLE
+BEGIN
     IDS_STATIC_MAX_ROWS     "Max rows fetched.  (-1 for no limit)"
 END
 

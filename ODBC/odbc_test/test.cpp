@@ -29,7 +29,7 @@ std::wstring Driver_connection::default_connection_str;
  *  SQLConnect Test
  */
 
-TEST(ODBCTests, Test01_SQLConnect) {
+TEST(ODBCTests, Test01a_SQLConnect) {
   /* As this is a test of the connection the function does not
      use any of the L_Connection classes */
   HENV henv = SQL_NULL_HENV;
@@ -60,6 +60,239 @@ TEST(ODBCTests, Test01_SQLConnect) {
 
   SQLFreeHandle(SQL_HANDLE_ENV, henv);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+}
+
+TEST(ODBCTests, Test01b_SQL_Connect_non_numeric_max_rows) {
+  /* As this is a test of the connection the function does not
+     use any of the L_Connection classes */
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  // sets odbc version 3 value into henv
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_MAX_ROW_NONNUMERIC");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("numeric"));
+}
+
+TEST(ODBCTests, Test01c_SQL_Connect_non_numeric_portnumber) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_PORTNUM_NONNUMERIC");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("numeric"));
+}
+
+TEST(ODBCTests, Test01d_SQL_Connect_two_port_numbers) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_PORTNUM_TWO_SPECIFIED");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("numeric"));
+}
+
+TEST(ODBCTests, Test01e_SQL_Connect_no_portnum) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_PORTNUM_NOT_SPECIFIED");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("not present"));
+}
+
+TEST(ODBCTests, Test01f_SQL_Connect_server_and_host) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_HOSTNAME_TWO_SPECIFIED");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("not both"));
+}
+
+// NOTE If neither host or server is specified, the error is caught
+// by other suppliers code.
+TEST(ODBCTests, Test01g_SQL_incorrect_protocol) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"E_PROTOCOL_INCORRECT");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+  ASSERT_TRUE(rc == SQL_ERROR);
+
+  std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
+  std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
+  SQLINTEGER sqlcode;
+  SQLSMALLINT length;
+  rc = SQLGetDiagRec(SQL_HANDLE_DBC,
+                     hdbc,
+                     1,
+                     &sqlstate[0],
+                     &sqlcode,
+                     &buffer[0],
+                     SQL_MAX_MESSAGE_LENGTH + 1,
+                     &length);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
+  std::string details(&buffer[0], &buffer[length]);
+
+  ASSERT_TRUE(details.find("invalid"));
 }
 
 /*
@@ -174,7 +407,7 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
   size /= 4;
   std::wstring working_version(&v2_string[0], &v2_string[size]);
   ASSERT_EQ(version, working_version);
-
+  int x = SQL_ATTR_ACCESS_MODE;
   std::array<SQLWCHAR, 1024> dbname;
   SQLSMALLINT return_bytes;
   rc = SQLGetInfo(conn.get_connection(),
@@ -522,6 +755,70 @@ TEST(ODBCTests, Test09_retrieve_geom) {
   ASSERT_TRUE(bt_tble.test_reference_values());
 }
 
+// NOTE These tests need an encrypted server to talk to
+// by other suppliers code.
+TEST(ODBCTests, Test10a_SQL_binary_secure_connect) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"W_SECURE_BINARY");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLDisconnect(hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLFreeHandle(SQL_HANDLE_DBC, hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLFreeHandle(SQL_HANDLE_ENV, henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+}
+
+// NOTE These tests need an encrypted server to talk to
+// by other suppliers code.
+TEST(ODBCTests, Test10b_SQL_http_secure_connect) {
+  HENV henv = SQL_NULL_HENV;
+
+  RETCODE rc = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLSetEnvAttr(
+      henv, SQL_ATTR_ODBC_VERSION, (SQLPOINTER)SQL_OV_ODBC3, SQL_IS_UINTEGER);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  HDBC hdbc = SQL_NULL_HDBC;
+  rc = SQLAllocHandle(SQL_HANDLE_DBC, henv, &hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLWCHAR* dsn_name = const_cast<SQLWCHAR*>(L"W_HTTPS");
+
+  rc = SQLConnect(hdbc, dsn_name, SQL_NTS, NULL, 0, NULL, 0);
+
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLDisconnect(hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLFreeHandle(SQL_HANDLE_DBC, hdbc);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  SQLFreeHandle(SQL_HANDLE_ENV, henv);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+}
+
 /* main module and arguments processing */
 namespace po = boost::program_options;
 int main(int argc, char* argv[]) {
@@ -531,7 +828,7 @@ int main(int argc, char* argv[]) {
     po::options_description desc("Test config options");
 
     desc.add_options()("dsn", po::value<std::string>()->default_value("OmniSci"), "dsn")(
-        "host", po::value<std::string>()->default_value("10.100.0.14"), "database host")(
+        "host", po::value<std::string>()->default_value("localhost"), "database host")(
         "port", po::value<int>()->default_value(9091), "database port");
 
     po::variables_map vm;
@@ -544,6 +841,7 @@ int main(int argc, char* argv[]) {
 
     // convert to w strings if needed.
     std::string tmp = vm["dsn"].as<std::string>();
+    // convert string to wstring
     DSN_connection::default_connection_str.assign(tmp.begin(), tmp.end());
     tmp = vm["host"].as<std::string>();
 

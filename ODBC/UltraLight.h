@@ -29,7 +29,7 @@ static const simba_int32 UL_ERROR = 101;
 #define ERROR_MESSAGES_FILE "MDMessages"
 
 // The Windows branding for the driver.
-#define DRIVER_WINDOWS_BRANDING "MapD\\ODBC"
+#define DRIVER_WINDOWS_BRANDING "OmniSci\\ODBC"
 
 // The Linux branding for the driver.
 #define DRIVER_LINUX_BRANDING "simba.ultralight.ini"
@@ -41,7 +41,7 @@ static const simba_int32 UL_ERROR = 101;
 #define SERVER_LINUX_BRANDING "simbaserver.ultralight.ini"
 
 // The driver vendor name.
-#define DRIVER_VENDOR "MapD"
+#define DRIVER_VENDOR "OmniSci"
 
 // Maximum length of a TEXT column.
 #define MAX_VARCHAR_LEN 0x7fff
@@ -70,6 +70,8 @@ static const simba_wstring UL_DATABASE_KEY(L"DATABASE");
 /// The connection key to use for setting maximum fetched rows in the connection string.
 static const simba_wstring UL_MAX_ROWS_KEY(L"MAX_ROWS");
 
+static const simba_wstring UL_PROTOCOL_KEY(L"PROTOCOL");
+static const simba_wstring UL_SERVER_CA_CERT_KEY(L"SERVER_CA_CERT");
 /// The connection key to use when looking up the LNG in the connection string.
 // static const simba_wstring UL_LNG_KEY(L"LNG");
 

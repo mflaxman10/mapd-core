@@ -22,9 +22,52 @@
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #include <boost/algorithm/string.hpp>
 
+#include <shobjidl.h>
+#include <windows.h>
 using namespace Simba::UltraLight;
 using namespace std;
 
+void ULMainDialog::dir_browser(HWND in_dialogHandle) {
+  std::wstring result = L"";
+  HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+  if (SUCCEEDED(hr)) {
+    IFileOpenDialog* pFileOpen;
+
+    // Create the FileOpenDialog object.
+    hr = CoCreateInstance(CLSID_FileOpenDialog,
+                          NULL,
+                          CLSCTX_ALL,
+                          IID_IFileOpenDialog,
+                          reinterpret_cast<void**>(&pFileOpen));
+
+    if (SUCCEEDED(hr)) {
+      // Show the Open dialog box.
+      hr = pFileOpen->Show(in_dialogHandle);
+
+      // Get the file name from the dialog box.
+      if (SUCCEEDED(hr)) {
+        IShellItem* pItem;
+        hr = pFileOpen->GetResult(&pItem);
+        if (SUCCEEDED(hr)) {
+          PWSTR pszFilePath;
+          hr = pItem->GetDisplayName(SIGDN_FILESYSPATH, &pszFilePath);
+
+          // Display the file name to the user.
+          if (SUCCEEDED(hr)) {
+            result = pszFilePath;
+
+            CoTaskMemFree(pszFilePath);
+          }
+          pItem->Release();
+        }
+      }
+      pFileOpen->Release();
+    }
+    CoUninitialize();
+  }
+  SetEditText(in_dialogHandle, IDC_PATH_TO_CA, result);
+  return;
+}
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -92,7 +135,10 @@ INT_PTR ULMainDialog::ActionProc(HWND hwndDlg,
             DoTestAction(hwndDlg);
             break;
           }
-
+          case IDC_BUTTON_BROWSE: {
+            dir_browser(hwndDlg);
+          }
+          case IDC_PATH_TO_CA:
           case IDC_EDIT_DSN:
           case IDC_EDIT_HOST:
           case IDC_EDIT_PWD:
@@ -276,6 +322,15 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
     maxRows = L"10000";
   SetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS, maxRows);
 
+  SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
+  simba_wstring protocol = settings->GetProtocol();
+
+  if (protocol.ToLower() == L"http") {
+    CheckRadioButton(in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_HTTP, IDC_RADIO_HTTP);
+  } else {
+    CheckRadioButton(in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_HTTP, IDC_RADIO_BINARY);
+  }
+  SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
   if (CT_EXISTING_DSN == settings->GetConfigType()) {
     settings->GetLog()->LogTrace(
         "MapD::MapDDriver", "ULMainDialog", "Initialize", "Modifying existing DSN.");
@@ -340,6 +395,8 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog) {
   ULResourceHelper::LoadStringResource(IDS_STATIC_MAX_ROWS, string);
   SetDlgItemText(in_dialogHandle, IDC_STATIC_MAX_ROWS, string);
 
+  // if(IsDlgButtonChecked(in_dalogHandle, IDC_ENCRYPT_DATA))
+
   version += VER_PRODUCTVERSION_STR;
 
 #ifdef PLATFORM_IS_64_BIT
@@ -403,9 +460,15 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
   config->SetServer(simba_wstring(hostp[0]));
   config->SetDatabase(GetEditText(in_dialogHandle, IDC_EDIT_DATABASE));
   config->SetMaxRows(GetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS));
-
+  config->SetCACertPath(GetEditText(in_dialogHandle, IDC_PATH_TO_CA));
   if (in_savePassword) {
     // Ensure the password is passed back to the connection.
     config->SetPassword(GetEditText(in_dialogHandle, IDC_EDIT_PWD));
+
+    if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY)) {
+      config->SetProtocol(L"BINARY");
+    } else if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_HTTP)) {
+      config->SetProtocol(L"HTTP");
+    }
   }
 }

@@ -118,7 +118,8 @@ class ULDSNConfiguration {
   ///
   /// @return The MaxRows value.
   const simba_wstring& GetMaxRows() const;
-
+  const simba_wstring& GetCACertPath() const;
+  const simba_wstring& GetProtocol() const;
   /// @brief Loads the DSN entry specified by the arguments from the registry
   ///
   /// @param in_attributeString       List of attributes in the form of keyword-value
@@ -210,6 +211,9 @@ class ULDSNConfiguration {
   ///
   /// @param in_database                  New max rows value
   void SetMaxRows(const simba_wstring& in_maxRows);
+
+  void SetCACertPath(const simba_wstring& ca_cert_path);
+  void SetProtocol(const simba_wstring& protocol);
 
   // Private
   // =====================================================================================

@@ -118,6 +118,7 @@ class ULMainDialog : public ULBaseDialog {
   /// @param in_dialogHandle      The handle to the dialog that created in_dialog.
   /// @param in_savePassword      Flag to indicate the password should be saved.
   static void SaveSettings(HWND in_dialogHandle, bool in_savePassword);
+  static void ULMainDialog::dir_browser(HWND in_dialogHandle);
 };
 }  // namespace UltraLight
 }  // namespace Simba

@@ -1,11 +1,14 @@
 #include "MapDPersistentClient.h"
 #include <thrift/Thrift.h>
+#include <sstream>
 #include "UltraLight.h"
 #include "gen-cpp/MapD.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
+#include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
+#include "Shared/ThriftClient.h"
 
 using namespace Simba;
 using namespace UltraLight;
@@ -31,9 +34,9 @@ void MapDPersistentClient::connect(TSessionId& _return,
   try {
     super::connect(_return, user, passwd, dbname);
   } catch (TMapDException& e) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"MDMapDException", e.error_msg);
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", e.error_msg);
   } catch (TException& te) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"MDThriftException", te.what());
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", te.what());
   }
 }
 
@@ -42,9 +45,9 @@ void MapDPersistentClient::disconnect(const TSessionId& session) {
     super::disconnect(session);
     m_transport->close();
   } catch (TMapDException& e) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"MDMapDException", e.error_msg);
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", e.error_msg);
   } catch (TException& te) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"MDThriftException", te.what());
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", te.what());
   }
 }
 void MapDPersistentClient::load_table_binary_columnar(const TSessionId& session,
@@ -58,9 +61,9 @@ void MapDPersistentClient::load_table_binary_columnar(const TSessionId& session,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -68,9 +71,9 @@ void MapDPersistentClient::load_table_binary_columnar(const TSessionId& session,
         super::load_table_binary_columnar(session, table_name, cols);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
@@ -90,9 +93,9 @@ void MapDPersistentClient::sql_execute(TQueryResult& _return,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -100,9 +103,9 @@ void MapDPersistentClient::sql_execute(TQueryResult& _return,
         super::sql_execute(_return, session, query, column_format, nonce, first_n, -1);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
@@ -136,9 +139,9 @@ void MapDPersistentClient::get_tables(std::vector<std::string>& _return,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -146,9 +149,9 @@ void MapDPersistentClient::get_tables(std::vector<std::string>& _return,
         super::get_tables(_return, session);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
       break;
     }
@@ -165,9 +168,9 @@ void MapDPersistentClient::get_users(std::vector<std::string>& _return,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -175,9 +178,9 @@ void MapDPersistentClient::get_users(std::vector<std::string>& _return,
         super::get_users(_return, session);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
       break;
     }
@@ -194,9 +197,9 @@ void MapDPersistentClient::get_roles(std::vector<std::string>& _return,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -204,9 +207,9 @@ void MapDPersistentClient::get_roles(std::vector<std::string>& _return,
         super::get_roles(_return, session);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
       break;
     }
@@ -224,9 +227,9 @@ void MapDPersistentClient::get_table_details(TTableDetails& _return,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -234,9 +237,9 @@ void MapDPersistentClient::get_table_details(TTableDetails& _return,
         super::get_table_details(_return, session, table_name);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
@@ -250,9 +253,9 @@ void MapDPersistentClient::get_version(std::string& _return) {
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -260,9 +263,9 @@ void MapDPersistentClient::get_version(std::string& _return) {
         super::get_version(_return);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
@@ -280,9 +283,9 @@ void MapDPersistentClient::get_db_object_privs(std::vector<TDBObject>& tbo,
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -291,9 +294,9 @@ void MapDPersistentClient::get_db_object_privs(std::vector<TDBObject>& tbo,
             tbo, session, objectName, TDBObjectType::TableDBObjectType);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
@@ -309,9 +312,9 @@ void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& tb
       } catch (TTransportException) {
         continue;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     } else {
       try {
@@ -319,32 +322,56 @@ void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& tb
         super::get_db_objects_for_grantee(tbo, session, roleName);
         break;
       } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
       } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
       }
     }
   }
 }
-MapDThriftInit::MapDThriftInit(boost::shared_ptr<MapDPersistentClient>& client,
-                               std::string username,
-                               std::string passwd,
-                               std::string host,
-                               int port) {
-  boost::shared_ptr<TSocket> socket;
-  boost::shared_ptr<TTransport> transport;
-  boost::shared_ptr<TProtocol> protocol;
 
+std::map<std::string, MapDThriftInit::Protocol_type> MapDThriftInit::lookup{
+    {std::string("binary"), Protocol_type::binary},
+    {std::string("http"), Protocol_type::http}};
+
+MapDThriftInit::MapDThriftInit(boost::shared_ptr<MapDPersistentClient>& client,
+                               const std::string& host,
+                               const int port,
+                               const std::string& server_certificate_file,
+                               const Protocol_type protocolType,
+                               ILogger* logger) {
+  std::stringstream e_stream;
   try {
-    socket.reset(new TSocket(host, port));
-    transport.reset(new TBufferedTransport(socket));
-    protocol.reset(new TBinaryProtocol(transport));
+    boost::shared_ptr<TTransport> transport;
+    boost::shared_ptr<TProtocol> protocol;
+    if (protocolType == Protocol_type::binary) {
+      transport = openBufferedClientTransport(host, port, server_certificate_file);
+      protocol.reset(new TBinaryProtocol(transport));
+    } else {
+      transport =
+          openHttpClientTransport(host, port, server_certificate_file, true, true);
+      protocol.reset(new TJSONProtocol(transport));
+    }
     client = boost::shared_ptr<MapDPersistentClient>(new MapDPersistentClient(protocol));
     transport->open();
     client->m_transport = transport;
   } catch (TMapDException& e) {
-    ULTHROW1(DIAG_GENERAL_ERROR, L"MDMapDException", e.error_msg);
+    e_stream << "host[" << host << "] port [" << port << "]"
+             << "Error Reason(" << e.what() << ")";
+    logger->LogDebug("",
+                     __FILE__,
+                     std::to_string(__LINE__).c_str(),
+                     "OmniSci Exception %s",
+                     e_stream.str().c_str());
+    ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e_stream.str().c_str());
   } catch (TException& te) {
-    ULTHROW1(DIAG_GENERAL_ERROR, L"MDThriftException", te.what());
+    e_stream << "host[" << host << "] port[" << port << "]"
+             << " Reason(" << te.what() << ")";
+    logger->LogDebug("",
+                     __FILE__,
+                     std::to_string(__LINE__).c_str(),
+                     "Thrift exception %s",
+                     e_stream.str().c_str());
+    ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", e_stream.str().c_str());
   }
 }

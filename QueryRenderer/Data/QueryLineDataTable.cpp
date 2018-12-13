@@ -435,20 +435,12 @@ bool SqlQueryLineDataTableJSON::hasData() const {
 }
 
 bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attrName) const {
-  auto itr = _perGpuData.begin();
-  if (itr == _perGpuData.end()) {
-    return false;
-  }
-
   const auto vbolayout = getVboQueryDataLayout();
+  if (vbolayout && vbolayout->hasAttribute(attrName)) {
+    return true;
+  }
   const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-  CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-  return (vbolayout->hasAttribute(attrName)
-              ? true
-              : (ssbolayout->hasAttribute(attrName) ? true : false));
+  return ssbolayout && ssbolayout->hasAttribute(attrName);
 }
 
 std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {

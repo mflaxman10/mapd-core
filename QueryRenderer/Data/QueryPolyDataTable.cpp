@@ -384,20 +384,10 @@ bool SqlQueryPolyDataTableCache::hasData() const {
 }
 
 bool SqlQueryPolyDataTableCache::hasAttribute(const std::string& attrName) const {
-  auto itr = _perGpuData.begin();
-  if (itr == _perGpuData.end()) {
-    return false;
-  }
-
-  CHECK(_cachedVboQueryDataLayoutPtr);
-  CHECK(_cachedSsboQueryDataLayoutPtr);
-  CHECK(!itr->second.vbo ||
-        itr->second.vbo->hasBufferLayout(_cachedVboQueryDataLayoutPtr));
-  CHECK(!itr->second.ssbo ||
-        itr->second.ssbo->hasBufferLayout(_cachedSsboQueryDataLayoutPtr));
-  return (_cachedVboQueryDataLayoutPtr->hasAttribute(attrName)
-              ? true
-              : (_cachedSsboQueryDataLayoutPtr->hasAttribute(attrName) ? true : false));
+  return (_cachedVboQueryDataLayoutPtr &&
+          _cachedVboQueryDataLayoutPtr->hasAttribute(attrName)) ||
+         (_cachedSsboQueryDataLayoutPtr &&
+          _cachedSsboQueryDataLayoutPtr->hasAttribute(attrName));
 }
 
 std::set<std::string> SqlQueryPolyDataTableCache::getAllAttrNames() const {

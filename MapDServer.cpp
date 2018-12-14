@@ -895,6 +895,10 @@ int main(int argc, char** argv) {
   boost::algorithm::trim_if(authMetadata.ldapSuperUserRole, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.restToken, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.restUrl, boost::is_any_of("\"'"));
+#ifdef HAVE_SAML
+  boost::algorithm::trim_if(authMetadata.samlIdpMetadataFile, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.samlSpTargetUrl, boost::is_any_of("\"'"));
+#endif
   boost::algorithm::trim_if(mapd_parameters.ssl_cert_file, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(mapd_parameters.ssl_key_file, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(mapd_parameters.ssl_trust_store, boost::is_any_of("\"'"));

@@ -16,6 +16,10 @@
 #include "Resources/Types.h"
 #include "Types.h"
 
+#ifdef HAVE_SPIRV
+#include "../../ShaderCompiler/Types.h"
+#endif
+
 #include <string>
 #include <vector>
 
@@ -30,6 +34,13 @@ class GLResourceManager {
   GLShaderShPtr createShader(const std::string& vertexShaderSrc,
                              const std::string& fragmentShaderSrc,
                              const std::string& geometryShaderSrc = "");
+
+#ifdef HAVE_SPIRV
+  GLShaderShPtr createShader(const ::GfxDriver::ShaderCompiler::Spirv& vertexShaderSpv,
+                             const ::GfxDriver::ShaderCompiler::Spirv& fragmentShaderSpv,
+                             const ::GfxDriver::ShaderCompiler::Spirv& geometryShaderSpv);
+#endif
+
   GLTexture2dShPtr createTexture2d(
       uint32_t width,
       uint32_t height,

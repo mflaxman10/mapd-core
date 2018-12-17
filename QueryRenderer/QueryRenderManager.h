@@ -357,7 +357,7 @@ class QueryRenderManager {
   // Temporary dual driver for Vulkan development
   ::GfxDriver::DriverInstanceShPtr _vkDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _vkShaderBuilderPtr;
-  void _initVulkanDriver();
+  void _initVulkanDriver(uint32_t startGpu);
   void _destroyVulkanDriver();
 #endif
 

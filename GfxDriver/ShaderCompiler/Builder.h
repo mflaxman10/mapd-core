@@ -6,6 +6,9 @@
 #include <string>
 
 namespace GfxDriver {
+
+enum ShaderStage { Vertex, Fragment, Geometry };
+
 namespace ShaderCompiler {
 
 // TODO(scb): shader cache to speed startup. This will require hashing the input
@@ -26,14 +29,40 @@ class Builder {
   //! Add GLSL extension information and type defines to a shader string
   std::string addExtensionAndPreprocessorInfo(const std::string& shaderSrc);
 
+#ifdef HAVE_SPIRV
+  bool validateShader(const std::string& shaderSource,
+                      ShaderStage eShaderStage,
+                      bool automapLocations,
+                      bool useSpvRules,
+                      bool useVulkanRules,
+                      bool dumpAST);
+
+  bool generateSpirv(const std::string& shaderSource,
+                     ShaderStage eShaderStage,
+                     Spirv* outSpirv,
+                     bool automapLocations,
+                     bool useVulkanRules,
+                     bool saveDisassembly);
+
+  // simple state counter to check if we need to pull SpirV compatible templates
+  // or regular templates;
+  void pushSpirv() { _spvLevel++; };
+  void popSpirv() { _spvLevel--; };
+#endif
+
   Builder() = delete;
   Builder(const Builder&) = delete;
   Builder& operator=(const Builder&) = delete;
 
  private:
-  LibraryUqPtr _libraryPtr;
+  LibraryUqPtr _library;
   std::string _typeDefinesMacro;
   std::string _extensionStr;
+
+#ifdef HAVE_SPIRV
+  GlslangWrapperUqPtr _glslangWrapper;
+  int _spvLevel;
+#endif
 };
 
 }  // namespace ShaderCompiler

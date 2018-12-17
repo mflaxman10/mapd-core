@@ -360,6 +360,11 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
     include_directories(ThirdParty/muparserx)
     add_subdirectory(ThirdParty/muparserx)
 
+    option(ENABLE_SPIRV "Use SPIR-V and associated tools for shaders" OFF)
+    if(ENABLE_SPIRV)
+      add_definitions("-DHAVE_SPIRV")
+    endif()
+
     option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
     if(ENABLE_VULKAN)
       add_definitions("-DHAVE_VULKAN")

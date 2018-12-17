@@ -5,6 +5,10 @@ function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
     ${PYTHON_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py ${shaderManifest} -o ${outputDir}
     )
 
+  if (ENABLE_SPIRV)
+    list(APPEND GEN_CPP_COMMAND --spirv-experimental)
+  endif()
+
   message(STATUS "Configuring shader template generator")
 
   execute_process(

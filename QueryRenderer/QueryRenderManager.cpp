@@ -291,9 +291,15 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                                     _shaderBuilderPtr,
                                                     static_cast<uint32_t>(start_gpu));
 
+#ifdef HAVE_SPIRV
+  RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::SpirV),
+                    "Current GfxDriver, " + _gfxDriverPtr->getName() +
+                        ", does not support required capability: SpirV.");
+#endif
+
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
-  _initVulkanDriver();
+  _initVulkanDriver(static_cast<uint32_t>(startGpu));
 
   // uncomment to force test destruction
   //_destroyVulkanDriver();
@@ -318,7 +324,7 @@ QueryRenderManager::~QueryRenderManager() {
 
 #ifdef HAVE_VULKAN
 // Temporary dual driver for Vulkan development
-void QueryRenderManager::_initVulkanDriver() {
+void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
   auto shaderLibraryPtr = std::make_unique<::GfxDriver::ShaderCompiler::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
@@ -333,7 +339,7 @@ void QueryRenderManager::_initVulkanDriver() {
   _vkShaderBuilderPtr =
       std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
   _vkDriverPtr = std::make_shared<::GfxDriver::DriverInstance>(
-      ::GfxDriver::DriverType::Vulkan, _vkShaderBuilderPtr);
+      ::GfxDriver::DriverType::Vulkan, _vkShaderBuilderPtr, startGpu);
 }
 
 void QueryRenderManager::_destroyVulkanDriver() {

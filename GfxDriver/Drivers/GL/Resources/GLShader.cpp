@@ -147,24 +147,91 @@ void GLShader::_initResource(const std::string& vertSrc,
                      (geomSrc.length() ? "\n\nGeometry Shader Src:\n" + geomSrc : ""));
   }
 
-  GLint numAttrs;
-  GLchar attrName[512];
-  GLint attrType;
-  GLint attrSz;
-  GLuint attrLoc;
+  auto myRsrc = getSharedResourceFromTypePtr(this);
+  CHECK(myRsrc && myRsrc.get() == this);
 
-  // NOTE: This needs to be improved to handle basic array types, structs,
-  // arrays of structs, interface blocks (uniform & shader storage blocks),
-  // subroutines, atomic counters, etc.
-  // See: https://www.opengl.org/wiki/Program_Introspection
+  _setupUniformBlocksAndAttrs(myRsrc);
+  _setupShaderStorageBlocksAndAttrs(myRsrc);
+  _setupVertexAttrs();
+
+  // TODO: scb (formalize stages present in shader (program) module)
+  std::vector<GLenum> supportedStages = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
+  if (geomSrc.size() > 0) {
+    supportedStages.push_back(GL_GEOMETRY_SHADER);
+  }
+  _setupSubroutines(supportedStages);
+
+  setUsable();
+}
+
+#ifdef HAVE_SPIRV
+void GLShader::_compileShader(const gl::GLuint shaderId,
+                              const ::GfxDriver::ShaderCompiler::Spirv& spirv) {
+  CHECK(spirv.size() > 0);
+  MAPD_CHECK_GL_ERROR(glShaderBinary(1,
+                                     &shaderId,
+                                     GL_SHADER_BINARY_FORMAT_SPIR_V,
+                                     (void*)spirv.data(),
+                                     static_cast<GLsizei>(spirv.size() * 4)));
+  MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(shaderId, "main", 0, nullptr, nullptr));
+}
+
+void GLShader::_initResource(const ::GfxDriver::ShaderCompiler::Spirv& vertSpv,
+                             const ::GfxDriver::ShaderCompiler::Spirv& fragSpv,
+                             const ::GfxDriver::ShaderCompiler::Spirv& geomSpv) {
+  std::string errStr;
+
+  // build and compile the vertex shader
+  MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
+  _compileShader(_vertShaderId, vertSpv);
+
+  MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
+  _compileShader(_fragShaderId, fragSpv);
+
+  if (!geomSpv.empty()) {
+    MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
+    _compileShader(_geomShaderId, geomSpv);
+  }
+
+  MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
+  RUNTIME_EX_ASSERT(_programId != 0,
+                    "An error occurred trying to create a shader program");
+
+  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
+  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
+  if (!geomSpv.empty()) {
+    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
+  }
+
+  if (!_linkProgram(_programId, errStr)) {
+    // clean out the shader references
+    _cleanupResource();
+    THROW_RUNTIME_EX("Error linking Spirv based shader");
+  }
 
   auto myRsrc = getSharedResourceFromTypePtr(this);
   CHECK(myRsrc && myRsrc.get() == this);
 
   _setupUniformBlocksAndAttrs(myRsrc);
   _setupShaderStorageBlocksAndAttrs(myRsrc);
+  _setupVertexAttrs();
 
-  // now setup the vertex attributes
+  // TODO(scb): Not sure where subroutine handling will end up so just leaving
+  // this breadcrumb for now.
+  // std::vector<GLenum> supportedStages = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
+  // _setupSubroutines(supportedStages);
+
+  setUsable();
+}
+#endif
+
+void GLShader::_setupVertexAttrs() {
+  GLint numAttrs;
+  GLchar attrName[512];
+  GLint attrType;
+  GLint attrSz;
+  GLuint attrLoc;
+
   _vertexAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_ATTRIBUTES, &numAttrs));
   for (int i = 0; i < numAttrs; ++i) {
@@ -172,20 +239,10 @@ void GLShader::_initResource(const std::string& vertSrc,
         _programId, i, 512, NULL, &attrSz, (GLenum*)&attrType, attrName));
     MAPD_CHECK_GL_ERROR((attrLoc = glGetAttribLocation(_programId, attrName)));
 
-    _vertexAttrs.insert(
-        std::make_pair(std::string(attrName),
-                       std::unique_ptr<AttrInfo>(new AttrInfo(
-                           static_cast<GLenum>(attrType), attrSz, attrLoc))));
+    _vertexAttrs.insert(std::make_pair(
+        std::string(attrName),
+        std::make_unique<AttrInfo>(static_cast<GLenum>(attrType), attrSz, attrLoc)));
   }
-
-  std::vector<GLenum> supportedStages = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
-  if (geomSrc.size() > 0) {
-    supportedStages.push_back(GL_GEOMETRY_SHADER);
-  }
-
-  _setupSubroutines(supportedStages);
-
-  setUsable();
 }
 
 void GLShader::_setupSubroutines(const std::vector<GLenum>& supportedStages) {
@@ -248,8 +305,8 @@ void GLShader::_setupSubroutines(const std::vector<GLenum>& supportedStages) {
 
       _uniformSubroutineAttrs.emplace(
           attrNameStr,
-          std::unique_ptr<UniformSubroutineAttrInfo>(new UniformSubroutineAttrInfo(
-              attrName, attrSz, attrLoc, i, stage, compatibleSubroutines)));
+          std::make_unique<UniformSubroutineAttrInfo>(
+              attrName, attrSz, attrLoc, i, stage, compatibleSubroutines));
     }
   }
 }
@@ -668,7 +725,6 @@ GLenum GLShader::getUniformAttributeGLType(const std::string& attrName) {
 }
 
 namespace {
-
 // TODO (scb) I want to remove the getTarget() method from the texture
 // and ideally not worry about it here. Can this be reworked to eliminate
 // it? Need to compare this to managing Descriptors and combined image samplers in

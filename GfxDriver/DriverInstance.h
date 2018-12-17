@@ -35,6 +35,7 @@ class DriverInstance {
 
   uint32_t getNumGpus() const;
   bool queryCapability(DriverCapability cap) const;
+  std::string getName() const;
 
   //! Configure device for rendering.
   DeviceContextShPtr createDeviceContext(

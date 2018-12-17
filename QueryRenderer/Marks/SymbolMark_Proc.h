@@ -62,6 +62,7 @@ class SymbolMark_Proc : public BaseMark {
   bool _doStroke();
   bool _doStandardBlend();
 
+  void _buildShaderStrings(std::vector<std::string>& shaderSrcs);
   void _updateShader() final;
 
   void _buildFillVAO(PerGpuData& gpuData) final;

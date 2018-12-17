@@ -15,6 +15,34 @@
       "class": "fragment"
     },
     {
+      "filename": "fastSymbolTemplate.vert",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
+      "filename": "fastSymbolTemplate.frag",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
+      "filename": "colorConvertSubroutines.glsl",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_glsl"
+    },
+    {
+      "filename": "quantitativeScaleTemplate.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "lineTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

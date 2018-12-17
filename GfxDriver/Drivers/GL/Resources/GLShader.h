@@ -17,6 +17,10 @@
 #include <unordered_map>
 #include <vector>
 
+#ifdef HAVE_SPIRV
+#include "../../../ShaderCompiler/Types.h"
+#endif
+
 namespace GfxDriver {
 namespace GL {
 
@@ -175,11 +179,19 @@ class GLShader : public GLResource {
   void _initResource(const std::string& vertSrc,
                      const std::string& fragSrc,
                      const std::string& geomSrc = "");
+#ifdef HAVE_SPIRV
+  void _compileShader(const gl::GLuint shaderId,
+                      const ::GfxDriver::ShaderCompiler::Spirv& spirv);
+  void _initResource(const ::GfxDriver::ShaderCompiler::Spirv& vertSpv,
+                     const ::GfxDriver::ShaderCompiler::Spirv& fragSpv,
+                     const ::GfxDriver::ShaderCompiler::Spirv& geomSpv);
+#endif
   void _cleanupResource() final;
   void _makeEmpty() final;
 
   void _setupUniformBlocksAndAttrs(GLShaderShPtr& rsrcPtr);
   void _setupShaderStorageBlocksAndAttrs(GLShaderShPtr& rsrcPtr);
+  void _setupVertexAttrs();
   void _setupSubroutines(const std::vector<gl::GLenum>& supportedStages);
 
   UniformAttrInfo* _validateAttr(const std::string& attrName);

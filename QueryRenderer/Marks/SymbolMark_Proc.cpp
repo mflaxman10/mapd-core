@@ -522,17 +522,8 @@ bool SymbolMark_Proc::_doStandardBlend() {
   return true;
 }
 
-void SymbolMark_Proc::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
-    // early out
-    return;
-  }
-
+void SymbolMark_Proc::_buildShaderStrings(std::vector<std::string>& shaderSrcs) {
   auto builder = _ctx->getShaderBuilder();
-  std::vector<std::string> shaderSrcs = {
-      builder->getTemplate("Marks/fastSymbolTemplate.vert"),
-      builder->getTemplate("Marks/fastSymbolTemplate.frag")};
 
   boost::replace_first(
       shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -552,6 +543,36 @@ void SymbolMark_Proc::_updateShader() {
       shaderSrcs,
       _usedPropsConst,
       MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
+}
+
+void SymbolMark_Proc::_updateShader() {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
+      !_ctx->isReadyForRender(*this)) {
+    // early out
+    return;
+  }
+
+  auto builder = _ctx->getShaderBuilder();
+
+#ifdef HAVE_SPIRV
+  builder->pushSpirv();
+#endif
+
+  std::vector<std::string> shaderSrcs = {
+      builder->getTemplate("Marks/fastSymbolTemplate.vert"),
+      builder->getTemplate("Marks/fastSymbolTemplate.frag")};
+
+  _buildShaderStrings(shaderSrcs);
+
+#ifdef HAVE_SPIRV
+  std::array<::GfxDriver::ShaderCompiler::Spirv, 2> spirv;
+  builder->generateSpirv(
+      shaderSrcs[0], ::GfxDriver::ShaderStage::Vertex, &spirv[0], true, false, true);
+  builder->generateSpirv(
+      shaderSrcs[1], ::GfxDriver::ShaderStage::Fragment, &spirv[1], true, false, true);
+
+  builder->popSpirv();
+#endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   RootPerGpuDataShPtr qrmGpuData;
@@ -560,9 +581,14 @@ void SymbolMark_Proc::_updateShader() {
     auto currGLContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
     ctx_guard.activate(currGLContext);
 
+#ifdef HAVE_SPIRV
+    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
+        spirv[0], spirv[1], ::GfxDriver::ShaderCompiler::Spirv());
+#else
     itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
+#endif
 
     // TODO(croot): for marks requiring ssbos,
     // should check the shader block layout attached
@@ -638,6 +664,7 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
 
+#ifndef HAVE_SPIRV
   BaseMark::_setColorConvertSubroutines(activeShader, _fillColor, subroutines);
   BaseMark::_setColorConvertSubroutines(activeShader, _strokeColor, subroutines);
 
@@ -657,6 +684,7 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   if (subroutines.size()) {
     activeShader->setSubroutines(subroutines);
   }
+#endif
 
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);

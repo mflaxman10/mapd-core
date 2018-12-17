@@ -28,6 +28,14 @@ set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")
 set(GFXDRIVER_LIBS "")
 
+if (ENABLE_SPIRV)
+  find_package(Glslang REQUIRED)
+  list(APPEND GFXDRIVER_SOURCES
+    ShaderCompiler/GlslangWrapper.cpp
+    ShaderCompiler/ResourceLimits.cpp)
+  list(APPEND GFXDRIVER_LIBS ${Glslang_LIBRARIES})
+endif()
+
 if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp
@@ -102,7 +110,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
   find_package(GLBinding REQUIRED)
   list(APPEND GFXDRIVER_INCLUDE_DIRS "${glbinding_INCLUDE_DIR}")
   list(APPEND GFXDRIVER_LIBS glbinding::glbinding glbinding::glbinding-aux)
-
 endif()
 
 add_library(GfxDriver ${GFXDRIVER_SOURCES})

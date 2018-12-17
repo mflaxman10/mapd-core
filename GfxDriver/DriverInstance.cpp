@@ -68,6 +68,11 @@ bool DriverInstance::queryCapability(DriverCapability cap) const {
   return _driverPtr->queryCapability(cap);
 }
 
+std::string DriverInstance::getName() const {
+  CHECK(_driverPtr != nullptr);
+  return _driverPtr->getName();
+}
+
 uint32_t DriverInstance::getNumGpus() const {
   CHECK(_driverPtr != nullptr);
   return _driverPtr->getNumGpus();

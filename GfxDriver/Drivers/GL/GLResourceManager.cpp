@@ -37,6 +37,19 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
   return rtn;
 }
 
+#ifdef HAVE_SPIRV
+GLShaderShPtr GLResourceManager::createShader(
+    const ::GfxDriver::ShaderCompiler::Spirv& vertexShaderSpv,
+    const ::GfxDriver::ShaderCompiler::Spirv& fragmentShaderSpv,
+    const ::GfxDriver::ShaderCompiler::Spirv& geomShaderSpv) {
+  GLShaderShPtr rtn(new GLShader(_deviceCtx));
+  _addGLResource(rtn);
+  rtn->_initResource(vertexShaderSpv, fragmentShaderSpv, geomShaderSpv);
+
+  return rtn;
+}
+#endif
+
 GLTexture2dShPtr GLResourceManager::createTexture2d(
     uint32_t width,
     uint32_t height,

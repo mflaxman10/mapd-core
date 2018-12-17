@@ -184,6 +184,10 @@ pushd build
 cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DENABLE_HLSL=off \
+    -DENABLE_AMD_EXTENSIONS=off \
+    -DENABLE_SPV_REMAPPER=off \
+    -DENABLE_GLSLANG_BINARIES=off \
     ..
 make -j $(nproc)
 make install

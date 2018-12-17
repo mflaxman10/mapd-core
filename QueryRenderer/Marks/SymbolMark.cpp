@@ -743,13 +743,11 @@ void SymbolMark::_updateShader() {
   }
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
-    ctx_guard.activate(glContext);
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
-    auto& rsrcMgr = qrmGpuData->getResourceManager();
+    auto& rsrcMgr = qrmGpuData.getResourceManager();
 
     if (doFill) {
       itr.second.extraFillShaders.resize(fillShaders.size() / 2);
@@ -1039,10 +1037,8 @@ bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
     return false;
   }
 
-  RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(qrmGpuData);
-
-  CHECK(qrmGpuData->getDeviceContext().getGpuId() == glContext->getGpuId());
+  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  CHECK(qrmGpuData.getGpuId() == glContext->getGpuId());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   GfxDriver::GL::GLTimerQuery gltimer;

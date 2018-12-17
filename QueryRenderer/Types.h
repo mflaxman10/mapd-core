@@ -9,9 +9,8 @@ using GpuId = uint32_t;
 
 struct PngData;
 
-struct RootPerGpuData;
-using RootPerGpuDataWkPtr = std::weak_ptr<RootPerGpuData>;
-using RootPerGpuDataShPtr = std::shared_ptr<RootPerGpuData>;
+class RootPerGpuData;
+using RootPerGpuDataUqPtr = std::unique_ptr<RootPerGpuData>;
 
 class QueryRenderManager;
 

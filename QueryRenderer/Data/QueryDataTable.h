@@ -33,19 +33,12 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
   std::set<GpuId> getUsedGpuIds() const final;
 
  protected:
-  struct PerGpuData : public BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     QueryVertexBufferShPtr vbo;
 
-    PerGpuData() : BasePerGpuData(), vbo(nullptr) {}
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
-                        const QueryVertexBufferShPtr& vbo = nullptr)
+    explicit PerGpuData(RootPerGpuData& rootData, QueryVertexBufferShPtr vbo = nullptr)
         : BasePerGpuData(rootData), vbo(vbo) {}
-    explicit PerGpuData(const BasePerGpuData& data,
-                        const QueryVertexBufferShPtr& vbo = nullptr)
-        : BasePerGpuData(data), vbo(vbo) {}
-    explicit PerGpuData(const PerGpuData& data) : BasePerGpuData(data), vbo(data.vbo) {}
-    explicit PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data)), vbo(std::move(data.vbo)) {}
 
     ~PerGpuData() {
       // TODO(scb) explcit resource destruction

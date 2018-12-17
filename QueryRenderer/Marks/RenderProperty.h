@@ -156,26 +156,15 @@ class BaseRenderProperty {
   int _realColId;
   int _realTableId;
 
-  struct PerGpuData : BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     QueryVertexBufferWkPtr vbo;
     QueryShaderStorageBufferWkPtr ssbo;
 
-    PerGpuData() : BasePerGpuData() {}
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+    explicit PerGpuData(RootPerGpuData& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr)
         : BasePerGpuData(rootData), vbo(vbo), ssbo(ssbo) {}
-
-    explicit PerGpuData(const BasePerGpuData& perGpuData,
-                        const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryShaderStorageBufferShPtr& ssbo = nullptr)
-        : BasePerGpuData(perGpuData), vbo(vbo), ssbo(ssbo) {}
-    PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data), vbo(data.vbo), ssbo(data.ssbo) {}
-    PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data))
-        , vbo(std::move(data.vbo))
-        , ssbo(std::move(data.ssbo)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete GL resources per-gpu

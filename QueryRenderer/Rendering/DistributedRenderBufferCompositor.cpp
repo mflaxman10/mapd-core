@@ -19,21 +19,21 @@ using ::GfxDriver::GL::OpenGLContext;
 namespace QueryRenderer {
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
-    const QueryFramebufferShPtr& framebufferPtr,
+    QueryFramebuffer& framebuffer,
     const bool supportsInt64)
-    : _framebufferPtr(framebufferPtr) {
-  CHECK(framebufferPtr && framebufferPtr->getNumSamples() == 1);
+    : _framebuffer(framebuffer) {
+  CHECK_EQ(framebuffer.getNumSamples(), 1);
   _initResources(supportsInt64);
 }
 
 DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
   // make our renderer active on the current thread to ensure
   // all resources are properly deleted
-  DeviceContext::ContextGuard ctx_guard(&_framebufferPtr->getDeviceContext(), false);
+  DeviceContext::ContextGuard ctx_guard(&_framebuffer.getDeviceContext(), false);
 }
 
 void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64) {
-  const auto& deviceContext = _framebufferPtr->getDeviceContext();
+  const auto& deviceContext = _framebuffer.getDeviceContext();
 
   DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
@@ -61,8 +61,8 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
 
   _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
-  auto width = _framebufferPtr->getWidth();
-  auto height = _framebufferPtr->getHeight();
+  auto width = _framebuffer.getWidth();
+  auto height = _framebuffer.getHeight();
 
   _rgbaTexture = QueryFramebuffer::createFboTexture2d(
       rsrcMgr, FboAttachment::Color, width, height, 1);
@@ -77,7 +77,7 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
 }
 
 const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const {
-  return _framebufferPtr->getDeviceContext();
+  return _framebuffer.getDeviceContext();
 }
 
 size_t DistributedRenderBufferCompositor::getWidth() const {
@@ -144,12 +144,12 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   // deactivate writing to the id/depth buffers - do that by disabling hit/depth
   // on the fbo before binding
-  const auto currHitTest = _framebufferPtr->doHitTest();
-  const auto currDepthTest = _framebufferPtr->doDepthTest();
-  _framebufferPtr->setHitTest(false);
-  _framebufferPtr->setDepthTest(false);
+  const auto currHitTest = _framebuffer.doHitTest();
+  const auto currDepthTest = _framebuffer.doDepthTest();
+  _framebuffer.setHitTest(false);
+  _framebuffer.setDepthTest(false);
 
-  _framebufferPtr->bind();
+  _framebuffer.bind();
   glContext->bindShader(_accumulatorShader);
 
   _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
@@ -192,14 +192,14 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   // reset framebuffer hit/depth settings
-  _framebufferPtr->setHitTest(currHitTest);
-  _framebufferPtr->setDepthTest(currDepthTest);
+  _framebuffer.setHitTest(currHitTest);
+  _framebuffer.setDepthTest(currDepthTest);
 }
 
 void DistributedRenderBufferCompositor::render(
     const QueryRendererContextShPtr& ctx,
     const std::vector<RawRenderData>& pixelData) {
-  const auto& deviceContext = _framebufferPtr->getDeviceContext();
+  const auto& deviceContext = _framebuffer.getDeviceContext();
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
   // TODO(scb): restore state?
   DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
@@ -239,15 +239,15 @@ void DistributedRenderBufferCompositor::render(
 
   auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
   auto rndrFbo = aaFbo->getGLFramebuffer();
-  if (aaFbo == _framebufferPtr) {
+  if (aaFbo == &_framebuffer) {
     // hijack the fbo from the anti-alias's separate muli-sample
     // framebuffer
     rndrFbo = aaPassPtr->getSeparateMSFBO();
   }
 
-  _framebufferPtr->setHitTest(doHitTest);
-  _framebufferPtr->setDepthTest(doDepthTest);
-  _framebufferPtr->bind();
+  _framebuffer.setHitTest(doHitTest);
+  _framebuffer.setDepthTest(doDepthTest);
+  _framebuffer.bind();
   glContext->enable(GL_BLEND);
   glContext->setBlendEquation(GL_FUNC_ADD);
   glContext->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -296,13 +296,13 @@ void DistributedRenderBufferCompositor::render(
               // run an antialiasing pass only for accumulation layers
               // all other layers should have been anti-aliased at the
               // leaf level
-              auto outFbo = _framebufferPtr->getGLFramebuffer();
+              auto outFbo = _framebuffer.getGLFramebuffer();
               aaPassPtr->runPass(
                   bufferData.width, bufferData.height, glContext, rndrFbo, outFbo, false);
 
-              _framebufferPtr->setHitTest(doHitTest);
-              _framebufferPtr->setDepthTest(doDepthTest);
-              _framebufferPtr->bind();
+              _framebuffer.setHitTest(doHitTest);
+              _framebuffer.setDepthTest(doDepthTest);
+              _framebuffer.bind();
               glContext->bindShader(_shader);
               glContext->bindVertexArray(_vao);
               _shader->setSubroutine("Compositor", "compositeAccumulatorIds");

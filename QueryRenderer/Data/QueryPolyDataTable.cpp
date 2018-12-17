@@ -272,14 +272,14 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
       auto itr = qrmGpuCache->perGpuData->begin();
-      if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
+      if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
-                            std::forward_as_tuple((*itr)->gpuId),
-                            std::forward_as_tuple(*itr));
+                            std::forward_as_tuple((*itr)->getGpuId()),
+                            std::forward_as_tuple(**itr));
       }
 
       for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
-        unusedGpus.push_back((*itr)->gpuId);
+        unusedGpus.push_back((*itr)->getGpuId());
       }
 
     } break;
@@ -289,47 +289,46 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
                             "Unable to find name for poly data table when attempting to "
                             "initialize from buffers.");
       for (const auto& item : *(qrmGpuCache->perGpuData)) {
-        auto itr = item->_tmpPolyBufferWkPtrMap.find(vega_data_table_name);
-        if (itr != item->_tmpPolyBufferWkPtrMap.end()) {
+        auto tmpDataPtrs = item->getTmpPolyBuffersForDataTable(vega_data_table_name);
+        if (tmpDataPtrs) {
           auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                         std::forward_as_tuple(item->gpuId),
-                                         std::forward_as_tuple(item));
+                                         std::forward_as_tuple(item->getGpuId()),
+                                         std::forward_as_tuple(*item));
 
-          auto tmpDataPtrs = itr->second;
-
-          auto queryResultVertexBufferShPtr = tmpDataPtrs.verts.lock();
+          auto queryResultVertexBufferShPtr = tmpDataPtrs->verts.lock();
           if (queryResultVertexBufferShPtr) {
             rtn.first->second.vbo = queryResultVertexBufferShPtr;
           }
 
-          auto queryResultLineDrawStructShPtr = tmpDataPtrs.lineDrawStruct.lock();
+          auto queryResultLineDrawStructShPtr = tmpDataPtrs->lineDrawStruct.lock();
           if (queryResultLineDrawStructShPtr) {
             rtn.first->second.ivbo_lines = queryResultLineDrawStructShPtr;
           }
 
-          auto queryResultPolyDrawStructShPtr = tmpDataPtrs.polyDrawStruct.lock();
+          auto queryResultPolyDrawStructShPtr = tmpDataPtrs->polyDrawStruct.lock();
           if (queryResultPolyDrawStructShPtr) {
             rtn.first->second.ivbo_polys = queryResultPolyDrawStructShPtr;
           }
 
-          auto queryResultBoundsDrawStructShPtr = tmpDataPtrs.boundsDrawStruct.lock();
+          auto queryResultBoundsDrawStructShPtr = tmpDataPtrs->boundsDrawStruct.lock();
           if (queryResultBoundsDrawStructShPtr) {
             rtn.first->second.ivbo_bounds = queryResultBoundsDrawStructShPtr;
           }
 
-          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs.perRowData.lock();
+          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs->perRowData.lock();
           if (queryResultShaderStorageBufferShPtr) {
             rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
           }
 
           // also find the matching temp RowsAndPolysPerRenderGroup for this data table
-          auto itr2 = item->_tmpRowsAndPolysPerRenderGroupMap.find(vega_data_table_name);
-          if (itr2 != item->_tmpRowsAndPolysPerRenderGroupMap.end()) {
+          if (item->hasRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name)) {
             // and move it over (avoid copy)
-            rtn.first->second.rows_and_polys_per_render_group = std::move(itr2->second);
+            rtn.first->second.rows_and_polys_per_render_group =
+                std::move(item->extractRowsAndPolysPerRenderGroupForDataTable(
+                    vega_data_table_name));
           }
         } else {
-          unusedGpus.push_back(item->gpuId);
+          unusedGpus.push_back(item->getGpuId());
         }
       }
     } break;
@@ -593,17 +592,17 @@ BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::getQueryBuffers(
 }
 
 BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::setUsedGpu(
-    const RootPerGpuDataShPtr& rootData) {
+    RootPerGpuData& rootData) {
   // NOTE: currently only supports rendering polys on a single gpu
   // TODO(croot): support multi-gpu poly rendering?
-  auto itr = _perGpuData.find(rootData->gpuId);
+  auto itr = _perGpuData.find(rootData.getGpuId());
   if (itr != _perGpuData.end()) {
     return itr->second;
   }
 
   _perGpuData.clear();
   auto insertItr = _perGpuData.emplace(std::piecewise_construct,
-                                       std::forward_as_tuple(rootData->gpuId),
+                                       std::forward_as_tuple(rootData.getGpuId()),
                                        std::forward_as_tuple(rootData));
   CHECK(insertItr.second);
   return insertItr.first->second;
@@ -2143,11 +2142,10 @@ DataColumnShPtr PolyDataTable::_getPolyDataColumn() const {
 
 void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
-    RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
-    CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
+    const auto& qrmGpuData = gpuData.getRootPerGpuData();
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&qrmGpuData.getDeviceContext(),
                                                        false);
-    auto& rsrcMgr = qrmGpuData->getResourceManager();
+    auto& rsrcMgr = qrmGpuData.getResourceManager();
 
     auto vboData = _createVBOData();
     gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);

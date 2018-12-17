@@ -22,53 +22,45 @@ using ::GfxDriver::DeviceContext;
 namespace {
 
 LineBufferPtrs createTheLineTableBuffers(const std::string& data_table_name,
-                                         const LineTableByteData& tableByteData,
-                                         const RootPerGpuDataShPtr& perGpuData) {
+                                         const LineTableByteData& table_byte_data,
+                                         RootPerGpuData& per_gpu_data) {
   LineBufferPtrs rtn;
-
-  // Create the temporary wk pointers and get allocations
-  auto itr = perGpuData->_tmpLineBufferWkPtrMap.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr == perGpuData->_tmpLineBufferWkPtrMap.end(),
-                    "Line buffers for data table \"" + data_table_name +
-                        "\" already allocated. Possible failed line render.");
-  perGpuData->_tmpLineBufferWkPtrMap.insert(
-      std::make_pair(data_table_name, TmpLineBufferWkPtrs()));
-  auto& tmpLineBufferWkPtrs = perGpuData->_tmpLineBufferWkPtrMap[data_table_name];
-
-  if (tableByteData.numVertexBytes > 0) {
-    tmpLineBufferWkPtrs.verts =
-        perGpuData->vboBufferPoolPtr->getInactiveRsrc(tableByteData.numVertexBytes);
-    rtn.verts = tmpLineBufferWkPtrs.verts.lock();
+  auto& tmp_line_buffer_wk_ptrs =
+      per_gpu_data.createTmpLineBuffersForDataTable(data_table_name);
+  if (table_byte_data.numVertexBytes > 0) {
+    tmp_line_buffer_wk_ptrs.verts =
+        per_gpu_data.getVboBufferPool().getInactiveRsrc(table_byte_data.numVertexBytes);
+    rtn.verts = tmp_line_buffer_wk_ptrs.verts.lock();
     CHECK(rtn.verts);
   }
 
-  if (tableByteData.numIndexBytes > 0) {
-    tmpLineBufferWkPtrs.indices =
-        perGpuData->iboBufferPoolPtr->getInactiveRsrc(tableByteData.numIndexBytes);
-    rtn.indices = tmpLineBufferWkPtrs.indices.lock();
+  if (table_byte_data.numIndexBytes > 0) {
+    tmp_line_buffer_wk_ptrs.indices =
+        per_gpu_data.getIboBufferPool().getInactiveRsrc(table_byte_data.numIndexBytes);
+    rtn.indices = tmp_line_buffer_wk_ptrs.indices.lock();
     CHECK(rtn.indices);
   }
 
-  if (tableByteData.numRowDataBytes > 0) {
-    tmpLineBufferWkPtrs.perRowData =
-        perGpuData->ssboBufferPoolPtr->getInactiveRsrc(tableByteData.numRowDataBytes);
-    rtn.perRowData = tmpLineBufferWkPtrs.perRowData.lock();
+  if (table_byte_data.numRowDataBytes > 0) {
+    tmp_line_buffer_wk_ptrs.perRowData =
+        per_gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.numRowDataBytes);
+    rtn.perRowData = tmp_line_buffer_wk_ptrs.perRowData.lock();
     CHECK(rtn.perRowData);
   }
 
-  if (tableByteData.numIndirectVertexBytes > 0) {
-    tmpLineBufferWkPtrs.indirectVertexStruct =
-        perGpuData->indvboBufferPoolPtr->getInactiveRsrc(
-            tableByteData.numIndirectVertexBytes);
-    rtn.indirectVertexStruct = tmpLineBufferWkPtrs.indirectVertexStruct.lock();
+  if (table_byte_data.numIndirectVertexBytes > 0) {
+    tmp_line_buffer_wk_ptrs.indirectVertexStruct =
+        per_gpu_data.getIndVboBufferPool().getInactiveRsrc(
+            table_byte_data.numIndirectVertexBytes);
+    rtn.indirectVertexStruct = tmp_line_buffer_wk_ptrs.indirectVertexStruct.lock();
     CHECK(rtn.indirectVertexStruct);
   }
 
-  if (tableByteData.numIndirectIndexBytes > 0) {
-    tmpLineBufferWkPtrs.indirectIndexStruct =
-        perGpuData->indiboBufferPoolPtr->getInactiveRsrc(
-            tableByteData.numIndirectIndexBytes);
-    rtn.indirectIndexStruct = tmpLineBufferWkPtrs.indirectIndexStruct.lock();
+  if (table_byte_data.numIndirectIndexBytes > 0) {
+    tmp_line_buffer_wk_ptrs.indirectIndexStruct =
+        per_gpu_data.getIndIboBufferPool().getInactiveRsrc(
+            table_byte_data.numIndirectIndexBytes);
+    rtn.indirectIndexStruct = tmp_line_buffer_wk_ptrs.indirectIndexStruct.lock();
     CHECK(rtn.indirectIndexStruct);
   }
 
@@ -120,51 +112,47 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
 }
 
 PolyBufferPtrs createThePolyTableBuffers(const std::string& data_table_name,
-                                         const PolyTableByteData& tableByteData,
-                                         const RootPerGpuDataShPtr& perGpuData) {
+                                         const PolyTableByteData& table_byte_data,
+                                         RootPerGpuData& per_gpu_data) {
   PolyBufferPtrs rtn;
 
-  // Create the temporary wk pointers and get allocations
-  auto itr = perGpuData->_tmpPolyBufferWkPtrMap.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr == perGpuData->_tmpPolyBufferWkPtrMap.end(),
-                    "Poly buffers for data table \"" + data_table_name +
-                        "\" already allocated. Possible failed poly render.");
-  perGpuData->_tmpPolyBufferWkPtrMap.insert(
-      std::make_pair(data_table_name, TmpPolyBufferWkPtrs()));
-  auto& tmpPolyBufferWkPtrs = perGpuData->_tmpPolyBufferWkPtrMap[data_table_name];
+  auto& tmp_poly_buffer_wk_ptrs =
+      per_gpu_data.createTmpPolyBuffersForDataTable(data_table_name);
 
-  if (tableByteData.numVertBytes > 0) {
-    tmpPolyBufferWkPtrs.verts =
-        perGpuData->vboBufferPoolPtr->getInactiveRsrc(tableByteData.numVertBytes);
-    rtn.verts = tmpPolyBufferWkPtrs.verts.lock();
+  if (table_byte_data.numVertBytes > 0) {
+    tmp_poly_buffer_wk_ptrs.verts =
+        per_gpu_data.getVboBufferPool().getInactiveRsrc(table_byte_data.numVertBytes);
+    rtn.verts = tmp_poly_buffer_wk_ptrs.verts.lock();
     CHECK(rtn.verts);
   }
 
-  if (tableByteData.numLineLoopBytes > 0) {
-    tmpPolyBufferWkPtrs.lineDrawStruct =
-        perGpuData->indvboBufferPoolPtr->getInactiveRsrc(tableByteData.numLineLoopBytes);
-    rtn.lineDrawStruct = tmpPolyBufferWkPtrs.lineDrawStruct.lock();
+  if (table_byte_data.numLineLoopBytes > 0) {
+    tmp_poly_buffer_wk_ptrs.lineDrawStruct =
+        per_gpu_data.getIndVboBufferPool().getInactiveRsrc(
+            table_byte_data.numLineLoopBytes);
+    rtn.lineDrawStruct = tmp_poly_buffer_wk_ptrs.lineDrawStruct.lock();
     CHECK(rtn.lineDrawStruct);
   }
 
-  if (tableByteData.numPolyBytes > 0) {
-    tmpPolyBufferWkPtrs.polyDrawStruct =
-        perGpuData->indvboBufferPoolPtr->getInactiveRsrc(tableByteData.numPolyBytes);
-    rtn.polyDrawStruct = tmpPolyBufferWkPtrs.polyDrawStruct.lock();
+  if (table_byte_data.numPolyBytes > 0) {
+    tmp_poly_buffer_wk_ptrs.polyDrawStruct =
+        per_gpu_data.getIndVboBufferPool().getInactiveRsrc(table_byte_data.numPolyBytes);
+    rtn.polyDrawStruct = tmp_poly_buffer_wk_ptrs.polyDrawStruct.lock();
     CHECK(rtn.polyDrawStruct);
   }
 
-  if (tableByteData.numBoundsBytes > 0) {
-    tmpPolyBufferWkPtrs.boundsDrawStruct =
-        perGpuData->indvboBufferPoolPtr->getInactiveRsrc(tableByteData.numBoundsBytes);
-    rtn.boundsDrawStruct = tmpPolyBufferWkPtrs.boundsDrawStruct.lock();
+  if (table_byte_data.numBoundsBytes > 0) {
+    tmp_poly_buffer_wk_ptrs.boundsDrawStruct =
+        per_gpu_data.getIndVboBufferPool().getInactiveRsrc(
+            table_byte_data.numBoundsBytes);
+    rtn.boundsDrawStruct = tmp_poly_buffer_wk_ptrs.boundsDrawStruct.lock();
     CHECK(rtn.boundsDrawStruct);
   }
 
-  if (tableByteData.numDataBytes > 0) {
-    tmpPolyBufferWkPtrs.perRowData =
-        perGpuData->ssboBufferPoolPtr->getInactiveRsrc(tableByteData.numDataBytes);
-    rtn.perRowData = tmpPolyBufferWkPtrs.perRowData.lock();
+  if (table_byte_data.numDataBytes > 0) {
+    tmp_poly_buffer_wk_ptrs.perRowData =
+        per_gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.numDataBytes);
+    rtn.perRowData = tmp_poly_buffer_wk_ptrs.perRowData.lock();
     CHECK(rtn.perRowData);
   }
 
@@ -173,17 +161,10 @@ PolyBufferPtrs createThePolyTableBuffers(const std::string& data_table_name,
 
 void setThePolyTableRowsAndPolysPerRenderGroup(
     const std::string& data_table_name,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup,
-    const RootPerGpuDataShPtr& perGpuData) {
-  // capture the rowsAndPolysPerRenderGroup data for this data table
-  auto itr = perGpuData->_tmpRowsAndPolysPerRenderGroupMap.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr == perGpuData->_tmpRowsAndPolysPerRenderGroupMap.end(),
-                    "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
-                        "\" already allocated. Possible failed poly render.");
-  // store in the temp table; this takes a copy but it will be std::move'd from here into
-  // the BQPDT PerGpuData later
-  perGpuData->_tmpRowsAndPolysPerRenderGroupMap.insert(
-      std::make_pair(data_table_name, rowsAndPolysPerRenderGroup));
+    const RowsAndPolysPerRenderGroup& rows_polys_per_render_group,
+    RootPerGpuData& per_gpu_data) {
+  per_gpu_data.createRowsAndPolysPerRenderGroupForDataTable(data_table_name,
+                                                            rows_polys_per_render_group);
 }
 
 void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs,
@@ -573,13 +554,13 @@ CudaHandle QueryRenderManager::getCudaHandle(size_t gpuIdx) {
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
   CudaHandle rtn;
-  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+  auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
+  if (query_result_buffer_ptr) {
     _rndrCmdQueue->submit([&] {
       _setCudaContext(gpuIdx);
-      DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
-                                            false);
-      inOrder[gpuIdx]->queryResultBufferPtr->reset();
-      rtn = inOrder[gpuIdx]->queryResultBufferPtr->getCudaHandlePreQuery();
+      DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+      query_result_buffer_ptr->reset();
+      rtn = query_result_buffer_ptr->getCudaHandlePreQuery();
     });
   }
 
@@ -606,18 +587,18 @@ void QueryRenderManager::setCudaHandleUsedBytes(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+  auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
+  if (query_result_buffer_ptr) {
     _rndrCmdQueue->submit([&] {
       _setCudaContext(gpuIdx);
-      DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
-                                            false);
-      inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
+      DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+      query_result_buffer_ptr->updatePostQuery(numUsedBytes);
 
       if (vertLayoutPtr) {
-        inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
+        query_result_buffer_ptr->setQueryDataLayout(
             _gpuCache->useInt64, vertLayoutPtr, numUsedBytes);
       } else if (!numUsedBytes) {
-        inOrder[gpuIdx]->queryResultBufferPtr->deleteAllQueryDataLayouts();
+        query_result_buffer_ptr->deleteAllQueryDataLayouts();
       }
     });
   }
@@ -637,12 +618,12 @@ void QueryRenderManager::resetQueryResultVertexBuffer(const size_t gpuIdx) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+  auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
+  if (query_result_buffer_ptr) {
     _rndrCmdQueue->submit([&] {
       _setCudaContext(gpuIdx);
-      DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
-                                            false);
-      inOrder[gpuIdx]->queryResultBufferPtr->reset();
+      DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+      query_result_buffer_ptr->reset();
     });
   }
 }
@@ -661,12 +642,11 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
-  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+  auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
+  if (query_result_buffer_ptr) {
     _rndrCmdQueue->submit([&] {
-      DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(),
-                                            false);
-      auto queryResultBufferPtr = inOrder[gpuIdx]->queryResultBufferPtr;
-      auto vbo = queryResultBufferPtr->getGLVertexBufferPtr();
+      DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+      auto vbo = query_result_buffer_ptr->getGLVertexBufferPtr();
       vbo->updateSubData(
           reinterpret_cast<void*>(data), numDataBytes, vboBufferOffset, nullptr);
     });
@@ -693,17 +673,18 @@ void QueryRenderManager::setRenderBufferDataLayout(
   std::lock_guard<std::mutex> render_lock(_bufferMtx);
 
   // TODO(scb): ContextGuard?
-  if (inOrder[gpuIdx]->queryResultBufferPtr) {
+  auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
+  if (query_result_buffer_ptr) {
 #ifdef HAVE_CUDA
-    inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
+    query_result_buffer_ptr->setQueryDataLayout(
         _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
 #else   // !HAVE_CUDA
     _rndrCmdQueue->submit([&] {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           &inOrder[gpuIdx]->getDeviceContext(), false);
-      inOrder[gpuIdx]->queryResultBufferPtr->updatePostQuery(numUsedBytes);
+      query_result_buffer_ptr->updatePostQuery(numUsedBytes);
 
-      inOrder[gpuIdx]->queryResultBufferPtr->setQueryDataLayout(
+      query_result_buffer_ptr->setQueryDataLayout(
           _gpuCache->useInt64, vertLayoutPtr, numUsedBytes, offsetBytes);
     });
 #endif  // HAVE_CUDA
@@ -723,7 +704,7 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) cons
 
   int numBytes(-1);
   _rndrCmdQueue->submit([&inOrder, &gpuIdx, &numBytes] {
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     numBytes = ::GfxDriver::GL::GLShaderBlockLayout::getUniformBufferAlignmentBytes();
   });
   return numBytes;
@@ -742,7 +723,7 @@ int QueryRenderManager::getShaderStorageBufferAlignmentBytes(const size_t gpuIdx
 
   int numBytes(-1);
   _rndrCmdQueue->submit([&inOrder, &gpuIdx, &numBytes] {
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     numBytes =
         ::GfxDriver::GL::GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
   });
@@ -760,7 +741,7 @@ bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  return _gpuCache->hasPolyTableGpuCache(polyTableName, inOrder[gpuIdx]->gpuId);
+  return _gpuCache->hasPolyTableGpuCache(polyTableName, inOrder[gpuIdx]->getGpuId());
 }
 
 bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
@@ -781,7 +762,8 @@ bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
                     "QueryRenderManager::hasPolyTableGpuCache(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
-  return _gpuCache->hasPolyTableGpuCache(polyTableName, sqlStr, inOrder[gpuIdx]->gpuId);
+  return _gpuCache->hasPolyTableGpuCache(
+      polyTableName, sqlStr, inOrder[gpuIdx]->getGpuId());
 }
 
 int QueryRenderManager::getPolyTableCacheGpuIdx(const std::string& polyTableName) {
@@ -792,7 +774,7 @@ int QueryRenderManager::getPolyTableCacheGpuIdx(const std::string& polyTableName
                         "\". The poly table cache has been cleared");
   auto gpuId = _gpuCache->polyCacheMap->getGpuIdForPolyTableCache(polyTableName);
   RootPerGpuDataMap_in_order& inOrder = _gpuCache->perGpuData->get<inorder>();
-  return gpuId - inOrder[0]->gpuId;
+  return gpuId - inOrder[0]->getGpuId();
 }
 
 PolyTableByteData QueryRenderManager::getPolyTableCacheByteInfo(
@@ -813,7 +795,7 @@ PolyTableByteData QueryRenderManager::getPolyTableCacheByteInfo(
           " gpus available.");
 
   return _gpuCache->polyCacheMap->getPolyBufferByteData(
-      inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+      inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
 }
 
 PolyTableDataInfo QueryRenderManager::getPolyTableCacheDataInfo(
@@ -834,7 +816,7 @@ PolyTableDataInfo QueryRenderManager::getPolyTableCacheDataInfo(
           " gpus available.");
 
   return _gpuCache->polyCacheMap->getPolyBufferData(
-      inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+      inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
 }
 
 PolyTableLayoutInfo QueryRenderManager::getPolyTableCacheLayoutInfo(
@@ -879,11 +861,11 @@ void QueryRenderManager::createPolyTableCache(
 
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
       _gpuCache->polyCacheMap->updateCache(_gpuCache,
-                                           inOrder[gpuIdx]->gpuId,
+                                           inOrder[gpuIdx]->getGpuId(),
                                            polyTableName,
                                            queryStr,
                                            queryResults,
@@ -924,11 +906,11 @@ void QueryRenderManager::updatePolyTableCache(
 
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
       _gpuCache->polyCacheMap->updateCache(_gpuCache,
-                                           inOrder[gpuIdx]->gpuId,
+                                           inOrder[gpuIdx]->getGpuId(),
                                            polyTableName,
                                            queryStr,
                                            queryResults,
@@ -963,11 +945,11 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
   CHECK(_gpuCache->polyCacheMap);
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
       _gpuCache->polyCacheMap->setRowsAndPolysPerRenderGroup(_gpuCache,
-                                                             inOrder[gpuIdx]->gpuId,
+                                                             inOrder[gpuIdx]->getGpuId(),
                                                              polyTableName,
                                                              queryStr,
                                                              rowsAndPolysPerRenderGroup);
@@ -992,7 +974,7 @@ void QueryRenderManager::setPolyTableCacheFirstVertPerRow(
 
   CHECK(_gpuCache->polyCacheMap);
   _gpuCache->polyCacheMap->setFirstVertPerRow(
-      inOrder[gpuIdx]->gpuId, polyTableName, std::move(firstVertPerRowMoved));
+      inOrder[gpuIdx]->getGpuId(), polyTableName, std::move(firstVertPerRowMoved));
 }
 
 const FirstVertPerRow& QueryRenderManager::getPolyTableCacheFirstVertPerRow(
@@ -1007,7 +989,7 @@ const FirstVertPerRow& QueryRenderManager::getPolyTableCacheFirstVertPerRow(
                         std::to_string(inOrder.size()) + " gpus available.");
 
   CHECK(_gpuCache->polyCacheMap);
-  return _gpuCache->polyCacheMap->getFirstVertPerRow(inOrder[gpuIdx]->gpuId,
+  return _gpuCache->polyCacheMap->getFirstVertPerRow(inOrder[gpuIdx]->getGpuId(),
                                                      polyTableName);
 }
 
@@ -1052,10 +1034,10 @@ void QueryRenderManager::releasePolyTableCacheForRendering(
   CHECK(_gpuCache->polyCacheMap);
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     try {
       _gpuCache->polyCacheMap->updateCachePostQuery(
-          inOrder[gpuIdx]->gpuId, polyTableName, queryStr, ssboLayoutPtr);
+          inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr, ssboLayoutPtr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1082,12 +1064,12 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
 #ifdef HAVE_CUDA
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     PolyCudaHandles polyCudaHandles;
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1101,12 +1083,12 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
   });
 #else   // !HAVE_CUDA
   _rndrCmdQueue->submit([&] {
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     PolyBufferPtrs polyBufferPtrs;
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1142,13 +1124,13 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
   CHECK(_gpuCache->polyCacheMap);
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1173,7 +1155,7 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     PolyBufferPtrs polyBufferPtrs;
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1216,13 +1198,13 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
   CHECK(_gpuCache->polyCacheMap);
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
     try {
       polyCudaHandles = _gpuCache->polyCacheMap->getCudaHandlesPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1237,7 +1219,7 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     PolyBufferPtrs polyBufferPtrs;
     try {
       polyBufferPtrs = _gpuCache->polyCacheMap->getBufferPtrsPreQuery(
-          _gpuCache, inOrder[gpuIdx]->gpuId, polyTableName, queryStr);
+          _gpuCache, inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1272,8 +1254,8 @@ PolyBufferPtrs QueryRenderManager::createPolyTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
-    rtn = createThePolyTableBuffers(polyTableName, initTableData, inOrder[gpuIdx]);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+    rtn = createThePolyTableBuffers(polyTableName, initTableData, *inOrder[gpuIdx]);
   });
   return rtn;
 }
@@ -1295,7 +1277,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     if (buffers.verts) {
       rtn.verts = buffers.verts->getCudaHandlePreQuery();
     }
@@ -1332,7 +1314,7 @@ void QueryRenderManager::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
   // just updating CPU data, does not need to run on render thread (but still under the
   // render mutex)
   setThePolyTableRowsAndPolysPerRenderGroup(
-      polyTableName, rowsAndPolysPerRenderGroup, inOrder[gpuIdx]);
+      polyTableName, rowsAndPolysPerRenderGroup, *inOrder[gpuIdx]);
 }
 
 void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
@@ -1353,7 +1335,7 @@ void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     setThePolyTableBuffersReadyForRender(
         buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache->useInt64);
   });
@@ -1390,10 +1372,10 @@ void QueryRenderManager::bufferLineData(
 
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     auto lineDataBufferPtrs =
-        createTheLineTableBuffers(vega_data_table_name, lineByteData, inOrder[gpuIdx]);
+        createTheLineTableBuffers(vega_data_table_name, lineByteData, *inOrder[gpuIdx]);
 
 #ifdef HAVE_CUDA
     if (lineDataBufferPtrs.verts) {
@@ -1542,8 +1524,8 @@ LineBufferPtrs QueryRenderManager::createLineTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
-    rtn = createTheLineTableBuffers(lineTableName, initTableData, inOrder[gpuIdx]);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
+    rtn = createTheLineTableBuffers(lineTableName, initTableData, *inOrder[gpuIdx]);
   });
   return rtn;
 }
@@ -1565,7 +1547,7 @@ LineCudaHandles QueryRenderManager::getLineTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     if (buffers.verts) {
       rtn.verts = buffers.verts->getCudaHandlePreQuery();
     }
@@ -1598,7 +1580,7 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
-    DeviceContext::ContextGuard ctx_guard(inOrder[gpuIdx]->deviceContextPtr.get(), false);
+    DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     setTheLineTableBuffersReadyForRender(
         buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache->useInt64);
   });
@@ -1620,8 +1602,8 @@ size_t QueryRenderManager::getNumGpus() const {
 std::vector<GpuId> QueryRenderManager::getAllGpuIds() const {
   std::vector<GpuId> rtn;
   CHECK(_gpuCache && _gpuCache->perGpuData);
-  for (auto itr : *(_gpuCache->perGpuData)) {
-    rtn.push_back(itr->gpuId);
+  for (auto& per_gpu_data : *(_gpuCache->perGpuData)) {
+    rtn.push_back(per_gpu_data->getGpuId());
   }
 
   return rtn;

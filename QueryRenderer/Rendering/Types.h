@@ -25,26 +25,27 @@ using QueryIdMapPixelBufferIntWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<int>>;
 
 template <typename T>
 class QueryIdMapPboPool;
-
-using QueryIdMapPboPoolUIntShPtr = std::shared_ptr<QueryIdMapPboPool<unsigned int>>;
-using QueryIdMapPboPoolIntShPtr = std::shared_ptr<QueryIdMapPboPool<int>>;
+using QueryIdMapPboPoolUInt = QueryIdMapPboPool<uint32_t>;
+using QueryIdMapPboPoolInt = QueryIdMapPboPool<int32_t>;
+using QueryIdMapPboPoolUIntUqPtr = std::unique_ptr<QueryIdMapPboPoolUInt>;
+using QueryIdMapPboPoolIntUqPtr = std::unique_ptr<QueryIdMapPboPoolInt>;
 
 class QueryAccumTxPool;
-using QueryAccumTxPoolShPtr = std::shared_ptr<QueryAccumTxPool>;
+using QueryAccumTxPoolUqPtr = std::unique_ptr<QueryAccumTxPool>;
 
 class QueryRenderCompositor;
 using QueryRenderCompositorShPtr = std::shared_ptr<QueryRenderCompositor>;
 using QueryRenderCompositorWkPtr = std::weak_ptr<QueryRenderCompositor>;
 
 class QueryRenderSMAAPass;
-using QueryRenderSMAAPassShPtr = std::shared_ptr<QueryRenderSMAAPass>;
+using QueryRenderSMAAPassUqPtr = std::unique_ptr<QueryRenderSMAAPass>;
 
 class DistributedRenderBufferCompositor;
 using DistributedRenderBufferCompositorShPtr =
     std::shared_ptr<DistributedRenderBufferCompositor>;
 
 using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
-                                            QueryFramebufferShPtr&,
+                                            QueryFramebuffer&,
                                             const size_t,
                                             const size_t,
                                             const bool,

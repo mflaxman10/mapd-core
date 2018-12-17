@@ -11,12 +11,12 @@
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
  public:
-  DistributedRenderBufferCompositor(const QueryFramebufferShPtr& framebufferPtr,
+  DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer,
                                     const bool supportsInt64);
   ~DistributedRenderBufferCompositor();
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  QueryFramebufferShPtr getFramebufferPtr() { return _framebufferPtr; }
+  QueryFramebuffer* getFramebufferPtr() { return &_framebuffer; }
 
   size_t getWidth() const;
   size_t getHeight() const;
@@ -26,7 +26,7 @@ class DistributedRenderBufferCompositor {
               const std::vector<RawRenderData>& pixelData);
 
  private:
-  QueryFramebufferShPtr _framebufferPtr;
+  QueryFramebuffer& _framebuffer;
 
   ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
   ::GfxDriver::GL::GLShaderShPtr _shader;

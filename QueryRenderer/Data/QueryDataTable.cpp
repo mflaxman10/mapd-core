@@ -61,14 +61,14 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
       auto itr = qrmGpuCache->perGpuData->begin();
-      if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
+      if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
-                            std::forward_as_tuple((*itr)->gpuId),
-                            std::forward_as_tuple(*itr));
+                            std::forward_as_tuple((*itr)->getGpuId()),
+                            std::forward_as_tuple(**itr));
       }
 
       for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
-        unusedGpus.push_back((*itr)->gpuId);
+        unusedGpus.push_back((*itr)->getGpuId());
       }
 
     } break;
@@ -76,15 +76,15 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
       // Must have a layout. If not, there's no data from the query.
       if (layoutPtr) {
         for (const auto& item : *(qrmGpuCache->perGpuData)) {
-          if (item->queryResultBufferPtr->getNumUsedBytes(layoutPtr) > 0) {
-            if (_perGpuData.find(item->gpuId) == _perGpuData.end()) {
+          if (item->getQueryResultBuffer()->getNumUsedBytes(layoutPtr) > 0) {
+            if (_perGpuData.find(item->getGpuId()) == _perGpuData.end()) {
               auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                             std::forward_as_tuple(item->gpuId),
-                                             std::forward_as_tuple(item));
-              rtn.first->second.vbo = item->queryResultBufferPtr;
+                                             std::forward_as_tuple(item->getGpuId()),
+                                             std::forward_as_tuple(*item));
+              rtn.first->second.vbo = item->getQueryResultBufferShPtr();
             }
           } else {
-            unusedGpus.push_back(item->gpuId);
+            unusedGpus.push_back(item->getGpuId());
           }
         }
       } else {
@@ -894,7 +894,6 @@ std::map<GpuId, QueryBufferWkPtr> DataTable::getAttributeDataBuffers(
   std::map<GpuId, QueryBufferWkPtr> rtn;
   std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
     _initBuffers(itr.second);
     CHECK(itr.second.vbo);

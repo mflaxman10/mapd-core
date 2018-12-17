@@ -42,7 +42,8 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   void _cleanupGpuResources();
 
  protected:
-  struct PerGpuData : BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     QueryVertexBufferShPtr vbo;
     QueryShaderStorageBufferShPtr ssbo;
     QueryIndirectVboShPtr ivbo_lines;
@@ -50,14 +51,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryIndirectVboShPtr ivbo_bounds;
     RowsAndPolysPerRenderGroup rows_and_polys_per_render_group;
 
-    PerGpuData()
-        : BasePerGpuData()
-        , vbo(nullptr)
-        , ssbo(nullptr)
-        , ivbo_lines(nullptr)
-        , ivbo_polys(nullptr)
-        , ivbo_bounds(nullptr) {}
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+    explicit PerGpuData(RootPerGpuData& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
@@ -69,35 +63,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
         , ivbo_lines(ivbo_lines)
         , ivbo_polys(ivbo_polys)
         , ivbo_bounds(ivbo_bounds) {}
-    explicit PerGpuData(const BasePerGpuData& data,
-                        const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryShaderStorageBufferShPtr& ssbo = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_lines = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_polys = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
-        : BasePerGpuData(data)
-        , vbo(vbo)
-        , ssbo(ssbo)
-        , ivbo_lines(ivbo_lines)
-        , ivbo_polys(ivbo_polys)
-        , ivbo_bounds(ivbo_bounds) {}
-    PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data)
-        , vbo(data.vbo)
-        , ssbo(data.ssbo)
-        , ivbo_lines(data.ivbo_lines)
-        , ivbo_polys(data.ivbo_polys)
-        , ivbo_bounds(data.ivbo_bounds)
-        , rows_and_polys_per_render_group(data.rows_and_polys_per_render_group) {}
-    PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data))
-        , vbo(std::move(data.vbo))
-        , ssbo(std::move(data.ssbo))
-        , ivbo_lines(std::move(data.ivbo_lines))
-        , ivbo_polys(std::move(data.ivbo_polys))
-        , ivbo_bounds(std::move(data.ivbo_bounds))
-        , rows_and_polys_per_render_group(
-              std::move(data.rows_and_polys_per_render_group)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
@@ -199,7 +164,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
   BaseQueryPolyDataTable::PerGpuDataMap& getAllQueryBuffers() { return _perGpuData; }
   void clear();
-  BaseQueryPolyDataTable::PerGpuData& setUsedGpu(const RootPerGpuDataShPtr& rootData);
+  BaseQueryPolyDataTable::PerGpuData& setUsedGpu(RootPerGpuData& rootData);
 
   void setVboLayout(const QueryDataLayoutShPtr& vboLayout);
   void setSsboLayout(const QueryDataLayoutShPtr& ssboLayout);

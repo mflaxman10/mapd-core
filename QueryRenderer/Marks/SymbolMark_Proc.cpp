@@ -575,17 +575,15 @@ void SymbolMark_Proc::_updateShader() {
 #endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    auto currGLContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
-    ctx_guard.activate(currGLContext);
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
 #ifdef HAVE_SPIRV
-    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
         spirv[0], spirv[1], ::GfxDriver::ShaderCompiler::Spirv());
 #else
-    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
 #endif
@@ -711,11 +709,8 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
     return false;
   }
 
-  RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(qrmGpuData);
-
-  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
-  CHECK(dvc == glContext);
+  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  CHECK(&qrmGpuData.getDeviceContext() == glContext);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   GfxDriver::GL::GLTimerQuery gltimer;

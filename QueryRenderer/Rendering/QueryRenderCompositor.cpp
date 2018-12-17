@@ -66,7 +66,7 @@ const DeviceContext& QueryRenderCompositor::getDeviceContext() const {
   return _implPtr->getDeviceContext();
 }
 
-QueryFramebufferShPtr QueryRenderCompositor::getFramebuffer() const {
+QueryFramebuffer* QueryRenderCompositor::getFramebuffer() const {
   CHECK(_implPtr);
   return _implPtr->getFramebuffer();
 }
@@ -76,7 +76,7 @@ void QueryRenderCompositor::resize(size_t width, size_t height) {
   _implPtr->resize(width, height);
 }
 
-QueryFramebufferShPtr QueryRenderCompositor::render(
+QueryFramebuffer* QueryRenderCompositor::render(
     QueryRenderer* queryRenderer,
     const std::set<GpuId>& usedGpus,
     PerPassGpuCBFunc perPassGpuOverrideCB,

@@ -156,7 +156,7 @@ class SqlPolyQueryCacheMap {
   using SqlCache_by_sql = PolySqlCacheMap::index<CacheSqlTag>::type;
   using SqlCache_by_lastTime = PolySqlCacheMap::index<CacheLastUsedTimeTag>::type;
 
-  struct PerGpuData;
+  class PerGpuData;
 
   struct PolyVertCache {
     QueryVertexBufferShPtr vbo;
@@ -208,7 +208,8 @@ class SqlPolyQueryCacheMap {
   using PolyCache_by_tablename = PolyCacheMap::index<CachePolyTag>::type;
   using PolyCache_by_ptr = PolyCacheMap::index<CachePolyPtrTag>::type;
 
-  struct PerGpuData : BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     PolyCacheMap polyCacheMap;
     PolyCacheMap overflowPolyMap;
     std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboPool;
@@ -217,7 +218,7 @@ class SqlPolyQueryCacheMap {
     size_t totalCachedUsedBytes;
     size_t totalUsedBytes;
 
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData)
+    explicit PerGpuData(RootPerGpuData& rootData)
         : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
       ::GfxDriver::GL::GLResourceManager& rsrcMgr = getResourceManager();
       vboPool = std::make_shared<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);

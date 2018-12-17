@@ -93,7 +93,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   void _initResources(QueryRenderManager* queryRenderer, const bool supportsInt64);
 
   void _postPassPerGpuCB(const ::GfxDriver::DeviceContext& srcDeviceCtx,
-                         QueryFramebufferShPtr& framebufferPtr,
+                         QueryFramebuffer& framebuffer,
                          const size_t width,
                          const size_t height,
                          const bool doHitTest,

@@ -214,7 +214,7 @@ MajorMinorPair EglPlatform::_getOpenGLVersion() const {
   return _openglApiVersion;
 }
 
-DeviceContextShPtr EglPlatform::_createDeviceContext(
+DeviceContextUqPtr EglPlatform::_createDeviceContext(
     const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
@@ -227,7 +227,7 @@ DeviceContextShPtr EglPlatform::_createDeviceContext(
   RUNTIME_EX_ASSERT(windowPtr != nullptr, "Failed to create EglWindow");
 
   // create the devicecontext
-  auto contextPtr = std::make_shared<EglContext>(driver, rendererSettings, gpuId);
+  auto contextPtr = std::make_unique<EglContext>(driver, rendererSettings, gpuId);
   RUNTIME_EX_ASSERT(contextPtr != nullptr, "Failed to create EglGLDeviceContext");
   contextPtr->_createContext(windowPtr, _eglApiVersion, _openglApiVersion);
 

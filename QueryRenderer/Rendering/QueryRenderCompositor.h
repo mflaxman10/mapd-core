@@ -57,7 +57,7 @@ class QueryRenderCompositorImpl {
     return _framebufferPtr->getDeviceContext();
   }
 
-  QueryFramebufferShPtr getFramebuffer() const { return _framebufferPtr; }
+  QueryFramebuffer* getFramebuffer() const { return _framebufferPtr.get(); }
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
                                                  size_t starty = 0,
@@ -166,14 +166,14 @@ class QueryRenderCompositor {
   bool doDepthTest() const;
   bool doStencil() const;
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  QueryFramebufferShPtr getFramebuffer() const;
+  QueryFramebuffer* getFramebuffer() const;
 
   void resize(size_t width, size_t height);
 
-  QueryFramebufferShPtr render(QueryRenderer* queryRenderer,
-                               const std::set<GpuId>& usedGpus,
-                               PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
-                               PassCompleteCBFunc passCompleteOverrideCB = nullptr);
+  QueryFramebuffer* render(QueryRenderer* queryRenderer,
+                           const std::set<GpuId>& usedGpus,
+                           PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
+                           PassCompleteCBFunc passCompleteOverrideCB = nullptr);
 
   std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
                                                  size_t starty = 0,

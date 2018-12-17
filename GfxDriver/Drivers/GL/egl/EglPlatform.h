@@ -42,7 +42,7 @@ class EglPlatform {
   uint32_t _getNumGpus() const;
   MajorMinorPair _getOpenGLVersion() const;
 
-  DeviceContextShPtr _createDeviceContext(
+  DeviceContextUqPtr _createDeviceContext(
       const BaseDriver& driver,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings);

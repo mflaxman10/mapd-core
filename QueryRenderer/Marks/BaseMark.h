@@ -131,7 +131,8 @@ class BaseMark {
 
   QueryDataTableShPtr _dataPtr;
 
-  struct PerGpuData : BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     ::GfxDriver::GL::GLShaderShPtr shaderPtr;
     ::GfxDriver::GL::GLVertexArrayShPtr vaoPtr;
     ::GfxDriver::GL::GLShaderShPtr strokeShaderPtr;
@@ -143,29 +144,12 @@ class BaseMark {
     std::vector<::GfxDriver::GL::GLShaderShPtr> extraStrokeShaders;
     std::vector<::GfxDriver::GL::GLVertexArrayShPtr> extraStrokeVaos;
 
-    PerGpuData() : BasePerGpuData() {}
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+    explicit PerGpuData(RootPerGpuData& rootData,
                         const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
                         const ::GfxDriver::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
         : BasePerGpuData(rootData)
         , shaderPtr(shaderPtr)
         , strokeShaderPtr(strokeShaderPtr) {}
-    explicit PerGpuData(const BasePerGpuData& data,
-                        const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::GfxDriver::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
-        : BasePerGpuData(data), shaderPtr(shaderPtr), strokeShaderPtr(strokeShaderPtr) {}
-    PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data)
-        , shaderPtr(data.shaderPtr)
-        , vaoPtr(data.vaoPtr)
-        , strokeShaderPtr(data.strokeShaderPtr)
-        , strokeVaoPtr(data.strokeVaoPtr) {}
-    PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data))
-        , shaderPtr(std::move(data.shaderPtr))
-        , vaoPtr(std::move(data.vaoPtr))
-        , strokeShaderPtr(std::move(data.strokeShaderPtr))
-        , strokeVaoPtr(std::move(data.strokeVaoPtr)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete all GL resources

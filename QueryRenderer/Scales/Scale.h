@@ -281,29 +281,20 @@ class BaseScale : public JSONRefObject {
   }
 
  private:
-  struct PerGpuData : BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     std::vector<::GfxDriver::GL::GLTexture2dShPtr> accumulatorTexPtrArray;
 
     ::GfxDriver::GL::GLShaderShPtr accumulator2ndPassShaderPtr;
     ::GfxDriver::GL::GLVertexBufferShPtr rectvbo;
     ::GfxDriver::GL::GLVertexArrayShPtr vao;
 
-    PerGpuData() : BasePerGpuData() {}
     explicit PerGpuData(
-        const RootPerGpuDataShPtr& rootData,
+        RootPerGpuData& rootData,
         const ::GfxDriver::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr,
         const ::GfxDriver::GL::GLVertexBufferShPtr& rectvbo = nullptr,
         const ::GfxDriver::GL::GLVertexArrayShPtr& vao = nullptr)
         : BasePerGpuData(rootData)
-        , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr)
-        , rectvbo(rectvbo)
-        , vao(vao) {}
-    explicit PerGpuData(
-        const BasePerGpuData& data,
-        const ::GfxDriver::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr,
-        const ::GfxDriver::GL::GLVertexBufferShPtr& rectvbo = nullptr,
-        const ::GfxDriver::GL::GLVertexArrayShPtr& vao = nullptr)
-        : BasePerGpuData(data)
         , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr)
         , rectvbo(rectvbo)
         , vao(vao) {}

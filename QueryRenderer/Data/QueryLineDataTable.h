@@ -37,22 +37,15 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   BaseQueryLineDataTable& operator=(const BaseQueryLineDataTable& rhs);
 
  protected:
-  struct PerGpuData : public BasePerGpuData {
+  class PerGpuData : public BasePerGpuData {
+   public:
     QueryVertexBufferShPtr vbo;
     QueryIndexBufferShPtr ibo;
     QueryShaderStorageBufferShPtr ssbo;
     QueryIndirectVboShPtr indvbo;
     QueryIndirectIboShPtr indibo;
 
-    PerGpuData()
-        : BasePerGpuData()
-        , vbo(nullptr)
-        , ibo(nullptr)
-        , ssbo(nullptr)
-        , indvbo(nullptr)
-        , indibo(nullptr) {}
-
-    explicit PerGpuData(const RootPerGpuDataShPtr& rootData,
+    explicit PerGpuData(RootPerGpuData& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryIndexBufferShPtr& ibo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
@@ -64,35 +57,6 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
         , ssbo(ssbo)
         , indvbo(indvbo)
         , indibo(indibo) {}
-
-    explicit PerGpuData(const BasePerGpuData& data,
-                        const QueryVertexBufferShPtr& vbo = nullptr,
-                        const QueryIndexBufferShPtr& ibo = nullptr,
-                        const QueryShaderStorageBufferShPtr& ssbo = nullptr,
-                        const QueryIndirectVboShPtr& indvbo = nullptr,
-                        const QueryIndirectIboShPtr& indibo = nullptr)
-        : BasePerGpuData(data)
-        , vbo(vbo)
-        , ibo(ibo)
-        , ssbo(ssbo)
-        , indvbo(indvbo)
-        , indibo(indibo) {}
-
-    PerGpuData(const PerGpuData& data)
-        : BasePerGpuData(data)
-        , vbo(data.vbo)
-        , ibo(data.ibo)
-        , ssbo(data.ssbo)
-        , indvbo(data.indvbo)
-        , indibo(data.indibo) {}
-
-    PerGpuData(PerGpuData&& data)
-        : BasePerGpuData(std::move(data))
-        , vbo(std::move(data.vbo))
-        , ibo(std::move(data.ibo))
-        , ssbo(std::move(data.ssbo))
-        , indvbo(std::move(data.indvbo))
-        , indibo(std::move(data.indibo)) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources

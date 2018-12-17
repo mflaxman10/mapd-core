@@ -216,13 +216,10 @@ void PointMark::_updateShader() {
       shaderSrcs, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    auto glContext =
-        dynamic_cast<::GfxDriver::GL::OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
-    ctx_guard.activate(glContext);
-    itr.second.shaderPtr = qrmGpuData->getResourceManager().createShader(
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
         builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
   }
@@ -317,10 +314,9 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
     return false;
   }
 
-  RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(qrmGpuData);
+  auto& qrmGpuData = itr->second.getRootPerGpuData();
 
-  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  const ::GfxDriver::DeviceContext* dvc = &qrmGpuData.getDeviceContext();
   CHECK(itr->second.shaderPtr && dvc == glContext && itr->second.vaoPtr);
 
   // now bind the shader

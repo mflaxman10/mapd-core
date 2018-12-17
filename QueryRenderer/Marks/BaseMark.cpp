@@ -854,14 +854,11 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
   }
 
   // TODO(croot): make thread safe?
-  OpenGLContext* glContext = nullptr;
-
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    CHECK(qrmGpuData);
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
 
-    glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
+    auto glContext = const_cast<OpenGLContext*>(
+        dynamic_cast<const OpenGLContext*>(&qrmGpuData.getDeviceContext()));
     CHECK(glContext != nullptr);
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
@@ -917,12 +914,12 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   auto qrmItr = qrmPerGpuDataPtr->begin();
 
   if (!_dataPtr) {
-    usedGpuIds.insert((*qrmItr)->gpuId);
-    auto perGpuItr = _perGpuData.find((*qrmItr)->gpuId);
+    usedGpuIds.insert((*qrmItr)->getGpuId());
+    auto perGpuItr = _perGpuData.find((*qrmItr)->getGpuId());
     if (perGpuItr == _perGpuData.end()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                     std::forward_as_tuple((*qrmItr)->gpuId),
-                                     std::forward_as_tuple(*qrmItr));
+                                     std::forward_as_tuple((*qrmItr)->getGpuId()),
+                                     std::forward_as_tuple(**qrmItr));
 
       auto& gpuData = rtn.first->second;
 
@@ -1012,7 +1009,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         createdNewGpuRsrc = true;
       }
     }
-    unusedGpus.erase((*qrmItr)->gpuId);
+    unusedGpus.erase((*qrmItr)->getGpuId());
   } else {
     usedGpuIds = _dataPtr->getUsedGpuIds();
 
@@ -1023,8 +1020,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
         CHECK(qrmItr != qrmPerGpuDataPtr->end());
 
         auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                       std::forward_as_tuple((*qrmItr)->gpuId),
-                                       std::forward_as_tuple(*qrmItr));
+                                       std::forward_as_tuple((*qrmItr)->getGpuId()),
+                                       std::forward_as_tuple(**qrmItr));
         auto& gpuData = rtn.first->second;
 
         if (update) {

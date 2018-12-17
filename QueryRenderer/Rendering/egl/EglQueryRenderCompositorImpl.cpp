@@ -409,10 +409,10 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
     }
     CHECK(perGpuItem != qrmPerGpuDataPtr->end())
         << itr.first << " " << qrmPerGpuDataPtr->size() << " "
-        << (*qrmPerGpuDataPtr->begin())->gpuId;
-    DeviceContext::ContextGuard ctx_guard((*perGpuItem)->deviceContextPtr.get(), false);
+        << (*qrmPerGpuDataPtr->begin())->getGpuId();
+    DeviceContext::ContextGuard ctx_guard(&(*perGpuItem)->getDeviceContext(), false);
     auto gpuIdx = itr.first - _startGpuId;
-    CudaStateGuard cudaStateGuard(*(*perGpuItem)->deviceContextPtr.get(),
+    CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContext(),
                                   cudaCtxVector[gpuIdx]);
 
     if (doMultiSample) {
@@ -824,7 +824,7 @@ void EglQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
 
 void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     const DeviceContext& srcDeviceContext,
-    QueryFramebufferShPtr& framebufferPtr,
+    QueryFramebuffer& framebuffer,
     const size_t width,
     const size_t height,
     const bool doHitTest,
@@ -968,7 +968,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     ctx_guard.activate(&srcDeviceContext);
     localCudaStateGuard = std::make_unique<CudaStateGuard>(
         (*perGpuItem)->getDeviceContext(), cudaCtxVector[srcGpuIdx]);
-    auto rgbaTex = framebufferPtr->getGLTexture2d(FboAttachment::Color);
+    auto rgbaTex = framebuffer.getGLTexture2d(FboAttachment::Color);
     CHECK(rgbaTex);
     CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
 
@@ -990,7 +990,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
                                 4);
     } else {
       auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
-      auto glFramebuffer = framebufferPtr->getGLFramebuffer();
+      auto glFramebuffer = framebuffer.getGLFramebuffer();
       smaaPass->runSeparateMSPass(
           width, height, OpenGLContext::getGLFromDevice(srcDeviceContext), glFramebuffer);
       for (size_t i = 0; i < rsrcItr->second.rgbaSamplesRsrcs.size(); ++i) {
@@ -1027,8 +1027,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     CUgraphicsResource id1ACudaRsrc, id1BCudaRsrc, id2CudaRsrc;
     if (numSamples > 1) {
       auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
-      framebufferPtr->blitToFramebuffer(
-          *(aaFbo), 0, 0, width, height, false, true, false);
+      framebuffer.blitToFramebuffer(*(aaFbo), 0, 0, width, height, false, true, false);
       id1ATex = aaFbo->getGLTexture2d(FboAttachment::ID1A);
       id1BTex = aaFbo->getGLTexture2d(FboAttachment::ID1B);
       id2Tex = aaFbo->getGLTexture2d(FboAttachment::ID2);
@@ -1039,9 +1038,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       }
       id2CudaRsrc = rsrcItr->second.id2BlitRsrc;
     } else {
-      id1ATex = framebufferPtr->getGLTexture2d(FboAttachment::ID1A);
-      id1BTex = framebufferPtr->getGLTexture2d(FboAttachment::ID1B);
-      id2Tex = framebufferPtr->getGLTexture2d(FboAttachment::ID2);
+      id1ATex = framebuffer.getGLTexture2d(FboAttachment::ID1A);
+      id1BTex = framebuffer.getGLTexture2d(FboAttachment::ID1B);
+      id2Tex = framebuffer.getGLTexture2d(FboAttachment::ID2);
       CHECK(id1ATex && id2Tex);
 
       auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex.get());
@@ -1099,7 +1098,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
   if (_perPassGpuOverrideCB) {
     _perPassGpuOverrideCB(srcDeviceContext,
-                          framebufferPtr,
+                          framebuffer,
                           width,
                           height,
                           doHitTest,

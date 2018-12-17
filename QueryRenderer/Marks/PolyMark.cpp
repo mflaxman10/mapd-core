@@ -399,14 +399,12 @@ void PolyMark::_updateShader() {
     boost::replace_first(lineShaders[2], "<doStrokeAccum>", std::to_string(false));
   }
 
-  RootPerGpuDataShPtr qrmGpuData;
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
-    ctx_guard.activate(glContext);
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
-    auto& rsrcMgr = qrmGpuData->getResourceManager();
+    auto& rsrcMgr = qrmGpuData.getResourceManager();
 
     if (doFill) {
       itr.second.shaderPtr =
@@ -560,10 +558,9 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 
   START_RENDERER_TIMER(draw_timer);
 
-  RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(qrmGpuData);
+  auto& qrmGpuData = itr->second.getRootPerGpuData();
 
-  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
+  const ::GfxDriver::DeviceContext* dvc = &qrmGpuData.getDeviceContext();
   CHECK(dvc == glContext);
 
   CHECK(_dataPtr);

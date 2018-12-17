@@ -9,7 +9,8 @@
 
 namespace QueryRenderer {
 
-RootPerGpuData::RootPerGpuData(GpuId gpuId) : gpuId(gpuId) {}
+RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext)
+    : deviceContextPtr(std::move(deviceContext)) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // need to make active to properly destroy gpu resources
@@ -20,7 +21,12 @@ RootPerGpuData::~RootPerGpuData() {
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), false);
 }
 
+GpuId RootPerGpuData::getGpuId() const {
+  return getDeviceContext().getGpuId();
+}
+
 const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
+  CHECK(deviceContextPtr);
   return *deviceContextPtr;
 }
 
@@ -95,7 +101,7 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
+QueryAccumTxPool& RootPerGpuData::getAccumTxPool(
     QueryRenderCompositorShPtr compositorPtr) {
   if (!accumTxPoolPtr) {
     CHECK(msFramebufferPtr);
@@ -105,7 +111,79 @@ QueryAccumTxPoolShPtr RootPerGpuData::getAccumTxPool(
                                               compositorPtr));
   }
 
-  return accumTxPoolPtr;
+  return *accumTxPoolPtr;
+}
+
+TmpLineBufferWkPtrs* RootPerGpuData::getTmpLineBuffersForDataTable(
+    const std::string& data_table_name) {
+  auto itr = _tmpLineBufferWkPtrMap.find(data_table_name);
+  if (itr != _tmpLineBufferWkPtrMap.end()) {
+    return &(itr->second);
+  }
+  return nullptr;
+}
+
+TmpLineBufferWkPtrs& RootPerGpuData::createTmpLineBuffersForDataTable(
+    const std::string& data_table_name) {
+  auto itr = _tmpLineBufferWkPtrMap.find(data_table_name);
+  RUNTIME_EX_ASSERT(itr == _tmpLineBufferWkPtrMap.end(),
+                    "Line buffers for data table \"" + data_table_name +
+                        "\" already allocated. Possible failed line render.");
+  _tmpLineBufferWkPtrMap.insert(std::make_pair(data_table_name, TmpLineBufferWkPtrs()));
+  return _tmpLineBufferWkPtrMap[data_table_name];
+}
+
+TmpPolyBufferWkPtrs* RootPerGpuData::getTmpPolyBuffersForDataTable(
+    const std::string& data_table_name) {
+  auto itr = _tmpPolyBufferWkPtrMap.find(data_table_name);
+  if (itr != _tmpPolyBufferWkPtrMap.end()) {
+    return &(itr->second);
+  }
+  return nullptr;
+}
+
+TmpPolyBufferWkPtrs& RootPerGpuData::createTmpPolyBuffersForDataTable(
+    const std::string& data_table_name) {
+  // Create the temporary wk pointers and get allocations
+  auto itr = _tmpPolyBufferWkPtrMap.find(data_table_name);
+  RUNTIME_EX_ASSERT(itr == _tmpPolyBufferWkPtrMap.end(),
+                    "Poly buffers for data table \"" + data_table_name +
+                        "\" already allocated. Possible failed poly render.");
+  _tmpPolyBufferWkPtrMap.insert(std::make_pair(data_table_name, TmpPolyBufferWkPtrs()));
+  return _tmpPolyBufferWkPtrMap[data_table_name];
+}
+
+void RootPerGpuData::createRowsAndPolysPerRenderGroupForDataTable(
+    const std::string& data_table_name,
+
+    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+  // capture the rowsAndPolysPerRenderGroup data for this data table
+  auto itr = _tmpRowsAndPolysPerRenderGroupMap.find(data_table_name);
+  RUNTIME_EX_ASSERT(itr == _tmpRowsAndPolysPerRenderGroupMap.end(),
+                    "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
+                        "\" already allocated. Possible failed poly render.");
+  // store in the temp table; this takes a copy but it will be std::move'd from here into
+  // the BQPDT PerGpuData later
+  _tmpRowsAndPolysPerRenderGroupMap.insert(
+      std::make_pair(data_table_name, rowsAndPolysPerRenderGroup));
+}
+
+bool RootPerGpuData::hasRowsAndPolysPerRenderGroupForDataTable(
+    const std::string& data_table_name) {
+  return _tmpRowsAndPolysPerRenderGroupMap.find(data_table_name) !=
+         _tmpRowsAndPolysPerRenderGroupMap.end();
+}
+
+RowsAndPolysPerRenderGroup&&
+RootPerGpuData::extractRowsAndPolysPerRenderGroupForDataTable(
+    const std::string& data_table_name) {
+  auto itr = _tmpRowsAndPolysPerRenderGroupMap.find(data_table_name);
+  RUNTIME_EX_ASSERT(itr == _tmpRowsAndPolysPerRenderGroupMap.end(),
+                    "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
+                        "\" does not exist.");
+  auto&& tmp = std::move(itr->second);
+  _tmpRowsAndPolysPerRenderGroupMap.erase(itr);
+  return std::move(tmp);
 }
 
 void RootPerGpuData::releaseLineAndPolyBuffers() {
@@ -135,118 +213,76 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 void RootPerGpuData::_clearResources() {
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
 
-  CHECK_LE(smaaPassPtr.use_count(), 1);
   smaaPassPtr.reset();
   _tmpLineBufferWkPtrMap.clear();
   _tmpPolyBufferWkPtrMap.clear();
-  CHECK_LE(indiboBufferPoolPtr.use_count(), 1);
   indiboBufferPoolPtr.reset();
-  CHECK_LE(indvboBufferPoolPtr.use_count(), 1);
   indvboBufferPoolPtr.reset();
-  CHECK_LE(ssboBufferPoolPtr.use_count(), 1);
   ssboBufferPoolPtr.reset();
-  CHECK_LE(iboBufferPoolPtr.use_count(), 1);
   iboBufferPoolPtr.reset();
-  CHECK_LE(iboBufferPoolPtr.use_count(), 1);
   iboBufferPoolPtr.reset();
-  CHECK_LE(vboBufferPoolPtr.use_count(), 1);
   vboBufferPoolPtr.reset();
-  CHECK_LE(accumTxPoolPtr.use_count(), 1);
   accumTxPoolPtr.reset();
-  CHECK_LE(pboPoolIntPtr.use_count(), 1);
   pboPoolIntPtr.reset();
-  CHECK_LE(pboPoolUIntPtr.use_count(), 1);
   pboPoolUIntPtr.reset();
-  CHECK_LE(pboPoolUIntPtr.use_count(), 1);
   pboPoolUIntPtr.reset();
-  CHECK_LE(aaFramebufferPtr.use_count(), 1);
   aaFramebufferPtr.reset();
-  CHECK_LE(msFramebufferPtr.use_count(), 1);
   msFramebufferPtr.reset();
-  CHECK_LE(queryResultBufferPtr.use_count(), 1);
   queryResultBufferPtr.reset();
 }
 
 GpuId BasePerGpuData::getGpuId() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-
-  RUNTIME_EX_ASSERT(qrmGpuDataShPtr,
-                    "Cannot get gpu id. Root gpu info has been deleted.");
-  return qrmGpuDataShPtr->gpuId;
+  return rootPerGpuData.getGpuId();
 }
 
 const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getDeviceContext();
+  return rootPerGpuData.getDeviceContext();
 }
 
 ::GfxDriver::GL::GLResourceManager& BasePerGpuData::getResourceManager() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getResourceManager();
+  return rootPerGpuData.getResourceManager();
 }
 
 void BasePerGpuData::resize(const uint32_t width,
                             const uint32_t height,
                             QueryRenderCompositorShPtr& compositorPtr,
                             DistributedRenderBufferCompositorShPtr& distCompPtr) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->resize(width, height, compositorPtr.get(), distCompPtr.get());
-  }
+  rootPerGpuData.resize(width, height, compositorPtr.get(), distCompPtr.get());
 }
 
-QueryFramebufferShPtr BasePerGpuData::getRenderFramebuffer() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getRenderFramebuffer();
+QueryFramebuffer* BasePerGpuData::getRenderFramebuffer() const {
+  return rootPerGpuData.getRenderFramebuffer();
 }
 
-QueryFramebufferShPtr BasePerGpuData::getAntiAliasingFramebuffer() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getAntiAliasingFramebuffer();
+QueryFramebuffer* BasePerGpuData::getAntiAliasingFramebuffer() const {
+  return rootPerGpuData.getAntiAliasingFramebuffer();
 }
 
 QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(uint32_t width,
                                                                       uint32_t height) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getInactiveRowIdMapPbo(width, height);
+  return rootPerGpuData.getInactiveRowIdMapPbo(width, height);
 }
 
 void BasePerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->setRowIdMapPboInactive(pbo);
-  }
+  rootPerGpuData.setRowIdMapPboInactive(pbo);
 }
 
 QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(uint32_t width,
                                                                        uint32_t height) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getInactiveTableIdMapPbo(width, height);
+  return rootPerGpuData.getInactiveTableIdMapPbo(width, height);
 }
 
 void BasePerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  if (qrmGpuDataShPtr) {
-    qrmGpuDataShPtr->setTableIdMapPboInactive(pbo);
-  }
+  rootPerGpuData.setTableIdMapPboInactive(pbo);
 }
 
 bool BasePerGpuData::hasAccumTxPool() const {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  return (qrmGpuDataShPtr != nullptr && qrmGpuDataShPtr->hasAccumTxPool());
+  return rootPerGpuData.hasAccumTxPool();
 }
 
-QueryAccumTxPoolShPtr BasePerGpuData::getAccumTxPool(
+QueryAccumTxPool& BasePerGpuData::getAccumTxPool(
     QueryRenderCompositorShPtr& compositorPtr) {
-  RootPerGpuDataShPtr qrmGpuDataShPtr = rootPerGpuData.lock();
-  CHECK(qrmGpuDataShPtr);
-  return qrmGpuDataShPtr->getAccumTxPool(compositorPtr);
+  return rootPerGpuData.getAccumTxPool(compositorPtr);
 }
 
 }  // namespace QueryRenderer

@@ -402,7 +402,7 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
       CHECK(qrmItr != qrmPerGpuData->end());
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                      std::forward_as_tuple(gpuId),
-                                     std::forward_as_tuple(*qrmItr));
+                                     std::forward_as_tuple(**qrmItr));
       auto& gpuData = rtn.first->second;
       if (_dataPtr) {
         if (_dataPtr->hasAttribute(_vboAttrName)) {

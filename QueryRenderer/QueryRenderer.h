@@ -125,8 +125,8 @@ class QueryRenderer {
              std::shared_ptr<Array2di>>
   _getIdBuffers();
 
-  QueryFramebufferShPtr _runAntialiasingPass(const RootPerGpuDataShPtr& gpuData,
-                                             QueryFramebufferShPtr& rndrFbo);
+  QueryFramebuffer* _runAntialiasingPass(const RootPerGpuDataUqPtr& gpuData,
+                                         QueryFramebuffer& rndrFbo);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;

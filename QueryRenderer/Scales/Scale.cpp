@@ -373,11 +373,11 @@ void BaseScale::accumulationPreRender(const GpuId& gpuId) {
 
   size_t textureArraySize = getNumAccumulatorTextures();
   auto compositorPtr = _ctx->getCompositorPtr();
-  auto txPool = itr->second.getAccumTxPool(compositorPtr);
+  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
-      txPool->getInactiveAccumTx(_ctx->getWidth(), _ctx->getHeight(), textureArraySize);
+      txPool.getInactiveAccumTx(_ctx->getWidth(), _ctx->getHeight(), textureArraySize);
 }
 
 void BaseScale::accumulationPostRender(const GpuId& gpuId) {
@@ -387,8 +387,8 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   auto compositorPtr = _ctx->getCompositorPtr();
-  auto txPool = itr->second.getAccumTxPool(compositorPtr);
-  txPool->setAccumTxInactive(itr->second.accumulatorTexPtrArray);
+  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
+  txPool.setAccumTxInactive(itr->second.accumulatorTexPtrArray);
 
   itr->second.accumulatorTexPtrArray.clear();
 }
@@ -433,7 +433,7 @@ void BaseScale::renderAccumulation(
   if (_accumType == AccumulatorType::DENSITY &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
     auto compositorPtr = _ctx->getCompositorPtr();
-    auto accumPool = itr->second.getAccumTxPool(compositorPtr);
+    auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
 
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
@@ -442,10 +442,10 @@ void BaseScale::renderAccumulation(
     if (compTxArrayPtr) {
       CHECK_GE(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
       std::tie(extentTx, accumStats) =
-          accumPool->getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
+          accumPool.getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
     } else {
       CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;
-      std::tie(extentTx, accumStats) = accumPool->getInactiveExtentsTx(
+      std::tie(extentTx, accumStats) = accumPool.getInactiveExtentsTx(
           itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }
     _accumStats.reset(new RenderAccumStats(std::move(accumStats)));
@@ -560,8 +560,8 @@ void BaseScale::renderAccumulation(
 
   if (extentTx) {
     auto compositorPtr = _ctx->getCompositorPtr();
-    auto accumTxPool = itr->second.getAccumTxPool(compositorPtr);
-    accumTxPool->setExtentsTxInactive(extentTx);
+    auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
+    accumTxPool.setExtentsTxInactive(extentTx);
   }
 }
 
@@ -960,14 +960,14 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
 
     for (auto& itr : *qrmPerGpuDataPtr) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                     std::forward_as_tuple(itr->gpuId),
-                                     std::forward_as_tuple(itr));
+                                     std::forward_as_tuple(itr->getGpuId()),
+                                     std::forward_as_tuple(*itr));
       auto& gpuData = rtn.first->second;
 
       auto glContext =
           ::GfxDriver::GL::OpenGLContext::getGLFromDevice(itr->getDeviceContext());
       auto& rsrcMgr = itr->getResourceManager();
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
       gpuData.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
 
@@ -1132,8 +1132,8 @@ void BaseScale::_clearResources() {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
       ctx_guard.activate(&gpuData.second.getDeviceContext());
       auto compositorPtr = _ctx->getCompositorPtr();
-      auto accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
-      accumTxPool->setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
+      auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
+      accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
     }
   }
 }

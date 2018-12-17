@@ -248,8 +248,8 @@ SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache* prntGpuCache,
     : prntGpuCache(prntGpuCache), _maxCacheBytes(maxCacheBytes) {
   for (auto& item : (*prntGpuCache->perGpuData)) {
     _polyCaches.emplace(std::piecewise_construct,
-                        std::forward_as_tuple(item->gpuId),
-                        std::forward_as_tuple(item));
+                        std::forward_as_tuple(item->getGpuId()),
+                        std::forward_as_tuple(*item));
   }
 }
 
@@ -1419,7 +1419,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
   // create renderer settings that will be compatible with the window's settings.
   RendererSettings rendererSettings(windowSettings);
 
-  RootPerGpuDataShPtr gpuDataPtr;
+  RootPerGpuData* gpuDataPtr;
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
 
@@ -1432,17 +1432,16 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
     windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
 
-    auto itr = perGpuData->emplace(new RootPerGpuData(i));
+    auto itr = perGpuData->insert(std::make_unique<RootPerGpuData>(
+        gfxDriver->createDeviceContext(windowSettings, rendererSettings)));
 
-    gpuDataPtr = *itr.first;
+    gpuDataPtr = itr.first->get();
     // TODO(scb): deviceID
     gpuDataPtr->deviceContextPtr =
         gfxDriver->createDeviceContext(windowSettings, rendererSettings);
 
-    auto deviceContextPtr = gpuDataPtr->deviceContextPtr;
-    CHECK(deviceContextPtr != nullptr);
-
-    ctx_guard.activate(deviceContextPtr.get());
+    auto& deviceContextPtr = gpuDataPtr->getDeviceContext();
+    ctx_guard.activate(&deviceContextPtr);
 
 #if defined(HAVE_CUDA) && defined(MAPDGL)
     cuGLGetDevices(&cudaDeviceCount,
@@ -1463,7 +1462,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   auto cudaMgr = qrm->getCudaMgr();
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
-  RootPerGpuDataShPtr gpuDataPtr;
+  RootPerGpuData* gpuDataPtr;
 
   const auto defaultWidth = getDefaultWidth();
   const auto defaultHeight = getDefaultHeight();
@@ -1481,7 +1480,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
 
     auto itr = perGpuData->find(i);
     CHECK(itr != perGpuData->end());
-    gpuDataPtr = *itr;
+    gpuDataPtr = itr->get();
 
     CHECK(gpuDataPtr->deviceContextPtr != nullptr);
 
@@ -1503,6 +1502,9 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
           useInt64);
     }
 
+    // TODO(croot): can make the query result buffer a unique ptr when the embedded data
+    // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
+    // PerGpuData.vbo in that class is made into a pointer or reference.
     gpuDataPtr->queryResultBufferPtr =
         (renderMemBytes
              ? std::make_shared<QueryResultVertexBuffer>(rsrcMgr, renderMemBytes)
@@ -1518,10 +1520,10 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     // by the EGL compositor when multi-sampling is enabled. This is because
     // the EGL compositor uses these resources to blit/sample multi-sampled textures
     // because the EGL compositor does not support multi-sampled textures
-    gpuDataPtr->aaFramebufferPtr = std::make_shared<QueryFramebuffer>(
+    gpuDataPtr->aaFramebufferPtr = std::make_unique<QueryFramebuffer>(
         deviceContext, defaultWidth, defaultHeight, true, false, false, 1);
 
-    gpuDataPtr->smaaPassPtr = std::make_shared<QueryRenderSMAAPass>(
+    gpuDataPtr->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         deviceContext,
         defaultWidth,
         defaultHeight,
@@ -1533,30 +1535,30 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
       const bool overrideCompositorDepth = true;
       const bool overrideCompositorStencil = true;
       gpuDataPtr->msFramebufferPtr =
-          std::make_shared<QueryFramebuffer>(compositorPtr.get(),
+          std::make_unique<QueryFramebuffer>(compositorPtr.get(),
                                              deviceContext,
                                              true,
                                              &overrideCompositorDepth,
                                              &overrideCompositorStencil);
     } else {
-      gpuDataPtr->msFramebufferPtr = std::make_shared<QueryFramebuffer>(
+      gpuDataPtr->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
           deviceContext, defaultWidth, defaultHeight, true, true, true, numSamples);
     }
 
     gpuDataPtr->pboPoolUIntPtr =
-        std::make_shared<QueryIdMapPboPool<unsigned int>>(rsrcMgr);
-    gpuDataPtr->pboPoolIntPtr = std::make_shared<QueryIdMapPboPool<int>>(rsrcMgr);
+        std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrcMgr);
+    gpuDataPtr->pboPoolIntPtr = std::make_unique<QueryIdMapPboPool<int>>(rsrcMgr);
 
     gpuDataPtr->vboBufferPoolPtr =
-        std::make_shared<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);
+        std::make_unique<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);
     gpuDataPtr->iboBufferPoolPtr =
-        std::make_shared<QueryBufferPool<QueryResultIndexBuffer>>(rsrcMgr);
+        std::make_unique<QueryBufferPool<QueryResultIndexBuffer>>(rsrcMgr);
     gpuDataPtr->ssboBufferPoolPtr =
-        std::make_shared<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrcMgr);
+        std::make_unique<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrcMgr);
     gpuDataPtr->indiboBufferPoolPtr =
-        std::make_shared<QueryBufferPool<QueryResultIndirectIbo>>(rsrcMgr);
+        std::make_unique<QueryBufferPool<QueryResultIndirectIbo>>(rsrcMgr);
     gpuDataPtr->indvboBufferPoolPtr =
-        std::make_shared<QueryBufferPool<QueryResultIndirectVbo>>(rsrcMgr);
+        std::make_unique<QueryBufferPool<QueryResultIndirectVbo>>(rsrcMgr);
   }
 
   // now initialize the query caches now that everything's been initialized
@@ -1608,7 +1610,7 @@ void RootCache::clearCpuMemory() {
 GpuId RootCache::getStartGpuId() const {
   RootPerGpuDataMap_in_order& inOrder = perGpuData->get<inorder>();
   CHECK(inOrder.size());
-  return inOrder[0]->gpuId;
+  return inOrder[0]->getGpuId();
 }
 
 DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() {
@@ -1617,19 +1619,19 @@ DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() 
                     "contexts initialized.");
   if (!distCompPtr) {
     auto itr = perGpuData->begin();
-    auto fbo = (*itr)->msFramebufferPtr;
+    auto fbo = (*itr)->getRenderFramebuffer();
     if (fbo->getNumSamples() > 1) {
       // hijack the framebuffer used for anti-aliasing
       // as the distributed framebuffer since it will have 1 sample and won't be used
       // during anti-aliasing passes during distributed compositing
-      fbo = (*itr)->aaFramebufferPtr;
+      fbo = (*itr)->getAntiAliasingFramebuffer();
     }
     RUNTIME_EX_ASSERT(fbo && fbo->getNumSamples() == 1,
                       "Cannot create distributed render buffer compositor. Framebuffer "
                       "to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) +
                           " samples. It needs to be a 1 sample fbo.");
-    distCompPtr = std::make_shared<DistributedRenderBufferCompositor>(fbo, useInt64);
+    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, useInt64);
   }
   return distCompPtr;
 }

@@ -38,7 +38,7 @@ class DriverInstance {
   std::string getName() const;
 
   //! Configure device for rendering.
-  DeviceContextShPtr createDeviceContext(
+  DeviceContextUqPtr createDeviceContext(
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings);
 
@@ -76,7 +76,7 @@ class BaseDriver {
   virtual uint32_t getNumGpus() const = 0;
 
  private:
-  virtual DeviceContextShPtr _createDeviceContext(
+  virtual DeviceContextUqPtr _createDeviceContext(
       const BaseDriver& driver,
       const Settings::WindowSettings& windowSettings,
       const Settings::RendererSettings& rendererSettings) = 0;

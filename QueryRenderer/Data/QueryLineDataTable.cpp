@@ -162,14 +162,14 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
       auto itr = qrmGpuCache->perGpuData->begin();
-      if (_perGpuData.find((*itr)->gpuId) == _perGpuData.end()) {
+      if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
-                            std::forward_as_tuple((*itr)->gpuId),
-                            std::forward_as_tuple(*itr));
+                            std::forward_as_tuple((*itr)->getGpuId()),
+                            std::forward_as_tuple(**itr));
       }
 
       for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
-        unusedGpus.push_back((*itr)->gpuId);
+        unusedGpus.push_back((*itr)->getGpuId());
       }
 
     } break;
@@ -179,42 +179,40 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
                             "Unable to find name for line data table when attempting to "
                             "initialize from buffers.");
       for (const auto& item : *(qrmGpuCache->perGpuData)) {
-        auto itr = item->_tmpLineBufferWkPtrMap.find(vega_data_table_name);
-        if (itr != item->_tmpLineBufferWkPtrMap.end()) {
+        auto tmpDataPtrs = item->getTmpLineBuffersForDataTable(vega_data_table_name);
+        if (tmpDataPtrs) {
           auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                         std::forward_as_tuple(item->gpuId),
-                                         std::forward_as_tuple(item));
+                                         std::forward_as_tuple(item->getGpuId()),
+                                         std::forward_as_tuple(*item));
 
-          auto tmpDataPtrs = itr->second;
-
-          auto queryResultVertexBufferShPtr = tmpDataPtrs.verts.lock();
+          auto queryResultVertexBufferShPtr = tmpDataPtrs->verts.lock();
           if (queryResultVertexBufferShPtr) {
             rtn.first->second.vbo = queryResultVertexBufferShPtr;
           }
 
-          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs.perRowData.lock();
+          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs->perRowData.lock();
           if (queryResultShaderStorageBufferShPtr) {
             rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
           }
 
-          auto queryResultIndirectVboShPtr = tmpDataPtrs.indirectVertexStruct.lock();
+          auto queryResultIndirectVboShPtr = tmpDataPtrs->indirectVertexStruct.lock();
           if (queryResultIndirectVboShPtr) {
             rtn.first->second.indvbo = queryResultIndirectVboShPtr;
           }
 
           if (use_index_buffer) {
-            auto queryResultIndexBufferShPtr = tmpDataPtrs.indices.lock();
+            auto queryResultIndexBufferShPtr = tmpDataPtrs->indices.lock();
             if (queryResultIndexBufferShPtr) {
               rtn.first->second.ibo = queryResultIndexBufferShPtr;
             }
 
-            auto queryResultIndirectIboShPtr = tmpDataPtrs.indirectIndexStruct.lock();
+            auto queryResultIndirectIboShPtr = tmpDataPtrs->indirectIndexStruct.lock();
             if (queryResultIndirectIboShPtr) {
               rtn.first->second.indibo = queryResultIndirectIboShPtr;
             }
           }
         } else {
-          unusedGpus.push_back(item->gpuId);
+          unusedGpus.push_back(item->getGpuId());
         }
       }
     } break;
@@ -1428,11 +1426,10 @@ DataColumnShPtr LineDataTable::_getLineDataColumn() const {
 
 void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) const {
   if (gpuData.vbo == nullptr) {
-    RootPerGpuDataShPtr qrmGpuData = gpuData.getRootPerGpuData();
-    CHECK(qrmGpuData && qrmGpuData->deviceContextPtr);
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(qrmGpuData->deviceContextPtr.get(),
+    const auto& qrmGpuData = gpuData.getRootPerGpuData();
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&qrmGpuData.getDeviceContext(),
                                                        false);
-    auto& rsrcMgr = qrmGpuData->getResourceManager();
+    auto& rsrcMgr = qrmGpuData.getResourceManager();
 
     // TODO(adb): flag whether or not to use index buffer
     auto vboData = _createVBOData();

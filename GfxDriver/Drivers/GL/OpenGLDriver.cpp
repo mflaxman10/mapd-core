@@ -4,6 +4,7 @@
 
 #include <Shared/scope.h>
 
+#include "../../DeviceContext.h"
 #include "MapDGL.h"
 #include "OpenGLDriver.h"
 #include "Resources/GLBufferLayout.h"
@@ -83,7 +84,7 @@ bool OpenGLDriver::_supportsSpirvExtension(const std::string& extStr) const {
   return _supportedSpirvExtensions.find(extStr) != _supportedSpirvExtensions.end();
 }
 
-DeviceContextShPtr OpenGLDriver::_createDeviceContext(
+DeviceContextUqPtr OpenGLDriver::_createDeviceContext(
     const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {

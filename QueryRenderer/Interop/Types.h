@@ -6,53 +6,53 @@
 namespace QueryRenderer {
 
 class QueryBuffer;
-typedef std::shared_ptr<QueryBuffer> QueryBufferShPtr;
-typedef std::weak_ptr<QueryBuffer> QueryBufferWkPtr;
+using QueryBufferShPtr = std::shared_ptr<QueryBuffer>;
+using QueryBufferWkPtr = std::weak_ptr<QueryBuffer>;
 
 class BaseQueryLayoutBuffer;
-typedef std::shared_ptr<BaseQueryLayoutBuffer> QueryLayoutBufferShPtr;
-typedef std::weak_ptr<BaseQueryLayoutBuffer> QueryLayoutBufferWkPtr;
+using QueryLayoutBufferShPtr = std::shared_ptr<BaseQueryLayoutBuffer>;
+using QueryLayoutBufferWkPtr = std::weak_ptr<BaseQueryLayoutBuffer>;
 
 class QueryVertexBuffer;
-typedef std::shared_ptr<QueryVertexBuffer> QueryVertexBufferShPtr;
-typedef std::weak_ptr<QueryVertexBuffer> QueryVertexBufferWkPtr;
+using QueryVertexBufferShPtr = std::shared_ptr<QueryVertexBuffer>;
+using QueryVertexBufferWkPtr = std::weak_ptr<QueryVertexBuffer>;
 
 class QueryResultVertexBuffer;
-typedef std::shared_ptr<QueryResultVertexBuffer> QueryResultVertexBufferShPtr;
-typedef std::weak_ptr<QueryResultVertexBuffer> QueryResultVertexBufferWkPtr;
+using QueryResultVertexBufferUqPtr = std::unique_ptr<QueryResultVertexBuffer>;
+using QueryResultVertexBufferShPtr = std::shared_ptr<QueryResultVertexBuffer>;
 
 class QueryIndexBuffer;
-typedef std::shared_ptr<QueryIndexBuffer> QueryIndexBufferShPtr;
-typedef std::weak_ptr<QueryIndexBuffer> QueryIndexBufferWkPtr;
+using QueryIndexBufferShPtr = std::shared_ptr<QueryIndexBuffer>;
+using QueryIndexBufferWkPtr = std::weak_ptr<QueryIndexBuffer>;
 
 class QueryResultIndexBuffer;
-typedef std::shared_ptr<QueryResultIndexBuffer> QueryResultIndexBufferShPtr;
-typedef std::weak_ptr<QueryResultIndexBuffer> QueryResultIndexBufferWkPtr;
+using QueryResultIndexBufferShPtr = std::shared_ptr<QueryResultIndexBuffer>;
+using QueryResultIndexBufferWkPtr = std::weak_ptr<QueryResultIndexBuffer>;
 
 class QueryShaderStorageBuffer;
-typedef std::shared_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferShPtr;
-typedef std::weak_ptr<QueryShaderStorageBuffer> QueryShaderStorageBufferWkPtr;
+using QueryShaderStorageBufferShPtr = std::shared_ptr<QueryShaderStorageBuffer>;
+using QueryShaderStorageBufferWkPtr = std::weak_ptr<QueryShaderStorageBuffer>;
 
 class QueryResultShaderStorageBuffer;
-typedef std::shared_ptr<QueryResultShaderStorageBuffer>
-    QueryResultShaderStorageBufferShPtr;
-typedef std::weak_ptr<QueryResultShaderStorageBuffer> QueryResultShaderStorageBufferWkPtr;
+using QueryResultShaderStorageBufferShPtr =
+    std::shared_ptr<QueryResultShaderStorageBuffer>;
+using QueryResultShaderStorageBufferWkPtr = std::weak_ptr<QueryResultShaderStorageBuffer>;
 
 class QueryIndirectVbo;
-typedef std::shared_ptr<QueryIndirectVbo> QueryIndirectVboShPtr;
-typedef std::weak_ptr<QueryIndirectVbo> QueryIndirectVboWkPtr;
+using QueryIndirectVboShPtr = std::shared_ptr<QueryIndirectVbo>;
+using QueryIndirectVboWkPtr = std::weak_ptr<QueryIndirectVbo>;
 
 class QueryResultIndirectVbo;
-typedef std::shared_ptr<QueryResultIndirectVbo> QueryResultIndirectVboShPtr;
-typedef std::weak_ptr<QueryResultIndirectVbo> QueryResultIndirectVboWkPtr;
+using QueryResultIndirectVboShPtr = std::shared_ptr<QueryResultIndirectVbo>;
+using QueryResultIndirectVboWkPtr = std::weak_ptr<QueryResultIndirectVbo>;
 
 class QueryIndirectIbo;
-typedef std::shared_ptr<QueryIndirectIbo> QueryIndirectIboShPtr;
-typedef std::weak_ptr<QueryIndirectIbo> QueryIndirectIboWkPtr;
+using QueryIndirectIboShPtr = std::shared_ptr<QueryIndirectIbo>;
+using QueryIndirectIboWkPtr = std::weak_ptr<QueryIndirectIbo>;
 
 class QueryResultIndirectIbo;
-typedef std::shared_ptr<QueryResultIndirectIbo> QueryResultIndirectIboShPtr;
-typedef std::weak_ptr<QueryResultIndirectIbo> QueryResultIndirectIboWkPtr;
+using QueryResultIndirectIboShPtr = std::shared_ptr<QueryResultIndirectIbo>;
+using QueryResultIndirectIboWkPtr = std::weak_ptr<QueryResultIndirectIbo>;
 
 }  // namespace QueryRenderer
 

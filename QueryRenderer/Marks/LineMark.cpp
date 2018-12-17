@@ -333,14 +333,12 @@ void LineMark::_updateShader() {
   }
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  RootPerGpuDataShPtr qrmGpuData;
   for (auto& itr : _perGpuData) {
-    qrmGpuData = itr.second.getRootPerGpuData();
-    auto glContext = dynamic_cast<OpenGLContext*>(qrmGpuData->deviceContextPtr.get());
-    ctx_guard.activate(glContext);
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
     if (doStroke) {
-      itr.second.strokeShaderPtr = qrmGpuData->getResourceManager().createShader(
+      itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(
           builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
           builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
           builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
@@ -483,11 +481,8 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     return false;
   }
 
-  RootPerGpuDataShPtr qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(qrmGpuData);
-
-  ::GfxDriver::DeviceContext* dvc = qrmGpuData->deviceContextPtr.get();
-  CHECK(dvc == glContext);
+  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  CHECK(&qrmGpuData.getDeviceContext() == glContext);
 
   CHECK(_dataPtr);
   QueryLineDataTableShPtr lineTable =

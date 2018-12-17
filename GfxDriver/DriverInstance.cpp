@@ -78,7 +78,7 @@ uint32_t DriverInstance::getNumGpus() const {
   return _driverPtr->getNumGpus();
 }
 
-DeviceContextShPtr DriverInstance::createDeviceContext(
+DeviceContextUqPtr DriverInstance::createDeviceContext(
     const WindowSettings& windowSettings,
     const RendererSettings& rendererSettings) {
   CHECK(_driverPtr != nullptr);

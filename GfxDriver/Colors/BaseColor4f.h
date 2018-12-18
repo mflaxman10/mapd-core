@@ -120,6 +120,7 @@ class BaseColor4f : BaseOpacityValidator {
 
   static bool isColorString(const std::string& colorStr) {
     THROW_RUNTIME_EX("TO BE OVERRIDDEN BY DERIVED CLASS");
+    return false;
   }
 
   operator std::string() const {

@@ -768,6 +768,7 @@ class Scale : public BaseScale {
             typename std::enable_if<std::is_arithmetic<Q>::value>::type* = nullptr>
   ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
     THROW_RUNTIME_EX(std::string(*this) + " The range values are not color types.");
+    return ::GfxDriver::Colors::ColorType::RGBA;
   }
 };  // namespace QueryRenderer
 

@@ -33,7 +33,7 @@ EglContext::~EglContext() {
 
     EGLBoolean rtn = MAPD_CHECK_EGL_ERROR(
         eglDestroyContext(_eglWindowPtr->getEGLDisplay(), _eglContext));
-    RUNTIME_EX_ASSERT(rtn == EGL_TRUE, "EGL error trying to destroy context.");
+    LOG_IF(ERROR, rtn != EGL_TRUE) << "EGL error trying to destroy context.";
   }
 }
 

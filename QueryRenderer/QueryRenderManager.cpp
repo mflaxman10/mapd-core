@@ -389,9 +389,9 @@ void QueryRenderManager::_addRenderSessionInternal(
     _initGpuRsrcMgr();
   }
   CHECK(render_session);
-  RUNTIME_EX_ASSERT(_rendererMap.find(*render_session) == _rendererMap.end(),
-                    "Cannot add render session " + std::string(*render_session) +
-                        ". Session already exists");
+  if (_rendererMap.find(*render_session) != _rendererMap.end()) {
+    return;  // render session already exists.
+  }
 
   // Check if the current num of connections is maxed out, NOTE: can only add 1 at a
   // time here

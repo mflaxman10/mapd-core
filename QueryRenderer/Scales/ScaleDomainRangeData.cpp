@@ -94,6 +94,7 @@ template <>
 double ScaleDomainRangeData<ColorRGBA>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX(
       "Mathematical operations on color objects aren't currently supported.");
+  return 0.0;
 }
 
 template <>
@@ -109,6 +110,7 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::_updateDataFromDataRef(
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
       "Color domain/ranges do not currently support data references."));
+  return std::make_pair(false, false);
 }
 
 template <>
@@ -126,6 +128,7 @@ template <>
 double ScaleDomainRangeData<ColorHSL>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX(
       "Mathematical operations on color objects aren't currently supported.");
+  return 0.0;
 }
 
 template <>
@@ -141,6 +144,7 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::_updateDataFromDataRef(
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
       "Color domain/ranges do not currently support data references."));
+  return std::make_pair(false, false);
 }
 
 template <>
@@ -158,6 +162,7 @@ template <>
 double ScaleDomainRangeData<ColorLAB>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX(
       "Mathematical operations on color objects aren't currently supported.");
+  return 0.0;
 }
 
 template <>
@@ -173,6 +178,7 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::_updateDataFromDataRef(
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
       "Color domain/ranges do not currently support data references."));
+  return std::make_pair(false, false);
 }
 
 template <>
@@ -190,6 +196,7 @@ template <>
 double ScaleDomainRangeData<ColorHCL>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX(
       "Mathematical operations on color objects aren't currently supported.");
+  return 0.0;
 }
 
 template <>
@@ -205,6 +212,7 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::_updateDataFromDataRef(
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
       "Color domain/ranges do not currently support data references."));
+  return std::make_pair(false, false);
 }
 
 template <>
@@ -222,6 +230,7 @@ void ScaleDomainRangeData<ColorHCL>::_setFromStringValue(const std::string& strV
 template <>
 double ScaleDomainRangeData<std::string>::getDifference(const double divisor) const {
   THROW_RUNTIME_EX("Cannot run mathematical operations on string objects.");
+  return 0.0;
 }
 
 template <>

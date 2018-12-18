@@ -1762,22 +1762,6 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
     const rapidjson::Value& dataArray) {
   const rapidjson::Value& xitem = getCoordStartItem(x_coord);
   const rapidjson::Value& yitem = getCoordStartItem(y_coord);
-  // if (xitem.IsInt()) {
-  //   RUNTIME_EX_ASSERT(
-  //       yitem.IsInt(),
-  //       RapidJSONUtils::getJsonParseErrorStr(dataArray, "x and y coordinates of the
-  //       array are different types."));
-  //   return DataColumnUqPtr(new TDataColumn<PolyData2d<int>>(columnName, dataArray,
-  //   DataColumn::InitType::ROW_MAJOR));
-  // } else if (xitem.IsUint()) {
-  //   RUNTIME_EX_ASSERT(
-  //       yitem.IsUint(),
-  //       RapidJSONUtils::getJsonParseErrorStr(dataArray, "x and y coordinates of the
-  //       array are different types."));
-  //   return DataColumnUqPtr(
-  //       new TDataColumn<PolyData2d<unsigned int>>(columnName, dataArray,
-  //       DataColumn::InitType::ROW_MAJOR));
-  // }
   DataColumnUqPtr polyDataColumnPtr;
   if (xitem.IsDouble()) {
     RUNTIME_EX_ASSERT(
@@ -1797,6 +1781,7 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
         "Cannot create poly data. The JSON data type for the coordinates is not "
         "supported."));
   }
+  return nullptr;
 }
 
 std::string PolyDataTable::defaultPolyDataColumnName = "__polydata__";

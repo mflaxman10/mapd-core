@@ -324,6 +324,7 @@ const XformOp::EvalResult FormulaXformOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 }  // namespace QueryRenderer

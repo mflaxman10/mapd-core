@@ -1107,6 +1107,7 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
         "Cannot create line data. The JSON data type for the coordinates is not "
         "supported."));
   }
+  return std::make_tuple(nullptr, -1, -1);
 }
 
 std::string LineDataTable::defaultLineDataColumnName = "__linedata__";

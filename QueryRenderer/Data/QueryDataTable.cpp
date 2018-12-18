@@ -407,6 +407,7 @@ DataColumnUqPtr DataTable::createDataColumnFromRowMajorObj(
         "Cannot create data column for column \"" + columnName +
             "\". The JSON data for the column is not supported."));
   }
+  return nullptr;
 }
 
 DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
@@ -442,6 +443,7 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
                        " is not a supported data table column type");
       break;
   }
+  return nullptr;
 }
 
 DataTable::DataTable(const QueryRendererContextShPtr& ctx,

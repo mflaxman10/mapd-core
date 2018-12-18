@@ -403,8 +403,8 @@ const XformOp::EvalResult AggCountOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** VALID evaluation ***********************/
@@ -449,8 +449,8 @@ const XformOp::EvalResult AggValidOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** MISSING evaluation ***********************/
@@ -495,8 +495,8 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** MIN evaluation ***********************/
@@ -551,8 +551,8 @@ const XformOp::EvalResult AggMinOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** MAX evaluation ***********************/
@@ -607,8 +607,8 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** SUM evaluation ***********************/
@@ -645,8 +645,8 @@ const XformOp::EvalResult AggSumOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** AVG evaluation ***********************/
@@ -751,6 +751,7 @@ const XformOp::EvalResult AggAvgOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 /**************** SQDIFFSUM evaluation (variance dependency only) ******************/
@@ -807,8 +808,8 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /****************** VARIANCE/VARIANCEP evaluation ******************/
@@ -924,6 +925,7 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 /*********************** STDDEV evaluation ***********************/
@@ -1002,6 +1004,7 @@ const XformOp::EvalResult AggStdDevOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 /*********************** DISTINCT evaluation **********************/
@@ -1157,8 +1160,8 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /********************* COUNTDISTINCT evaluation *********************/
@@ -1204,6 +1207,7 @@ const XformOp::EvalResult AggCountDistinctOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 /******************* DISTINCT_HISTOGRAM evaluation ******************/
@@ -1488,8 +1492,8 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 decltype(AggDistinctHistogramOp::Props::approximate)
@@ -1751,6 +1755,7 @@ const XformOp::EvalResult AggQuantileOp::_evaluate(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
+  return {true, nullptr};
 }
 
 decltype(AggQuantileOp::Props::num_quantiles)
@@ -1909,8 +1914,8 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
   }
 #else
   CHECK(false) << "Not implemented yet";
-  return {true, nullptr};
 #endif  // HAVE_CUDA
+  return {true, nullptr};
 }
 
 /*********************** Operator Dependency Info ***********************/

@@ -31,6 +31,7 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
   }
+  return GeomType::POINTS;
 }
 
 GeomConfigShPtr createMark(const rapidjson::Value& obj,

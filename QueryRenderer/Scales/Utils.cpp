@@ -338,6 +338,8 @@ ScaleShPtr createScalePtr(const rapidjson::Value& obj,
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           obj, "Scale type " + to_string(scaleType) + " is unsupported."));
   }
+
+  return nullptr;
 }
 
 ::GfxDriver::Colors::ColorType getColorTypeFromScaleInterpType(
@@ -417,6 +419,7 @@ ScaleShPtr createRangeColorScalePtr(const rapidjson::Value& obj,
           "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
           ". Cannot create scale with color range.");
   }
+  return nullptr;
 }
 
 template <typename DomainType>
@@ -469,6 +472,7 @@ ScaleShPtr createDomainColorScalePtr(const rapidjson::Value& obj,
           "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
           ". Cannot create scale with color range.");
   }
+  return nullptr;
 }
 }  // namespace
 
@@ -823,6 +827,8 @@ ScaleShPtr createScale(const rapidjson::Value& obj,
       THROW_RUNTIME_EX(
           RapidJSONUtils::getJsonParseErrorStr(obj, "domain type is unsupported."));
   }
+  CHECK(false);
+  return nullptr;
 }
 
 bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType domainType) {
@@ -902,6 +908,7 @@ QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId) {
     THROW_RUNTIME_EX("Type id: " + std::string(srcTypeId.name()) +
                      " cannot be converted to a QueryDataType");
   }
+  return QueryDataType::INT;
 }
 
 template <typename C0, typename C1, typename C2, typename C3>

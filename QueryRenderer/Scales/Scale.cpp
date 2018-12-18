@@ -50,6 +50,7 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj) {
       "Interpolator \"" + strVal +
           "\" is not a supported interpolator type. Supported validators are [" +
           boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
+  return ScaleInterpType::UNDEFINED;
 }
 
 const size_t BaseScale::maxAccumTextures = 30;

@@ -2,8 +2,12 @@
 #define RENDERER_ERROR_H_
 
 #include <glog/logging.h>
+#include <boost/filesystem.hpp>
 #include <stdexcept>
 #include <string>
+
+namespace filesys =
+    boost::filesystem;  // TODO(croot): change this to std::filesystem when we go C++17
 
 // @TODO simon.eves
 // there's an issue with Ubuntu 17.10/gcc5.5/CUDA8.0.61 which breaks std::to_string
@@ -18,12 +22,18 @@ namespace GfxDriver {
 
 class RenderError : public std::runtime_error {
  public:
-  RenderError(const std::string& details = "")
+  inline static std::string formatFileLineString(const std::string& file,
+                                                 const std::string& lineno) {
+    return "(" + filesys::path(file).filename().string() + ":" + lineno + ")";
+  }
+
+  explicit RenderError(const std::string& details = "")
       : std::runtime_error(details), details(details) {}
-  RenderError(const std::string& file,
-              const std::string& lineno,
-              const std::string& details)
-      : std::runtime_error(file + ":" + lineno + " " + details), details(details) {}
+  explicit RenderError(const std::string& file,
+                       const std::string& lineno,
+                       const std::string& details)
+      : std::runtime_error(details + " " + formatFileLineString(file, lineno))
+      , details(details) {}
   std::string getDetails() const { return details; }
 
  private:
@@ -36,24 +46,44 @@ class OutOfGpuMemoryError : public RenderError {
       : RenderError("OutOfGpuMemoryError" + (details.length() ? ": " + details : "")) {}
 };
 
+struct RenderErrorLogger {
+  const bool logging_enabled = false;
+  explicit RenderErrorLogger(const bool enable_logging)
+      : logging_enabled(enable_logging) {}
+  virtual ~RenderErrorLogger() {}
+  virtual std::string getLogMsg() const { return ""; };
+  virtual std::string getExceptionMsg() const = 0;
+};
+
+inline RenderError buildAndLogRenderError(const std::string& file,
+                                          const std::string& lineno,
+                                          const std::string& errstr) {
+  LOG(ERROR) << errstr << " " << RenderError::formatFileLineString(file, lineno);
+  return RenderError(errstr);
+}
+
+inline RenderError buildAndLogRenderError(const std::string& file,
+                                          const std::string& lineno,
+                                          const RenderErrorLogger& logger) {
+  if (logger.logging_enabled) {
+    LOG(ERROR) << logger.getLogMsg() << " "
+               << RenderError::formatFileLineString(file, lineno);
+    return RenderError(logger.getExceptionMsg());
+  }
+  return RenderError(file, lineno, logger.getExceptionMsg());
+}
+
 }  // namespace GfxDriver
 
-#define RUNTIME_EX_ASSERT(condition, errstr)                   \
-  (condition) ? (void)0 : ([&]() {                             \
-    LOG(ERROR) << errstr;                                      \
-    throw ::GfxDriver::RenderError(                            \
-        __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr); \
-  }())
+#define RUNTIME_EX_ASSERT(condition, errobj)                   \
+  if (!(condition)) {                                          \
+    throw GfxDriver::buildAndLogRenderError(                   \
+        __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj); \
+  }
 
-#define RUNTIME_EX_ASSERT_NO_LOG(condition, errstr)            \
-  (condition) ? (void)0 : ([&]() {                             \
-    throw ::GfxDriver::RenderError(                            \
-        __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr); \
-  }())
-
-#define THROW_RUNTIME_EX(errstr) \
-  LOG(ERROR) << errstr;          \
-  throw ::GfxDriver::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);
+#define THROW_RUNTIME_EX(errobj)             \
+  throw ::GfxDriver::buildAndLogRenderError( \
+      __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj);
 
 #define THROW_RUNTIME_EX_NO_LOG(errstr) \
   throw ::GfxDriver::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);

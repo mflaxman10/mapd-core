@@ -110,7 +110,6 @@ bool LdapServer::authenticate_user(const std::string& userName,
     using LDAPConfig = struct ldapexample_config;
     struct ldapexample_config {
       int verbose;
-      char ldap_url[10240];
       const char* ldap_ca;
       int ldap_tls;
       int ldap_version;
@@ -141,7 +140,6 @@ bool LdapServer::authenticate_user(const std::string& userName,
     // add the search portion to the URI
     std::string fullURI =
         boost::regex_replace(authMetadata_.ldapQueryUrl, usernameRE, userName);
-    strncpy(config.ldap_url, fullURI.c_str(), 10240);
 
     config.ldap_version = LDAP_VERSION3;
     timeoutp = NULL;
@@ -150,13 +148,6 @@ bool LdapServer::authenticate_user(const std::string& userName,
       LOG(ERROR) << "Invalid LDAP query URL: " << fullURI;
       return false;
     };
-
-    snprintf(config.ldap_url,
-             10240,
-             "%s://%s:%i",
-             config.ludp->lud_scheme,
-             config.ludp->lud_host,
-             config.ludp->lud_port);
 
     ldap_search_ext(ldp,                      // LDAP            * ld
                     config.ludp->lud_dn,      // char            * base

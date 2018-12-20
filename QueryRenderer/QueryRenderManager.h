@@ -125,7 +125,7 @@ class QueryRenderManager {
       const std::string& polyTableName,
       const std::string& queryStr,
       const size_t gpuIdx,
-      const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& RowsAndPolysPerRenderGroup);
   void setPolyTableCacheFirstVertPerRow(const std::string& polyTableName,
                                         const size_t gpuIdx,
                                         FirstVertPerRow&& firstVertPerRowMoved);
@@ -183,7 +183,7 @@ class QueryRenderManager {
   void setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
       const std::string& polyTableName,
       const size_t gpuIdx,
-      const RowsAndPolysPerRenderGroup& RowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& RowsAndPolysPerRenderGroup);
 
   // release in-situ poly buffers for rendering (INCOMPLETE)
   void releasePolyTableInSituBuffersForRendering(

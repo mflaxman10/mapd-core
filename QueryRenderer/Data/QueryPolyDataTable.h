@@ -27,7 +27,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   virtual void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,
-      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
   virtual const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
       const GpuId& gpuId) const;
 
@@ -36,8 +36,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   PolyTableByteData getPolyBufferByteData(const GpuId& gpuId) const;
   PolyTableDataInfo getPolyBufferData(const GpuId& gpuId) const;
-
-  BaseQueryPolyDataTable& operator=(const BaseQueryPolyDataTable& rhs);
 
   void _cleanupGpuResources();
 
@@ -49,7 +47,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryIndirectVboShPtr ivbo_lines;
     QueryIndirectVboShPtr ivbo_polys;
     QueryIndirectVboShPtr ivbo_bounds;
-    RowsAndPolysPerRenderGroup rows_and_polys_per_render_group;
+    RowsAndPolysPerRenderGroupUqPtr rows_and_polys_per_render_group;
 
     explicit PerGpuData(RootPerGpuData& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
@@ -162,7 +160,6 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
 
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
-  BaseQueryPolyDataTable::PerGpuDataMap& getAllQueryBuffers() { return _perGpuData; }
   void clear();
   BaseQueryPolyDataTable::PerGpuData& setUsedGpu(RootPerGpuData& rootData);
 
@@ -220,7 +217,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,
-      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
   const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
       const GpuId& gpuId) const;
 

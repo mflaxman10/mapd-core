@@ -168,12 +168,12 @@ BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId)
 
 void BaseQueryPolyDataTable::setRowsAndPolysPerRenderGroup(
     const GpuId& gpuId,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
                         " in per-gpu resources.");
-  itr->second.rows_and_polys_per_render_group = rowsAndPolysPerRenderGroup;
+  itr->second.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
 }
 
 const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRenderGroup(
@@ -182,7 +182,11 @@ const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRend
   RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                     _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
                         " in per-gpu resources.");
-  return itr->second.rows_and_polys_per_render_group;
+  RUNTIME_EX_ASSERT(itr->second.rows_and_polys_per_render_group,
+                    _printInfo(true) +
+                        ": Rows/polys per render group is undefined for gpu " +
+                        std::to_string(gpuId) + " in per-gpu resources.");
+  return *itr->second.rows_and_polys_per_render_group;
 }
 
 std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
@@ -231,13 +235,6 @@ PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId& gpuId) 
   bufferData.numDataBytes = (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
 
   return bufferData;
-}
-
-BaseQueryPolyDataTable& BaseQueryPolyDataTable::operator=(
-    const BaseQueryPolyDataTable& rhs) {
-  _perGpuData = rhs._perGpuData;
-
-  return *this;
 }
 
 std::string BaseQueryPolyDataTable::_printInfo(bool useClassSuffix) const {
@@ -324,8 +321,7 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
           if (item->hasRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name)) {
             // and move it over (avoid copy)
             rtn.first->second.rows_and_polys_per_render_group =
-                std::move(item->extractRowsAndPolysPerRenderGroupForDataTable(
-                    vega_data_table_name));
+                item->extractRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name);
           }
         } else {
           unusedGpus.push_back(item->getGpuId());
@@ -343,13 +339,13 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
 }
 
 void BaseQueryPolyDataTable::_cleanupGpuResources() {
-  for (auto& _perGpuDataItem : _perGpuData) {
-    _perGpuDataItem.second.vbo = nullptr;
-    _perGpuDataItem.second.ssbo = nullptr;
-    _perGpuDataItem.second.ivbo_lines = nullptr;
-    _perGpuDataItem.second.ivbo_polys = nullptr;
-    _perGpuDataItem.second.ivbo_bounds = nullptr;
-    _perGpuDataItem.second.rows_and_polys_per_render_group.clear();
+  for (auto& perGpuDataItem : _perGpuData) {
+    perGpuDataItem.second.vbo = nullptr;
+    perGpuDataItem.second.ssbo = nullptr;
+    perGpuDataItem.second.ivbo_lines = nullptr;
+    perGpuDataItem.second.ivbo_polys = nullptr;
+    perGpuDataItem.second.ivbo_bounds = nullptr;
+    perGpuDataItem.second.rows_and_polys_per_render_group = nullptr;
   }
 }
 
@@ -1055,17 +1051,17 @@ SqlQueryPolyDataTableJSON::operator std::string() const {
 
 void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
     const GpuId& gpuId,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   if (_query_was_in_situ) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
         _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
-    itr->second.rows_and_polys_per_render_group = rowsAndPolysPerRenderGroup;
+    itr->second.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
     return;
   }
   CHECK(_sqlCache);
-  _sqlCache->setRowsAndPolysPerRenderGroup(gpuId, rowsAndPolysPerRenderGroup);
+  _sqlCache->setRowsAndPolysPerRenderGroup(gpuId, std::move(rowsAndPolysPerRenderGroup));
 }
 
 const RowsAndPolysPerRenderGroup&
@@ -1075,7 +1071,11 @@ SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) con
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
         _printInfo(true) + ": Cannot find poly data on gpu " + std::to_string(gpuId));
-    return itr->second.rows_and_polys_per_render_group;
+    RUNTIME_EX_ASSERT(itr->second.rows_and_polys_per_render_group,
+                      _printInfo(true) +
+                          ": Rows/polys per render group is undefined on gpu " +
+                          std::to_string(gpuId));
+    return *itr->second.rows_and_polys_per_render_group;
   }
   CHECK(_sqlCache);
   return _sqlCache->getRowsAndPolysPerRenderGroup(gpuId);

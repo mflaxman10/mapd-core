@@ -1520,7 +1520,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     // also find a place to typedef the map type (ugh)
     //
 
-    ::QueryRenderer::RowsAndPolysPerRenderGroup rowsAndPolysPerRenderGroup;
+    auto rowsAndPolysPerRenderGroup =
+        std::make_unique<::QueryRenderer::RowsAndPolysPerRenderGroup>();
 
     START_RENDERER_TIMER(count_rows_polys_per_render_group_timer);
     for (size_t i = 0; i < row_count; i++) {
@@ -1528,12 +1529,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       if (ri.renderGroup < 0) {
         continue;
       }
-      auto it = rowsAndPolysPerRenderGroup.find(ri.renderGroup);
-      if (it != rowsAndPolysPerRenderGroup.end()) {
+      auto it = rowsAndPolysPerRenderGroup->find(ri.renderGroup);
+      if (it != rowsAndPolysPerRenderGroup->end()) {
         it->second.first++;
         it->second.second += ri.numPolys;
       } else {
-        rowsAndPolysPerRenderGroup[ri.renderGroup] = {1, ri.numPolys};
+        (*rowsAndPolysPerRenderGroup)[ri.renderGroup] = {1, ri.numPolys};
       }
     }
     STOP_RENDERER_TIMER(count_rows_polys_per_render_group_timer,
@@ -1764,7 +1765,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
       // attach these also (separate API now to support in-situ mode where all this
       // happens in a different order)
       render_manager_->setPolyTableCacheRowsAndPolysPerRenderGroup(
-          poly_table_name, queryStr, gpuId, rowsAndPolysPerRenderGroup);
+          poly_table_name, queryStr, gpuId, std::move(rowsAndPolysPerRenderGroup));
       render_manager_->setPolyTableCacheFirstVertPerRow(
           poly_table_name,
           gpuId,
@@ -1792,7 +1793,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                               polyByteData,
                                               nullptr);
         render_manager_->setPolyTableCacheRowsAndPolysPerRenderGroup(
-            poly_table_name, queryStr, gpuId, rowsAndPolysPerRenderGroup);
+            poly_table_name, queryStr, gpuId, std::move(rowsAndPolysPerRenderGroup));
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
       }
 
@@ -2313,18 +2314,19 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
 
         // build map of rows and polys per render group
         // PolyMark::draw needs this to break up the draw sequence
-        ::QueryRenderer::RowsAndPolysPerRenderGroup rowsAndPolysPerRenderGroup;
+        auto rowsAndPolysPerRenderGroup =
+            std::make_unique<::QueryRenderer::RowsAndPolysPerRenderGroup>();
         for (size_t i = 0; i < active_render_groups.size(); i++) {
           uint32_t rg = active_render_groups[i];
           uint32_t nr = num_rows_per_active_render_group[i];
           uint32_t np = num_polys_per_active_render_group[i];
           CHECK(nr > 0 && np > 0);
-          rowsAndPolysPerRenderGroup[rg] = std::make_pair(nr, np);
+          (*rowsAndPolysPerRenderGroup)[rg] = std::make_pair(nr, np);
         }
 
         // attach this also
         render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
-            vega_data_table_name, gpuId, rowsAndPolysPerRenderGroup);
+            vega_data_table_name, gpuId, std::move(rowsAndPolysPerRenderGroup));
 
         // map buffers back to GL for rendering
         render_manager_->releasePolyTableInSituBuffersForRendering(

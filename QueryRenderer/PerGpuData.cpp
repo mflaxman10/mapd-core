@@ -156,7 +156,7 @@ TmpPolyBufferWkPtrs& RootPerGpuData::createTmpPolyBuffersForDataTable(
 void RootPerGpuData::createRowsAndPolysPerRenderGroupForDataTable(
     const std::string& data_table_name,
 
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   // capture the rowsAndPolysPerRenderGroup data for this data table
   auto itr = _tmpRowsAndPolysPerRenderGroupMap.find(data_table_name);
   RUNTIME_EX_ASSERT(itr == _tmpRowsAndPolysPerRenderGroupMap.end(),
@@ -164,8 +164,8 @@ void RootPerGpuData::createRowsAndPolysPerRenderGroupForDataTable(
                         "\" already allocated. Possible failed poly render.");
   // store in the temp table; this takes a copy but it will be std::move'd from here into
   // the BQPDT PerGpuData later
-  _tmpRowsAndPolysPerRenderGroupMap.insert(
-      std::make_pair(data_table_name, rowsAndPolysPerRenderGroup));
+  _tmpRowsAndPolysPerRenderGroupMap.emplace(
+      std::make_pair(data_table_name, std::move(rowsAndPolysPerRenderGroup)));
 }
 
 bool RootPerGpuData::hasRowsAndPolysPerRenderGroupForDataTable(
@@ -174,16 +174,16 @@ bool RootPerGpuData::hasRowsAndPolysPerRenderGroupForDataTable(
          _tmpRowsAndPolysPerRenderGroupMap.end();
 }
 
-RowsAndPolysPerRenderGroup&&
+RowsAndPolysPerRenderGroupUqPtr
 RootPerGpuData::extractRowsAndPolysPerRenderGroupForDataTable(
     const std::string& data_table_name) {
   auto itr = _tmpRowsAndPolysPerRenderGroupMap.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr == _tmpRowsAndPolysPerRenderGroupMap.end(),
+  RUNTIME_EX_ASSERT(itr != _tmpRowsAndPolysPerRenderGroupMap.end(),
                     "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
                         "\" does not exist.");
-  auto&& tmp = std::move(itr->second);
+  auto tmp = std::move(itr->second);
   _tmpRowsAndPolysPerRenderGroupMap.erase(itr);
-  return std::move(tmp);
+  return tmp;
 }
 
 void RootPerGpuData::releaseLineAndPolyBuffers() {

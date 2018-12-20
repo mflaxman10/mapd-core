@@ -61,7 +61,7 @@ class SqlPolyQueryCacheMap {
       const GpuId gpuId,
       const std::string& polyTableName,
       const std::string& queryStr,
-      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
   void setFirstVertPerRow(const GpuId gpuId,
                           const std::string& polyTableName,
                           FirstVertPerRow&& firstVertPerRowMoved);

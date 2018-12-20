@@ -834,7 +834,7 @@ void SqlPolyQueryCacheMap::setRowsAndPolysPerRenderGroup(
     GpuId gpuId,
     const std::string& polyTableName,
     const std::string& queryStr,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(),
                     "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
@@ -847,8 +847,8 @@ void SqlPolyQueryCacheMap::setRowsAndPolysPerRenderGroup(
                     "Cannot find poly cached data for table " + polyTableName +
                         " with sql " + queryStr);
 
-  sqlitr->sqlPolyDataTablePtr->setRowsAndPolysPerRenderGroup(gpuId,
-                                                             rowsAndPolysPerRenderGroup);
+  sqlitr->sqlPolyDataTablePtr->setRowsAndPolysPerRenderGroup(
+      gpuId, std::move(rowsAndPolysPerRenderGroup));
 }
 
 void SqlPolyQueryCacheMap::setFirstVertPerRow(GpuId gpuId,

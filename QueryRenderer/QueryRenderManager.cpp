@@ -161,10 +161,10 @@ PolyBufferPtrs createThePolyTableBuffers(const std::string& data_table_name,
 
 void setThePolyTableRowsAndPolysPerRenderGroup(
     const std::string& data_table_name,
-    const RowsAndPolysPerRenderGroup& rows_polys_per_render_group,
+    RowsAndPolysPerRenderGroupUqPtr&& rows_polys_per_render_group,
     RootPerGpuData& per_gpu_data) {
-  per_gpu_data.createRowsAndPolysPerRenderGroupForDataTable(data_table_name,
-                                                            rows_polys_per_render_group);
+  per_gpu_data.createRowsAndPolysPerRenderGroupForDataTable(
+      data_table_name, std::move(rows_polys_per_render_group));
 }
 
 void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs,
@@ -930,7 +930,7 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
     const std::string& polyTableName,
     const std::string& queryStr,
     const size_t gpuIdx,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -948,11 +948,12 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
-      _gpuCache->polyCacheMap->setRowsAndPolysPerRenderGroup(_gpuCache,
-                                                             inOrder[gpuIdx]->getGpuId(),
-                                                             polyTableName,
-                                                             queryStr,
-                                                             rowsAndPolysPerRenderGroup);
+      _gpuCache->polyCacheMap->setRowsAndPolysPerRenderGroup(
+          _gpuCache,
+          inOrder[gpuIdx]->getGpuId(),
+          polyTableName,
+          queryStr,
+          std::move(rowsAndPolysPerRenderGroup));
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache->polyCacheMap->deleteCache(polyTableName, queryStr);
       throw e;
@@ -1301,7 +1302,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableInSituBuffersCudaHandles(
 void QueryRenderManager::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
     const std::string& polyTableName,
     const size_t gpuIdx,
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup) {
+    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
   CHECK(_gpuCache && _gpuCache->perGpuData);
@@ -1314,7 +1315,7 @@ void QueryRenderManager::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
   // just updating CPU data, does not need to run on render thread (but still under the
   // render mutex)
   setThePolyTableRowsAndPolysPerRenderGroup(
-      polyTableName, rowsAndPolysPerRenderGroup, *inOrder[gpuIdx]);
+      polyTableName, std::move(rowsAndPolysPerRenderGroup), *inOrder[gpuIdx]);
 }
 
 void QueryRenderManager::releasePolyTableInSituBuffersForRendering(

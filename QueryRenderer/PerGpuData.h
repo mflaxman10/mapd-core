@@ -54,7 +54,7 @@ struct TmpLineBufferWkPtrs {
 
 typedef std::unordered_map<std::string, TmpPolyBufferWkPtrs> TmpPolyBufferWkPtrMap;
 typedef std::unordered_map<std::string, TmpLineBufferWkPtrs> TmpLineBufferWkPtrMap;
-typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroup>
+typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>
     TmpRowsAndPolysPerRenderGroupMap;
 
 class RootPerGpuData : private boost::noncopyable {
@@ -121,10 +121,10 @@ class RootPerGpuData : private boost::noncopyable {
       const std::string& data_table_name);
   void createRowsAndPolysPerRenderGroupForDataTable(
       const std::string& data_table_name,
-      const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
 
   bool hasRowsAndPolysPerRenderGroupForDataTable(const std::string& data_table_name);
-  RowsAndPolysPerRenderGroup&& extractRowsAndPolysPerRenderGroupForDataTable(
+  RowsAndPolysPerRenderGroupUqPtr extractRowsAndPolysPerRenderGroupForDataTable(
       const std::string& data_table_name);
   void releaseLineAndPolyBuffers();
 

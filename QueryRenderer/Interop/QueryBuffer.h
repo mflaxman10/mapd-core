@@ -88,6 +88,7 @@ struct LineCudaHandles {
 
 // extra data passed to poly cache
 using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>>;
+using RowsAndPolysPerRenderGroupUqPtr = std::unique_ptr<RowsAndPolysPerRenderGroup>;
 using FirstVertPerRow = std::vector<size_t>;
 
 class QueryBuffer {

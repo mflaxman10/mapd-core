@@ -1398,9 +1398,9 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
 
   if (cudaMgr) {
     RUNTIME_EX_ASSERT(
-        numGpus <= static_cast<int32_t>(cudaMgr->deviceProperties.size()),
+        numGpus <= static_cast<int32_t>(cudaMgr->getAllDeviceProperties().size()),
         "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-            std::to_string(cudaMgr->deviceProperties.size()) +
+            std::to_string(cudaMgr->getAllDeviceProperties().size()) +
             ", num GL devices: " + std::to_string(numGpus));
   }
 
@@ -1450,8 +1450,9 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
                    CU_GL_DEVICE_LIST_ALL);
     CHECK(cudaDeviceCount == 1) << "Expected 1 compatible cuda device for gl context "
                                 << i << " but got " << cudaDeviceCount;
-    RUNTIME_EX_ASSERT(cudaDevices[0] == cudaMgr->deviceProperties[i - startDevice].device,
-                      "There's a synchronization issue between CUDA/OpenGL devices");
+    RUNTIME_EX_ASSERT(
+        cudaDevices[0] == cudaMgr->getAllDeviceProperties()[i - startDevice].device,
+        "There's a synchronization issue between CUDA/OpenGL devices");
 #endif
   }
 

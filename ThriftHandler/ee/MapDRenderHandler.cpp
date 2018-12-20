@@ -54,7 +54,7 @@ void init_render_allocator(RenderInfo& render_info,
     // which is required
     const auto cuda_mgr = catalog.get_dataMgr().getCudaMgr();
     CHECK(cuda_mgr);
-    const auto& dev_props = cuda_mgr->deviceProperties;
+    const auto& dev_props = cuda_mgr->getAllDeviceProperties();
 
     size_t t_cuda_block_size = mapd_parameters.cuda_block_size;
     size_t t_cuda_grid_size = mapd_parameters.cuda_grid_size;

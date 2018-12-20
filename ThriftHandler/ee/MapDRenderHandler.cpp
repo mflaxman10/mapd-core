@@ -52,7 +52,7 @@ void init_render_allocator(RenderInfo& render_info,
     // Had to pull that code out as the Executor might not
     // have been properly initialized with a catalog yet,
     // which is required
-    const auto cuda_mgr = catalog.get_dataMgr().getCudaMgr();
+    const auto cuda_mgr = catalog.getDataMgr().getCudaMgr();
     CHECK(cuda_mgr);
     const auto& dev_props = cuda_mgr->getAllDeviceProperties();
 

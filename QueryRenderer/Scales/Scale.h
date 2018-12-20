@@ -236,8 +236,8 @@ class BaseScale : public JSONRefObject {
     _jsonPath = objPath;
   }
 
-  virtual void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const;
+  virtual void _toJSONInternal(rapidjson::Value& obj,
+                               rapidjson::Document::AllocatorType& allocator) const;
 
   inline std::string _getNullGLSLAttrName(const std::string& extraSuffix) const {
     return "nullDomainVal_" + this->_name + extraSuffix;
@@ -729,13 +729,13 @@ class Scale : public BaseScale {
         activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);
   }
 
-  virtual void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
-    BaseScale::_evalToJSONInternal(writer);
+  virtual void _toJSONInternal(rapidjson::Value& obj,
+                               rapidjson::Document::AllocatorType& allocator) const {
+    BaseScale::_toJSONInternal(obj, allocator);
     if (_useNullVal) {
       // TODO(croot): expose "nullValue" as a constant somewhere;
-      writer.Key("nullValue");
-      RapidJSONUtils::writeValToJSON(writer, _nullVal);
+      obj.AddMember(
+          "nullValue", RapidJSONUtils::valToJSON(_nullVal, allocator), allocator);
     }
   }
 
@@ -982,12 +982,11 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return drUpdated;
   }
 
-  virtual void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
-    Scale<DomainType, RangeType>::_evalToJSONInternal(writer);
+  virtual void _toJSONInternal(rapidjson::Value& obj,
+                               rapidjson::Document::AllocatorType& allocator) const {
+    Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
     // TODO(croot): move the "clamp" prop name into a const somewhere.
-    writer.Key("clamp");
-    writer.Bool(_useClamp);
+    obj.AddMember("clamp", _useClamp, allocator);
   }
 
  private:
@@ -1271,12 +1270,11 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     return std::pow(val, exponent);
   }
 
-  void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const final {
-    QuantitativeScale<DomainType, RangeType>::_evalToJSONInternal(writer);
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const final {
+    QuantitativeScale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
     // TODO(croot): move the "exponent" prop name into a const somewhere.
-    writer.Key("exponent");
-    writer.Double(_exponent);
+    obj.AddMember("exponent", _exponent, allocator);
   }
 };
 
@@ -1505,12 +1503,12 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
   }
 
-  void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const final {
-    Scale<DomainType, RangeType>::_evalToJSONInternal(writer);
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const final {
+    Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
     // TODO(croot): expose "default" as a constant somewhere;
-    writer.Key("default");
-    RapidJSONUtils::writeValToJSON(writer, _defaultVal);
+    obj.AddMember(
+        "default", RapidJSONUtils::valToJSON(_defaultVal, allocator), allocator);
   }
 };
 

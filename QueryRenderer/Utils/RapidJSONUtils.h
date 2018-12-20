@@ -18,6 +18,7 @@
 namespace QueryRenderer {
 
 struct RapidJSONUtils {
+  inline static std::string getNullStr() { return "NULL"; }
   typedef std::unique_ptr<rapidjson::Value> JsonCacheUqPtr;
 
   static std::string getPointerPath(const rapidjson::Pointer& ptr);
@@ -95,24 +96,32 @@ struct RapidJSONUtils {
     return rtn;
   }
 
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const bool val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const std::string& val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const int val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const unsigned val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const int64_t val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const uint64_t val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const float val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const double val);
-  static void writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                             const AnyDataType& val);
+  template <typename T,
+            typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  static rapidjson::Value valToJSON(const T val,
+                                    rapidjson::Document::AllocatorType& allocator) {
+    if (val == getNullValue<T>()) {
+      return valToJSON(getNullStr(), allocator);
+    }
+    return rapidjson::Value(val);
+  }
+
+  static rapidjson::Value valToJSON(const std::string& val,
+                                    rapidjson::Document::AllocatorType& allocator);
+
+  template <
+      class T,
+      typename std::enable_if<std::integral_constant<
+          bool,
+          ::GfxDriver::Colors::is_color<T>::value ||
+              ::GfxDriver::Colors::is_color_union<T>::value>::value>::type* = nullptr>
+  static rapidjson::Value valToJSON(const T& val,
+                                    rapidjson::Document::AllocatorType& allocator) {
+    return valToJSON(std::string(val), allocator);
+  }
+
+  static rapidjson::Value valToJSON(const AnyDataType& val,
+                                    rapidjson::Document::AllocatorType& allocator);
 };
 
 }  // namespace QueryRenderer

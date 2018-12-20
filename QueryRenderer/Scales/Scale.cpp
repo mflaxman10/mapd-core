@@ -1019,70 +1019,71 @@ void BaseScale::_postJSONUpdate() {
   }
 }
 
-void BaseScale::_evalToJSONInternal(
-    rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
-  writer.Key("type");
-  writer.String(makeLowerCase(to_string(_type)).c_str());
+void BaseScale::_toJSONInternal(rapidjson::Value& obj,
+                                rapidjson::Document::AllocatorType& allocator) const {
+  obj.AddMember(
+      "type", RapidJSONUtils::valToJSON(to_string(_type), allocator), allocator);
 
   auto domainPtr = getDomainData(true);
   CHECK(domainPtr);
-  domainPtr->evalToJSON(writer);
+  obj.AddMember("domain", domainPtr->toJSON(allocator), allocator);
   auto rangePtr = getRangeData(true);
   CHECK(rangePtr);
-  rangePtr->evalToJSON(writer);
+  obj.AddMember("range", rangePtr->toJSON(allocator), allocator);
 
   if (_accumType != AccumulatorType::UNDEFINED) {
-    writer.Key("accumulator");
-    writer.String(makeLowerCase(to_string(_accumType)).c_str());
+    obj.AddMember("accumulator",
+                  RapidJSONUtils::valToJSON(to_string(_accumType), allocator),
+                  allocator);
     switch (_accumType) {
-      case AccumulatorType::PCT:
-        writer.Key("pctCategory");
+      case AccumulatorType::PCT: {
+        rapidjson::Value pct;
         if (_pctCatValPtr) {
-          RapidJSONUtils::writeValToJSON(writer, *_pctCatValPtr);
+          pct = RapidJSONUtils::valToJSON(*_pctCatValPtr, allocator);
         } else {
-          RapidJSONUtils::writeValToJSON(writer, "undefined");
+          pct = rapidjson::Value("undefined");
         }
+        obj.AddMember("pctCategory", pct, allocator);
         if (_pctMarginValPtr) {
-          writer.Key("pctCategoryMargin");
-          RapidJSONUtils::writeValToJSON(writer, *_pctMarginValPtr);
+          obj.AddMember("pctCategoryMargin",
+                        RapidJSONUtils::valToJSON(*_pctMarginValPtr, allocator),
+                        allocator);
         }
-        break;
-      case AccumulatorType::DENSITY:
-        writer.Key("minDensityCnt");
+      } break;
+      case AccumulatorType::DENSITY: {
+        rapidjson::Value densityv;
         if (!_findMinDensity) {
-          RapidJSONUtils::writeValToJSON(writer, _minDensity);
+          densityv = _minDensity;
         } else {
           if (_accumStats) {
             if (_numMinStdDev) {
-              RapidJSONUtils::writeValToJSON(
-                  writer,
-                  std::max(double(_accumStats->min),
-                           _accumStats->avg - _numMinStdDev * _accumStats->stddev));
+              densityv = std::max(double(_accumStats->min),
+                                  _accumStats->avg - _numMinStdDev * _accumStats->stddev);
             } else {
-              RapidJSONUtils::writeValToJSON(writer, _accumStats->min);
+              densityv = _accumStats->min;
             }
           } else {
-            RapidJSONUtils::writeValToJSON(writer, "undefined");
+            densityv = "undefined";
           }
         }
-        writer.Key("maxDensityCnt");
+        obj.AddMember("minDensityCnt", densityv, allocator);
+        // TODO(croot): make sure this doesn't mess up the min value added above
         if (!_findMaxDensity) {
-          RapidJSONUtils::writeValToJSON(writer, _maxDensity);
+          densityv = _maxDensity;
         } else {
           if (_accumStats) {
             if (_numMaxStdDev) {
-              RapidJSONUtils::writeValToJSON(
-                  writer,
-                  std::min(double(_accumStats->max),
-                           _accumStats->avg + _numMaxStdDev * _accumStats->stddev));
+              densityv = std::min(double(_accumStats->max),
+                                  _accumStats->avg + _numMaxStdDev * _accumStats->stddev);
             } else {
-              RapidJSONUtils::writeValToJSON(writer, _accumStats->max);
+              densityv = _accumStats->max;
             }
           } else {
-            RapidJSONUtils::writeValToJSON(writer, "undefined");
+            densityv = "undefined";
           }
         }
-        break;
+        obj.AddMember("maxDensityCnt", densityv, allocator);
+      } break;
       case AccumulatorType::MIN:
       case AccumulatorType::MAX:
       case AccumulatorType::BLEND:

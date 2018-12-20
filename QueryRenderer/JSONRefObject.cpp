@@ -2,6 +2,20 @@
 
 namespace QueryRenderer {
 
+rapidjson::Value JSONRefObject::toJSON(
+    rapidjson::Document::AllocatorType* allocator) const {
+  std::unique_ptr<rapidjson::Document> d;
+  if (!allocator) {
+    d = std::make_unique<rapidjson::Document>();
+    allocator = &d->GetAllocator();
+  }
+  rapidjson::Value obj(rapidjson::kObjectType);
+  rapidjson::Value namev(_name.c_str(), _name.length(), *allocator);
+  obj.AddMember("name", namev, *allocator);
+  _toJSONInternal(obj, *allocator);
+  return obj;
+}
+
 std::string to_string(const RefType refType) {
   switch (refType) {
     case RefType::DATA:

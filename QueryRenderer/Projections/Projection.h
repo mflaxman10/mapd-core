@@ -86,8 +86,8 @@ class Projection : public JSONRefObject {
     return "VegaProjection(name: " + _name + ") " + std::string(_ctx->getRenderSession());
   }
 
-  virtual void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const final {
     // TODO(adb)
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Evaluate projection to JSON is not supported.");

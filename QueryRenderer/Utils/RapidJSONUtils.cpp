@@ -24,10 +24,6 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
   auto convval = static_cast<FromType>(static_cast<ToType>(val)) == val;
   return convval <= val && convval >= val;
 }
-
-inline const char* getNullStr() {
-  return "NULL";
-}
 }  // namespace
 
 std::string RapidJSONUtils::getPointerPath(const rapidjson::Pointer& ptr) {
@@ -368,113 +364,46 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
   return baseDataType;
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const bool val) {
-  writer.Bool(val);
+rapidjson::Value RapidJSONUtils::valToJSON(
+    const std::string& val,
+    rapidjson::Document::AllocatorType& allocator) {
+  return rapidjson::Value(val.c_str(), val.length(), allocator);
 }
 
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const std::string& val) {
-  writer.String(val.c_str());
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const int val) {
-  if (val == getNullValue<int>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Int(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const unsigned val) {
-  if (val == getNullValue<unsigned int>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Uint(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const int64_t val) {
-  if (val == getNullValue<int64_t>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Int64(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const uint64_t val) {
-  if (val == getNullValue<uint64_t>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Uint64(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const float val) {
-  if (val == getNullValue<float>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Double(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const double val) {
-  if (val == getNullValue<double>()) {
-    writer.String(getNullStr());
-  } else {
-    writer.Double(val);
-  }
-}
-
-void RapidJSONUtils::writeValToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer,
-                                    const AnyDataType& val) {
+rapidjson::Value RapidJSONUtils::valToJSON(
+    const AnyDataType& val,
+    rapidjson::Document::AllocatorType& allocator) {
   switch (val.getType()) {
     case QueryDataType::INT:
-      writeValToJSON(writer, val.getVal<int>());
-      break;
+      return valToJSON(val.getVal<int>(), allocator);
     case QueryDataType::UINT:
-      writeValToJSON(writer, val.getVal<unsigned int>());
-      break;
+      return valToJSON(val.getVal<unsigned int>(), allocator);
     case QueryDataType::FLOAT:
-      writeValToJSON(writer, val.getVal<float>());
-      break;
+      return valToJSON(val.getVal<float>(), allocator);
     case QueryDataType::INT64:
-      writeValToJSON(writer, val.getVal<int64_t>());
-      break;
+      return valToJSON(val.getVal<int64_t>(), allocator);
     case QueryDataType::UINT64:
-      writeValToJSON(writer, val.getVal<uint64_t>());
-      break;
+      return valToJSON(val.getVal<uint64_t>(), allocator);
     case QueryDataType::DOUBLE:
-      writeValToJSON(writer, val.getVal<double>());
-      break;
-    case QueryDataType::LINE_JOIN_ENUM: {
-      auto enumVal = static_cast<LineJoinType>(val.getVal<int>());
-      writer.String(makeLowerCase(to_string(enumVal)).c_str());
-    } break;
-    case QueryDataType::SYMBOL_SHAPE_ENUM: {
-      auto enumVal = static_cast<SymbolShapeType>(val.getVal<int>());
-      writer.String(makeLowerCase(to_string(enumVal)).c_str());
-    } break;
-    case QueryDataType::COLOR: {
-      writer.String(
-          std::string(val.getColorRef<::GfxDriver::Colors::ColorUnion>()).c_str());
-    } break;
+      return valToJSON(val.getVal<double>(), allocator);
+    case QueryDataType::LINE_JOIN_ENUM:
+      return valToJSON(
+          makeLowerCase(to_string(static_cast<LineJoinType>(val.getVal<int>()))),
+          allocator);
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+      return valToJSON(
+          makeLowerCase(to_string(static_cast<SymbolShapeType>(val.getVal<int>()))),
+          allocator);
+    case QueryDataType::COLOR:
+      return valToJSON(val.getColorRef<::GfxDriver::Colors::ColorUnion>(), allocator);
     case QueryDataType::STRING:
-      writer.String(val.getStringVal().c_str());
-      break;
+      return valToJSON(val.getStringVal(), allocator);
     case QueryDataType::BOOL:
-      writer.Bool(val.getVal<bool>());
-      break;
+      return valToJSON(val.getVal<bool>(), allocator);
     case QueryDataType::LINE_DOUBLE:
     case QueryDataType::POLYGON_DOUBLE:
       CHECK(false) << "Unsupported type " << to_string(val.getType());
   }
+  return rapidjson::Value();
 }
-
 }  // namespace QueryRenderer

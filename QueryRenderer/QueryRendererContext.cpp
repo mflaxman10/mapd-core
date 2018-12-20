@@ -646,32 +646,34 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
 std::string QueryRendererContext::getVegaMetaData() const {
   rapidjson::StringBuffer s;
   rapidjson::Writer<rapidjson::StringBuffer> writer(s);
-  writer.StartObject();
-  bool scale_write_begun = false;
+
+  rapidjson::Document d;
+  auto& allocator = d.GetAllocator();
+
+  d.SetObject();
+  std::unique_ptr<rapidjson::Value> arrval;
   std::unordered_set<std::string> visited_scales;
   std::for_each(
       _geomConfigs.begin(),
       _geomConfigs.end(),
-      [&writer, &scale_write_begun, &visited_scales](const GeomConfigShPtr& geomConfig) {
+      [&arrval, &allocator, &visited_scales](const GeomConfigShPtr& geomConfig) {
         const auto scales = geomConfig->getScaleRefs();
         for (const auto& scale : scales) {
           if ((scale->hasDataRef() ||
                scale->getAccumulatorType() == AccumulatorType::DENSITY) &&
               visited_scales.find(scale->getName()) == visited_scales.end()) {
-            if (!scale_write_begun) {
-              writer.Key("scales");
-              writer.StartArray();
-              scale_write_begun = true;
+            if (!arrval) {
+              arrval = std::make_unique<rapidjson::Value>(rapidjson::kArrayType);
             }
-            scale->evalToJSON(writer);
+            arrval->PushBack(scale->toJSON(&allocator), allocator);
             visited_scales.insert(scale->getName());
           }
         }
       });
-  if (scale_write_begun) {
-    writer.EndArray();
+  if (arrval) {
+    d.AddMember("scales", *arrval, allocator);
   }
-  writer.EndObject();
+  d.Accept(writer);
   return s.GetString();
 }
 

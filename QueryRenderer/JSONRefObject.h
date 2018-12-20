@@ -16,13 +16,8 @@ class JSONRefObject {
   RefType getRefType() const { return _refType; }
   std::string getName() const { return _name; }
   const std::string& getNameRef() const { return _name; }
-  void evalToJSON(rapidjson::Writer<rapidjson::StringBuffer>& writer) const {
-    writer.StartObject();
-    writer.Key("name");
-    writer.String(_name.c_str());
-    _evalToJSONInternal(writer);
-    writer.EndObject();
-  }
+
+  rapidjson::Value toJSON(rapidjson::Document::AllocatorType* allocator = nullptr) const;
 
  protected:
   JSONRefObject(const RefType refType,
@@ -36,8 +31,8 @@ class JSONRefObject {
  private:
   RefType _refType;
 
-  virtual void _evalToJSONInternal(
-      rapidjson::Writer<rapidjson::StringBuffer>& writer) const = 0;
+  virtual void _toJSONInternal(rapidjson::Value& obj,
+                               rapidjson::Document::AllocatorType& allocator) const = 0;
 };
 using RefObjWkPtr = std::shared_ptr<JSONRefObject>;
 using RefObjShPtr = std::shared_ptr<JSONRefObject>;

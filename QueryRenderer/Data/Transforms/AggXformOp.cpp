@@ -516,7 +516,7 @@ void AggMinOp::Evaluator::runOp(
 void AggMinOp::Evaluator::merge(const OpEvaluator& op) {
   const auto& op_results = op.getResults();
   checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::min(*(results_[0]), *(op_results[0]));
+  *(results_[0]) = std::min(*(results_[0]), *(op_results[0]), AnyDataType::isLessThan);
 }
 
 void AggMinOp::Evaluator::validateData(const AggDataList& data) {
@@ -572,7 +572,7 @@ void AggMaxOp::Evaluator::runOp(
 void AggMaxOp::Evaluator::merge(const OpEvaluator& op) {
   const auto& op_results = op.getResults();
   checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::max(*(results_[0]), *(op_results[0]));
+  *(results_[0]) = std::max(*(results_[0]), *(op_results[0]), AnyDataType::isGreaterThan);
 }
 
 void AggMaxOp::Evaluator::validateData(const AggDataList& data) {
@@ -654,8 +654,7 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
     const AggAvgOp* prnt_xform_op,
     const XformOp::EvaluatedDepOpMap& dependencyResults,
     const std::string& countattr,
-    const std::string& sumattr,
-    const std::string* const nullcountattr) {
+    const std::string& sumattr) {
   std::shared_ptr<Evaluator> op(new Evaluator(prnt_xform_op));
 
   auto cntitr = dependencyResults.find(countattr);
@@ -679,19 +678,8 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
       auto denom = cntresult[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
       if (!denom) {
-        if (nullcountattr) {
-          auto nullcnt_itr = dependencyResults.find(*nullcountattr);
-          if (nullcnt_itr != dependencyResults.end()) {
-            const auto& nullcnt_result = nullcnt_itr->second->getResults();
-            auto nullcnt = nullcnt_result[0]->getVal<uint64_t>();
-            if (nullcnt) {
-              op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT,
-                                                            getNullValue<float>())};
-              break;
-            }
-          }
-        }
-        op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, 0.0f)};
+        op->results_ = {
+            std::make_shared<AnyDataType>(QueryDataType::FLOAT, getNullValue<float>())};
       } else {
         op->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::FLOAT, sumresult[0]->getVal<float>() / denom)};
@@ -703,19 +691,8 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
       auto denom = cntresult[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
       if (!denom) {
-        if (nullcountattr) {
-          auto nullcnt_itr = dependencyResults.find(*nullcountattr);
-          if (nullcnt_itr != dependencyResults.end()) {
-            const auto& nullcnt_result = nullcnt_itr->second->getResults();
-            auto nullcnt = nullcnt_result[0]->getVal<uint64_t>();
-            if (nullcnt) {
-              op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE,
-                                                            getNullValue<double>())};
-              break;
-            }
-          }
-        }
-        op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, 0.0)};
+        op->results_ = {
+            std::make_shared<AnyDataType>(QueryDataType::DOUBLE, getNullValue<double>())};
       } else {
         op->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::DOUBLE, sumresult[0]->getVal<double>() / denom)};
@@ -738,15 +715,13 @@ const XformOp::EvalResult AggAvgOp::_evaluate(
     const std::string& evaluatorName,
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-  auto nullcntitr = depoutputs.find(XformOp::serializeOpType(OpType::COUNT_MISSING));
   try {
-    return {true,
-            Evaluator::create(
-                this,
-                dependencyResults,
-                depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
-                depoutputs.at(XformOp::serializeOpType(OpType::SUM)),
-                nullcntitr != depoutputs.end() ? &nullcntitr->second : nullptr)};
+    return {
+        true,
+        Evaluator::create(this,
+                          dependencyResults,
+                          depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
+                          depoutputs.at(XformOp::serializeOpType(OpType::SUM)))};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
@@ -818,7 +793,6 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     const XformOp::EvaluatedDepOpMap& dependencyResults,
     const std::string& countattr,
     const std::string& sqdiffsumattr,
-    const std::string* const nullcountattr,
     // if true, calculate population variance, otherwise sample variance
     const bool is_pop) {
   std::shared_ptr<Evaluator> op(new Evaluator(prnt_xform_op, is_pop));
@@ -842,27 +816,19 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
       auto denom = cntresult[0]->getVal<float>();
+      auto numerator = sumresult[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
-      if (!denom) {
-        if (nullcountattr) {
-          auto nullcnt_itr = dependencyResults.find(*nullcountattr);
-          if (nullcnt_itr != dependencyResults.end()) {
-            const auto& nullcnt_result = nullcnt_itr->second->getResults();
-            auto nullcnt = nullcnt_result[0]->getVal<uint64_t>();
-            if (nullcnt) {
-              op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT,
-                                                            getNullValue<float>())};
-              break;
-            }
-          }
-        }
+      if (!denom || isNullValue(numerator)) {
+        op->results_ = {
+            std::make_shared<AnyDataType>(QueryDataType::FLOAT, getNullValue<float>())};
+        break;
       }
       if (!is_pop) {
         denom -= 1;
       }
       float val = 0.0f;
       if (denom > 0) {
-        val = sumresult[0]->getVal<float>() / denom;
+        val = numerator / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
     } break;
@@ -870,27 +836,19 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
       auto denom = cntresult[0]->getVal<double>();
+      auto numerator = sumresult[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
-      if (!denom) {
-        if (nullcountattr) {
-          auto nullcnt_itr = dependencyResults.find(*nullcountattr);
-          if (nullcnt_itr != dependencyResults.end()) {
-            const auto& nullcnt_result = nullcnt_itr->second->getResults();
-            auto nullcnt = nullcnt_result[0]->getVal<uint64_t>();
-            if (nullcnt) {
-              op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE,
-                                                            getNullValue<double>())};
-              break;
-            }
-          }
-        }
+      if (!denom || isNullValue(numerator)) {
+        op->results_ = {
+            std::make_shared<AnyDataType>(QueryDataType::DOUBLE, getNullValue<double>())};
+        break;
       }
       if (!is_pop) {
         denom -= 1;
       }
       double val = 0.0f;
       if (denom > 0) {
-        val = sumresult[0]->getVal<double>() / denom;
+        val = numerator / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
     } break;
@@ -911,7 +869,6 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(
     const std::string& evaluatorName,
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-  auto nullcntitr = depoutputs.find(XformOp::serializeOpType(OpType::COUNT_MISSING));
   try {
     return {
         true,
@@ -919,7 +876,6 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(
                           dependencyResults,
                           depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
                           depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM)),
-                          nullcntitr != depoutputs.end() ? &nullcntitr->second : nullptr,
                           is_pop_)};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) +
@@ -1970,9 +1926,6 @@ XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(
     const CudaMappedBuffers::InputInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SUM), "sumval"}};
-  if (!inputInfo.typeInfo.get_notnull()) {
-    rtn.insert({XformOp::serializeOpType(OpType::COUNT_MISSING), "nullcntval"});
-  }
   return rtn;
 }
 
@@ -1998,18 +1951,6 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) 
                             std::forward_as_tuple(output),
                             std::forward_as_tuple(new AggValidOp(
                                 _prntXform.lock(), getInputInfo(), _visitedInputs)));
-    }
-  }
-
-  if (!opType || op == OpType::COUNT_MISSING) {
-    auto output_itr = depoutputs.find(XformOp::serializeOpType(OpType::COUNT_MISSING));
-    if (output_itr != depoutputs.end()) {
-      if (_dependentOps.find(output_itr->second) == _dependentOps.end()) {
-        _dependentOps.emplace(std::piecewise_construct,
-                              std::forward_as_tuple(output_itr->second),
-                              std::forward_as_tuple(new AggMissingOp(
-                                  _prntXform.lock(), getInputInfo(), _visitedInputs)));
-      }
     }
   }
 
@@ -2064,9 +2005,6 @@ XformOp::DepOpDefsMap AggVarianceOp::buildDependencyOutputs(
     const CudaMappedBuffers::InputInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SQDIFFSUM), "sqdiffsumval"}};
-  if (!inputInfo.typeInfo.get_notnull()) {
-    rtn.insert({XformOp::serializeOpType(OpType::COUNT_MISSING), "nullcntval"});
-  }
   return rtn;
 }
 
@@ -2093,18 +2031,6 @@ const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(
                             std::forward_as_tuple(output),
                             std::forward_as_tuple(new AggValidOp(
                                 _prntXform.lock(), getInputInfo(), _visitedInputs)));
-    }
-  }
-
-  if (!opType || op == OpType::COUNT_MISSING) {
-    auto output_itr = depoutputs.find(XformOp::serializeOpType(OpType::COUNT_MISSING));
-    if (output_itr != depoutputs.end()) {
-      if (_dependentOps.find(output_itr->second) == _dependentOps.end()) {
-        _dependentOps.emplace(std::piecewise_construct,
-                              std::forward_as_tuple(output_itr->second),
-                              std::forward_as_tuple(new AggMissingOp(
-                                  _prntXform.lock(), getInputInfo(), _visitedInputs)));
-      }
     }
   }
 

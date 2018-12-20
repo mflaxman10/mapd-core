@@ -96,10 +96,10 @@ class XformOp {
       CHECK(!dataResults[0]->isVector());
       return {evalResult.eval_finished, dataResults[0]->getVal<T>()};
     } catch (OpEmptyDataError& err) {
-      LOG(WARNING) << std::string(*this) << " " << err.what() << " Using a value of 0.";
+      LOG(WARNING) << std::string(*this) << " " << err.what()
+                   << " Using a value of NULL.";
     }
-    return {true, T(0)};  // TODO(croot): Use NULL here when immerse can properly display
-                          // NULL returned in the vega_metadata
+    return {true, getNullValue<T>()};
   }
 
   template <typename T,

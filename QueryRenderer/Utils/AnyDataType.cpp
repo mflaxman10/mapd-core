@@ -184,6 +184,47 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
   return false;
 }
 
+namespace {
+template <typename T>
+T addAny(const boost::any& val1, const boost::any& val2) {
+  const auto v1 = boost::any_cast<T>(val1);
+  const auto v2 = boost::any_cast<T>(val2);
+  if (isNullValue(v2)) {
+    // NOTE: this will also handle the case where v1 & v2 are null,
+    // which just returns NULL
+    return v1;
+  } else if (isNullValue(v1)) {
+    return v2;
+  } else {
+    return v1 + v2;
+  }
+}
+
+template <typename T>
+bool lessThanAny(const boost::any& lhs, const boost::any& rhs) {
+  const auto v1 = boost::any_cast<T>(lhs);
+  const auto v2 = boost::any_cast<T>(rhs);
+  if (isNullValue(v2)) {
+    return true;
+  } else if (isNullValue(v1)) {
+    return false;
+  }
+  return v1 < v2;
+}
+
+template <typename T>
+bool greaterThanAny(const boost::any& lhs, const boost::any& rhs) {
+  const auto v1 = boost::any_cast<T>(lhs);
+  const auto v2 = boost::any_cast<T>(rhs);
+  if (isNullValue(v2)) {
+    return true;
+  } else if (isNullValue(v1)) {
+    return false;
+  }
+  return v1 > v2;
+}
+}  // namespace
+
 AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
   RUNTIME_EX_ASSERT(_sz == -1 && other._sz == -1,
                     "Cannot perform operator += on AnyDataType array objects. The object "
@@ -204,25 +245,24 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
   } else if (!other._val.empty()) {
     try {
       switch (_type) {
-        case QueryDataType::INT:
-          _val = boost::any_cast<int>(_val) + boost::any_cast<int>(other._val);
-          break;
-        case QueryDataType::UINT:
-          _val = boost::any_cast<unsigned int>(_val) +
-                 boost::any_cast<unsigned int>(other._val);
-          break;
-        case QueryDataType::FLOAT:
-          _val = boost::any_cast<float>(_val) + boost::any_cast<float>(other._val);
-          break;
-        case QueryDataType::INT64:
-          _val = boost::any_cast<int64_t>(_val) + boost::any_cast<int64_t>(other._val);
-          break;
-        case QueryDataType::UINT64:
-          _val = boost::any_cast<uint64_t>(_val) + boost::any_cast<uint64_t>(other._val);
-          break;
-        case QueryDataType::DOUBLE:
-          _val = boost::any_cast<double>(_val) + boost::any_cast<double>(other._val);
-          break;
+        case QueryDataType::INT: {
+          _val = addAny<int>(_val, other._val);
+        } break;
+        case QueryDataType::UINT: {
+          _val = addAny<unsigned int>(_val, other._val);
+        } break;
+        case QueryDataType::FLOAT: {
+          _val = addAny<float>(_val, other._val);
+        } break;
+        case QueryDataType::INT64: {
+          _val = addAny<int64_t>(_val, other._val);
+        } break;
+        case QueryDataType::UINT64: {
+          _val = addAny<uint64_t>(_val, other._val);
+        } break;
+        case QueryDataType::DOUBLE: {
+          _val = addAny<double>(_val, other._val);
+        } break;
         case QueryDataType::STRING:
           _val = getStringVal() + other.getStringVal();
           break;
@@ -248,63 +288,6 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
   }
 
   return *this;
-}
-
-bool AnyDataType::operator<(const AnyDataType& other) const {
-  RUNTIME_EX_ASSERT(_sz == -1 && other._sz == -1,
-                    "Cannot perform operator < on AnyDataType array objects. The object "
-                    "left of the operand is of size " +
-                        std::to_string(_sz) +
-                        ". And the object to the right of the operand is of size " +
-                        std::to_string(other._sz));
-
-  RUNTIME_EX_ASSERT(_type == other._type,
-                    "Cannot perform operator < on AnyDataType objects of different "
-                    "types. The object left of the "
-                    "operand is labeled as a " +
-                        to_string(_type) +
-                        ". The object to the right of the operand is labeled as a " +
-                        to_string(other._type) + ".");
-
-  RUNTIME_EX_ASSERT(!_val.empty() && !other._val.empty(),
-                    "Cannot perform operator < on empty AnyDataType objects.");
-  try {
-    switch (_type) {
-      case QueryDataType::INT:
-        return boost::any_cast<int>(_val) < boost::any_cast<int>(other._val);
-      case QueryDataType::UINT:
-        return boost::any_cast<unsigned int>(_val) <
-               boost::any_cast<unsigned int>(other._val);
-      case QueryDataType::FLOAT:
-        return boost::any_cast<float>(_val) < boost::any_cast<float>(other._val);
-      case QueryDataType::INT64:
-        return boost::any_cast<int64_t>(_val) < boost::any_cast<int64_t>(other._val);
-      case QueryDataType::UINT64:
-        return boost::any_cast<uint64_t>(_val) < boost::any_cast<uint64_t>(other._val);
-      case QueryDataType::DOUBLE:
-        return boost::any_cast<double>(_val) < boost::any_cast<double>(other._val);
-      case QueryDataType::STRING:
-        return getStringVal() < other.getStringVal();
-      case QueryDataType::LINE_JOIN_ENUM:
-      case QueryDataType::SYMBOL_SHAPE_ENUM:
-      case QueryDataType::COLOR:
-      case QueryDataType::BOOL:
-      case QueryDataType::POLYGON_DOUBLE:
-      case QueryDataType::LINE_DOUBLE:
-        CHECK(false);
-    }
-  } catch (boost::bad_any_cast& err) {
-    THROW_RUNTIME_EX(
-        "Cannot perform operator += on AnyDataTypes. The internals of one of the objects "
-        "have gotten out of sync. "
-        "The object left "
-        "of the operand is labeled as a " +
-        to_string(_type) + " and its value is a " + _val.type().name() +
-        ". The object to the right of the operand is labeled as a " +
-        to_string(other._type) + " and its value is a " + other._val.type().name() + ".");
-  }
-
-  return false;
 }
 
 AnyDataType::operator std::string() const {
@@ -369,6 +352,114 @@ AnyDataType::operator std::string() const {
   rtn += "}";
 
   return rtn;
+}
+
+bool AnyDataType::isLessThan(const AnyDataType& lhs, const AnyDataType& rhs) {
+  RUNTIME_EX_ASSERT(lhs._sz == -1 && rhs._sz == -1,
+                    "Cannot perform operator < on AnyDataType array objects. The object "
+                    "left of the operand is of size " +
+                        std::to_string(lhs._sz) +
+                        ". And the object to the right of the operand is of size " +
+                        std::to_string(rhs._sz));
+
+  RUNTIME_EX_ASSERT(lhs.getType() == rhs.getType(),
+                    "Cannot perform operator < on AnyDataType objects of different "
+                    "types. The object left of the "
+                    "operand is labeled as a " +
+                        to_string(lhs.getType()) +
+                        ". The object to the right of the operand is labeled as a " +
+                        to_string(rhs.getType()) + ".");
+
+  RUNTIME_EX_ASSERT(!lhs._val.empty() && !rhs._val.empty(),
+                    "Cannot perform operator < on empty AnyDataType objects.");
+  try {
+    switch (lhs.getType()) {
+      case QueryDataType::INT:
+        return lessThanAny<int>(lhs._val, rhs._val);
+      case QueryDataType::UINT:
+        return lessThanAny<unsigned int>(lhs._val, rhs._val);
+      case QueryDataType::FLOAT:
+        return lessThanAny<float>(lhs._val, rhs._val);
+      case QueryDataType::INT64:
+        return lessThanAny<int64_t>(lhs._val, rhs._val);
+      case QueryDataType::UINT64:
+        return lessThanAny<uint64_t>(lhs._val, rhs._val);
+      case QueryDataType::DOUBLE:
+        return lessThanAny<double>(lhs._val, rhs._val);
+      case QueryDataType::STRING:
+        return lhs.getStringVal() < rhs.getStringVal();
+      case QueryDataType::LINE_JOIN_ENUM:
+      case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::COLOR:
+      case QueryDataType::BOOL:
+      case QueryDataType::POLYGON_DOUBLE:
+      case QueryDataType::LINE_DOUBLE:
+        CHECK(false);
+    }
+  } catch (boost::bad_any_cast& err) {
+    THROW_RUNTIME_EX(
+        "Cannot perform operator < on AnyDataTypes. The internals of one of the objects "
+        "have gotten out of sync. The object left of the operand is labeled as a " +
+        to_string(lhs.getType()) + " and its value is a " + lhs._val.type().name() +
+        ". The object to the right of the operand is labeled as a " +
+        to_string(rhs.getType()) + " and its value is a " + rhs._val.type().name() + ".");
+  }
+
+  return false;
+}
+
+bool AnyDataType::isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs) {
+  RUNTIME_EX_ASSERT(lhs._sz == -1 && rhs._sz == -1,
+                    "Cannot perform operator < on AnyDataType array objects. The object "
+                    "left of the operand is of size " +
+                        std::to_string(lhs._sz) +
+                        ". And the object to the right of the operand is of size " +
+                        std::to_string(rhs._sz));
+
+  RUNTIME_EX_ASSERT(lhs.getType() == rhs.getType(),
+                    "Cannot perform operator < on AnyDataType objects of different "
+                    "types. The object left of the "
+                    "operand is labeled as a " +
+                        to_string(lhs.getType()) +
+                        ". The object to the right of the operand is labeled as a " +
+                        to_string(rhs.getType()) + ".");
+
+  RUNTIME_EX_ASSERT(!lhs._val.empty() && !rhs._val.empty(),
+                    "Cannot perform operator < on empty AnyDataType objects.");
+  try {
+    switch (lhs.getType()) {
+      case QueryDataType::INT:
+        return greaterThanAny<int>(lhs._val, rhs._val);
+      case QueryDataType::UINT:
+        return greaterThanAny<unsigned int>(lhs._val, rhs._val);
+      case QueryDataType::FLOAT:
+        return greaterThanAny<float>(lhs._val, rhs._val);
+      case QueryDataType::INT64:
+        return greaterThanAny<int64_t>(lhs._val, rhs._val);
+      case QueryDataType::UINT64:
+        return greaterThanAny<uint64_t>(lhs._val, rhs._val);
+      case QueryDataType::DOUBLE:
+        return greaterThanAny<double>(lhs._val, rhs._val);
+      case QueryDataType::STRING:
+        return lhs.getStringVal() > rhs.getStringVal();
+      case QueryDataType::LINE_JOIN_ENUM:
+      case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::COLOR:
+      case QueryDataType::BOOL:
+      case QueryDataType::POLYGON_DOUBLE:
+      case QueryDataType::LINE_DOUBLE:
+        CHECK(false);
+    }
+  } catch (boost::bad_any_cast& err) {
+    THROW_RUNTIME_EX(
+        "Cannot perform operator > on AnyDataTypes. The internals of one of the objects "
+        "have gotten out of sync. The object left of the operand is labeled as a " +
+        to_string(lhs.getType()) + " and its value is a " + lhs._val.type().name() +
+        ". The object to the right of the operand is labeled as a " +
+        to_string(rhs.getType()) + " and its value is a " + rhs._val.type().name() + ".");
+  }
+
+  return false;
 }
 
 }  // namespace QueryRenderer

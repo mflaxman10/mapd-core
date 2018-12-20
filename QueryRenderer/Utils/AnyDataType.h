@@ -412,9 +412,14 @@ class AnyDataType {
   bool operator!=(const AnyDataType& other) const { return !operator==(other); }
 
   AnyDataType& operator+=(const AnyDataType& other);
-  bool operator<(const AnyDataType& other) const;
 
   operator std::string() const;
+
+  static bool isLessThan(const AnyDataType& lhs, const AnyDataType& rhs);
+  static bool isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs);
+
+  friend bool isLessThan(const AnyDataType& lhs, const AnyDataType& rhs);
+  friend bool isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs);
 };
 
 typedef std::shared_ptr<AnyDataType> AnyDataTypeShPtr;

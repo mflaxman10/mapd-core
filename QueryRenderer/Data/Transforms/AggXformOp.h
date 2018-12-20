@@ -387,8 +387,7 @@ class AggAvgOp : public AggDepOp {
     static OpEvaluatorShPtr create(const AggAvgOp* prnt_xform_op,
                                    const XformOp::EvaluatedDepOpMap& dependencyResults,
                                    const std::string& countattr,
-                                   const std::string& sumattr,
-                                   const std::string* const nullcountattr);
+                                   const std::string& sumattr);
 
    protected:
     Evaluator(const AggAvgOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
@@ -507,7 +506,6 @@ class AggVarianceOp : public AggDepOp {
         const XformOp::EvaluatedDepOpMap& dependencyResults,
         const std::string& countattr,
         const std::string& sqdiffsumattr,
-        const std::string* const nullcountattr,
         // if true, calculate population variance, otherwise sample variance
         const bool is_pop);
 

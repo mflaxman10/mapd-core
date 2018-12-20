@@ -275,11 +275,19 @@ struct MinimumEval {
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       auto minelem = ::thrust::min_element(
           ::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, nullval));
-      val = ::thrust::get<0>(*minelem);
+      if (minelem == zip_end || ::thrust::get<1>(*minelem) == invalidkey) {
+        val = nullval;
+      } else {
+        val = ::thrust::get<0>(*minelem);
+      }
     } else {
       auto minelem = ::thrust::min_element(
           ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
-      val = *minelem;
+      if (minelem == col->end()) {
+        val = nullval;
+      } else {
+        val = *minelem;
+      }
     }
     if (val == nullval) {
       val = getNullValue<T>();
@@ -369,11 +377,19 @@ struct MaximumEval {
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
       auto maxelem = ::thrust::max_element(
           ::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, nullval));
-      val = ::thrust::get<0>(*maxelem);
+      if (maxelem == zip_end || ::thrust::get<1>(*maxelem) == invalidkey) {
+        val = nullval;
+      } else {
+        val = ::thrust::get<0>(*maxelem);
+      }
     } else {
       auto maxelem = ::thrust::max_element(
           ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
-      val = *maxelem;
+      if (maxelem == col->end()) {
+        val = nullval;
+      } else {
+        val = *maxelem;
+      }
     }
     if (val == nullval) {
       val = getNullValue<T>();
@@ -556,24 +572,28 @@ struct SqDiffSumEval {
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
-    if (keyCol) {
-      auto zip_begin = ::thrust::make_zip_iterator(
-          ::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end =
-          ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::transform_reduce(
-          zip_begin,
-          zip_end,
-          keysquareddiff<OutType>(invalidkey, mean.getVal<OutType>(), nullval),
-          OutType(0),
-          ::thrust::plus<OutType>());
+    auto meanval = mean.getVal<OutType>();
+    if (isNullValue(meanval)) {
+      val = meanval;
     } else {
-      val =
-          ::thrust::transform_reduce(col->begin(),
-                                     col->end(),
-                                     squarediff<OutType>(mean.getVal<OutType>(), nullval),
-                                     OutType(0),
-                                     ::thrust::plus<OutType>());
+      if (keyCol) {
+        auto zip_begin = ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(col->begin(), keyCol->begin()));
+        auto zip_end =
+            ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+        val = ::thrust::transform_reduce(
+            zip_begin,
+            zip_end,
+            keysquareddiff<OutType>(invalidkey, meanval, nullval),
+            OutType(0),
+            ::thrust::plus<OutType>());
+      } else {
+        val = ::thrust::transform_reduce(col->begin(),
+                                         col->end(),
+                                         squarediff<OutType>(meanval, nullval),
+                                         OutType(0),
+                                         ::thrust::plus<OutType>());
+      }
     }
     return {std::make_shared<AnyDataType>(
         TypeToQueryDataTypeSelector<OutType>::getQueryDataType(), val)};
@@ -641,24 +661,29 @@ struct SqDiffSumEval<int64_t> {
     double val(0);
     auto col = thrust::getThrustVboColumn<int64_t>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    if (keyCol) {
-      auto zip_begin = ::thrust::make_zip_iterator(
-          ::thrust::make_tuple(col->begin(), keyCol->begin()));
-      auto zip_end =
-          ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::transform_reduce(
-          zip_begin,
-          zip_end,
-          keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.typeInfo),
-          double(0),
-          ::thrust::plus<double>());
+    auto meanval = mean.getVal<double>();
+    if (isNullValue(meanval)) {
+      val = meanval;
     } else {
-      val = ::thrust::transform_reduce(
-          col->begin(),
-          col->end(),
-          squarediff(mean.getVal<double>(), inputinfo.typeInfo),
-          double(0),
-          ::thrust::plus<double>());
+      if (keyCol) {
+        auto zip_begin = ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(col->begin(), keyCol->begin()));
+        auto zip_end =
+            ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
+        val = ::thrust::transform_reduce(
+            zip_begin,
+            zip_end,
+            keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.typeInfo),
+            double(0),
+            ::thrust::plus<double>());
+      } else {
+        val = ::thrust::transform_reduce(
+            col->begin(),
+            col->end(),
+            squarediff(mean.getVal<double>(), inputinfo.typeInfo),
+            double(0),
+            ::thrust::plus<double>());
+      }
     }
     return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
   }

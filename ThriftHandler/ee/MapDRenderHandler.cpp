@@ -679,7 +679,7 @@ void MapDRenderHandler::render_vega(
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
   const auto& cat = session_info->getCatalog();
-  auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
+  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
@@ -993,7 +993,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
   const auto session_it = mapd_handler_->get_session_it(session);
   const auto& cat = session_it->second->getCatalog();
 
-  auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
+  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
@@ -1115,7 +1115,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
   auto& cat = session_info->getCatalog();
-  auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
+  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         "",
                                         "",
                                         mapd_handler_->mapd_parameters_,

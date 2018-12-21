@@ -18,11 +18,10 @@ void DistributedLoader::checkpoint() {
 
   if (get_table_desc()->persistenceLevel ==
       Data_Namespace::MemoryLevel::DISK_LEVEL) {  // only checkpoint disk-resident tables
-    const auto shard_tables =
-        getCatalog().getPhysicalTablesDescriptors(get_table_desc());
+    const auto shard_tables = getCatalog().getPhysicalTablesDescriptors(get_table_desc());
     for (const auto shard_table : shard_tables) {
       aggregator_->checkpointLeaf(parent_session_info_,
-                                  parent_session_info_.getCatalog().get_currentDB().dbId,
+                                  parent_session_info_.getCatalog().getCurrentDB().dbId,
                                   shard_table->tableId);
     }
   }
@@ -32,11 +31,10 @@ void DistributedLoader::checkpoint() {
 void DistributedLoader::setTableEpoch(int32_t start_epoch) {
   LOG(INFO) << "Executing settableEpoch for distributed loader";
 
-  aggregator_->set_table_epochLeaf(
-      parent_session_info_,
-      parent_session_info_.getCatalog().get_currentDB().dbId,
-      get_table_desc()->tableId,
-      start_epoch);
+  aggregator_->set_table_epochLeaf(parent_session_info_,
+                                   parent_session_info_.getCatalog().getCurrentDB().dbId,
+                                   get_table_desc()->tableId,
+                                   start_epoch);
 }
 
 // only called from bulk loader to rollback entire load
@@ -45,7 +43,7 @@ int32_t DistributedLoader::getTableEpoch() {
 
   return aggregator_->get_table_epochLeaf(
       parent_session_info_,
-      parent_session_info_.getCatalog().get_currentDB().dbId,
+      parent_session_info_.getCatalog().getCurrentDB().dbId,
       get_table_desc()->tableId);
 }
 

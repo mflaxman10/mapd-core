@@ -45,7 +45,7 @@ void init_render_allocator(RenderInfo& render_info,
                            const MapDParameters& mapd_parameters) {
   if (!render_info.render_allocator_map_ptr) {
 #ifdef HAVE_CUDA
-    const auto& catalog = render_info.getSessionInfo().get_catalog();
+    const auto& catalog = render_info.getSessionInfo().getCatalog();
     // NOTE: the following code calculating block_size_x &
     // grid_size_x was copied from Executor::blockSize() &
     // Executor::gridSize() respectively.
@@ -179,7 +179,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
         QueryRenderer::RenderQuerySpecialtyType::NONE) {
   CHECK(render_info);
   const auto& session_info = render_info->getSessionInfo();
-  const auto& cat = session_info.get_catalog();
+  const auto& cat = session_info.getCatalog();
 
   // TODO(croot): have a utility function to execute queries, probably in MapDHandler
   // somewhere so that we don't have two execution paths. Right now there are 2, the
@@ -374,7 +374,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
   CHECK(render_info);
   const auto& session_info = render_info->getSessionInfo();
-  const auto& cat = session_info.get_catalog();
+  const auto& cat = session_info.getCatalog();
 
   const auto clock_begin = timer_start();
   ExecutionOptions eo = {false,
@@ -474,7 +474,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
     // query for proper validation
-    const auto& cat = session_info.get_catalog();
+    const auto& cat = session_info.getCatalog();
     ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
     ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                        ExecutorDeviceType::CPU,
@@ -678,7 +678,7 @@ void MapDRenderHandler::render_vega(
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
-  const auto& cat = session_info->get_catalog();
+  const auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
@@ -991,7 +991,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 
   // TODO(croot): do we need to lock the render_mutex_ here?
   const auto session_it = mapd_handler_->get_session_it(session);
-  const auto& cat = session_it->second->get_catalog();
+  const auto& cat = session_it->second->getCatalog();
 
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
@@ -1114,7 +1114,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
-  auto& cat = session_info->get_catalog();
+  auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.get_currentDB().dbId,
                                         "",
                                         "",

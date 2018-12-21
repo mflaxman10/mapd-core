@@ -81,7 +81,7 @@ rapidjson::Document HAHandler::getDocument(const int32_t msg_type,
   d.AddMember(K_MSG_TYPE, msg_type, d.GetAllocator());
   addString(d, K_SESSION_ID, session);
   Catalog_Namespace::SessionInfo session_info = mapd_handler_->get_session(session);
-  addString(d, K_DB_NAME, session_info.get_catalog().get_currentDB().dbName);
+  addString(d, K_DB_NAME, session_info.getCatalog().get_currentDB().dbName);
   addString(d, K_USER_NAME, session_info.get_currentUser().userName);
   return d;
 }

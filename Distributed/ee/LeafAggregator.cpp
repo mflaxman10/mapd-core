@@ -391,10 +391,10 @@ AggregatedResult LeafAggregator::execute(
       startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
   // Don't support inconsistent catalogs or replicated table size across leaves, we need
   // to add an API for retrieving tables at a given generation in the fragmenter.
-  check_query_tables_consistency(pending_queries, parent_session_info.get_catalog());
-  aggregate_table_generations(pending_queries, parent_session_info.get_catalog());
+  check_query_tables_consistency(pending_queries, parent_session_info.getCatalog());
+  aggregate_table_generations(pending_queries, parent_session_info.getCatalog());
   const auto column_ranges =
-      aggregate_leaf_ranges(parent_session_info.get_catalog(), pending_queries);
+      aggregate_leaf_ranges(parent_session_info.getCatalog(), pending_queries);
   const auto string_dictionary_generations =
       aggregate_dictionary_generations(pending_queries);
   for (auto& pending_query : pending_queries) {
@@ -404,7 +404,7 @@ AggregatedResult LeafAggregator::execute(
   bool execution_finished = false;
   unsigned node_id{0};
   TMergeType::type merge_type = TMergeType::REDUCE;
-  const auto& cat = parent_session_info.get_catalog();
+  const auto& cat = parent_session_info.getCatalog();
   std::lock_guard<std::mutex> lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat);
   ra_executor.prepareLeafExecution(
@@ -881,7 +881,7 @@ void LeafAggregator::leafCatalogConsistencyCheck(
     const Catalog_Namespace::SessionInfo& parent_session_info) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
 
-  const auto& cat = parent_session_info.get_catalog();
+  const auto& cat = parent_session_info.getCatalog();
   const auto td_list = cat.getAllTableMetadata();
   if (td_list.empty()) {
     return;

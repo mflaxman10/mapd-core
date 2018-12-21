@@ -127,14 +127,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     for (const auto& table : tableNames) {
       if (table.second) {
         chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-            session_info.get_catalog(), table.first, LockType::CheckpointLock);
+            session_info.getCatalog(), table.first, LockType::CheckpointLock);
       }
     }
     // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
     mapd_shared_lock<mapd_shared_mutex> executeReadLock(
         *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
     std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
-    getTableLocks<mapd_shared_mutex>(session_info.get_catalog(),
+    getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
                                      tableNames,
                                      readUpdateDeleteLocks,
                                      LockType::UpdateDeleteLock);
@@ -150,7 +150,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                            g_dynamic_watchdog_time_limit};
     const auto clock_begin = timer_start();
     auto executor =
-        Executor::getExecutor(session_info.get_catalog().get_currentDB().dbId);
+        Executor::getExecutor(session_info.getCatalog().get_currentDB().dbId);
     const auto result =
         leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
     _return.total_time_ms = timer_stop(clock_begin);
@@ -165,7 +165,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     const auto stmt_type = plan_ptr->get_stmt_type();
     CHECK_EQ(kINSERT, stmt_type);
     const auto td =
-        session_info.get_catalog().getMetadataForTable(plan_ptr->get_result_table_id());
+        session_info.getCatalog().getMetadataForTable(plan_ptr->get_result_table_id());
     CHECK(td);
     if (td && td->nShards) {
       throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
@@ -227,7 +227,7 @@ void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
                                               const int32_t table_id) {
 #ifdef MAPD_EDITION_EE
   const auto session_info = mapd_handler_->get_session(session);
-  const auto& cat = session_info.get_catalog();
+  const auto& cat = session_info.getCatalog();
 
   const auto td = cat.getMetadataForTable(table_id);
   if (!td) {
@@ -252,7 +252,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                   const bool just_explain) {
 #ifdef MAPD_EDITION_EE
   const auto session_info = mapd_handler_->get_session(session);
-  const auto& cat = session_info.get_catalog();
+  const auto& cat = session_info.getCatalog();
 
   // UPDATE/DELETE needs to get a checkpoint lock as the first lock
   std::map<std::string, bool> tableNames;
@@ -263,7 +263,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
           *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
                                                           ChunkKey())));
       *chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-          session_info.get_catalog(), table.first, LockType::CheckpointLock);
+          session_info.getCatalog(), table.first, LockType::CheckpointLock);
     }
   }
   // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
@@ -273,7 +273,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   executeReadLock.reset(new mapd_shared_lock<mapd_shared_mutex>(
       *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
   readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<VLock>>);
-  getTableLocks<mapd_shared_mutex>(session_info.get_catalog(),
+  getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
                                    tableNames,
                                    *readUpdateDeleteLocks,
                                    LockType::UpdateDeleteLock);

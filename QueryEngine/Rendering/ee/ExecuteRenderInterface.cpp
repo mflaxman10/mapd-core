@@ -970,7 +970,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     }
 
     // initialize the poly rendering data
-    const auto& cat = session.get_catalog();
+    const auto& cat = session.getCatalog();
     const auto td = cat.getMetadataForTable(poly_table_name);
     if (!td) {
       throw std::runtime_error("Failed to access table '" + poly_table_name + "'");

@@ -21,8 +21,7 @@ void thrust::ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_eva
                                       const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                                       const std::shared_ptr<int64_t>& invalidkey) {
   CHECK(op_evaluator);
-  const auto& attrInfo = inputinfo.dataLayout->getAttributeInfo(inputinfo.attrName);
-  const auto dataType = convertToQueryDataType(attrInfo.type);
+  const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(inputinfo);
   auto offset = buf->getOffsetBytes(inputinfo.dataLayout);
   auto dataPtr = thrustDataPtr + offset;
   auto bytestouse = buf->getNumUsedBytes(inputinfo.dataLayout);

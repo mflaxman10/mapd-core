@@ -201,7 +201,9 @@ T addAny(const boost::any& val1, const boost::any& val2) {
 }
 
 template <typename T>
-bool lessThanAny(const boost::any& lhs, const boost::any& rhs) {
+bool minCompareAny(const boost::any& lhs, const boost::any& rhs) {
+  // used as the compare function object for std::min calls
+  // Valid values will therefore be less than nulls.
   const auto v1 = boost::any_cast<T>(lhs);
   const auto v2 = boost::any_cast<T>(rhs);
   if (isNullValue(v2)) {
@@ -213,15 +215,19 @@ bool lessThanAny(const boost::any& lhs, const boost::any& rhs) {
 }
 
 template <typename T>
-bool greaterThanAny(const boost::any& lhs, const boost::any& rhs) {
+bool maxCompareAny(const boost::any& lhs, const boost::any& rhs) {
+  // used as the compare function object for std::max calls.
+  // This is still a less-than operator, but it needs to handle nulls differently than the
+  // minCompareAny. NULLs in std::max are considered less than valid values in this
+  // context.
   const auto v1 = boost::any_cast<T>(lhs);
   const auto v2 = boost::any_cast<T>(rhs);
   if (isNullValue(v2)) {
-    return true;
-  } else if (isNullValue(v1)) {
     return false;
+  } else if (isNullValue(v1)) {
+    return true;
   }
-  return v1 > v2;
+  return v1 < v2;
 }
 }  // namespace
 
@@ -354,16 +360,16 @@ AnyDataType::operator std::string() const {
   return rtn;
 }
 
-bool AnyDataType::isLessThan(const AnyDataType& lhs, const AnyDataType& rhs) {
+bool AnyDataType::minCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
   RUNTIME_EX_ASSERT(lhs._sz == -1 && rhs._sz == -1,
-                    "Cannot perform operator < on AnyDataType array objects. The object "
+                    "Cannot perform min compare on AnyDataType array objects. The object "
                     "left of the operand is of size " +
                         std::to_string(lhs._sz) +
                         ". And the object to the right of the operand is of size " +
                         std::to_string(rhs._sz));
 
   RUNTIME_EX_ASSERT(lhs.getType() == rhs.getType(),
-                    "Cannot perform operator < on AnyDataType objects of different "
+                    "Cannot perform min compare on AnyDataType objects of different "
                     "types. The object left of the "
                     "operand is labeled as a " +
                         to_string(lhs.getType()) +
@@ -371,21 +377,21 @@ bool AnyDataType::isLessThan(const AnyDataType& lhs, const AnyDataType& rhs) {
                         to_string(rhs.getType()) + ".");
 
   RUNTIME_EX_ASSERT(!lhs._val.empty() && !rhs._val.empty(),
-                    "Cannot perform operator < on empty AnyDataType objects.");
+                    "Cannot perform min compare on empty AnyDataType objects.");
   try {
     switch (lhs.getType()) {
       case QueryDataType::INT:
-        return lessThanAny<int>(lhs._val, rhs._val);
+        return minCompareAny<int>(lhs._val, rhs._val);
       case QueryDataType::UINT:
-        return lessThanAny<unsigned int>(lhs._val, rhs._val);
+        return minCompareAny<unsigned int>(lhs._val, rhs._val);
       case QueryDataType::FLOAT:
-        return lessThanAny<float>(lhs._val, rhs._val);
+        return minCompareAny<float>(lhs._val, rhs._val);
       case QueryDataType::INT64:
-        return lessThanAny<int64_t>(lhs._val, rhs._val);
+        return minCompareAny<int64_t>(lhs._val, rhs._val);
       case QueryDataType::UINT64:
-        return lessThanAny<uint64_t>(lhs._val, rhs._val);
+        return minCompareAny<uint64_t>(lhs._val, rhs._val);
       case QueryDataType::DOUBLE:
-        return lessThanAny<double>(lhs._val, rhs._val);
+        return minCompareAny<double>(lhs._val, rhs._val);
       case QueryDataType::STRING:
         return lhs.getStringVal() < rhs.getStringVal();
       case QueryDataType::LINE_JOIN_ENUM:
@@ -398,7 +404,7 @@ bool AnyDataType::isLessThan(const AnyDataType& lhs, const AnyDataType& rhs) {
     }
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
-        "Cannot perform operator < on AnyDataTypes. The internals of one of the objects "
+        "Cannot perform min compare on AnyDataTypes. The internals of one of the objects "
         "have gotten out of sync. The object left of the operand is labeled as a " +
         to_string(lhs.getType()) + " and its value is a " + lhs._val.type().name() +
         ". The object to the right of the operand is labeled as a " +
@@ -408,16 +414,16 @@ bool AnyDataType::isLessThan(const AnyDataType& lhs, const AnyDataType& rhs) {
   return false;
 }
 
-bool AnyDataType::isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs) {
+bool AnyDataType::maxCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
   RUNTIME_EX_ASSERT(lhs._sz == -1 && rhs._sz == -1,
-                    "Cannot perform operator < on AnyDataType array objects. The object "
+                    "Cannot perform max compare on AnyDataType array objects. The object "
                     "left of the operand is of size " +
                         std::to_string(lhs._sz) +
                         ". And the object to the right of the operand is of size " +
                         std::to_string(rhs._sz));
 
   RUNTIME_EX_ASSERT(lhs.getType() == rhs.getType(),
-                    "Cannot perform operator < on AnyDataType objects of different "
+                    "Cannot perform max compare on AnyDataType objects of different "
                     "types. The object left of the "
                     "operand is labeled as a " +
                         to_string(lhs.getType()) +
@@ -425,21 +431,21 @@ bool AnyDataType::isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs) 
                         to_string(rhs.getType()) + ".");
 
   RUNTIME_EX_ASSERT(!lhs._val.empty() && !rhs._val.empty(),
-                    "Cannot perform operator < on empty AnyDataType objects.");
+                    "Cannot perform max compare on empty AnyDataType objects.");
   try {
     switch (lhs.getType()) {
       case QueryDataType::INT:
-        return greaterThanAny<int>(lhs._val, rhs._val);
+        return maxCompareAny<int>(lhs._val, rhs._val);
       case QueryDataType::UINT:
-        return greaterThanAny<unsigned int>(lhs._val, rhs._val);
+        return maxCompareAny<unsigned int>(lhs._val, rhs._val);
       case QueryDataType::FLOAT:
-        return greaterThanAny<float>(lhs._val, rhs._val);
+        return maxCompareAny<float>(lhs._val, rhs._val);
       case QueryDataType::INT64:
-        return greaterThanAny<int64_t>(lhs._val, rhs._val);
+        return maxCompareAny<int64_t>(lhs._val, rhs._val);
       case QueryDataType::UINT64:
-        return greaterThanAny<uint64_t>(lhs._val, rhs._val);
+        return maxCompareAny<uint64_t>(lhs._val, rhs._val);
       case QueryDataType::DOUBLE:
-        return greaterThanAny<double>(lhs._val, rhs._val);
+        return maxCompareAny<double>(lhs._val, rhs._val);
       case QueryDataType::STRING:
         return lhs.getStringVal() > rhs.getStringVal();
       case QueryDataType::LINE_JOIN_ENUM:
@@ -452,7 +458,7 @@ bool AnyDataType::isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs) 
     }
   } catch (boost::bad_any_cast& err) {
     THROW_RUNTIME_EX(
-        "Cannot perform operator > on AnyDataTypes. The internals of one of the objects "
+        "Cannot perform max compare on AnyDataTypes. The internals of one of the objects "
         "have gotten out of sync. The object left of the operand is labeled as a " +
         to_string(lhs.getType()) + " and its value is a " + lhs._val.type().name() +
         ". The object to the right of the operand is labeled as a " +

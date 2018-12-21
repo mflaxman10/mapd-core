@@ -67,6 +67,8 @@ struct CudaMappedBuffers : ::boost::noncopyable {
               const SQLTypeInfo& ti,
               const ::GfxDriver::GL::GLBufferLayoutShPtr& layout)
         : attrName(attr), typeInfo(ti), dataLayout(layout) {}
+
+    static QueryDataType getTypeFromInputInfo(const InputInfo& input);
   };
 
   struct InputByAttr {};

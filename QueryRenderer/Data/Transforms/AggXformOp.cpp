@@ -137,6 +137,22 @@ SQLTypeInfo getFltEquivType(const SQLTypeInfo& type) {
   return SQLTypeInfo();
 }
 
+QueryDataType getFltEquivType(const QueryDataType dataType) {
+  switch (dataType) {
+    case QueryDataType::INT:
+    case QueryDataType::UINT:
+    case QueryDataType::FLOAT:
+      return QueryDataType::FLOAT;
+    case QueryDataType::UINT64:
+    case QueryDataType::INT64:
+    case QueryDataType::DOUBLE:
+      return QueryDataType::DOUBLE;
+    default:
+      throw std::runtime_error("Cannot convert " + to_string(dataType) +
+                               " to floating-pt");
+  }
+}
+
 #ifdef HAVE_CUDA
 template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
@@ -194,7 +210,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
         eval_finished = ctx->isAggregatorRender();
       }
     } else if (!must_have_data) {
-      op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
+      op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
     } else {
       throw OpEmptyDataError("There is no data for operator " +
                              to_string(agg_op->getOpType()) + ".");
@@ -275,7 +291,7 @@ const XformOp::EvalResult evaluateThrustOperator(
           op_eval = dowork(*(itr->bufferDataMap.begin()));
         }
       } else if (!must_have_data) {
-        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
+        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
                                to_string(agg_op->getOpType()) + ".");
@@ -295,15 +311,15 @@ const XformOp::EvalResult evaluateThrustOperator(
     } else {
       if (is_distrib_render) {
         eval_finished = false;
-        ctx->setAggData(
-            evaluator_name,
-            prnt_xform->getSourceDataTableName(),
-            inputitr->attrName,
-            serialized_op_str,
-            thrust::ThrustOpEvaluator::createNullEvaluator(agg_op)->getResults(),
-            QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        ctx->setAggData(evaluator_name,
+                        prnt_xform->getSourceDataTableName(),
+                        inputitr->attrName,
+                        serialized_op_str,
+                        thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
+                            ->getResults(),
+                        QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
       } else if (!must_have_data) {
-        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op);
+        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
                                to_string(agg_op->getOpType()) + ".");
@@ -516,7 +532,7 @@ void AggMinOp::Evaluator::runOp(
 void AggMinOp::Evaluator::merge(const OpEvaluator& op) {
   const auto& op_results = op.getResults();
   checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::min(*(results_[0]), *(op_results[0]), AnyDataType::isLessThan);
+  *(results_[0]) = std::min(*(results_[0]), *(op_results[0]), AnyDataType::minCompare);
 }
 
 void AggMinOp::Evaluator::validateData(const AggDataList& data) {
@@ -524,9 +540,12 @@ void AggMinOp::Evaluator::validateData(const AggDataList& data) {
   CHECK(!data[0]->isVector());
 }
 
-void AggMinOp::Evaluator::initWithEmptyData() {
-  results_ = {
-      std::make_shared<AnyDataType>(QueryDataType::INT, std::numeric_limits<int>::max())};
+void AggMinOp::Evaluator::initWithNullData(const QueryDataType dataType) {
+  results_ = createSingularNullFromType(dataType);
+}
+
+void AggMinOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  initWithNullData(dataType);
 }
 
 const XformOp::EvalResult AggMinOp::_evaluate(
@@ -572,7 +591,7 @@ void AggMaxOp::Evaluator::runOp(
 void AggMaxOp::Evaluator::merge(const OpEvaluator& op) {
   const auto& op_results = op.getResults();
   checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::max(*(results_[0]), *(op_results[0]), AnyDataType::isGreaterThan);
+  *(results_[0]) = std::max(*(results_[0]), *(op_results[0]), AnyDataType::maxCompare);
 }
 
 void AggMaxOp::Evaluator::validateData(const AggDataList& data) {
@@ -580,9 +599,12 @@ void AggMaxOp::Evaluator::validateData(const AggDataList& data) {
   CHECK(!data[0]->isVector());
 }
 
-void AggMaxOp::Evaluator::initWithEmptyData() {
-  results_ = {std::make_shared<AnyDataType>(QueryDataType::INT,
-                                            std::numeric_limits<int>::lowest())};
+void AggMaxOp::Evaluator::initWithNullData(const QueryDataType dataType) {
+  results_ = createSingularNullFromType(dataType);
+}
+
+void AggMaxOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  initWithNullData(dataType);
 }
 
 const XformOp::EvalResult AggMaxOp::_evaluate(
@@ -752,6 +774,14 @@ AggSqDiffSumOp::Evaluator::Evaluator(const AggSqDiffSumOp* prnt_xform_op,
   CHECK_EQ(avgResults.size(), 1);
   avg_result_ = avgResults[0];
   CHECK(avg_result_);
+}
+
+void AggSqDiffSumOp::Evaluator::initWithNullData(const QueryDataType dataType) {
+  results_ = createSingularNullFromType(getFltEquivType(dataType));
+}
+
+void AggSqDiffSumOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  results_ = createSingularValueFromType(getFltEquivType(dataType));
 }
 
 SQLTypeInfo AggSqDiffSumOp::getOutputType() const {
@@ -1018,6 +1048,34 @@ struct DistinctResultsUnion {
     return *resultptr;
   }
 };
+
+AggDataList createEmptyVectorData(const QueryDataType dataType) {
+  switch (dataType) {
+    case QueryDataType::INT:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::INT>::type>())};
+    case QueryDataType::UINT:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::UINT>::type>())};
+    case QueryDataType::FLOAT:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::FLOAT>::type>())};
+    case QueryDataType::DOUBLE:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>())};
+    case QueryDataType::UINT64:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::UINT64>::type>())};
+    case QueryDataType::INT64:
+      return {std::make_shared<AnyDataType>(
+          std::vector<QueryDataTypeSelector<QueryDataType::INT64>::type>())};
+    default:
+      throw std::runtime_error("Cannot init empty vector data with type " +
+                               to_string(dataType));
+  }
+  return {};
+}
+
 }  // namespace
 
 #ifndef HAVE_CUDA
@@ -1084,8 +1142,8 @@ void AggDistinctOp::Evaluator::validateData(const AggDataList& data) {
   checkSingleValueResults(data);
   CHECK(data[0]->isVector());
 }
-void AggDistinctOp::Evaluator::initWithEmptyData() {
-  results_ = {std::make_shared<AnyDataType>(std::vector<int>())};
+void AggDistinctOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  results_ = createEmptyVectorData(dataType);
 }
 
 void AggDistinctOp::_validateInputs() const {
@@ -1414,9 +1472,9 @@ void AggDistinctHistogramOp::Evaluator::validateData(const AggDataList& data) {
       << data[1]->getType();
 }
 
-void AggDistinctHistogramOp::Evaluator::initWithEmptyData() {
-  results_ = {std::make_shared<AnyDataType>(std::vector<int>()),
-              std::make_shared<AnyDataType>(std::vector<uint32_t>())};
+void AggDistinctHistogramOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  results_ = createEmptyVectorData(dataType);
+  results_.push_back(std::make_shared<AnyDataType>(std::vector<uint32_t>()));
 }
 
 void AggDistinctHistogramOp::_validateInputs() const {
@@ -1828,8 +1886,8 @@ void AggTopBottomKOp::Evaluator::validateData(const AggDataList& data) {
   CHECK(data[0]->isVector());
 }
 
-void AggTopBottomKOp::Evaluator::initWithEmptyData() {
-  results_ = {std::make_shared<AnyDataType>(std::vector<int>())};
+void AggTopBottomKOp::Evaluator::initWithEmptyData(const QueryDataType dataType) {
+  results_ = createEmptyVectorData(dataType);
 }
 
 void AggTopBottomKOp::_validateInputs() const {

@@ -14,6 +14,13 @@ namespace QueryRenderer {
 
 using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
+QueryDataType CudaMappedBuffers::InputInfo::getTypeFromInputInfo(
+    const CudaMappedBuffers::InputInfo& input) {
+  CHECK(input.dataLayout);
+  const auto& attrInfo = input.dataLayout->getAttributeInfo(input.attrName);
+  return convertToQueryDataType(attrInfo.type);
+}
+
 #ifdef HAVE_CUDA
 
 void checkRenderCudaErrors(const CUresult result,

@@ -75,11 +75,74 @@ class BaseThrustOpEvaluator : public OpEvaluator {
     CHECK(r2[0] != nullptr);
   }
 
- private:
-  virtual void initWithEmptyData() = 0;
-  void initWithNullData() {
-    results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, getNullValue<int>())};
+  template <QueryDataType DataType>
+  static AggDataList createNullDataFromType() {
+    return {std::make_shared<AnyDataType>(
+        DataType, getNullValue<typename QueryDataTypeSelector<DataType>::type>())};
   }
+
+  template <QueryDataType DataType>
+  static AggDataList createEmptyDataFromType() {
+    return {std::make_shared<AnyDataType>(
+        DataType, typename QueryDataTypeSelector<DataType>::type(0))};
+  }
+
+  static AggDataList createSingularNullFromType(const QueryDataType dataType) {
+    switch (dataType) {
+      case QueryDataType::INT:
+        return createNullDataFromType<QueryDataType::INT>();
+        break;
+      case QueryDataType::UINT:
+        return createNullDataFromType<QueryDataType::UINT>();
+        break;
+      case QueryDataType::FLOAT:
+        return createNullDataFromType<QueryDataType::FLOAT>();
+        break;
+      case QueryDataType::DOUBLE:
+        return createNullDataFromType<QueryDataType::DOUBLE>();
+        break;
+      case QueryDataType::UINT64:
+        return createNullDataFromType<QueryDataType::UINT64>();
+        break;
+      case QueryDataType::INT64:
+        return createNullDataFromType<QueryDataType::INT64>();
+        break;
+      default:
+        throw std::runtime_error("Cannot init null data with type " +
+                                 to_string(dataType));
+    }
+  }
+
+  static AggDataList createSingularValueFromType(const QueryDataType dataType) {
+    switch (dataType) {
+      case QueryDataType::INT:
+        return createEmptyDataFromType<QueryDataType::INT>();
+        break;
+      case QueryDataType::UINT:
+        return createEmptyDataFromType<QueryDataType::UINT>();
+        break;
+      case QueryDataType::FLOAT:
+        return createEmptyDataFromType<QueryDataType::FLOAT>();
+        break;
+      case QueryDataType::DOUBLE:
+        return createEmptyDataFromType<QueryDataType::DOUBLE>();
+        break;
+      case QueryDataType::UINT64:
+        return createEmptyDataFromType<QueryDataType::UINT64>();
+        break;
+      case QueryDataType::INT64:
+        return createEmptyDataFromType<QueryDataType::INT64>();
+        break;
+      default:
+        throw std::runtime_error("Cannot init null data with type " +
+                                 to_string(dataType));
+    }
+  }
+
+  virtual void initWithNullData(const QueryDataType dataType) = 0;
+
+ private:
+  virtual void initWithEmptyData(const QueryDataType dataType) = 0;
 
   friend class OpEvaluator;
 };
@@ -145,8 +208,10 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   }
 };
 
-class ThrustSumOpEvaluator : public ThrustOpEvaluator {
+class ThrustCountOpEvaluator : public ThrustOpEvaluator {
  public:
+  virtual ~ThrustCountOpEvaluator() {}
+
   void merge(const OpEvaluator& op) override final {
     const auto& op_results = op.getResults();
     checkSingleValueResultsForMerge(results_, op_results);
@@ -158,12 +223,37 @@ class ThrustSumOpEvaluator : public ThrustOpEvaluator {
   }
 
  protected:
-  ThrustSumOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
+  ThrustCountOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
       : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
+  virtual void initWithNullData(const QueryDataType dataType) override {
+    initWithEmptyData(dataType);
+  }
+
  private:
-  void initWithEmptyData() final {
-    results_ = {std::make_shared<AnyDataType>(QueryDataType::INT, 0)};
+  virtual void initWithEmptyData(const QueryDataType dataType) override {
+    results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
+  }
+
+  friend class OpEvaluator;
+  friend class ThrustOpEvaluator;
+};
+
+class ThrustSumOpEvaluator : public ThrustCountOpEvaluator {
+ public:
+  virtual ~ThrustSumOpEvaluator() {}
+
+ protected:
+  ThrustSumOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
+      : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
+
+  virtual void initWithNullData(const QueryDataType dataType) override {
+    results_ = createSingularNullFromType(dataType);
+  }
+
+ private:
+  virtual void initWithEmptyData(const QueryDataType dataType) override {
+    results_ = createSingularValueFromType(dataType);
   }
 
   friend class OpEvaluator;

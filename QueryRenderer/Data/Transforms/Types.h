@@ -4,6 +4,7 @@
 #include <future>
 #include <memory>
 #include "../../Utils/AnyDataType.h"
+#include "../../Utils/CudaUtils.h"
 #include "Enums.h"
 
 #ifndef __CUDACC__
@@ -63,18 +64,23 @@ class OpEvaluator {
 #endif  // __CUDACC__
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createEmptyEvaluator(const XformOpClass* prnt_xform_op) {
+  static OpEvaluatorShPtr createEmptyEvaluator(
+      const XformOpClass* prnt_xform_op,
+      const CudaMappedBuffers::InputInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    rtn->initWithEmptyData();
+    const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(input);
+    rtn->initWithEmptyData(dataType);
     return rtn;
   }
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op) {
+  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op,
+                                              const CudaMappedBuffers::InputInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    rtn->initWithNullData();
+    const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(input);
+    rtn->initWithNullData(dataType);
     return rtn;
   }
 

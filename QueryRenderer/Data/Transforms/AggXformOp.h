@@ -84,14 +84,15 @@ class AggCountOp : public AggOp {
     return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
-  class Evaluator : public thrust::ThrustSumOpEvaluator {
+  class Evaluator : public thrust::ThrustCountOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
 
    private:
-    Evaluator(const AggCountOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggCountOp* prnt_xform_op)
+        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
     Evaluator(const AggCountOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -134,14 +135,15 @@ class AggValidOp : public AggOp {
     return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
-  class Evaluator : public thrust::ThrustSumOpEvaluator {
+  class Evaluator : public thrust::ThrustCountOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
 
    private:
-    Evaluator(const AggValidOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+    Evaluator(const AggValidOp* prnt_xform_op)
+        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
     Evaluator(const AggValidOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -184,15 +186,15 @@ class AggMissingOp : public AggOp {
     return ::GfxDriver::GL::GLBufferAttrType::UINT;
   }
 
-  class Evaluator : public thrust::ThrustSumOpEvaluator {
+  class Evaluator : public thrust::ThrustCountOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
 
    private:
     Evaluator(const AggMissingOp* prnt_xform_op)
-        : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
+        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
     Evaluator(const AggMissingOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
     void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                const size_t numbytes,
@@ -249,7 +251,8 @@ class AggMinOp : public AggOp {
                const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    void initWithEmptyData() final;
+    void initWithNullData(const QueryDataType dataType) final;
+    void initWithEmptyData(const QueryDataType dataType) final;
 
     friend class OpEvaluator;
     friend class ThrustOpEvaluator;
@@ -298,7 +301,8 @@ class AggMaxOp : public AggOp {
                const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    void initWithEmptyData() final;
+    void initWithNullData(const QueryDataType dataType) final;
+    void initWithEmptyData(const QueryDataType dataType) final;
 
     friend class OpEvaluator;
     friend class ThrustOpEvaluator;
@@ -450,6 +454,9 @@ class AggSqDiffSumOp : public AggDepOp {
                const QueryDataType columnDataType,
                const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
+
+    void initWithNullData(const QueryDataType dataType) final;
+    void initWithEmptyData(const QueryDataType dataType) final;
 
     std::shared_ptr<AnyDataType> avg_result_;
 
@@ -643,7 +650,11 @@ class AggDistinctOp : public AggOp {
                const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    void initWithEmptyData() final;
+    void initWithEmptyData(const QueryDataType dataType) final;
+
+    void initWithNullData(const QueryDataType dataType) final {
+      initWithEmptyData(dataType);
+    }
 
     friend class OpEvaluator;
     friend class ThrustOpEvaluator;
@@ -790,7 +801,11 @@ class AggDistinctHistogramOp : public AggOp {
                const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
 
-    void initWithEmptyData() final;
+    void initWithEmptyData(const QueryDataType dataType) final;
+
+    void initWithNullData(const QueryDataType dataType) final {
+      initWithEmptyData(dataType);
+    }
 
     const Props props_;
 
@@ -923,9 +938,13 @@ class AggQuantileOp : public AggDepOp {
 
     void runOpFromHistogramResults(
         const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
-    void initWithEmptyData() final {
+    void initWithEmptyData(const QueryDataType dataType) final {
       // this should not be called
       CHECK(false);
+    }
+
+    void initWithNullData(const QueryDataType dataType) final {
+      initWithEmptyData(dataType);
     }
   };
 
@@ -1000,7 +1019,11 @@ class AggTopBottomKOp : public AggDepOp {
         : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(ascending), k_(k) {}
 
     void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;
-    void initWithEmptyData() final;
+    void initWithEmptyData(const QueryDataType dataType) final;
+
+    void initWithNullData(const QueryDataType dataType) final {
+      initWithEmptyData(dataType);
+    }
 
     const bool asc_;
     const uint16_t k_;

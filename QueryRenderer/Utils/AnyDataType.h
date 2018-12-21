@@ -415,11 +415,15 @@ class AnyDataType {
 
   operator std::string() const;
 
-  static bool isLessThan(const AnyDataType& lhs, const AnyDataType& rhs);
-  static bool isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs);
+  // used as the compare function for std::min() calls
+  static bool minCompare(const AnyDataType& lhs, const AnyDataType& rhs);
 
-  friend bool isLessThan(const AnyDataType& lhs, const AnyDataType& rhs);
-  friend bool isGreaterThan(const AnyDataType& lhs, const AnyDataType& rhs);
+  // used as the compare function for std::max() calls. This is still a less-than
+  // operator, but NULLs are handled differently than minCompare
+  static bool maxCompare(const AnyDataType& lhs, const AnyDataType& rhs);
+
+  friend bool minCompare(const AnyDataType& lhs, const AnyDataType& rhs);
+  friend bool maxCompare(const AnyDataType& lhs, const AnyDataType& rhs);
 };
 
 typedef std::shared_ptr<AnyDataType> AnyDataTypeShPtr;

@@ -134,8 +134,9 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 
             typename decltype(itr->second)::iterator bitr;
             if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
-              auto perGpuItr = _rootCache->perGpuData->find(gpuId);
-              CHECK(perGpuItr != _rootCache->perGpuData->end());
+              auto& qrm_per_gpu_data = _rootCache->getRootPerGpuData();
+              auto perGpuItr = qrm_per_gpu_data.find(gpuId);
+              CHECK(perGpuItr != qrm_per_gpu_data.end());
               // TODO(scb) pull this out and capture in the lambda instead?
               ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
                   &(*perGpuItr)->getDeviceContext(), false);

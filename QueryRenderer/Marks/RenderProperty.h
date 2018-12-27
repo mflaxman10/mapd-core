@@ -275,8 +275,10 @@ class RenderProperty : public BaseRenderProperty {
     _resetValue();
     auto rootGpuCache = ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    _inType.reset(new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
-    _outType.reset(new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+    _inType.reset(
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
+    _outType.reset(
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
   }
 
   virtual ~RenderProperty() {}
@@ -349,7 +351,7 @@ class RenderProperty : public BaseRenderProperty {
   ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
       const RootCacheShPtr& rootGpuCache) const final {
     return ::GfxDriver::GL::TypeGLShPtr(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->useInt64));
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
   }
 
  private:
@@ -599,8 +601,8 @@ class RenderProperty : public BaseRenderProperty {
       typeToUse = _createDefaultType(rootGpuCache);
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        typeToUse.reset(
-            new ::GfxDriver::GL::TypeGL<double, 1>(rootGpuCache->useInt64, false, false));
+        typeToUse.reset(new ::GfxDriver::GL::TypeGL<double, 1>(
+            rootGpuCache->supportsInt64(), false, false));
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);

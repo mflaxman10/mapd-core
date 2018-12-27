@@ -34,15 +34,14 @@ class QueryAccumTxPool;
 using QueryAccumTxPoolUqPtr = std::unique_ptr<QueryAccumTxPool>;
 
 class QueryRenderCompositor;
-using QueryRenderCompositorShPtr = std::shared_ptr<QueryRenderCompositor>;
-using QueryRenderCompositorWkPtr = std::weak_ptr<QueryRenderCompositor>;
+using QueryRenderCompositorUqPtr = std::unique_ptr<QueryRenderCompositor>;
 
 class QueryRenderSMAAPass;
 using QueryRenderSMAAPassUqPtr = std::unique_ptr<QueryRenderSMAAPass>;
 
 class DistributedRenderBufferCompositor;
-using DistributedRenderBufferCompositorShPtr =
-    std::shared_ptr<DistributedRenderBufferCompositor>;
+using DistributedRenderBufferCompositorUqPtr =
+    std::unique_ptr<DistributedRenderBufferCompositor>;
 
 using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             QueryFramebuffer&,

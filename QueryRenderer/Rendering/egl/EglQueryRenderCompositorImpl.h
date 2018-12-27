@@ -203,7 +203,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   PerPassGpuCBFunc _perPassGpuOverrideCB;
   PassCompleteCBFunc _passCompleteOverrideCB;
-  std::shared_ptr<RootPerGpuDataMap> _qrmPerGpuDataPtr;
+  RootPerGpuDataMap* _qrmPerGpuDataPtr;
 
   friend class ::QueryRenderer::QueryRenderCompositor;
   friend struct ActiveRendererGuard;

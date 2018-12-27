@@ -111,7 +111,7 @@ void BaseQueryDataTableSQLJSON::_clearQueryCache() {
   if (_queryCachePtr) {
     auto root_cache = _ctx->getRootGpuCache();
     CHECK(root_cache);
-    root_cache->renderQueryCacheMap.removeQueryResultsFromCache(_queryCachePtr);
+    root_cache->getRenderQueryCacheMap().removeQueryResultsFromCache(_queryCachePtr);
   }
   _queryCachePtr = nullptr;
 }
@@ -135,7 +135,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const bool could_run_insitu) {
   auto root_cache = _ctx->getRootGpuCache();
   CHECK(root_cache);
-  auto& queryCacheMap = root_cache->renderQueryCacheMap;
+  auto& queryCacheMap = root_cache->getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
   if (!queryCacheMap.hasQueryCache(sql_query)) {

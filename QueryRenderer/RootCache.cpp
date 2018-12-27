@@ -246,7 +246,7 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
 SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache* prntGpuCache,
                                            const size_t maxCacheBytes)
     : prntGpuCache(prntGpuCache), _maxCacheBytes(maxCacheBytes) {
-  for (auto& item : (*prntGpuCache->perGpuData)) {
+  for (auto& item : prntGpuCache->getRootPerGpuData()) {
     _polyCaches.emplace(std::piecewise_construct,
                         std::forward_as_tuple(item->getGpuId()),
                         std::forward_as_tuple(*item));
@@ -591,7 +591,7 @@ void SqlPolyQueryCacheMap::updateCache(
       if (polyCache->vbo) {
         if (vertLayoutPtr) {
           polyCache->vbo->setQueryDataLayout(
-              qrmGpuCache->useInt64, vertLayoutPtr, initTableData.numVertBytes, 0);
+              qrmGpuCache->supportsInt64(), vertLayoutPtr, initTableData.numVertBytes, 0);
         }
         sqlPolyCache->setVboLayout(vertLayoutPtr ? vertLayoutPtr
                                                  : polyCache->vbo->getQueryDataLayout());
@@ -620,7 +620,7 @@ void SqlPolyQueryCacheMap::updateCache(
     } else if (i == BufferType::SSBO) {
       if (ssboLayoutPtr && cachedBuffers->ssbo) {
         cachedBuffers->ssbo->setQueryDataLayout(
-            prntGpuCache->useInt64, ssboLayoutPtr, initTableData.numDataBytes, 0);
+            prntGpuCache->supportsInt64(), ssboLayoutPtr, initTableData.numDataBytes, 0);
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }
@@ -1335,8 +1335,7 @@ RootCache::RootCache(const int32_t numGpus,
                      const size_t renderMemBytes,
                      const size_t renderPolyCacheBytes,
                      const size_t numSamples)
-    : perGpuData(new RootPerGpuDataMap())
-    , numGpus(numGpus)
+    : numGpus(numGpus)
     , startGpu(startGpu)
     , renderMemBytes(renderMemBytes)
     , renderPolyCacheBytes(renderPolyCacheBytes)
@@ -1345,14 +1344,12 @@ RootCache::RootCache(const int32_t numGpus,
 
 RootCache::~RootCache() {
   // clear out the compositors first
-  CHECK_LE(compositorPtr.use_count(), 1);
   if (compositorPtr) {
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&compositorPtr->getDeviceContext(),
                                                        false);
     compositorPtr = nullptr;
   }
 
-  CHECK_LE(distCompPtr.use_count(), 1);
   if (distCompPtr) {
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&distCompPtr->getDeviceContext(),
                                                        false);
@@ -1432,7 +1429,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
     windowSettings.setStrSetting(StrSetting::NAME, windowName + std::to_string(i));
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
 
-    auto itr = perGpuData->insert(std::make_unique<RootPerGpuData>(
+    auto itr = perGpuData.insert(std::make_unique<RootPerGpuData>(
         gfxDriver->createDeviceContext(windowSettings, rendererSettings)));
 
     gpuDataPtr = itr.first->get();
@@ -1479,8 +1476,8 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
       cudaMgr->setContext(i - startDevice);
     }
 
-    auto itr = perGpuData->find(i);
-    CHECK(itr != perGpuData->end());
+    auto itr = perGpuData.find(i);
+    CHECK(itr != perGpuData.end());
     gpuDataPtr = itr->get();
 
     CHECK(gpuDataPtr->deviceContextPtr != nullptr);
@@ -1490,7 +1487,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
     if (i == startDevice && numGpus > 1) {
-      compositorPtr = std::make_shared<QueryRenderCompositor>(
+      compositorPtr = std::make_unique<QueryRenderCompositor>(
           qrm,
           deviceContext,
           defaultWidth,
@@ -1563,14 +1560,14 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   }
 
   // now initialize the query caches now that everything's been initialized
-  polyCacheMap = std::make_shared<SqlPolyQueryCacheMap>(this, renderPolyCacheBytes);
+  polyCacheMap = std::make_unique<SqlPolyQueryCacheMap>(this, renderPolyCacheBytes);
 }
 
 bool RootCache::isInitialized() const {
-  if (!perGpuData || !perGpuData->size()) {
+  if (!perGpuData.size()) {
     return false;
   }
-  auto itr = perGpuData->begin();
+  auto itr = perGpuData.begin();
   if ((*itr)->msFramebufferPtr) {
     CHECK(!renderMemBytes || (*itr)->queryResultBufferPtr) << renderMemBytes;
     CHECK((*itr)->aaFramebufferPtr);
@@ -1589,16 +1586,13 @@ bool RootCache::isInitialized() const {
 
 void RootCache::clearGpuMemory() {
   // to force proper teardown, we need to clear out the distributed compositor first
-  CHECK_LE(distCompPtr.use_count(), 1);
   distCompPtr.reset();
-  for (auto& gpuDataPtr : *perGpuData) {
+  for (auto& gpuDataPtr : perGpuData) {
     gpuDataPtr->_clearResources();
   }
-  CHECK_LE(polyCacheMap.use_count(), 1);
   polyCacheMap.reset();
-  CHECK_LE(compositorPtr.use_count(), 1);
   compositorPtr.reset();
-  perGpuData->clear();
+  perGpuData.clear();
 
   // clearing the hit-test cache here too because it doesn't make sense to hold on to that
   // cache after all the above is cleared
@@ -1609,17 +1603,17 @@ void RootCache::clearCpuMemory() {
 }
 
 GpuId RootCache::getStartGpuId() const {
-  RootPerGpuDataMap_in_order& inOrder = perGpuData->get<inorder>();
+  const RootPerGpuDataMap_in_order& inOrder = perGpuData.get<inorder>();
   CHECK(inOrder.size());
   return inOrder[0]->getGpuId();
 }
 
-DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() {
-  RUNTIME_EX_ASSERT(perGpuData && perGpuData->size(),
+DistributedRenderBufferCompositor& RootCache::getDistributedCompositor() {
+  RUNTIME_EX_ASSERT(perGpuData.size(),
                     "Cannot get a distributed render compositor. There are no render "
                     "contexts initialized.");
   if (!distCompPtr) {
-    auto itr = perGpuData->begin();
+    auto itr = perGpuData.begin();
     auto fbo = (*itr)->getRenderFramebuffer();
     if (fbo->getNumSamples() > 1) {
       // hijack the framebuffer used for anti-aliasing
@@ -1634,7 +1628,7 @@ DistributedRenderBufferCompositorShPtr RootCache::getDistributedCompositorPtr() 
                           " samples. It needs to be a 1 sample fbo.");
     distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, useInt64);
   }
-  return distCompPtr;
+  return *distCompPtr;
 }
 
 GpuId RootCache::getCompositorGpuId() const {

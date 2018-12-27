@@ -230,9 +230,9 @@ void DistributedRenderBufferCompositor::render(
 
   auto qrmGpuCache = ctx->getRootGpuCache();
   CHECK(qrmGpuCache);
-  auto qrmPerGpuDataPtr = qrmGpuCache->perGpuData;
-  auto qrmItr = qrmPerGpuDataPtr->find(deviceContext.getGpuId());
-  CHECK(qrmItr != qrmPerGpuDataPtr->end());
+  auto& qrmPerGpuData = qrmGpuCache->getRootPerGpuData();
+  auto qrmItr = qrmPerGpuData.find(deviceContext.getGpuId());
+  CHECK(qrmItr != qrmPerGpuData.end());
 
   auto aaPassPtr = (*qrmItr)->getSMAAPassPtr();
   CHECK(aaPassPtr);

@@ -87,7 +87,7 @@ class RootPerGpuData : private boost::noncopyable {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
-  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositorShPtr compositorPtr);
+  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositor* compositorPtr);
 
   QueryBufferPool<QueryResultVertexBuffer>& getVboBufferPool() {
     CHECK(vboBufferPoolPtr);
@@ -157,7 +157,7 @@ class RootPerGpuData : private boost::noncopyable {
   QueryRenderSMAAPassUqPtr smaaPassPtr;
 
   void _clearResources();
-  friend struct RootCache;
+  friend class RootCache;
 };
 
 struct inorder {};
@@ -168,16 +168,15 @@ struct RootPerGpuDataId {
   }
 };
 
-typedef ::boost::multi_index_container<
+using RootPerGpuDataMap = ::boost::multi_index_container<
     RootPerGpuDataUqPtr,  // NOTE: using a unique ptr here to avoid some of the const
                           // rules associated with multi-index containers
     ::boost::multi_index::indexed_by<
         // hashed on gpuId
         ::boost::multi_index::ordered_unique<RootPerGpuDataId>,
-        ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
-    RootPerGpuDataMap;
+        ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>;
 
-typedef RootPerGpuDataMap::index<inorder>::type RootPerGpuDataMap_in_order;
+using RootPerGpuDataMap_in_order = RootPerGpuDataMap::index<inorder>::type;
 
 class BasePerGpuData {
  public:
@@ -197,10 +196,10 @@ class BasePerGpuData {
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
   ::GfxDriver::GL::GLResourceManager& getResourceManager() const;
 
-  virtual void resize(uint32_t width,
-                      uint32_t height,
-                      QueryRenderCompositorShPtr& compositorPtr,
-                      DistributedRenderBufferCompositorShPtr& distCompPtr);
+  virtual void resize(const uint32_t width,
+                      const uint32_t height,
+                      QueryRenderCompositor* compositor_ptr,
+                      DistributedRenderBufferCompositor* dist_comp_ptr);
 
   QueryFramebuffer* getRenderFramebuffer() const;
   QueryFramebuffer* getAntiAliasingFramebuffer() const;
@@ -212,7 +211,7 @@ class BasePerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const;
-  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositorShPtr& compositorPtr);
+  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositor* compositor_ptr);
 
  private:
   RootPerGpuData& rootPerGpuData;

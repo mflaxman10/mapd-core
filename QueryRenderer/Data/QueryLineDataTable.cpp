@@ -161,14 +161,15 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto itr = qrmGpuCache->perGpuData->begin();
+      auto& qrm_per_gpu_data = qrmGpuCache->getRootPerGpuData();
+      auto itr = qrm_per_gpu_data.begin();
       if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
                             std::forward_as_tuple((*itr)->getGpuId()),
                             std::forward_as_tuple(**itr));
       }
 
-      for (++itr; itr != qrmGpuCache->perGpuData->end(); ++itr) {
+      for (++itr; itr != qrm_per_gpu_data.end(); ++itr) {
         unusedGpus.push_back((*itr)->getGpuId());
       }
 
@@ -178,7 +179,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
                         _printInfo(true) +
                             "Unable to find name for line data table when attempting to "
                             "initialize from buffers.");
-      for (const auto& item : *(qrmGpuCache->perGpuData)) {
+      for (const auto& item : qrmGpuCache->getRootPerGpuData()) {
         auto tmpDataPtrs = item->getTmpLineBuffersForDataTable(vega_data_table_name);
         if (tmpDataPtrs) {
           auto rtn = _perGpuData.emplace(std::piecewise_construct,

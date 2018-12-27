@@ -344,7 +344,7 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
 
   size_t width = getWidth();
   size_t height = getHeight();
-  size_t depth = queryRenderManager->getPerGpuData()->size();
+  size_t depth = queryRenderManager->getPerGpuData().size();
   if (depth == 0) {
     // the texture array needs to be initialized to something
     depth = 1;
@@ -396,20 +396,20 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
 
 #ifdef HAVE_CUDA
   const auto doMultiSample = (getNumSamples() > 1);
-  auto qrmPerGpuDataPtr = _renderManager->getPerGpuData();
+  auto& qrmPerGpuData = _renderManager->getPerGpuData();
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& itr : _consumedRsrcs) {
-    auto perGpuItem = qrmPerGpuDataPtr->find(itr.first);
-    if (perGpuItem == qrmPerGpuDataPtr->end()) {
+    auto perGpuItem = qrmPerGpuData.find(itr.first);
+    if (perGpuItem == qrmPerGpuData.end()) {
       // TODO(scb): Is this actually possible? If so we need to correct the
       // design so it isn't. As part of tearing down a device (or all devices)
       // any attached components need to be destroyed / disconnected first.
       CHECK(false) << "Could not shutdown compositor on gpu id: " << itr.first
                    << ". Device context was likely destroyed";
     }
-    CHECK(perGpuItem != qrmPerGpuDataPtr->end())
-        << itr.first << " " << qrmPerGpuDataPtr->size() << " "
-        << (*qrmPerGpuDataPtr->begin())->getGpuId();
+    CHECK(perGpuItem != qrmPerGpuData.end())
+        << itr.first << " " << qrmPerGpuData.size() << " "
+        << (*qrmPerGpuData.begin())->getGpuId();
     DeviceContext::ContextGuard ctx_guard(&(*perGpuItem)->getDeviceContext(), false);
     auto gpuIdx = itr.first - _startGpuId;
     CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContext(),
@@ -554,11 +554,11 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 
   if (!_rebuildCudaConsumedRsrcs) {
     const auto doMultiSample = (getNumSamples() > 1);
-    auto qrmPerGpuDataPtr = _renderManager->getPerGpuData();
+    auto& qrmPerGpuData = _renderManager->getPerGpuData();
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
     for (auto& itr : _consumedRsrcs) {
-      auto perGpuItem = qrmPerGpuDataPtr->find(itr.first);
-      CHECK(perGpuItem != qrmPerGpuDataPtr->end());
+      auto perGpuItem = qrmPerGpuData.find(itr.first);
+      CHECK(perGpuItem != qrmPerGpuData.end());
       ctx_guard.activate(&(*perGpuItem)->getDeviceContext());
 
       auto gpuIdx = itr.first - _startGpuId;
@@ -1235,7 +1235,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     _qrmPerGpuDataPtr = nullptr;
   };
 
-  _qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
+  _qrmPerGpuDataPtr = &(ctx->getRootGpuCache()->getRootPerGpuData());
 
   const auto doHitTest = ctx->doHitTest();
   // const auto doDepthTest = ctx->doDepthTest();
@@ -1418,7 +1418,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   _perPassGpuOverrideCB = perPassGpuOverrideCB;
   _passCompleteOverrideCB = passCompleteOverrideCB;
 
-  QueryRenderer::renderPasses(_qrmPerGpuDataPtr,
+  QueryRenderer::renderPasses(*_qrmPerGpuDataPtr,
                               ctx,
                               usedGpus,
                               std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,

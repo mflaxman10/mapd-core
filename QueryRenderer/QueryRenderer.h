@@ -73,7 +73,7 @@ class QueryRenderer {
   void setAggDataMap(const AggDataMap& mergedData);
   std::string getVegaMetaData() const;
 
-  static void renderPasses(const std::shared_ptr<RootPerGpuDataMap>& qrmPerGpuData,
+  static void renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                            QueryRendererContext* ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,

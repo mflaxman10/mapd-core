@@ -92,27 +92,27 @@ size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxt
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::UINT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       case QueryDataType::INT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::INT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       case QueryDataType::FLOAT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::FLOAT>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::FLOAT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       case QueryDataType::DOUBLE:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::DOUBLE>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::DOUBLE>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       case QueryDataType::UINT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT64>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::UINT64>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       case QueryDataType::INT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT64>::type>::getTypeGLPtr(rootGpuCache->useInt64);
+            QueryDataType::INT64>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -953,13 +953,11 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
 
     auto rootGpuCache = ctx->getRootGpuCache();
     CHECK(rootGpuCache);
-    auto qrmPerGpuDataPtr = rootGpuCache->perGpuData;
-    CHECK(qrmPerGpuDataPtr);
 
     auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
-    for (auto& itr : *qrmPerGpuDataPtr) {
+    for (auto& itr : rootGpuCache->getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                      std::forward_as_tuple(itr->getGpuId()),
                                      std::forward_as_tuple(*itr));

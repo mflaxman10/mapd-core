@@ -59,7 +59,7 @@ class QueryRendererContext {
   size_t numSamples() const {
     auto qrmGpuCache = _qrmGpuCache.lock();
     CHECK(qrmGpuCache);
-    return qrmGpuCache->numSamples;
+    return qrmGpuCache->getNumSamples();
   }
 
   Executor* getExecutor() { return executor_; }
@@ -71,10 +71,10 @@ class QueryRendererContext {
   const rapidjson::Value* getJsonCachePtr() { return _jsonCache.get(); }
 
   RootCacheShPtr getRootGpuCache() { return _qrmGpuCache.lock(); }
-  QueryRenderCompositorShPtr getCompositorPtr() {
-    auto rootCache = getRootGpuCache();
-    CHECK(rootCache);
-    return rootCache->compositorPtr;
+  QueryRenderCompositor* getCompositorPtr() {
+    auto root_cache = getRootGpuCache();
+    CHECK(root_cache);
+    return root_cache->getCompositorPtr();
   }
   const RootCacheShPtr getRootGpuCache() const { return _qrmGpuCache.lock(); }
 

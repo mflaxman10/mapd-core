@@ -415,22 +415,8 @@ class NonProjectionRenderQueryCacheMap {
   void _purgeUnusedCaches();
 };
 
-struct RootCache {
-  std::shared_ptr<RootPerGpuDataMap> perGpuData;
-  QueryRenderCompositorShPtr compositorPtr;
-  DistributedRenderBufferCompositorShPtr distCompPtr;
-
-  bool useInt64;
-
-  std::shared_ptr<SqlPolyQueryCacheMap> polyCacheMap;
-
-  const int32_t numGpus;
-  const int32_t startGpu;
-  const size_t renderMemBytes;
-  const size_t renderPolyCacheBytes;
-  const size_t numSamples;
-  NonProjectionRenderQueryCacheMap renderQueryCacheMap;
-
+class RootCache {
+ public:
   RootCache(const int32_t numGpus,
             const int32_t startGpu,
             const size_t renderMemBytes,
@@ -443,6 +429,9 @@ struct RootCache {
   void initCachesAndRsrcs(QueryRenderManager* qrm);
   void clearGpuMemory();
   void clearCpuMemory();
+
+  inline RootPerGpuDataMap& getRootPerGpuData() { return perGpuData; }
+  inline const RootPerGpuDataMap& getRootPerGpuData() const { return perGpuData; }
 
   bool hasPolyTableGpuCache(const std::string& tableName) {
     if (!polyCacheMap) {
@@ -474,8 +463,38 @@ struct RootCache {
   }
 
   GpuId getStartGpuId() const;
-  DistributedRenderBufferCompositorShPtr getDistributedCompositorPtr();
+
+  QueryRenderCompositor* getCompositorPtr() { return compositorPtr.get(); }
+
+  DistributedRenderBufferCompositor& getDistributedCompositor();
   GpuId getCompositorGpuId() const;
+  inline bool supportsInt64() const { return useInt64; }
+  inline int32_t getRenderMemBytes() const { return renderMemBytes; }
+  inline size_t getNumSamples() const { return numSamples; }
+  inline SqlPolyQueryCacheMap& getPolyCacheMap() {
+    CHECK(polyCacheMap);
+    return *polyCacheMap;
+  }
+  inline SqlPolyQueryCacheMap* getPolyCacheMapPtr() { return polyCacheMap.get(); }
+  inline NonProjectionRenderQueryCacheMap& getRenderQueryCacheMap() {
+    return renderQueryCacheMap;
+  }
+
+ private:
+  RootPerGpuDataMap perGpuData;
+  QueryRenderCompositorUqPtr compositorPtr;
+  DistributedRenderBufferCompositorUqPtr distCompPtr;
+
+  bool useInt64;
+
+  std::unique_ptr<SqlPolyQueryCacheMap> polyCacheMap;
+
+  const int32_t numGpus;
+  const int32_t startGpu;
+  const size_t renderMemBytes;
+  const size_t renderPolyCacheBytes;
+  const size_t numSamples;
+  NonProjectionRenderQueryCacheMap renderQueryCacheMap;
 };
 
 }  // namespace QueryRenderer

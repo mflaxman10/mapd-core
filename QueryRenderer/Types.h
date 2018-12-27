@@ -23,7 +23,7 @@ using QueryRendererUqPtr = std::unique_ptr<QueryRenderer>;
 class QueryRendererContext;
 using QueryRendererContextShPtr = std::shared_ptr<QueryRendererContext>;
 
-struct RootCache;
+class RootCache;
 using RootCacheShPtr = std::shared_ptr<RootCache>;
 
 struct NonProjectionRenderQueryCache;

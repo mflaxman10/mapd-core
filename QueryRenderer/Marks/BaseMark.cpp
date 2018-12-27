@@ -900,8 +900,7 @@ std::set<GpuId> BaseMark::_initUnusedGpus() const {
 }
 
 void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializing) {
-  auto qrmPerGpuDataPtr = ctx->getRootGpuCache()->perGpuData;
-  CHECK(qrmPerGpuDataPtr);
+  auto& qrmPerGpuData = ctx->getRootGpuCache()->getRootPerGpuData();
 
   int numGpus = _perGpuData.size();
   bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr ||
@@ -911,7 +910,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
   std::set<GpuId> usedGpuIds;
   auto unusedGpus = _initUnusedGpus();
 
-  auto qrmItr = qrmPerGpuDataPtr->begin();
+  auto qrmItr = qrmPerGpuData.begin();
 
   if (!_dataPtr) {
     usedGpuIds.insert((*qrmItr)->getGpuId());
@@ -1016,8 +1015,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializ
     for (auto& gpuId : usedGpuIds) {
       auto perGpuItr = _perGpuData.find(gpuId);
       if (perGpuItr == _perGpuData.end()) {
-        qrmItr = qrmPerGpuDataPtr->find(gpuId);
-        CHECK(qrmItr != qrmPerGpuDataPtr->end());
+        qrmItr = qrmPerGpuData.find(gpuId);
+        CHECK(qrmItr != qrmPerGpuData.end());
 
         auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                        std::forward_as_tuple((*qrmItr)->getGpuId()),

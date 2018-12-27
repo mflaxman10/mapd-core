@@ -299,7 +299,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       auto rootGpuCache = _ctx->getRootGpuCache();
       CHECK(rootGpuCache);
       _cachedTypeGL =
-          TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->useInt64);
+          TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->supportsInt64());
     }
     return _cachedTypeGL;
   }

@@ -28,7 +28,7 @@ const uint32_t QueryAccumTxPool::maxTextures = 500;
 QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
                                    const size_t start_tx_height,
                                    const DeviceContext& deviceContext,
-                                   QueryRenderCompositorShPtr compositorPtr)
+                                   QueryRenderCompositor* compositorPtr)
     : _tx_width(start_tx_width)
     , _tx_height(start_tx_height)
     , _deviceContext(deviceContext)
@@ -38,9 +38,8 @@ QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
 
 QueryAccumTxPool::~QueryAccumTxPool() {
   if (_accumTxMap.size()) {
-    auto compositor = _compositorPtr.lock();
-    if (compositor) {
-      compositor->unregisterAllAccumulatorTextures();
+    if (_compositorPtr) {
+      _compositorPtr->unregisterAllAccumulatorTextures();
     }
     DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
   }
@@ -59,9 +58,8 @@ void QueryAccumTxPool::_createTx(uint32_t width,
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
 
-  auto compositor = _compositorPtr.lock();
-  if (compositor) {
-    compositor->registerAccumulatorTexture(txPtr, idx, numTextures);
+  if (_compositorPtr) {
+    _compositorPtr->registerAccumulatorTexture(txPtr, idx, numTextures);
   }
 }
 
@@ -96,12 +94,11 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
 
   auto itr = _inactiveAccumTxQueue.begin();
   decltype(itr) nextitr;
-  auto compositor = _compositorPtr.lock();
   while (itr != _inactiveAccumTxQueue.end()) {
     if ((*itr)->lastUsedTime < cutoffTime) {
       auto accumItr = _accumTxMap.find((*itr)->tx);
-      if (compositor) {
-        compositor->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
+      if (_compositorPtr) {
+        _compositorPtr->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
       }
       CHECK(accumItr != _accumTxMap.end());
       _accumTxMap.erase(accumItr);

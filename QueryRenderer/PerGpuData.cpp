@@ -101,8 +101,7 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPool& RootPerGpuData::getAccumTxPool(
-    QueryRenderCompositorShPtr compositorPtr) {
+QueryAccumTxPool& RootPerGpuData::getAccumTxPool(QueryRenderCompositor* compositorPtr) {
   if (!accumTxPoolPtr) {
     CHECK(msFramebufferPtr);
     accumTxPoolPtr.reset(new QueryAccumTxPool(msFramebufferPtr->getWidth(),
@@ -245,9 +244,9 @@ const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
 
 void BasePerGpuData::resize(const uint32_t width,
                             const uint32_t height,
-                            QueryRenderCompositorShPtr& compositorPtr,
-                            DistributedRenderBufferCompositorShPtr& distCompPtr) {
-  rootPerGpuData.resize(width, height, compositorPtr.get(), distCompPtr.get());
+                            QueryRenderCompositor* compositorPtr,
+                            DistributedRenderBufferCompositor* distCompPtr) {
+  rootPerGpuData.resize(width, height, compositorPtr, distCompPtr);
 }
 
 QueryFramebuffer* BasePerGpuData::getRenderFramebuffer() const {
@@ -280,8 +279,7 @@ bool BasePerGpuData::hasAccumTxPool() const {
   return rootPerGpuData.hasAccumTxPool();
 }
 
-QueryAccumTxPool& BasePerGpuData::getAccumTxPool(
-    QueryRenderCompositorShPtr& compositorPtr) {
+QueryAccumTxPool& BasePerGpuData::getAccumTxPool(QueryRenderCompositor* compositorPtr) {
   return rootPerGpuData.getAccumTxPool(compositorPtr);
 }
 

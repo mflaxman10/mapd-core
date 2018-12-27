@@ -50,13 +50,12 @@ void checkRenderCudaErrors(const CUresult result,
 #endif  // HAVE_CUDA
 
 CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                     const RootCache* rootCache)
+                                     const RootCache& rootCache)
     : _cudaMgr(cudaMgr), _rootCache(rootCache) {
 #ifndef HAVE_CUDA
   RUNTIME_EX_ASSERT(false, "Vega Transforms currently not supported without CUDA.");
 #endif  // !HAVE_CUDA
   CHECK(cudaMgr);
-  CHECK(rootCache);
 #ifdef HAVE_CUDA
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&_currCudaCtx), 0);
 #endif  // HAVE_CUDA
@@ -121,7 +120,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 #ifdef HAVE_CUDA
             auto gpuId = item.first;
             auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-            const auto startGpuId = _rootCache->getStartGpuId();
+            const auto startGpuId = _rootCache.getStartGpuId();
             auto gpuIdx = gpuId - startGpuId;
             CudaMappedBuffers::CudaBufMap::iterator itr;
             auto cudaCtx = cudaCtxVector[gpuIdx];
@@ -134,7 +133,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 
             typename decltype(itr->second)::iterator bitr;
             if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
-              auto& qrm_per_gpu_data = _rootCache->getRootPerGpuData();
+              auto& qrm_per_gpu_data = _rootCache.getRootPerGpuData();
               auto perGpuItr = qrm_per_gpu_data.find(gpuId);
               CHECK(perGpuItr != qrm_per_gpu_data.end());
               // TODO(scb) pull this out and capture in the lambda instead?

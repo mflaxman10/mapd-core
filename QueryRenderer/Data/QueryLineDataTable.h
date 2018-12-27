@@ -70,7 +70,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 
   std::string _printInfo(bool useClassSuffix = false) const;
 
-  void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     bool use_index_buffer = false,
                                     const std::string& vega_data_table_name = "");
 
@@ -160,10 +160,10 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJSON {
@@ -239,7 +239,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineVertexData() const;
   std::vector<::GfxDriver::GL::IndirectDrawIndexData> _createLineIndexData() const;
 
-  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 };  // namespace QueryRenderer

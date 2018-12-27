@@ -94,7 +94,7 @@ bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
 void MercatorProjection::applyProjectionTransformToData(
     const QueryDataTableShPtr data_ptr,
     const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-    const RootCache* root_cache_ptr,
+    const RootCache& root_cache,
     const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
 #ifdef HAVE_CUDA
   if (!data_ptr->hasData() || !coord_prop_info.size()) {
@@ -170,7 +170,7 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   if (inputs.size()) {
-    CudaMappedBuffers buffer_interop_handler(cuda_mgr_ptr, root_cache_ptr);
+    CudaMappedBuffers buffer_interop_handler(cuda_mgr_ptr, root_cache);
     auto all_input_info =
         buffer_interop_handler.getCudaBuffersForInputs(data_ptr, inputs);
 

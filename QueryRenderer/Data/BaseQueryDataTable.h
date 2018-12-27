@@ -51,7 +51,7 @@ class BaseQueryDataTable {
   }
 
  private:
-  virtual bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) = 0;
+  virtual bool _initGpuResources(const RootCache& qrmPerGpuData) = 0;
   virtual void _markForDeletion() {}
 
   friend class QueryRendererContext;

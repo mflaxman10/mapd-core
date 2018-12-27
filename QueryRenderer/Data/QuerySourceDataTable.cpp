@@ -242,7 +242,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
       _ctx, _dataPtr, itr->value, objPath.Append(xformProp.c_str(), xformProp.length()));
 }
 
-bool QuerySourceDataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+bool QuerySourceDataTable::_initGpuResources(const RootCache& qrmGpuCache) {
   return false;  // noop. No additional gpu resources needed here
 }
 
@@ -251,9 +251,7 @@ template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
   CHECK(_xformPtr);
-  auto rootCache = _ctx->getRootGpuCache();
-  CHECK(rootCache);
-  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), rootCache.get());
+  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
 
   RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                     std::string(*this) + ": Cannot evaluate operator for output \"" +

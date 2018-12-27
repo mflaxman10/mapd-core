@@ -259,7 +259,7 @@ std::string BaseQueryPolyDataTable::_printInfo(bool useClassSuffix) const {
 }
 
 void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
-    const RootCacheShPtr& qrmGpuCache,
+    const RootCache& qrmGpuCache,
     const std::string& vega_data_table_name) {
   // TODO(croot/simon): collapse this function into BQDT
 
@@ -268,7 +268,7 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = qrmGpuCache->getRootPerGpuData();
+      auto& qrm_per_gpu_data = qrmGpuCache.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
       if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
@@ -286,7 +286,7 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
                         _printInfo(true) +
                             "Unable to find name for poly data table when attempting to "
                             "initialize from buffers.");
-      for (const auto& item : qrmGpuCache->getRootPerGpuData()) {
+      for (const auto& item : qrmGpuCache.getRootPerGpuData()) {
         auto tmpDataPtrs = item->getTmpPolyBuffersForDataTable(vega_data_table_name);
         if (tmpDataPtrs) {
           auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -668,8 +668,6 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
     const GpuId& gpuId,
     const QueryDataLayoutShPtr& vertLayoutPtr,
     const QueryDataLayoutShPtr& ssboLayoutPtr) {
-  auto qrmGpuCache = _qrmGpuCache.lock();
-  CHECK(qrmGpuCache);
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
@@ -682,7 +680,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (vertLayoutPtr) {
       itr->second.vbo->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(qrmGpuCache->supportsInt64()),
+          vertLayoutPtr->convertToBufferLayout(_qrmGpuCache.supportsInt64()),
           usedBytes,
           0);
     }
@@ -694,7 +692,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (ssboLayoutPtr) {
       itr->second.ssbo->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(qrmGpuCache->supportsInt64()), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(_qrmGpuCache.supportsInt64()), usedBytes, 0);
     }
   }
 
@@ -711,7 +709,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
   }
 }
 
-bool SqlQueryPolyDataTableCache::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool SqlQueryPolyDataTableCache::_initGpuResources(const RootCache& qrmGpuCache) {
   // this does nothing as this class is used as a cache and is updated by the
   // manager of the cache where appropriate.
   return false;
@@ -721,9 +719,7 @@ void SqlQueryPolyDataTableCache::setVboLayout(const QueryDataLayoutShPtr& vboLay
   CHECK(vboLayout);
   _cachedVboQueryDataLayoutPtr = vboLayout;
   if (!_cachedVboQueryDataLayoutPtr->hasBeenConverted()) {
-    auto qrmGpuCache = _qrmGpuCache.lock();
-    CHECK(qrmGpuCache);
-    _cachedVboQueryDataLayoutPtr->convertToBufferLayout(qrmGpuCache->supportsInt64());
+    _cachedVboQueryDataLayoutPtr->convertToBufferLayout(_qrmGpuCache.supportsInt64());
   }
 }
 
@@ -731,9 +727,7 @@ void SqlQueryPolyDataTableCache::setSsboLayout(const QueryDataLayoutShPtr& ssboL
   CHECK(ssboLayout);
   _cachedSsboQueryDataLayoutPtr = ssboLayout;
   if (!_cachedSsboQueryDataLayoutPtr->hasBeenConverted()) {
-    auto qrmGpuCache = _qrmGpuCache.lock();
-    CHECK(qrmGpuCache);
-    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout(qrmGpuCache->supportsInt64());
+    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout(_qrmGpuCache.supportsInt64());
   }
 }
 
@@ -743,14 +737,13 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextS
                                                      const rapidjson::Pointer& objPath)
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::POLYS)
-    , _justInitialized(false)
-    , _rootCachePtr(ctx->getRootGpuCache()) {
+    , _justInitialized(false) {
   _updateFromJSONObj(obj, objPath);
 }
 
 SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
   if (_sqlCache) {
-    _rootCachePtr->getPolyCacheMap().notifyCacheRelease(_sqlCache);
+    _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(_sqlCache);
   }
 }
 
@@ -1104,7 +1097,8 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
   }
   const auto primaryTableName = getPrimaryTableName();
   const auto sqlStrToUsePtr = _getSqlStrToUse();
-  auto rtn = _rootCachePtr->hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
+  auto rtn =
+      _ctx->getRootGpuCache().hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
   if (rtn) {
     // Need to tell the poly cache manager that this cache will be used. This is necessary
     // in a scenario such as this:
@@ -1125,8 +1119,8 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     // hold on to those caches (or update all of them) before any queries are run. This is
     // a little tricky tho. This is the easiest fix for now and is generally a rare
     // instance.
-    _rootCachePtr->getPolyCacheMap().notifyCacheToBeUsed(primaryTableName,
-                                                         *sqlStrToUsePtr);
+    _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheToBeUsed(primaryTableName,
+                                                                  *sqlStrToUsePtr);
 
     if (_sqlCache) {
       // now make sure we're pointing at a reasonable cache. If we have a scenario where
@@ -1320,7 +1314,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
       if (!force && _isInternalCacheUpToDate()) {
         // grab data from existing poly cache rather than re-running query
         const auto sqlStrToUse = _getSqlStrToUse();
-        _sqlCache = _rootCachePtr->getPolyCacheMap().getPolyTableCache(
+        _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
             getPrimaryTableName(), *sqlStrToUse);
         CHECK(_sqlCache);
         const auto layouts = _sqlCache->getPolyBufferLayoutData();
@@ -1370,7 +1364,7 @@ const std::string* SqlQueryPolyDataTableJSON::_getSqlStrToUse() const {
 }
 
 bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
-    const RootCacheShPtr& qrmPerGpuDataPtr,
+    const RootCache& qrmGpuCache,
     bool isInitializing,
     const rapidjson::Value* dataObj) {
   bool query_execd = false;
@@ -1383,10 +1377,10 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
         (currPrimaryTableName.size() &&
          _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
         (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse) ||
-        !_rootCachePtr->hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
-                                             *sqlStrToUse)) {
+        !_ctx->getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
+                                                      *sqlStrToUse)) {
       if (_sqlCache) {
-        _rootCachePtr->getPolyCacheMap().notifyCacheRelease(
+        _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(
             _sqlCache, resetCache ? sqlStrToUse : nullptr);
       }
       resetCache = true;
@@ -1397,11 +1391,11 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
     query_execd = _executeQuery(dataObj, _sqlQueryStrOverride);
 
     if (_query_was_in_situ) {
-      BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, _name);
+      BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, _name);
       // forget any cache from previous query
       _sqlCache = nullptr;
     } else if (resetCache) {
-      _sqlCache = _rootCachePtr->getPolyCacheMap().getPolyTableCache(
+      _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
           getPrimaryTableName(), *sqlStrToUse);
     }
   }
@@ -1410,7 +1404,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
   return query_execd;
 }
 
-bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
   // TODO(croot): only need to execute the query when
   // the query has changed -- which is currently handled in the _updateFromJSONObj method
   // but what if the tables themselves have changed? Should re-run query in that case
@@ -2159,9 +2153,6 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) co
 
 std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
 PolyDataTable::_createVBOData() const {
-  auto qrmGpuCache = _ctx->getRootGpuCache();
-  CHECK(qrmGpuCache);
-
   GLBufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 
@@ -2252,9 +2243,6 @@ PolyDataTable::_createVBOData() const {
 
 std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 PolyDataTable::_createSSBOData() const {
-  auto qrmGpuCache = _ctx->getRootGpuCache();
-  CHECK(qrmGpuCache);
-
   GLShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<GLShaderBlockLayout>(
       GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430);
 
@@ -2447,7 +2435,7 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const
   return data;
 }
 
-bool PolyDataTable::_initGpuResources(const RootCacheShPtr& qrmGpuCache) {
+bool PolyDataTable::_initGpuResources(const RootCache& qrmGpuCache) {
   BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache);
   return false;  // the actual data was not updated here, so returning false
 }

@@ -24,7 +24,6 @@ class QueryRendererContext;
 using QueryRendererContextShPtr = std::shared_ptr<QueryRendererContext>;
 
 class RootCache;
-using RootCacheShPtr = std::shared_ptr<RootCache>;
 
 struct NonProjectionRenderQueryCache;
 using NPRQueryCacheShPtr = std::shared_ptr<NonProjectionRenderQueryCache>;

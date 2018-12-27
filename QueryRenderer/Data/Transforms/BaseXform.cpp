@@ -69,7 +69,7 @@ std::set<GpuId> BaseXform::getUsedGpuIds() const {
   return {};
 }
 
-bool BaseXform::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+bool BaseXform::_initGpuResources(const RootCache& qrmGpuCache) {
   CHECK(false) << "To be implemented";
   return false;
 }

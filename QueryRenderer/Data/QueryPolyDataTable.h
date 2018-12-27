@@ -74,7 +74,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   std::string _printInfo(bool useClassSuffix = false) const;
 
-  void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     const std::string& vega_data_table_name = "");
 
  private:
@@ -86,7 +86,7 @@ class SqlQueryPolyDataTableJSON;
 
 class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
  public:
-  SqlQueryPolyDataTableCache(const RootCacheShPtr& qrmGpuCache,
+  SqlQueryPolyDataTableCache(const RootCache& qrmGpuCache,
                              const std::string& polyTableName,
                              const std::string& sqlQueryStr,
                              const std::shared_ptr<ResultSet>& resultPtr,
@@ -144,20 +144,20 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
   void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
 
-  void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     const std::string& lineTableName = "");
 
   bool isCleared() const;
 
  private:
-  std::weak_ptr<RootCache> _qrmGpuCache;
+  const RootCache& _qrmGpuCache;
   std::string _polyTableName;
   std::string _sqlQueryStr;
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
   const bool _couldRunInSitu;
 
-  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
   void clear();
@@ -229,7 +229,6 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string _aggExpr;
   std::string _filterExpr;
   std::string _factsTableName;
-  RootCacheShPtr _rootCachePtr;
   SqlQueryPolyDataTableCacheShPtr _sqlCache;
 
   const std::string* _getSqlStrToUse() const;
@@ -239,10 +238,10 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)
@@ -320,7 +319,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createPolyDrawData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createBoundsDrawData() const;
 
-  bool _initGpuResources(const RootCacheShPtr& qrmGpuCache) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 }  // namespace QueryRenderer

@@ -50,7 +50,7 @@ std::string BaseQueryDataTableVBO::_printInfo() const {
 }
 
 void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
-    const RootCacheShPtr& qrmGpuCache,
+    const RootCache& qrmGpuCache,
     const QueryDataLayoutShPtr& layoutPtr) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
@@ -60,7 +60,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = qrmGpuCache->getRootPerGpuData();
+      auto& qrm_per_gpu_data = qrmGpuCache.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
       if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
@@ -76,7 +76,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     case QueryDataTableType::SQLQUERY: {
       // Must have a layout. If not, there's no data from the query.
       if (layoutPtr) {
-        for (const auto& item : qrmGpuCache->getRootPerGpuData()) {
+        for (const auto& item : qrmGpuCache.getRootPerGpuData()) {
           if (item->getQueryResultBuffer()->getNumUsedBytes(layoutPtr) > 0) {
             if (_perGpuData.find(item->getGpuId()) == _perGpuData.end()) {
               auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -106,7 +106,7 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(const QueryRendererContextShPtr& ct
                                              const std::string& name,
                                              const rapidjson::Value& obj,
                                              const rapidjson::Pointer& objPath)
-    : BaseQueryDataTableVBO(ctx->getRootGpuCache(), QueryDataTableType::SQLQUERY)
+    : BaseQueryDataTableVBO(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::NONE)
     , _justInitialized(false)
     , _layoutOffsetChanged(false)
@@ -301,10 +301,9 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
   }
 }
 
-bool SqlQueryDataTableJSON::_runQueryAndInitResources(
-    const RootCacheShPtr& qrmPerGpuDataPtr,
-    const bool isInitializing,
-    const rapidjson::Value* dataObj) {
+bool SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
+                                                      const bool isInitializing,
+                                                      const rapidjson::Value* dataObj) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -323,7 +322,7 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
     }
 
     // now initialize resources
-    BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr, currLayout);
+    BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmGpuCache, currLayout);
 
     if (!currLayout && _perGpuData.size()) {
       currLayout = getVboQueryDataLayout();
@@ -358,11 +357,11 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
   return query_execd;
 }
 
-bool SqlQueryDataTableJSON::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
+bool SqlQueryDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
   bool data_updated = false;
   if (!_justInitialized) {
     if (!_isInternalCacheUpToDate()) {
-      data_updated = _runQueryAndInitResources(qrmPerGpuDataPtr, false);
+      data_updated = _runQueryAndInitResources(qrmGpuCache, false);
     } else {
       _layoutChanged = false;
       _layoutOffsetChanged = false;
@@ -454,7 +453,7 @@ DataTable::DataTable(const QueryRendererContextShPtr& ctx,
                      QueryDataTableType type,
                      bool buildIdColumn,
                      VboType vboType)
-    : BaseQueryDataTableVBO(ctx->getRootGpuCache(), type)
+    : BaseQueryDataTableVBO(type)
     , BaseQueryDataTableJSON(ctx, name, obj, objPath)
     , _vboType(vboType)
     , _numRows(0) {
@@ -729,8 +728,6 @@ DataTable::_createVBOData() const {
   GLBufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 
-  auto rootGpuCache = _ctx->getRootGpuCache();
-
   switch (_vboType) {
     case VboType::SEQUENTIAL: {
       GLSequentialBufferLayout* vboLayout = new GLSequentialBufferLayout();
@@ -869,8 +866,8 @@ DataTable::_createVBOData() const {
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-bool DataTable::_initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) {
-  BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmPerGpuDataPtr);
+bool DataTable::_initGpuResources(const RootCache& qrmGpuCache) {
+  BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmGpuCache);
   return false;  // the data has not been updated at this point, so returning false
 }
 

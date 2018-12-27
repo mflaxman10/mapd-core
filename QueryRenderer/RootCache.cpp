@@ -243,10 +243,10 @@ void SqlPolyQueryCacheMap::_clearOverflowBuffers(
   gpuData->totalUsedBytes -= numbytes;
 }
 
-SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache* prntGpuCache,
+SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache& prntGpuCache,
                                            const size_t maxCacheBytes)
     : prntGpuCache(prntGpuCache), _maxCacheBytes(maxCacheBytes) {
-  for (auto& item : prntGpuCache->getRootPerGpuData()) {
+  for (auto& item : prntGpuCache.getRootPerGpuData()) {
     _polyCaches.emplace(std::piecewise_construct,
                         std::forward_as_tuple(item->getGpuId()),
                         std::forward_as_tuple(*item));
@@ -357,7 +357,6 @@ void UpdateBufferCache<QueryResultVertexBuffer>::release() {
 }  // namespace
 
 void SqlPolyQueryCacheMap::updateCache(
-    const RootCacheShPtr& qrmGpuCache,
     const GpuId gpuId,
     const std::string& polyTableName,
     const std::string& queryStr,
@@ -367,8 +366,6 @@ void SqlPolyQueryCacheMap::updateCache(
     const PolyTableByteData& initTableData,
     const QueryDataLayoutShPtr& vertLayoutPtr,
     const QueryDataLayoutShPtr& ssboLayoutPtr) {
-  CHECK(qrmGpuCache.get() == prntGpuCache);
-
   auto gpuitr = _polyCaches.find(gpuId);
   CHECK(gpuitr != _polyCaches.end());
   auto& gpuData = gpuitr->second;
@@ -415,7 +412,7 @@ void SqlPolyQueryCacheMap::updateCache(
     CHECK(insertrtn.second);
     polyCache = (*(polyemplaceitr.first)).get();
     auto sqlemplaceitr = polyCache->sqlCacheMap.emplace(
-        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(qrmGpuCache,
+        SqlQueryPolyDataTableCacheShPtr(new SqlQueryPolyDataTableCache(prntGpuCache,
                                                                        polyTableName,
                                                                        queryStr,
                                                                        resultPtr,
@@ -476,7 +473,7 @@ void SqlPolyQueryCacheMap::updateCache(
       }
 
       auto sqlemplaceitr = sqlmap->emplace(SqlQueryPolyDataTableCacheShPtr(
-          new SqlQueryPolyDataTableCache(qrmGpuCache,
+          new SqlQueryPolyDataTableCache(prntGpuCache,
                                          polyTableName,
                                          queryStr,
                                          resultPtr,
@@ -591,7 +588,7 @@ void SqlPolyQueryCacheMap::updateCache(
       if (polyCache->vbo) {
         if (vertLayoutPtr) {
           polyCache->vbo->setQueryDataLayout(
-              qrmGpuCache->supportsInt64(), vertLayoutPtr, initTableData.numVertBytes, 0);
+              prntGpuCache.supportsInt64(), vertLayoutPtr, initTableData.numVertBytes, 0);
         }
         sqlPolyCache->setVboLayout(vertLayoutPtr ? vertLayoutPtr
                                                  : polyCache->vbo->getQueryDataLayout());
@@ -620,7 +617,7 @@ void SqlPolyQueryCacheMap::updateCache(
     } else if (i == BufferType::SSBO) {
       if (ssboLayoutPtr && cachedBuffers->ssbo) {
         cachedBuffers->ssbo->setQueryDataLayout(
-            prntGpuCache->supportsInt64(), ssboLayoutPtr, initTableData.numDataBytes, 0);
+            prntGpuCache.supportsInt64(), ssboLayoutPtr, initTableData.numDataBytes, 0);
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }
@@ -716,7 +713,7 @@ SqlPolyQueryCacheMap::_getSqlItr(const SqlPolyQueryCacheMap::PolyCacheMap& polyM
 std::tuple<bool,
            SqlPolyQueryCacheMap::PolyCacheMap::iterator,
            SqlPolyQueryCacheMap::SqlCache_by_sql::iterator>
-SqlPolyQueryCacheMap::_getSqlItr(SqlPolyQueryCacheMap::PerGpuData* gpuData,
+SqlPolyQueryCacheMap::_getSqlItr(const SqlPolyQueryCacheMap::PerGpuData* gpuData,
                                  const std::string& polyTableName,
                                  const std::string& queryStr) {
   auto rtn = _getSqlItr(gpuData->polyCacheMap, polyTableName, queryStr);
@@ -729,7 +726,7 @@ SqlPolyQueryCacheMap::_getSqlItr(SqlPolyQueryCacheMap::PerGpuData* gpuData,
 PolyTableByteData SqlPolyQueryCacheMap::getPolyBufferByteData(
     GpuId gpuId,
     const std::string& polyTableName,
-    const std::string& queryStr) {
+    const std::string& queryStr) const {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(),
                     "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
@@ -748,7 +745,7 @@ PolyTableByteData SqlPolyQueryCacheMap::getPolyBufferByteData(
 PolyTableDataInfo SqlPolyQueryCacheMap::getPolyBufferData(
     GpuId gpuId,
     const std::string& polyTableName,
-    const std::string& queryStr) {
+    const std::string& queryStr) const {
   auto itr = _polyCaches.find(gpuId);
   RUNTIME_EX_ASSERT(itr != _polyCaches.end(),
                     "Cannot find poly cached data for gpuId " + std::to_string(gpuId));
@@ -766,7 +763,7 @@ PolyTableDataInfo SqlPolyQueryCacheMap::getPolyBufferData(
 
 PolyTableLayoutInfo SqlPolyQueryCacheMap::getPolyBufferLayoutData(
     const std::string& polyTableName,
-    const std::string& queryStr) {
+    const std::string& queryStr) const {
   auto itr = _polyTableMap.find(polyTableName);
   RUNTIME_EX_ASSERT(
       itr != _polyTableMap.end() && itr->use_count() == 2 && (*itr)->perGpuDataPtr,
@@ -785,7 +782,6 @@ PolyTableLayoutInfo SqlPolyQueryCacheMap::getPolyBufferLayoutData(
 }
 
 PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(
-    const RootCacheShPtr& qrmGpuCache,
     GpuId gpuId,
     const std::string& polyTableName,
     const std::string& queryStr) {
@@ -810,7 +806,6 @@ PolyCudaHandles SqlPolyQueryCacheMap::getCudaHandlesPreQuery(
 }
 
 PolyBufferPtrs SqlPolyQueryCacheMap::getBufferPtrsPreQuery(
-    const RootCacheShPtr& qrmGpuCache,
     GpuId gpuId,
     const std::string& polyTableName,
     const std::string& queryStr) {
@@ -830,7 +825,6 @@ PolyBufferPtrs SqlPolyQueryCacheMap::getBufferPtrsPreQuery(
 }
 
 void SqlPolyQueryCacheMap::setRowsAndPolysPerRenderGroup(
-    const RootCacheShPtr& qrmGpuCache,
     GpuId gpuId,
     const std::string& polyTableName,
     const std::string& queryStr,
@@ -883,7 +877,7 @@ void SqlPolyQueryCacheMap::setFirstVertPerRow(GpuId gpuId,
 
 const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(
     const GpuId gpuId,
-    const std::string& polyTableName) {
+    const std::string& polyTableName) const {
   // find gpu data
   auto gpuitr = _polyCaches.find(gpuId);
   CHECK(gpuitr != _polyCaches.end());
@@ -895,11 +889,11 @@ const FirstVertPerRow& SqlPolyQueryCacheMap::getFirstVertPerRow(
   CHECK((*itr)->perGpuDataPtr == &gpuData);
 
   // find poly vert cache
-  PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
+  const auto& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
   auto cacheitr = cachePolyLookup.find(*itr);
   decltype(cacheitr)* itrtouse = &cacheitr;
   if (cacheitr == cachePolyLookup.end()) {
-    PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
+    const auto& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
     auto overflowitr = overflowPolyLookup.find(*itr);
     CHECK(overflowitr != overflowPolyLookup.end() && (*itr)->isOverflow);
     itrtouse = &overflowitr;
@@ -1560,7 +1554,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   }
 
   // now initialize the query caches now that everything's been initialized
-  polyCacheMap = std::make_unique<SqlPolyQueryCacheMap>(this, renderPolyCacheBytes);
+  polyCacheMap = std::make_unique<SqlPolyQueryCacheMap>(*this, renderPolyCacheBytes);
 }
 
 bool RootCache::isInitialized() const {

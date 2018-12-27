@@ -89,8 +89,6 @@ class BaseRenderProperty {
   bool isDecimal() const { return _decimalExpScale != 0; }
 
   ::GfxDriver::GL::TypeGLShPtr getDecimalTypeGL() const {
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
     return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(true);
   }
 
@@ -212,7 +210,7 @@ class BaseRenderProperty {
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
   virtual ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
-      const RootCacheShPtr& rootGpuCache) const = 0;
+      const RootCache& rootGpuCache) const = 0;
   virtual bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
   virtual bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
 
@@ -273,12 +271,11 @@ class RenderProperty : public BaseRenderProperty {
       , _mult()
       , _offset() {
     _resetValue();
-    auto rootGpuCache = ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
+    auto& rootGpuCache = ctx->getRootGpuCache();
     _inType.reset(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
     _outType.reset(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
   }
 
   virtual ~RenderProperty() {}
@@ -349,9 +346,9 @@ class RenderProperty : public BaseRenderProperty {
   AnyDataType _uniformVal;
 
   ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
-      const RootCacheShPtr& rootGpuCache) const final {
+      const RootCache& rootGpuCache) const final {
     return ::GfxDriver::GL::TypeGLShPtr(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache->supportsInt64()));
+        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
   }
 
  private:
@@ -503,8 +500,7 @@ class RenderProperty : public BaseRenderProperty {
 
   bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) {
     bool rtn = false;
-    auto rootGpuCache = _ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
+    auto& rootGpuCache = _ctx->getRootGpuCache();
 
     if (resetInType && _vboInitType != VboInitType::FROM_VALUE) {
       auto newInType = _createDefaultType(rootGpuCache);
@@ -587,7 +583,7 @@ class RenderProperty : public BaseRenderProperty {
     auto typeToUse = vboType;
 
     _decimalExpScale = 0;
-    auto rootGpuCache = _ctx->getRootGpuCache();
+    auto& rootGpuCache = _ctx->getRootGpuCache();
     if (!_flexibleType && (!_useScale || !hasScale)) {
       // if _flexibleType is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
@@ -602,7 +598,7 @@ class RenderProperty : public BaseRenderProperty {
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
         typeToUse.reset(new ::GfxDriver::GL::TypeGL<double, 1>(
-            rootGpuCache->supportsInt64(), false, false));
+            rootGpuCache.supportsInt64(), false, false));
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -720,7 +716,7 @@ void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
 template <>
 ::GfxDriver::GL::TypeGLShPtr
 RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_createDefaultType(
-    const RootCacheShPtr& rootGpuCache) const;
+    const RootCache& rootGpuCache) const;
 
 template <>
 void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_resetValue();

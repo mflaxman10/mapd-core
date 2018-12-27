@@ -59,7 +59,7 @@ class BaseXform : public BaseQueryDataTable {
   virtual void _initialize(const XformShPtr& ptr,
                            const rapidjson::Value& obj,
                            const rapidjson::Pointer& objPath) = 0;
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
   void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
   virtual void _markAggOpsDirtyAfterRenderStepInternal(
       const std::string& evaluatorName) = 0;

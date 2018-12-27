@@ -30,7 +30,7 @@ QueryRendererContext::DataTableTypeKey::operator()(
 QueryRendererContext::QueryRendererContext(
     CudaMgr_Namespace::CudaMgr* cudaMgr,
     const RenderSession* render_session,
-    const std::shared_ptr<RootCache>& qrmGpuCache,
+    RootCache& qrmGpuCache,
     ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
     bool doHitTest,
     bool doDepthTest)
@@ -41,7 +41,6 @@ QueryRendererContext::QueryRendererContext(
     , _renderSession(render_session)
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
-    , _supportsInt64(qrmGpuCache->supportsInt64())
     , _jsonCache(nullptr)
     , _currCbId(0)
     , _currPropCbId(0)
@@ -67,13 +66,10 @@ void QueryRendererContext::_clear(bool preserveDimensions) {
 }
 
 void QueryRendererContext::_updateConfigGpuResources() {
-  auto qrmGpuCache = getRootGpuCache();
-  CHECK(qrmGpuCache);
-
   for (auto dataPtr : _dataTableMap) {
     auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(dataPtr);
     CHECK(dtPtr);
-    if (dtPtr->_initGpuResources(qrmGpuCache)) {
+    if (dtPtr->_initGpuResources(getRootGpuCache())) {
       auto jsonPtr = std::dynamic_pointer_cast<JSONRefObject>(dtPtr);
       if (jsonPtr) {
         fireRefEvent(RefEventType::UPDATE, jsonPtr);

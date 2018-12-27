@@ -109,9 +109,8 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
 
 void BaseQueryDataTableSQLJSON::_clearQueryCache() {
   if (_queryCachePtr) {
-    auto root_cache = _ctx->getRootGpuCache();
-    CHECK(root_cache);
-    root_cache->getRenderQueryCacheMap().removeQueryResultsFromCache(_queryCachePtr);
+    _ctx->getRootGpuCache().getRenderQueryCacheMap().removeQueryResultsFromCache(
+        _queryCachePtr);
   }
   _queryCachePtr = nullptr;
 }
@@ -133,9 +132,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::vector<TargetMetaInfo>&& target_meta_info,
     const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
     const bool could_run_insitu) {
-  auto root_cache = _ctx->getRootGpuCache();
-  CHECK(root_cache);
-  auto& queryCacheMap = root_cache->getRenderQueryCacheMap();
+  auto& queryCacheMap = _ctx->getRootGpuCache().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
   if (!queryCacheMap.hasQueryCache(sql_query)) {

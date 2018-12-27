@@ -393,7 +393,7 @@ void BaseRenderProperty::bindUniformScaleToRenderer(
 bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
                                           const std::set<GpuId>& usedGpus,
                                           const std::set<GpuId>& unusedGpus) {
-  auto& qrmPerGpuData = ctx->getRootGpuCache()->getRootPerGpuData();
+  auto& qrmPerGpuData = ctx->getRootGpuCache().getRootPerGpuData();
 
   bool reset = false;
   for (auto gpuId : usedGpus) {
@@ -696,16 +696,15 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
     , _offset() {
   _resetValue();
 
-  auto rootGpuCache = ctx->getRootGpuCache();
-  CHECK(rootGpuCache);
-  _inType = ColorUnion::getTypeGLPtr(rootGpuCache->supportsInt64());
-  _outType = ColorUnion::getTypeGLPtr(rootGpuCache->supportsInt64());
+  auto& rootGpuCache = ctx->getRootGpuCache();
+  _inType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
+  _outType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
 }
 
 template <>
 ::GfxDriver::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
-    const RootCacheShPtr& rootGpuCache) const {
-  return ColorUnion::getTypeGLPtr(rootGpuCache->supportsInt64());
+    const RootCache& rootGpuCache) const {
+  return ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
 }
 
 template <>

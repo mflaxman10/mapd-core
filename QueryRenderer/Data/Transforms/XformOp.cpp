@@ -361,11 +361,11 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
   const auto prntXform = _prntXform.lock();
   CHECK(prntXform);
 
-  std::shared_ptr<CudaMappedBuffers> myMappedBuffers;
+  std::unique_ptr<CudaMappedBuffers> myMappedBuffers;
   CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
-    myMappedBuffers.reset(new CudaMappedBuffers(
-        prntXform->_ctx->getCudaMgr(), prntXform->_ctx->getRootGpuCache().get()));
+    myMappedBuffers = std::make_unique<CudaMappedBuffers>(
+        prntXform->_ctx->getCudaMgr(), prntXform->_ctx->getRootGpuCache());
     myMappedBuffersPtr = myMappedBuffers.get();
   }
 

@@ -296,10 +296,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() {
     if (!_cachedTypeGL) {
-      auto rootGpuCache = _ctx->getRootGpuCache();
-      CHECK(rootGpuCache);
-      _cachedTypeGL =
-          TypeToQueryDataTypeSelector<T>::getTypeGLPtr(rootGpuCache->supportsInt64());
+      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(_ctx->supportsInt64());
     }
     return _cachedTypeGL;
   }

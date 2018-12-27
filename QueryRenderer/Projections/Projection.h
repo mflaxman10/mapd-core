@@ -47,7 +47,7 @@ class Projection : public JSONRefObject {
   virtual void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,
       const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-      const RootCache* root_cache_ptr,
+      const RootCache& root_cache,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
 
   void updateShader(std::string& shaderSrc, const ProjectionShaderPolicy& mark_policy) {
@@ -120,7 +120,7 @@ class MercatorProjection : public Projection {
   void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,
       const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
-      const RootCache* root_cache_ptr,
+      const RootCache& root_cache,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_attr_info) const override;
 
   ProjectionShaderShPtrPair getShaderSrc() final;

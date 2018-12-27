@@ -33,7 +33,7 @@ class QueryRenderer {
  public:
   explicit QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                          const RenderSession* render_session,
-                         const std::shared_ptr<RootCache>& qrmGpuCache,
+                         RootCache& qrmGpuCache,
                          ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                          const bool doHitTest = false,
                          const bool doDepthTest = false) noexcept;

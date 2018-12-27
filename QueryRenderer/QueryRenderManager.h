@@ -54,12 +54,9 @@ class QueryRenderManager {
 
   size_t getNumGpus() const;
   std::vector<GpuId> getAllGpuIds() const;
-  RootPerGpuDataMap& getPerGpuData() { return _gpuCache->getRootPerGpuData(); }
+  RootPerGpuDataMap& getPerGpuData() { return _gpuCache.getRootPerGpuData(); }
 
-  size_t getRenderMemorySizeInBytes() const {
-    CHECK(_gpuCache);
-    return _gpuCache->getRenderMemBytes();
-  }
+  size_t getRenderMemorySizeInBytes() const { return _gpuCache.getRenderMemBytes(); }
 
   CudaHandle getCudaHandle(size_t gpuIdx);
   void setCudaHandleUsedBytes(size_t gpuIdx,
@@ -287,7 +284,7 @@ class QueryRenderManager {
   getQueryCacheResults(const TableId tableId,
                        const ResultSet::GeoReturnType geo_return_type) const;
 
-  bool supportsInt64() { return _gpuCache->supportsInt64(); }
+  bool supportsInt64() { return _gpuCache.supportsInt64(); }
 
   /**
    * Utility functions to clear gpu/cpu memory as much as possible
@@ -347,7 +344,7 @@ class QueryRenderManager {
   ::GfxDriver::DriverInstanceShPtr _gfxDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
 
-  RootCacheShPtr _gpuCache;
+  RootCache _gpuCache;
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx, _lineMtx;

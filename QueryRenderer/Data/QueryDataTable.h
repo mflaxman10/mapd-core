@@ -25,7 +25,7 @@ namespace QueryRenderer {
 
 class BaseQueryDataTableVBO : public BaseQueryDataTable {
  public:
-  BaseQueryDataTableVBO(const RootCacheShPtr& qrmGpuCache, QueryDataTableType type)
+  BaseQueryDataTableVBO(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::BASIC_VBO) {}
 
   virtual ~BaseQueryDataTableVBO() {}
@@ -51,7 +51,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
 
   std::string _printInfo() const;
 
-  void _initGpuResourcesFromBuffers(const RootCacheShPtr& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     const QueryDataLayoutShPtr& layoutPtr = nullptr);
 
  private:
@@ -101,10 +101,10 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCacheShPtr& qrmPerGpuDataPtr,
+  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  const bool isInitializing,
                                  const rapidjson::Value* dataObj = nullptr);
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 struct TypelessColumnData {
@@ -337,7 +337,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
             std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData() const;
 
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
 typedef std::unique_ptr<DataTable> DataTableUqPtr;

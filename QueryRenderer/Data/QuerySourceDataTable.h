@@ -47,7 +47,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
                                         value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(_xformPtr);
-    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
 
     RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                       std::string(*this) + ": Cannot evaluate operator for output \"" +
@@ -77,7 +77,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CHECK(_xformPtr);
     std::vector<T> rtnvals;
 
-    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache().get());
+    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                         std::string(*this) + ": Cannot evaluate operator for output \"" +
@@ -117,7 +117,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   void _updateFromJSONObj(const rapidjson::Value& obj,
                           const rapidjson::Pointer& objPath,
                           const bool force = false) final;
-  bool _initGpuResources(const RootCacheShPtr& qrmPerGpuDataPtr) final;
+  bool _initGpuResources(const RootCache& qrmGpuCache) final;
 
   void _unsubscribeFromDataEvent();
   void _subscribeToDataEvent(const QueryDataTableShPtr& dataPtr);

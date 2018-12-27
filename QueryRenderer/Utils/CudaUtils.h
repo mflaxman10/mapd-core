@@ -149,7 +149,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   CudaBufMap mapped_buffers;
 
   CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                    const RootCache* rootCache);
+                    const RootCache& rootCache);
   ~CudaMappedBuffers();
 
   BufferInfoMap getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr,
@@ -160,7 +160,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   CUcontext _currCudaCtx;
 #endif  // HAVE_CUDA
   const CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  const RootCache* _rootCache;
+  const RootCache& _rootCache;
 };
 
 }  // namespace QueryRenderer

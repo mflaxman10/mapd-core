@@ -1235,7 +1235,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     _qrmPerGpuDataPtr = nullptr;
   };
 
-  _qrmPerGpuDataPtr = &(ctx->getRootGpuCache()->getRootPerGpuData());
+  _qrmPerGpuDataPtr = &(ctx->getRootGpuCache().getRootPerGpuData());
 
   const auto doHitTest = ctx->doHitTest();
   // const auto doDepthTest = ctx->doDepthTest();

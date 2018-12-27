@@ -87,32 +87,31 @@ size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxt
     const std::unique_ptr<AnyDataType>& pctCatValPtr) {
   CHECK(scalePtr);
   if (pctCatValPtr) {
-    auto rootGpuCache = scalePtr->_ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
+    const auto supports_int64 = scalePtr->_ctx->supportsInt64();
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::UINT>::type>::getTypeGLPtr(supports_int64);
         break;
       case QueryDataType::INT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::INT>::type>::getTypeGLPtr(supports_int64);
         break;
       case QueryDataType::FLOAT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::FLOAT>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::FLOAT>::type>::getTypeGLPtr(supports_int64);
         break;
       case QueryDataType::DOUBLE:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::DOUBLE>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::DOUBLE>::type>::getTypeGLPtr(supports_int64);
         break;
       case QueryDataType::UINT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT64>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::UINT64>::type>::getTypeGLPtr(supports_int64);
         break;
       case QueryDataType::INT64:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT64>::type>::getTypeGLPtr(rootGpuCache->supportsInt64());
+            QueryDataType::INT64>::type>::getTypeGLPtr(supports_int64);
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -951,13 +950,10 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
       return;
     }
 
-    auto rootGpuCache = ctx->getRootGpuCache();
-    CHECK(rootGpuCache);
-
     auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
-    for (auto& itr : rootGpuCache->getRootPerGpuData()) {
+    for (auto& itr : _ctx->getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                      std::forward_as_tuple(itr->getGpuId()),
                                      std::forward_as_tuple(*itr));

@@ -228,9 +228,7 @@ void DistributedRenderBufferCompositor::render(
     }
   }
 
-  auto qrmGpuCache = ctx->getRootGpuCache();
-  CHECK(qrmGpuCache);
-  auto& qrmPerGpuData = qrmGpuCache->getRootPerGpuData();
+  auto& qrmPerGpuData = ctx->getRootGpuCache().getRootPerGpuData();
   auto qrmItr = qrmPerGpuData.find(deviceContext.getGpuId());
   CHECK(qrmItr != qrmPerGpuData.end());
 

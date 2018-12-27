@@ -29,7 +29,7 @@ class QueryRendererContext {
   enum class DistribDataAggMode { PRE_AGGREGATION = 0, POST_AGGREGATION };
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const RenderSession* render_session,
-                                const RootCacheShPtr& qrmGpuCache,
+                                RootCache& qrmGpuCache,
                                 ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
@@ -55,12 +55,8 @@ class QueryRendererContext {
 
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
-  bool supportsInt64() const { return _supportsInt64; }
-  size_t numSamples() const {
-    auto qrmGpuCache = _qrmGpuCache.lock();
-    CHECK(qrmGpuCache);
-    return qrmGpuCache->getNumSamples();
-  }
+  bool supportsInt64() const { return _qrmGpuCache.supportsInt64(); }
+  size_t numSamples() const { return _qrmGpuCache.getNumSamples(); }
 
   Executor* getExecutor() { return executor_; }
   QueryParseCB getQueryParseFunc() { return parseFunc_; }
@@ -70,13 +66,11 @@ class QueryRendererContext {
 
   const rapidjson::Value* getJsonCachePtr() { return _jsonCache.get(); }
 
-  RootCacheShPtr getRootGpuCache() { return _qrmGpuCache.lock(); }
+  inline RootCache& getRootGpuCache() { return _qrmGpuCache; }
+  inline const RootCache& getRootGpuCache() const { return _qrmGpuCache; }
   QueryRenderCompositor* getCompositorPtr() {
-    auto root_cache = getRootGpuCache();
-    CHECK(root_cache);
-    return root_cache->getCompositorPtr();
+    return getRootGpuCache().getCompositorPtr();
   }
-  const RootCacheShPtr getRootGpuCache() const { return _qrmGpuCache.lock(); }
 
   bool hasDataTable(const std::string& tableName) const;
   QueryDataTableShPtr getDataTable(const std::string& tableName) const;
@@ -225,7 +219,7 @@ class QueryRendererContext {
   typedef std::unordered_map<int, EventCallbacksByNameMap> EventCallbacksMap;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  std::weak_ptr<RootCache> _qrmGpuCache;
+  RootCache& _qrmGpuCache;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilder;
 
   DataTableMap _dataTableMap;
@@ -245,7 +239,6 @@ class QueryRendererContext {
 
   bool _doHitTest;
   bool _doDepthTest;
-  bool _supportsInt64;
 
   RapidJSONUtils::JsonCacheUqPtr _jsonCache;
 

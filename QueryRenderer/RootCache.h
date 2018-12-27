@@ -18,12 +18,11 @@ namespace QueryRenderer {
 
 class SqlPolyQueryCacheMap {
  public:
-  SqlPolyQueryCacheMap(RootCache* prntGpuCache, const size_t maxCacheBytes);
+  SqlPolyQueryCacheMap(RootCache& prntGpuCache, const size_t maxCacheBytes);
   ~SqlPolyQueryCacheMap() {}
 
   GpuId getGpuIdForPolyTableCache(const std::string& polyTableName);
-  void updateCache(const RootCacheShPtr& qrmGpuCache,
-                   const GpuId gpuId,
+  void updateCache(const GpuId gpuId,
                    const std::string& polyTableName,
                    const std::string& queryStr,
                    const std::shared_ptr<ResultSet>& resultPtr,
@@ -40,24 +39,21 @@ class SqlPolyQueryCacheMap {
   }
   PolyTableByteData getPolyBufferByteData(const GpuId gpuId,
                                           const std::string& polyTableName,
-                                          const std::string& queryStr);
+                                          const std::string& queryStr) const;
   PolyTableDataInfo getPolyBufferData(const GpuId gpuId,
                                       const std::string& polyTableName,
-                                      const std::string& queryStr);
+                                      const std::string& queryStr) const;
   PolyTableLayoutInfo getPolyBufferLayoutData(const std::string& polyTableName,
-                                              const std::string& queryStr);
+                                              const std::string& queryStr) const;
 
-  PolyCudaHandles getCudaHandlesPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                         GpuId gpuId,
+  PolyCudaHandles getCudaHandlesPreQuery(GpuId gpuId,
                                          const std::string& polyTableName,
                                          const std::string& queryStr);
-  PolyBufferPtrs getBufferPtrsPreQuery(const RootCacheShPtr& qrmGpuCache,
-                                       GpuId gpuId,
+  PolyBufferPtrs getBufferPtrsPreQuery(GpuId gpuId,
                                        const std::string& polyTableName,
                                        const std::string& queryStr);
 
   void setRowsAndPolysPerRenderGroup(
-      const RootCacheShPtr& qrmGpuCache,
       const GpuId gpuId,
       const std::string& polyTableName,
       const std::string& queryStr,
@@ -67,7 +63,7 @@ class SqlPolyQueryCacheMap {
                           FirstVertPerRow&& firstVertPerRowMoved);
 
   const FirstVertPerRow& getFirstVertPerRow(const GpuId gpuId,
-                                            const std::string& polyTableName);
+                                            const std::string& polyTableName) const;
 
   void updateCachePostQuery(GpuId gpuId,
                             const std::string& polyTableName,
@@ -239,7 +235,7 @@ class SqlPolyQueryCacheMap {
   PerGpuDataMap _polyCaches;
   PolyCacheMap _polyTableMap;
 
-  RootCache* prntGpuCache;
+  RootCache& prntGpuCache;
   const size_t _maxCacheBytes;
 
   static const std::chrono::milliseconds maxRsrcIdleTime;
@@ -274,7 +270,7 @@ class SqlPolyQueryCacheMap {
       const std::string& queryStr);
 
   static std::tuple<bool, PolyCacheMap::iterator, SqlCache_by_sql::iterator> _getSqlItr(
-      SqlPolyQueryCacheMap::PerGpuData* gpuData,
+      const SqlPolyQueryCacheMap::PerGpuData* gpuData,
       const std::string& polyTableName,
       const std::string& queryStr);
 };
@@ -415,7 +411,7 @@ class NonProjectionRenderQueryCacheMap {
   void _purgeUnusedCaches();
 };
 
-class RootCache {
+class RootCache : private boost::noncopyable {
  public:
   RootCache(const int32_t numGpus,
             const int32_t startGpu,
@@ -433,20 +429,21 @@ class RootCache {
   inline RootPerGpuDataMap& getRootPerGpuData() { return perGpuData; }
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return perGpuData; }
 
-  bool hasPolyTableGpuCache(const std::string& tableName) {
+  bool hasPolyTableGpuCache(const std::string& tableName) const {
     if (!polyCacheMap) {
       return false;
     }
     return polyCacheMap->hasCache(tableName);
   }
-  bool hasPolyTableGpuCache(const std::string& tableName, const GpuId gpuId) {
+  bool hasPolyTableGpuCache(const std::string& tableName, const GpuId gpuId) const {
     if (!polyCacheMap) {
       return false;
     }
     return polyCacheMap->hasCache(tableName, gpuId);
   }
 
-  bool hasPolyTableGpuCache(const std::string& tableName, const std::string& sqlStr) {
+  bool hasPolyTableGpuCache(const std::string& tableName,
+                            const std::string& sqlStr) const {
     if (!polyCacheMap) {
       return false;
     }
@@ -455,7 +452,7 @@ class RootCache {
 
   bool hasPolyTableGpuCache(const std::string& tableName,
                             const std::string& sqlStr,
-                            const GpuId gpuId) {
+                            const GpuId gpuId) const {
     if (!polyCacheMap) {
       return false;
     }
@@ -476,7 +473,13 @@ class RootCache {
     return *polyCacheMap;
   }
   inline SqlPolyQueryCacheMap* getPolyCacheMapPtr() { return polyCacheMap.get(); }
+  inline const SqlPolyQueryCacheMap* getPolyCacheMapPtr() const {
+    return polyCacheMap.get();
+  }
   inline NonProjectionRenderQueryCacheMap& getRenderQueryCacheMap() {
+    return renderQueryCacheMap;
+  }
+  inline const NonProjectionRenderQueryCacheMap& getRenderQueryCacheMap() const {
     return renderQueryCacheMap;
   }
 

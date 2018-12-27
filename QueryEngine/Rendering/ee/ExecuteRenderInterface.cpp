@@ -30,8 +30,10 @@
 #include <Utils/ChunkAccessorTable.h>
 #include <numeric>
 
+#ifdef HAVE_CUDA
 #include "ThrustLines.h"
 #include "ThrustPolygons.h"
+#endif
 
 namespace {
 

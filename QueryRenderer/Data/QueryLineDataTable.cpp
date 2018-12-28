@@ -669,19 +669,7 @@ std::string SqlQueryLineDataTableJSON::_printInfo(bool useClassSuffix) const {
 }
 
 bool SqlQueryLineDataTableJSON::_isInternalCacheUpToDate() {
-  if (_perGpuData.size()) {
-    if (!_vboQueryDataLayoutPtr) {
-      return false;
-    }
-
-    for (auto itr = _perGpuData.begin(); itr != _perGpuData.end(); ++itr) {
-      if (!itr->second.vbo || !itr->second.vbo->hasBufferLayout(_vboQueryDataLayoutPtr)) {
-        return false;
-      }
-    }
-  }
-
-  return true;
+  return false;  // always false for lines
 }
 
 void SqlQueryLineDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,

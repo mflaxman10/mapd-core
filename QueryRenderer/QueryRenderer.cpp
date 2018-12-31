@@ -1648,7 +1648,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
           }
           tableId = _id2Pixels->get(x, y);
         } else {
-          typedef std::unordered_map<size_t, Array2df> KernelMap;
+          using KernelMap = std::unordered_map<size_t, Array2df>;
           static KernelMap gaussKernels;
 
           size_t pixelRadius2xPlus1 = pixelRadius * 2 + 1;

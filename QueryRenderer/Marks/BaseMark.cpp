@@ -15,26 +15,27 @@ namespace QueryRenderer {
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
-boost::optional<std::string> BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
+OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
     const RenderProperty<float>& coord_prop) {
   const auto& coord_attr = coord_prop.getDataColumnNameRef();
   if (coord_attr.size()) {
     return coord_attr;
   }
-  return boost::none;
+  return OptionalStr();
 }
 
-boost::optional<std::string> BaseMark::CoordAttrInfo2d::getXAttr() const {
+OptionalStr BaseMark::CoordAttrInfo2d::getXAttr() const {
   if (x_prop) {
     return constructOptFromPropCoord(*x_prop);
   }
-  return boost::none;
+  return OptionalStr();
 }
-boost::optional<std::string> BaseMark::CoordAttrInfo2d::getYAttr() const {
+
+OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
   if (y_prop) {
     return constructOptFromPropCoord(*y_prop);
   }
-  return boost::none;
+  return OptionalStr();
 }
 
 rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(

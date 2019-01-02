@@ -207,7 +207,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
  private:
   bool _justInitialized;
-  std::string _sqlQueryStrOverride;
+  OptionalStr _sqlQueryStrOverride;
   std::string _polysKey;
   std::string _factsKey;
   std::string _aggExpr;
@@ -215,7 +215,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string _factsTableName;
   SqlQueryPolyDataTableCacheShPtr _sqlCache;
 
-  const std::string* _getSqlStrToUse() const;
+  const std::string& _getSqlStrToUseRef() const;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;

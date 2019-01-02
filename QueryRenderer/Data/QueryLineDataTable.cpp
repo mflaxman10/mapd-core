@@ -740,7 +740,7 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
-    query_execd = _executeQuery(json_loc);
+    query_execd = _executeQuery(json_loc, OptionalStr());
 
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 

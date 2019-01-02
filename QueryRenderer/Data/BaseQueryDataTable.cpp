@@ -144,7 +144,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
 }
 
 bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
-                                              const std::string& sqlQueryOverride) {
+                                              const OptionalStr& sqlQueryOverride) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
   // be wasteful to do here is if this data is not referenced at all when
@@ -155,8 +155,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
   // Need to check for that for backwards compatibility.
   if (_hasExecutableSql()) {
     auto executor = _ctx->getExecutor();
-    const std::string& sqlQueryToUse(sqlQueryOverride.empty() ? _sqlQueryStr
-                                                              : sqlQueryOverride);
+    const std::string& sqlQueryToUse(sqlQueryOverride ? *sqlQueryOverride : _sqlQueryStr);
     auto executeCB = _ctx->getQueryExecutionFunc();
 
     if (executeCB) {

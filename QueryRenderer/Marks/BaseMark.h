@@ -82,11 +82,10 @@ class BaseMark {
                     const RenderProperty<float>* in_y_prop)
         : x_prop(in_x_prop), y_prop(in_y_prop) {}
 
-    static boost::optional<std::string> constructOptFromPropCoord(
-        const RenderProperty<float>& coord_prop);
+    static OptionalStr constructOptFromPropCoord(const RenderProperty<float>& coord_prop);
 
-    boost::optional<std::string> getXAttr() const;
-    boost::optional<std::string> getYAttr() const;
+    OptionalStr getXAttr() const;
+    OptionalStr getYAttr() const;
   };
   virtual std::vector<CoordAttrInfo2d> getCoordProps() const;
 

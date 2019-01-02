@@ -1,9 +1,15 @@
 #ifndef QUERYRENDERER_TYPES_H_
 #define QUERYRENDERER_TYPES_H_
 
+#include <boost/optional.hpp>
 #include <memory>
 
 namespace QueryRenderer {
+
+template <typename T>
+using OptionalT = ::boost::optional<T>;
+
+using OptionalStr = OptionalT<std::string>;
 
 using GpuId = uint32_t;
 

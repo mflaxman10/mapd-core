@@ -138,7 +138,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
       const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
       const bool could_run_insitu);
   bool _executeQuery(const JSONLocation* json_loc = nullptr,
-                     const std::string& sqlQueryOverride = "");
+                     const OptionalStr& sqlQueryOverride = OptionalStr());
   virtual void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;

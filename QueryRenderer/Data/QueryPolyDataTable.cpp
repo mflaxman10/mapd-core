@@ -1067,9 +1067,8 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     return false;
   }
   const auto primaryTableName = getPrimaryTableName();
-  const auto sqlStrToUsePtr = _getSqlStrToUse();
-  auto rtn =
-      _ctx->getRootGpuCache().hasPolyTableGpuCache(primaryTableName, *sqlStrToUsePtr);
+  const auto& sqlStrToUse = _getSqlStrToUseRef();
+  auto rtn = _ctx->getRootGpuCache().hasPolyTableGpuCache(primaryTableName, sqlStrToUse);
   if (rtn) {
     // Need to tell the poly cache manager that this cache will be used. This is necessary
     // in a scenario such as this:
@@ -1091,7 +1090,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     // a little tricky tho. This is the easiest fix for now and is generally a rare
     // instance.
     _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheToBeUsed(primaryTableName,
-                                                                  *sqlStrToUsePtr);
+                                                                  sqlStrToUse);
 
     if (_sqlCache) {
       // now make sure we're pointing at a reasonable cache. If we have a scenario where
@@ -1260,7 +1259,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
             _sqlQueryStr, getPrimaryTableName(), _polysKey);
       }
     } else {
-      _sqlQueryStrOverride = "";
+      _sqlQueryStrOverride = OptionalStr();
     }
 
     // now parse the query to extract the table names. This is needed
@@ -1274,9 +1273,9 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     auto parseCB = _ctx->getQueryParseFunc();
     if (executor && parseCB) {
       auto renderTimerPtr = _ctx->getRenderTimer();
-      auto sqlStrToUse = _getSqlStrToUse();
+      const auto& sqlStrToUse = _getSqlStrToUseRef();
       auto renderParseInfo =
-          parseCB(*renderTimerPtr, executor, *sqlStrToUse, &json_loc, _renderQueryType);
+          parseCB(*renderTimerPtr, executor, sqlStrToUse, &json_loc, _renderQueryType);
 
       auto& tableInfo = renderParseInfo.referenced_tables;
       CHECK(tableInfo.size() > 0);
@@ -1293,9 +1292,9 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
       if (!force && _isInternalCacheUpToDate()) {
         // grab data from existing poly cache rather than re-running query
-        const auto sqlStrToUse = _getSqlStrToUse();
+        const auto& sqlStrToUse = _getSqlStrToUseRef();
         _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
-            getPrimaryTableName(), *sqlStrToUse);
+            getPrimaryTableName(), sqlStrToUse);
         CHECK(_sqlCache);
         const auto layouts = _sqlCache->getPolyBufferLayoutData();
         _vboQueryDataLayoutPtr = layouts.vboLayout;
@@ -1309,7 +1308,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           // non-in-situ data, update cache
           BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
               _resultRows,
-              *sqlStrToUse,
+              sqlStrToUse,
               std::move(renderParseInfo.target_meta_info),
               _allTableInfo,
               _sqlCache->couldRunInSitu());
@@ -1339,8 +1338,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   }
 }
 
-const std::string* SqlQueryPolyDataTableJSON::_getSqlStrToUse() const {
-  return (_sqlQueryStrOverride.length() ? &_sqlQueryStrOverride : &_sqlQueryStr);
+const std::string& SqlQueryPolyDataTableJSON::_getSqlStrToUseRef() const {
+  return (_sqlQueryStrOverride ? *_sqlQueryStrOverride : _sqlQueryStr);
 }
 
 bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
@@ -1350,17 +1349,17 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
     bool resetCache = false;
-    auto sqlStrToUse = _getSqlStrToUse();
+    const auto& sqlStrToUse = _getSqlStrToUseRef();
     std::string currPrimaryTableName = (_sqlCache ? getPrimaryTableName() : "");
     if (!_sqlCache || _sqlCache->isCleared() ||
         (currPrimaryTableName.size() &&
          _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
-        (resetCache = _sqlCache->getSqlQueryStrRef() != *sqlStrToUse) ||
+        (resetCache = _sqlCache->getSqlQueryStrRef() != sqlStrToUse) ||
         !_ctx->getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
-                                                      *sqlStrToUse)) {
+                                                      sqlStrToUse)) {
       if (_sqlCache) {
         _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(
-            _sqlCache, resetCache ? sqlStrToUse : nullptr);
+            _sqlCache, resetCache ? &sqlStrToUse : nullptr);
       }
       resetCache = true;
     }
@@ -1375,7 +1374,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
       _sqlCache = nullptr;
     } else if (resetCache) {
       _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
-          getPrimaryTableName(), *sqlStrToUse);
+          getPrimaryTableName(), sqlStrToUse);
     }
   }
 

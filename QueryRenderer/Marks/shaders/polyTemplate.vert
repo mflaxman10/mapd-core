@@ -3,6 +3,8 @@
 #version 450 core
 #extension GL_ARB_shader_draw_parameters : require
 
+#define useSSBO <useSSBO>
+
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
 #define outTx <outTxType>
@@ -23,17 +25,8 @@
 #define EXP_TYPE uint
 #endif
 
-uniform uint totalNumPolys;
-uniform mat3x2 uViewProjMatrix;
-
 in inTx x;
-uniform EXP_TYPE x_ExpScale;
 in inTy y;
-uniform EXP_TYPE y_ExpScale;
-
-#if useUid == 1
-uniform inTid id;
-#endif
 
 #define usePerVertColor <usePerVertColor>
 #define useUfillColor <useUfillColor>
@@ -41,12 +34,9 @@ uniform inTid id;
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
-#if useUfillColor == 1
-uniform inTfillColor fillColor;
-#elif usePerVertColor == 1
-in inTfillColor fillColor;
+#if usePerVertColor == 1
+  in inTfillColor fillColor;
 #endif
-uniform EXP_TYPE fillColor_ExpScale;
 
 #define usePerVertOpacity <usePerVertOpacity>
 #define useUopacity <useUopacity>
@@ -54,12 +44,9 @@ uniform EXP_TYPE fillColor_ExpScale;
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
-#if useUopacity == 1
-    uniform inTopacity opacity;
-#elif usePerVertOpacity == 1 || useSSBO == 0
-    in inTopacity opacity;
+#if usePerVertOpacity == 1 || useSSBO == 0
+  in inTopacity opacity;
 #endif
-uniform EXP_TYPE opacity_ExpScale;
 
 #define usePerVertFillOpacity <usePerVertFillOpacity>
 #define useUfillOpacity <useUfillOpacity>
@@ -67,17 +54,12 @@ uniform EXP_TYPE opacity_ExpScale;
 #define inTfillOpacityEnum <inTfillOpacityEnum>
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
-#if useUfillOpacity == 1
-    uniform inTfillOpacity fillOpacity;
-#elif usePerVertOpacity == 1 || useSSBO == 0
-    in inTfillOpacity fillOpacity;
+#if usePerVertOpacity == 1 || useSSBO == 0
+  in inTfillOpacity fillOpacity;
 #endif
-uniform EXP_TYPE fillOpacity_ExpScale;
     
-#define useSSBO <useSSBO>
 #if useSSBO == 1
 <polyData>
-uniform int uSSBOIndexBase;
 #endif
 
 // TODO(croot): create general conversion utilities somewhere
@@ -99,7 +81,40 @@ struct Viewport
     int width;
     int height;
 };
-uniform Viewport viewport;
+
+layout(std140) uniform POLY_VERT_UBO_TYPE_<uniqueUboSuffix> {
+  uint totalNumPolys;
+  mat3x2 uViewProjMatrix;
+
+  EXP_TYPE x_ExpScale;
+  EXP_TYPE y_ExpScale;
+
+#if useUid == 1
+  inTid id;
+#endif
+
+#if useUfillColor == 1
+  inTfillColor fillColor;
+#endif
+  EXP_TYPE fillColor_ExpScale;
+
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  EXP_TYPE opacity_ExpScale;
+
+#if useUfillOpacity == 1
+  inTfillOpacity fillOpacity;
+#endif
+  EXP_TYPE fillOpacity_ExpScale; 
+
+#if useSSBO == 1
+  int uSSBOIndexBase;
+#endif
+
+  Viewport viewport;
+};
+
 
 inTx projectx(in inTx x) {
   return x;

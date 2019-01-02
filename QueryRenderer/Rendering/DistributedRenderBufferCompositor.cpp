@@ -344,9 +344,9 @@ void DistributedRenderBufferCompositor::render(
                                                   GL_UNSIGNED_INT,
                                                   rowIds1BData.get());
               _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
-              _shader->setUniformAttribute("useIdBSampler", true);
+              _shader->setUniformAttribute("useIdBSampler", (int)1);
             } else {
-              _shader->setUniformAttribute("useIdBSampler", false);
+              _shader->setUniformAttribute("useIdBSampler", (int)0);
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);

@@ -10,9 +10,11 @@ layout(location = 3) out int finalTableId;
 
 #define useSSBO <useSSBO>
 
-uniform int uTableId;
-uniform int uDataId;
-uniform int uNodeIdx;
+layout(std140) uniform LINE_FRAG_UBO_TYPE_<uniqueUboSuffix> {
+  int uTableId;
+  int uDataId;
+  int uNodeIdx;
+};
 
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>

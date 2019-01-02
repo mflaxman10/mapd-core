@@ -93,27 +93,16 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   uint64_t _addDataFromSizeInternal(const uint64_t datasz, const uint32_t numcomponents);
 
   template <typename T, int numComponents = 1>
-  void addAttribute(const std::string& attrName, gl::GLuint attrIdx) {
+  void addUniformAttrWithOffset(const std::string& attrName, gl::GLuint attrIdx) {
     CHECK(_addingAttrs)
         << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
     RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                      "GLShaderBlockLayout::addAttribute(): attribute " + attrName +
-                          " already exists in the layout.");
-
-    CHECK(attrIdx == _attrMap.size())
-        << "Trying to add an attribute " << attrName
-        << " to GLShaderBlockLayout, but it's being added out of order. It's index is "
-        << attrIdx << " but the attr with index " << _attrMap.size()
-        << " is next in line to be added.";
-
-    CHECK(_layoutType == ShaderBlockLayoutType::PACKED ||
-          _layoutType == ShaderBlockLayoutType::SHARED);
+                      "GLShaderBlockLayout::addUniformAttrWithOffset(): attribute " +
+                          attrName + " already exists in the layout.");
 
     // TODO(croot): does the appropriate context need to be active?
     GLShaderShPtr shader = _shaderPtr.lock();
     CHECK(shader);
-
-    CHECK(_itemByteSize > 0);
 
     // get offset for this attribute
     gl::GLint offset = -1;
@@ -137,6 +126,14 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
     _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, offset);
+
+    // simon.eves 12/6/18
+    // this method should now work for all four ShaderBlockLayoutTypes
+    // we just need to ensure that _itemByteSize is valid when we're done
+    // the size should be the offset of the last item plus the size of the last item
+    // but we don't necessarily get items in offset order, so do a max
+    _itemByteSize = std::max(_itemByteSize,
+                             offset + _addDataFromSizeInternal(sizeof(T), numComponents));
   }
 
   void bindToShader(GLShader* activeShader,

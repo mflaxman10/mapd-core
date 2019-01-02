@@ -213,6 +213,7 @@ class BaseMark {
       const MarkProjectionShaderPolicy& projection_policy,
       const std::string* ssboName = nullptr,
       const std::string* ssboInstanceName = nullptr);
+
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:

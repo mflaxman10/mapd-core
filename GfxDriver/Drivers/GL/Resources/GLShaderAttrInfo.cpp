@@ -658,70 +658,31 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
   activeAttrs.insert(
       make_pair(attrName, createUniformAttrInfoPtr(type, size, -1, useInt64)));
 
-  ShaderBlockLayoutType layoutType = blockLayoutPtr->getLayoutType();
-  bool usePublicAddAttr = false;
-  if (layoutType == ShaderBlockLayoutType::STD140 ||
-      layoutType == ShaderBlockLayoutType::STD430) {
-    usePublicAddAttr = true;
-  }
-
   if (useInt64) {
     switch (type) {
       case GL_INT64_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<int64_t>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<int64_t>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);
         return;
       case GL_INT64_VEC2_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<int64_t, 2>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<int64_t, 2>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 2>(attrName, idx);
         return;
       case GL_INT64_VEC3_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<int64_t, 3>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<int64_t, 3>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 3>(attrName, idx);
         return;
       case GL_INT64_VEC4_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<int64_t, 4>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<int64_t, 4>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 4>(attrName, idx);
         return;
       case GL_UNSIGNED_INT64_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<uint64_t>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<uint64_t>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<uint64_t>(attrName, idx);
         return;
       case GL_UNSIGNED_INT64_VEC2_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<uint64_t, 2>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<uint64_t, 2>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 2>(attrName, idx);
         return;
       case GL_UNSIGNED_INT64_VEC3_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<uint64_t, 3>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<uint64_t, 3>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 3>(attrName, idx);
         return;
       case GL_UNSIGNED_INT64_VEC4_NV:
-        if (usePublicAddAttr) {
-          blockLayoutPtr->addAttribute<uint64_t, 4>(attrName);
-        } else {
-          blockLayoutPtr->addAttribute<uint64_t, 4>(attrName, idx);
-        }
+        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 4>(attrName, idx);
         return;
       default: {
       }  // let pass thru. Error will be thrown by default catch in later switch.
@@ -730,119 +691,61 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
 
   switch (type) {
     case GL_UNSIGNED_INT:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<unsigned int>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<unsigned int>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<unsigned int>(attrName, idx);
       return;
     case GL_UNSIGNED_INT_VEC2:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<unsigned int, 2>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<unsigned int, 2>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 2>(attrName, idx);
       return;
     case GL_UNSIGNED_INT_VEC3:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<unsigned int, 3>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<unsigned int, 3>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 3>(attrName, idx);
       return;
     case GL_UNSIGNED_INT_VEC4:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<unsigned int, 4>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<unsigned int, 4>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 4>(attrName, idx);
       return;
 
     case GL_INT:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<int>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<int>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<int>(attrName, idx);
       return;
     case GL_INT_VEC2:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<int, 2>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<int, 2>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<int, 2>(attrName, idx);
       return;
     case GL_INT_VEC3:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<int, 3>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<int, 3>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<int, 3>(attrName, idx);
       return;
     case GL_INT_VEC4:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<int, 4>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<int, 4>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<int, 4>(attrName, idx);
       return;
 
     case GL_FLOAT:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<float>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<float>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<float>(attrName, idx);
       return;
     case GL_FLOAT_VEC2:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<float, 2>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<float, 2>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<float, 2>(attrName, idx);
       return;
     case GL_FLOAT_VEC3:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<float, 3>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<float, 3>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<float, 3>(attrName, idx);
       return;
     case GL_FLOAT_VEC4:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<float, 4>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<float, 4>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<float, 4>(attrName, idx);
+      return;
+    case GL_FLOAT_MAT3x2:
+      blockLayoutPtr->addUniformAttrWithOffset<float, 6>(attrName, idx);
       return;
 
     case GL_DOUBLE:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<double>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<double>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<double>(attrName, idx);
       return;
     case GL_DOUBLE_VEC2:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<double, 2>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<double, 2>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<double, 2>(attrName, idx);
       return;
     case GL_DOUBLE_VEC3:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<double, 3>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<double, 3>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<double, 3>(attrName, idx);
       return;
     case GL_DOUBLE_VEC4:
-      if (usePublicAddAttr) {
-        blockLayoutPtr->addAttribute<double, 4>(attrName);
-      } else {
-        blockLayoutPtr->addAttribute<double, 4>(attrName, idx);
-      }
+      blockLayoutPtr->addUniformAttrWithOffset<double, 4>(attrName, idx);
+      return;
+    case GL_DOUBLE_MAT3x2:
+      blockLayoutPtr->addUniformAttrWithOffset<double, 6>(attrName, idx);
       return;
 
       // case GL_SAMPLER_1D:

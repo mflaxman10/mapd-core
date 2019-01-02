@@ -18,9 +18,11 @@ layout(location = 3) out int tableId;
 #define inTidEnum <inTidEnum>
 
 // table data
-uniform int uTableId;
-uniform int uDataId;
-uniform int uNodeIdx;
+layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
+  int uTableId;
+  int uDataId;
+  int uNodeIdx;
+};
 flat in inTid fId;
 
 // symbol inputs

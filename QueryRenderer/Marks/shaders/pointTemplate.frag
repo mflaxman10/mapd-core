@@ -10,9 +10,12 @@ layout(location = 3) out int tableId;
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
 
-uniform int uTableId;
-uniform int uDataId;
-uniform int uNodeIdx;
+layout(std140) uniform POINT_FRAG_UBO_TYPE_<uniqueUboSuffix> {
+  int uTableId;
+  int uDataId;
+  int uNodeIdx;
+};
+
 flat in inTid fPrimitiveId;
 flat in vec4 fColor;
 // Note that Intel's GLSL compiler seems to prefer not having the flat qualifier on non-vector types

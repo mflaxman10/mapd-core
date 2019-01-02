@@ -9,10 +9,13 @@
 #define numRanges_<name> <numRanges>
 #define useClamp_<name> <useClamp>
 
-uniform domainType_<name> uDomains_<name>[numDomains_<name>];
-uniform domainType_<name> nullDomainVal_<name>;
-uniform rangeType_<name> uRanges_<name>[numRanges_<name>];
-uniform rangeType_<name> nullRangeVal_<name>;
+layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+  domainType_<name> uDomains_<name>[numDomains_<name>];
+  domainType_<name> nullDomainVal_<name>;
+  rangeType_<name> uRanges_<name>[numRanges_<name>];
+  rangeType_<name> nullRangeVal_<name>;
+  float uExponent_<name>;
+};
 
 subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
 subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;
@@ -48,7 +51,6 @@ subroutine(QuantTransformFunc_<name>) domainType_<name> logTransform_<name>(in d
   return domainType_<name>(log(float(val)));
 }
 
-uniform float uExponent_<name>;
 subroutine(QuantTransformFunc_<name>) domainType_<name> powTransform_<name>(in domainType_<name> val) {
   return domainType_<name>(pow(float(val), uExponent_<name>));
 }

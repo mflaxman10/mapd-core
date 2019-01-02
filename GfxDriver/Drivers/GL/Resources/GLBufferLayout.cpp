@@ -35,6 +35,8 @@ static void initAttrTypes(
   attrTypeInfo[static_cast<uint32_t>(GLBufferAttrType::VEC2I64)].reset(new TypeGL<int64_t, 2>(useInt64));
   attrTypeInfo[static_cast<uint32_t>(GLBufferAttrType::VEC3I64)].reset(new TypeGL<int64_t, 3>(useInt64));
   attrTypeInfo[static_cast<uint32_t>(GLBufferAttrType::VEC4I64)].reset(new TypeGL<int64_t, 4>(useInt64));
+  attrTypeInfo[static_cast<uint32_t>(GLBufferAttrType::MAT3x2F)].reset(new TypeGL<float, 6>(useInt64));
+  attrTypeInfo[static_cast<uint32_t>(GLBufferAttrType::MAT3x2D)].reset(new TypeGL<double, 6>(useInt64));
 };
 // clang-format on
 
@@ -85,9 +87,11 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const float a,
       return GLBufferAttrType::VEC3F;
     case 4:
       return GLBufferAttrType::VEC4F;
+    case 6:
+      return GLBufferAttrType::MAT3x2F;
     default:
       THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
-                       ". Need 1-4 components.");
+                       ". Need 1-4 or 6 components.");
   }
 
   return GLBufferAttrType::FLOAT;
@@ -104,9 +108,11 @@ GLBufferAttrType GLBaseBufferLayout::getBufferAttrType(const double a,
       return GLBufferAttrType::VEC3D;
     case 4:
       return GLBufferAttrType::VEC4D;
+    case 6:
+      return GLBufferAttrType::MAT3x2D;
     default:
       THROW_RUNTIME_EX("Invalid number of components " + std::to_string(numComponents) +
-                       ". Need 1-4 components.");
+                       ". Need 1-4 or 6 components.");
   }
 
   return GLBufferAttrType::DOUBLE;

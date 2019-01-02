@@ -6,7 +6,9 @@ layout(location = 0) out vec4 color;
 uniform usampler2DArray accumulatorSampler;
 layout(r32ui, binding=0) uniform coherent uimage2DArray inTxPixelCounter;
 
-uniform int numAccumTextures;
+layout(std140) uniform MULTI_GPU_COMPOSITE_ACCUMULATOR_FRAG_UBO_TYPE {
+  int numAccumTextures;
+};
 
 void main() {
   uint cnt;

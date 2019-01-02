@@ -8,7 +8,7 @@ void ProjectionShader::addDefine(const std::string& name, const std::string& val
 }
 
 void ProjectionShader::addUniform(const std::string& type, const std::string& name) {
-  uniforms_.push_back("uniform " + type + " " + name + ";");
+  uniforms_.push_back(type + " " + name + ";");
 }
 
 void ProjectionShader::addFunctionArgument(const std::string& type,
@@ -48,10 +48,13 @@ std::string ProjectionShader::getDecl() const {
   }
   ret += "\n";
 
-  for (auto& uniformStr : uniforms_) {
-    ret += uniformStr + "\n";
+  if (uniforms_.size()) {
+    ret += "layout(std140) uniform PROJECTION_UBO_TYPE_<uniqueUboSuffix> {\n";
+    for (auto& uniformStr : uniforms_) {
+      ret += "  " + uniformStr + "\n";
+    }
+    ret += "};\n";
   }
-  ret += "\n";
 
   return ret;
 }

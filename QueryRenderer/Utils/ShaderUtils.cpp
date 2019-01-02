@@ -110,11 +110,21 @@ void ShaderUtils::bindViewportToShader(const OpenGLContext* glContext,
       bindPosition == ViewportBindMode::All) {
     shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
     shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
+    // @TODO REMOVE THIS AS SOON AS HUMANLY POSSIBLE!
+    if (shaderPtr->hasUniformAttribute("viewport_geom.x")) {
+      shaderPtr->setUniformAttribute<int>("viewport_geom.x", viewport.getXPos());
+      shaderPtr->setUniformAttribute<int>("viewport_geom.y", viewport.getYPos());
+    }
   }
   if (bindPosition == ViewportBindMode::HeightWidth ||
       bindPosition == ViewportBindMode::All) {
     shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
     shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
+    // @TODO DITTO
+    if (shaderPtr->hasUniformAttribute("viewport_geom.width")) {
+      shaderPtr->setUniformAttribute<int>("viewport_geom.width", viewport.getWidth());
+      shaderPtr->setUniformAttribute<int>("viewport_geom.height", viewport.getHeight());
+    }
   }
 }
 }  // namespace QueryRenderer

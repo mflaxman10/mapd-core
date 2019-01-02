@@ -188,6 +188,10 @@ void GLBindState::bindShader(const GLShaderShPtr& shaderRsrc) {
   if (bind) {
     MAPD_CHECK_GL_ERROR(glUseProgram(programId));
 
+    if (shaderRsrc) {
+      shaderRsrc->bindLocalUniformBlocks();
+    }
+
     boundShader = shaderRsrc;
   }
 

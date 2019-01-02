@@ -6,11 +6,13 @@
 #define numDomains_<name> <numDomains>
 #define numRanges_<name> <numRanges>
 
-uniform domainType_<name> uDomains_<name>[numDomains_<name>];
-uniform domainType_<name> nullDomainVal_<name>;
-uniform rangeType_<name> uRanges_<name>[numRanges_<name>];
-uniform rangeType_<name> nullRangeVal_<name>;
-uniform rangeType_<name> uDefault_<name>;
+layout(std140) uniform ORDINAL_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+  domainType_<name> uDomains_<name>[numDomains_<name>];
+  domainType_<name> nullDomainVal_<name>;
+  rangeType_<name> uRanges_<name>[numRanges_<name>];
+  rangeType_<name> nullRangeVal_<name>;
+  rangeType_<name> uDefault_<name>;
+};
 
 subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
 subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;

@@ -20,11 +20,6 @@
 #define inTidEnum <inTidEnum>
 #define usePerVertId <usePerVertId>
 #define useUid <useUid>
-#if useUid == 1
-uniform inTid id;
-#elif usePerVertId == 1 || useSSBO == 0
-in inTid id;
-#endif
 
 #if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
 #define EXP_TYPE uint64_t
@@ -32,13 +27,12 @@ in inTid id;
 #define EXP_TYPE uint
 #endif
 
-uniform mat3x2 uViewProjMatrix;
-uniform uint totalNumItems;
+#if usePerVertId == 1 || useSSBO == 0
+  in inTid id;
+#endif
     
 in inTx x;
-uniform EXP_TYPE x_ExpScale;
 in inTy y;
-uniform EXP_TYPE y_ExpScale;
 
 #define usePerVertColor <usePerVertColor>
 #define useUstrokeColor <useUstrokeColor>
@@ -46,12 +40,9 @@ uniform EXP_TYPE y_ExpScale;
 #define inTstrokeColorEnum <inTstrokeColorEnum>
 #define outTstrokeColor <outTstrokeColorType>
 #define outTstrokeColorEnum <outTstrokeColorEnum>
-#if useUstrokeColor == 1
-uniform inTstrokeColor strokeColor;
-#elif usePerVertColor == 1 || useSSBO == 0
-in inTstrokeColor strokeColor;
+#if usePerVertColor == 1 || useSSBO == 0
+  in inTstrokeColor strokeColor;
 #endif
-uniform EXP_TYPE strokeColor_ExpScale;
     
 #define usePerVertOpacity <usePerVertOpacity>
 #define useUopacity <useUopacity>
@@ -59,12 +50,9 @@ uniform EXP_TYPE strokeColor_ExpScale;
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
-#if useUopacity == 1
-    uniform inTopacity opacity;
-#elif usePerVertOpacity == 1 || useSSBO == 0
-    in inTopacity opacity;
+#if  usePerVertOpacity == 1 || useSSBO == 0
+  in inTopacity opacity;
 #endif
-uniform EXP_TYPE opacity_ExpScale;
 
 #define usePerVertWidth <usePerVertWidth>
 #define useUstrokeWidth <useUstrokeWidth>
@@ -72,12 +60,9 @@ uniform EXP_TYPE opacity_ExpScale;
 #define inTstrokeWidthEnum <inTstrokeWidthEnum>
 #define outTstrokeWidth <outTstrokeWidthType>
 #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-#if useUstrokeWidth == 1
-    uniform inTstrokeWidth strokeWidth;
-#elif usePerVertWidth == 1 || useSSBO == 0
-    in inTstrokeWidth strokeWidth;
+#if usePerVertWidth == 1 || useSSBO == 0
+  in inTstrokeWidth strokeWidth;
 #endif
-uniform EXP_TYPE strokeWidth_ExpScale;
 
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 #define useUstrokeOpacity <useUstrokeOpacity>
@@ -85,35 +70,81 @@ uniform EXP_TYPE strokeWidth_ExpScale;
 #define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
 #define outTstrokeOpacity <outTstrokeOpacityType>
 #define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
-#if useUstrokeOpacity == 1
-    uniform inTstrokeOpacity strokeOpacity;
-#elif usePerVertStrokeOpacity == 1 || useSSBO == 0
-    in inTstrokeOpacity strokeOpacity;
+#if usePerVertStrokeOpacity == 1 || useSSBO == 0
+  in inTstrokeOpacity strokeOpacity;
 #endif
-uniform EXP_TYPE strokeOpacity_ExpScale;
     
-
 #define useUlineJoin <useUlineJoin>
-#if useUlineJoin == 1
-    uniform int lineJoin;
-#elif useSSBO == 0
-    in int lineJoin;
+#if useSSBO == 0
+  in int lineJoin;
 #endif
 
 #define inTmiterLimit <inTmiterLimitType>
 #define outTmiterLimit <outTmiterLimitType>
 #define useUmiterLimit <useUmiterLimit>
-#if useUmiterLimit == 1
-    uniform inTmiterLimit miterLimit;
-#elif useSSBO == 0
-    in inTmiterLimit miterLimit;
+#if useSSBO == 0
+  in inTmiterLimit miterLimit;
 #endif
-uniform EXP_TYPE miterLimit_ExpScale;
 
 #if useSSBO == 1
 <lineData>
-uniform int uSSBOIndexBase;
 #endif
+
+// viewport data
+struct Viewport
+{
+    int x;
+    int y;
+    int width;
+    int height;
+};
+
+layout(std140) uniform LINE_VERT_UBO_TYPE_<uniqueUboSuffix> {
+  mat3x2 uViewProjMatrix;
+  uint totalNumItems;
+
+#if useUid == 1
+  inTid id;
+#endif
+    
+  EXP_TYPE x_ExpScale;
+  EXP_TYPE y_ExpScale;
+
+#if useUstrokeColor == 1
+  inTstrokeColor strokeColor;
+#endif
+  EXP_TYPE strokeColor_ExpScale;
+    
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  EXP_TYPE opacity_ExpScale;
+
+#if useUstrokeWidth == 1
+  inTstrokeWidth strokeWidth;
+#endif
+  EXP_TYPE strokeWidth_ExpScale;
+
+#if useUstrokeOpacity == 1
+  inTstrokeOpacity strokeOpacity;
+#endif
+  EXP_TYPE strokeOpacity_ExpScale;  
+
+#if useUlineJoin == 1
+  int lineJoin;
+#endif
+
+#if useUmiterLimit == 1
+  inTmiterLimit miterLimit;
+#endif
+  EXP_TYPE miterLimit_ExpScale;
+
+#if useSSBO == 1
+  int uSSBOIndexBase;
+#endif
+
+  Viewport viewport;
+};
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
@@ -187,16 +218,6 @@ outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
     return outTmiterLimit(miterLimit);
 #endif
 }
-
-// viewport data
-struct Viewport
-{
-    int x;
-    int y;
-    int width;
-    int height;
-};
-uniform Viewport viewport;
 
 // Projection functions use the viewport data, so they need to be declared after the viewport uniform
 inTx projectx(in inTx x) {

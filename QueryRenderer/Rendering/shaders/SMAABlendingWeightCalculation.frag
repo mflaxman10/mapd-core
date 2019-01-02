@@ -77,8 +77,11 @@
 //-----------------------------------------------------------------------------
 // Global Uniforms
 
-uniform vec4 SMAA_RT_METRICS;
-uniform vec4 FULL_SMAA_RT_METRICS;
+layout(std140) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
+  vec4 SMAA_RT_METRICS;
+  vec4 FULL_SMAA_RT_METRICS;
+  vec4 subsampleIndices;
+};
 
 /**
  * Conditional move:
@@ -533,7 +536,6 @@ layout(location = 0) out vec4 color;
 uniform sampler2D edgeTex;
 uniform sampler2D areaTex;
 uniform sampler2D searchTex;
-uniform vec4 subsampleIndices;
 
 in vec2 fTexCoord;
 

@@ -24,10 +24,12 @@ uniform usampler2DArray id1BArraySampler;
 uniform isampler2DArray id2ArraySampler;
 #endif
 
-uniform int rgbaArraySize;
-uniform int idArraySize;
-uniform int idBArraySize;
-uniform int passIdx;
+layout(std140) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
+  int rgbaArraySize;
+  int idArraySize;
+  int idBArraySize;
+  int passIdx;
+};
 
 subroutine(compositeFunc) void compositeColor() {
   vec4 dstColor = vec4(0,0,0,0);

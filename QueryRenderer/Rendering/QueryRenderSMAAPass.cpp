@@ -336,7 +336,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   glContext->clearAll();
   glContext->bindShader(_separateMSShader);
   glContext->bindVertexArray(_vao);
-  _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
+  _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS_vert",
                                                                viewportMetrics);
   _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
   glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
@@ -430,7 +430,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->clearAll();
     glContext->bindShader(_separateMSShader);
     glContext->bindVertexArray(_vao);
-    _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
+    _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS_vert",
                                                                  viewportMetrics);
     _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
     glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
@@ -452,6 +452,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                     viewportMetrics);
+    _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>(
+        "SMAA_RT_METRICS_vert", viewportMetrics);
     _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
     _edgeDetectionShader->setSamplerAttribute("colorTex", inputRsrcTex);
@@ -483,6 +485,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     _blendingWeightShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                      viewportMetrics);
+    _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
+        "SMAA_RT_METRICS_vert", viewportMetrics);
     _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
     if (doMultisample) {
@@ -524,6 +528,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                         viewportMetrics);
+    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>(
+        "SMAA_RT_METRICS_vert", viewportMetrics);
     _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
     _neighborhoodBlendShader->setSamplerAttribute("colorTex", inputRsrcTex);

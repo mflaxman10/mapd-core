@@ -6,10 +6,12 @@
 #define numRanges_<name> <numRanges>
 #define numDomains_<name> <numDomains>
 
-uniform domainType_<name> uDomains_<name>[numDomains_<name>];
-uniform domainType_<name> nullDomainVal_<name>;
-uniform rangeType_<name> uRanges_<name>[numRanges_<name>];
-uniform rangeType_<name> nullRangeVal_<name>;
+layout(std140) uniform THRESHOLD_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+  domainType_<name> uDomains_<name>[numDomains_<name>];
+  domainType_<name> nullDomainVal_<name>;
+  rangeType_<name> uRanges_<name>[numRanges_<name>];
+  rangeType_<name> nullRangeVal_<name>;
+};
 
 subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
 subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;

@@ -113,6 +113,9 @@ SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const GLBufferAttrType glty
     case GLBufferAttrType::VEC3I64:
     case GLBufferAttrType::VEC4I64:
       return SQLTypeInfo(kARRAY, 0, 0, true, kENCODING_NONE, 0, kBIGINT);
+    case GLBufferAttrType::MAT3x2F:
+    case GLBufferAttrType::MAT3x2D:
+      CHECK(false) << "MAT3x2F/D not supported as an SQLType";
     case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
       CHECK(false);
   }

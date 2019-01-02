@@ -44,58 +44,45 @@ class GLShader : public GLResource {
   // Need to find a way to deal with this
   template <typename T>
   void setUniformAttribute(const std::string& attrName, const T attrValue) {
-    UniformAttrInfo* info = _validateAttr(attrName);
-
-    gl::GLint attrSz = info->size;
-    RUNTIME_EX_ASSERT(attrSz == 1,
-                      "Uniform attribute \"" + attrName +
-                          "\" is not the appropriate size. It is size 1 but should be " +
-                          std::to_string(attrSz) + ".");
-
-    // TODO(croot): check type mismatch?
-    info->setAttr((void*)&attrValue, 1);
+    for (const auto& uba : _uniformBlockAttrs) {
+      if (uba.second->activeAttrs.find(attrName) != uba.second->activeAttrs.end()) {
+        _setUniformBlockAttribute(*uba.second, attrName, (void*)&attrValue, sizeof(T));
+        return;
+      }
+    }
+    CHECK(false) << "Setting standalone uniform '" << attrName << "'";
   }
 
   template <typename T>
   void setUniformAttribute(const std::string& attrName,
                            const std::vector<T>& attrValue,
                            const bool checkFullSize = true) {
-    UniformAttrInfo* info = _validateAttr(attrName);
-
-    gl::GLuint attrSz = info->size;
-
-    RUNTIME_EX_ASSERT((checkFullSize && attrSz == attrValue.size()) ||
-                          (!checkFullSize && attrValue.size() < attrSz),
-                      "Uniform attribute: " + attrName +
-                          " is not the appropriate size. It is size " +
-                          std::to_string(attrValue.size()) + " but should be " +
-                          std::to_string(attrSz) + ".");
-
-    // TODO(croot): check type mismatch?
-    info->setAttr((void*)(&attrValue[0]), attrValue.size());
+    for (const auto& uba : _uniformBlockAttrs) {
+      if (uba.second->activeAttrs.find(attrName) != uba.second->activeAttrs.end()) {
+        // arrays must be expanded to minimum stride of 16
+        for (uint32_t i = 0; i < attrValue.size(); i++) {
+          _setUniformBlockAttribute(
+              *uba.second, attrName, (void*)&attrValue[i], sizeof(T), i);
+        }
+        return;
+      }
+    }
+    CHECK(false) << "Setting standalone uniform vector '" << attrName << "'";
   }
 
   template <typename T, size_t N>
   void setUniformAttribute(const std::string& attrName,
                            const std::array<T, N>& attrValue) {
-    UniformAttrInfo* info = _validateAttr(attrName);
-
-    gl::GLuint attrSz = 0;
-
-    auto matrixPtr = dynamic_cast<UniformMatrixAttr*>(info);
-    if (matrixPtr) {
-      attrSz = static_cast<gl::GLuint>(matrixPtr->numElems);
-    } else {
-      attrSz = info->size;
+    for (const auto& uba : _uniformBlockAttrs) {
+      if (uba.second->activeAttrs.find(attrName) != uba.second->activeAttrs.end()) {
+        _setUniformBlockAttribute(
+            *uba.second, attrName, (void*)&attrValue[0], sizeof(T) * N);
+        return;
+      }
     }
-    RUNTIME_EX_ASSERT(
-        attrSz == N,
-        "Uniform attribute: " + attrName + " is not the appropriate size. It is size " +
-            std::to_string(N) + " but should be " + std::to_string(attrSz) + ".");
-
-    // TODO(croot): check type mismatch?
-    info->setAttr((void*)(&attrValue[0]), N);
+    CHECK(false) << "Setting standalone uniform array '" << attrName << "'";
   }
+  // note specialization for <float, 6> below
 
   void setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc);
   void setSamplerArrayAttribute(const std::string& attrName,
@@ -148,6 +135,8 @@ class GLShader : public GLResource {
   bool hasVertexAttribute(const std::string& attrName) const;
   gl::GLuint getVertexAttributeLocation(const std::string& attrName) const;
 
+  void bindLocalUniformBlocks();
+
  private:
   GLShader(const DeviceContext& deviceCtx);
 
@@ -161,12 +150,26 @@ class GLShader : public GLResource {
   using ShaderStorageBlockAttrMap =
       std::unordered_map<std::string, std::unique_ptr<ShaderStorageBlockAttrInfo>>;
 
+  // map of UBO block index to binding index and UBO object
+  // the latter should be unique_ptr but Resource Manager creates as shared_ptr
+  using UniformBlockMap =
+      std::unordered_map<gl::GLint,
+                         std::pair<gl::GLint, std::shared_ptr<GLUniformBuffer>>>;
+
+  // called from public template method only
+  void _setUniformBlockAttribute(const UniformBlockAttrInfo& info,
+                                 const std::string& attrName,
+                                 void* attrValueBytes,
+                                 uint32_t attrSize,
+                                 uint32_t vectorIndex = 0);
+
   gl::GLuint _vertShaderId;
   gl::GLuint _geomShaderId;
   gl::GLuint _fragShaderId;
   gl::GLuint _programId;
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
+  UniformBlockMap _uniformBlocks;
   UniformSubroutineAttrMap _uniformSubroutineAttrs;
   ShaderStorageBlockAttrMap _shaderStorageBlockAttrs;
   AttrMap _vertexAttrs;
@@ -209,6 +212,14 @@ class GLShader : public GLResource {
 
   friend class ::GfxDriver::GL::GLResourceManager;
 };
+
+//
+// specialization declaration of setUniformAttribute<float, 6>
+//
+
+template <>
+void GLShader::setUniformAttribute<float, 6>(const std::string& attrName,
+                                             const std::array<float, 6>& attrValue);
 
 }  // namespace GL
 }  // namespace GfxDriver

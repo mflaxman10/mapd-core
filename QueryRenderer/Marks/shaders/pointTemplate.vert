@@ -52,64 +52,95 @@
 #define EXP_TYPE uint
 #endif
 
-uniform mat3x2 uViewProjMatrix;
-
-#if useUx == 1
-uniform inTx x;
-#else
+#if useUx == 0
 in inTx x;
 #endif
-uniform EXP_TYPE x_ExpScale;
 
-#if useUy == 1
-uniform inTy y;
-#else
+#if useUy == 0
 in inTy y;
 #endif
-uniform EXP_TYPE y_ExpScale;
 
-#if useUsize == 1
-uniform inTsize size;
-#else
+#if useUsize == 0
 in inTsize size;
 #endif
-uniform EXP_TYPE size_ExpScale;
 
-#if useUopacity == 1
-uniform inTopacity opacity;
-#else
+#if useUopacity == 0
 in inTopacity opacity;
 #endif
-uniform EXP_TYPE opacity_ExpScale;
 
-#if useUfillColor == 1
-uniform inTfillColor fillColor;
-#else
+#if useUfillColor == 0
 in inTfillColor fillColor;
 #endif
-uniform EXP_TYPE fillColor_ExpScale;
 
-#if useUfillOpacity == 1
-uniform inTfillOpacity fillOpacity;
-#else
+#if useUfillOpacity == 0
 in inTfillOpacity fillOpacity;
 #endif
-uniform EXP_TYPE fillOpacity_ExpScale;
 
-#if useUid == 1
-uniform inTid id;
-#else
+#if useUid == 0
 in inTid id;
 #endif
 
 #if useKey == 1
-#if useUkey == 1
-uniform inTkey key;
-#else
+#if useUkey == 0
 in inTkey key;
 #endif
-uniform inTkey invalidKey;
 #endif
+
+// viewport data
+struct Viewport
+{
+    int x;
+    int y;
+    int width;
+    int height;
+};
+
+layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
+  mat3x2 uViewProjMatrix;
+
+#if useUx == 1
+  inTx x;
+#endif
+  EXP_TYPE x_ExpScale;
+
+#if useUy == 1
+  inTy y;
+#endif
+  EXP_TYPE y_ExpScale;
+
+#if useUsize == 1
+  inTsize size;
+#endif
+  EXP_TYPE size_ExpScale;
+
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  EXP_TYPE opacity_ExpScale;
+
+#if useUfillColor == 1
+  inTfillColor fillColor;
+#endif
+  EXP_TYPE fillColor_ExpScale;
+
+#if useUfillOpacity == 1
+  inTfillOpacity fillOpacity;
+#endif
+  EXP_TYPE fillOpacity_ExpScale;
+
+#if useUid == 1
+  inTid id;
+#endif
+
+#if useKey == 1
+#if useUkey == 1
+  inTkey key;
+#endif
+  inTkey invalidKey;
+#endif
+
+  Viewport viewport;
+};
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
@@ -121,16 +152,6 @@ double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
   }
   return rtn;
 }
-
-// viewport data
-struct Viewport
-{
-    int x;
-    int y;
-    int width;
-    int height;
-};
-uniform Viewport viewport;
 
 inTx projectx(in inTx x) {
   return x;

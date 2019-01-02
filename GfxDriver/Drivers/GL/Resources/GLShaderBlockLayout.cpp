@@ -243,6 +243,14 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName,
       dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64>::type);
       numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64>::numComponents;
       break;
+    case GLBufferAttrType::MAT3x2F:
+      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2F>::type);
+      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2F>::numComponents;
+      break;
+    case GLBufferAttrType::MAT3x2D:
+      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2D>::type);
+      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2D>::numComponents;
+      break;
     case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
       CHECK(false);
   }

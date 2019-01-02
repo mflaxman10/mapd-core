@@ -37,25 +37,6 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
               const uint64_t numBytes,
               const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
 
-  template <typename T>
-  void setAttrData(uint32_t idx, const std::string& attrName, T attrValue) {
-    _updateSubData(attrName, &attrValue, sizeof(T), 1, idx);
-  }
-
-  template <typename T>
-  void setAttrData(uint32_t idx,
-                   const std::string& attrName,
-                   const std::vector<T>& attrValue) {
-    _updateSubData(attrName, &attrValue[0], sizeof(T), attrValue.size(), idx);
-  }
-
-  template <typename T, uint32_t N>
-  void setAttrData(uint32_t idx,
-                   const std::string& attrName,
-                   const std::array<T, N>& attrValue) {
-    _updateSubData(attrName, &attrValue[0], static_cast<uint64_t>(sizeof(T)), N, idx);
-  }
-
  protected:
   void _makeEmpty() final;
 
@@ -64,12 +45,6 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                              const GLBufferLayoutShPtr& layoutPtr,
                              bool replaceExistingLayout = false,
                              const std::string& errPrefix = "") final;
-
-  void _updateSubData(const std::string& attrName,
-                      const void* data,
-                      uint64_t bytesPerComponent,
-                      uint64_t numComponents,
-                      int idx);
 };
 
 }  // namespace GL

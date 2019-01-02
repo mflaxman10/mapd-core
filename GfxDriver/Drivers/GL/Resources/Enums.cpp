@@ -118,6 +118,10 @@ std::string to_string(const GLBufferAttrType value) {
       return "VEC3I64";
     case GLBufferAttrType::VEC4I64:
       return "VEC4I64";
+    case GLBufferAttrType::MAT3x2F:
+      return "MAT3x2F";
+    case GLBufferAttrType::MAT3x2D:
+      return "MAT3x2D";
     case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
       return "MAX_GL_BUFFER_ATTR_TYPE";
   }

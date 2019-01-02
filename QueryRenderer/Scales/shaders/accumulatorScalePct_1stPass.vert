@@ -4,8 +4,11 @@
 #define domainTypeEnum_<name> <domainTypeEnum>
 #define rangeType_<name> <rangeType>
 #define rangeTypeEnum_<name> <rangeTypeEnum>
-uniform domainType_<name> uPctVal_<name>;
-uniform domainType_<name> uPctMargin_<name>;
+
+layout(std140) uniform ACCUMULATOR_SCALE_PCT_1ST_PASS_UBO_TYPE_<uniqueUboSuffix> {
+  domainType_<name> uPctVal_<name>;
+  domainType_<name> uPctMargin_<name>;
+};
 
 #if supportsGeoAccum == 1
 out int gAccumIdx;

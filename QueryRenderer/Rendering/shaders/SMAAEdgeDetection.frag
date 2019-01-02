@@ -60,8 +60,10 @@
 #define SMAA_LOCAL_CONTRAST_ADAPTATION_FACTOR 2.0
 #endif
 
-uniform vec4 SMAA_RT_METRICS;
-uniform vec4 FULL_SMAA_RT_METRICS;
+layout(std140) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
+  vec4 SMAA_RT_METRICS;
+  vec4 FULL_SMAA_RT_METRICS;
+};
 
 /**
  * Gathers current pixel, and the top-left neighbors.

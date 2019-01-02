@@ -254,6 +254,9 @@ TypeGL<float, 3>::TypeGL(const bool useInt64);
 template <>
 TypeGL<float, 4>::TypeGL(const bool useInt64);
 
+template <>
+TypeGL<float, 6>::TypeGL(const bool useInt64);
+
 // DOUBLE
 
 template <>
@@ -276,6 +279,10 @@ TypeGL<double, 4>::TypeGL(const bool useInt64,
                           const bool useAsFloat,
                           const bool normalize);
 
+template <>
+TypeGL<double, 6>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize);
 // UINT64
 
 template <>

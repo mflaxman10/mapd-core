@@ -76,86 +76,50 @@
 #define EXP_TYPE uint
 #endif
 
-uniform uint currShapeType;
-uniform uint totalNumInstances;
-uniform mat3x2 uViewProjMatrix;
-uniform float uPivotx;
-uniform float uPivoty;
-
 in float shapeposx;
 in float shapeposy;
 in float shapeu;
 in float shapev;
 
-#if useUshape == 1
-uniform inTshape shape;
-#else
-in inTshape shape;
+#if useUshape == 0
+  in inTshape shape;
 #endif
-uniform EXP_TYPE shape_ExpScale;
 
-#if useUx == 1
-uniform inTx x;
-#else
-in inTx x;
+#if useUx == 0
+  in inTx x;
 #endif
-uniform EXP_TYPE x_ExpScale;
 
-#if useUx2 == 1
-uniform inTx2 x2;
-#else
-in inTx2 x2;
+#if useUx2 == 0
+  in inTx2 x2;
 #endif
-uniform EXP_TYPE x2_ExpScale;
 
-#if useUxc == 1
-uniform inTxc xc;
-#else
-in inTxc xc;
+#if useUxc == 0
+  in inTxc xc;
 #endif
-uniform EXP_TYPE xc_ExpScale;
 
-#if useUy == 1
-uniform inTy y;
-#else
-in inTy y;
+#if useUy == 0
+  in inTy y;
 #endif
-uniform EXP_TYPE y_ExpScale;
 
-#if useUy2 == 1
-uniform inTy2 y2;
-#else
-in inTy2 y2;
+#if useUy2 == 0
+  in inTy2 y2;
 #endif
-uniform EXP_TYPE y2_ExpScale;
 
-#if useUyc == 1
-uniform inTyc yc;
-#else
+#if useUyc == 0
 in inTyc yc;
 #endif
-uniform EXP_TYPE yc_ExpScale;
 
-#if useUwidth == 1
-uniform inTwidth width;
-#else
+#if useUwidth == 0
 in inTwidth width;
 #endif
-uniform EXP_TYPE width_ExpScale;
 
-#if useUheight == 1
-uniform inTheight height;
-#else
+#if useUheight == 0
 in inTheight height;
 #endif
-uniform EXP_TYPE height_ExpScale;
 
-#if useUopacity == 1
-uniform inTopacity opacity;
-#else
+#if useUopacity == 0
 in inTopacity opacity;
 #endif
-uniform EXP_TYPE opacity_ExpScale;
     
 #define isFillPass <isFillPass>
 #if isFillPass == 1
@@ -164,12 +128,9 @@ uniform EXP_TYPE opacity_ExpScale;
   #define inTfillColorEnum <inTfillColorEnum>
   #define outTfillColor <outTfillColorType>
   #define outTfillColorEnum <outTfillColorEnum>
-  #if useUfillColor == 1
-    uniform inTfillColor fillColor;
-  #else
+  #if useUfillColor == 0
     in inTfillColor fillColor;
   #endif
-  uniform EXP_TYPE fillColor_ExpScale;
     
   #define useUfillOpacity <useUfillOpacity>
   #define inTfillOpacity <inTfillOpacityType>
@@ -177,36 +138,27 @@ uniform EXP_TYPE opacity_ExpScale;
   #define outTfillOpacity <outTfillOpacityType>
   #define outTfillOpacityEnum <outTfillOpacityEnum> 
     
-  #if useUfillOpacity == 1
-  uniform inTfillOpacity fillOpacity;
-  #else
-  in inTfillOpacity fillOpacity;
+  #if useUfillOpacity == 0
+    in inTfillOpacity fillOpacity;
   #endif
-  uniform EXP_TYPE fillOpacity_ExpScale;
 #else // isFillPass
   #define useUstrokeColor <useUstrokeColor>
   #define inTstrokeColor <inTstrokeColorType>
   #define inTstrokeColorEnum <inTstrokeColorEnum>
   #define outTstrokeColor <outTstrokeColorType>
   #define outTstrokeColorEnum <outTstrokeColorEnum>
-  #if useUstrokeColor == 1
-    uniform inTstrokeColor strokeColor;
-  #else
+  #if useUstrokeColor == 0
     in inTstrokeColor strokeColor;
   #endif
-  uniform EXP_TYPE strokeColor_ExpScale;
 
   #define useUstrokeWidth <useUstrokeWidth>
   #define inTstrokeWidth <inTstrokeWidthType>
   #define inTstrokeWidthEnum <inTstrokeWidthEnum>
   #define outTstrokeWidth <outTstrokeWidthType>
   #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-  #if useUstrokeWidth == 1
-    uniform inTstrokeWidth strokeWidth;
-  #else
+  #if useUstrokeWidth == 0
     in inTstrokeWidth strokeWidth;
   #endif
-  uniform EXP_TYPE strokeWidth_ExpScale;
 
   #define useUstrokeOpacity <useUstrokeOpacity>
   #define inTstrokeOpacity <inTstrokeOpacityType>
@@ -214,44 +166,146 @@ uniform EXP_TYPE opacity_ExpScale;
   #define outTstrokeOpacity <outTstrokeOpacityType>
   #define outTstrokeOpacityEnum <outTstrokeOpacityEnum> 
       
-  #if useUstrokeOpacity == 1
-  uniform inTstrokeOpacity strokeOpacity;
-  #else
-  in inTstrokeOpacity strokeOpacity;
+  #if useUstrokeOpacity == 0
+    in inTstrokeOpacity strokeOpacity;
   #endif
-  uniform EXP_TYPE strokeOpacity_ExpScale;
     
   #define useUlineJoin <useUlineJoin>
-  #if useUlineJoin == 1
-    uniform int lineJoin;
-  #else
+  #if useUlineJoin == 0
     in int lineJoin;
   #endif
+
   #define useUmiterLimit <useUmiterLimit>
   #define inTmiterLimit <inTmiterLimitType>
   #define outTmiterLimit <outTmiterLimitType>
-  #if useUmiterLimit == 1
-    uniform inTmiterLimit miterLimit;
-  #else
+  #if useUmiterLimit == 0
     in inTmiterLimit miterLimit;
   #endif
-  uniform EXP_TYPE miterLimit_ExpScale;
+#endif // isFillPass
+
+#if useUid == 0
+  in inTid id;
+#endif
+
+#if useKey == 1
+#if useUkey == 0
+  in inTkey key;
+#endif
+#endif
+
+struct Viewport
+{
+  int x;
+  int y;
+  int width;
+  int height;
+};
+
+layout(std140) uniform SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
+  uint currShapeType;
+  uint totalNumInstances;
+  mat3x2 uViewProjMatrix;
+  float uPivotx;
+  float uPivoty;
+
+#if useUshape == 1
+  inTshape shape;
+#endif
+  EXP_TYPE shape_ExpScale;
+
+#if useUx == 1
+  inTx x;
+#endif
+  EXP_TYPE x_ExpScale;
+
+#if useUx2 == 1
+  inTx2 x2;
+#endif
+  EXP_TYPE x2_ExpScale;
+
+#if useUxc == 1
+  inTxc xc;
+#endif
+  EXP_TYPE xc_ExpScale;
+
+#if useUy == 1
+  inTy y;
+#endif
+  EXP_TYPE y_ExpScale;
+
+#if useUy2 == 1
+  inTy2 y2;
+#endif
+  EXP_TYPE y2_ExpScale;
+
+#if useUyc == 1
+  inTyc yc;
+#endif
+  EXP_TYPE yc_ExpScale;
+
+#if useUwidth == 1
+  inTwidth width;
+#endif
+  EXP_TYPE width_ExpScale;
+
+#if useUheight == 1
+  inTheight height;
+#endif
+  EXP_TYPE height_ExpScale;
+
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  EXP_TYPE opacity_ExpScale;
+    
+#if isFillPass == 1
+  #if useUfillColor == 1
+    inTfillColor fillColor;
+  #endif
+  EXP_TYPE fillColor_ExpScale;
+    
+  #if useUfillOpacity == 1
+    inTfillOpacity fillOpacity;
+  #endif
+  EXP_TYPE fillOpacity_ExpScale;
+#else // isFillPass
+  #if useUstrokeColor == 1
+    inTstrokeColor strokeColor;
+  #endif
+  EXP_TYPE strokeColor_ExpScale;
+
+  #if useUstrokeWidth == 1
+    inTstrokeWidth strokeWidth;
+  #endif
+  EXP_TYPE strokeWidth_ExpScale;
+
+  #if useUstrokeOpacity == 1
+    inTstrokeOpacity strokeOpacity;
+  #endif
+  EXP_TYPE strokeOpacity_ExpScale;
+    
+  #if useUlineJoin == 1
+    int lineJoin;
+  #endif
+  #if useUmiterLimit == 1
+    inTmiterLimit miterLimit;
+  #endif
+  EXP_TYPE miterLimit_ExpScale;
 #endif // isFillPass
 
 #if useUid == 1
-uniform inTid id;
-#else
-in inTid id;
+  inTid id;
 #endif
 
 #if useKey == 1
 #if useUkey == 1
-uniform inTkey key;
-#else
-in inTkey key;
+  inTkey key;
 #endif
-uniform inTkey invalidKey;
+  inTkey invalidKey;
 #endif
+    
+  Viewport viewport;
+};
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
@@ -352,17 +406,6 @@ subroutine uniform UnpackColorSubroutine unpackfillColor;
 subroutine uniform TransformColorToRGBSubroutine transformstrokeColorToRGB;
 subroutine uniform UnpackColorSubroutine unpackstrokeColor;
 #endif
-    
-// NOTE(adb): Moving viewport struct so we can have access to x and y for projections during the stroke pass
-// viewport data
-struct Viewport
-{
-  int x;
-  int y;
-  int width;
-  int height;
-};
-uniform Viewport viewport;
 
 #if isFillPass == 1
 outTfillColor getfillColor(in inTfillColor fillColor) {

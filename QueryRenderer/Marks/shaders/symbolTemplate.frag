@@ -13,10 +13,13 @@ layout(location = 3) out int tableId;
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
 
+layout(std140) uniform SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
+  int uTableId;
+  int uDataId;
+  int uNodeIdx;
+};
+
 // start input data
-uniform int uTableId;
-uniform int uDataId;
-uniform int uNodeIdx;
 flat in inTid fId;
 flat in vec4 fColor;
 #if isCircle == 1

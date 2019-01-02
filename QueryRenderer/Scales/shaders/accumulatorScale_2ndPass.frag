@@ -5,7 +5,17 @@
 layout(location = 0) out vec4 color;
 
 #define numAccumColors_<name> <numAccumColors>
-uniform vec4 inColors[numAccumColors_<name>];
+
+layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<uniqueUboSuffix> {
+  vec4 inColors[numAccumColors_<name>];
+  uint minDensity;
+  uint maxDensity;
+  float minStdDev;
+  float maxStdDev;
+};
+
+// this one can't be in a UBO (yet)
+uniform usampler2D densityExtents;
 
 #define numAccumTextures_<name> <numAccumTextures>
 layout(r32ui, binding=0) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
@@ -111,12 +121,6 @@ subroutine(AccumulatedColorFunc) vec4 getBlendAccumulatedColor() {
   return finalColor;
 }
 
-uniform uint minDensity;
-uniform uint maxDensity;
-uniform usampler2D densityExtents;
-
-uniform float minStdDev;
-uniform float maxStdDev;
 subroutine void GetStdDevFunc(out float, out float);
 subroutine uniform GetStdDevFunc calcMeanStdDev;
 

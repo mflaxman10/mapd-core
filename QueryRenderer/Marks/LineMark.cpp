@@ -269,7 +269,6 @@ void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
                                             MarkProjectionShaderPolicy({&_x, &_y}),
                                             &ssboName,
                                             &ssboInstanceName);
-
   // TODO(croot): Make thread safe?
 }
 

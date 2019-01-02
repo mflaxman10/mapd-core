@@ -66,6 +66,9 @@ enum class GLBufferAttrType : uint8_t {
   VEC3I64,
   VEC4I64,
 
+  MAT3x2F,
+  MAT3x2D,
+
   MAX_GL_BUFFER_ATTR_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
 };
 
@@ -193,6 +196,16 @@ template <>
 struct GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64> {
   using type = int64_t;
   static const int numComponents = 4;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2F> {
+  using type = float;
+  static const int numComponents = 6;
+};
+template <>
+struct GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2D> {
+  using type = double;
+  static const int numComponents = 6;
 };
 
 GLBufferAttrType getFltEquivType(const GLBufferAttrType intype);

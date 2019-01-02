@@ -248,6 +248,10 @@ template <>
 TypeGL<float, 4>::TypeGL(const bool useInt64)
     : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC4, "vec4") {}
 
+template <>
+TypeGL<float, 6>::TypeGL(const bool useInt64)
+    : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_MAT3x2, "mat3x2") {}
+
 /*****************
  * DOUBLE
  *****************/
@@ -285,6 +289,16 @@ TypeGL<double, 4>::TypeGL(const bool useInt64,
     : TypeGLMiddleLayer<double>(GL_DOUBLE,
                                 GL_DOUBLE_VEC4,
                                 "dvec4",
+                                useAsFloat,
+                                normalize) {}
+
+template <>
+TypeGL<double, 6>::TypeGL(const bool useInt64,
+                          const bool useAsFloat,
+                          const bool normalize)
+    : TypeGLMiddleLayer<double>(GL_DOUBLE,
+                                GL_DOUBLE_MAT3x2,
+                                "dmat3x2",
                                 useAsFloat,
                                 normalize) {}
 

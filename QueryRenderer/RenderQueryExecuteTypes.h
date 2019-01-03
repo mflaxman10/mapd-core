@@ -45,31 +45,46 @@ struct RenderQueryExecuteTimer {
   inline int64_t getFullRenderTime() const { return vega_parse_time_ms + render_time_ms; }
 };
 
+using TargetEntries = std::vector<std::shared_ptr<Analyzer::TargetEntry>>;
 struct RenderQueryParseData {
-  const std::vector<TargetMetaInfo> target_meta_info;
+  const TargetEntries target_entries;
   const std::vector<DBTableInfo> referenced_tables;
   const QueryDataLayoutShPtr vbo_data_layout;
   const QueryDataLayoutShPtr ssbo_data_layout;
 
   RenderQueryParseData() {}
 
-  RenderQueryParseData(const std::vector<TargetMetaInfo>& target_meta_info,
+  RenderQueryParseData(const TargetEntries& in_target_entries,
                        const std::vector<DBTableInfo>& referenced_tables,
                        const QueryDataLayoutShPtr vbo_data_layout,
                        const QueryDataLayoutShPtr ssbo_data_layout)
-      : target_meta_info(target_meta_info)
+      : target_entries(in_target_entries)
       , referenced_tables(referenced_tables)
       , vbo_data_layout(vbo_data_layout)
       , ssbo_data_layout(ssbo_data_layout) {}
 
-  RenderQueryParseData(const std::vector<TargetMetaInfo>&& target_meta_info,
+  RenderQueryParseData(const TargetEntries& in_target_entries,
                        const std::vector<DBTableInfo>&& referenced_tables,
                        const QueryDataLayoutShPtr vbo_data_layout,
                        const QueryDataLayoutShPtr ssbo_data_layout)
-      : target_meta_info(std::move(target_meta_info))
+      : target_entries(in_target_entries)
       , referenced_tables(std::move(referenced_tables))
       , vbo_data_layout(vbo_data_layout)
       , ssbo_data_layout(ssbo_data_layout) {}
+
+  std::vector<TargetMetaInfo> getTargetMetaInfo() const {
+    // TODO(croot): this only seems to get called for the hit-test cache, so we can pass
+    // the target entries down to the cache instead which could be a reasonable way to
+    // solve: https://jira.omnisci.com/browse/BE-2681
+    std::vector<TargetMetaInfo> rtn;
+    for (auto& target_entry : target_entries) {
+      CHECK(target_entry);
+      const auto expr = target_entry->get_expr();
+      CHECK(expr);
+      rtn.emplace_back(target_entry->get_resname(), expr->get_type_info());
+    }
+    return rtn;
+  }
 };
 
 using QueryParseCB = std::function<RenderQueryParseData(RenderQueryExecuteTimer&,
@@ -87,7 +102,7 @@ struct RenderQueryExecuteData {
                                 // true if the render query was forced to run non-insitu
   const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
-  RenderQueryExecuteData(const std::vector<TargetMetaInfo>& target_meta_info,
+  RenderQueryExecuteData(const TargetEntries& in_target_entries,
                          const std::vector<DBTableInfo>& referenced_tables,
                          const QueryDataLayoutShPtr vbo_data_layout,
                          const QueryDataLayoutShPtr ssbo_data_layout,
@@ -95,7 +110,7 @@ struct RenderQueryExecuteData {
                          const bool in_situ_data,
                          const bool could_run_insitu,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
-      : query_parse_data(target_meta_info,
+      : query_parse_data(in_target_entries,
                          referenced_tables,
                          vbo_data_layout,
                          ssbo_data_layout)
@@ -104,7 +119,7 @@ struct RenderQueryExecuteData {
       , could_run_insitu(could_run_insitu)
       , row_set_mem_owner(row_set_mem_owner) {}
 
-  RenderQueryExecuteData(const std::vector<TargetMetaInfo>&& target_meta_info,
+  RenderQueryExecuteData(const TargetEntries& in_target_entries,
                          const std::vector<DBTableInfo>&& referenced_tables,
                          const QueryDataLayoutShPtr vbo_data_layout,
                          const QueryDataLayoutShPtr ssbo_data_layout,
@@ -112,8 +127,8 @@ struct RenderQueryExecuteData {
                          const bool in_situ_data,
                          const bool could_run_insitu,
                          const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner)
-      : query_parse_data(target_meta_info,
-                         referenced_tables,
+      : query_parse_data(in_target_entries,
+                         std::move(referenced_tables),
                          vbo_data_layout,
                          ssbo_data_layout)
       , result_rows(result_rows)
@@ -127,9 +142,10 @@ struct RenderQueryExecuteData {
   QueryDataLayoutShPtr getSsboDataLayout() const {
     return query_parse_data.ssbo_data_layout;
   }
-  const std::vector<TargetMetaInfo>& getTargetMetaInfo() const {
-    return query_parse_data.target_meta_info;
+  std::vector<TargetMetaInfo> getTargetMetaInfo() const {
+    return query_parse_data.getTargetMetaInfo();
   }
+
   const std::vector<DBTableInfo>& getReferencedTables() const {
     return query_parse_data.referenced_tables;
   }
@@ -139,7 +155,8 @@ using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer
                                                          Executor*,
                                                          const std::string&,
                                                          const JSONLocation*,
-                                                         const RenderQuerySpecialtyType)>;
+                                                         const RenderQuerySpecialtyType,
+                                                         bool)>;
 
 struct RawPassData {
   int numChannels;

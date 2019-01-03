@@ -144,7 +144,8 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
 }
 
 bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
-                                              const OptionalStr& sqlQueryOverride) {
+                                              const OptionalStr& sqlQueryOverride,
+                                              const bool force_noninsitu_render) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
   // be wasteful to do here is if this data is not referenced at all when
@@ -162,8 +163,12 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
       auto renderTimerPtr = _ctx->getRenderTimer();
       JSONLocation loc = (json_loc ? *json_loc : _ctx->getJSONObj(_jsonPath));
       CHECK(loc.isValid());
-      auto render_execute_info =
-          executeCB(*renderTimerPtr, executor, sqlQueryToUse, &loc, _renderQueryType);
+      auto render_execute_info = executeCB(*renderTimerPtr,
+                                           executor,
+                                           sqlQueryToUse,
+                                           &loc,
+                                           _renderQueryType,
+                                           force_noninsitu_render);
 
       // capture whether the render was in-situ
       _query_was_in_situ = render_execute_info.in_situ_data;

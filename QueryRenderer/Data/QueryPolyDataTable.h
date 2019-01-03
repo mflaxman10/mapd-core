@@ -205,6 +205,8 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
       const GpuId& gpuId) const;
 
+  bool hasQueryTypeChanged() const { return _queryTypeChanged; }
+
  private:
   bool _justInitialized;
   OptionalStr _sqlQueryStrOverride;
@@ -214,6 +216,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string _filterExpr;
   std::string _factsTableName;
   SqlQueryPolyDataTableCacheShPtr _sqlCache;
+  bool _queryTypeChanged;
 
   const std::string& _getSqlStrToUseRef() const;
 
@@ -221,7 +224,8 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
-                                 const JSONLocation* json_loc = nullptr);
+                                 const JSONLocation* json_loc,
+                                 const bool force_noninsitu_render);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 

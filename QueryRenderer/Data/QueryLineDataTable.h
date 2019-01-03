@@ -153,7 +153,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
-                                 const JSONLocation* json_loc = nullptr);
+                                 const JSONLocation& json_loc);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 

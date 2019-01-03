@@ -137,8 +137,9 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
       const std::vector<TargetMetaInfo>&& target_meta_info,
       const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
       const bool could_run_insitu);
-  bool _executeQuery(const JSONLocation* json_loc = nullptr,
-                     const OptionalStr& sqlQueryOverride = OptionalStr());
+  bool _executeQuery(const JSONLocation* json_loc,
+                     const OptionalStr& sqlQueryOverride = OptionalStr(),
+                     const bool force_noninsitu_render = false);
   virtual void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;

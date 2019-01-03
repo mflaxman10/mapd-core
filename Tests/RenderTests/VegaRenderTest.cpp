@@ -558,20 +558,21 @@ int main(int argc, char* argv[]) {
       RenderInfo render_info(render_session);
 
 #ifdef HAVE_CUDA
-      auto queryExecFunc = [&cudaMgr, &renderManager](
-                               auto& render_timer,
-                               auto* executor,
-                               const auto& query_str,
-                               const auto* dataObj,
-                               const auto render_query_type =
-                                   RenderQuerySpecialtyType::NONE) {
+      auto queryExecFunc = [&cudaMgr, &renderManager](auto& render_timer,
+                                                      auto* executor,
+                                                      const auto& query_str,
+                                                      const auto* dataObj,
+                                                      const auto render_query_type =
+                                                          RenderQuerySpecialtyType::NONE,
+                                                      auto force_noninsitu = false) {
 #else   // !HAVE_CUDA
       auto queryExecFunc = [&renderManager](auto& render_timer,
                                             auto* executor,
                                             const auto& query_str,
                                             const auto* dataObj,
                                             const auto render_query_type =
-                                                RenderQuerySpecialtyType::NONE) {
+                                                RenderQuerySpecialtyType::NONE,
+                                            auto force_noninsitu = false) {
 #endif  // HAVE_CUDA
         QueryDataLayoutShPtr vbolayout;
         QueryDataLayoutShPtr ubolayout;
@@ -590,9 +591,9 @@ int main(int argc, char* argv[]) {
             break;
         }
         auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
-        std::vector<TargetMetaInfo> tmpmetainfo;
+        TargetEntries tmptargetentries;
         std::vector<DBTableInfo> tableinfo = {{0, "empty_table"}};
-        return RenderQueryExecuteData(tmpmetainfo,
+        return RenderQueryExecuteData(tmptargetentries,
                                       tableinfo,
                                       vbolayout,
                                       ubolayout,

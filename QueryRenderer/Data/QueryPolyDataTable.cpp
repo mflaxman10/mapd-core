@@ -17,6 +17,8 @@
 
 #include <sstream>
 
+#include <QueryEngine/Execute.h>
+
 namespace QueryRenderer {
 
 using ::GfxDriver::Colors::ColorRGBA;
@@ -110,6 +112,120 @@ std::string transform_to_poly_render_query(const std::string& query_str,
     }
   }
   return result;
+}
+
+OptionalStr inject_insitu_poly_columns(
+    const Executor& executor,
+    const std::string& sql_str,
+    const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
+  // iterating over all the projected columns from the query looking for any poly
+  // columns. If a poly column is found, inject bounds/render group needed to make
+  // it renderable. NOTE: injected columns follow a specific naming syntax:
+  //   1) <poly column>_bounds
+  //   2) <poly column>_render_group
+
+  // map used to store unvisited columns. Order shouldn't matter
+  std::unordered_set<Analyzer::TargetEntry*> unvisited_polys;
+  for (auto& target_entry : target_entries) {
+    CHECK(target_entry);
+    const auto& col_name = target_entry->get_resname();
+    const auto expr = target_entry->get_expr();
+    CHECK(expr);
+    const auto& type_info = expr->get_type_info();
+    if (IS_GEO_POLY(type_info.get_type())) {
+      // may need to inject bounds/render group data
+      CHECK(unvisited_polys.find(target_entry.get()) == unvisited_polys.end())
+          << col_name << " seems to be referenced twice in the query \"" << sql_str
+          << "\"";
+      unvisited_polys.insert(target_entry.get());
+    }
+  }
+
+  if (unvisited_polys.size()) {
+    std::smatch select_match;
+    std::regex_search(sql_str,
+                      select_match,
+                      std::regex(R"regex(^(\s*select\s+)(.*?)(\s+from\s*.*))regex",
+                                 std::regex_constants::icase));
+    CHECK(!select_match.empty())
+        << "Only SELECT render queries are supported \"" << sql_str << "\"";
+    auto proj_str = std::string(select_match[2]);
+    bool injected_sql{false};
+    for (auto target_entry : unvisited_polys) {
+      const auto& col_name = target_entry->get_resname();
+      std::string poly_col = col_name;
+      const auto target_expr = target_entry->get_expr();
+      CHECK(target_expr);
+
+      // with the target_expr of the poly column in hand, iterate through the expression
+      // hierarchy to get at all the ColumnVar Expr objects. We need this to extract the
+      // original column name from the table. For instance, we need to handle this
+      // projection statement: 'SELECT omnisci_geo as poly_column FROM ...' and need to be
+      // able to get the omnisci_geo column name from the table. This is easier to do
+      // iterating through the Expr hierarchy rather than additional regexes.
+      //
+      // NOTE: for now we will not include columns in aggregate functions.
+      // TODO(croot): support aggregate functions? i.e. SAMPLE(omnsci_geo)
+      const auto include_aggs{false};
+      std::set<const Analyzer::ColumnVar*,
+               bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
+          colvar_set(Analyzer::ColumnVar::colvar_comp);
+      target_expr->collect_column_var(colvar_set, include_aggs);
+
+      // only support projection statements with a single ColumnVar. Anything more complex
+      // (i.e. CASE) will invalidate the query
+      if (colvar_set.size() == 1) {
+        const auto cd = executor.getColumnDescriptor(*colvar_set.begin());
+        if (cd) {
+          poly_col = cd->columnName;
+        }
+        const auto bounds_col = col_name + "_bounds";
+        const auto render_grp_col = col_name + "_render_group";
+        CHECK_EQ(proj_str.find(bounds_col), std::string::npos)
+            << "The string \"" << bounds_col
+            << "\" already exists in the projected columns in query \"" << sql_str
+            << "\". This is not yet supported and may require more sophisticated "
+               "regexes";
+        CHECK_EQ(proj_str.find(render_grp_col), std::string::npos)
+            << "The string \"" << render_grp_col
+            << "\" already exists in the projected columns in query \"" << sql_str
+            << "\". This is not yet supported and may require more sophisticated "
+               "regexes";
+
+        std::string regex_str =
+            ",?\\s*(.*?\\s+as\\s+" + col_name + "|" + col_name + ")\\s*(,?)";
+        std::smatch project_poly_match;
+        std::regex_search(proj_str,
+                          project_poly_match,
+                          std::regex(regex_str, std::regex_constants::icase));
+
+        CHECK(!project_poly_match.empty())
+            << " can't find the projected poly column \"" << poly_col << " in query \""
+            << sql_str << "\". Projected column string: \"" << proj_str << "\"";
+
+        // inject the sql for the additional in-situ poly columns
+        const auto insert_pos =
+            project_poly_match.position(0) + project_poly_match.length(0);
+        auto inject_str = " OmniSci_Geo_PolyBoundsPtr(" + poly_col + ") AS " +
+                          bounds_col + ", OmniSci_Geo_PolyRenderGroup(" + poly_col +
+                          ") AS " + render_grp_col;
+        if (proj_str[insert_pos - 1] != ',') {
+          inject_str = "," + inject_str;
+        }
+
+        // inserts the injection string with a trailing comma if originally present.
+        // Using a regex match group to check
+        proj_str.insert(insert_pos,
+                        inject_str + std::string(project_poly_match[2]) + " ");
+        injected_sql = true;
+      }
+    }
+    if (injected_sql) {
+      return select_match.prefix().str() + select_match[1].str() + proj_str +
+             select_match[3].str() + select_match.suffix().str();
+    }
+  }
+  return OptionalStr();
 }
 }  // namespace
 
@@ -721,7 +837,8 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextS
                                                      const JSONLocation& json_loc)
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
-    , _justInitialized(false) {
+    , _justInitialized(false)
+    , _queryTypeChanged(true) {
   _updateFromJSONObj(json_loc);
 }
 
@@ -1242,6 +1359,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   }
 
   if (executeQuery) {
+    bool use_legacy_render = true;
+
     // TODO(croot): do we only need to build the override sql
     // when executeQuery is true, or do we need to build it when
     // (force || !_isInternalCacheUpToDate()) also?
@@ -1290,6 +1409,19 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
       _allTableInfo = std::make_shared<std::vector<DBTableInfo>>(std::move(tableInfo));
 
+      // Check columns for poly geo column, if it exists, inject the extra column info if
+      // necessary (i.e. bounds/render_group info)
+      const auto enable_insitu_loc =
+          json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
+      use_legacy_render = !enable_insitu_loc.isValid();
+      if (use_legacy_render && !_sqlQueryStrOverride) {
+        _sqlQueryStrOverride = inject_insitu_poly_columns(
+            *executor, _sqlQueryStr, renderParseInfo.target_entries);
+        if (_sqlQueryStrOverride) {
+          use_legacy_render = false;
+        }
+      }
+
       if (!force && _isInternalCacheUpToDate()) {
         // grab data from existing poly cache rather than re-running query
         const auto& sqlStrToUse = _getSqlStrToUseRef();
@@ -1300,8 +1432,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
         _vboQueryDataLayoutPtr = layouts.vboLayout;
         _ssboQueryDataLayoutPtr = layouts.ssboLayout;
 
-        // now make sure the non-in-situ result set cache is up to date and we're pointing
-        // to the right one.
+        // now make sure the non-in-situ result set cache is up to date and we're
+        // pointing to the right one.
         _resultRows = _sqlCache->getResultSet();
         _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
         if (_resultRows) {
@@ -1309,7 +1441,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
               _resultRows,
               sqlStrToUse,
-              std::move(renderParseInfo.target_meta_info),
+              std::move(renderParseInfo.getTargetMetaInfo()),
               _allTableInfo,
               _sqlCache->couldRunInSitu());
         } else {
@@ -1318,10 +1450,12 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           _queryCachePtr = nullptr;
         }
       } else {
-        _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
+        _runQueryAndInitResources(
+            _ctx->getRootGpuCache(), true, &json_loc, use_legacy_render);
       }
     } else {
-      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
+      _runQueryAndInitResources(
+          _ctx->getRootGpuCache(), true, &json_loc, use_legacy_render);
     }
   } else {
     LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
@@ -1333,7 +1467,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     if (force || !_isInternalCacheUpToDate()) {
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
-      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
+      _runQueryAndInitResources(
+          _ctx->getRootGpuCache(), true, &json_loc, !_query_was_in_situ);
     }
   }
 }
@@ -1342,9 +1477,11 @@ const std::string& SqlQueryPolyDataTableJSON::_getSqlStrToUseRef() const {
   return (_sqlQueryStrOverride ? *_sqlQueryStrOverride : _sqlQueryStr);
 }
 
-bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
-                                                          bool isInitializing,
-                                                          const JSONLocation* json_loc) {
+bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
+    const RootCache& qrmGpuCache,
+    bool isInitializing,
+    const JSONLocation* json_loc,
+    const bool force_noninsitu_render) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -1364,9 +1501,9 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
       resetCache = true;
     }
 
-    _query_was_in_situ = false;
-
-    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride);
+    const auto prev_in_situ = _query_was_in_situ;
+    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride, force_noninsitu_render);
+    _queryTypeChanged = _query_was_in_situ != prev_in_situ;
 
     if (_query_was_in_situ) {
       BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, _name);
@@ -1384,12 +1521,13 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
 
 bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
   // TODO(croot): only need to execute the query when
-  // the query has changed -- which is currently handled in the _updateFromJSONObj method
-  // but what if the tables themselves have changed? Should re-run query in that case
-  // here.
+  // the query has changed -- which is currently handled in the _updateFromJSONObj
+  // method but what if the tables themselves have changed? Should re-run query in that
+  // case here.
   bool data_updated = false;
   if (!_isInternalCacheUpToDate()) {
-    data_updated = _runQueryAndInitResources(qrmGpuCache, false);
+    data_updated =
+        _runQueryAndInitResources(qrmGpuCache, false, nullptr, !_query_was_in_situ);
   } else {
     _justInitialized = false;
   }

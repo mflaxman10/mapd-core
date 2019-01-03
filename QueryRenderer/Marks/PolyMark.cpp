@@ -319,7 +319,7 @@ void PolyMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
   if (!_shaderDirty && _perGpuData.size() &&
       (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
-    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(refObjPtr);
+    auto dataPtr = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(refObjPtr);
     if (dataPtr) {
       auto ssboLayout = dataPtr->getSsboQueryDataLayout();
 
@@ -352,6 +352,10 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       }
       if (!_shaderDirty && itr->second.strokeShaderPtr) {
         checkForDirtyShader(itr->second.strokeShaderPtr.get(), getStrokeBlockName());
+      }
+
+      if (dataPtr->hasQueryTypeChanged()) {
+        setPropsDirty();
       }
     }
   }

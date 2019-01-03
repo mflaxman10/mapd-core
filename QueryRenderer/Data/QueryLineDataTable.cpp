@@ -730,17 +730,20 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   bool executeQuery = (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate());
 
   if (executeQuery) {
-    _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
+    _runQueryAndInitResources(_ctx->getRootGpuCache(), true, json_loc);
   }
 }
 
 bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
                                                           bool isInitializing,
-                                                          const JSONLocation* json_loc) {
+                                                          const JSONLocation& json_loc) {
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
-    query_execd = _executeQuery(json_loc, OptionalStr());
+    query_execd =
+        _executeQuery(&json_loc,
+                      OptionalStr(),
+                      !SqlQueryLineJSONParser::ShouldAttemptInSituRender(json_loc));
 
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 
@@ -753,7 +756,9 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
 }
 
 bool SqlQueryLineDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
-  return _runQueryAndInitResources(qrmGpuCache, false);
+  auto json_obj = _ctx->getJSONObj(_jsonPath);
+  CHECK(json_obj.isValid());
+  return _runQueryAndInitResources(qrmGpuCache, false, json_obj);
 }
 
 template <typename T>

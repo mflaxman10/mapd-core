@@ -328,7 +328,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {std::move(exe_result.getTargetsMeta()),
+  return {render_info->targets,
           std::move(referenced_tables),
           render_info->getQueryVboLayout(),
           render_info->getQuerySsboLayout(),
@@ -452,7 +452,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {std::move(exe_result.getTargetsMeta()),
+  return {render_info->targets,
           std::move(getReferencedTablesFromRenderInfo(
               cat, query_str, render_info, render_query_type)),
           render_info->getQueryVboLayout(),
@@ -509,7 +509,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     // TODO(croot): Improve the logic here to determine what's determined an agg query
     // and what's not.
     return QueryRenderer::RenderQueryExecuteData(
-        std::move(result.getTargetsMeta()),
+        render_info->targets,
         getReferencedTablesFromRenderInfo(cat, query_str, render_info, render_query_type),
         query_data_layout,
         nullptr,
@@ -735,7 +735,8 @@ void MapDRenderHandler::render_vega(
             const std::string& query_str,
             const ::QueryRenderer::JSONLocation* data_loc,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE) {
+                QueryRenderer::RenderQuerySpecialtyType::NONE,
+            bool force_noninsitu_render = false) {
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
             query_ra =
@@ -780,7 +781,7 @@ void MapDRenderHandler::render_vega(
               // hit-testing which can then be appropriately handled in
               // get_result_row_for_pixel.
               return QueryRenderer::RenderQueryExecuteData(
-                  std::move(result.getTargetsMeta()),
+                  render_info->targets,
                   getReferencedTablesFromRenderInfo(
                       cat, query_str, render_info.get(), render_query_type),
                   query_data_layout,
@@ -794,7 +795,7 @@ void MapDRenderHandler::render_vega(
             // TODO(croot): Improve the logic here to determine what's determined an agg
             // query and what's not.
             return QueryRenderer::RenderQueryExecuteData(
-                std::move(result.getTargetsMeta()),
+                render_info->targets,
                 getReferencedTablesFromRenderInfo(
                     cat, query_str, render_info.get(), render_query_type),
                 query_data_layout,
@@ -889,7 +890,7 @@ void MapDRenderHandler::render_vega(
           const bool is_notpolyline_render =
               render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
           return ::QueryRenderer::RenderQueryParseData(
-              std::move(result.getTargetsMeta()),
+              render_info.targets,
               getReferencedTablesFromRenderInfo(
                   cat, query_str, &render_info, render_query_type),
               (is_notpolyline_render ? query_data_layout : nullptr),
@@ -901,7 +902,8 @@ void MapDRenderHandler::render_vega(
             const std::string& query_str,
             const QueryRenderer::JSONLocation* data_loc,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE) {
+                QueryRenderer::RenderQuerySpecialtyType::NONE,
+            bool force_noninsitu_render = false) {
           // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
           // right now. This could be averted by moving query_ra outside and capture it in
           // the lambda be we need to be careful about the mult-layer case, so the
@@ -919,44 +921,10 @@ void MapDRenderHandler::render_vega(
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          // decide if we attempt in-situ rendering
-          bool attempt_in_situ_rendering = false;
-
-#ifdef HAVE_CUDA
-          // in-situ is possible for all three render query types
-          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
-            // attempt in-situ polys if explicitly enabled
-            if (data_loc) {
-              const auto enable_in_situ_loc = data_loc->getMember(
-                  ::QueryRenderer::JSONSchema_v1::Data::kEnableInSituPolysProp);
-              if (enable_in_situ_loc.isValid()) {
-                RUNTIME_EX_ASSERT(enable_in_situ_loc.isBool(),
-                                  ::QueryRenderer::RapidJSONUtils::getJsonParseErrorStr(
-                                      *render_info->render_session,
-                                      enable_in_situ_loc.getValueRef(),
-                                      "\"" +
-                                          std::string(::QueryRenderer::JSONSchema_v1::
-                                                          Data::kEnableInSituPolysProp) +
-                                          "\" prop must be a bool."));
-                attempt_in_situ_rendering = json_bool(enable_in_situ_loc.getValueRef());
-              }
-            }
-          } else if (render_query_type ==
-                     QueryRenderer::RenderQuerySpecialtyType::LINES) {
-            // attempt in-situ lines depending on the coords format
-            if (data_loc) {
-              attempt_in_situ_rendering =
-                  ::QueryRenderer::SqlQueryLineJSONParser::ShouldAttemptInSituRender(
-                      *data_loc);
-            }
-          } else {
-            // in-situ points always
-            attempt_in_situ_rendering = true;
-          }
-#else
+#ifndef HAVE_CUDA
           // in-situ possible only for points
-          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
-            attempt_in_situ_rendering = true;
+          if (render_query_type != QueryRenderer::RenderQuerySpecialtyType::NONE) {
+            force_noninsitu_render = true;
           }
 
           // no CUDA at all
@@ -965,7 +933,7 @@ void MapDRenderHandler::render_vega(
 
           // if we're trying in-situ, init the render allocator, otherwise force
           // non-in-situ
-          if (attempt_in_situ_rendering) {
+          if (!force_noninsitu_render) {
             init_render_allocator(
                 *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
           } else {

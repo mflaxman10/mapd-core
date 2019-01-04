@@ -30,6 +30,9 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
 std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
 getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj);
 
+AccumulatorType getScaleAccumulatorTypeFromJSONObj(const rapidjson::Value& obj,
+                                                   const QueryRendererContext& ctx);
+
 ScaleShPtr createScale(const rapidjson::Value& obj,
                        const rapidjson::Pointer& objPath,
                        const QueryRendererContextShPtr& ctx,

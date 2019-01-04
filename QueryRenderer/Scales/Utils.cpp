@@ -171,13 +171,15 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
                                                 const ScaleType scaleType) {
   rapidjson::Value::ConstMemberIterator itr;
   bool isObject = false;
+  CHECK(ctx);
 
   // TODO(croot): expose "domain" as a const somewhere.
   RUNTIME_EX_ASSERT(
       (itr = obj.FindMember("domain")) != obj.MemberEnd() &&
           ((isObject = itr->value.IsObject()) ||
            (itr->value.IsArray() && itr->value.Size())),
-      RapidJSONUtils::getJsonParseErrorStr(obj,
+      RapidJSONUtils::getJsonParseErrorStr(ctx->getRenderSession(),
+                                           obj,
                                            "\"domain\" property for scales must exist "
                                            "and must be an object or an array."));
 
@@ -220,12 +222,19 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
         }
       } catch (const std::runtime_error& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+            ctx->getRenderSession(),
             obj,
             "scale domain item at index " + std::to_string(i) +
                 " has an incompatible type. " + to_string(domainAnyType.getType()) +
                 " is not compatible with " + to_string(itemAnyType.getType())));
       }
     }
+  }
+
+  auto accumType = getScaleAccumulatorTypeFromJSONObj(obj, *ctx);
+  if (accumType == AccumulatorType::DENSITY) {
+    domainType =
+        RapidJSONUtils::getHigherPriorityDataType(domainType, QueryDataType::FLOAT);
   }
 
   return domainType;
@@ -281,6 +290,42 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
                 " has an incompatible type. " + to_string(rangeAnyType.getType()) +
                 " is not compatible with " + to_string(itemAnyType.getType())));
       }
+    }
+  }
+
+  // TODO(croot): this should be more appropriately handled by a parser specific to each
+  // scale type. Since a refactor regarding a decoupling of json parser and operators,
+  // I'll leave save that for then rather than deal with it now.
+  switch (scaleType) {
+    case ScaleType::ORDINAL: {
+      std::string defaultStr = "default";
+      if ((itr = obj.FindMember(defaultStr.c_str())) != obj.MemberEnd()) {
+        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(itr->value);
+        RUNTIME_EX_ASSERT(
+            areTypesCompatible(rangeType, itemType),
+            RapidJSONUtils::getJsonParseErrorStr(
+                itr->value,
+                "The scale of type " + to_string(scaleType) + " has a range of type " +
+                    to_string(rangeType) + " which is not compatible with a \"" +
+                    defaultStr + "\" property of type " + to_string(itemType) + "."));
+        rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeType, itemType);
+      }
+    }  // let pass thru to default case to check for nullValue
+    default: {
+      // TODO(croot): expose "nullValue" as a constant somewhere;
+      std::string nullstr = "nullValue";
+      if ((itr = obj.FindMember(nullstr.c_str())) != obj.MemberEnd()) {
+        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(itr->value);
+        RUNTIME_EX_ASSERT(
+            areTypesCompatible(rangeType, itemType),
+            RapidJSONUtils::getJsonParseErrorStr(
+                itr->value,
+                "The scale of type " + to_string(scaleType) + " has a range of type " +
+                    to_string(rangeType) + " which is not compatible with a \"" +
+                    nullstr + "\" property of type " + to_string(itemType) + "."));
+        rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeType, itemType);
+      }
+      break;
     }
   }
 
@@ -385,6 +430,45 @@ getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj) {
   }
 
   return std::make_pair(colorType, interpType);
+}
+
+AccumulatorType getScaleAccumulatorTypeFromJSONObj(const rapidjson::Value& obj,
+                                                   const QueryRendererContext& ctx) {
+  // TODO(croot): expose "accumulator" as a constant somewhere;
+  static const std::string accumulatorStr = "accumulator";
+  rapidjson::Value::ConstMemberIterator mitr;
+
+  auto rtn = AccumulatorType::UNDEFINED;
+  if ((mitr = obj.FindMember(accumulatorStr.c_str())) != obj.MemberEnd()) {
+    QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value, true);
+
+    RUNTIME_EX_ASSERT(
+        itemType == QueryDataType::STRING,
+        RapidJSONUtils::getJsonParseErrorStr(
+            ctx.getRenderSession(), mitr->value, "scale accumulator must be a string."));
+
+    std::string accumTypeStr(makeUpperCase(mitr->value.GetString()));
+
+    if (accumTypeStr == "MIN") {
+      rtn = AccumulatorType::MIN;
+    } else if (accumTypeStr == "MAX") {
+      rtn = AccumulatorType::MAX;
+    } else if (accumTypeStr == "BLEND") {
+      rtn = AccumulatorType::BLEND;
+    } else if (accumTypeStr == "DENSITY") {
+      rtn = AccumulatorType::DENSITY;
+    } else if (accumTypeStr == "PCT") {
+      rtn = AccumulatorType::PCT;
+    } else {
+      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+          ctx.getRenderSession(),
+          mitr->value,
+          "scale accumulator \"" + accumTypeStr +
+              "\" is not a supported accumulation type."));
+    }
+  }
+
+  return rtn;
 }
 
 namespace {

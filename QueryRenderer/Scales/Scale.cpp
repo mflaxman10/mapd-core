@@ -596,33 +596,13 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
   // NOTE: obj should be a JSON object by the time it reaches here
   CHECK(obj.IsObject());
 
-  AccumulatorType type;
+  rapidjson::Value::ConstMemberIterator mitr;
+  auto type = getScaleAccumulatorTypeFromJSONObj(obj, *_ctx);
   bool rtn;
 
   // TODO(croot): expose "accumulator" as a constant somewhere;
-  static const std::string accumulatorStr = "accumulator";
-  rapidjson::Value::ConstMemberIterator mitr;
-
-  if ((mitr = obj.FindMember(accumulatorStr.c_str())) != obj.MemberEnd()) {
-    QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value, true);
-
-    RUNTIME_EX_ASSERT(itemType == QueryDataType::STRING,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          mitr->value,
-                          "scale \"" + _name + "\" accumulator must be a string."));
-
-    std::string accumTypeStr(makeUpperCase(mitr->value.GetString()));
-
-    if (accumTypeStr == "MIN") {
-      type = AccumulatorType::MIN;
-    } else if (accumTypeStr == "MAX") {
-      type = AccumulatorType::MAX;
-    } else if (accumTypeStr == "BLEND") {
-      type = AccumulatorType::BLEND;
-    } else if (accumTypeStr == "DENSITY") {
-      type = AccumulatorType::DENSITY;
-
+  if (type != AccumulatorType::UNDEFINED) {
+    if (type == AccumulatorType::DENSITY) {
       _findStdDev = false;
       _numMinStdDev = 0;
       _numMaxStdDev = 0;
@@ -638,7 +618,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
                                 "\" attribute is missing which is required for "
                                 "density-based accumulations"));
 
-      itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value, true);
+      auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value, true);
       RUNTIME_EX_ASSERT(itemType == QueryDataType::UINT ||
                             itemType == QueryDataType::INT ||
                             itemType == QueryDataType::STRING,
@@ -732,9 +712,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
       } else {
         _minDensity = 0;
       }
-    } else if (accumTypeStr == "PCT") {
-      type = AccumulatorType::PCT;
-
+    } else if (type == AccumulatorType::PCT) {
       const std::string pctCat = "pctCategory";
       const std::string pctCatMargin = "pctCategoryMargin";
 
@@ -791,12 +769,6 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
         }
         _pctMarginValPtr.reset();
       }
-    } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          mitr->value,
-          "scale \"" + _name + "\" accumulator \"" + accumTypeStr +
-              "\" is not a supported accumulation type."));
     }
 
     RUNTIME_EX_ASSERT(
@@ -806,9 +778,6 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
             obj,
             "Scale of type " + to_string(_type) +
                 " does not support an accumulator of type " + to_string(type) + "."));
-  } else {
-    // set an undefined default
-    type = AccumulatorType::UNDEFINED;
   }
 
   if (type != AccumulatorType::PCT) {

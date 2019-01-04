@@ -1431,7 +1431,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
         QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value);
 
         RUNTIME_EX_ASSERT(
-            itemType == this->_rangePtr.getType(),
+            areTypesCompatible(this->_rangePtr.getType(), itemType),
             RapidJSONUtils::getJsonParseErrorStr(
                 this->_ctx->getRenderSession(),
                 mitr->value,

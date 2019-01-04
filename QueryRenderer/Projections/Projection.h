@@ -34,7 +34,7 @@ class Projection : public JSONRefObject {
              const QueryRendererContextShPtr& ctx,
              const std::string& name = "",
              const ProjectionType type = ProjectionType::UNDEFINED)
-      : JSONRefObject(RefType::PROJECTION, name, objPath), _type(type), _ctx(ctx) {}
+      : JSONRefObject(ctx, RefType::PROJECTION, name, objPath), _type(type) {}
 
   virtual ~Projection() {}
 
@@ -79,8 +79,6 @@ class Projection : public JSONRefObject {
 
  protected:
   ProjectionType _type;
-
-  QueryRendererContextShPtr _ctx;
 
   std::string _printInfo() const {
     return "VegaProjection(name: " + _name + ") " + std::string(_ctx->getRenderSession());

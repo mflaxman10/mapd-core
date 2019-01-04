@@ -46,7 +46,6 @@ class AggXform : public BaseXform {
   XformType getXformType() const final { return XformType::AGGREGATE; }
   bool hasOutput(const std::string& output) const final;
   const XformOpShPtr getOutputOp(const std::string& output) const final;
-  operator std::string() const final;
   std::set<std::string> getAllOutputNames() const final;
 
  private:

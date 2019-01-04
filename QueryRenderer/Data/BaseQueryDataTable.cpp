@@ -7,7 +7,7 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(const QueryRendererContextShPtr& 
                                                const std::string& name,
                                                const rapidjson::Value& obj,
                                                const rapidjson::Pointer& objPath)
-    : JSONRefObject(RefType::DATA, name, objPath), _ctx(ctx) {}
+    : JSONRefObject(ctx, RefType::DATA, name, objPath) {}
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj,
                                                const rapidjson::Pointer& objPath) {
@@ -21,11 +21,6 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj,
   _jsonPath = objPath;
 
   return true;
-}
-
-std::string BaseQueryDataTableJSON::_printInfo() const {
-  return "{" + std::string(_ctx->getRenderSession()) + ", name: " + _name +
-         ", json path: " + RapidJSONUtils::getPointerPath(_jsonPath) + "}";
 }
 
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {

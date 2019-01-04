@@ -1,6 +1,9 @@
 #ifndef QUERYRENDERER_JSONREFOBJECT_H_
 #define QUERYRENDERER_JSONREFOBJECT_H_
 
+#include "Types.h"
+#include "Utils/JSONRefErrorLogger.h"
+
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>
 #include <functional>
@@ -16,15 +19,26 @@ class JSONRefObject {
   RefType getRefType() const { return _refType; }
   std::string getName() const { return _name; }
   const std::string& getNameRef() const { return _name; }
+  const rapidjson::Pointer& getJsonPathRef() const { return _jsonPath; }
+  const QueryRendererContext& getQueryRendererContext() const {
+    CHECK(_ctx);
+    return *_ctx;
+  }
 
   rapidjson::Value toJSON(rapidjson::Document::AllocatorType* allocator = nullptr) const;
 
  protected:
-  JSONRefObject(const RefType refType,
+  JSONRefObject(const QueryRendererContextShPtr& ctx,
+                const RefType refType,
                 const std::string& name,
                 const rapidjson::Pointer& jsonPath)
-      : _name(name), _jsonPath(jsonPath), _refType(refType) {}
+      : _ctx(ctx), _name(name), _jsonPath(jsonPath), _refType(refType) {}
 
+  inline JSONRefErrorLogger createJSONRefError(std::string&& err_str) const {
+    return JSONRefErrorLogger(*this, std::move(err_str));
+  }
+
+  QueryRendererContextShPtr _ctx;
   std::string _name;
   rapidjson::Pointer _jsonPath;
 

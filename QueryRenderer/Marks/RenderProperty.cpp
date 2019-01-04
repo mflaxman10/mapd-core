@@ -562,13 +562,11 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
         if (_resetOnEmptyDataUpdate) {
           _clearReferences();
         } else {
-          auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(dataPtr.get());
-          THROW_RUNTIME_EX(
-              std::string(*this) + " The data table " +
-              (jsonDataPtr ? std::string(*jsonDataPtr) : refObjPtr->getName()) +
-              " does not contain the attribute \"" + _vboAttrName +
-              "\". Cannot update render property from a " + to_string(refEventType) +
-              " data event.");
+          THROW_RUNTIME_EX(std::string(*this) + " The data table " +
+                           RapidJSONUtils::getPointerPath(refObjPtr->getJsonPathRef()) +
+                           " does not contain the attribute \"" + _vboAttrName +
+                           "\". Cannot update render property from a " +
+                           to_string(refEventType) + " data event.");
         }
       } else {
         if (_internalInitFromData(

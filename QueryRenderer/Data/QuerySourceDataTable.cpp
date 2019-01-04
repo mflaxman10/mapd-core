@@ -101,8 +101,8 @@ std::string QuerySourceDataTable::getSourceTableName() const {
 OpType QuerySourceDataTable::getAttributeOpType(const std::string& attrName) const {
   CHECK(_xformPtr);
   RUNTIME_EX_ASSERT(hasAttribute(attrName),
-                    std::string(*this) + ": output \"" + attrName +
-                        "\" does not exist. Cannot get op type.");
+                    createJSONRefError("Cannot get operator type for \"" + attrName +
+                                       "\". Output does not exist."));
 
   auto op = _xformPtr->getOutputOp(attrName);
   CHECK(op);
@@ -112,23 +112,11 @@ OpType QuerySourceDataTable::getAttributeOpType(const std::string& attrName) con
 bool QuerySourceDataTable::isVectorAttribute(const std::string& attrName) const {
   CHECK(_xformPtr);
   RUNTIME_EX_ASSERT(hasAttribute(attrName),
-                    std::string(*this) + ": output \"" + attrName +
-                        "\" does not exist. Cannot check whether output is an array.");
+                    createJSONRefError("Cannot check whether \"" + attrName +
+                                       "\" is an array. The output does not exist."));
   auto op = _xformPtr->getOutputOp(attrName);
   CHECK(op);
   return op->isVectorOp();
-}
-
-QuerySourceDataTable::operator std::string() const {
-  auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(_dataPtr.get());
-  CHECK(jsonDataPtr);
-  return BaseQueryDataTable::_printInfo() +
-         ", input data table: " + std::string(*jsonDataPtr);
-}
-
-std::string QuerySourceDataTable::_printInfo(bool useClassSuffix) const {
-  CHECK(false) << "to be implemented";
-  return "";
 }
 
 bool QuerySourceDataTable::_isInternalCacheUpToDate() {
@@ -180,14 +168,14 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
       _ctx->fireRefEvent(RefEventType::UPDATE, this);
     } break;
     case RefEventType::REMOVE:
-      THROW_RUNTIME_EX(
-          std::string(*this) + ": Error, data table " + refObjPtr->getName() +
-          " has been removed but is still being referenced by this source data.")
+      THROW_RUNTIME_EX(createJSONRefError(
+          "The data table " + refObjPtr->getName() +
+          " has been removed but is still being referenced by this source data."))
       break;
     default:
-      THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
-                       std::to_string(static_cast<int>(refEventType)) +
-                       " isn't currently supported for source data reference updates.");
+      THROW_RUNTIME_EX(createJSONRefError(
+          "An event handler of type: " + std::to_string(static_cast<int>(refEventType)) +
+          " isn't currently supported for source data reference updates."));
       break;
   }
 }
@@ -254,16 +242,16 @@ std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
   CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
 
   RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
-                    std::string(*this) + ": Cannot evaluate operator for output \"" +
-                        attr + "\". The output does not exist.");
+                    createJSONRefError("Cannot evaluate operator for \"" + attr +
+                                       "\". The output does not exist."));
 
   auto opPtr = _xformPtr->getOutputOp(attr);
   CHECK(opPtr);
-  RUNTIME_EX_ASSERT(opPtr->isVectorOp(),
-                    std::string(*this) + ": Cannot evaluate operator for output \"" +
-                        attr +
-                        "\". The output is not an array. Only array outputs are "
-                        "currently supported for evaluating to string.");
+  RUNTIME_EX_ASSERT(
+      opPtr->isVectorOp(),
+      createJSONRefError("Cannot evaluate operator for \"" + attr +
+                         "\". The output is not an array. Only array outputs are "
+                         "currently supported for evaluating to string."));
 
   auto evalResult = opPtr->evaluateVector<std::string>(_name, &mappedBuffers);
   LOG_IF(INFO, !evalResult.eval_finished)

@@ -46,8 +46,8 @@ const XformOpShPtr FormulaXform::getOutputOp(const std::string& output) const {
   // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
   // objects using thrust/cuda or executing a subquery
 
-  THROW_RUNTIME_EX(std::string(*this) + ": Transform does not have output \"" + output +
-                   "\".");
+  THROW_RUNTIME_EX("Transform " + to_string(getXformType()) + " does not have output \"" +
+                   output + "\".");
   return nullptr;
 }
 
@@ -62,16 +62,6 @@ std::set<std::string> FormulaXform::getAllOutputNames() const {
 
   rtn.insert(_myoutput);
   return rtn;
-}
-
-FormulaXform::operator std::string() const {
-  std::vector<std::string> outputstrs;
-  auto outputs = getAllOutputNames();
-  std::transform(outputs.begin(),
-                 outputs.end(),
-                 std::back_inserter(outputstrs),
-                 [](const auto& output) { return output; });
-  return "[" + _printInfo() + ", outputs: " + to_string(outputstrs) + "]";
 }
 
 void FormulaXform::_initFromJSONObj(const XformShPtr& ptr,

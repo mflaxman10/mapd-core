@@ -126,6 +126,7 @@ list(APPEND QUERY_RENDERER_SOURCES
 list(APPEND QUERY_RENDERER_SOURCES 
   Utils/AnyDataType.cpp 
   Utils/RapidJSONUtils.cpp 
+  Utils/JSONRefErrorLogger.cpp
   Utils/StringUtils.cpp 
   Utils/TimeUtils.cpp 
   Utils/NumericUtils.cpp 

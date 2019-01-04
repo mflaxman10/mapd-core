@@ -49,8 +49,6 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  std::string _printInfo() const;
-
   void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     const QueryDataLayoutShPtr& layoutPtr = nullptr);
 
@@ -86,11 +84,6 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   bool hasLayoutOffsetChanged(const GpuId* gpuId = nullptr) const;
 
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
-
-  operator std::string() const final;
-
- protected:
-  std::string _printInfo(bool useClassSuffix = false) const;
 
  private:
   bool _justInitialized;
@@ -299,8 +292,6 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final { return _numRows; }
-
-  operator std::string() const final;
 
  private:
   VboType _vboType;

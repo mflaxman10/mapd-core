@@ -59,9 +59,9 @@ bool AggXform::hasOutput(const std::string& output) const {
 
 const XformOpShPtr AggXform::getOutputOp(const std::string& output) const {
   auto itr = _outputs.find(output);
-  RUNTIME_EX_ASSERT(
-      itr != _outputs.end(),
-      std::string(*this) + ": Transform does not have output \"" + output + "\".");
+  RUNTIME_EX_ASSERT(itr != _outputs.end(),
+                    "Transform of type " + to_string(getXformType()) +
+                        " does not have output \"" + output + "\".");
   return itr->second.second;
 }
 
@@ -72,15 +72,6 @@ std::set<std::string> AggXform::getAllOutputNames() const {
                  std::inserter(rtn, rtn.begin()),
                  [](const auto& item) { return item.first; });
   return rtn;
-}
-
-AggXform::operator std::string() const {
-  std::vector<std::string> outputstrs;
-  std::transform(_outputs.begin(),
-                 _outputs.end(),
-                 std::back_inserter(outputstrs),
-                 [](const auto& item) { return item.first; });
-  return "[" + _printInfo() + ", outputs: " + to_string(outputstrs) + "]";
 }
 
 void AggXform::_initFromJSONObj(const XformShPtr& ptr,

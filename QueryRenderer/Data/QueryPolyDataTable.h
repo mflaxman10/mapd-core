@@ -72,8 +72,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  std::string _printInfo(bool useClassSuffix = false) const;
-
   void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     const std::string& vega_data_table_name = "");
 
@@ -129,17 +127,6 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
     return _rowSetMemOwner;
   }
   bool couldRunInSitu() const { return _couldRunInSitu; }
-
-  std::string printInfo(bool useClassSuffix = false) const {
-    std::string rtn = BaseQueryPolyDataTable::_printInfo();
-    rtn += ", sql: \"" + _sqlQueryStr + "\", poly table name: \"" + _polyTableName + "\"";
-
-    if (useClassSuffix) {
-      rtn = "SqlQueryPolyDataTableCache(" + rtn + ")";
-    }
-
-    return rtn;
-  }
 
   void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
   void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
@@ -213,8 +200,6 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   bool jsonNeedsUpdating() const final { return _query_was_in_situ; }
 
-  operator std::string() const final;
-
   void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,
       RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
@@ -232,7 +217,6 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   SqlQueryPolyDataTableCacheShPtr _sqlCache;
 
   const std::string* _getSqlStrToUse() const;
-  std::string _printInfo(bool useClassSuffix = false) const;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const rapidjson::Value& obj,
@@ -274,8 +258,6 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
-
-  operator std::string() const final;
 
  private:
   DataTable::VboType _vboType;

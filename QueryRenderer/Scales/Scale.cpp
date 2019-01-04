@@ -199,11 +199,10 @@ BaseScale::BaseScale(const rapidjson::Value& obj,
                      const ScaleType type,
                      const bool allowsAccumulator,
                      const uint8_t accumTypeMask)
-    : JSONRefObject(RefType::SCALE, name, objPath)
+    : JSONRefObject(ctx, RefType::SCALE, name, objPath)
     , _type(type)
     , _domainTypeGL(nullptr)
     , _rangeTypeGL(nullptr)
-    , _ctx(ctx)
     , _allowsAccumulator(allowsAccumulator)
     , _useNullVal(false)
     , _accumType(AccumulatorType::UNDEFINED)

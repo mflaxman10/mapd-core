@@ -17,7 +17,6 @@ class FormulaXform : public BaseXform {
   bool hasOutput(const std::string& output) const final;
   const XformOpShPtr getOutputOp(const std::string& output) const final;
   std::set<std::string> getAllOutputNames() const final;
-  operator std::string() const final;
 
  private:
   FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);

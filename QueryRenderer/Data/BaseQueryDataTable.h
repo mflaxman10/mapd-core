@@ -46,10 +46,6 @@ class BaseQueryDataTable {
   QueryDataTableType _type;
   QueryDataTableBaseType _baseType;
 
-  std::string _printInfo() const {
-    return "table type: " + to_string(_baseType) + ", data type: " + to_string(_type);
-  }
-
  private:
   virtual bool _initGpuResources(const RootCache& qrmPerGpuData) = 0;
   virtual void _markForDeletion() {}
@@ -70,17 +66,11 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
   virtual bool jsonNeedsUpdating() const { return false; }
 
-  virtual operator std::string() const = 0;
-
  protected:
-  QueryRendererContextShPtr _ctx;
-
-  std::string _printInfo() const;
-
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Evaluate data table to JSON is not supported.");
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const final {
+    THROW_RUNTIME_EX(
+        createJSONRefError("Evaluating data table to JSON is not currently supported."));
   }
 
  private:
@@ -113,15 +103,6 @@ class BaseQueryDataTableSQL {
   NPRQueryCacheShPtr _queryCachePtr;
   std::shared_ptr<std::vector<DBTableInfo>> _allTableInfo;
   std::string _sqlQueryStr;
-
-  std::string _printInfo() const {
-    CHECK(_allTableInfo);
-    std::string tableStr = (_allTableInfo->size() ? (*_allTableInfo)[0].tableName : "");
-    for (const auto& table_info : *_allTableInfo) {
-      tableStr += ", " + table_info.tableName;
-    }
-    return "sqlQuery: " + _sqlQueryStr + ", tables: " + tableStr;
-  }
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
@@ -151,11 +132,6 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   inline bool couldRunInSitu() const { return _query_could_run_in_situ; }
 
  protected:
-  std::string _printInfo() const {
-    return BaseQueryDataTableJSON::_printInfo() + ", " +
-           BaseQueryDataTableSQL::_printInfo();
-  }
-
   bool _hasExecutableSql() const;
   void _addNonInSituResultsToHitTestCache(
       const std::shared_ptr<ResultSet>& results,

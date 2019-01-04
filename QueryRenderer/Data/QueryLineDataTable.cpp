@@ -1,6 +1,7 @@
 #include "QueryLineDataTable.h"
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
+#include "../Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -33,18 +34,20 @@ const std::string BaseQueryLineDataTable::ycoordName = "y";
 
 GLVertexBufferWkPtr BaseQueryLineDataTable::getGLVertexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return (itr->second.vbo ? itr->second.vbo->getGLVertexBufferPtr() : nullptr);
 }
 
 GLIndexBufferWkPtr BaseQueryLineDataTable::getGLIndexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return (itr->second.ibo ? itr->second.ibo->getGLIndexBufferPtr() : nullptr);
 }
@@ -52,9 +55,10 @@ GLIndexBufferWkPtr BaseQueryLineDataTable::getGLIndexBuffer(const GpuId& gpuId) 
 GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return (itr->second.ssbo ? itr->second.ssbo->getGLShaderStorageBufferPtr() : nullptr);
 }
@@ -62,9 +66,10 @@ GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(
 GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return (itr->second.indvbo ? itr->second.indvbo->getGLIndirectVboPtr() : nullptr);
 }
@@ -72,9 +77,10 @@ GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexB
 GLIndirectDrawIndexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawIndexBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return (itr->second.indibo ? itr->second.indibo->getGLIndirectIboPtr() : nullptr);
 }
@@ -92,9 +98,10 @@ std::set<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
 LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   return {
       (itr->second.vbo ? itr->second.vbo->getNumBytes() : 0),
@@ -107,9 +114,10 @@ LineTableByteData BaseQueryLineDataTable::getLineBufferByteData(
 
 LineTableDataInfo BaseQueryLineDataTable::getLineBufferData(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot find gpu id: " + std::to_string(gpuId) +
-                        " in per-gpu resources.");
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      "Cannot find gpu id: " + std::to_string(gpuId) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
   LineTableDataInfo bufferData;
 
@@ -126,27 +134,6 @@ BaseQueryLineDataTable& BaseQueryLineDataTable::operator=(
   _perGpuData = rhs._perGpuData;
 
   return *this;
-}
-
-std::string BaseQueryLineDataTable::_printInfo(bool useClassSuffix) const {
-  std::ostringstream oss;
-
-  auto usedGpus = getUsedGpuIds();
-
-  if (!usedGpus.empty()) {
-    auto end = usedGpus.end()--;
-    std::copy(usedGpus.begin(), end, std::ostream_iterator<GpuId>(oss, ","));
-
-    oss << *end;
-  }
-
-  std::string rtn = BaseQueryDataTable::_printInfo() + ", usedGpus: [" + oss.str() + "]";
-
-  if (useClassSuffix) {
-    rtn = "BaseQueryLineDataTable(" + rtn + ")";
-  }
-
-  return rtn;
 }
 
 void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
@@ -176,9 +163,8 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
     } break;
     case QueryDataTableType::SQLQUERY: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
-                        _printInfo(true) +
-                            "Unable to find name for line data table when attempting to "
-                            "initialize from buffers.");
+                        "Unable to find name for line data table when attempting to "
+                        "initialize from buffers.");
       for (const auto& item : qrmGpuCache.getRootPerGpuData()) {
         auto tmpDataPtrs = item->getTmpLineBuffersForDataTable(vega_data_table_name);
         if (tmpDataPtrs) {
@@ -469,9 +455,9 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
     const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) + ": Cannot get attribute data buffer for gpu " +
-                        std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      createJSONRefError("Cannot get buffer for gpu " + std::to_string(gpuId)));
 
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
@@ -482,8 +468,8 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
   } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
     return itr->second.ssbo;
   } else {
-    THROW_RUNTIME_EX(_printInfo(true) + " getAttributeDataBuffer(): attribute \"" +
-                     attrName + "\" does not exist.");
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attrName +
+                                        "\". Attribute does not exist."));
   }
 
   return QueryBufferWkPtr();
@@ -507,9 +493,10 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
       } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(attrName, ssbolayout)) {
         insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
       } else {
-        RUNTIME_EX_ASSERT(!itr.second.ssbo,
-                          _printInfo(true) + " getAttributeDataBuffer(): attribute \"" +
-                              attrName + "\" does not exist in the line data.");
+        RUNTIME_EX_ASSERT(
+            !itr.second.ssbo,
+            createJSONRefError("Cannot get buffer for \"" + attrName +
+                               "\". Attribute does not exist in the line data."));
         // if we reach here, the data is empty, or in other words possible empty query
         // Note: we're only checking for the existence of the uniform buffer above
         // because the vbo may be populated due to a cache.
@@ -539,10 +526,10 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(
   }
 
   RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
-                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The line vega data table has no data.");
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
-                   "\" does not exist in the line data.");
+                    createJSONRefError("Cannot get type for \"" + attrName +
+                                       "\". The line vega data table has no data."));
+  THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attrName +
+                                      "\". The attribute does not exist."));
   return SQLTypeInfo();
 }
 
@@ -565,12 +552,13 @@ GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
     return gllayout->getAttributeType(attrName);
   }
 
-  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
-                    _printInfo(true) + ": Cannot get attribute type for attribute \"" +
-                        attrName + "\" in vega table \"" + getName() +
-                        "\". The line table has not been initialized with data yet.");
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
-                   "\" does not exist in the line data.");
+  RUNTIME_EX_ASSERT(
+      vbolayout || ssbolayout,
+      createJSONRefError("Cannot get type for \"" + attrName +
+                         "\". The line table has not been initialized with data yet."));
+  THROW_RUNTIME_EX(
+      createJSONRefError("Cannot get type for \"" + attrName +
+                         "\". The attributedoes not exist in the line data."));
   return GLBufferAttrType::INT;
 }
 
@@ -589,11 +577,11 @@ GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
   }
 
   RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
-                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The line vega data table has no data.");
+                    createJSONRefError("Cannot get the layout for \"" + attrName +
+                                       "\". The line vega data table has no data."));
 
-  THROW_RUNTIME_EX(_printInfo(true) + " attribute \"" + attrName +
-                   "\" does not exist in the line data.");
+  THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attrName +
+                                      "\". The attribute does not exist."));
   return nullptr;
 }
 
@@ -602,7 +590,8 @@ int SqlQueryLineDataTableJSON::numRows(const GpuId& gpuId) {
 
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot find line data on gpu " + std::to_string(gpuId));
+      createJSONRefError("Cannot find line data on gpu " + std::to_string(gpuId) +
+                         ". Used gpus: " + to_string(getUsedGpuIds())));
 
   return (itr->second.indibo ? itr->second.indibo->numItems() : 0);
 }
@@ -620,9 +609,8 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
   auto itr = _perGpuData.begin();
 
   RUNTIME_EX_ASSERT(itr->second.vbo != nullptr,
-                    _printInfo(true) +
-                        ": Cannot get vertex data layout. The line data has no vertex "
-                        "results defined in the buffer.");
+                    createJSONRefError("Cannot get vertex data layout. The line data has "
+                                       "no vertex data defined."));
 
   auto resultBuffer = dynamic_cast<QueryResultVertexBuffer*>(itr->second.vbo.get());
   CHECK(resultBuffer);
@@ -642,30 +630,16 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getSsboQueryDataLayout() const {
 
   auto itr = _perGpuData.begin();
 
-  RUNTIME_EX_ASSERT(itr->second.ssbo != nullptr,
-                    _printInfo(true) +
-                        ": Cannot get query data layout. The data has no query results "
-                        "defined in the buffer.");
+  RUNTIME_EX_ASSERT(
+      itr->second.ssbo != nullptr,
+      createJSONRefError("Cannot get query data layout. The data has no query results "
+                         "defined in the buffer."));
 
   auto resultBuffer =
       dynamic_cast<QueryResultShaderStorageBuffer*>(itr->second.ssbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();
-}
-
-SqlQueryLineDataTableJSON::operator std::string() const {
-  return _printInfo();
-}
-
-std::string SqlQueryLineDataTableJSON::_printInfo(bool useClassSuffix) const {
-  std::string rtn = BaseQueryDataTableSQLJSON::_printInfo();
-
-  if (useClassSuffix) {
-    rtn = "SqlQueryLineDataTableJSON(" + rtn + ")";
-  }
-
-  return rtn;
 }
 
 bool SqlQueryLineDataTableJSON::_isInternalCacheUpToDate() {
@@ -1152,9 +1126,10 @@ QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId,
                                                        const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    std::string(*this) + ": Cannot get attribute data buffer for gpu " +
-                        std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      createJSONRefError("Cannot get buffer for gpu " + std::to_string(gpuId) +
+                         ". Used gpus: " + to_string(getUsedGpuIds())));
 
   _initBuffers(itr->second);
 
@@ -1163,8 +1138,8 @@ QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId,
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
     return itr->second.ssbo;
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" +
-                     attrName + "\" does not exist.");
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attrName +
+                                        "\". The attribute does not exist."));
   }
 
   return QueryBufferWkPtr();
@@ -1184,8 +1159,8 @@ std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     } else if (itr.second.ssbo->hasAttribute(attrName)) {
       insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
     } else {
-      THROW_RUNTIME_EX(std::string(*this) + " getAttributeDataBuffer(): attribute \"" +
-                       attrName + "\" does not exist in table.");
+      THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attrName +
+                                          "\". The attribute does not exist."));
     }
 
     CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
@@ -1218,8 +1193,8 @@ GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) 
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
     attrType = itr->second.ssbo->getAttributeType(attrName);
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName +
-                     "\" does not exist in table.");
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attrName +
+                                        "\". The attribute does not exist."));
   }
 
   return attrType;
@@ -1241,32 +1216,28 @@ GLBufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& a
     auto glbuffer = itr->second.ssbo->getGLShaderStorageBufferPtr();
     rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + " attribute \"" + attrName +
-                     "\" does not exist in table.");
+    THROW_RUNTIME_EX(
+        createJSONRefError("Attribute \"" + attrName + "\" does not exist in table."));
   }
 
   return rtnlayout;
 }
 
 DataColumnShPtr LineDataTable::getColumn(const std::string& columnName) {
-  RUNTIME_EX_ASSERT(columnName != xcoordName && columnName != ycoordName,
-                    std::string(*this) + " getColumn(): " + columnName +
-                        " is embedded in a special column specific to the line and is "
-                        "not supported for external use yet.");
+  RUNTIME_EX_ASSERT(
+      columnName != xcoordName && columnName != ycoordName,
+      createJSONRefError("\"" + columnName +
+                         "\" is embedded in a special column specific to the line "
+                         "and is not supported for external use yet."));
 
   ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
-  RUNTIME_EX_ASSERT(
-      (itr = nameLookup.find(columnName)) != nameLookup.end(),
-      std::string(*this) + " getColumn(): column \"" + columnName + "\" does not exist.");
+  RUNTIME_EX_ASSERT((itr = nameLookup.find(columnName)) != nameLookup.end(),
+                    createJSONRefError("Cannot get column data for \"" + columnName +
+                                       "\". The column does not exist."));
 
   return *itr;
-}
-
-LineDataTable::operator std::string() const {
-  return "LineDataTable(" + BaseQueryLineDataTable::_printInfo() + ") " +
-         BaseQueryDataTableJSON::_printInfo();
 }
 
 void LineDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
@@ -1478,9 +1449,9 @@ LineDataTable::_createVBOData() const {
               setSequentialLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
         } break;
         default:
-          THROW_RUNTIME_EX(std::string(*this) +
-                           ": Column type for line data is not supported. Cannot build "
-                           "vertex buffer.");
+          THROW_RUNTIME_EX(createJSONRefError(
+              "Column type " + to_string(lineDataColumn->getColumnType()) +
+              " is not supported. Cannot build vertex buffer."));
           break;
       }
 
@@ -1513,9 +1484,9 @@ LineDataTable::_createVBOData() const {
               setInterleavedLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
         } break;
         default:
-          THROW_RUNTIME_EX(std::string(*this) +
-                           ": Column type for line data is not supported. Cannot build "
-                           "vertex buffer.");
+          THROW_RUNTIME_EX(createJSONRefError(
+              "Column type " + to_string(lineDataColumn->getColumnType()) +
+              " is not supported. Cannot build vertex buffer."));
           break;
       }
 
@@ -1524,8 +1495,8 @@ LineDataTable::_createVBOData() const {
     } break;
     default:
       THROW_RUNTIME_EX(
-          std::string(*this) +
-          ": Column type for line data is not supported. Cannot build vertex buffer.");
+          createJSONRefError("Layout type " + std::to_string(static_cast<int>(_vboType)) +
+                             " is not supported. Cannot build vertex buffer."));
       break;
   }
 
@@ -1566,9 +1537,9 @@ LineDataTable::_createSSBOData() const {
         blockLayoutPtr->addAttribute<float, 4>((*itr)->columnName);
         break;
       default:
-        THROW_RUNTIME_EX(std::string(*this) + ": Column type for column \"" +
-                         (*itr)->columnName + "\" in data table \"" + _name +
-                         "\" is not supported. Cannot build vertex buffer.");
+        THROW_RUNTIME_EX(createJSONRefError(
+            "Column type " + to_string((*itr)->getColumnType()) + " for \"" +
+            (*itr)->columnName + "\" is not supported. Cannot build vertex buffer."));
         break;
     }
 
@@ -1630,8 +1601,8 @@ std::vector<unsigned int> LineDataTable::_createIBOData() const {
     } break;
     default:
       THROW_RUNTIME_EX(
-          std::string(*this) +
-          ": Column type for line data is not supported. Cannot build index buffer.");
+          createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +
+                             " is not supported. Cannot build index buffer."));
       break;
   }
 
@@ -1659,8 +1630,8 @@ std::vector<IndirectDrawVertexData> LineDataTable::_createLineVertexData() const
     } break;
     default:
       THROW_RUNTIME_EX(
-          std::string(*this) +
-          ": Column type for line data is not supported. Cannot build vertex buffer.");
+          createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +
+                             " is not supported. Cannot build vertex buffer."));
   }
 
   return vertexData;
@@ -1689,8 +1660,8 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
     } break;
     default:
       THROW_RUNTIME_EX(
-          std::string(*this) +
-          ": Column type for line data is not supported. Cannot build vertex buffer.");
+          createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +
+                             " is not supported. Cannot build index buffer."));
       break;
   }
 

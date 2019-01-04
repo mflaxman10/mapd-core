@@ -200,8 +200,6 @@ class BaseScale : public JSONRefObject {
   bool _rangeSizeChanged;
   bool _rangeValsChanged;
 
-  QueryRendererContextShPtr _ctx;
-
   bool _allowsAccumulator;
 
   std::string _printInfo() const;

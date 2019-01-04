@@ -68,8 +68,6 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  std::string _printInfo(bool useClassSuffix = false) const;
-
   void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
                                     bool use_index_buffer = false,
                                     const std::string& vega_data_table_name = "");
@@ -148,11 +146,6 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
 
   bool jsonNeedsUpdating() const final { return true; }
 
-  operator std::string() const final;
-
- protected:
-  std::string _printInfo(bool useClassSuffix = false) const;
-
  private:
   bool _justInitialized;
 
@@ -195,8 +188,6 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
-
-  operator std::string() const final;
 
  private:
   DataTable::VboType _vboType;

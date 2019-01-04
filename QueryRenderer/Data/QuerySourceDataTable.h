@@ -50,8 +50,8 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
 
     RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
-                      std::string(*this) + ": Cannot evaluate operator for output \"" +
-                          attr + "\". The output does not exist.");
+                      createJSONRefError("Cannot evaluate operator for \"" + attr +
+                                         "\". The output does not exist."));
 
     auto opPtr = _xformPtr->getOutputOp(attr);
     CHECK(opPtr);
@@ -80,15 +80,16 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
-                        std::string(*this) + ": Cannot evaluate operator for output \"" +
-                            attr + "\". The output does not exist.");
+                        createJSONRefError("Cannot evaluate operator for \"" + attr +
+                                           "\". The output does not exist."));
 
       auto opPtr = _xformPtr->getOutputOp(attr);
       CHECK(opPtr);
-      RUNTIME_EX_ASSERT(!opPtr->isVectorOp(),
-                        std::string(*this) +
-                            ": Cannot evaluate operator. It is an operator resulting in "
-                            "a array, which is not supported.");
+      RUNTIME_EX_ASSERT(
+          !opPtr->isVectorOp(),
+          createJSONRefError(
+              "Cannot evaluate operator for \"" + attr +
+              "\". It is an operator resulting in a array, which is not supported."));
 
       auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
       LOG_IF(INFO, !evalResult.eval_finished)
@@ -101,11 +102,6 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
     return rtnvals;
   }
-
-  operator std::string() const final;
-
- protected:
-  std::string _printInfo(bool useClassSuffix = false) const;
 
  private:
   QueryDataTableShPtr _dataPtr;

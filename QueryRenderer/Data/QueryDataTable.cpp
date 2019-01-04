@@ -1,6 +1,7 @@
 #include "QueryDataTable.h"
 #include "../QueryRenderer.h"
 #include "../QueryRendererContext.h"
+#include "../Utils/StringUtils.h"
 
 #include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
 
@@ -32,21 +33,6 @@ std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   }
 
   return rtn;
-}
-
-std::string BaseQueryDataTableVBO::_printInfo() const {
-  std::ostringstream oss;
-
-  auto usedGpus = getUsedGpuIds();
-
-  if (!usedGpus.empty()) {
-    auto end = usedGpus.end()--;
-    std::copy(usedGpus.begin(), end, std::ostream_iterator<GpuId>(oss, ","));
-
-    oss << *end;
-  }
-
-  return BaseQueryDataTable::_printInfo() + ", usedGpus: [" + oss.str() + "]";
 }
 
 void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
@@ -145,18 +131,20 @@ QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
 
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
-      _printInfo(true) + ": Cannot find data VBO for gpu " + std::to_string(gpuId));
+      createJSONRefError("Cannot find data VBO for gpu " + std::to_string(gpuId) +
+                         ". Used gpus: " + to_string(getUsedGpuIds())));
 
-  RUNTIME_EX_ASSERT(itr->second.vbo,
-                    "Cannot get the data buffer for " + attrName + " in table " +
-                        getPrimaryTableName() +
-                        ". The table's vbo has not been initialized yet.");
+  RUNTIME_EX_ASSERT(
+      itr->second.vbo,
+      createJSONRefError("Cannot get the data buffer for " + attrName + " in table " +
+                         getPrimaryTableName() +
+                         ". The table's vbo has not been initialized yet."));
 
   auto layout = getVboQueryDataLayout();
   CHECK(layout);
   RUNTIME_EX_ASSERT(
       itr->second.vbo->hasAttribute(attrName, layout),
-      _printInfo(true) + ": attribute \"" + attrName + "\" does not exist in VBO.");
+      createJSONRefError("Attribute \"" + attrName + "\" does not exist in VBO."));
 
   return itr->second.vbo;
 }
@@ -175,9 +163,10 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers
 SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
   auto layout = getVboQueryDataLayout();
-  RUNTIME_EX_ASSERT(layout,
-                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The vega data table has no data.");
+  RUNTIME_EX_ASSERT(
+      layout,
+      createJSONRefError("Cannot get the layout for attribute \"" + attrName +
+                         "\". The vega data table has no data."));
   return layout->getAttrSQLTypeInfoRef(attrName);
 }
 
@@ -188,10 +177,11 @@ QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrNam
 GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
   const auto layout = getVboQueryDataLayout();
-  RUNTIME_EX_ASSERT(layout,
-                    _printInfo(true) + ": Cannot get attribute type for attribute \"" +
-                        attrName + "\" in vega table \"" + getName() +
-                        "\". The table has not been initialized with data yet.");
+  RUNTIME_EX_ASSERT(
+      layout,
+      createJSONRefError("Cannot get attribute type for attribute \"" + attrName +
+                         "\" in vega table \"" + getName() +
+                         "\". The table has not been initialized with data yet."));
 
   return layout->getBufferLayout()->getAttributeType(attrName);
 }
@@ -199,22 +189,23 @@ GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
 GLBufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
   auto layout = getVboQueryDataLayout();
-  RUNTIME_EX_ASSERT(layout,
-                    _printInfo(true) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The vega data table has no data.");
+  RUNTIME_EX_ASSERT(
+      layout,
+      createJSONRefError("Cannot get the layout for attribute \"" + attrName +
+                         "\". The vega data table has no data."));
   RUNTIME_EX_ASSERT(layout->hasAttribute(attrName),
-                    _printInfo(true) + ": Cannot find a layout for the attribute \"" +
-                        attrName + "\" in the vega data table.");
+                    createJSONRefError("Cannot find a layout for the attribute \"" +
+                                       attrName + "\" in the vega data table."));
   return layout->getBufferLayout();
 }
 
 int SqlQueryDataTableJSON::numRows(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
 
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    _printInfo(true) +
-                        ": Cannot find number of rows for column data VBO on gpu " +
-                        std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      createJSONRefError("Cannot find number of rows for column data VBO on gpu " +
+                         std::to_string(gpuId)));
 
   return itr->second.vbo->numVertices(_vboQueryDataLayoutPtr);
 }
@@ -246,29 +237,13 @@ QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
   auto itr = _perGpuData.begin();
 
   RUNTIME_EX_ASSERT(itr->second.vbo != nullptr,
-                    _printInfo(true) +
-                        ": Cannot get query data layout. The data has no query results "
-                        "defined in the buffer.");
+                    createJSONRefError("Cannot get query data layout. The data has no "
+                                       "query results defined in the buffer."));
 
   auto resultBuffer = dynamic_cast<QueryResultVertexBuffer*>(itr->second.vbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();
-}
-
-SqlQueryDataTableJSON::operator std::string() const {
-  return _printInfo();
-}
-
-std::string SqlQueryDataTableJSON::_printInfo(bool useClassSuffix) const {
-  std::string rtn = BaseQueryDataTableVBO::_printInfo() + ", " +
-                    BaseQueryDataTableSQLJSON::_printInfo();
-
-  if (useClassSuffix) {
-    rtn = "SqlQueryDataTableJSON(" + rtn + ")";
-  }
-
-  return rtn;
 }
 
 bool SqlQueryDataTableJSON::_isInternalCacheUpToDate() {
@@ -521,17 +496,19 @@ void DataTable::_readDataFromFile(const std::string& filename) {
   boost::filesystem::path p(filename);  // avoid repeated path construction below
 
   RUNTIME_EX_ASSERT(boost::filesystem::exists(p),
-                    std::string(*this) + ": File " + filename + " does not exist.");
+                    createJSONRefError("File " + filename + " does not exist."));
 
   RUNTIME_EX_ASSERT(
       boost::filesystem::is_regular_file(p),
-      std::string(*this) + ": File " + filename +
-          " is not a regular file. Cannot read contents to build a data table.");
+      createJSONRefError(
+          "File " + filename +
+          " is not a regular file. Cannot read contents to build a data table."));
 
   RUNTIME_EX_ASSERT(
       p.has_extension(),
-      std::string(*this) + ": File " + filename +
-          " does not have an extension. Cannot read contents to build a data table.");
+      createJSONRefError(
+          "File " + filename +
+          " does not have an extension. Cannot read contents to build a data table."));
 
   std::string ext = p.extension().string();
   boost::to_lower(ext);
@@ -539,8 +516,8 @@ void DataTable::_readDataFromFile(const std::string& filename) {
   if (ext == ".csv") {
     _readFromCsvFile(filename);
   } else {
-    THROW_RUNTIME_EX(std::string(*this) + ": File " + filename + " with extension \"" +
-                     ext + "\" is not a supported data file.");
+    THROW_RUNTIME_EX(createJSONRefError("File " + filename + " with extension \"" + ext +
+                                        "\" is not a supported data file."));
   }
 }
 
@@ -669,8 +646,8 @@ QueryDataType DataTable::getAttributeType(const std::string& attrName) const {
 
   ColumnMap_by_name::iterator itr;
   RUNTIME_EX_ASSERT((itr = nameLookup.find(attrName)) != nameLookup.end(),
-                    std::string(*this) + " getColumnType(): column \"" + attrName +
-                        "\" does not exist.");
+                    createJSONRefError("Cannot get attribute type for column \"" +
+                                       attrName + "\". Column does not exist."));
 
   return (*itr)->getColumnType();
 }
@@ -689,12 +666,13 @@ GLBufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attrN
   _initBuffers(itr->second);
   auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
   auto layout = glbuffer->getBufferLayoutAtIndex(0);
-  RUNTIME_EX_ASSERT(layout,
-                    std::string(*this) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The vega data table has no data.");
+  RUNTIME_EX_ASSERT(
+      layout,
+      createJSONRefError("Cannot get the layout for attribute \"" + attrName +
+                         "\". The vega data table has no data."));
   RUNTIME_EX_ASSERT(layout->hasAttribute(attrName),
-                    std::string(*this) + ": Cannot find a layout for the attribute \"" +
-                        attrName + "\" in the vega data table.");
+                    createJSONRefError("Cannot find a layout for the attribute \"" +
+                                       attrName + "\" in the vega data table."));
   return layout;
 }
 
@@ -702,9 +680,9 @@ DataColumnShPtr DataTable::getColumn(const std::string& columnName) {
   ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
-  RUNTIME_EX_ASSERT(
-      (itr = nameLookup.find(columnName)) != nameLookup.end(),
-      std::string(*this) + " getColumn(): column \"" + columnName + "\" does not exist.");
+  RUNTIME_EX_ASSERT((itr = nameLookup.find(columnName)) != nameLookup.end(),
+                    createJSONRefError("Column \"" + columnName +
+                                       "\" does not exist. Cannot get column."));
 
   return *itr;
 }
@@ -755,9 +733,9 @@ DataTable::_createVBOData() const {
             vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::VEC4F);
             break;
           default:
-            THROW_RUNTIME_EX(std::string(*this) + ": Column type for column \"" +
-                             (*itr)->columnName + "\" in data table \"" + _name +
-                             "\" is not supported. Cannot build vertex buffer.");
+            THROW_RUNTIME_EX(createJSONRefError(
+                "Column type for column \"" + (*itr)->columnName + "\" in data table \"" +
+                _name + "\" is not supported. Cannot build vertex buffer."));
             break;
         }
 
@@ -820,9 +798,9 @@ DataTable::_createVBOData() const {
             vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::VEC4F);
             break;
           default:
-            THROW_RUNTIME_EX(std::string(*this) + ": Column type for column \"" +
-                             (*itr)->columnName + "\" in data table \"" + _name +
-                             "\" is not supported. Cannot build vertex buffer.");
+            THROW_RUNTIME_EX(createJSONRefError(
+                "Column type for column \"" + (*itr)->columnName + "\" in data table \"" +
+                _name + "\" is not supported. Cannot build vertex buffer."));
             break;
         }
 
@@ -875,16 +853,16 @@ QueryBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId,
                                                    const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    std::string(*this) + ": Cannot get column data vbo for gpu " +
-                        std::to_string(gpuId));
+  RUNTIME_EX_ASSERT(
+      itr != _perGpuData.end(),
+      createJSONRefError("Cannot get column data for gpu " + std::to_string(gpuId)));
 
   _initBuffers(itr->second);
   CHECK(itr->second.vbo);
 
   RUNTIME_EX_ASSERT(itr->second.vbo->hasAttribute(attrName),
-                    std::string(*this) + " getAttributeDataBuffer(): attribute \"" +
-                        attrName + "\" does not exist.");
+                    createJSONRefError("Cannot get buffer for attribute \"" + attrName +
+                                       "\". Attribute does not exist."));
 
   return itr->second.vbo;
 }
@@ -911,11 +889,6 @@ void DataTable::_updateFromJSONObj(const rapidjson::Value& obj,
       _ctx->getRenderSession(),
       obj,
       "Updating a JSON-embedded data table is not yet supported."));
-}
-
-DataTable::operator std::string() const {
-  return "DataTable(" + BaseQueryDataTable::_printInfo() + ") " +
-         BaseQueryDataTableJSON::_printInfo();
 }
 
 template <>

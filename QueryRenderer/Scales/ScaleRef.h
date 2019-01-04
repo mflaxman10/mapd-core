@@ -596,10 +596,11 @@ class ScaleRef : public BaseScaleRef {
         return;
       }
 
-      RUNTIME_EX_ASSERT(queryDataLayoutPtr->hasAttribute(colName),
-                        "The vega data " + std::string(*sqlDataTable) +
-                            " does not have a layout that contains the attribute \"" +
-                            colName + "\"");
+      RUNTIME_EX_ASSERT(
+          queryDataLayoutPtr->hasAttribute(colName),
+          "The vega data \"" +
+              RapidJSONUtils::getPointerPath(sqlDataTable->getJsonPathRef()) +
+              " does not have a layout that contains the attribute \"" + colName + "\"");
     }
 
     if (domainData) {

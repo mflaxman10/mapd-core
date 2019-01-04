@@ -30,7 +30,6 @@ class BaseXform : public BaseQueryDataTable {
   virtual bool hasOutput(const std::string& output) const = 0;
   virtual const XformOpShPtr getOutputOp(const std::string& output) const = 0;
   virtual std::set<std::string> getAllOutputNames() const = 0;
-  virtual operator std::string() const = 0;
 
   std::string getSourceDataTableName() const;
   const QueryDataTableShPtr getInputDataTable() const { return _dataPtr; }

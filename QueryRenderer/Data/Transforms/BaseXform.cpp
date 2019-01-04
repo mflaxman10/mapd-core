@@ -53,12 +53,12 @@ QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
 ::GfxDriver::GL::GLBufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
     const std::string& attrName) {
   RUNTIME_EX_ASSERT(_dataLayoutPtr,
-                    std::string(*this) + ": Cannot get the layout for attribute \"" +
-                        attrName + "\". The xform data table has no data.");
+                    "Cannot get the layout for attribute \"" + attrName +
+                        "\". The xform data table has no data.");
 
   RUNTIME_EX_ASSERT(
       _dataLayoutPtr->hasAttribute(attrName),
-      std::string(*this) + ": The attribute \"" + attrName +
+      "The attribute \"" + attrName +
           "\" does not exist in the xform data table. Cannot get a layout.");
 
   return _dataLayoutPtr->getBufferLayout();

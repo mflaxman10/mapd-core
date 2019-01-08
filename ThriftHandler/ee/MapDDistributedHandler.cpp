@@ -147,7 +147,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                            mapd_handler_->jit_debug_,
                            false,
                            g_enable_dynamic_watchdog,
-                           g_dynamic_watchdog_time_limit};
+                           g_dynamic_watchdog_time_limit,
+                           false,
+                           false,
+                           mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
     const auto clock_begin = timer_start();
     auto executor = Executor::getExecutor(session_info.getCatalog().getCurrentDB().dbId);
     const auto result =
@@ -289,7 +292,10 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          mapd_handler_->jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit};
+                         g_dynamic_watchdog_time_limit,
+                         false,
+                         false,
+                         mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",

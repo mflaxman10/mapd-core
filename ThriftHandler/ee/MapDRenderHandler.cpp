@@ -155,7 +155,10 @@ std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFro
       mapd_handler->jit_debug_,
       true,
       g_enable_dynamic_watchdog,
-      g_dynamic_watchdog_time_limit};
+      g_dynamic_watchdog_time_limit,
+      false,
+      false,
+      mapd_handler->mapd_parameters_.gpu_input_mem_limit};
 
   RelAlgExecutor ra_executor(executor, cat);
   auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
@@ -208,7 +211,10 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                          mapd_handler->jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit};
+                         g_dynamic_watchdog_time_limit,
+                         false,
+                         false,
+                         mapd_handler->mapd_parameters_.gpu_input_mem_limit};
   const auto exe_result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
   const auto could_run_insitu =
       render_info
@@ -386,7 +392,10 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
                          mapd_handler->jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit};
+                         g_dynamic_watchdog_time_limit,
+                         false,
+                         false,
+                         mapd_handler->mapd_parameters_.gpu_input_mem_limit};
   auto& leaf_aggregator = mapd_handler->leaf_aggregator_;
   const auto agg_result =
       leaf_aggregator.execute(executor, session_info, query_ra, eo, render_info);

@@ -26,6 +26,22 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
 }
 }  // namespace
 
+JSONLocation JSONLocation::operator[](const size_t i) const {
+  CHECK(value) << RapidJSONUtils::getPointerPath(path);
+  JSONLocation rtn(nullptr, path.Append(i));
+  rtn.value = &(*value)[i];
+  return rtn;
+}
+
+JSONLocation JSONLocation::getMember(const std::string& key) const {
+  JSONLocation rtn{nullptr, path.Append(key.c_str(), key.length())};
+  const auto mitr = value->FindMember(key.c_str());
+  if (mitr != value->MemberEnd()) {
+    rtn.value = &mitr->value;
+  }
+  return rtn;
+}
+
 std::string RapidJSONUtils::getPointerPath(const rapidjson::Pointer& ptr) {
   rapidjson::StringBuffer sb;
   ptr.Stringify(sb);

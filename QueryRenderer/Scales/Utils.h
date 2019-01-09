@@ -15,26 +15,37 @@
 
 namespace QueryRenderer {
 
+namespace JSONSchema_v1 {
+namespace Scales {
+constexpr char kNameProp[] = "name";
+constexpr char kTypeProp[] = "type";
+constexpr char kDomainProp[] = "domain";
+constexpr char kRangeProp[] = "range";
+constexpr char kDataProp[] = "data";
+constexpr char kDefaultProp[] = "default";
+constexpr char kNullValueProp[] = "nullValue";
+}  // namespace Scales
+}  // namespace JSONSchema_v1
+
 std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
                                               const QueryRendererContextShPtr& ctx,
                                               const QueryDataTableShPtr& tablePtr);
 
-std::string getScaleNameFromJSONObj(const rapidjson::Value& obj);
-ScaleType getScaleTypeFromJSONObj(const rapidjson::Value& obj);
-QueryDataType getScaleDomainDataTypeFromJSONObj(const rapidjson::Value& obj,
+std::string getScaleNameFromJSONObj(const JSONLocation& json_loc);
+ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc);
+QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                 const QueryRendererContextShPtr& ctx,
                                                 const ScaleType scaleType);
-QueryDataType getScaleRangeDataTypeFromJSONObj(const rapidjson::Value& obj,
+QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContextShPtr& ctx,
                                                const ScaleType scaleType);
 std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
-getScaleRangeColorTypeFromJSONObj(const rapidjson::Value& obj);
+getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc);
 
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const rapidjson::Value& obj,
                                                    const QueryRendererContext& ctx);
 
-ScaleShPtr createScale(const rapidjson::Value& obj,
-                       const rapidjson::Pointer& objPath,
+ScaleShPtr createScale(const JSONLocation& json_loc,
                        const QueryRendererContextShPtr& ctx,
                        const std::string& name = "",
                        // TODO(croot): expose default as a constant somewhere

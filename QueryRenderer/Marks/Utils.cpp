@@ -8,14 +8,15 @@
 
 namespace QueryRenderer {
 
-GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
-  rapidjson::Value::ConstMemberIterator itr;
+GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
+  const auto type_loc = json_loc.getMember(JSONSchema_v1::Marks::kTypeProp);
   RUNTIME_EX_ASSERT(
-      (itr = obj.FindMember("type")) != obj.MemberEnd() && itr->value.IsString(),
+      type_loc.isValid() && type_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
-          obj, "a mark object must have a \"type\" string property."));
+          (type_loc.isValid() ? type_loc.getValueRef() : json_loc.getValueRef()),
+          "a mark object must have a \"type\" string property."));
 
-  std::string strGeomType(itr->value.GetString());
+  std::string strGeomType(type_loc.getString());
 
   if (strGeomType == "points") {
     return GeomType::POINTS;
@@ -29,28 +30,34 @@ GeomType getMarkTypeFromJSONObj(const rapidjson::Value& obj) {
     return GeomType::LEGACY_SYMBOLS;
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        obj, "a mark of type \"" + strGeomType + "\" is unsupported."));
+        type_loc.getValueRef(),
+        "a mark of type \"" + strGeomType + "\" is unsupported."));
   }
   return GeomType::POINTS;
 }
 
-GeomConfigShPtr createMark(const rapidjson::Value& obj,
-                           const rapidjson::Pointer& objPath,
+GeomConfigShPtr createMark(const JSONLocation& json_loc,
                            const QueryRendererContextShPtr& ctx) {
-  RUNTIME_EX_ASSERT(obj.IsObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(obj, "marks must be objects."));
+  RUNTIME_EX_ASSERT(json_loc.isObject(),
+                    RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
+                                                         "marks must be objects."));
 
-  switch (getMarkTypeFromJSONObj(obj)) {
+  switch (getMarkTypeFromJSONObj(json_loc)) {
     case GeomType::POINTS:
-      return GeomConfigShPtr(new PointMark(obj, objPath, ctx));
+      return std::make_shared<PointMark>(
+          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
     case GeomType::POLYS:
-      return GeomConfigShPtr(new PolyMark(obj, objPath, ctx));
+      return std::make_shared<PolyMark>(
+          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
     case GeomType::SYMBOLS:
-      return GeomConfigShPtr(new SymbolMark_Proc(obj, objPath, ctx));
+      return std::make_shared<SymbolMark_Proc>(
+          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
     case GeomType::LINES:
-      return GeomConfigShPtr(new LineMark(obj, objPath, ctx));
+      return std::make_shared<LineMark>(
+          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
     case GeomType::LEGACY_SYMBOLS:
-      return GeomConfigShPtr(new SymbolMark(obj, objPath, ctx));
+      return std::make_shared<SymbolMark>(
+          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
   }
 
   return GeomConfigShPtr(nullptr);

@@ -124,6 +124,87 @@ struct RapidJSONUtils {
                                     rapidjson::Document::AllocatorType& allocator);
 };
 
+class JSONLocation {
+ public:
+  JSONLocation() : value(nullptr), path() {}
+  explicit JSONLocation(const rapidjson::Value* const in_value,
+                        const rapidjson::Pointer& in_path)
+      : value(in_value), path(in_path) {}
+  JSONLocation(const JSONLocation& other) : value(other.value), path(other.path) {}
+  JSONLocation(JSONLocation&& other)
+      : value(std::move(other.value)), path(std::move(other.path)) {}
+
+  JSONLocation& operator=(const JSONLocation& other) {
+    value = other.value;
+    const_cast<rapidjson::Pointer&>(path) = other.path;
+    return *this;
+  }
+
+  JSONLocation& operator=(const JSONLocation&& other) {
+    value = std::move(other.value);
+    const_cast<rapidjson::Pointer&>(path) = std::move(other.path);
+    return *this;
+  }
+
+  inline bool isValid() const { return value != nullptr; }
+  inline bool isBool() const { return value ? value->IsBool() : false; }
+  inline bool isNumber() const { return value ? value->IsNumber() : false; }
+  inline bool isUint() const { return value ? value->IsUint() : false; }
+  inline bool isInt() const { return value ? value->IsInt() : false; }
+  inline bool isUint64() const { return value ? value->IsUint64() : false; }
+  inline bool isInt64() const { return value ? value->IsInt64() : false; }
+  inline bool isDouble() const { return value ? value->IsDouble() : false; }
+  inline bool isString() const { return value ? value->IsString() : false; }
+  inline bool isObject() const { return value ? value->IsObject() : false; }
+  inline bool isArray() const { return value ? value->IsArray() : false; }
+
+  inline bool getBool() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetBool();
+  }
+  inline int32_t getInt() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetInt();
+  }
+  inline uint32_t getUint() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetUint();
+  }
+  inline int64_t getInt64() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetInt64();
+  }
+  inline uint64_t getUint64() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetUint64();
+  }
+  inline double getDouble() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetDouble();
+  }
+
+  inline std::string getString() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return value->GetString();
+  }
+
+  JSONLocation operator[](const size_t i) const;
+
+  JSONLocation getMember(const std::string& key) const;
+  size_t size() const { return (value ? value->Size() : 0); }
+
+  const rapidjson::Value& getValueRef() const {
+    CHECK(value) << RapidJSONUtils::getPointerPath(path);
+    return *value;
+  }
+
+  const rapidjson::Pointer& getPathRef() const { return path; }
+
+ private:
+  const rapidjson::Value* value;
+  const rapidjson::Pointer path;
+};
+
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_RAPIDJSONUTILS_H_

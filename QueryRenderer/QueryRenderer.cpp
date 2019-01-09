@@ -155,6 +155,15 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
   }
 }
 
+namespace JSONSchema_v1 {
+constexpr char kDataProp[] = "data";
+constexpr char kProjProp[] = "projections";
+constexpr char kScaleProp[] = "scales";
+constexpr char kMarkProp[] = "marks";
+constexpr char kWidthProp[] = "width";
+constexpr char kHeightProp[] = "height";
+}  // namespace JSONSchema_v1
+
 void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdate) {
   auto jsonDocumentPtr = std::make_unique<rapidjson::Document>();
 
@@ -167,8 +176,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           "json offset: " + std::to_string(jsonDocumentPtr->GetErrorOffset()) +
           ", error: " + rapidjson::GetParseError_En(jsonDocumentPtr->GetParseError())));
 
-  rapidjson::Pointer rootPath;
-  rapidjson::Value* obj = jsonDocumentPtr.get();
+  JSONLocation root_loc(jsonDocumentPtr.get(), rapidjson::Pointer());
 
   if (forceUpdate) {
     _clear();
@@ -177,50 +185,55 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr ||
       _ctx->jsonNeedsUpdating()) {
     RUNTIME_EX_ASSERT(
-        obj->IsObject(),
+        root_loc.isObject(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                             root_loc.getValueRef(),
+                                             "Root object is not a JSON object."));
+
+    const auto width_loc = root_loc.getMember(JSONSchema_v1::kWidthProp);
+    RUNTIME_EX_ASSERT(
+        width_loc.isValid(),
         RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(), *obj, "Root object is not a JSON object."));
-
-    rapidjson::Value::ConstMemberIterator mitr;
-    rapidjson::Value::ConstValueIterator vitr, vvitr;
-
-    RUNTIME_EX_ASSERT((mitr = obj->FindMember("width")) != obj->MemberEnd(),
+            _ctx->getRenderSession(),
+            root_loc.getValueRef(),
+            "\"" + std::string(JSONSchema_v1::kWidthProp) + "\" property is required."));
+    RUNTIME_EX_ASSERT(width_loc.isUint(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(), *obj, "\"width\" is not defined."));
-    RUNTIME_EX_ASSERT(
-        mitr->value.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             mitr->value,
-                                             "\"width\" is not an unsigned integer."));
-    size_t width = mitr->value.GetUint();
+                          _ctx->getRenderSession(),
+                          width_loc.getValueRef(),
+                          "\"" + std::string(JSONSchema_v1::kWidthProp) +
+                              "\" property needs to be an unsigned integer."));
+    size_t width = width_loc.getUint();
 
-    RUNTIME_EX_ASSERT((mitr = obj->FindMember("height")) != obj->MemberEnd(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(), *obj, "\"height\" is not defined."));
+    const auto height_loc = root_loc.getMember(JSONSchema_v1::kHeightProp);
     RUNTIME_EX_ASSERT(
-        mitr->value.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             mitr->value,
-                                             "\"height\" is not an unsigned integer."));
-    size_t height = mitr->value.GetUint();
+        height_loc.isValid(),
+        RapidJSONUtils::getJsonParseErrorStr(
+            _ctx->getRenderSession(),
+            root_loc.getValueRef(),
+            "\"" + std::string(JSONSchema_v1::kHeightProp) + "\" property is required."));
+    RUNTIME_EX_ASSERT(height_loc.isUint(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getRenderSession(),
+                          height_loc.getValueRef(),
+                          "\"" + std::string(JSONSchema_v1::kHeightProp) +
+                              "\" property needs to be an unsigned integer."));
+    size_t height = height_loc.getUint();
 
     setWidthHeight(width, height);
 
     std::array<std::vector<QueryDataTableJSONShPtr>,
                static_cast<size_t>(RefEventType::ALL)>
         dataEvents;
-    std::string propName = "data";
     {
-      mitr = obj->FindMember(propName.c_str());
-      if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer dataPath =
-            rootPath.Append(propName.c_str(), propName.length());
-
-        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+      auto data_loc = root_loc.getMember(JSONSchema_v1::kDataProp);
+      if (data_loc.isValid()) {
+        RUNTIME_EX_ASSERT(data_loc.isArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getRenderSession(),
-                              mitr->value,
-                              "the \"" + propName + "\" member must be an array."));
+                              data_loc.getValueRef(),
+                              "the \"" + std::string(JSONSchema_v1::kDataProp) +
+                                  "\" member must be an array."));
 
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
@@ -231,14 +244,13 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
         }
 
         auto buildDataTable = [this, &dataEvents, &unvisitedNames, &visitedNames](
-                                  const rapidjson::Value& obj,
-                                  rapidjson::Pointer& dataObjPath,
+                                  const JSONLocation& json_loc,
                                   const std::string& tableName,
                                   const QueryDataTableBaseType baseDataType,
                                   const QueryDataTableType dataType) {
           auto dataTablePtr = _ctx->getDataTable(tableName);
           if (!dataTablePtr) {
-            dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
+            dataTablePtr = createDataTable(json_loc, _ctx, tableName);
             auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
             CHECK(dtPtr);
             _ctx->_dataTableMap.push_back(dtPtr);
@@ -254,7 +266,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                   _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
               auto itr = nameLookup.find(tableName);
               CHECK(itr != nameLookup.end());
-              dataTablePtr = createDataTable(obj, dataObjPath, _ctx, tableName);
+              dataTablePtr = createDataTable(json_loc, _ctx, tableName);
               auto dtPtr =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dtPtr);
@@ -265,7 +277,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               auto dataTableJSONPtr =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dataTableJSONPtr);
-              if (dataTableJSONPtr->updateFromJSONObj(obj, dataObjPath)) {
+              if (dataTableJSONPtr->updateFromJSONObj(json_loc.getValueRef(),
+                                                      json_loc.getPathRef())) {
                 dataEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     dataTableJSONPtr);
               }
@@ -276,11 +289,10 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           visitedNames.insert(std::move(tableName));
         };
 
-        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
-          rapidjson::Pointer dataObjPath = dataPath.Append(vitr - mitr->value.Begin());
+        for (size_t i = 0; i < data_loc.size(); ++i) {
+          const auto data_item_loc = data_loc[i];
 
-          std::string tableName = getDataTableNameFromJSONObj(*vitr);
-
+          std::string tableName = getDataTableNameFromJSONObj(data_item_loc);
           if (sourcedNames.find(tableName) != sourcedNames.end()) {
             continue;
           }
@@ -289,34 +301,32 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               visitedNames.find(tableName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
                   _ctx->getRenderSession(),
-                  *vitr,
+                  data_item_loc.getValueRef(),
                   "a data table with the name \"" + tableName + "\" already exists."));
 
-          auto tableTypes = getDataTableTypesFromJSONObj(*vitr);
-
+          auto tableTypes = getDataTableTypesFromJSONObj(data_item_loc);
           if (tableTypes.second == QueryDataTableType::SOURCED) {
-            auto sourcedTableName = getSourcedDataTableNameFromJSONObj(*vitr);
+            auto sourcedTableName = getSourcedDataTableNameFromJSONObj(data_item_loc);
             if (visitedNames.find(sourcedTableName) == visitedNames.end()) {
-              rapidjson::Pointer sourceDataObjPath;
-              rapidjson::Value sourceDataObj;
-              for (vvitr = vitr + 1; vvitr != mitr->value.End(); ++vvitr) {
-                auto newTableName = getDataTableNameFromJSONObj(*vvitr);
+              JSONLocation source_data_item_loc;
+              size_t j = i + 1;
+              for (; j < data_loc.size(); ++j) {
+                source_data_item_loc = data_loc[j];
+                auto newTableName = getDataTableNameFromJSONObj(source_data_item_loc);
                 if (newTableName == sourcedTableName) {
-                  sourceDataObjPath = dataPath.Append(vvitr - mitr->value.Begin());
                   break;
                 }
               }
 
-              RUNTIME_EX_ASSERT(vvitr != mitr->value.End(),
+              RUNTIME_EX_ASSERT(j < data_loc.size(),
                                 RapidJSONUtils::getJsonParseErrorStr(
                                     _ctx->getRenderSession(),
-                                    *vitr,
+                                    data_item_loc.getValueRef(),
                                     "Source data reference \"" + sourcedTableName +
                                         "\" does not exist in the vega."));
 
-              auto sourceTableTypes = getDataTableTypesFromJSONObj(*vvitr);
-              buildDataTable(*vvitr,
-                             sourceDataObjPath,
+              auto sourceTableTypes = getDataTableTypesFromJSONObj(source_data_item_loc);
+              buildDataTable(source_data_item_loc,
                              sourcedTableName,
                              sourceTableTypes.first,
                              sourceTableTypes.second);
@@ -324,8 +334,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             }
           }
 
-          buildDataTable(
-              *vitr, dataObjPath, tableName, tableTypes.first, tableTypes.second);
+          buildDataTable(data_item_loc, tableName, tableTypes.first, tableTypes.second);
         }
 
         // now remove any unused tables that may be lingering around
@@ -356,18 +365,15 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
     std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)>
         projectionEvents;
-    propName = "projections";
     {
-      mitr = obj->FindMember(propName.c_str());
-      if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer projPath =
-            rootPath.Append(propName.c_str(), propName.length());
-
-        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+      auto proj_loc = root_loc.getMember(JSONSchema_v1::kProjProp);
+      if (proj_loc.isValid()) {
+        RUNTIME_EX_ASSERT(proj_loc.isArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getRenderSession(),
-                              mitr->value,
-                              "the \"" + propName + "\" member must be an array."));
+                              proj_loc.getValueRef(),
+                              "the \"" + std::string(JSONSchema_v1::kProjProp) +
+                                  "\" member must be an array."));
 
         ProjectionShPtr projPtr;
         std::unordered_set<std::string> visitedNames;
@@ -377,28 +383,26 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           unvisitedNames.insert(kv->getNameRef());
         }
 
-        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
-          rapidjson::Pointer projObjPath = projPath.Append(vitr - mitr->value.Begin());
-
-          std::string projectionName = getProjectionNameFromJSONObj(*vitr);
-
+        for (size_t i = 0; i < proj_loc.size(); ++i) {
+          const auto proj_item_loc = proj_loc[i];
+          std::string projectionName = getProjectionNameFromJSONObj(proj_item_loc);
           RUNTIME_EX_ASSERT(visitedNames.find(projectionName) == visitedNames.end(),
                             RapidJSONUtils::getJsonParseErrorStr(
                                 _ctx->getRenderSession(),
-                                *vitr,
+                                proj_item_loc.getValueRef(),
                                 "a projection with the name \"" + projectionName +
                                     "\" already exists."));
 
           projPtr = _ctx->getProjection(projectionName);
-
           if (!projPtr) {
-            projPtr = createProjection(*vitr, projObjPath, _ctx, projectionName);
+            projPtr = createProjection(proj_item_loc, _ctx, projectionName);
             _ctx->_projectionConfigMap.push_back(projPtr);
           } else {
             // update from JSON obj
             // TODO(adb): if we template the projection based on data type, we may need to
             // match the scale ptr type checking below
-            if (projPtr->updateFromJSONObj(*vitr, projObjPath)) {
+            if (projPtr->updateFromJSONObj(proj_item_loc.getValueRef(),
+                                           proj_item_loc.getPathRef())) {
               projectionEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                   projPtr);
             }
@@ -427,18 +431,15 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
     std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)>
         scaleEvents;
-    propName = "scales";
     {
-      mitr = obj->FindMember(propName.c_str());
-      if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer scalePath =
-            rootPath.Append(propName.c_str(), propName.length());
-
-        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+      auto scale_loc = root_loc.getMember(JSONSchema_v1::kScaleProp);
+      if (scale_loc.isValid()) {
+        RUNTIME_EX_ASSERT(scale_loc.isArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getRenderSession(),
-                              mitr->value,
-                              "the \"" + propName + "\" member must be an array."));
+                              scale_loc.getValueRef(),
+                              "the \"" + std::string(JSONSchema_v1::kScaleProp) +
+                                  "\" member must be an array."));
 
         ScaleShPtr scalePtr;
         std::unordered_set<std::string> visitedNames;
@@ -448,22 +449,21 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           unvisitedNames.insert(kv->getNameRef());
         }
 
-        for (vitr = mitr->value.Begin(); vitr != mitr->value.End(); ++vitr) {
-          rapidjson::Pointer scaleObjPath = scalePath.Append(vitr - mitr->value.Begin());
-
-          std::string scaleName = getScaleNameFromJSONObj(*vitr);
+        for (size_t i = 0; i < scale_loc.size(); ++i) {
+          const auto scale_item_loc = scale_loc[i];
+          std::string scaleName = getScaleNameFromJSONObj(scale_item_loc);
 
           RUNTIME_EX_ASSERT(
               visitedNames.find(scaleName) == visitedNames.end(),
               RapidJSONUtils::getJsonParseErrorStr(
                   _ctx->getRenderSession(),
-                  *vitr,
+                  scale_item_loc.getValueRef(),
                   "a scale with the name \"" + scaleName + "\" already exists."));
 
           scalePtr = _ctx->getScale(scaleName);
 
           if (!scalePtr) {
-            scalePtr = createScale(*vitr, scaleObjPath, _ctx, scaleName);
+            scalePtr = createScale(scale_item_loc, _ctx, scaleName);
             _ctx->_scaleConfigMap.push_back(scalePtr);
 
             // TODO(croot): add an Add event type?
@@ -471,15 +471,17 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             // TODO(croot): scale config is changing. Need to validate any previously
             // existing references. One way to do this is store a map of all objects
             // changing in-place in order to validate.
-            auto currScaleType = getScaleTypeFromJSONObj(*vitr);
+            auto currScaleType = getScaleTypeFromJSONObj(scale_item_loc);
             QueryDataType rangeDataType;
             if (scalePtr->getType() != currScaleType ||
                 scalePtr->getDomainDataType() !=
-                    getScaleDomainDataTypeFromJSONObj(*vitr, _ctx, currScaleType) ||
+                    getScaleDomainDataTypeFromJSONObj(
+                        scale_item_loc, _ctx, currScaleType) ||
                 (rangeDataType = scalePtr->getRangeDataType()) !=
-                    getScaleRangeDataTypeFromJSONObj(*vitr, _ctx, currScaleType) ||
+                    getScaleRangeDataTypeFromJSONObj(
+                        scale_item_loc, _ctx, currScaleType) ||
                 (rangeDataType == QueryDataType::COLOR &&
-                 getScaleRangeColorTypeFromJSONObj(*vitr).first !=
+                 getScaleRangeColorTypeFromJSONObj(scale_item_loc).first !=
                      scalePtr->getRangeColorType())) {
               // completely new scale type, so destroy previous one and
               // build a new one from scratch.
@@ -489,13 +491,14 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               auto itr = nameLookup.find(scaleName);
               CHECK(itr != nameLookup.end());
               auto prevScalePtr = *itr;
-              scalePtr = createScale(*vitr, scaleObjPath, _ctx, scaleName);
+              scalePtr = createScale(scale_item_loc, _ctx, scaleName);
               nameLookup.replace(itr, scalePtr);
               prevScalePtr->_markForDeletion();
 
               scaleEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(scalePtr);
             } else {
-              if (scalePtr->updateFromJSONObj(*vitr, scaleObjPath)) {
+              if (scalePtr->updateFromJSONObj(scale_item_loc.getValueRef(),
+                                              scale_item_loc.getPathRef())) {
                 scaleEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     scalePtr);
               }
@@ -528,33 +531,31 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       }
     }
 
-    propName = "marks";
     {
-      mitr = obj->FindMember(propName.c_str());
-      if (mitr != obj->MemberEnd()) {
-        rapidjson::Pointer markPath =
-            rootPath.Append(propName.c_str(), propName.length());
-
-        RUNTIME_EX_ASSERT(mitr->value.IsArray(),
+      auto mark_loc = root_loc.getMember(JSONSchema_v1::kMarkProp);
+      if (mark_loc.isValid()) {
+        RUNTIME_EX_ASSERT(mark_loc.isArray(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               _ctx->getRenderSession(),
-                              mitr->value,
-                              "the \"" + propName + "\" member must be an array"));
+                              mark_loc.getValueRef(),
+                              "the \"" + std::string(JSONSchema_v1::kMarkProp) +
+                                  "\" member must be an array"));
 
         size_t i;
-        for (vitr = mitr->value.Begin(), i = 0; vitr != mitr->value.End(); ++vitr, ++i) {
-          rapidjson::Pointer markObjPath = markPath.Append(vitr - mitr->value.Begin());
-
+        for (i = 0; i < mark_loc.size(); ++i) {
+          const auto mark_item_loc = mark_loc[i];
           if (i == _ctx->_geomConfigs.size()) {
-            GeomConfigShPtr geomConfigPtr = createMark(*vitr, markObjPath, _ctx);
+            GeomConfigShPtr geomConfigPtr = createMark(mark_item_loc, _ctx);
 
             _ctx->_geomConfigs.push_back(geomConfigPtr);
           } else {
             // do an update
-            if (_ctx->_geomConfigs[i]->getType() != getMarkTypeFromJSONObj(*vitr)) {
-              _ctx->_geomConfigs[i] = createMark(*vitr, markObjPath, _ctx);
+            if (_ctx->_geomConfigs[i]->getType() !=
+                getMarkTypeFromJSONObj(mark_item_loc)) {
+              _ctx->_geomConfigs[i] = createMark(mark_item_loc, _ctx);
             } else {
-              _ctx->_geomConfigs[i]->updateFromJSONObj(*vitr, markObjPath);
+              _ctx->_geomConfigs[i]->updateFromJSONObj(mark_item_loc.getValueRef(),
+                                                       mark_item_loc.getPathRef());
             }
           }
         }

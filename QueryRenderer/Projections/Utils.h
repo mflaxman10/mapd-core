@@ -10,12 +10,18 @@
 
 namespace QueryRenderer {
 
-std::string getProjectionNameFromJSONObj(const rapidjson::Value& obj);
+namespace JSONSchema_v1 {
+namespace Projections {
+constexpr char kNameProp[] = "name";
+constexpr char kTypeProp[] = "type";
+}  // namespace Projections
+}  // namespace JSONSchema_v1
 
-ProjectionType getProjectionTypeFromJSONObj(const rapidjson::Value& obj);
+std::string getProjectionNameFromJSONObj(const JSONLocation& json_loc);
 
-ProjectionShPtr createProjection(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath,
+ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc);
+
+ProjectionShPtr createProjection(const JSONLocation& json_loc,
                                  const QueryRendererContextShPtr& ctx,
                                  const std::string& name = "",
                                  ProjectionType type = ProjectionType::UNDEFINED);

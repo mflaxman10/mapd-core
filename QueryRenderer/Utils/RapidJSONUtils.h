@@ -20,7 +20,6 @@ namespace QueryRenderer {
 struct RapidJSONUtils {
   inline static std::string getNullStr() { return "NULL"; }
   typedef std::unique_ptr<rapidjson::Value> JsonCacheUqPtr;
-
   static std::string getPointerPath(const rapidjson::Pointer& ptr);
 
   static std::string getObjAsString(const rapidjson::Value& obj);
@@ -189,8 +188,12 @@ class JSONLocation {
   }
 
   JSONLocation operator[](const size_t i) const;
+  JSONLocation operator[](const std::string& key) const;
 
+  bool hasMember(const std::string& key) const;
   JSONLocation getMember(const std::string& key) const;
+  std::vector<std::string> getMemberNames() const;
+
   size_t size() const { return (value ? value->Size() : 0); }
 
   const rapidjson::Value& getValueRef() const {

@@ -277,8 +277,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               auto dataTableJSONPtr =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dataTableJSONPtr);
-              if (dataTableJSONPtr->updateFromJSONObj(json_loc.getValueRef(),
-                                                      json_loc.getPathRef())) {
+              if (dataTableJSONPtr->updateFromJSONObj(json_loc)) {
                 dataEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     dataTableJSONPtr);
               }

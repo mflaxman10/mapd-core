@@ -50,11 +50,12 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
         return;
       }
       CHECK(_ctx);
-      const auto dataObjPtr = _ctx->getJSONObj(_jsonPath);
-      CHECK(dataObjPtr);
+      const auto dataobj_loc = _ctx->getJSONObj(_jsonPath);
+      CHECK(dataobj_loc.isValid())
+          << RapidJSONUtils::getPointerPath(dataobj_loc.getPathRef());
       bool sizeChanged, valsChanged;
-      std::tie(sizeChanged, valsChanged) =
-          _updateDataFromDataRef(_prntScale->getType(), *dataObjPtr, dataPtr);
+      std::tie(sizeChanged, valsChanged) = _updateDataFromDataRef(
+          _prntScale->getType(), dataobj_loc.getValueRef(), dataPtr);
       if (sizeChanged) {
         if (isDomain()) {
           _prntScale->setDomainSizeChanged();

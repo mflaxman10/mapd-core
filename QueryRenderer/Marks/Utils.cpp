@@ -14,7 +14,8 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
       type_loc.isValid() && type_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
           (type_loc.isValid() ? type_loc.getValueRef() : json_loc.getValueRef()),
-          "a mark object must have a \"type\" string property."));
+          "a mark object must have a \"" + std::string(JSONSchema_v1::Marks::kTypeProp) +
+              "\" string property."));
 
   std::string strGeomType(type_loc.getString());
 

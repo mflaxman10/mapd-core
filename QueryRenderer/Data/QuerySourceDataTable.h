@@ -13,8 +13,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
  public:
   QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
                        const std::string& name,
-                       const rapidjson::Value& obj,
-                       const rapidjson::Pointer& objPath);
+                       const JSONLocation& json_loc);
   ~QuerySourceDataTable();
 
   bool hasData() const final;
@@ -110,9 +109,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   bool _justUpdated;
 
   bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 
   void _unsubscribeFromDataEvent();
@@ -129,8 +126,6 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     _xformPtr->_clearNonPublicFacingOpDataAfterVegaUpdate();
     _justUpdated = false;
   }
-
-  static const std::string xformProp;
 
   friend class QueryRendererContext;
 };

@@ -28,9 +28,19 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
 
 JSONLocation JSONLocation::operator[](const size_t i) const {
   CHECK(value) << RapidJSONUtils::getPointerPath(path);
-  JSONLocation rtn(nullptr, path.Append(i));
-  rtn.value = &(*value)[i];
-  return rtn;
+  return JSONLocation(&(*value)[i], path.Append(i));
+}
+
+JSONLocation JSONLocation::operator[](const std::string& key) const {
+  CHECK(value) << RapidJSONUtils::getPointerPath(path);
+  return JSONLocation(&(*value)[key.c_str()], path.Append(key.c_str(), key.length()));
+}
+
+bool JSONLocation::hasMember(const std::string& key) const {
+  if (value) {
+    return value->HasMember(key.c_str());
+  }
+  return false;
 }
 
 JSONLocation JSONLocation::getMember(const std::string& key) const {
@@ -38,6 +48,17 @@ JSONLocation JSONLocation::getMember(const std::string& key) const {
   const auto mitr = value->FindMember(key.c_str());
   if (mitr != value->MemberEnd()) {
     rtn.value = &mitr->value;
+  }
+  return rtn;
+}
+
+std::vector<std::string> JSONLocation::getMemberNames() const {
+  std::vector<std::string> rtn(value ? value->MemberCount() : 0);
+  if (value) {
+    size_t i = 0;
+    for (auto itr = value->MemberBegin(); itr != value->MemberEnd(); ++itr, ++i) {
+      rtn[i] = itr->name.GetString();
+    }
   }
   return rtn;
 }

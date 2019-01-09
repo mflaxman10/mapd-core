@@ -5,6 +5,7 @@
 #include "../JSONRefObject.h"
 #include "../RenderQueryExecuteTypes.h"
 #include "../Types.h"
+#include "../Utils/RapidJSONUtils.h"
 #include "Types.h"
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
@@ -58,11 +59,10 @@ class BaseQueryDataTableJSON : public JSONRefObject {
  public:
   BaseQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
                          const std::string& name,
-                         const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath);
+                         const JSONLocation& json_loc);
   virtual ~BaseQueryDataTableJSON() {}
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  bool updateFromJSONObj(const JSONLocation& json_loc);
 
   virtual bool jsonNeedsUpdating() const { return false; }
 
@@ -75,8 +75,7 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
  private:
   virtual bool _isInternalCacheUpToDate() { return true; }
-  virtual void _updateFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  virtual void _updateFromJSONObj(const JSONLocation& json_loc,
                                   const bool force = false) = 0;
   virtual void _postJSONUpdate() {}
 
@@ -110,8 +109,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
  public:
   BaseQueryDataTableSQLJSON(const QueryRendererContextShPtr& ctx,
                             const std::string& name,
-                            const rapidjson::Value& obj,
-                            const rapidjson::Pointer& objPath,
+                            const JSONLocation& json_loc,
                             const RenderQuerySpecialtyType renderQueryType);
 
   virtual ~BaseQueryDataTableSQLJSON();
@@ -139,11 +137,9 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
       const std::vector<TargetMetaInfo>&& target_meta_info,
       const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
       const bool could_run_insitu);
-  bool _executeQuery(const rapidjson::Value* dataObj = nullptr,
+  bool _executeQuery(const JSONLocation* json_loc = nullptr,
                      const std::string& sqlQueryOverride = "");
-  virtual void _updateFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
-                                  const bool force = false);
+  virtual void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;

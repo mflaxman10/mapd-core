@@ -1,24 +1,23 @@
 #include "BaseQueryDataTable.h"
 #include "../QueryRendererContext.h"
+#include "Utils.h"
 
 namespace QueryRenderer {
 
 BaseQueryDataTableJSON::BaseQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
                                                const std::string& name,
-                                               const rapidjson::Value& obj,
-                                               const rapidjson::Pointer& objPath)
-    : JSONRefObject(ctx, RefType::DATA, name, objPath) {}
+                                               const JSONLocation& json_loc)
+    : JSONRefObject(ctx, RefType::DATA, name, json_loc.getPathRef()) {}
 
-bool BaseQueryDataTableJSON::updateFromJSONObj(const rapidjson::Value& obj,
-                                               const rapidjson::Pointer& objPath) {
+bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
   bool cacheUpToDate = true;
-  if (_ctx->isJSONCacheUpToDate(_jsonPath, obj) &&
+  if (_ctx->isJSONCacheUpToDate(_jsonPath, json_loc.getValueRef()) &&
       (cacheUpToDate = _isInternalCacheUpToDate())) {
-    _jsonPath = objPath;
+    _jsonPath = json_loc.getPathRef();
     return false;
   }
-  _updateFromJSONObj(obj, objPath, !cacheUpToDate);
-  _jsonPath = objPath;
+  _updateFromJSONObj(json_loc, !cacheUpToDate);
+  _jsonPath = json_loc.getPathRef();
 
   return true;
 }
@@ -34,10 +33,9 @@ int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     const QueryRendererContextShPtr& ctx,
     const std::string& name,
-    const rapidjson::Value& obj,
-    const rapidjson::Pointer& objPath,
+    const JSONLocation& json_loc,
     const RenderQuerySpecialtyType renderQueryType)
-    : BaseQueryDataTableJSON(ctx, name, obj, objPath)
+    : BaseQueryDataTableJSON(ctx, name, json_loc)
     , BaseQueryDataTableSQL()
     , _renderQueryType(renderQueryType)
     , _query_was_in_situ(false) {}
@@ -64,38 +62,38 @@ BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   return nullptr;
 }
 
-void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const rapidjson::Value& obj,
-                                                   const rapidjson::Pointer& objPath,
+void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
-  rapidjson::Value::ConstMemberIterator itr;
-
+  const auto sql_loc = json_loc.getMember(JSONSchema_v1::Data::kSqlProp);
   RUNTIME_EX_ASSERT(
-      (itr = obj.FindMember("sql")) != obj.MemberEnd() && itr->value.IsString(),
+      sql_loc.isValid() && sql_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
-          obj,
-          "SQL data object \"" + _name +
-              "\" must contain an \"sql\" property and it must be a string"));
+          (sql_loc.isValid() ? sql_loc.getValueRef() : json_loc.getValueRef()),
+          "SQL data object \"" + _name + "\" must contain an \"" +
+              std::string(JSONSchema_v1::Data::kSqlProp) +
+              "\" property and it must be a string"));
 
-  _sqlQueryStr = itr->value.GetString();
+  _sqlQueryStr = sql_loc.getString();
 
   // TODO(croot) -- should we validate the sql?
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
   _allTableInfo.reset(new std::vector<DBTableInfo>());
-  if ((itr = obj.FindMember("dbTableName")) != obj.MemberEnd()) {
-    RUNTIME_EX_ASSERT(itr->value.IsString(),
+  const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
+  if (db_table_loc.isValid()) {
+    RUNTIME_EX_ASSERT(db_table_loc.isString(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          itr->value,
-                          "SQL data object \"" + _name +
-                              "\" \"dbTableName\" property must be a string"));
+                          db_table_loc.getValueRef(),
+                          "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
+                              "\" property must be a string"));
 
     _allTableInfo->push_back(
-        {NonProjectionRenderQueryCacheMap::emptyTableId, itr->value.GetString()});
+        {NonProjectionRenderQueryCacheMap::emptyTableId, db_table_loc.getString()});
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
-  _jsonPath = objPath;
+  _jsonPath = json_loc.getPathRef();
 }
 
 bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
@@ -145,7 +143,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
   }
 }
 
-bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
+bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
                                               const std::string& sqlQueryOverride) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
@@ -163,13 +161,10 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const rapidjson::Value* dataObj,
 
     if (executeCB) {
       auto renderTimerPtr = _ctx->getRenderTimer();
-      const rapidjson::Value* obj = dataObj;
-      if (!obj) {
-        obj = _ctx->getJSONObj(_jsonPath);
-      }
-      CHECK(obj);
+      JSONLocation loc = (json_loc ? *json_loc : _ctx->getJSONObj(_jsonPath));
+      CHECK(loc.isValid());
       auto render_execute_info =
-          executeCB(*renderTimerPtr, executor, sqlQueryToUse, obj, _renderQueryType);
+          executeCB(*renderTimerPtr, executor, sqlQueryToUse, &loc, _renderQueryType);
 
       // capture whether the render was in-situ
       _query_was_in_situ = render_execute_info.in_situ_data;

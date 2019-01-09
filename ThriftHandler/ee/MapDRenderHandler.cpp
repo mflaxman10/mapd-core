@@ -4,6 +4,7 @@
 #include "gen-cpp/CalciteServer.h"
 
 #ifdef HAVE_RENDERING
+#include <QueryRenderer/Data/Utils.h>
 #include <QueryRenderer/PendingRenderClosure.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/ThriftUtils.h>
@@ -173,7 +174,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
     const std::string& query_ra,
     const std::string& query_str,
     Executor* executor,
-    const rapidjson::Value* data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type =
         QueryRenderer::RenderQuerySpecialtyType::NONE) {
@@ -238,7 +239,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                                       exe_result,
                                       session_info,
                                       1,
-                                      *data_desc,
+                                      data_loc,
                                       render_info,
                                       referenced_tables[0].tableName);
         render_timer.render_time_ms += rendered_results->getRenderTime();
@@ -256,7 +257,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                                       exe_result,
                                       session_info,
                                       1,
-                                      *data_desc,
+                                      data_loc,
                                       render_info,
                                       referenced_tables[0].tableName);
         render_timer.render_time_ms += rendered_results->getRenderTime();
@@ -286,7 +287,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                                               exe_result,
                                               session_info,
                                               1,
-                                              *data_desc,
+                                              data_loc,
                                               render_info,
                                               referenced_tables[0].tableName);
         render_timer.render_time_ms += rendered_results->getRenderTime();
@@ -295,14 +296,14 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
       }
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
         auto rendered_results = executor->renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, *data_desc, render_info);
+            query_str, exe_result, session_info, 1, data_loc, render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
         auto rendered_results = executor->renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, *data_desc, render_info);
+            query_str, exe_result, session_info, 1, data_loc, render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -369,7 +370,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
     const std::string& query_ra,
     const std::string& query_str,
     Executor* executor,
-    const rapidjson::Value* data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
   CHECK(render_info);
@@ -418,14 +419,14 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
         CHECK(false) << "Rendering distributed polys not yet supported";
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
         auto rendered_results = executor->renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, *data_desc, render_info);
+            query_str, exe_result, session_info, 1, data_loc, render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
         auto rendered_results = executor->renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, *data_desc, render_info);
+            query_str, exe_result, session_info, 1, data_loc, render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -457,7 +458,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
     ::QueryRenderer::QueryRenderManager* render_manager,
     RenderInfo* render_info,
     const std::string& query_str,
-    const rapidjson::Value* dataObj,
+    const ::QueryRenderer::JSONLocation* data_loc,
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
   CHECK(mapd_handler && executor && render_manager && render_info);
@@ -555,7 +556,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                       query_ra,
                                       query_str,
                                       executor,
-                                      dataObj,
+                                      data_loc,
                                       render_info,
                                       render_query_type);
 
@@ -702,7 +703,7 @@ void MapDRenderHandler::render_vega(
         [](QueryRenderer::RenderQueryExecuteTimer& render_timer,
            Executor* executor,
            const std::string& query_str,
-           const rapidjson::Value* dataObj,
+           const ::QueryRenderer::JSONLocation* data_loc,
            const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
           switch (render_query_type) {
             case QueryRenderer::RenderQuerySpecialtyType::POLYS:
@@ -720,7 +721,7 @@ void MapDRenderHandler::render_vega(
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,
-            const rapidjson::Value* dataObj,
+            const ::QueryRenderer::JSONLocation* data_loc,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
           std::string query_ra;
@@ -805,7 +806,7 @@ void MapDRenderHandler::render_vega(
                                                   query_ra,
                                                   query_str,
                                                   executor,
-                                                  dataObj,
+                                                  data_loc,
                                                   render_info.get(),
                                                   render_query_type);
 
@@ -833,7 +834,7 @@ void MapDRenderHandler::render_vega(
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,
-            const rapidjson::Value* dataObj,
+            const ::QueryRenderer::JSONLocation* data_loc,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
           CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
@@ -886,7 +887,7 @@ void MapDRenderHandler::render_vega(
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,
-            const rapidjson::Value* dataObj,
+            const QueryRenderer::JSONLocation* data_loc,
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
           // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
@@ -913,16 +914,28 @@ void MapDRenderHandler::render_vega(
           // in-situ is possible for all three render query types
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
             // attempt in-situ polys if explicitly enabled
-            if (dataObj && dataObj->HasMember("enableInSituPolys")) {
-              attempt_in_situ_rendering = json_bool(field(*dataObj, "enableInSituPolys"));
+            if (data_loc) {
+              const auto enable_in_situ_loc = data_loc->getMember(
+                  ::QueryRenderer::JSONSchema_v1::Data::kEnableInSituPolysProp);
+              if (enable_in_situ_loc.isValid()) {
+                RUNTIME_EX_ASSERT(enable_in_situ_loc.isBool(),
+                                  ::QueryRenderer::RapidJSONUtils::getJsonParseErrorStr(
+                                      *render_info->render_session,
+                                      enable_in_situ_loc.getValueRef(),
+                                      "\"" +
+                                          std::string(::QueryRenderer::JSONSchema_v1::
+                                                          Data::kEnableInSituPolysProp) +
+                                          "\" prop must be a bool."));
+                attempt_in_situ_rendering = json_bool(enable_in_situ_loc.getValueRef());
+              }
             }
           } else if (render_query_type ==
                      QueryRenderer::RenderQuerySpecialtyType::LINES) {
             // attempt in-situ lines depending on the coords format
-            if (dataObj) {
+            if (data_loc) {
               attempt_in_situ_rendering =
                   ::QueryRenderer::SqlQueryLineJSONParser::ShouldAttemptInSituRender(
-                      *dataObj);
+                      *data_loc);
             }
           } else {
             // in-situ points always
@@ -953,7 +966,7 @@ void MapDRenderHandler::render_vega(
                                               query_ra,
                                               query_str,
                                               executor,
-                                              dataObj,
+                                              data_loc,
                                               render_info.get(),
                                               render_query_type);
 
@@ -1016,7 +1029,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
          QueryRenderer::RenderQueryExecuteTimer& render_timer,
          Executor* executor,
          const std::string& query_str,
-         const rapidjson::Value* dataObj,
+         const ::QueryRenderer::JSONLocation* data_loc,
          QueryRenderer::RenderQuerySpecialtyType render_query_type =
              QueryRenderer::RenderQuerySpecialtyType::NONE) {
         CHECK(false)
@@ -1028,7 +1041,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
              QueryRenderer::RenderQueryExecuteTimer& render_timer,
              Executor* executor,
              const std::string& query_str,
-             const rapidjson::Value* dataObj,
+             const ::QueryRenderer::JSONLocation* data_loc,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
                  QueryRenderer::RenderQuerySpecialtyType::NONE) {
         std::string query_ra;
@@ -1042,7 +1055,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
                                          render_manager_.get(),
                                          render_info,
                                          query_str,
-                                         dataObj,
+                                         data_loc,
                                          render_timer,
                                          render_query_type);
       });

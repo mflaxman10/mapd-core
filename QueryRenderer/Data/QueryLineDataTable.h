@@ -95,7 +95,7 @@ struct SqlQueryLineJSONParser {
   };
 
   static ::QueryRenderer::QueryDataLayout::LayoutType SetVertexLayout(
-      const rapidjson::Value& format_obj_value);
+      const JSONLocation& data_loc);
 
   struct LineVertexQueryTargetInfo {
     std::unordered_map<unsigned int,
@@ -110,10 +110,11 @@ struct SqlQueryLineJSONParser {
       std::unordered_map<std::string, std::pair<unsigned int, SQLTypes>>;
 
   static LineVertexQueryTargetInfo SetVertexQueryTargets(
-      const rapidjson::Value& format_obj_value,
-      const QueryColumnInfoMap& query_column_info_map);
+      const JSONLocation& data_loc,
+      const QueryColumnInfoMap& query_column_info_map,
+      const QueryDataLayout::LayoutType vertex_layout);
 
-  static bool ShouldAttemptInSituRender(const rapidjson::Value& format_obj_value);
+  static bool ShouldAttemptInSituRender(const JSONLocation& data_loc);
 };
 
 class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
@@ -121,8 +122,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
  public:
   SqlQueryLineDataTableJSON(const QueryRendererContextShPtr& ctx,
                             const std::string& name,
-                            const rapidjson::Value& obj,
-                            const rapidjson::Pointer& objPath);
+                            const JSONLocation& json_loc);
   ~SqlQueryLineDataTableJSON();
 
   std::set<GpuId> getUsedGpuIds() const final;
@@ -150,12 +150,10 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   bool _justInitialized;
 
   bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
-                                 const rapidjson::Value* dataObj = nullptr);
+                                 const JSONLocation* json_loc = nullptr);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
@@ -165,8 +163,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
 
   LineDataTable(const QueryRendererContextShPtr& ctx,
                 const std::string& name,
-                const rapidjson::Value& obj,
-                const rapidjson::Pointer& objPath,
+                const JSONLocation& json_loc,
                 QueryDataTableType type,
                 bool buildIdColumn = false,
                 DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
@@ -211,13 +208,9 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
 
   ColumnMap _columns;
 
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
-  void _buildLineRowsFromJSONObj(const rapidjson::Value& obj);
-  void _buildLineDataFromJSONObj(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath,
-                                 bool buildIdColumn);
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
+  void _buildLineRowsFromJSONObj(const JSONLocation& json_loc);
+  void _buildLineDataFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
 
   DataColumnShPtr _getLineDataColumn() const;
 

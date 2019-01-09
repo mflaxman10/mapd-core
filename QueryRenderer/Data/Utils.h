@@ -16,6 +16,26 @@ constexpr char kSqlProp[] = "sql";
 constexpr char kValuesProp[] = "values";
 constexpr char kUrlProp[] = "url";
 constexpr char kSourceProp[] = "source";
+constexpr char kDbNameProp[] = "dbTableName";
+
+// "line" format type
+constexpr char kCoordsProp[] = "coords";
+constexpr char kXProp[] = "x";
+constexpr char kYProp[] = "y";
+constexpr char kLayoutProp[] = "layout";
+constexpr char kFromProp[] = "from";
+
+// "polys" format type
+constexpr char kPolysKeyProp[] = "polysKey";
+constexpr char kFactsKeyProp[] = "factsKey";
+constexpr char kFactsTableNameProp[] = "factsTableName";
+constexpr char kAggExprProp[] = "aggExpr";
+constexpr char kFilterExprProp[] = "filterExpr";
+constexpr char kEnableInSituPolysProp[] = "enableInSituPolys";
+constexpr char kGeoColumnProp[] = "geocolumn";
+
+// "source" format type
+constexpr char kTransformProp[] = "transform";
 }  // namespace Data
 }  // namespace JSONSchema_v1
 

@@ -19,12 +19,14 @@
 #include "../../RelAlgExecutionDescriptor.h"
 
 #ifdef HAVE_RENDERING
+#include <QueryRenderer/Data/Utils.h>
 #include <QueryRenderer/QueryDataLayout.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/CudaUtils.h>
 #include <QueryRenderer/Utils/ProfUtils.h>
+#include <QueryRenderer/Utils/RapidJSONUtils.h>
+
 #include <Shared/geosupport.h>
-#include <Shared/measure.h>
 #include <Shared/scope.h>
 #include <Shared/thread_count.h>
 #include <Utils/ChunkAccessorTable.h>
@@ -567,7 +569,7 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
-    const rapidjson::Value& data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data);
@@ -592,10 +594,11 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
   const auto& resultTargets = results.getTargetsMeta();
   const auto rowid_idx = get_rowid_idx(resultTargets);
 
-  CHECK(data_desc.HasMember("name"));
-  auto mitr = data_desc.FindMember("name");
-  CHECK(mitr->value.IsString());
-  std::string vega_data_table_name = mitr->value.GetString();
+  CHECK(data_loc && data_loc->isValid());
+  const auto name_loc =
+      data_loc->getMember(::QueryRenderer::JSONSchema_v1::Data::kNameProp);
+  CHECK(name_loc.isValid() && name_loc.isString());
+  std::string vega_data_table_name = name_loc.getString();
 
   // TODO(adb): Determine whether or not to use indices based on the vega specification
   bool use_index_buffer = false;
@@ -628,13 +631,12 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
   }
 
   // Parse vega specification to get vertex layout and indices of vertex columns in query
-  auto itr = data_desc.FindMember("format");
-  CHECK(itr != data_desc.MemberEnd());
+  CHECK(data_loc->hasMember(::QueryRenderer::JSONSchema_v1::Data::kFormatProp));
   auto vertex_layout =
-      ::QueryRenderer::SqlQueryLineJSONParser::SetVertexLayout(data_desc);
+      ::QueryRenderer::SqlQueryLineJSONParser::SetVertexLayout(*data_loc);
   const auto lineVertexQueryTargets =
       ::QueryRenderer::SqlQueryLineJSONParser::SetVertexQueryTargets(
-          data_desc, query_column_info_map);
+          *data_loc, query_column_info_map, vertex_layout);
 
   // Populate data query indices
   std::vector<unsigned int> data_query_indices;
@@ -930,11 +932,12 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
-    const rapidjson::Value& data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_query_data,
     const std::string& poly_table_name) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data);
+  CHECK(data_loc && data_loc->isValid());
 
   // capture the lock acquistion time
   auto clock_begin = timer_start();
@@ -964,8 +967,17 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     // the poly column prefix
     // default, but override from Vega
     std::string poly_column_prefix = OMNISCI_GEO_PREFIX;
-    if (data_desc.HasMember("geocolumn")) {
-      poly_column_prefix = json_str(field(data_desc, "geocolumn"));
+    const auto geo_col_loc =
+        data_loc->getMember(QueryRenderer::JSONSchema_v1::Data::kGeoColumnProp);
+    if (geo_col_loc.isValid()) {
+      RUNTIME_EX_ASSERT(
+          geo_col_loc.isString(),
+          QueryRenderer::RapidJSONUtils::getJsonParseErrorStr(
+              *render_query_data->render_session,
+              geo_col_loc.getValueRef(),
+              "\"" + std::string(QueryRenderer::JSONSchema_v1::Data::kGeoColumnProp) +
+                  "\" must be a string"));
+      poly_column_prefix = geo_col_loc.getString();
     }
     if (poly_column_prefix.size() == 0) {
       throw std::runtime_error("Invalid poly_column_prefix");
@@ -1861,12 +1873,13 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
-    const rapidjson::Value& data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_query_data,
     const std::string& geo_table_name) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data);
   CHECK(render_query_data->hasInSituData());
+  CHECK(data_loc && data_loc->isValid());
 
   // capture the lock acquistion time
   auto clock_begin = timer_start();
@@ -1876,13 +1889,9 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
 
   clock_begin = timer_start();
 
-  std::string vega_data_table_name;
-  if (data_desc.HasMember("name")) {
-    vega_data_table_name = json_str(field(data_desc, "name"));
-  }
-  if (vega_data_table_name.size() == 0) {
-    throw std::runtime_error("Invalid vegaDataTableName");
-  }
+  const auto name_loc =
+      data_loc->getMember(::QueryRenderer::JSONSchema_v1::Data::kNameProp);
+  const std::string vega_data_table_name = name_loc.getString();
 
 #ifndef NDEBUG
   LOG(INFO) << "renderGeo: start";
@@ -2456,7 +2465,7 @@ std::shared_ptr<ResultSet> Executor::renderPointsNonInSitu(
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
-    const rapidjson::Value& data_desc,
+    const ::QueryRenderer::JSONLocation* data_loc,
     RenderInfo* render_query_data) {
 #ifdef HAVE_RENDERING
   CHECK(render_query_data && render_query_data->render_allocator_map_ptr &&

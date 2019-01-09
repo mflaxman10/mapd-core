@@ -174,8 +174,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
  public:
   SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
                             const std::string& name,
-                            const rapidjson::Value& obj,
-                            const rapidjson::Pointer& objPath);
+                            const JSONLocation& json_loc);
   ~SqlQueryPolyDataTableJSON();
 
   bool hasData() const final;
@@ -219,12 +218,10 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   const std::string* _getSqlStrToUse() const;
 
   bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  bool isInitializing,
-                                 const rapidjson::Value* dataObj = nullptr);
+                                 const JSONLocation* json_loc = nullptr);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
@@ -235,8 +232,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   PolyDataTable(const QueryRendererContextShPtr& ctx,
                 const std::string& name,
-                const rapidjson::Value& obj,
-                const rapidjson::Pointer& objPath,
+                const JSONLocation& json_loc,
                 QueryDataTableType type,
                 bool buildIdColumn = false,
                 DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
@@ -279,14 +275,10 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   ColumnMap _columns;
 
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
 
-  void _buildPolyRowsFromJSONObj(const rapidjson::Value& obj);
-  void _buildPolyDataFromJSONObj(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath,
-                                 bool buildIdColumn);
+  void _buildPolyRowsFromJSONObj(const JSONLocation& json_loc);
+  void _buildPolyDataFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
 
   void _readDataFromFile(const std::string& filename);
 

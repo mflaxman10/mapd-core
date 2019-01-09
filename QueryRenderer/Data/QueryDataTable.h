@@ -61,8 +61,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
  public:
   SqlQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
                         const std::string& name,
-                        const rapidjson::Value& obj,
-                        const rapidjson::Pointer& objPath);
+                        const JSONLocation& json_loc);
   ~SqlQueryDataTableJSON() {}
 
   bool hasData() const final;
@@ -91,12 +90,10 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   bool _layoutOffsetChanged, _layoutChanged;
 
   bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
                                  const bool isInitializing,
-                                 const rapidjson::Value* dataObj = nullptr);
+                                 const JSONLocation* json_loc = nullptr);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
@@ -133,14 +130,12 @@ class TDataColumn : public DataColumn {
  public:
   TDataColumn(const std::string& name, int size = 0)
       : DataColumn(name), _columnDataPtr(new std::vector<T>(size)) {}
-  TDataColumn(const std::string& name,
-              const rapidjson::Value& dataArrayObj,
-              InitType initType)
+  TDataColumn(const std::string& name, const JSONLocation& json_loc, InitType initType)
       : DataColumn(name), _columnDataPtr(new std::vector<T>()) {
     if (initType == DataColumn::InitType::ROW_MAJOR) {
-      _initFromRowMajorJSONObj(dataArrayObj);
+      _initFromRowMajorJSONObj(json_loc);
     } else {
-      _initFromColMajorJSONObj(dataArrayObj);
+      _initFromColMajorJSONObj(json_loc);
     }
   }
   ~TDataColumn() {}
@@ -184,34 +179,34 @@ class TDataColumn : public DataColumn {
  private:
   std::shared_ptr<std::vector<T>> _columnDataPtr;
 
-  void _initFromRowMajorJSONObj(const rapidjson::Value& dataArrayObj) {
-    RUNTIME_EX_ASSERT(dataArrayObj.IsArray(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          dataArrayObj, "Row-major data object is not an array."));
+  void _initFromRowMajorJSONObj(const JSONLocation& json_loc) {
+    RUNTIME_EX_ASSERT(
+        json_loc.isArray(),
+        RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
+                                             "Row-major data object is not an array."));
 
-    rapidjson::Value::ConstValueIterator vitr;
-    rapidjson::Value::ConstMemberIterator mitr;
-
-    for (vitr = dataArrayObj.Begin(); vitr != dataArrayObj.End(); ++vitr) {
+    for (size_t i = 0; i < json_loc.size(); ++i) {
+      const auto array_item_loc = json_loc[i];
       RUNTIME_EX_ASSERT(
-          vitr->IsObject(),
+          array_item_loc.isObject(),
           RapidJSONUtils::getJsonParseErrorStr(
-              dataArrayObj,
-              "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
+              array_item_loc.getValueRef(),
+              "Item " + std::to_string(i) +
                   "in data array must be an object for row-major-defined data."));
-      RUNTIME_EX_ASSERT(
-          (mitr = vitr->FindMember(columnName.c_str())) != vitr->MemberEnd(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              *vitr,
-              "column \"" + columnName +
-                  "\" does not exist in row-major-defined data item " +
-                  std::to_string(vitr - dataArrayObj.Begin())));
+      const auto column_loc = array_item_loc.getMember(columnName);
+      RUNTIME_EX_ASSERT(column_loc.isValid(),
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            array_item_loc.getValueRef(),
+                            "column \"" + columnName +
+                                "\" does not exist in row-major-defined data item " +
+                                std::to_string(i)));
 
-      _columnDataPtr->push_back(RapidJSONUtils::getNumValFromJSONObj<T>(mitr->value));
+      _columnDataPtr->push_back(
+          RapidJSONUtils::getNumValFromJSONObj<T>(column_loc.getValueRef()));
     }
   }
 
-  void _initFromColMajorJSONObj(const rapidjson::Value& dataArrayObj) {
+  void _initFromColMajorJSONObj(const JSONLocation& json_loc) {
     THROW_RUNTIME_EX("Column-major data is not yet supported.");
   }
 };
@@ -221,48 +216,46 @@ void TDataColumn<::GfxDriver::Colors::ColorRGBA>::push_back(const std::string& v
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorRGBA>::_initFromRowMajorJSONObj(
-    const rapidjson::Value& dataArrayObj);
+    const JSONLocation& json_loc);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorHSL>::push_back(const std::string& val);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorHSL>::_initFromRowMajorJSONObj(
-    const rapidjson::Value& dataArrayObj);
+    const JSONLocation& json_loc);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorLAB>::push_back(const std::string& val);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorLAB>::_initFromRowMajorJSONObj(
-    const rapidjson::Value& dataArrayObj);
+    const JSONLocation& json_loc);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorHCL>::push_back(const std::string& val);
 
 template <>
 void TDataColumn<::GfxDriver::Colors::ColorHCL>::_initFromRowMajorJSONObj(
-    const rapidjson::Value& dataArrayObj);
+    const JSONLocation& json_loc);
 
 class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
  public:
   enum class VboType { SEQUENTIAL = 0, INTERLEAVED, INDIVIDUAL };
   static const std::string defaultIdColumnName;
 
-  static DataColumnUqPtr createDataColumnFromRowMajorObj(
-      const std::string& columnName,
-      const rapidjson::Value& rowItem,
-      const rapidjson::Value& dataArray);
+  static DataColumnUqPtr createDataColumnFromRowMajorObj(const std::string& columnName,
+                                                         const JSONLocation& row_item_loc,
+                                                         const JSONLocation& array_loc);
 
   static DataColumnUqPtr createColorDataColumnFromRowMajorObj(
       const std::string& columnName,
-      const rapidjson::Value& rowItem,
-      const rapidjson::Value& dataArray);
+      const JSONLocation& row_item_loc,
+      const JSONLocation& array_loc);
 
   DataTable(const QueryRendererContextShPtr& ctx,
             const std::string& name,
-            const rapidjson::Value& obj,
-            const rapidjson::Pointer& objPath,
+            const JSONLocation& json_loc,
             QueryDataTableType type,
             bool buildIdColumn = false,
             VboType vboType = VboType::SEQUENTIAL);
@@ -313,13 +306,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
 
   ColumnMap _columns;
 
-  void _updateFromJSONObj(const rapidjson::Value& obj,
-                          const rapidjson::Pointer& objPath,
-                          const bool force = false) final;
-  void _buildColumnsFromJSONObj(const rapidjson::Value& obj,
-                                const rapidjson::Pointer& objPath,
-                                bool buildIdColumn);
-  void _populateColumnsFromJSONObj(const rapidjson::Value& obj);
+  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
+  void _buildColumnsFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
+  void _populateColumnsFromJSONObj(const JSONLocation& json_loc);
   void _readDataFromFile(const std::string& filename);
   void _readFromCsvFile(const std::string& filename);
 

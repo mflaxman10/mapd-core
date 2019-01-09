@@ -2,6 +2,7 @@
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
 #include "../Utils/StringUtils.h"
+#include "Utils.h"
 
 #include "PolyData2d.h"
 
@@ -717,12 +718,11 @@ void SqlQueryPolyDataTableCache::setSsboLayout(const QueryDataLayoutShPtr& ssboL
 
 SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
                                                      const std::string& name,
-                                                     const rapidjson::Value& obj,
-                                                     const rapidjson::Pointer& objPath)
+                                                     const JSONLocation& json_loc)
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
-    , BaseQueryDataTableSQLJSON(ctx, name, obj, objPath, RenderQuerySpecialtyType::POLYS)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
     , _justInitialized(false) {
-  _updateFromJSONObj(obj, objPath);
+  _updateFromJSONObj(json_loc);
 }
 
 SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
@@ -1104,8 +1104,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
   return rtn;
 }
 
-void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
-                                                   const rapidjson::Pointer& objPath,
+void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
   auto currSql = _sqlQueryStr;
   auto currTableInfo =
@@ -1119,30 +1118,32 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
                       // TODO(croot): remove this if we parse/validate the sql in
                       // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
   CHECK(currTableInfo);
-  BaseQueryDataTableSQLJSON::_updateFromJSONObj(obj, objPath, force);
+  BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
   CHECK(_allTableInfo);
 
   bool executeQuery = (currSql != _sqlQueryStr);
 
-  auto itr = obj.FindMember("polysKey");
-  if (itr != obj.MemberEnd()) {
+  const auto key_loc = json_loc.getMember(JSONSchema_v1::Data::kPolysKeyProp);
+  if (key_loc.isValid()) {
     RUNTIME_EX_ASSERT(
-        itr->value.IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(obj,
-                                             "Poly data object \"" + _name +
-                                                 "\" has a \"polysKey\" property, but it "
-                                                 "is not a string. It must be a string"));
+        key_loc.isString(),
+        RapidJSONUtils::getJsonParseErrorStr(
+            key_loc.getValueRef(),
+            "Poly data object \"" + _name + "\" has a \"" +
+                std::string(JSONSchema_v1::Data::kPolysKeyProp) +
+                "\" property, but it is not a string. It must be a string"));
     if (!executeQuery) {
-      executeQuery = _polysKey != itr->value.GetString();
+      executeQuery = _polysKey != key_loc.getString();
     }
-    _polysKey = itr->value.GetString();
+    _polysKey = key_loc.getString();
 
-    RUNTIME_EX_ASSERT(!_allTableInfo->empty() && !(*_allTableInfo)[0].tableName.empty(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          obj,
-                          "Poly data object \"" + _name +
-                              "\" has a \"polysKey\" property and therefore requires a "
-                              "\"dbTableName\" string property."));
+    RUNTIME_EX_ASSERT(
+        !_allTableInfo->empty() && !(*_allTableInfo)[0].tableName.empty(),
+        RapidJSONUtils::getJsonParseErrorStr(
+            key_loc.getValueRef(),
+            "Poly data object \"" + _name + "\" has a \"" +
+                std::string(JSONSchema_v1::Data::kPolysKeyProp) +
+                "\" property and therefore requires a \"dbTableName\" string property."));
 
   } else {
     if (_polysKey.size()) {
@@ -1153,50 +1154,57 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
 
   // A "factsKey" indicates options to build up your query in the json
   // TODO(croot): deperecate this?
-  itr = obj.FindMember("factsKey");
-  if (itr != obj.MemberEnd()) {
-    RUNTIME_EX_ASSERT(!_polysKey.empty(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          obj,
-                          "Poly data object \"" + _name +
-                              "\" has a \"factsKey\" property and therefore requires a "
-                              "\"polyKeys\" string property."));
+  const auto facts_loc = json_loc.getMember(JSONSchema_v1::Data::kFactsKeyProp);
+  if (facts_loc.isValid()) {
+    RUNTIME_EX_ASSERT(
+        !_polysKey.empty(),
+        RapidJSONUtils::getJsonParseErrorStr(
+            facts_loc.getValueRef(),
+            "Poly data object \"" + _name + "\" has a \"" +
+                std::string(JSONSchema_v1::Data::kFactsKeyProp) +
+                "\" property and therefore requires a \"polyKeys\" string property."));
 
     RUNTIME_EX_ASSERT(
-        itr->value.IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(obj,
-                                             "Poly data object \"" + _name +
-                                                 "\" has a \"factsKey\" property, but it "
-                                                 "is not a string. It must be a string"));
+        facts_loc.isString(),
+        RapidJSONUtils::getJsonParseErrorStr(
+            facts_loc.getValueRef(),
+            "Poly data object \"" + _name + "\" has a \"" +
+                std::string(JSONSchema_v1::Data::kFactsKeyProp) +
+                "\" property, but it is not a string. It must be a string"));
     if (!executeQuery) {
-      executeQuery = _factsKey != itr->value.GetString();
+      executeQuery = _factsKey != facts_loc.getString();
     }
-    _factsKey = itr->value.GetString();
+    _factsKey = facts_loc.getString();
 
-    RUNTIME_EX_ASSERT((itr = obj.FindMember("factsTableName")) != obj.MemberEnd() &&
-                          itr->value.IsString(),
+    const auto facts_table_loc =
+        json_loc.getMember(JSONSchema_v1::Data::kFactsTableNameProp);
+    RUNTIME_EX_ASSERT(facts_table_loc.isValid() && facts_table_loc.isString(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          obj,
-                          "Poly data object \"" + _name +
-                              "\" has a \"factsKey\" property and therefore requires a "
-                              "\"factsTableName\" string property."));
+                          facts_table_loc.isValid() ? facts_table_loc.getValueRef()
+                                                    : json_loc.getValueRef(),
+                          "Poly data object \"" + _name + "\" has a \"" +
+                              std::string(JSONSchema_v1::Data::kFactsKeyProp) +
+                              "\" property and therefore requires a \"" +
+                              std::string(JSONSchema_v1::Data::kFactsTableNameProp) +
+                              "\" string property."));
     if (!executeQuery) {
-      executeQuery = _factsTableName != itr->value.GetString();
+      executeQuery = _factsTableName != facts_table_loc.getString();
     }
-    _factsTableName = itr->value.GetString();
+    _factsTableName = facts_table_loc.getString();
 
-    itr = obj.FindMember("aggExpr");
-    if (itr != obj.MemberEnd()) {
-      RUNTIME_EX_ASSERT(itr->value.IsString(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            obj,
-                            "Poly data object \"" + _name +
-                                "\" has a \"aggExpr\" property, but it is not a string. "
-                                "It must be a string."));
+    const auto agg_loc = json_loc.getMember(JSONSchema_v1::Data::kAggExprProp);
+    if (agg_loc.isValid()) {
+      RUNTIME_EX_ASSERT(
+          agg_loc.isString(),
+          RapidJSONUtils::getJsonParseErrorStr(
+              agg_loc.getValueRef(),
+              "Poly data object \"" + _name + "\" has a \"" +
+                  std::string(JSONSchema_v1::Data::kAggExprProp) +
+                  "\" property, but it is not a string. It must be a string."));
       if (!executeQuery) {
-        executeQuery = _aggExpr != itr->value.GetString();
+        executeQuery = _aggExpr != agg_loc.getString();
       }
-      _aggExpr = itr->value.GetString();
+      _aggExpr = agg_loc.getString();
     } else {
       if (_aggExpr.size()) {
         executeQuery = true;
@@ -1204,18 +1212,19 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
       _aggExpr = "";
     }
 
-    itr = obj.FindMember("filterExpr");
-    if (itr != obj.MemberEnd()) {
-      RUNTIME_EX_ASSERT(itr->value.IsString(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            obj,
-                            "Poly data object \"" + _name +
-                                "\" has a \"filterExpr\" property, but it is not a "
-                                "string. It must be a string."));
+    const auto filter_loc = json_loc.getMember(JSONSchema_v1::Data::kFilterExprProp);
+    if (filter_loc.isValid()) {
+      RUNTIME_EX_ASSERT(
+          filter_loc.isString(),
+          RapidJSONUtils::getJsonParseErrorStr(
+              filter_loc.getValueRef(),
+              "Poly data object \"" + _name + "\" has a \"" +
+                  std::string(JSONSchema_v1::Data::kFilterExprProp) +
+                  "\" property, but it is not a string. It must be a string."));
       if (!executeQuery) {
-        executeQuery = _filterExpr != itr->value.GetString();
+        executeQuery = _filterExpr != filter_loc.getString();
       }
-      _filterExpr = itr->value.GetString();
+      _filterExpr = filter_loc.getString();
     } else {
       if (_filterExpr.size()) {
         executeQuery = true;
@@ -1267,7 +1276,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
       auto renderTimerPtr = _ctx->getRenderTimer();
       auto sqlStrToUse = _getSqlStrToUse();
       auto renderParseInfo =
-          parseCB(*renderTimerPtr, executor, *sqlStrToUse, &obj, _renderQueryType);
+          parseCB(*renderTimerPtr, executor, *sqlStrToUse, &json_loc, _renderQueryType);
 
       auto& tableInfo = renderParseInfo.referenced_tables;
       CHECK(tableInfo.size() > 0);
@@ -1310,10 +1319,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
           _queryCachePtr = nullptr;
         }
       } else {
-        _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
+        _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
       }
     } else {
-      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
+      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
     }
   } else {
     LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
@@ -1325,7 +1334,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const rapidjson::Value& obj,
     if (force || !_isInternalCacheUpToDate()) {
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
-      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &obj);
+      _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
     }
   }
 }
@@ -1334,10 +1343,9 @@ const std::string* SqlQueryPolyDataTableJSON::_getSqlStrToUse() const {
   return (_sqlQueryStrOverride.length() ? &_sqlQueryStrOverride : &_sqlQueryStr);
 }
 
-bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
-    const RootCache& qrmGpuCache,
-    bool isInitializing,
-    const rapidjson::Value* dataObj) {
+bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
+                                                          bool isInitializing,
+                                                          const JSONLocation* json_loc) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -1359,7 +1367,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
 
     _query_was_in_situ = false;
 
-    query_execd = _executeQuery(dataObj, _sqlQueryStrOverride);
+    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride);
 
     if (_query_was_in_situ) {
       BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, _name);
@@ -1389,57 +1397,55 @@ bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) 
   return data_updated;
 }
 
-static rapidjson::Value::ConstMemberIterator validateCoordinate(
-    const rapidjson::Value& obj,
-    const std::string& coordName) {
-  rapidjson::Value::ConstMemberIterator mitr = obj.FindMember(coordName.c_str());
+static JSONLocation validateCoordinate(const JSONLocation& json_loc,
+                                       const std::string& coordName) {
+  const auto coord_loc = json_loc.getMember(coordName);
+  RUNTIME_EX_ASSERT(
+      coord_loc.isValid(),
+      RapidJSONUtils::getJsonParseErrorStr(
+          json_loc.getValueRef(),
+          "Polygonal data is missing the \"" + coordName + "\" coordinate."));
 
   RUNTIME_EX_ASSERT(
-      mitr != obj.MemberEnd(),
+      coord_loc.isArray(),
       RapidJSONUtils::getJsonParseErrorStr(
-          obj, "Polygonal data is missing the \"" + coordName + "\" coordinate."));
+          coord_loc.getValueRef(),
+          "Polygonal data for coordinate \"" + coordName + "\" must be an array."));
 
-  RUNTIME_EX_ASSERT(
-      mitr->value.IsArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          obj, "Polygonal data for coordinate \"" + coordName + "\" must be an array."));
-
-  RUNTIME_EX_ASSERT(
-      mitr->value.Size() > 0,
-      RapidJSONUtils::getJsonParseErrorStr(
-          obj, "Data for polygonal coordinate \"" + coordName + "\" is empty."));
-
-  const rapidjson::Value* array = &mitr->value;
-  const rapidjson::Value& item = mitr->value[0];
-
-  bool isArray;
-  RUNTIME_EX_ASSERT((isArray = item.IsArray()) || item.IsNumber(),
+  RUNTIME_EX_ASSERT(coord_loc.size() > 0,
                     RapidJSONUtils::getJsonParseErrorStr(
-                        obj,
+                        coord_loc.getValueRef(),
+                        "Data for polygonal coordinate \"" + coordName + "\" is empty."));
+
+  const auto first_item_loc = coord_loc[0];
+  bool isArray;
+  RUNTIME_EX_ASSERT((isArray = first_item_loc.isArray()) || first_item_loc.isNumber(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        first_item_loc.getValueRef(),
                         "Unsupported type for coordinate \"" + coordName +
                             "\". Coordinates must be arrays of numbers, or arrays of "
                             "arrays of numbers."));
 
-  if (isArray) {
-    array = &item;
-  }
+  auto array_loc = (isArray ? &first_item_loc : &coord_loc);
 
-  RUNTIME_EX_ASSERT(array->Size() >= 3,
+  RUNTIME_EX_ASSERT(array_loc->size() >= 3,
                     RapidJSONUtils::getJsonParseErrorStr(
-                        obj,
+                        array_loc->getValueRef(),
                         "Coordinate \"" + coordName +
                             "\" needs to have at least 3 values to create a polygon."));
 
-  RUNTIME_EX_ASSERT((*array)[0].IsNumber(),
+  const auto first_coord_loc = (*array_loc)[0];
+  RUNTIME_EX_ASSERT(first_coord_loc.isNumber(),
                     RapidJSONUtils::getJsonParseErrorStr(
-                        obj, "Coordinate \"" + coordName + "\" must be a number."));
+                        first_coord_loc.getValueRef(),
+                        "Coordinate \"" + coordName + "\" must be a number."));
 
-  return mitr;
+  return coord_loc;
 }
 
 template <typename T>
-static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
-                                    const rapidjson::Value& yarray,
+static void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
+                                    const JSONLocation& y_arr_loc,
                                     T& polyData) {
   typename T::datatype x, y;
   double x_d, y_d;
@@ -1448,23 +1454,27 @@ static void buildPolygonFromJSONObj(const rapidjson::Value& xarray,
 
   // NOTE: xarray & yarray have already been validated (both are arrays and are of the
   // same size)
-  for (rapidjson::SizeType i = 0; i < xarray.Size(); i++) {
+  for (size_t i = 0; i < x_arr_loc.size(); i++) {
+    const auto x_item_loc = x_arr_loc[i];
     RUNTIME_EX_ASSERT(
-        xarray[i].IsNumber(),
+        x_item_loc.isNumber(),
         RapidJSONUtils::getJsonParseErrorStr(
-            xarray,
+            x_item_loc.getValueRef(),
             "Found a non-number at index " + std::to_string(i) +
                 " in the \"x\" coord of the polygon. All coords must be numbers."));
 
+    const auto y_item_loc = y_arr_loc[i];
     RUNTIME_EX_ASSERT(
-        yarray[i].IsNumber(),
+        y_item_loc.isNumber(),
         RapidJSONUtils::getJsonParseErrorStr(
-            yarray,
+            y_item_loc.getValueRef(),
             "Found a non-number at index " + std::to_string(i) +
                 " in the \"y\" coord of the polygon. All coords must be numbers."));
 
-    x = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(xarray[i]);
-    y = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(yarray[i]);
+    x = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(
+        x_item_loc.getValueRef());
+    y = RapidJSONUtils::getNumValFromJSONObj<typename T::datatype>(
+        y_item_loc.getValueRef());
 
     // TODO(croot): provide some transform functions?
     // x_d = lon2x_d(x);
@@ -1483,55 +1493,54 @@ template <>
 void TDataColumn<PolyData2dDS>::push_back(const std::string& val) {}
 
 template <>
-void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(
-    const rapidjson::Value& dataArrayObj) {
-  RUNTIME_EX_ASSERT(dataArrayObj.IsArray(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        dataArrayObj, "Row-major data object is not an array."));
+void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
+  RUNTIME_EX_ASSERT(
+      json_loc.isArray(),
+      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
+                                           "Row-major data object is not an array."));
 
-  rapidjson::Value::ConstValueIterator vitr;
-  rapidjson::Value::ConstMemberIterator mitrx, mitry;
-
-  for (vitr = dataArrayObj.Begin(); vitr != dataArrayObj.End(); ++vitr) {
+  for (size_t i = 0; i < json_loc.size(); ++i) {
+    const auto item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
-        vitr->IsObject(),
+        item_loc.isObject(),
         RapidJSONUtils::getJsonParseErrorStr(
-            dataArrayObj,
-            "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
-                "in data array must be an object for row-major-defined data."));
+            item_loc.getValueRef(),
+            "Item " + std::to_string(i) +
+                " in data array must be an object for row-major-defined data."));
 
-    mitrx = validateCoordinate(*vitr, PolyDataTable::xcoordName);
-    mitry = validateCoordinate(*vitr, PolyDataTable::ycoordName);
+    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::xcoordName);
+    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::ycoordName);
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
-    RUNTIME_EX_ASSERT(mitrx->value.Size() == mitry->value.Size(),
+    RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
                       RapidJSONUtils::getJsonParseErrorStr(
-                          *vitr,
-                          "Item " + std::to_string(vitr - dataArrayObj.Begin()) +
+                          item_loc.getValueRef(),
+                          "Item " + std::to_string(i) +
                               " in data array has mismatched sizes in the \"x\" & \"y\" "
                               "coords. They must be the same length."));
 
     _columnDataPtr->emplace_back();
-    if (mitrx->value[0].IsArray()) {
+    if (x_loc[0].isArray()) {
       _columnDataPtr->back().beginPoly();
-      for (rapidjson::SizeType i = 0; i < mitrx->value.Size(); i++) {
+      for (size_t i = 0; i < x_loc.size(); i++) {
+        const auto x_item_loc = x_loc[i];
+        const auto y_item_loc = y_loc[i];
         RUNTIME_EX_ASSERT(
-            mitrx->value[i].IsArray() && mitry->value[i].IsArray() &&
-                mitrx->value[i].Size() == mitry->value[i].Size(),
+            x_item_loc.isArray() && y_item_loc.isArray() &&
+                x_item_loc.size() == y_item_loc.size(),
             RapidJSONUtils::getJsonParseErrorStr(
-                *vitr,
+                item_loc.getValueRef(),
                 "Item " + std::to_string(i) +
                     " in data array has mismatched types/sizes in the \"x\" & \"y\" "
                     "coords. They must be the same type & same length."));
 
         buildPolygonFromJSONObj<PolyData2dDS>(
-            mitrx->value[i], mitry->value[i], _columnDataPtr->back());
+            x_item_loc, y_item_loc, _columnDataPtr->back());
       }
       _columnDataPtr->back().endPoly();
     } else {
       _columnDataPtr->back().beginPoly();
-      buildPolygonFromJSONObj<PolyData2dDS>(
-          mitrx->value, mitry->value, _columnDataPtr->back());
+      buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, _columnDataPtr->back());
       _columnDataPtr->back().endPoly();
     }
   }
@@ -1710,43 +1719,38 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
   return numTotalBytes;
 }
 
-static const rapidjson::Value& getCoordStartItem(
-    const rapidjson::Value::ConstMemberIterator& mitr) {
+static JSONLocation getCoordStartItem(const JSONLocation& coord_loc) {
   // NOTE: validation of mitr will have taken place before getting in here
   // via the validateCoordinate() function
-  const rapidjson::Value* array = &mitr->value;
-  const rapidjson::Value& item = mitr->value[0];
-
-  if (item.IsArray()) {
-    array = &item;
+  const auto first_item_loc = coord_loc[0];
+  if (first_item_loc.isArray()) {
+    return first_item_loc[0];
   }
-
-  return (*array)[0];
+  return first_item_loc;
 }
 
-DataColumnUqPtr createPolyDataColumnFromRowMajorObj(
-    const std::string& columnName,
-    const rapidjson::Value::ConstMemberIterator& x_coord,
-    const rapidjson::Value::ConstMemberIterator& y_coord,
-    const rapidjson::Value& dataArray) {
-  const rapidjson::Value& xitem = getCoordStartItem(x_coord);
-  const rapidjson::Value& yitem = getCoordStartItem(y_coord);
+DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnName,
+                                                    const JSONLocation& x_coord_loc,
+                                                    const JSONLocation& y_coord_loc,
+                                                    const JSONLocation& arr_loc) {
+  const auto x_item_loc = getCoordStartItem(x_coord_loc);
+  const auto y_item_loc = getCoordStartItem(y_coord_loc);
   DataColumnUqPtr polyDataColumnPtr;
-  if (xitem.IsDouble()) {
-    RUNTIME_EX_ASSERT(
-        yitem.IsDouble(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            dataArray, "x and y coordinates of the array are different types."));
+  if (x_item_loc.isDouble()) {
+    RUNTIME_EX_ASSERT(y_item_loc.isDouble(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          arr_loc.getValueRef(),
+                          "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
     polyDataColumnPtr = std::make_unique<TDataColumn<PolyData2dDS>>(
-        columnName, dataArray, DataColumn::InitType::ROW_MAJOR);
+        columnName, arr_loc, DataColumn::InitType::ROW_MAJOR);
     auto polyDataColumn =
         dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumnPtr.get());
     CHECK(polyDataColumn != nullptr);
     return polyDataColumnPtr;
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        xitem,
+        x_item_loc.getValueRef(),
         "Cannot create poly data. The JSON data type for the coordinates is not "
         "supported."));
   }
@@ -1757,16 +1761,15 @@ std::string PolyDataTable::defaultPolyDataColumnName = "__polydata__";
 
 PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
                              const std::string& name,
-                             const rapidjson::Value& obj,
-                             const rapidjson::Pointer& objPath,
+                             const JSONLocation& json_loc,
                              QueryDataTableType type,
                              bool buildIdColumn,
                              DataTable::VboType vboType)
     : BaseQueryPolyDataTable(type)
-    , BaseQueryDataTableJSON(ctx, name, obj, objPath)
+    , BaseQueryDataTableJSON(ctx, name, json_loc)
     , _vboType(vboType)
     , _numRows(0) {
-  _buildPolyDataFromJSONObj(obj, objPath, buildIdColumn);
+  _buildPolyDataFromJSONObj(json_loc, buildIdColumn);
   _initGpuResources(ctx->getRootGpuCache());
 }
 
@@ -1918,9 +1921,7 @@ DataColumnShPtr PolyDataTable::getColumn(const std::string& columnName) {
   return *itr;
 }
 
-void PolyDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
-                                       const rapidjson::Pointer& objPath,
-                                       const bool force) {
+void PolyDataTable::_updateFromJSONObj(const JSONLocation& json_loc, const bool force) {
   CHECK(false) << "PolyDataTable::_updateFromJSONObj() has yet to be implemented.";
 }
 
@@ -1957,118 +1958,111 @@ void PolyDataTable::_readDataFromFile(const std::string& filename) {
           "\" is not a supported poly data file."));
 }
 
-void PolyDataTable::_buildPolyRowsFromJSONObj(const rapidjson::Value& obj) {
+void PolyDataTable::_buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj has already been verified to be an array and have at least 1 item
-
-  const rapidjson::Value& item = obj[0];
-
-  RUNTIME_EX_ASSERT(item.IsObject(),
+  const auto item_loc = json_loc[0];
+  RUNTIME_EX_ASSERT(item_loc.isObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
                         _ctx->getRenderSession(),
-                        item,
+                        item_loc.getValueRef(),
                         "every row of JSON polygon data must be defined as an object."));
 
-  rapidjson::Value::ConstMemberIterator mitr, mitrx, mitry;
+  const auto x_loc = validateCoordinate(item_loc, xcoordName);
+  const auto y_loc = validateCoordinate(item_loc, ycoordName);
 
-  mitrx = validateCoordinate(item, xcoordName);
-  mitry = validateCoordinate(item, ycoordName);
-
-  RUNTIME_EX_ASSERT(item.FindMember("z") == item.MemberEnd(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        item,
-                        "Z coordinates for polygons are currently unsupported."));
-
-  _columns.push_back(
-      createPolyDataColumnFromRowMajorObj(defaultPolyDataColumnName, mitrx, mitry, obj));
+  _columns.push_back(createPolyDataColumnFromRowMajorObj(
+      defaultPolyDataColumnName, x_loc, y_loc, json_loc));
 
   // init all non-coord columns
-  for (mitr = item.MemberBegin(); mitr != item.MemberEnd(); ++mitr) {
-    if (mitr == mitrx || mitr == mitry) {
+  for (const auto& colName : item_loc.getMemberNames()) {
+    if (colName == xcoordName || colName == ycoordName) {
       continue;
     }
 
-    std::string colName = mitr->name.GetString();
-
+    const auto col_loc = item_loc[colName];
     // TODO: Support strings? bools? Anything else?
-    if (mitr->value.IsNumber()) {
-      _columns.push_back(DataTable::createDataColumnFromRowMajorObj(
-          mitr->name.GetString(), mitr->value, obj));
-    } else if (mitr->value.IsString()) {
-      std::string val = mitr->value.GetString();
-      RUNTIME_EX_ASSERT(ColorRGBA::isColorString(val),
+    if (col_loc.isNumber()) {
+      _columns.push_back(
+          DataTable::createDataColumnFromRowMajorObj(colName, col_loc, json_loc));
+    } else if (col_loc.isString()) {
+      RUNTIME_EX_ASSERT(ColorRGBA::isColorString(col_loc.getString()),
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            item,
+                            col_loc.getValueRef(),
                             "Unsupported string for polygonal data column \"" + colName +
                                 "\". Only color strings are currently supported."));
       _columns.push_back(
-          DataTable::createColorDataColumnFromRowMajorObj(colName, mitr->value, obj));
+          DataTable::createColorDataColumnFromRowMajorObj(colName, col_loc, json_loc));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getRenderSession(),
-          item,
-          "Unsupported type for polygonal data column \"" +
-              std::string(mitr->name.GetString()) + "\""));
+          col_loc.getValueRef(),
+          "Unsupported type for polygonal data column \"" + std::string(colName) + "\""));
     }
   }
 }
 
-void PolyDataTable::_buildPolyDataFromJSONObj(const rapidjson::Value& obj,
-                                              const rapidjson::Pointer& objPath,
+void PolyDataTable::_buildPolyDataFromJSONObj(const JSONLocation& json_loc,
                                               bool buildIdColumn) {
-  RUNTIME_EX_ASSERT(obj.IsObject(),
+  RUNTIME_EX_ASSERT(json_loc.isObject(),
                     RapidJSONUtils::getJsonParseErrorStr(
                         _ctx->getRenderSession(),
-                        obj,
+                        json_loc.getValueRef(),
                         "data must be an object. Cannot build data table from JSON."));
 
-  rapidjson::Value::ConstMemberIterator mitr1;
-
+  const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   RUNTIME_EX_ASSERT(
-      (mitr1 = obj.FindMember("format")) != obj.MemberEnd() && mitr1->value.IsString() &&
-          std::string(mitr1->value.GetString()) == "polys",
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                           obj,
-                                           "polygon data must have a \"format\" string "
-                                           "property that is set to \"polys\""));
+      format_loc.isValid() && format_loc.isString() &&
+          std::string(format_loc.getString()) == "polys",
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getRenderSession(),
+          format_loc.isValid() ? format_loc.getValueRef() : json_loc.getValueRef(),
+          "polygon data must have a \"" + std::string(JSONSchema_v1::Data::kFormatProp) +
+              "\" string property that is set to \"polys\""));
 
-  if ((mitr1 = obj.FindMember("values")) != obj.MemberEnd()) {
-    RUNTIME_EX_ASSERT(mitr1->value.IsArray(),
+  auto data_loc = json_loc.getMember(JSONSchema_v1::Data::kValuesProp);
+  if (data_loc.isValid()) {
+    RUNTIME_EX_ASSERT(data_loc.isArray(),
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getRenderSession(),
-                          obj,
-                          "\"values\" property in the json must be an array."));
+                          data_loc.getValueRef(),
+                          "\"" + std::string(JSONSchema_v1::Data::kValuesProp) +
+                              "\" property in the json must be an array."));
 
     // row format in an array
 
     // TODO(croot) - should we just log a warning if no data is supplied instead?
     RUNTIME_EX_ASSERT(
-        !mitr1->value.Empty(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(), mitr1->value, "there is no polygon data defined."));
+        data_loc.size() > 0,
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                             data_loc.getValueRef(),
+                                             "there is no polygon data defined."));
 
-    _buildPolyRowsFromJSONObj(mitr1->value);
+    _buildPolyRowsFromJSONObj(data_loc);
+  } else if ((data_loc = json_loc.getMember(JSONSchema_v1::Data::kUrlProp)).isValid()) {
+    RUNTIME_EX_ASSERT(data_loc.isString(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          _ctx->getRenderSession(),
+                          data_loc.getValueRef(),
+                          "\"" + std::string(JSONSchema_v1::Data::kUrlProp) +
+                              "\" property must be a string."));
 
-  } else if ((mitr1 = obj.FindMember("url")) != obj.MemberEnd()) {
-    RUNTIME_EX_ASSERT(
-        mitr1->value.IsString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(), obj, "\"url\" property must be a string."));
-
-    _readDataFromFile(mitr1->value.GetString());
+    _readDataFromFile(data_loc.getString());
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
         _ctx->getRenderSession(),
-        obj,
-        "JSON data object must contain either a \"values\" or \"url\" property."));
+        json_loc.getValueRef(),
+        "JSON data object must contain either a \"" +
+            std::string(JSONSchema_v1::Data::kValuesProp) + "\" or \"" +
+            std::string(JSONSchema_v1::Data::kUrlProp) + "\" property."));
   }
 
   // TODO(croot) - throw a warning instead if no data?
-  RUNTIME_EX_ASSERT(
-      _columns.size(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(), obj, "there are no columns in the poly data table."));
+  RUNTIME_EX_ASSERT(_columns.size(),
+                    RapidJSONUtils::getJsonParseErrorStr(
+                        _ctx->getRenderSession(),
+                        json_loc.getValueRef(),
+                        "there are no columns in the poly data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {

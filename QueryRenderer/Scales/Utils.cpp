@@ -78,7 +78,8 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
       RapidJSONUtils::getJsonParseErrorStr(
           ctx->getRenderSession(),
           (data_loc.isValid() ? data_loc.getValueRef() : json_loc.getValueRef()),
-          "data reference object doesn't contain a \"data\" string property."));
+          "data reference object doesn't contain a \"" +
+              std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
   std::string dataTableName = data_loc.getString();
   QueryDataTableShPtr tablePtr = ctx->getDataTable(dataTableName);
   RUNTIME_EX_ASSERT(tablePtr != nullptr,
@@ -123,7 +124,8 @@ std::string getScaleNameFromJSONObj(const JSONLocation& json_loc) {
       name_loc.isValid() && name_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
           name_loc.isValid() ? name_loc.getValueRef() : json_loc.getValueRef(),
-          "scale objects must contain a \"name\" string property."));
+          "scale objects must contain a \"" +
+              std::string(JSONSchema_v1::Scales::kNameProp) + "\" string property."));
 
   return name_loc.getString();
 }
@@ -141,7 +143,8 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
     RUNTIME_EX_ASSERT(type_loc.isString(),
                       RapidJSONUtils::getJsonParseErrorStr(
                           type_loc.getValueRef(),
-                          "\"type\" property in scale objects must be a string."));
+                          "\"" + std::string(JSONSchema_v1::Scales::kTypeProp) +
+                              "\" property in scale objects must be a string."));
     std::string strScaleType(type_loc.getString());
     if (strScaleType == "linear") {
       rtn = ScaleType::LINEAR;
@@ -180,8 +183,8 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
                                (domain_loc.isArray() && domain_loc.size())),
       RapidJSONUtils::getJsonParseErrorStr(
           (domain_loc.isValid() ? domain_loc.getValueRef() : json_loc.getValueRef()),
-          "\"domain\" property for scales must exist "
-          "and must be an object or an array."));
+          "\"" + std::string(JSONSchema_v1::Scales::kDomainProp) +
+              "\" property for scales must exist and must be an object or an array."));
 
   QueryDataType domainType{QueryDataType::UINT};
   if (isObject) {
@@ -257,7 +260,8 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
            (range_loc.isArray() && range_loc.size())),
       RapidJSONUtils::getJsonParseErrorStr(
           (range_loc.isValid() ? range_loc.getValueRef() : json_loc.getValueRef()),
-          "\"range\" property for scales must exist and must be an object or a string."));
+          "\"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
+              "\" property for scales must exist and must be an object or a string."));
 
   QueryDataType rangeType{QueryDataType::UINT};
   if (isObject) {
@@ -320,8 +324,6 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       }
     }  // let pass thru to default case to check for nullValue
     default: {
-      // TODO(croot): expose "nullValue" as a constant somewhere;
-      std::string nullstr = "nullValue";
       const auto null_value_loc =
           json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
       if (null_value_loc.isValid()) {
@@ -334,7 +336,8 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                 null_value_loc.getValueRef(),
                 "The scale of type " + to_string(scaleType) + " has a range of type " +
                     to_string(rangeType) + " which is not compatible with a \"" +
-                    nullstr + "\" property of type " + to_string(itemType) + "."));
+                    std::string(JSONSchema_v1::Scales::kNullValueProp) +
+                    "\" property of type " + to_string(itemType) + "."));
         rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeType, itemType);
       }
       break;

@@ -84,7 +84,7 @@ class QueryRendererContext {
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& objPath,
                            const rapidjson::Value& obj);
-  const rapidjson::Value* getJSONObj(const rapidjson::Pointer& objPath);
+  JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 
   const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;

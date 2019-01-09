@@ -4,9 +4,9 @@
 #include <Catalog/TableDescriptor.h>
 #include <QueryEngine/ResultRows.h>
 #include <QueryEngine/TargetMetaInfo.h>
-#include <rapidjson/document.h>
 #include "Types.h"
 #include "Utils/AnyDataType.h"
+#include "Utils/RapidJSONUtils.h"
 
 class Executor;
 
@@ -75,7 +75,7 @@ struct RenderQueryParseData {
 using QueryParseCB = std::function<RenderQueryParseData(RenderQueryExecuteTimer&,
                                                         Executor*,
                                                         const std::string&,
-                                                        const rapidjson::Value*,
+                                                        const JSONLocation*,
                                                         const RenderQuerySpecialtyType)>;
 
 struct RenderQueryExecuteData {
@@ -138,7 +138,7 @@ struct RenderQueryExecuteData {
 using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer&,
                                                          Executor*,
                                                          const std::string&,
-                                                         const rapidjson::Value*,
+                                                         const JSONLocation*,
                                                          const RenderQuerySpecialtyType)>;
 
 struct RawPassData {

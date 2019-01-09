@@ -2,6 +2,7 @@
 #include "../QueryRendererContext.h"
 #include "Transforms/BaseXform.h"
 #include "Transforms/Utils.h"
+#include "Utils.h"
 
 namespace QueryRenderer {
 
@@ -10,17 +11,14 @@ using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 
-const std::string QuerySourceDataTable::xformProp = "transform";
-
 QuerySourceDataTable::QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
                                            const std::string& name,
-                                           const rapidjson::Value& obj,
-                                           const rapidjson::Pointer& objPath)
+                                           const JSONLocation& json_loc)
     : BaseQueryDataTable(QueryDataTableType::SOURCED, QueryDataTableBaseType::BASIC_VBO)
-    , BaseQueryDataTableJSON(ctx, name, obj, objPath)
+    , BaseQueryDataTableJSON(ctx, name, json_loc)
     , _dataRefSubscriptionId(0)
     , _justUpdated(false) {
-  _updateFromJSONObj(obj, objPath);
+  _updateFromJSONObj(json_loc);
 }
 
 QuerySourceDataTable::~QuerySourceDataTable() {
@@ -161,10 +159,13 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
         return;
       }
       CHECK(_jsonPath.IsValid());
-      auto xformPath = _jsonPath.Append(xformProp.c_str(), xformProp.length());
-      auto dataObj = _ctx->getJSONObj(xformPath);
-      CHECK(dataObj) << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
-      _xformPtr = createTransform(_ctx, _dataPtr, *dataObj, xformPath);
+      auto xformPath = _jsonPath.Append(JSONSchema_v1::Data::kTransformProp,
+                                        std::strlen(JSONSchema_v1::Data::kTransformProp));
+      const auto data_loc = _ctx->getJSONObj(xformPath);
+      CHECK(data_loc.isValid())
+          << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
+      _xformPtr =
+          createTransform(_ctx, _dataPtr, data_loc.getValueRef(), data_loc.getPathRef());
       _ctx->fireRefEvent(RefEventType::UPDATE, this);
     } break;
     case RefEventType::REMOVE:
@@ -180,31 +181,28 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
   }
 }
 
-void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
-                                              const rapidjson::Pointer& objPath,
+void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
                                               const bool force) {
-  rapidjson::Value::ConstMemberIterator itr;
-
-  const std::string srcProp = "source";
+  const auto source_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp);
   RUNTIME_EX_ASSERT(
-      (itr = obj.FindMember(srcProp.c_str())) != obj.MemberEnd() && itr->value.IsString(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                           obj,
-                                           "Source data object \"" + _name +
-                                               "\" must contain an \"" + srcProp +
-                                               "\" property and it must be a string"));
+      source_loc.isValid() && source_loc.isString(),
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getRenderSession(),
+          source_loc.isValid() ? source_loc.getValueRef() : json_loc.getValueRef(),
+          "Source data object \"" + _name + "\" must contain an \"" +
+              std::string(JSONSchema_v1::Data::kSourceProp) +
+              "\" property and it must be a string"));
 
-  auto sourceName = std::string(itr->value.GetString());
+  auto sourceName = std::string(source_loc.getString());
   _justUpdated = false;
-  auto dataPtrJsonPath = objPath.Append(sourceName.c_str(), sourceName.length());
-  if (!_ctx->isJSONCacheUpToDate(dataPtrJsonPath, itr->value)) {
+  if (!_ctx->isJSONCacheUpToDate(source_loc.getPathRef(), source_loc.getValueRef())) {
     auto dataPtr = _ctx->getDataTable(sourceName);
 
     RUNTIME_EX_ASSERT(
         dataPtr,
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getRenderSession(),
-            obj,
+            source_loc.getValueRef(),
             "Source data reference \"" + sourceName + "\" does not exist in the vega."));
 
     if (dataPtr != _dataPtr) {
@@ -218,16 +216,18 @@ void QuerySourceDataTable::_updateFromJSONObj(const rapidjson::Value& obj,
   auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(jsonDataPtr);
 
-  RUNTIME_EX_ASSERT((itr = obj.FindMember(xformProp.c_str())) != obj.MemberEnd() &&
-                        itr->value.IsArray(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        obj,
-                        "Source data object \"" + _name + "\" must contain a \"" +
-                            xformProp + "\" property and it must be an array."));
+  const auto xform_loc = json_loc.getMember(JSONSchema_v1::Data::kTransformProp);
+  RUNTIME_EX_ASSERT(
+      xform_loc.isValid() && xform_loc.isArray(),
+      RapidJSONUtils::getJsonParseErrorStr(
+          _ctx->getRenderSession(),
+          xform_loc.isValid() ? xform_loc.getValueRef() : json_loc.getValueRef(),
+          "Source data object \"" + _name + "\" must contain a \"" +
+              std::string(JSONSchema_v1::Data::kTransformProp) +
+              "\" property and it must be an array."));
 
-  _xformPtr = createTransform(
-      _ctx, _dataPtr, itr->value, objPath.Append(xformProp.c_str(), xformProp.length()));
+  _xformPtr =
+      createTransform(_ctx, _dataPtr, xform_loc.getValueRef(), xform_loc.getPathRef());
 }
 
 bool QuerySourceDataTable::_initGpuResources(const RootCache& qrmGpuCache) {

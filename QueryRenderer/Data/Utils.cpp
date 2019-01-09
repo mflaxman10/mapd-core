@@ -19,7 +19,9 @@ std::string getDataTableNameFromJSONObj(const JSONLocation& json_loc) {
       name_loc.isValid() && name_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
           name_loc.isValid() ? name_loc.getValueRef() : json_loc.getValueRef(),
-          "A data object must contain a \"name\" property and it must be a string"));
+          "A data object must contain a \"" +
+              std::string(JSONSchema_v1::Data::kNameProp) +
+              "\" property and it must be a string"));
 
   return name_loc.getString();
 }
@@ -35,8 +37,9 @@ std::string getSourcedDataTableNameFromJSONObj(const JSONLocation& json_loc) {
       src_loc.isValid() && src_loc.isString(),
       RapidJSONUtils::getJsonParseErrorStr(
           (src_loc.isValid() ? src_loc.getValueRef() : json_loc.getValueRef()),
-          "A sourced data table must contain a \"source\" property and it must be a "
-          "string"));
+          "A sourced data table must contain a \"" +
+              std::string(JSONSchema_v1::Data::kSourceProp) +
+              "\" property and it must be a string"));
 
   return src_loc.getString();
 }
@@ -138,14 +141,11 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
     case QueryDataTableType::SQLQUERY:
       switch (tableTypes.first) {
         case QueryDataTableBaseType::BASIC_VBO:
-          return std::make_shared<SqlQueryDataTableJSON>(
-              ctx, tableName, json_loc.getValueRef(), json_loc.getPathRef());
+          return std::make_shared<SqlQueryDataTableJSON>(ctx, tableName, json_loc);
         case QueryDataTableBaseType::POLY:
-          return std::make_shared<SqlQueryPolyDataTableJSON>(
-              ctx, tableName, json_loc.getValueRef(), json_loc.getPathRef());
+          return std::make_shared<SqlQueryPolyDataTableJSON>(ctx, tableName, json_loc);
         case QueryDataTableBaseType::LINE:
-          return std::make_shared<SqlQueryLineDataTableJSON>(
-              ctx, tableName, json_loc.getValueRef(), json_loc.getPathRef());
+          return std::make_shared<SqlQueryLineDataTableJSON>(ctx, tableName, json_loc);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               json_loc.getValueRef(),
@@ -158,8 +158,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
         case QueryDataTableBaseType::BASIC_VBO:
           return std::make_shared<DataTable>(ctx,
                                              tableName,
-                                             json_loc.getValueRef(),
-                                             json_loc.getPathRef(),
+                                             json_loc,
                                              tableTypes.second,
                                              ctx->doHitTest(),
                                              DataTable::VboType::INTERLEAVED);
@@ -167,8 +166,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
         case QueryDataTableBaseType::POLY:
           return std::make_shared<PolyDataTable>(ctx,
                                                  tableName,
-                                                 json_loc.getValueRef(),
-                                                 json_loc.getPathRef(),
+                                                 json_loc,
                                                  tableTypes.second,
                                                  ctx->doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
@@ -176,8 +174,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
         case QueryDataTableBaseType::LINE:
           return std::make_shared<LineDataTable>(ctx,
                                                  tableName,
-                                                 json_loc.getValueRef(),
-                                                 json_loc.getPathRef(),
+                                                 json_loc,
                                                  tableTypes.second,
                                                  ctx->doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
@@ -191,8 +188,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
     case QueryDataTableType::SOURCED:
       switch (tableTypes.first) {
         case QueryDataTableBaseType::BASIC_VBO:
-          return std::make_shared<QuerySourceDataTable>(
-              ctx, tableName, json_loc.getValueRef(), json_loc.getPathRef());
+          return std::make_shared<QuerySourceDataTable>(ctx, tableName, json_loc);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               json_loc.getValueRef(),

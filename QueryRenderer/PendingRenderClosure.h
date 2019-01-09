@@ -26,23 +26,23 @@ struct ExecuteStepResult {
 
 class PendingRenderClosure {
  public:
-  typedef std::function<RenderQueryParseData(const Catalog_Namespace::SessionInfo&,
-                                             RenderInfo*,
-                                             RenderQueryExecuteTimer&,
-                                             Executor*,
-                                             const std::string&,
-                                             const rapidjson::Value*,
-                                             const RenderQuerySpecialtyType)>
-      PendingQueryParseCB;
+  using PendingQueryParseCB =
+      std::function<RenderQueryParseData(const Catalog_Namespace::SessionInfo&,
+                                         RenderInfo*,
+                                         RenderQueryExecuteTimer&,
+                                         Executor*,
+                                         const std::string&,
+                                         const ::QueryRenderer::JSONLocation*,
+                                         const RenderQuerySpecialtyType)>;
 
-  typedef std::function<RenderQueryExecuteData(const Catalog_Namespace::SessionInfo&,
-                                               RenderInfo*,
-                                               RenderQueryExecuteTimer&,
-                                               Executor*,
-                                               const std::string&,
-                                               const rapidjson::Value*,
-                                               const RenderQuerySpecialtyType)>
-      PendingQueryExecCB;
+  using PendingQueryExecCB =
+      std::function<RenderQueryExecuteData(const Catalog_Namespace::SessionInfo&,
+                                           RenderInfo*,
+                                           RenderQueryExecuteTimer&,
+                                           Executor*,
+                                           const std::string&,
+                                           const ::QueryRenderer::JSONLocation*,
+                                           const RenderQuerySpecialtyType)>;
 
   static PendingRenderClosure* create(const int64_t node_idx,
                                       std::unique_ptr<RelAlgExecutor>& ra_executor,

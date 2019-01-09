@@ -215,6 +215,9 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
                          false,
                          false,
                          mapd_handler->mapd_parameters_.gpu_input_mem_limit};
+  if (co.device_type_ == ExecutorDeviceType::CPU && render_info->useCudaBuffers()) {
+    render_info->setForceNonInSituData();
+  }
   const auto exe_result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
   const auto could_run_insitu =
       render_info

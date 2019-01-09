@@ -143,14 +143,12 @@ static void bindPctUniforms(::GfxDriver::GL::GLShader* activeShader,
                             const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
   CHECK(scalePtr && pctCatValPtr &&
         (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
-  activeShader->setUniformAttribute(
+  activeShader->setUniformAttribute<T>(
       scalePtr->getPctAccumCategoryUniformName() + extraSuffix,
       pctCatValPtr->getVal<T>());
-  if (pctMarginValPtr) {
-    activeShader->setUniformAttribute(
-        scalePtr->getPctAccumMarginUniformName() + extraSuffix,
-        pctMarginValPtr->getVal<T>());
-  }
+  activeShader->setUniformAttribute<T>(
+      scalePtr->getPctAccumMarginUniformName() + extraSuffix,
+      pctMarginValPtr ? pctMarginValPtr->getVal<T>() : (T)0);
 }
 
 void BaseScale::bindPctAccumulatorUniforms(

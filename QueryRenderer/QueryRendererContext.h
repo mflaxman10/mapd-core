@@ -16,7 +16,7 @@
 
 namespace QueryRenderer {
 
-typedef std::vector<GeomConfigShPtr> GeomConfigVector;
+using MarkConfigVector = std::vector<BaseMark*>;
 
 class QueryRendererContext {
  public:
@@ -87,7 +87,8 @@ class QueryRendererContext {
   JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 
-  const GeomConfigVector getGeomConfigsForPassIdx(const uint16_t passIdx) const;
+  const MarkConfigVector getMarkConfigsForPassIdx(const uint16_t passIdx) const;
+
   size_t getNumTotalMarks() const;
   size_t getNumAggRenderableMarks() const;
   size_t getNumSoloAggRenderableMarks() const;
@@ -152,8 +153,10 @@ class QueryRendererContext {
   friend class QueryRenderer;
 
  private:
+  using MarkUqPtrVector = std::vector<BaseMarkUqPtr>;
+
   struct ProjectionName {};
-  typedef boost::multi_index_container<
+  using ProjectionConfigMap = boost::multi_index_container<
       ProjectionShPtr,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -161,12 +164,11 @@ class QueryRendererContext {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<ProjectionName>,
               boost::multi_index::
-                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
-      ProjectionConfigMap;
-  typedef ProjectionConfigMap::index<ProjectionName>::type ProjectionConfigMap_by_name;
+                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>;
+  using ProjectionConfigMap_by_name = ProjectionConfigMap::index<ProjectionName>::type;
 
   struct ScaleName {};
-  typedef boost::multi_index_container<
+  using ScaleConfigMap = boost::multi_index_container<
       ScaleShPtr,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -175,23 +177,21 @@ class QueryRendererContext {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<ScaleName>,
               boost::multi_index::
-                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>
-      ScaleConfigMap;
+                  const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>>>;
 
-  typedef ScaleConfigMap::index<ScaleName>::type ScaleConfigMap_by_name;
+  using ScaleConfigMap_by_name = ScaleConfigMap::index<ScaleName>::type;
 
   // extracts a data table's type as a key
   struct DataTableTypeKey {
     // result_type typedef required by boost
-    typedef int result_type;
-
+    using result_type = int;
     result_type operator()(
         const QueryDataTableJSONShPtr& table) const;  // operator() must be const
   };
 
   struct DataTableName {};
   struct DataTableType {};
-  typedef boost::multi_index_container<
+  using DataTableMap = boost::multi_index_container<
       QueryDataTableJSONShPtr,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -203,20 +203,17 @@ class QueryRendererContext {
                   const_mem_fun<JSONRefObject, std::string, &JSONRefObject::getName>>,
 
           boost::multi_index::hashed_non_unique<boost::multi_index::tag<DataTableType>,
-                                                DataTableTypeKey>>>
-      DataTableMap;
+                                                DataTableTypeKey>>>;
 
-  typedef DataTableMap::index<DataTableName>::type DataTableMap_by_name;
-  typedef DataTableMap::index<DataTableType>::type DataTableMap_by_type;
+  using DataTableMap_by_name = DataTableMap::index<DataTableName>::type;
+  using DataTableMap_by_type = DataTableMap::index<DataTableType>::type;
 
-  typedef std::shared_ptr<BaseMark> GeomConfigShPtr;
+  using EventCallbackMap = std::unordered_map<RefCallbackId, RefEventCallback>;
+  using EventCallbacksArray =
+      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>;
 
-  typedef std::unordered_map<RefCallbackId, RefEventCallback> EventCallbackMap;
-  typedef std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>
-      EventCallbacksArray;
-
-  typedef std::unordered_map<std::string, EventCallbacksArray> EventCallbacksByNameMap;
-  typedef std::unordered_map<int, EventCallbacksByNameMap> EventCallbacksMap;
+  using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
+  using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   RootCache& _qrmGpuCache;
@@ -225,7 +222,7 @@ class QueryRendererContext {
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;
   ScaleConfigMap _scaleConfigMap;
-  GeomConfigVector _geomConfigs;
+  MarkUqPtrVector _markConfigs;
 
   std::unordered_set<std::string> _accumulatorScales;
 
@@ -288,7 +285,7 @@ class QueryRendererContext {
   template <typename T>
   class EventedProperty {
     using TParam = typename std::conditional<std::is_fundamental<T>::value, T, T&>::type;
-    typedef std::function<void(const TParam, const TParam)> CallbackFunc;
+    using CallbackFunc = std::function<void(const TParam, const TParam)>;
 
    public:
     EventedProperty() : currval() {}

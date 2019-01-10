@@ -277,9 +277,9 @@ void DistributedRenderBufferCompositor::render(
                   deviceContext, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
 
-              auto geomConfigs = ctx->getGeomConfigsForPassIdx(i);
-              CHECK(geomConfigs.size() >= 1 && geomConfigs[0]->hasAccumulator());
-              auto scalePtr = geomConfigs[0]->getAccumulatorScale();
+              auto markConfigs = ctx->getMarkConfigsForPassIdx(i);
+              CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
+              auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
               scalePtr->_initGpuResources(ctx.get(), true);
 

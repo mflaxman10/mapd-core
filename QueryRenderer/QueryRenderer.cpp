@@ -543,27 +543,25 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
         size_t i;
         for (i = 0; i < mark_loc.size(); ++i) {
           const auto mark_item_loc = mark_loc[i];
-          if (i == _ctx->_geomConfigs.size()) {
-            GeomConfigShPtr geomConfigPtr = createMark(mark_item_loc, _ctx);
-
-            _ctx->_geomConfigs.push_back(geomConfigPtr);
+          if (i == _ctx->_markConfigs.size()) {
+            _ctx->_markConfigs.emplace_back(createMark(mark_item_loc, _ctx));
           } else {
             // do an update
-            if (_ctx->_geomConfigs[i]->getType() !=
+            if (_ctx->_markConfigs[i]->getType() !=
                 getMarkTypeFromJSONObj(mark_item_loc)) {
-              _ctx->_geomConfigs[i] = createMark(mark_item_loc, _ctx);
+              _ctx->_markConfigs[i] = createMark(mark_item_loc, _ctx);
             } else {
-              _ctx->_geomConfigs[i]->updateFromJSONObj(mark_item_loc.getValueRef(),
+              _ctx->_markConfigs[i]->updateFromJSONObj(mark_item_loc.getValueRef(),
                                                        mark_item_loc.getPathRef());
             }
           }
         }
 
-        if (i < _ctx->_geomConfigs.size()) {
-          _ctx->_geomConfigs.resize(i);
+        if (i < _ctx->_markConfigs.size()) {
+          _ctx->_markConfigs.resize(i);
         }
       } else {
-        _ctx->_geomConfigs.clear();
+        _ctx->_markConfigs.clear();
       }
     }
 
@@ -594,9 +592,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
     std::unordered_set<std::string> visitedAccumulators;
     std::string activeAccumulator, currAccumulator;
 
-    for (size_t i = 0; i < _ctx->_geomConfigs.size(); ++i) {
-      if (_ctx->_geomConfigs[i]->hasAccumulator()) {
-        currAccumulator = _ctx->_geomConfigs[i]->getAccumulatorScaleName();
+    for (size_t i = 0; i < _ctx->_markConfigs.size(); ++i) {
+      if (_ctx->_markConfigs[i]->hasAccumulator()) {
+        currAccumulator = _ctx->_markConfigs[i]->getAccumulatorScaleName();
         if (activeAccumulator != currAccumulator) {
           activeAccumulator = currAccumulator;
           auto rtnPair = visitedAccumulators.insert(currAccumulator);
@@ -875,8 +873,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
   auto doDepthTest = ctx->doDepthTest();
   std::set<GpuId> passGpus;
 
-  for (size_t i = 0; i < ctx->_geomConfigs.size(); ++i) {
-    currScale = ctx->_geomConfigs[i]->getAccumulatorScale();
+  for (size_t i = 0; i < ctx->_markConfigs.size(); ++i) {
+    currScale = ctx->_markConfigs[i]->getAccumulatorScale();
     if (activeScale) {
       if (activeScale != currScale) {
         // finish the accumulation by running the blending pass
@@ -961,7 +959,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx->_geomConfigs[i]->draw(glContext, gpuId)) {
+      if (ctx->_markConfigs[i]->draw(glContext, gpuId)) {
         passGpus.insert(gpuId);
       }
 
@@ -1844,19 +1842,17 @@ void QueryRenderer::applyProjectionTransforms() const {
   // case where two marks with different projections reference the same data (not allowed,
   // for now)
 
-  for (const auto mark_ptr : _ctx->_geomConfigs) {
-    if (mark_ptr->hasProjection()) {
-      const auto data_ptr = mark_ptr->getDataPtr();
+  for (auto const& mark : _ctx->_markConfigs) {
+    if (mark->hasProjection()) {
+      const auto data_ptr = mark->getDataPtr();
       CHECK(data_ptr);
-      const auto proj_ptr = mark_ptr->getProjection();
+      const auto proj_ptr = mark->getProjection();
       CHECK(proj_ptr);
 // TODO(adb): support spatial projections w/ cuda. We error out here because we can easily
 // catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
-      proj_ptr->applyProjectionTransformToData(data_ptr,
-                                               _ctx->getCudaMgr(),
-                                               _ctx->getRootGpuCache(),
-                                               mark_ptr->getCoordProps());
+      proj_ptr->applyProjectionTransformToData(
+          data_ptr, _ctx->getCudaMgr(), _ctx->getRootGpuCache(), mark->getCoordProps());
 #else
       THROW_RUNTIME_EX(
           "Spatial projection currently not supported in CUDA-disabled builds.");

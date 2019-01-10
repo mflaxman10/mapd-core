@@ -6,7 +6,7 @@
 namespace QueryRenderer {
 
 class BaseMark;
-typedef std::shared_ptr<BaseMark> GeomConfigShPtr;
+using BaseMarkUqPtr = std::unique_ptr<BaseMark>;
 
 class BaseRenderProperty;
 

@@ -60,7 +60,7 @@ void QueryRendererContext::_clear(bool preserveDimensions) {
   _dataTableMap.clear();
   _projectionConfigMap.clear();
   _scaleConfigMap.clear();
-  _geomConfigs.clear();
+  _markConfigs.clear();
   _eventCallbacksMap.clear();
   _jsonCache = nullptr;
 }
@@ -81,8 +81,8 @@ void QueryRendererContext::_updateConfigGpuResources() {
     scalePtr->_initGpuResources(this, false);
   }
 
-  for (auto geomItr : _geomConfigs) {
-    geomItr->_initGpuResources(this, false);
+  for (auto& markItr : _markConfigs) {
+    markItr->_initGpuResources(this, false);
   }
 }
 
@@ -95,8 +95,8 @@ void QueryRendererContext::_postJSONUpdate() {
     scalePtr->_postJSONUpdate();
   }
 
-  for (auto geomItr : _geomConfigs) {
-    geomItr->_postJSONUpdate();
+  for (auto& markItr : _markConfigs) {
+    markItr->_postJSONUpdate();
   }
 }
 
@@ -201,20 +201,20 @@ bool QueryRendererContext::jsonNeedsUpdating() const {
   return false;
 }
 
-const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(
+const MarkConfigVector QueryRendererContext::getMarkConfigsForPassIdx(
     const uint16_t passIdx) const {
-  GeomConfigVector rtn;
+  MarkConfigVector rtn;
 
-  RUNTIME_EX_ASSERT(passIdx <= _geomConfigs.size(),
+  RUNTIME_EX_ASSERT(passIdx <= _markConfigs.size(),
                     "Invalid pass index: " + std::to_string(passIdx) +
-                        ". There is at most " + std::to_string(_geomConfigs.size()) +
+                        ". There is at most " + std::to_string(_markConfigs.size()) +
                         " passes.");
 
   uint16_t passCnt(0);
   std::string activeAccumulator, currAccumulator;
-  for (size_t i = 0; i < _geomConfigs.size(); ++i) {
-    if (_geomConfigs[i]->hasAccumulator()) {
-      currAccumulator = _geomConfigs[i]->getAccumulatorScaleName();
+  for (size_t i = 0; i < _markConfigs.size(); ++i) {
+    if (_markConfigs[i]->hasAccumulator()) {
+      currAccumulator = _markConfigs[i]->getAccumulatorScaleName();
       if (activeAccumulator != currAccumulator) {
         passCnt++;
         activeAccumulator = currAccumulator;
@@ -225,7 +225,7 @@ const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(
     }
 
     if (passCnt == passIdx + 1) {
-      rtn.push_back(_geomConfigs[i]);
+      rtn.push_back(_markConfigs[i].get());
     } else if (passCnt > passIdx) {
       break;
     }
@@ -235,7 +235,7 @@ const GeomConfigVector QueryRendererContext::getGeomConfigsForPassIdx(
 }
 
 size_t QueryRendererContext::getNumTotalMarks() const {
-  return _geomConfigs.size();
+  return _markConfigs.size();
 }
 
 namespace {
@@ -253,8 +253,8 @@ size_t QueryRendererContext::getNumAggRenderableMarks() const {
   // what's not. Perhaps add a bool to BaseQueryDataTableJSON that is true if it's an agg
   // query or not.
   return std::count_if(
-      _geomConfigs.begin(), _geomConfigs.end(), [](const GeomConfigShPtr& geomConfig) {
-        auto dataPtr = geomConfig->getDataPtr();
+      _markConfigs.begin(), _markConfigs.end(), [](const BaseMarkUqPtr& markConfig) {
+        auto dataPtr = markConfig->getDataPtr();
         if (dataPtr) {
           auto queryDataPtr =
               std::dynamic_pointer_cast<const BaseQueryDataTableSQLJSON>(dataPtr);
@@ -268,8 +268,8 @@ size_t QueryRendererContext::getNumAggRenderableMarks() const {
 
 size_t QueryRendererContext::getNumSoloAggRenderableMarks() const {
   return std::count_if(
-      _geomConfigs.begin(), _geomConfigs.end(), [](const GeomConfigShPtr& geomConfig) {
-        const auto dataRefPtrs = geomConfig->getDataRefs();
+      _markConfigs.begin(), _markConfigs.end(), [](const BaseMarkUqPtr& markConfig) {
+        const auto dataRefPtrs = markConfig->getDataRefs();
         for (const auto& dataRefPtr : dataRefPtrs) {
           auto queryDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataRefPtr.get());
           if (!isAggRenderableMark(queryDataPtr)) {
@@ -431,8 +431,8 @@ void QueryRendererContext::unsubscribeFromPropEvent(const PropUpdateCallbackId c
 std::set<GpuId> QueryRendererContext::getUsedGpus() const {
   std::set<GpuId> rtn;
 
-  for (auto& geomConfig : _geomConfigs) {
-    for (auto gpuId : geomConfig->getUsedGpus()) {
+  for (auto& markConfig : _markConfigs) {
+    for (auto gpuId : markConfig->getUsedGpus()) {
       rtn.insert(gpuId);
     }
   }
@@ -645,23 +645,23 @@ std::string QueryRendererContext::getVegaMetaData() const {
   d.SetObject();
   std::unique_ptr<rapidjson::Value> arrval;
   std::unordered_set<std::string> visited_scales;
-  std::for_each(
-      _geomConfigs.begin(),
-      _geomConfigs.end(),
-      [&arrval, &allocator, &visited_scales](const GeomConfigShPtr& geomConfig) {
-        const auto scales = geomConfig->getScaleRefs();
-        for (const auto& scale : scales) {
-          if ((scale->hasDataRef() ||
-               scale->getAccumulatorType() == AccumulatorType::DENSITY) &&
-              visited_scales.find(scale->getName()) == visited_scales.end()) {
-            if (!arrval) {
-              arrval = std::make_unique<rapidjson::Value>(rapidjson::kArrayType);
-            }
-            arrval->PushBack(scale->toJSON(&allocator), allocator);
-            visited_scales.insert(scale->getName());
-          }
-        }
-      });
+  std::for_each(_markConfigs.begin(),
+                _markConfigs.end(),
+                [&arrval, &allocator, &visited_scales](const BaseMarkUqPtr& markConfig) {
+                  const auto scales = markConfig->getScaleRefs();
+                  for (const auto& scale : scales) {
+                    if ((scale->hasDataRef() ||
+                         scale->getAccumulatorType() == AccumulatorType::DENSITY) &&
+                        visited_scales.find(scale->getName()) == visited_scales.end()) {
+                      if (!arrval) {
+                        arrval =
+                            std::make_unique<rapidjson::Value>(rapidjson::kArrayType);
+                      }
+                      arrval->PushBack(scale->toJSON(&allocator), allocator);
+                      visited_scales.insert(scale->getName());
+                    }
+                  }
+                });
   if (arrval) {
     d.AddMember("scales", *arrval, allocator);
   }
@@ -726,8 +726,8 @@ void QueryRendererContext::fireRefEvent(const RefEventType eventType,
 }
 
 void QueryRendererContext::_update() {
-  for (auto& geomConfig : _geomConfigs) {
-    geomConfig->update();
+  for (auto& markConfig : _markConfigs) {
+    markConfig->update();
   }
 }
 

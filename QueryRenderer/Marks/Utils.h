@@ -15,8 +15,8 @@ constexpr char kTypeProp[] = "type";
 }  // namespace JSONSchema_v1
 
 GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc);
-GeomConfigShPtr createMark(const JSONLocation& json_loc,
-                           const QueryRendererContextShPtr& ctx);
+BaseMarkUqPtr createMark(const JSONLocation& json_loc,
+                         const QueryRendererContextShPtr& ctx);
 
 }  // namespace QueryRenderer
 

@@ -29,17 +29,16 @@ class ProjectionShaderPolicy {
 
 class Projection : public JSONRefObject {
  public:
-  Projection(const rapidjson::Value& obj,
-             const rapidjson::Pointer& objPath,
+  Projection(const JSONLocation& json_loc,
              const QueryRendererContextShPtr& ctx,
              const std::string& name = "",
              const ProjectionType type = ProjectionType::UNDEFINED)
-      : JSONRefObject(ctx, RefType::PROJECTION, name, objPath), _type(type) {}
+      : JSONRefObject(ctx, RefType::PROJECTION, name, json_loc.getPathRef())
+      , _type(type) {}
 
   virtual ~Projection() {}
 
-  virtual bool updateFromJSONObj(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath) = 0;
+  virtual bool updateFromJSONObj(const JSONLocation& json_loc) = 0;
 
   virtual void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
@@ -102,18 +101,16 @@ class Projection : public JSONRefObject {
  */
 class MercatorProjection : public Projection {
  public:
-  MercatorProjection(const rapidjson::Value& obj,
-                     const rapidjson::Pointer& objPath,
+  MercatorProjection(const JSONLocation& json_loc,
                      const QueryRendererContextShPtr& ctx,
                      const std::string& name,
                      const ProjectionType type)
-      : Projection(obj, objPath, ctx, name, type) {
-    updateFromJSONObj(obj, objPath);
+      : Projection(json_loc, ctx, name, type) {
+    updateFromJSONObj(json_loc);
     initShaderSource();
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) override;
+  bool updateFromJSONObj(const JSONLocation& json_loc) override;
 
   void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,

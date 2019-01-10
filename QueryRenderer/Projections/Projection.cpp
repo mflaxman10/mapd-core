@@ -3,6 +3,7 @@
 #include "../Data/Utils.h"
 #include "../Utils/CudaUtils.h"
 #include "../Utils/ShaderUtils.h"
+#include "Utils.h"
 
 #include "Mercator/MercatorPolicy.h"
 
@@ -31,58 +32,57 @@ void Projection::updateShaderFunction(
   }
 }
 
-bool MercatorProjection::updateFromJSONObj(const rapidjson::Value& obj,
-                                           const rapidjson::Pointer& objPath) {
-  if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, obj)) {
-    rapidjson::Value::ConstMemberIterator itr;
+bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
+  if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc.getValueRef())) {
+    const auto bounds_loc = json_loc.getMember(JSONSchema_v1::Projections::kBoundsProp);
+    if (bounds_loc.isValid()) {
+      auto get_item_loc = [this](const JSONLocation& array_loc, const size_t idx) {
+        const auto item_loc = array_loc[idx];
+        RUNTIME_EX_ASSERT(
+            item_loc.isNumber(),
+            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
+                                                 item_loc.getValueRef(),
+                                                 "Element must be a number."));
+        return item_loc;
+      };
 
-    std::string boundsProp = "bounds";
+      auto get_bounds = [this, get_item_loc](const JSONLocation& array_loc) {
+        RUNTIME_EX_ASSERT(
+            array_loc.isArray(),
+            RapidJSONUtils::getJsonParseErrorStr(
+                this->_ctx->getRenderSession(),
+                array_loc.getValueRef(),
+                "members of the \"" +
+                    std::string(JSONSchema_v1::Projections::kBoundsProp) +
+                    "\" property for mercator projections must contain arrays."));
 
-    if ((itr = obj.FindMember(boundsProp.c_str())) != obj.MemberEnd()) {
+        RUNTIME_EX_ASSERT(
+            array_loc.size() == 2,
+            RapidJSONUtils::getJsonParseErrorStr(
+                this->_ctx->getRenderSession(),
+                array_loc.getValueRef(),
+                "Coordinate array must be of size 2 and each element must be a number."));
+
+        return std::array<double, 2>({get_item_loc(array_loc, 0).getDouble(),
+                                      get_item_loc(array_loc, 1).getDouble()});
+      };
+
       RUNTIME_EX_ASSERT(
-          itr->value.IsObject(),
+          bounds_loc.isObject(),
           RapidJSONUtils::getJsonParseErrorStr(
               this->_ctx->getRenderSession(),
-              obj,
-              "the \"bounds\" property for mercator projections must be an object."));
+              bounds_loc.getValueRef(),
+              "the \"" + std::string(JSONSchema_v1::Projections::kBoundsProp) +
+                  "\" property for mercator projections must be an object."));
 
-      const rapidjson::Value& boundsObj = itr->value;
-      if ((itr = boundsObj.FindMember("x")) != boundsObj.MemberEnd()) {
-        RUNTIME_EX_ASSERT(itr->value.IsArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getRenderSession(),
-                              boundsObj,
-                              "members of the \"bounds\" property for mercator "
-                              "projections must contain arrays."));
-
-        auto xBoundsArr = itr->value.GetArray();
-        RUNTIME_EX_ASSERT(xBoundsArr.Size() == 2 && xBoundsArr[0].IsNumber() &&
-                              xBoundsArr[1].IsNumber(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getRenderSession(),
-                              itr->value,
-                              "the \"bounds\" property \"x\" array must be of size 2 and "
-                              "each element must be a number."));
-        _xbounds = {xBoundsArr[0].GetDouble(), xBoundsArr[1].GetDouble()};
+      const auto x_loc = bounds_loc.getMember(JSONSchema_v1::Projections::kXProp);
+      if (x_loc.isValid()) {
+        _xbounds = get_bounds(x_loc);
       }
 
-      if ((itr = boundsObj.FindMember("y")) != boundsObj.MemberEnd()) {
-        RUNTIME_EX_ASSERT(itr->value.IsArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getRenderSession(),
-                              obj,
-                              "members of the \"bounds\" property for mercator "
-                              "projections must contain arrays."));
-
-        auto yBoundsArr = itr->value.GetArray();
-        RUNTIME_EX_ASSERT(yBoundsArr.Size() == 2 && yBoundsArr[0].IsNumber() &&
-                              yBoundsArr[1].IsNumber(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getRenderSession(),
-                              itr->value,
-                              "the \"bounds\" property \"y\" array must be of size 2 and "
-                              "each element must be a number."));
-        _ybounds = {yBoundsArr[0].GetDouble(), yBoundsArr[1].GetDouble()};
+      const auto y_loc = bounds_loc.getMember(JSONSchema_v1::Projections::kYProp);
+      if (y_loc.isValid()) {
+        _ybounds = get_bounds(y_loc);
       }
     }
     return true;

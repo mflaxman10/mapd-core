@@ -400,8 +400,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             // update from JSON obj
             // TODO(adb): if we template the projection based on data type, we may need to
             // match the scale ptr type checking below
-            if (projPtr->updateFromJSONObj(proj_item_loc.getValueRef(),
-                                           proj_item_loc.getPathRef())) {
+            if (projPtr->updateFromJSONObj(proj_item_loc)) {
               projectionEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                   projPtr);
             }

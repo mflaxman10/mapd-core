@@ -75,11 +75,8 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
 
   switch (projectionType) {
     case ProjectionType::MERCATOR: {
-      ret = ProjectionShPtr(new MercatorProjection(json_loc.getValueRef(),
-                                                   json_loc.getPathRef(),
-                                                   ctx,
-                                                   projectionName,
-                                                   projectionType));
+      ret = ProjectionShPtr(
+          new MercatorProjection(json_loc, ctx, projectionName, projectionType));
     } break;
     default: {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(

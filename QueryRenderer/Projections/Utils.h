@@ -12,6 +12,10 @@ namespace QueryRenderer {
 
 namespace JSONSchema_v1 {
 namespace Projections {
+// mercator proj props
+constexpr char kBoundsProp[] = "bounds";
+constexpr char kXProp[] = "x";
+constexpr char kYProp[] = "y";
 constexpr char kNameProp[] = "name";
 constexpr char kTypeProp[] = "type";
 }  // namespace Projections

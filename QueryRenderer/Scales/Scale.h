@@ -31,7 +31,7 @@
 
 namespace QueryRenderer {
 
-ScaleInterpType getScaleInterpTypeFromJSONObj(const rapidjson::Value& obj);
+ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc);
 
 struct RenderAccumStats;
 
@@ -59,8 +59,7 @@ class BaseScale : public JSONRefObject {
 
   enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE, THRESHOLD };
 
-  BaseScale(const rapidjson::Value& obj,
-            const rapidjson::Pointer& objPath,
+  BaseScale(const JSONLocation& json_loc,
             const QueryRendererContextShPtr& ctx,
             const std::string& name = "",
             const ScaleType type = ScaleType::UNDEFINED,
@@ -148,8 +147,7 @@ class BaseScale : public JSONRefObject {
     return _pctMarginValPtr;
   }
 
-  virtual bool updateFromJSONObj(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath) = 0;
+  virtual bool updateFromJSONObj(const JSONLocation& json_loc) = 0;
 
   virtual bool hasPropertiesChanged() const { return false; }
   bool hasDomainChangedInSize() const { return _domainSizeChanged; }
@@ -204,8 +202,7 @@ class BaseScale : public JSONRefObject {
 
   std::string _printInfo() const;
 
-  bool _updateAccumulatorFromJSONObj(const rapidjson::Value& obj,
-                                     const rapidjson::Pointer& objPath);
+  bool _updateAccumulatorFromJSONObj(const JSONLocation& json_loc);
   void _setNumAccumulatorVals(const int numAccumulatorVals,
                               const AccumulatorType prevAccumType);
   void _bindUniformsToRenderer(
@@ -386,8 +383,7 @@ class BaseScale : public JSONRefObject {
 template <typename DomainType, typename RangeType>
 class Scale : public BaseScale {
  public:
-  Scale(const rapidjson::Value& obj,
-        const rapidjson::Pointer& objPath,
+  Scale(const JSONLocation& json_loc,
         const QueryRendererContextShPtr& ctx,
         const QueryDataType domainDataType,
         const QueryDataType rangeDataType,
@@ -395,7 +391,7 @@ class Scale : public BaseScale {
         ScaleType type = ScaleType::UNDEFINED,
         bool allowsAccumulator = false,
         uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL))
-      : BaseScale(obj, objPath, ctx, name, type, allowsAccumulator, accumTypeMask)
+      : BaseScale(json_loc, ctx, name, type, allowsAccumulator, accumTypeMask)
       , _domainPtr(this, ctx, true, "domain", domainDataType, false)
       , _rangePtr(this, ctx, false, "range", rangeDataType, true)
       , _nullVal() {
@@ -559,28 +555,24 @@ class Scale : public BaseScale {
   }
 
   std::pair<bool, bool> _updateFromJSONObj(
-      const rapidjson::Value& obj,
-      const rapidjson::Pointer& objPath,
+      const JSONLocation& json_loc,
       std::function<void(const DomainType&)> domainValidateFunc = nullptr,
       std::function<void(const RangeType&)> rangeValidateFunc = nullptr) {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 
-    if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
+    if (!_ctx->isJSONCacheUpToDate(_jsonPath, json_loc.getValueRef())) {
       cacheUpdated = true;
       RUNTIME_EX_ASSERT(
-          obj.IsObject(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(), obj, "scale items must be objects."));
+          json_loc.isObject(),
+          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                               json_loc.getValueRef(),
+                                               "scale items must be objects."));
 
-      _domainPtr.initializeFromJSONObj(obj,
-                                       objPath,
-                                       _type,
-                                       _domainSizeChanged,
-                                       _domainValsChanged,
-                                       domainValidateFunc);
+      _domainPtr.initializeFromJSONObj(
+          json_loc, _type, _domainSizeChanged, _domainValsChanged, domainValidateFunc);
       _rangePtr.initializeFromJSONObj(
-          obj, objPath, _type, _rangeSizeChanged, _rangeValsChanged, rangeValidateFunc);
+          json_loc, _type, _rangeSizeChanged, _rangeValsChanged, rangeValidateFunc);
 
       domainRangeUpdated = hasDomainDataChanged() || hasRangeDataChanged();
 
@@ -592,23 +584,21 @@ class Scale : public BaseScale {
         _rangeOverrideData.reset();
       }
 
-      // TODO(croot): expose "nullValue" as a constant somewhere;
-      std::string nullstr = "nullValue";
-      rapidjson::Value::ConstMemberIterator mitr;
-
-      if ((mitr = obj.FindMember(nullstr.c_str())) != obj.MemberEnd()) {
-        QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value);
-
+      const auto nullval_loc = json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
+      if (nullval_loc.isValid()) {
+        const auto itemType =
+            RapidJSONUtils::getDataTypeFromJSONObj(nullval_loc.getValueRef());
         RUNTIME_EX_ASSERT(areTypesCompatible(_rangePtr.getType(), itemType),
                           RapidJSONUtils::getJsonParseErrorStr(
                               this->_ctx->getRenderSession(),
-                              mitr->value,
+                              nullval_loc.getValueRef(),
                               "the scale \"" + this->_name + "\" has a range of type " +
                                   to_string(_rangePtr.getType()) +
-                                  " which is not compatible with a \"" + nullstr +
+                                  " which is not compatible with a \"" +
+                                  std::string(JSONSchema_v1::Scales::kNullValueProp) +
                                   "\" of type " + to_string(itemType) + "."));
 
-        _nullVal = this->_rangePtr.getDataValueFromJSONObj(mitr->value);
+        _nullVal = this->_rangePtr.getDataValueFromJSONObj(nullval_loc);
         _useNullVal = true;
       } else {
         // set an undefined default
@@ -617,26 +607,24 @@ class Scale : public BaseScale {
       }
 
       if (_allowsAccumulator) {
-        bool accumUpdated = _updateAccumulatorFromJSONObj(obj, objPath);
-
+        const bool accumUpdated = _updateAccumulatorFromJSONObj(json_loc);
         domainRangeUpdated = domainRangeUpdated || accumUpdated;
-
         QueryDataType dtype = getDomainDataType();
         RUNTIME_EX_ASSERT(
             getAccumulatorType() != AccumulatorType::DENSITY ||
                 dtype == QueryDataType::FLOAT || dtype == QueryDataType::DOUBLE,
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getRenderSession(),
-                obj,
+                json_loc.getValueRef(),
                 "density accumulator scales must have floats/doubles as its domain "
                 "values which are used as percentages of the final accumulation "
                 "counts."));
       }
-    } else if (_jsonPath != objPath) {
+    } else if (_jsonPath != json_loc.getPathRef()) {
       _domainSizeChanged = _domainValsChanged = _rangeSizeChanged = _rangeValsChanged =
           false;
-      _domainPtr.updateJSONPath(objPath, false);
-      _rangePtr.updateJSONPath(objPath, false);
+      _domainPtr.updateJSONPath(json_loc.getPathRef(), false);
+      _rangePtr.updateJSONPath(json_loc.getPathRef(), false);
     }
 
     return std::make_pair(domainRangeUpdated, cacheUpdated);
@@ -747,8 +735,8 @@ class Scale : public BaseScale {
   RangeType _nullVal;
 
  private:
-  void _pushDomainItem(const rapidjson::Value& obj);
-  void _pushRangeItem(const rapidjson::Value& obj);
+  void _pushDomainItem(const JSONLocation& json_loc);
+  void _pushRangeItem(const JSONLocation& json_loc);
 
   void _initGLTypes() {
     _domainTypeGL = _domainPtr.getTypeGL();
@@ -773,16 +761,14 @@ class Scale : public BaseScale {
 template <typename DomainType, typename RangeType>
 class QuantitativeScale : public Scale<DomainType, RangeType> {
  public:
-  QuantitativeScale(const rapidjson::Value& obj,
-                    const rapidjson::Pointer& objPath,
+  QuantitativeScale(const JSONLocation& json_loc,
                     const QueryRendererContextShPtr& ctx,
                     const QueryDataType domainDataType,
                     const QueryDataType rangeDataType,
                     const std::string& name,
                     const ScaleType scaleType,
                     const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : Scale<DomainType, RangeType>(obj,
-                                     objPath,
+      : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
                                      domainDataType,
                                      rangeDataType,
@@ -912,30 +898,23 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   bool _updateQuantitativeFromJSONObj(
-      const rapidjson::Value& obj,
-      const rapidjson::Pointer& objPath,
+      const JSONLocation& json_loc,
       std::function<void(const DomainType&)> domainValidateFunc = nullptr) {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) =
-        this->_updateFromJSONObj(obj, objPath, domainValidateFunc);
+        this->_updateFromJSONObj(json_loc, domainValidateFunc);
 
     if (drUpdated || cacheUpdated) {
-      rapidjson::Value::ConstMemberIterator itr;
-
-      // TODO(croot): move the "clamp" prop name into a const somewhere.
-      std::string clampProp = "clamp";
-
-      bool prevClamp = _useClamp;
-      if ((itr = obj.FindMember("clamp")) != obj.MemberEnd()) {
+      const bool prevClamp = _useClamp;
+      const auto clamp_loc = json_loc.getMember(JSONSchema_v1::Scales::kClampProp);
+      if (clamp_loc.isValid()) {
         RUNTIME_EX_ASSERT(
-            itr->value.IsBool(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                obj,
-                "the \"clamp\" property for linear scales must be a boolean."));
-
-        _useClamp = itr->value.GetBool();
+            clamp_loc.isBool(),
+            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
+                                                 clamp_loc.getValueRef(),
+                                                 "The property must be a boolean."));
+        _useClamp = clamp_loc.getBool();
       } else {
         // TODO(croot): set a const default for _useClamp somewhere
         // Clamping by default makes sense for DENSITY accumulation.
@@ -950,15 +929,14 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
         _clampChanged = false;
       }
 
-      auto interpType = getScaleInterpTypeFromJSONObj(obj);
+      auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
       if (interpType != ScaleInterpType::UNDEFINED) {
         RUNTIME_EX_ASSERT(
             _validateInterpolator(interpType),
             RapidJSONUtils::getJsonParseErrorStr(
                 this->_ctx->getRenderSession(),
-                obj,
-                "the \"interpolator\" property has an invalid type " +
-                    to_string(interpType) + ". " + to_string(this->_type) +
+                json_loc.getValueRef(),
+                "Invalid type " + to_string(interpType) + ". " + to_string(this->_type) +
                     " scales with a range of type " +
                     to_string(this->getRangeDataType()) +
                     " only support the following interpolators: [" +
@@ -975,7 +953,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                    prevAccumType);
     }
 
-    this->_updateState(objPath, cacheUpdated);
+    this->_updateState(json_loc.getPathRef(), cacheUpdated);
 
     return drUpdated;
   }
@@ -1063,29 +1041,26 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class LinearScale : public QuantitativeScale<DomainType, RangeType> {
  public:
-  LinearScale(const rapidjson::Value& obj,
-              const rapidjson::Pointer& objPath,
+  LinearScale(const JSONLocation& json_loc,
               const QueryRendererContextShPtr& ctx,
               const QueryDataType domainDataType,
               const QueryDataType rangeDataType,
               const std::string& name = "",
               const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : QuantitativeScale<DomainType, RangeType>(obj,
-                                                 objPath,
+      : QuantitativeScale<DomainType, RangeType>(json_loc,
                                                  ctx,
                                                  domainDataType,
                                                  rangeDataType,
                                                  name,
                                                  ScaleType::LINEAR,
                                                  interpType) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~LinearScale() {}
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
-    return this->_updateQuantitativeFromJSONObj(obj, objPath);
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
+    return this->_updateQuantitativeFromJSONObj(json_loc);
   }
 
   operator std::string() const final { return "LinearScale" + this->_printInfo(); }
@@ -1094,22 +1069,20 @@ class LinearScale : public QuantitativeScale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class LogScale : public QuantitativeScale<DomainType, RangeType> {
  public:
-  LogScale(const rapidjson::Value& obj,
-           const rapidjson::Pointer& objPath,
+  LogScale(const JSONLocation& json_loc,
            const QueryRendererContextShPtr& ctx,
            const QueryDataType domainDataType,
            const QueryDataType rangeDataType,
            const std::string& name = "",
            const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : QuantitativeScale<DomainType, RangeType>(obj,
-                                                 objPath,
+      : QuantitativeScale<DomainType, RangeType>(json_loc,
                                                  ctx,
                                                  domainDataType,
                                                  rangeDataType,
                                                  name,
                                                  ScaleType::LOG,
                                                  interpType) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~LogScale() {}
@@ -1133,9 +1106,8 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
                                               logFunc);
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
-    return this->_updateQuantitativeFromJSONObj(obj, objPath, validateLogFunc);
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
+    return this->_updateQuantitativeFromJSONObj(json_loc, validateLogFunc);
   }
 
   operator std::string() const final { return "LogScale" + this->_printInfo(); }
@@ -1153,15 +1125,13 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class PowScale : public QuantitativeScale<DomainType, RangeType> {
  public:
-  PowScale(const rapidjson::Value& obj,
-           const rapidjson::Pointer& objPath,
+  PowScale(const JSONLocation& json_loc,
            const QueryRendererContextShPtr& ctx,
            const QueryDataType domainDataType,
            const QueryDataType rangeDataType,
            const std::string& name = "",
            const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : QuantitativeScale<DomainType, RangeType>(obj,
-                                                 objPath,
+      : QuantitativeScale<DomainType, RangeType>(json_loc,
                                                  ctx,
                                                  domainDataType,
                                                  rangeDataType,
@@ -1169,7 +1139,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
                                                  ScaleType::POW,
                                                  interpType)
       , _exponent(1.0) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~PowScale() {}
@@ -1199,23 +1169,17 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     }
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
-    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, obj)) {
-      rapidjson::Value::ConstMemberIterator itr;
-
-      // TODO(croot): move the "exponent" prop name into a const somewhere.
-      std::string expProp = "exponent";
-
-      if ((itr = obj.FindMember(expProp.c_str())) != obj.MemberEnd()) {
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
+    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc.getValueRef())) {
+      const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
+      if (exp_loc.isValid()) {
         RUNTIME_EX_ASSERT(
-            itr->value.IsNumber(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                obj,
-                "the \"exponent\" property for pow scales must be a number."));
+            exp_loc.isNumber(),
+            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
+                                                 exp_loc.getValueRef(),
+                                                 "Expecting a number for pow scales."));
 
-        _exponent = RapidJSONUtils::getNumValFromJSONObj<float>(itr->value);
+        _exponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc.getValueRef());
       } else {
         // TODO(croot): set a const default for _exponent somewhere
         _exponent = DomainType(1);
@@ -1223,7 +1187,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     }
 
     return this->_updateQuantitativeFromJSONObj(
-        obj, objPath, std::bind(validatePowFunc, std::placeholders::_1, _exponent));
+        json_loc, std::bind(validatePowFunc, std::placeholders::_1, _exponent));
   }
 
   operator std::string() const final { return "PowScale" + this->_printInfo(); }
@@ -1279,22 +1243,20 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
  public:
-  SqrtScale(const rapidjson::Value& obj,
-            const rapidjson::Pointer& objPath,
+  SqrtScale(const JSONLocation& json_loc,
             const QueryRendererContextShPtr& ctx,
             const QueryDataType domainDataType,
             const QueryDataType rangeDataType,
             const std::string& name = "",
             const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
-      : QuantitativeScale<DomainType, RangeType>(obj,
-                                                 objPath,
+      : QuantitativeScale<DomainType, RangeType>(json_loc,
                                                  ctx,
                                                  domainDataType,
                                                  rangeDataType,
                                                  name,
                                                  ScaleType::SQRT,
                                                  interpType) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~SqrtScale() {}
@@ -1318,9 +1280,8 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
                                               sqrtFunc);
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
-    return this->_updateQuantitativeFromJSONObj(obj, objPath, sqrtValidateFunc);
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
+    return this->_updateQuantitativeFromJSONObj(json_loc, sqrtValidateFunc);
   }
 
   operator std::string() const final { return "SqrtScale" + this->_printInfo(); }
@@ -1338,14 +1299,12 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class OrdinalScale : public Scale<DomainType, RangeType> {
  public:
-  OrdinalScale(const rapidjson::Value& obj,
-               const rapidjson::Pointer& objPath,
+  OrdinalScale(const JSONLocation& json_loc,
                const QueryRendererContextShPtr& ctx,
                const QueryDataType domainDataType,
                const QueryDataType rangeDataType,
                const std::string& name = "")
-      : Scale<DomainType, RangeType>(obj,
-                                     objPath,
+      : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
                                      domainDataType,
                                      rangeDataType,
@@ -1356,7 +1315,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                                       static_cast<uint8_t>(AccumulatorType::MAX) |
                                       static_cast<uint8_t>(AccumulatorType::BLEND)))
       , _defaultVal() {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~OrdinalScale() {}
@@ -1414,39 +1373,36 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     return shaderCode;
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
 
-    if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, obj)) {
-      // TODO(croot): expose "default" as a constant somewhere;
-      std::string defaultStr = "default";
-      rapidjson::Value::ConstMemberIterator mitr;
-
-      if ((mitr = obj.FindMember(defaultStr.c_str())) != obj.MemberEnd()) {
-        QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value);
-
+    if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, json_loc.getValueRef())) {
+      const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
+      if (default_loc.isValid()) {
+        const auto itemType =
+            RapidJSONUtils::getDataTypeFromJSONObj(default_loc.getValueRef());
         RUNTIME_EX_ASSERT(
             areTypesCompatible(this->_rangePtr.getType(), itemType),
             RapidJSONUtils::getJsonParseErrorStr(
                 this->_ctx->getRenderSession(),
-                mitr->value,
-                "The scale \"" + this->_name + "\" has a type for its \"default\" (" +
+                default_loc.getValueRef(),
+                "The scale \"" + this->_name + "\" has a type for its \"" +
+                    std::string(JSONSchema_v1::Scales::kDefaultProp) + "\" (" +
                     to_string(itemType) + ") that is not the same type as its range (" +
                     to_string(this->_rangePtr.getType()) +
                     "). These types must be equal"));
 
-        _defaultVal = this->_rangePtr.getDataValueFromJSONObj(mitr->value);
+        _defaultVal = this->_rangePtr.getDataValueFromJSONObj(default_loc);
       } else {
         // set an undefined default
         _defaultVal = RangeType();
       }
     }
 
-    this->_updateState(objPath, cacheUpdated);
-    _updateDefaultJSONPath(objPath);
+    this->_updateState(json_loc.getPathRef(), cacheUpdated);
+    _updateDefaultJSONPath(json_loc.getPathRef());
 
     // add an additional accumulator for "defaults"
     if (this->hasAccumulator()) {
@@ -1513,21 +1469,19 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class QuantizeScale : public Scale<DomainType, RangeType> {
  public:
-  QuantizeScale(const rapidjson::Value& obj,
-                const rapidjson::Pointer& objPath,
+  QuantizeScale(const JSONLocation& json_loc,
                 const QueryRendererContextShPtr& ctx,
                 const QueryDataType domainDataType,
                 const QueryDataType rangeDataType,
                 const std::string& name = "")
-      : Scale<DomainType, RangeType>(obj,
-                                     objPath,
+      : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
                                      domainDataType,
                                      rangeDataType,
                                      name,
                                      ScaleType::QUANTIZE,
                                      true) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~QuantizeScale() {}
@@ -1579,12 +1533,11 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
     return shaderCode;
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
-    this->_updateState(objPath, cacheUpdated);
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
+    this->_updateState(json_loc.getPathRef(), cacheUpdated);
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
@@ -1620,21 +1573,19 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 template <typename DomainType, typename RangeType>
 class ThresholdScale : public Scale<DomainType, RangeType> {
  public:
-  ThresholdScale(const rapidjson::Value& obj,
-                 const rapidjson::Pointer& objPath,
+  ThresholdScale(const JSONLocation& json_loc,
                  const QueryRendererContextShPtr& ctx,
                  const QueryDataType domainDataType,
                  const QueryDataType rangeDataType,
                  const std::string& name = "")
-      : Scale<DomainType, RangeType>(obj,
-                                     objPath,
+      : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
                                      domainDataType,
                                      rangeDataType,
                                      name,
                                      ScaleType::THRESHOLD,
                                      true) {
-    updateFromJSONObj(obj, objPath);
+    updateFromJSONObj(json_loc);
   }
 
   ~ThresholdScale() {}
@@ -1684,12 +1635,11 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     return shaderCode;
   }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj,
-                         const rapidjson::Pointer& objPath) final {
+  bool updateFromJSONObj(const JSONLocation& json_loc) final {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(obj, objPath);
-    this->_updateState(objPath, cacheUpdated);
+    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
+    this->_updateState(json_loc.getPathRef(), cacheUpdated);
     validateDomainRangeSizes();
 
     if (this->hasAccumulator()) {

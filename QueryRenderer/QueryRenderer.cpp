@@ -495,8 +495,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
               scaleEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(scalePtr);
             } else {
-              if (scalePtr->updateFromJSONObj(scale_item_loc.getValueRef(),
-                                              scale_item_loc.getPathRef())) {
+              if (scalePtr->updateFromJSONObj(scale_item_loc)) {
                 scaleEvents[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     scalePtr);
               }

@@ -54,8 +54,8 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
       CHECK(dataobj_loc.isValid())
           << RapidJSONUtils::getPointerPath(dataobj_loc.getPathRef());
       bool sizeChanged, valsChanged;
-      std::tie(sizeChanged, valsChanged) = _updateDataFromDataRef(
-          _prntScale->getType(), dataobj_loc.getValueRef(), dataPtr);
+      std::tie(sizeChanged, valsChanged) =
+          _updateDataFromDataRef(_prntScale->getType(), dataobj_loc, dataPtr);
       if (sizeChanged) {
         if (isDomain()) {
           _prntScale->setDomainSizeChanged();
@@ -100,26 +100,27 @@ double ScaleDomainRangeData<ColorRGBA>::getDifference(const double divisor) cons
 
 template <>
 ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(
-    const rapidjson::Value& obj) {
-  return ColorRGBA(ColorUnion(obj.GetString()));
+    const JSONLocation& json_loc) {
+  CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  return ColorRGBA(ColorUnion(json_loc.getString()));
 }
 
 template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::_updateDataFromDataRef(
     const ScaleType type,
-    const rapidjson::Value& dataObj,
+    const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+      _ctx->getRenderSession(),
+      data_loc.getValueRef(),
       "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorRGBA>::_setFromStringValue(const std::string& strVal,
+void ScaleDomainRangeData<ColorRGBA>::_setFromStringValue(const JSONLocation& str_loc,
                                                           ScaleType type) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      "string value \"" + strVal + "\" for scale type " + to_string(type) +
-      " RGBA color domain/range is invalid."));
+  CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
 /*
@@ -134,26 +135,27 @@ double ScaleDomainRangeData<ColorHSL>::getDifference(const double divisor) const
 
 template <>
 ColorHSL ScaleDomainRangeData<ColorHSL>::getDataValueFromJSONObj(
-    const rapidjson::Value& obj) {
-  return ColorHSL(ColorUnion(obj.GetString()));
+    const JSONLocation& json_loc) {
+  CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  return ColorHSL(ColorUnion(json_loc.getString()));
 }
 
 template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::_updateDataFromDataRef(
     const ScaleType type,
-    const rapidjson::Value& dataObj,
+    const JSONLocation& json_loc,
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+      _ctx->getRenderSession(),
+      json_loc.getValueRef(),
       "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorHSL>::_setFromStringValue(const std::string& strVal,
+void ScaleDomainRangeData<ColorHSL>::_setFromStringValue(const JSONLocation& str_loc,
                                                          ScaleType type) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      "string value \"" + strVal + "\" for scale type " + to_string(type) +
-      " HSL color domain/range is invalid."));
+  CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
 /*
@@ -168,26 +170,27 @@ double ScaleDomainRangeData<ColorLAB>::getDifference(const double divisor) const
 
 template <>
 ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(
-    const rapidjson::Value& obj) {
-  return ColorLAB(ColorUnion(obj.GetString()));
+    const JSONLocation& json_loc) {
+  CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  return ColorLAB(ColorUnion(json_loc.getString()));
 }
 
 template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::_updateDataFromDataRef(
     const ScaleType type,
-    const rapidjson::Value& dataObj,
+    const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+      _ctx->getRenderSession(),
+      data_loc.getValueRef(),
       "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorLAB>::_setFromStringValue(const std::string& strVal,
+void ScaleDomainRangeData<ColorLAB>::_setFromStringValue(const JSONLocation& str_loc,
                                                          ScaleType type) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      "string value \"" + strVal + "\" for scale type " + to_string(type) +
-      " LAB color domain/range is invalid."));
+  CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
 /*
@@ -202,26 +205,27 @@ double ScaleDomainRangeData<ColorHCL>::getDifference(const double divisor) const
 
 template <>
 ColorHCL ScaleDomainRangeData<ColorHCL>::getDataValueFromJSONObj(
-    const rapidjson::Value& obj) {
-  return ColorHCL(ColorUnion(obj.GetString()));
+    const JSONLocation& json_loc) {
+  CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  return ColorHCL(ColorUnion(json_loc.getString()));
 }
 
 template <>
 std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::_updateDataFromDataRef(
     const ScaleType type,
-    const rapidjson::Value& dataObj,
+    const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+      _ctx->getRenderSession(),
+      data_loc.getValueRef(),
       "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorHCL>::_setFromStringValue(const std::string& strVal,
+void ScaleDomainRangeData<ColorHCL>::_setFromStringValue(const JSONLocation& str_loc,
                                                          ScaleType type) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      "string value \"" + strVal + "\" for scale type " + to_string(type) +
-      " HCL color domain/range is invalid."));
+  CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
 /*
@@ -236,8 +240,9 @@ double ScaleDomainRangeData<std::string>::getDifference(const double divisor) co
 
 template <>
 std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(
-    const rapidjson::Value& obj) {
-  return obj.GetString();
+    const JSONLocation& json_loc) {
+  CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  return json_loc.getString();
 }
 
 template <>
@@ -267,11 +272,9 @@ std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromSourcedD
 }
 
 template <>
-void ScaleDomainRangeData<std::string>::_setFromStringValue(const std::string& strVal,
+void ScaleDomainRangeData<std::string>::_setFromStringValue(const JSONLocation& str_loc,
                                                             ScaleType type) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      "string value \"" + strVal + "\" for scale type " + to_string(type) +
-      " for string domain/range is invalid. It must be an array of strings."));
+  CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
 /*

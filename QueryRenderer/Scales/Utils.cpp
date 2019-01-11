@@ -14,50 +14,49 @@ using ::GfxDriver::Colors::ColorHSL;
 using ::GfxDriver::Colors::ColorLAB;
 using ::GfxDriver::Colors::ColorRGBA;
 
-std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
+std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContextShPtr& ctx,
                                               const QueryDataTableShPtr& tablePtr) {
   auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
   CHECK(jsonDataPtr);
 
-  rapidjson::Value::ConstMemberIterator mitr;
-  std::string fieldProp = "field", fieldsProp = "fields";
+  JSONLocation field_loc;
   RUNTIME_EX_ASSERT(
-      ((mitr = obj.FindMember(fieldProp.c_str())) != obj.MemberEnd() &&
-       mitr->value.IsString()) ||
-          ((mitr = obj.FindMember(fieldsProp.c_str())) != obj.MemberEnd() &&
-           mitr->value.IsArray() && mitr->value.Size()),
+      ((field_loc = data_loc.getMember(JSONSchema_v1::Scales::kFieldProp)).isValid() &&
+       field_loc.isString()) ||
+          ((field_loc = data_loc.getMember(JSONSchema_v1::Scales::kFieldsProp))
+               .isValid() &&
+           field_loc.isArray() && field_loc.size()),
       RapidJSONUtils::getJsonParseErrorStr(
           ctx->getRenderSession(),
-          obj,
-          "data reference object must have a \"" + fieldProp + "\" (string) or \"" +
-              fieldsProp + "\" (array of strings) property."));
+          field_loc.isValid() ? field_loc.getValueRef() : data_loc.getValueRef(),
+          "data reference object must have a \"" +
+              std::string(JSONSchema_v1::Scales::kFieldProp) + "\" (string) or \"" +
+              std::string(JSONSchema_v1::Scales::kFieldsProp) +
+              "\" (array of strings) property."));
 
   std::vector<std::string> columnNames;
-  if (mitr->value.IsString()) {
-    columnNames = {mitr->value.GetString()};
+  if (field_loc.isString()) {
+    columnNames = {field_loc.getString()};
   } else {
-    for (auto& item : mitr->value.GetArray()) {
+    for (size_t i = 0; i < field_loc.size(); ++i) {
+      const auto field_item_loc = field_loc[i];
       RUNTIME_EX_ASSERT(
-          item.IsString(),
+          field_item_loc.isString(),
           RapidJSONUtils::getJsonParseErrorStr(
               ctx->getRenderSession(),
-              obj,
-              "All items in the \"" + fieldsProp + "\" property must be strings. Item " +
-                  RapidJSONUtils::getObjAsString(item) + " is not a string."));
-      columnNames.emplace_back(item.GetString());
+              field_item_loc.getValueRef(),
+              "All items in the \"" + std::string(JSONSchema_v1::Scales::kFieldsProp) +
+                  "\" property must be strings."));
+      const std::string col_name = field_item_loc.getString();
+      RUNTIME_EX_ASSERT(tablePtr->hasAttribute(col_name),
+                        RapidJSONUtils::getJsonParseErrorStr(
+                            ctx->getRenderSession(),
+                            field_item_loc.getValueRef(),
+                            "\"" + col_name + "\" does not exist in the data table \"" +
+                                jsonDataPtr->getName() + "\"."));
+      columnNames.emplace_back(field_item_loc.getString());
     }
-  }
-
-  for (const auto& col : columnNames) {
-    RUNTIME_EX_ASSERT(
-        tablePtr->hasAttribute(col),
-        RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getRenderSession(),
-            obj,
-            "Attribute \"" + col +
-                "\" in the \"fields\" array does not exist in the data table \"" +
-                jsonDataPtr->getName() + "\"."));
   }
 
   return columnNames;
@@ -88,7 +87,7 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
                         data_loc.getValueRef(),
                         "data table \"" + dataTableName + "\" doesn't exist."));
 
-  auto columnNames = getFieldsFromDataRef(json_loc.getValueRef(), ctx, tablePtr);
+  auto columnNames = getFieldsFromDataRef(json_loc, ctx, tablePtr);
   CHECK(columnNames.size());
 
   auto rtntype = tablePtr->getAttributeType(columnNames[0]);
@@ -237,7 +236,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
     }
   }
 
-  auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc.getValueRef(), *ctx);
+  auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc, *ctx);
   if (accumType == AccumulatorType::DENSITY) {
     domainType =
         RapidJSONUtils::getHigherPriorityDataType(domainType, QueryDataType::FLOAT);
@@ -358,75 +357,41 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
                           const ScaleInterpType interpType = ScaleInterpType::UNDEFINED) {
   switch (scaleType) {
     case ScaleType::LINEAR:
-      return std::make_shared<LinearScale<DomainType, RangeType>>(json_loc.getValueRef(),
-                                                                  json_loc.getPathRef(),
-                                                                  ctx,
-                                                                  domainType,
-                                                                  rangeType,
-                                                                  scaleName,
-                                                                  interpType);
+      return std::make_shared<LinearScale<DomainType, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, interpType);
     case ScaleType::LOG: {
       // TODO(croot): support float?
       // NOTE: DomainType should have been validated before hand
       bool isValid = std::is_same<DomainType, double>::value;
       CHECK(isValid);
-      return std::make_shared<LogScale<double, RangeType>>(json_loc.getValueRef(),
-                                                           json_loc.getPathRef(),
-                                                           ctx,
-                                                           domainType,
-                                                           rangeType,
-                                                           scaleName,
-                                                           interpType);
+      return std::make_shared<LogScale<double, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, interpType);
     }
     case ScaleType::POW: {
       // TODO(croot): support float?
       // NOTE: DomainType should have been validated before hand
       bool isValid = std::is_same<DomainType, double>::value;
       CHECK(isValid);
-      return std::make_shared<PowScale<double, RangeType>>(json_loc.getValueRef(),
-                                                           json_loc.getPathRef(),
-                                                           ctx,
-                                                           domainType,
-                                                           rangeType,
-                                                           scaleName,
-                                                           interpType);
+      return std::make_shared<PowScale<double, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, interpType);
     }
     case ScaleType::SQRT: {
       // TODO(croot): support float?
       // NOTE: DomainType should have been validated before hand
       bool isValid = std::is_same<DomainType, double>::value;
       CHECK(isValid);
-      return std::make_shared<SqrtScale<double, RangeType>>(json_loc.getValueRef(),
-                                                            json_loc.getPathRef(),
-                                                            ctx,
-                                                            domainType,
-                                                            rangeType,
-                                                            scaleName,
-                                                            interpType);
+      return std::make_shared<SqrtScale<double, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, interpType);
     }
     case ScaleType::ORDINAL:
-      return std::make_shared<OrdinalScale<DomainType, RangeType>>(json_loc.getValueRef(),
-                                                                   json_loc.getPathRef(),
-                                                                   ctx,
-                                                                   domainType,
-                                                                   rangeType,
-                                                                   scaleName);
+      return std::make_shared<OrdinalScale<DomainType, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName);
     case ScaleType::QUANTIZE:
       return std::make_shared<QuantizeScale<DomainType, RangeType>>(
-          json_loc.getValueRef(),
-          json_loc.getPathRef(),
-          ctx,
-          domainType,
-          rangeType,
-          scaleName);
+          json_loc, ctx, domainType, rangeType, scaleName);
     case ScaleType::THRESHOLD:
       return std::make_shared<ThresholdScale<DomainType, RangeType>>(
-          json_loc.getValueRef(),
-          json_loc.getPathRef(),
-          ctx,
-          domainType,
-          rangeType,
-          scaleName);
+          json_loc, ctx, domainType, rangeType, scaleName);
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           json_loc.getValueRef(),
@@ -470,7 +435,7 @@ getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc) {
   const auto range_item_loc = range_loc[0];
   CHECK(range_item_loc.isString());
 
-  auto interpType = getScaleInterpTypeFromJSONObj(json_loc.getValueRef());
+  auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
   try {
     colorType = getColorTypeFromScaleInterpType(interpType);
   } catch (::GfxDriver::RenderError& err) {
@@ -481,39 +446,41 @@ getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc) {
   return std::make_pair(colorType, interpType);
 }
 
-AccumulatorType getScaleAccumulatorTypeFromJSONObj(const rapidjson::Value& obj,
+AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
                                                    const QueryRendererContext& ctx) {
-  // TODO(croot): expose "accumulator" as a constant somewhere;
-  static const std::string accumulatorStr = "accumulator";
-  rapidjson::Value::ConstMemberIterator mitr;
-
   auto rtn = AccumulatorType::UNDEFINED;
-  if ((mitr = obj.FindMember(accumulatorStr.c_str())) != obj.MemberEnd()) {
-    QueryDataType itemType = RapidJSONUtils::getDataTypeFromJSONObj(mitr->value, true);
+  const auto accum_loc = json_loc.getMember(JSONSchema_v1::Scales::kAccumulatorProp);
+  if (accum_loc.isValid()) {
+    auto item_type =
+        RapidJSONUtils::getDataTypeFromJSONObj(accum_loc.getValueRef(), true);
 
     RUNTIME_EX_ASSERT(
-        itemType == QueryDataType::STRING,
+        item_type == QueryDataType::STRING,
         RapidJSONUtils::getJsonParseErrorStr(
-            ctx.getRenderSession(), mitr->value, "scale accumulator must be a string."));
+            ctx.getRenderSession(),
+            accum_loc.getValueRef(),
+            "Scale \"" + std::string(JSONSchema_v1::Scales::kAccumulatorProp) +
+                "\" property must be a string."));
 
-    std::string accumTypeStr(makeUpperCase(mitr->value.GetString()));
+    auto accum_type_str = makeUpperCase(accum_loc.getString());
 
-    if (accumTypeStr == "MIN") {
+    if (accum_type_str == "MIN") {
       rtn = AccumulatorType::MIN;
-    } else if (accumTypeStr == "MAX") {
+    } else if (accum_type_str == "MAX") {
       rtn = AccumulatorType::MAX;
-    } else if (accumTypeStr == "BLEND") {
+    } else if (accum_type_str == "BLEND") {
       rtn = AccumulatorType::BLEND;
-    } else if (accumTypeStr == "DENSITY") {
+    } else if (accum_type_str == "DENSITY") {
       rtn = AccumulatorType::DENSITY;
-    } else if (accumTypeStr == "PCT") {
+    } else if (accum_type_str == "PCT") {
       rtn = AccumulatorType::PCT;
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           ctx.getRenderSession(),
-          mitr->value,
-          "scale accumulator \"" + accumTypeStr +
-              "\" is not a supported accumulation type."));
+          accum_loc.getValueRef(),
+          "\"" + accum_loc.getString() +
+              "\" is not a supported type for the scale property \"" +
+              std::string(JSONSchema_v1::Scales::kAccumulatorProp) + "\"."));
     }
   }
 
@@ -628,8 +595,6 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
       scaleType != ScaleType::UNDEFINED,
       RapidJSONUtils::getJsonParseErrorStr(
           json_loc.getValueRef(), "Scale type for \"" + scaleName + "\" is undefined."));
-
-  rapidjson::Value::ConstMemberIterator itr;
 
   QueryDataType domainType = getScaleDomainDataTypeFromJSONObj(json_loc, ctx, scaleType);
   QueryDataType rangeType = getScaleRangeDataTypeFromJSONObj(json_loc, ctx, scaleType);

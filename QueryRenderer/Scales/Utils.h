@@ -24,10 +24,20 @@ constexpr char kRangeProp[] = "range";
 constexpr char kDataProp[] = "data";
 constexpr char kDefaultProp[] = "default";
 constexpr char kNullValueProp[] = "nullValue";
+constexpr char kClampProp[] = "clamp";
+constexpr char kExponentProp[] = "exponent";
+constexpr char kAccumulatorProp[] = "accumulator";
+constexpr char kDensityMinProp[] = "minDensityCnt";
+constexpr char kDensityMaxProp[] = "maxDensityCnt";
+constexpr char kPctCatProp[] = "pctCategory";
+constexpr char kPctCatMarginProp[] = "pctCategoryMargin";
+constexpr char kFieldProp[] = "field";
+constexpr char kFieldsProp[] = "fields";
+constexpr char kInterpolatorProp[] = "interpolator";
 }  // namespace Scales
 }  // namespace JSONSchema_v1
 
-std::vector<std::string> getFieldsFromDataRef(const rapidjson::Value& obj,
+std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContextShPtr& ctx,
                                               const QueryDataTableShPtr& tablePtr);
 
@@ -42,7 +52,7 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
 std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
 getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc);
 
-AccumulatorType getScaleAccumulatorTypeFromJSONObj(const rapidjson::Value& obj,
+AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
                                                    const QueryRendererContext& ctx);
 
 ScaleShPtr createScale(const JSONLocation& json_loc,

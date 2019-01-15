@@ -7,9 +7,7 @@ namespace QueryRenderer {
 
 class SymbolMark : public BaseMark {
  public:
-  SymbolMark(const rapidjson::Value& obj,
-             const rapidjson::Pointer& objPath,
-             const QueryRendererContextShPtr& ctx);
+  SymbolMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
   ~SymbolMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -60,8 +58,7 @@ class SymbolMark : public BaseMark {
   static std::vector<::GfxDriver::GL::IndirectDrawVertexData> geomStrokeData;
 
   BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
 

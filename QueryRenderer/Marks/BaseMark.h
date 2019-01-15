@@ -37,8 +37,7 @@ class BaseMark {
 
   BaseMark(GeomType geomType,
            const QueryRendererContextShPtr& ctx,
-           const rapidjson::Value& obj,
-           const rapidjson::Pointer& objPath,
+           const JSONLocation& obj_loc,
            QueryDataTableBaseType baseType,
            bool mustUseDataRef);
   virtual ~BaseMark();
@@ -71,7 +70,7 @@ class BaseMark {
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
-  bool updateFromJSONObj(const rapidjson::Value& obj, const rapidjson::Pointer& objPath);
+  bool updateFromJSONObj(const JSONLocation& obj_loc);
   void update();
 
   struct CoordAttrInfo2d {
@@ -92,31 +91,28 @@ class BaseMark {
   virtual operator std::string() const = 0;
 
  protected:
-  static rapidjson::Value::ConstMemberIterator initPropFromJSONObj(
-      const QueryRendererContextShPtr& ctx,
-      const QueryDataTableShPtr& dataPtr,
-      const bool dataChanged,
-      const rapidjson::Value& propObj,
-      BaseRenderProperty* prop,
-      const rapidjson::Pointer& propertiesJsonPath,
-      std::function<void(const std::string& propName, const rapidjson::Value&)>
-          validateTypeFunc = nullptr,
-      std::function<void(const rapidjson::Value&)> postUpdateFunc = nullptr,
-      std::function<void(const rapidjson::Value&)> postDataUpdateFunc = nullptr,
-      std::function<void(const rapidjson::Value&)> postUpToDateFunc = nullptr,
-      std::function<void(const rapidjson::Value&)> postEmptyFunc = nullptr);
+  using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
+  using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
+  static JSONLocation initPropFromJSONObj(const QueryRendererContextShPtr& ctx,
+                                          const QueryDataTableShPtr& dataPtr,
+                                          const bool dataChanged,
+                                          const JSONLocation& prop_loc,
+                                          BaseRenderProperty* prop,
+                                          const rapidjson::Pointer& propertiesJsonPath,
+                                          ValidateFunc validateTypeFunc = nullptr,
+                                          JSONParseCBFunc postUpdateFunc = nullptr,
+                                          JSONParseCBFunc postDataUpdateFunc = nullptr,
+                                          JSONParseCBFunc postUpToDateFunc = nullptr,
+                                          JSONParseCBFunc postEmptyFunc = nullptr);
 
   static void initIdPropertyFromJSONObj(BaseMark& mark,
                                         RenderProperty<uint64_t>& id,
                                         const bool dataChanged,
-                                        const rapidjson::Value& propObj);
+                                        const JSONLocation& prop_loc);
 
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-  validateNumPropFunc(BaseMark& mark);
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-  validateColorPropFunc(BaseMark& mark);
-  static std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-  validateEnumPropFunc(BaseMark& mark);
+  static ValidateFunc validateNumPropFunc(BaseMark& mark);
+  static ValidateFunc validateColorPropFunc(BaseMark& mark);
+  static ValidateFunc validateEnumPropFunc(BaseMark& mark);
 
   static std::string addProjectionFuncRegexToProp(const std::string& propName,
                                                   const std::string& propFuncName);
@@ -182,12 +178,9 @@ class BaseMark {
   RenderProperty<float> _y;
   RenderProperty<float> _opacity;
 
-  bool _initFromJSONObj(const rapidjson::Value& obj,
-                        const rapidjson::Pointer& objPath,
-                        bool mustUseDataRef);
+  bool _initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef);
 
-  void _initTransformsFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initTransformsFromJSONObj(const JSONLocation& obj_loc,
                                   const std::vector<CoordAttrInfo2d>& coord_props);
 
   void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
@@ -208,7 +201,7 @@ class BaseMark {
 
   void _insertPropertyCodeInShaderSrcs(
       std::vector<std::string>& shaderSrcs,
-      const BaseRenderPropertyConstSet props,
+      const BaseRenderPropertyConstSet& props,
       const MarkProjectionShaderPolicy& projection_policy,
       const std::string* ssboName = nullptr,
       const std::string* ssboInstanceName = nullptr);
@@ -221,8 +214,7 @@ class BaseMark {
       const bool forceFill,
       const bool forceStroke);
 
-  virtual void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                          const rapidjson::Pointer& objPath,
+  virtual void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool dataChanged,
                                           const bool init) = 0;
   virtual void _updateShader() = 0;

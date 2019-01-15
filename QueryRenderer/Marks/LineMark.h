@@ -7,9 +7,7 @@ namespace QueryRenderer {
 
 class LineMark : public BaseMark {
  public:
-  LineMark(const rapidjson::Value& obj,
-           const rapidjson::Pointer& objpath,
-           const QueryRendererContextShPtr& ctx);
+  LineMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
   ~LineMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -29,8 +27,7 @@ class LineMark : public BaseMark {
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
   bool _doStroke();
   BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
   void _buildShaderSrc(std::vector<std::string>& shaderSrcs,

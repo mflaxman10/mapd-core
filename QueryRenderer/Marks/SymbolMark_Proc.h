@@ -7,9 +7,7 @@ namespace QueryRenderer {
 
 class SymbolMark_Proc : public BaseMark {
  public:
-  SymbolMark_Proc(const rapidjson::Value& obj,
-                  const rapidjson::Pointer& objPath,
-                  const QueryRendererContextShPtr& ctx);
+  SymbolMark_Proc(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
   ~SymbolMark_Proc();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -53,8 +51,7 @@ class SymbolMark_Proc : public BaseMark {
   BaseRenderPropertyConstSet _usedPropsConst;
 
   BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
 

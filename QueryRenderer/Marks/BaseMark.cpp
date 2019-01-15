@@ -1,4 +1,5 @@
 #include "BaseMark.h"
+#include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -38,86 +39,81 @@ OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
   return OptionalStr();
 }
 
-rapidjson::Value::ConstMemberIterator BaseMark::initPropFromJSONObj(
-    const QueryRendererContextShPtr& ctx,
-    const QueryDataTableShPtr& dataPtr,
-    const bool dataChanged,
-    const rapidjson::Value& propObj,
-    BaseRenderProperty* prop,
-    const rapidjson::Pointer& propertiesJsonPath,
-    std::function<void(const std::string& propName, const rapidjson::Value&)>
-        validateTypeFunc,
-    std::function<void(const rapidjson::Value&)> postUpdateFunc,
-    std::function<void(const rapidjson::Value&)> postDataUpdateFunc,
-    std::function<void(const rapidjson::Value&)> postUpToDateFunc,
-    std::function<void(const rapidjson::Value&)> postEmptyFunc) {
+JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContextShPtr& ctx,
+                                           const QueryDataTableShPtr& dataPtr,
+                                           const bool dataChanged,
+                                           const JSONLocation& prop_loc,
+                                           BaseRenderProperty* prop,
+                                           const rapidjson::Pointer& propertiesJsonPath,
+                                           ValidateFunc validateTypeFunc,
+                                           JSONParseCBFunc postUpdateFunc,
+                                           JSONParseCBFunc postDataUpdateFunc,
+                                           JSONParseCBFunc postUpToDateFunc,
+                                           JSONParseCBFunc postEmptyFunc) {
   auto propName = prop->getName();
-  auto mitr = propObj.FindMember(propName.c_str());
-
-  if (mitr != propObj.MemberEnd()) {
+  const auto prop_item_loc = prop_loc.getMember(propName);
+  if (prop_item_loc.isValid()) {
     const auto prevPath = prop->getJsonPath();
-    const auto propJsonPath =
-        propertiesJsonPath.Append(propName.c_str(), propName.length());
-    if (!ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
+    const auto propJsonPath = prop_item_loc.getPathRef();
+    if (!ctx->isJSONCacheUpToDate(prevPath, prop_item_loc.getValueRef())) {
       if (validateTypeFunc) {
-        validateTypeFunc(propName, mitr->value);
+        validateTypeFunc(propName, prop_item_loc);
       }
-      prop->initializeFromJSONObj(mitr->value, propJsonPath, dataPtr);
+      prop->initializeFromJSONObj(prop_item_loc, dataPtr);
       if (postUpdateFunc) {
-        postUpdateFunc(mitr->value);
+        postUpdateFunc(prop_item_loc);
       }
     } else if (dataChanged) {
-      prop->initializeFromJSONObj(mitr->value, propJsonPath, dataPtr);
+      prop->initializeFromJSONObj(prop_item_loc, dataPtr);
       if (postDataUpdateFunc) {
-        postDataUpdateFunc(mitr->value);
+        postDataUpdateFunc(prop_item_loc);
       }
     } else {
       prop->updateJsonPath(propJsonPath);
       if (postUpToDateFunc) {
-        postUpToDateFunc(mitr->value);
+        postUpToDateFunc(prop_item_loc);
       }
     }
   } else {
     // clear the property of all scale/data references
     prop->clear();
     if (postEmptyFunc) {
-      postEmptyFunc(mitr->value);
+      postEmptyFunc(prop_loc);
     }
   }
 
-  return mitr;
+  return prop_item_loc;
 }
 
 void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                          RenderProperty<uint64_t>& id,
                                          const bool dataChanged,
-                                         const rapidjson::Value& propObj) {
+                                         const JSONLocation& prop_loc) {
   if (mark._ctx->doHitTest()) {
     auto propName = id.getName();
-    auto mitr = propObj.FindMember(propName.c_str());
 
     const auto prevPath = id.getJsonPath();
-    if (mitr != propObj.MemberEnd()) {
-      const auto idJsonPath =
-          mark._propertiesJsonPath.Append(propName.c_str(), propName.length());
-      if (!mark._ctx->isJSONCacheUpToDate(prevPath, mitr->value)) {
-        RUNTIME_EX_ASSERT(mitr->value.IsObject(),
+    auto id_loc = prop_loc.getMember(propName.c_str());
+    if (id_loc.isValid()) {
+      const auto idJsonPath = id_loc.getPathRef();
+      if (!mark._ctx->isJSONCacheUpToDate(prevPath, id_loc.getValueRef())) {
+        RUNTIME_EX_ASSERT(id_loc.isObject(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               mark._ctx->getRenderSession(),
-                              mitr->value,
+                              id_loc.getValueRef(),
                               "\"" + propName +
                                   "\" is a special mark property that must be defined by "
                                   "a data reference."));
-        id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
+        id.initializeFromJSONObj(id_loc, mark._dataPtr);
       } else if (dataChanged) {
-        id.initializeFromJSONObj(mitr->value, idJsonPath, mark._dataPtr);
+        id.initializeFromJSONObj(id_loc, mark._dataPtr);
       } else {
         id.updateJsonPath(idJsonPath);
       }
       RUNTIME_EX_ASSERT(id.getDataTablePtr(),
                         RapidJSONUtils::getJsonParseErrorStr(
                             mark._ctx->getRenderSession(),
-                            mitr->value,
+                            id_loc.getValueRef(),
                             "\"" + propName +
                                 "\" is a special mark property that must be defined by a "
                                 "data reference."));
@@ -142,41 +138,41 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
   }
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-BaseMark::validateNumPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
+BaseMark::ValidateFunc BaseMark::validateNumPropFunc(BaseMark& mark) {
+  return [&mark](const std::string& prop_name, const JSONLocation& json_loc) {
+    CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
-        (jsonval.IsObject() || jsonval.IsNumber()),
+        (json_loc.isObject() || json_loc.isNumber()),
         RapidJSONUtils::getJsonParseErrorStr(
             mark._ctx->getRenderSession(),
-            jsonval,
-            "\"" + propName +
+            json_loc.getValueRef(),
+            "\"" + prop_name +
                 "\" mark property must be a scale/data reference or a number."));
   };
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-BaseMark::validateColorPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
-    RUNTIME_EX_ASSERT(
-        (jsonval.IsObject() || jsonval.IsString()) || jsonval.IsInt() || jsonval.IsUint(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            mark._ctx->getRenderSession(),
-            jsonval,
-            "\"" + propName +
-                "\" mark color property must be a scale/data "
-                "reference, a string, or a color packed "
-                "into a 32-bit int/uint."));
+BaseMark::ValidateFunc BaseMark::validateColorPropFunc(BaseMark& mark) {
+  return [&mark](const std::string& prop_name, const JSONLocation& json_loc) {
+    CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+    RUNTIME_EX_ASSERT((json_loc.isObject() || json_loc.isString()) || json_loc.isInt() ||
+                          json_loc.isUint(),
+                      RapidJSONUtils::getJsonParseErrorStr(
+                          mark._ctx->getRenderSession(),
+                          json_loc.getValueRef(),
+                          "\"" + prop_name +
+                              "\" mark color property must be a scale/data "
+                              "reference, a string, or a color packed "
+                              "into a 32-bit int/uint."));
   };
 }
 
-std::function<void(const std::string& propName, const rapidjson::Value& jsonval)>
-BaseMark::validateEnumPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& propName, const rapidjson::Value& jsonval) {
+BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
+  return [&mark](const std::string& propName, const JSONLocation& json_loc) {
+    CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
-        jsonval.IsInt() || jsonval.IsUint64() || jsonval.IsString(),
+        json_loc.isInt() || json_loc.isUint64() || json_loc.isString(),
         RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getRenderSession(),
-                                             jsonval,
+                                             json_loc.getValueRef(),
                                              "\"" + propName +
                                                  "\" mark enum property must be an enum "
                                                  "value (i.e. an int or a string)."));
@@ -185,8 +181,7 @@ BaseMark::validateEnumPropFunc(BaseMark& mark) {
 
 BaseMark::BaseMark(GeomType geomType,
                    const QueryRendererContextShPtr& ctx,
-                   const rapidjson::Value& obj,
-                   const rapidjson::Pointer& objPath,
+                   const JSONLocation& obj_loc,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
     : _type(geomType)
@@ -211,7 +206,7 @@ BaseMark::BaseMark(GeomType geomType,
     , _x(this, "x", ctx)
     , _y(this, "y", ctx)
     , _opacity(this, "opacity", ctx) {
-  _initFromJSONObj(obj, objPath, mustUseDataRef);
+  _initFromJSONObj(obj_loc, mustUseDataRef);
 }
 
 BaseMark::~BaseMark() {
@@ -315,52 +310,47 @@ std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName,
   return projPropStr;
 }
 
-bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
-                                const rapidjson::Pointer& objPath,
-                                bool mustUseDataRef) {
+bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef) {
   bool dataRefChanged = false;
+  CHECK(obj_loc.isValid()) << RapidJSONUtils::getPointerPath(obj_loc.getPathRef());
   RUNTIME_EX_ASSERT(
-      obj.IsObject(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(), obj, "definition for marks must be an object."));
+      obj_loc.isObject(),
+      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                           obj_loc.getValueRef(),
+                                           "definition for marks must be an object."));
 
-  rapidjson::Value::ConstMemberIterator mitr;
-
-  // TODO(croot): move the "from" to a const somewhere
-  std::string fromProp = "from";
+  const auto from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
   QueryDataTableShPtr currDataPtr;
-  if ((mitr = obj.FindMember(fromProp.c_str())) != obj.MemberEnd()) {
-    const rapidjson::Value& fromObj = mitr->value;
-
-    if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, fromObj)) {
+  if (from_loc.isValid()) {
+    if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, from_loc.getValueRef())) {
       RUNTIME_EX_ASSERT(
-          fromObj.IsObject(),
+          from_loc.isObject(),
           RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                               fromObj,
+                                               from_loc.getValueRef(),
                                                "mark data reference must be an object."));
 
+      const auto data_loc = from_loc.getMember(JSONSchema_v1::Marks::kDataProp);
       RUNTIME_EX_ASSERT(
-          (mitr = fromObj.FindMember("data")) != fromObj.MemberEnd() &&
-              mitr->value.IsString(),
+          data_loc.isValid() && data_loc.isString(),
           RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getRenderSession(),
-              fromObj,
-              "mark data reference must contain a \"data\" string property."));
+              data_loc.isValid() ? data_loc.getValueRef() : from_loc.getValueRef(),
+              "mark data reference must contain a \"" +
+                  std::string(JSONSchema_v1::Marks::kDataProp) + "\" string property."));
 
-      currDataPtr = _ctx->getDataTable(mitr->value.GetString());
-
+      currDataPtr = _ctx->getDataTable(data_loc.getString());
       RUNTIME_EX_ASSERT(currDataPtr,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            fromObj,
-                            "Data reference \"" + std::string(mitr->value.GetString()) +
+                            data_loc.getValueRef(),
+                            "Data reference \"" + std::string(data_loc.getString()) +
                                 "\" does not exist in the vega."));
 
       RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            fromObj,
-                            "\"" + std::string(mitr->value.GetString()) + "\" is a " +
+                            data_loc.getValueRef(),
+                            "\"" + std::string(data_loc.getString()) + "\" is a " +
                                 to_string(currDataPtr->getType()) +
                                 " data table. Referencing tables of type " +
                                 to_string(currDataPtr->getType()) +
@@ -369,22 +359,23 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
       RUNTIME_EX_ASSERT(currDataPtr->getBaseType() == _baseType,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            fromObj,
+                            data_loc.getValueRef(),
                             "mark data table reference is the wrong type. It is a " +
                                 to_string(currDataPtr->getBaseType()) + " table but a " +
                                 to_string(_baseType) + " table is required."));
 
       dataRefChanged = (currDataPtr != _dataPtr);
     }
-    _dataPtrJsonPath = objPath.Append(fromProp.c_str(), fromProp.length());
+    _dataPtrJsonPath = from_loc.getPathRef();
   } else {
     dataRefChanged = (_dataPtr != nullptr);
-    RUNTIME_EX_ASSERT(!mustUseDataRef,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          obj,
-                          "A data reference (i.e. \"" + fromProp +
-                              "\") is not defined for mark. It is required."));
+    RUNTIME_EX_ASSERT(
+        !mustUseDataRef,
+        RapidJSONUtils::getJsonParseErrorStr(
+            _ctx->getRenderSession(),
+            obj_loc.getValueRef(),
+            "A data reference (i.e. \"" + std::string(JSONSchema_v1::Marks::kFromProp) +
+                "\") is not defined for mark. It is required."));
   }
 
   if (dataRefChanged) {
@@ -395,19 +386,15 @@ bool BaseMark::_initFromJSONObj(const rapidjson::Value& obj,
 }
 
 void BaseMark::_initTransformsFromJSONObj(
-    const rapidjson::Value& obj,
-    const rapidjson::Pointer& objPath,
+    const JSONLocation& obj_loc,
     const std::vector<CoordAttrInfo2d>& coord_props) {
-  const std::string transformProp = "transform";
-  auto mitr = obj.FindMember(transformProp.c_str());
-  if (mitr != obj.MemberEnd()) {
-    const rapidjson::Value& transformObj = mitr->value;
-
-    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, transformObj)) {
-      RUNTIME_EX_ASSERT(transformObj.IsObject(),
+  const auto xform_loc = obj_loc.getMember(JSONSchema_v1::Marks::kTransformProp);
+  if (xform_loc.isValid()) {
+    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc.getValueRef())) {
+      RUNTIME_EX_ASSERT(xform_loc.isObject(),
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            transformObj,
+                            xform_loc.getValueRef(),
                             "mark transform reference must be an object."));
 
       // TODO(adb): should enumerate supported transformations somewhere -- enum or array
@@ -416,17 +403,18 @@ void BaseMark::_initTransformsFromJSONObj(
       // transform, we will need to ensure that we clear each type of transform
       // independently (if, for example, the user switches from a projection transform to
       // a different type of transform)
-      if ((mitr = transformObj.FindMember("projection")) != transformObj.MemberEnd()) {
-        RUNTIME_EX_ASSERT(
-            mitr->value.IsString(),
-            std::string(*this) +
-                ": The \"projection\" member of a mark transform must be a string.");
-        const auto projectionName = mitr->value.GetString();
+      const auto proj_loc = xform_loc.getMember(JSONSchema_v1::Marks::kProjectionProp);
+      if (proj_loc.isValid()) {
+        RUNTIME_EX_ASSERT(proj_loc.isString(),
+                          std::string(*this) + ": The \"" +
+                              std::string(JSONSchema_v1::Marks::kProjectionProp) +
+                              "\" member of a mark transform must be a string.");
+        const auto projectionName = proj_loc.getString();
         const auto projectionPtr = _ctx->getProjection(projectionName);
         RUNTIME_EX_ASSERT(
             projectionPtr,
             RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                 transformObj,
+                                                 proj_loc.getValueRef(),
                                                  "unable to find projection \"" +
                                                      std::string(projectionName) +
                                                      "\" in projections list for mark."));
@@ -440,7 +428,7 @@ void BaseMark::_initTransformsFromJSONObj(
               coord_prop.getXAttr(),
               RapidJSONUtils::getJsonParseErrorStr(
                   _ctx->getRenderSession(),
-                  mitr->value,
+                  obj_loc.getValueRef(),
                   "Property \"" + coord_prop.x_prop->getName() + "\" at " +
                       RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) +
                       " must reference a data field to support transform projections"));
@@ -449,7 +437,7 @@ void BaseMark::_initTransformsFromJSONObj(
               coord_prop.getYAttr(),
               RapidJSONUtils::getJsonParseErrorStr(
                   _ctx->getRenderSession(),
-                  mitr->value,
+                  obj_loc.getValueRef(),
                   "Property \"" + coord_prop.y_prop->getName() + "\" at " +
                       RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
                       " must reference a data field to support transform projections"));
@@ -465,7 +453,7 @@ void BaseMark::_initTransformsFromJSONObj(
       }
     }
 
-    _transformPtrJsonPath = objPath.Append(transformProp.c_str(), transformProp.length());
+    _transformPtrJsonPath = xform_loc.getPathRef();
   } else {
     _clearTransforms();
     _transformPtrJsonPath = rapidjson::Pointer();
@@ -636,26 +624,25 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
   }
 }
 
-bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj,
-                                 const rapidjson::Pointer& objPath) {
+bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   bool rtn = false;
-  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj)) {
-    const auto dataChanged = BaseMark::_initFromJSONObj(obj, objPath, false);
-    _initPropertiesFromJSONObj(obj, objPath, dataChanged, false);
-    _initTransformsFromJSONObj(obj, objPath, getCoordProps());
+  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj_loc.getValueRef())) {
+    const auto dataChanged = BaseMark::_initFromJSONObj(obj_loc, false);
+    _initPropertiesFromJSONObj(obj_loc, dataChanged, false);
+    _initTransformsFromJSONObj(obj_loc, getCoordProps());
     _initGpuResources(_ctx.get(), false);
     rtn = true;
-  } else if (_jsonPath != objPath) {
+  } else if (_jsonPath != obj_loc.getPathRef()) {
     // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we
     // need to update the paths for this and all sub-objects that manage paths. NOTE: We
     // should never get in here since marks are stored as an array but if we ever change
     // the storage container in the future (i.e. an unordered_map or the like), we'd reach
     // this
     THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" +
-                     RapidJSONUtils::getPointerPath(objPath) +
+                     RapidJSONUtils::getPointerPath(obj_loc.getPathRef()) +
                      "\" is up-to-date, but the path in the JSON has changed from " +
                      RapidJSONUtils::getPointerPath(_jsonPath) + " to " +
-                     RapidJSONUtils::getPointerPath(objPath) +
+                     RapidJSONUtils::getPointerPath(obj_loc.getPathRef()) +
                      ", so the path caches need updating. This "
                      "has yet to be implemented.");
   }
@@ -663,7 +650,7 @@ bool BaseMark::updateFromJSONObj(const rapidjson::Value& obj,
   // TODO(croot): if the obj hasn't changed, but the path has, we need
   // to trickle that path change to all subobjects who cache their
   // json data. How should we handle this?
-  _jsonPath = objPath;
+  _jsonPath = obj_loc.getPathRef();
 
   return rtn;
 }
@@ -1337,7 +1324,7 @@ class ScaleFunctionWriter : public GLSLAbstractPropWriter {
 
 void BaseMark::_insertPropertyCodeInShaderSrcs(
     std::vector<std::string>& shaderSrcs,
-    const BaseRenderPropertyConstSet props,
+    const BaseRenderPropertyConstSet& props,
 
     const MarkProjectionShaderPolicy& projection_policy,
     const std::string* ssboName,

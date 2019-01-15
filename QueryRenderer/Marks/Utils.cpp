@@ -45,20 +45,15 @@ BaseMarkUqPtr createMark(const JSONLocation& json_loc,
 
   switch (getMarkTypeFromJSONObj(json_loc)) {
     case GeomType::POINTS:
-      return std::make_unique<PointMark>(
-          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
+      return std::make_unique<PointMark>(json_loc, ctx);
     case GeomType::POLYS:
-      return std::make_unique<PolyMark>(
-          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
+      return std::make_unique<PolyMark>(json_loc, ctx);
     case GeomType::SYMBOLS:
-      return std::make_unique<SymbolMark_Proc>(
-          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
+      return std::make_unique<SymbolMark_Proc>(json_loc, ctx);
     case GeomType::LINES:
-      return std::make_unique<LineMark>(
-          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
+      return std::make_unique<LineMark>(json_loc, ctx);
     case GeomType::LEGACY_SYMBOLS:
-      return std::make_unique<SymbolMark>(
-          json_loc.getValueRef(), json_loc.getPathRef(), ctx);
+      return std::make_unique<SymbolMark>(json_loc, ctx);
   }
 
   return BaseMarkUqPtr();

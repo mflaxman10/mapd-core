@@ -7,9 +7,7 @@ namespace QueryRenderer {
 
 class PointMark : public BaseMark {
  public:
-  PointMark(const rapidjson::Value& obj,
-            const rapidjson::Pointer& objPath,
-            const QueryRendererContextShPtr& ctx);
+  PointMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
   ~PointMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -25,8 +23,7 @@ class PointMark : public BaseMark {
   BaseRenderPropertyConstSet _usedPropsConst;
 
   BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
   void _updateShader() final;

@@ -1,4 +1,5 @@
 #include "LineMark.h"
+#include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -17,7 +18,6 @@ using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
-using rapidjson::Value;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -25,10 +25,8 @@ inline std::string getLineBlockName() {
 }
 }  // namespace
 
-LineMark::LineMark(const Value& obj,
-                   const rapidjson::Pointer& objPath,
-                   const QueryRendererContextShPtr& ctx)
-    : BaseMark(GeomType::LINES, ctx, obj, objPath, QueryDataTableBaseType::LINE, true)
+LineMark::LineMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx)
+    : BaseMark(GeomType::LINES, ctx, obj_loc, QueryDataTableBaseType::LINE, true)
     , _strokeColor(this, "strokeColor", ctx, true, true)
     , _strokeWidth(this, "strokeWidth", ctx)
     , _strokeOpacity(this, "strokeOpacity", ctx)
@@ -56,10 +54,10 @@ LineMark::LineMark(const Value& obj,
     _usedProps.insert(&_id);
   }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
-  _initPropertiesFromJSONObj(obj, objPath, true, true);
-  _initTransformsFromJSONObj(obj, objPath, getCoordProps());
+  _initPropertiesFromJSONObj(obj_loc, true, true);
+  _initTransformsFromJSONObj(obj_loc, getCoordProps());
   _initGpuResources(_ctx.get(), true);
-  _jsonPath = objPath;
+  _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
 
@@ -69,33 +67,27 @@ BaseRenderPropertyConstSet LineMark::_getUsedProps() const {
   return _usedPropsConst;
 }
 
-void LineMark::_initPropertiesFromJSONObj(const Value& obj,
-                                          const rapidjson::Pointer& objPath,
+void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool dataChanged,
                                           const bool init) {
-  // TODO(croot): move "properties" to a const somewhere
-  std::string propertiesProp = "properties";
-
-  Value::ConstMemberIterator mitr;
-
+  const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
-      (mitr = obj.FindMember(propertiesProp.c_str())) != obj.MemberEnd(),
+      prop_loc.isValid(),
       RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getRenderSession(),
-          obj,
-          "line mark objects must have a \"" + propertiesProp + "\" property."));
-
-  const Value& propObj = mitr->value;
+          prop_loc.getValueRef(),
+          "line mark objects must have a \"" +
+              std::string(JSONSchema_v1::Marks::kPropertiesProp) + "\" property."));
 
   auto prevPath = _propertiesJsonPath;
-  _propertiesJsonPath = objPath.Append(propertiesProp.c_str(), propertiesProp.length());
-  if (!_ctx->isJSONCacheUpToDate(prevPath, propObj) || dataChanged || init) {
+  _propertiesJsonPath = prop_loc.getPathRef();
+  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc.getValueRef()) || dataChanged ||
+      init) {
     RUNTIME_EX_ASSERT(
-        propObj.IsObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            propObj,
-            "The \"" + propertiesProp + "\" property of marks must be a json object."));
+        prop_loc.isObject(),
+        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                             prop_loc.getValueRef(),
+                                             "Property must be a json object."));
 
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
@@ -114,52 +106,55 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                                         std::placeholders::_7);
 
     initPropFunc(
-        propObj,
+        prop_loc,
         &_x,
         objNumCheck,
         nullptr,
         nullptr,
         nullptr,
-        [this, &propObj](const Value& jsonval) {
+        [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getRenderSession(),
-              propObj,
+              prop_loc.getValueRef(),
               "\"" + _x.getName() + "\" mark property must exist for line marks."));
         });
     initPropFunc(
-        propObj,
+        prop_loc,
         &_y,
         objNumCheck,
         nullptr,
         nullptr,
         nullptr,
-        [this, &propObj](const Value& jsonval) {
+        [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
               _ctx->getRenderSession(),
-              propObj,
+              prop_loc.getValueRef(),
               "\"" + _y.getName() + "\" mark property must exist for line marks."));
         });
 
-    initPropFunc(
-        propObj, &_opacity, objNumCheck, nullptr, nullptr, nullptr, [this](const Value&) {
-          _opacity.initializeValue(1.0f);
-        });
+    initPropFunc(prop_loc,
+                 &_opacity,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
 
-    initPropFunc(propObj,
+    initPropFunc(prop_loc,
                  &_strokeWidth,
                  objNumCheck,
                  nullptr,
                  nullptr,
                  nullptr,
-                 [this](const Value&) { _strokeWidth.initializeValue(0); });
+                 [this](const JSONLocation&) { _strokeWidth.initializeValue(0); });
 
-    initPropFunc(propObj,
+    initPropFunc(prop_loc,
                  &_strokeOpacity,
                  objNumCheck,
                  nullptr,
                  nullptr,
                  nullptr,
-                 [this](const Value&) { _strokeOpacity.initializeValue(1.0f); });
+                 [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/strokeOpacity must be a uniform set to 1.0 if accumulation
@@ -175,7 +170,7 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
              !_strokeOpacity.isDataDriven() && _strokeOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getRenderSession(),
-            propObj,
+            prop_loc.getValueRef(),
             "Color property \"" + _strokeColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
                 "\" and \"" + _strokeOpacity.getName() +
@@ -184,39 +179,39 @@ void LineMark::_initPropertiesFromJSONObj(const Value& obj,
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    initPropFunc(propObj,
+    initPropFunc(prop_loc,
                  &_lineJoin,
                  objEnumCheck,
                  nullptr,
                  nullptr,
                  nullptr,
-                 [this](const Value&) {
+                 [this](const JSONLocation&) {
                    _lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
                  });
 
-    initPropFunc(propObj,
+    initPropFunc(prop_loc,
                  &_miterLimit,
                  objNumCheck,
                  nullptr,
                  nullptr,
                  nullptr,
-                 [this](const Value&) {
+                 [this](const JSONLocation&) {
                    // set default miterLimit to 10.0
                    _miterLimit.initializeValue(10.0);
                  });
 
-    initPropFunc(propObj,
+    initPropFunc(prop_loc,
                  &_strokeColor,
                  objColorCheck,
                  nullptr,
                  nullptr,
                  nullptr,
-                 [this](const Value&) {
+                 [this](const JSONLocation&) {
                    _strokeColor.initializeValue(
                        ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
                  });
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, propObj);
+    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());

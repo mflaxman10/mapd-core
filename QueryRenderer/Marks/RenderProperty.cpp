@@ -5,6 +5,7 @@
 #include "../Data/QueryPolyDataTable.h"
 #include "../Scales/Scale.h"
 #include "BaseMark.h"
+#include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
 
@@ -21,62 +22,56 @@ BaseRenderProperty::~BaseRenderProperty() {
   _unsubscribeFromScaleEvent(_scalePtr);
 }
 
-void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
-                                               const rapidjson::Pointer& objPath,
+void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
                                                const QueryDataTableShPtr& dataPtr) {
-  if (obj.IsObject()) {
-    rapidjson::Value::ConstMemberIterator mitr, scalemitr;
-
-    // TODO(croot): move the following prop strings to a const somewhere
-    std::string fieldProp = "field";
-    std::string valueProp = "value";
-    std::string scaleProp = "scale";
-
+  if (obj_loc.isObject()) {
     bool hasData = false;
     bool hasScale = false, updateScale = false;
 
-    if ((scalemitr = obj.FindMember(scaleProp.c_str())) != obj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scalemitr->value)) {
+    const auto scale_loc = obj_loc.getMember(JSONSchema_v1::Marks::kScaleProp);
+    if (scale_loc.isValid()) {
+      if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scale_loc.getValueRef())) {
         RUNTIME_EX_ASSERT(
             _useScale,
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getRenderSession(),
-                obj,
+                scale_loc.getValueRef(),
                 "render property \"" + _name + "\" does not support scale references."));
         updateScale = true;
       } else if (_scalePtr && _ctx->getScale(_scalePtr->getName()) != _scalePtr) {
         updateScale = true;
       }
 
-      _scaleJsonPath = objPath.Append(scaleProp.c_str(), scaleProp.length());
+      _scaleJsonPath = scale_loc.getPathRef();
       hasScale = true;
     } else {
       // need to clear out the _scaleJsonPath
       _scaleJsonPath = rapidjson::Pointer();
     }
 
-    if ((mitr = obj.FindMember(fieldProp.c_str())) != obj.MemberEnd()) {
+    const auto field_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFieldProp);
+    if (field_loc.isValid()) {
       // need to clear out the value path
       _valueJsonPath = rapidjson::Pointer();
 
-      if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, mitr->value) ||
+      if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, field_loc.getValueRef()) ||
           dataPtr != _dataPtr) {
         RUNTIME_EX_ASSERT(
             dataPtr != nullptr,
             RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                 obj,
+                                                 field_loc.getValueRef(),
                                                  "a data reference for the mark is not "
                                                  "defined. Cannot access \"field\"."));
-        RUNTIME_EX_ASSERT(mitr->value.IsString(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              obj,
-                              "\"field\" property for mark must be a string."));
+        RUNTIME_EX_ASSERT(
+            field_loc.isString(),
+            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                                 field_loc.getValueRef(),
+                                                 "Property must be a string."));
 
-        _internalInitFromData(mitr->value.GetString(), dataPtr, hasScale, updateScale);
+        _internalInitFromData(field_loc.getString(), dataPtr, hasScale, updateScale);
       }
 
-      _fieldJsonPath = objPath.Append(fieldProp.c_str(), fieldProp.length());
+      _fieldJsonPath = field_loc.getPathRef();
 
       hasData = true;
     } else {
@@ -84,9 +79,10 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       _clearFieldPath();
     }
 
-    if ((mitr = obj.FindMember(valueProp.c_str())) != obj.MemberEnd()) {
-      if (!_ctx->isJSONCacheUpToDate(_valueJsonPath, mitr->value)) {
-        _initValueFromJSONObj(mitr->value, hasScale, !hasData);
+    const auto value_loc = obj_loc.getMember(JSONSchema_v1::Marks::kValueProp);
+    if (value_loc.isValid()) {
+      if (!_ctx->isJSONCacheUpToDate(_valueJsonPath, value_loc.getValueRef())) {
+        _initValueFromJSONObj(value_loc, hasScale, !hasData);
       } else if (!hasData && _vboInitType == VboInitType::FROM_DATAREF) {
         if (!hasScale) {
           _resetTypes();
@@ -95,7 +91,7 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
         }
         _validateValue(hasScale);
       }
-      _valueJsonPath = objPath.Append(valueProp.c_str(), valueProp.length());
+      _valueJsonPath = value_loc.getPathRef();
 
       hasData = true;
     } else {
@@ -110,7 +106,7 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       // NOTE: not resetting the in/out types as they will be set in
       // the following _initScaleFromJSONobj() call
 
-      _initScaleFromJSONObj(scalemitr->value);
+      _initScaleFromJSONObj(scale_loc);
       _validateScale();
     }
 
@@ -120,7 +116,7 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       RUNTIME_EX_ASSERT(hasData,
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
-                            obj,
+                            obj_loc.getValueRef(),
                             "invalid mark property object. Must contain a data reference "
                             "via a \"field\" property "
                             "or "
@@ -144,7 +140,7 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
       }
     }
 
-    _initFromJSONObj(obj);
+    _initFromJSONObj(obj_loc);
 
   } else {
     // need to clear out the object paths
@@ -153,9 +149,9 @@ void BaseRenderProperty::initializeFromJSONObj(const rapidjson::Value& obj,
 
     _valueJsonPath = rapidjson::Pointer();
     _scaleJsonPath = rapidjson::Pointer();
-    _initValueFromJSONObj(obj, false, true);
+    _initValueFromJSONObj(obj_loc, false, true);
   }
-  _json_path = objPath;
+  _json_path = obj_loc.getPathRef();
 }
 
 bool BaseRenderProperty::initializeFromData(const std::string& attrName,
@@ -760,32 +756,29 @@ void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
   }
 }
 
-void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
+void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
   // TODO: what about offsets / mults for colors?
 
   // NOTE: this function is called by the base class during initialization, so we
   // know at this point that obj is an json Object
-  rapidjson::Value::ConstMemberIterator mitr;
 
   // TODO(croot): move the following prop strings to a const somewhere
-  std::string colorSpaceProp = "colorSpace";
-
-  if ((mitr = obj.FindMember(colorSpaceProp.c_str())) != obj.MemberEnd()) {
+  const auto colorspace_loc = obj_loc.getMember(JSONSchema_v1::Marks::kColorSpaceProp);
+  if (colorspace_loc.isValid()) {
     auto colorType = ::GfxDriver::Colors::ColorType::RGBA;
 
-    RUNTIME_EX_ASSERT(mitr->value.IsString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          mitr->value,
-                          "\"" + colorSpaceProp + "\" color property must be a string"));
+    RUNTIME_EX_ASSERT(colorspace_loc.isString(),
+                      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
+                                                           colorspace_loc.getValueRef(),
+                                                           "Property must be a string"));
 
-    auto colorString = std::string(mitr->value.GetString());
+    auto colorString = std::string(colorspace_loc.getString());
     try {
       colorType = ::GfxDriver::Colors::getColorTypeFromColorPrefix(colorString);
     } catch (::GfxDriver::RenderError& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
           _ctx->getRenderSession(),
-          mitr->value,
+          colorspace_loc.getValueRef(),
           "The string \"" + colorString +
               "\" is not a valid color space. The supported color spaces are: [" +
               boost::algorithm::join(::GfxDriver::Colors::getAllColorPrefixes(), ",") +
@@ -803,7 +796,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
           } catch (::GfxDriver::RenderError& err) {
             THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getRenderSession(),
-                obj,
+                obj_loc.getValueRef(),
                 "The packed color " + std::to_string(packedColor) +
                     " is not a valid packed color. " + err.getDetails()));
           }
@@ -813,7 +806,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
             uniformColor.getType() == colorType,
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getRenderSession(),
-                obj,
+                obj_loc.getValueRef(),
                 "The color space \"" + colorString + "\" does not match the " +
                     ::GfxDriver::Colors::to_string(uniformColor.getType()) +
                     " color space defined by value"));
@@ -827,7 +820,7 @@ void ColorRenderProperty::_initFromJSONObj(const rapidjson::Value& obj) {
             ColorUnion::isValidPackedType(colorType),
             RapidJSONUtils::getJsonParseErrorStr(
                 _ctx->getRenderSession(),
-                obj,
+                obj_loc.getValueRef(),
                 "The data attribute \"" + _vboAttrName +
                     "\" is being used as a packed color, but the color space \"" +
                     colorString +

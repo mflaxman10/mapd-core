@@ -17,9 +17,6 @@
 #include <boost/any.hpp>
 #include <set>
 
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
-
 namespace QueryRenderer {
 
 class BaseRenderProperty {
@@ -55,8 +52,7 @@ class BaseRenderProperty {
 
   virtual ~BaseRenderProperty();
 
-  void initializeFromJSONObj(const rapidjson::Value& obj,
-                             const rapidjson::Pointer& objPath,
+  void initializeFromJSONObj(const JSONLocation& obj_loc,
                              const QueryDataTableShPtr& dataPtr);
 
   bool initializeFromData(const std::string& attrName,
@@ -194,9 +190,9 @@ class BaseRenderProperty {
   RefCallbackId _scaleRefSubscriptionId;
   RefCallbackId _dataRefSubscriptionId;
 
-  virtual void _initScaleFromJSONObj(const rapidjson::Value& obj) = 0;
-  virtual void _initFromJSONObj(const rapidjson::Value& obj) {}
-  virtual void _initValueFromJSONObj(const rapidjson::Value& obj,
+  virtual void _initScaleFromJSONObj(const JSONLocation& obj_loc) = 0;
+  virtual void _initFromJSONObj(const JSONLocation& obj) {}
+  virtual void _initValueFromJSONObj(const JSONLocation& obj_loc,
                                      const bool hasScale,
                                      const bool resetTypes = false) = 0;
   virtual void _validateValue(const bool hasScale) = 0;
@@ -355,18 +351,18 @@ class RenderProperty : public BaseRenderProperty {
   T _mult;
   T _offset;
 
-  void _initScaleFromJSONObj(const rapidjson::Value& obj) {
+  void _initScaleFromJSONObj(const JSONLocation& scale_loc) {
     RUNTIME_EX_ASSERT(
-        obj.IsString(),
+        scale_loc.isString(),
         RapidJSONUtils::getJsonParseErrorStr(
             _ctx->getRenderSession(),
-            obj,
+            scale_loc.getValueRef(),
             "scale reference for mark property \"" + _name + "\" must be a string."));
 
     RUNTIME_EX_ASSERT(_ctx != nullptr && !_scaleConfigPtr && !_scalePtr,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getRenderSession(),
-                          obj,
+                          scale_loc.getValueRef(),
                           "cannot initialize mark property \"" + _name +
                               "\" from a scale. The context is uninitialized or a scale "
                               "is already being referenced."));
@@ -376,12 +372,12 @@ class RenderProperty : public BaseRenderProperty {
     // of values). The latter is easy. We already have the type in T/numComponents of the
     // template. But the data reference is trickier.
 
-    ScaleShPtr scalePtr = _ctx->getScale(obj.GetString());
+    ScaleShPtr scalePtr = _ctx->getScale(scale_loc.getString());
     RUNTIME_EX_ASSERT(scalePtr != nullptr,
                       RapidJSONUtils::getJsonParseErrorStr(
                           _ctx->getRenderSession(),
-                          obj,
-                          "the scale \"" + std::string(obj.GetString()) +
+                          scale_loc.getValueRef(),
+                          "the scale \"" + std::string(scale_loc.getString()) +
                               "\" does not exist in the json."));
 
     _updateScalePtr(scalePtr);
@@ -479,12 +475,11 @@ class RenderProperty : public BaseRenderProperty {
     }
   }
 
-  virtual void _initFromJSONObj(const rapidjson::Value& obj) {
+  virtual void _initFromJSONObj(const JSONLocation& obj_loc) {
     // this is internally called at the appropriate time from
     // the base class's initialization function, so there's
     // no need to check that obj is valid since that should've
     // already been done.
-    rapidjson::Value::ConstMemberIterator mitr;
 
     // TODO(croot) - fill this in with mult/offset json path caches.
     // These values will ultimately act as uniforms, so modifications
@@ -535,13 +530,14 @@ class RenderProperty : public BaseRenderProperty {
     return rtn;
   }
 
-  void _initValueFromJSONObj(const rapidjson::Value& obj,
+  void _initValueFromJSONObj(const JSONLocation& obj_loc,
                              const bool hasScale,
                              const bool resetTypes = false) final {
     if (resetTypes) {
       _resetTypes();
     }
-    _uniformVal = RapidJSONUtils::getAnyDataFromJSONObj(obj, _allowsNonColorStrings);
+    _uniformVal = RapidJSONUtils::getAnyDataFromJSONObj(obj_loc.getValueRef(),
+                                                        _allowsNonColorStrings);
     _validateValue(hasScale);
   }
 
@@ -754,7 +750,7 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnio
   enum class ColorInitType { FROM_STRING = 0, FROM_PACKED_UINT };
   ColorInitType _colorInitType;
 
-  void _initFromJSONObj(const rapidjson::Value& obj) final;
+  void _initFromJSONObj(const JSONLocation& obj_loc) final;
   void _validateValue(const bool hasScale) final;
 };
 

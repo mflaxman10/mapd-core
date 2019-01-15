@@ -549,8 +549,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                 getMarkTypeFromJSONObj(mark_item_loc)) {
               _ctx->_markConfigs[i] = createMark(mark_item_loc, _ctx);
             } else {
-              _ctx->_markConfigs[i]->updateFromJSONObj(mark_item_loc.getValueRef(),
-                                                       mark_item_loc.getPathRef());
+              _ctx->_markConfigs[i]->updateFromJSONObj(mark_item_loc);
             }
           }
         }

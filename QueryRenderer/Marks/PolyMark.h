@@ -7,9 +7,7 @@ namespace QueryRenderer {
 
 class PolyMark : public BaseMark {
  public:
-  PolyMark(const rapidjson::Value& obj,
-           const rapidjson::Pointer& objPath,
-           const QueryRendererContextShPtr& ctx);
+  PolyMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
   ~PolyMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -34,8 +32,7 @@ class PolyMark : public BaseMark {
   bool _doFill();
   bool _doStroke();
   std::set<const BaseRenderProperty*> _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const rapidjson::Value& obj,
-                                  const rapidjson::Pointer& objPath,
+  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
 

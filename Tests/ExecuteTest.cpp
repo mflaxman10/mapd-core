@@ -44,7 +44,7 @@
 using namespace std;
 using namespace TestHelpers;
 
-extern bool g_aggregator;
+bool g_aggregator{false};
 
 extern int g_test_against_columnId_gap;
 extern bool g_enable_smem_group_by;
@@ -4259,7 +4259,7 @@ std::unique_ptr<Importer_NS::Loader> get_loader(const TableDescriptor* td) {
   auto& cat = g_session->getCatalog();
 #ifdef MAPD_EDITION_EE
   std::unique_ptr<Importer_NS::Loader> loader;
-  if (g_aggregator) {
+  if (Catalog_Namespace::SysCatalog::instance().isAggregator()) {
     loader.reset(
         new DistributedLoader(*g_session, td, QueryRunner::get_leaf_aggregator()));
   } else {
@@ -13496,6 +13496,7 @@ int main(int argc, char** argv) {
   if (vm.count("leaf-server")) {
     leaf_servers = boost::any_cast<std::vector<std::string>>(vm["leaf-server"].value());
     g_num_leafs = (leaf_servers.size() > 0) ? leaf_servers.size() : 1;
+    g_aggregator = (leaf_servers.size() > 0);
   }
 
   g_session.reset(

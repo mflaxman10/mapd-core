@@ -3,7 +3,7 @@
 #include "../Data/QueryDataTable.h"
 #include "../Data/QueryLineDataTable.h"
 #include "../Data/QueryPolyDataTable.h"
-#include "../Scales/Scale.h"
+#include "../Scales/BaseScale.h"
 #include "BaseMark.h"
 #include "Utils.h"
 

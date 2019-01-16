@@ -4,7 +4,7 @@
 #include "QueryRenderer.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
-#include "Scales/Scale.h"
+#include "Scales/BaseScale.h"
 
 #include <png.h>
 #include <cstring>

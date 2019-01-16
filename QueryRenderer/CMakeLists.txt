@@ -112,7 +112,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/egl/EglQueryRenderCompositorImpl.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES 
-  Scales/Scale.cpp 
+  Scales/BaseScale.cpp
   Scales/ScaleDomainRangeData.cpp 
   Scales/ScaleRef.cpp 
   Scales/Types.cpp 

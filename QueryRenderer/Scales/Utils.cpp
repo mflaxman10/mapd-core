@@ -1,11 +1,17 @@
 #include "Utils.h"
+#include "Scale.h"
+
+#include "OrdinalScale.h"
+#include "QuantitativeScale.h"
+#include "QuantizeScale.h"
+#include "ThresholdScale.h"
+
 #include <GfxDriver/Colors/ColorHCL.h>
 #include <GfxDriver/Colors/ColorHSL.h>
 #include <GfxDriver/Colors/ColorLAB.h>
 #include <GfxDriver/Colors/ColorRGBA.h>
 #include <boost/any.hpp>
 #include <type_traits>
-#include "Scale.h"
 
 namespace QueryRenderer {
 

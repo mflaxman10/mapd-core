@@ -1,6 +1,6 @@
 #include "ScaleRef.h"
 #include "../Marks/RenderProperty.h"
-#include "Scale.h"
+#include "BaseScale.h"
 
 namespace QueryRenderer {
 

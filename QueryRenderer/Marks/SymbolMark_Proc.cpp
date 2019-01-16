@@ -2,7 +2,7 @@
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/ShaderCompiler/Library.h>
+#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 #include <regex>

@@ -5,7 +5,7 @@
 #include "../Data/Utils.h"
 #include "../QueryRenderManager.h"
 #include "../QueryRendererContext.h"
-#include "../Scales/Scale.h"
+#include "../Scales/BaseScale.h"
 #include "../Scales/ScaleRef.h"
 #include "../Scales/Types.h"
 #include "../Types.h"

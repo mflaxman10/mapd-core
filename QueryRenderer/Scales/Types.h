@@ -37,15 +37,15 @@ enum class AccumulatorType : uint8_t {
 };
 
 class BaseScaleDomainRangeData;
-typedef std::shared_ptr<BaseScaleDomainRangeData> ScaleDomainRangeDataShPtr;
+using ScaleDomainRangeDataShPtr = std::shared_ptr<BaseScaleDomainRangeData>;
 
 class BaseScale;
-typedef std::shared_ptr<BaseScale> ScaleShPtr;
-typedef std::weak_ptr<BaseScale> ScaleWkPtr;
+using ScaleShPtr = std::shared_ptr<BaseScale>;
+using ScaleWkPtr = std::weak_ptr<BaseScale>;
 
 class BaseScaleRef;
-typedef std::shared_ptr<BaseScaleRef> ScaleRefShPtr;
-typedef std::weak_ptr<BaseScaleRef> ScaleRefWkPtr;
+using ScaleRefShPtr = std::shared_ptr<BaseScaleRef>;
+using ScaleRefWkPtr = std::weak_ptr<BaseScaleRef>;
 
 std::string to_string(const ScaleType scaleType);
 std::string to_string(const AccumulatorType accumType);

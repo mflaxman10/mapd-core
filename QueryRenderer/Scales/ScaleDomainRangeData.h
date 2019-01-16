@@ -140,7 +140,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                        size_t size,
                        bool useString = false)
       : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString)
-      , _vectorPtr(new std::vector<T>(size))
+      , _vectorPtr(std::make_shared<std::vector<T>>(size))
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
 
@@ -228,7 +228,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         if (isString) {
           _setFromStringValue(domainrange_loc, type);
         } else {
-          _vectorPtr.reset(new std::vector<T>(domainrange_loc.size()));
+          _vectorPtr = std::make_shared<std::vector<T>>(domainrange_loc.size());
 
           // gather all the items
           for (size_t i = 0; i < domainrange_loc.size(); ++i) {
@@ -377,7 +377,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     const auto prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
     if (!_vectorPtr) {
-      _vectorPtr.reset(new std::vector<T>());
+      _vectorPtr = std::make_shared<std::vector<T>>();
     }
     if (tableType == QueryDataTableType::EMBEDDED) {
       if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
@@ -448,13 +448,13 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       } else {
         max = static_cast<T>(_ctx->getHeight());
       }
-      _vectorPtr.reset(new std::vector<T>({0, max}));
+      _vectorPtr = std::make_shared<std::vector<T>>(std::initializer_list<T>{0, max});
       _setupWidthHeightPropCB(lowercase);
     } else {
       _unsubscribePropCB();
       if (type == ScaleType::ORDINAL && (lowercase == "symbol")) {
-        _vectorPtr.reset(
-            new std::vector<T>(static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE)));
+        _vectorPtr = std::make_shared<std::vector<T>>(
+            static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
         for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
           (*_vectorPtr)[i] = static_cast<T>(i);
         }

@@ -4,6 +4,8 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
+#include <GfxDriver/ShaderCompiler/Builder.h>
+
 #include "../Projections/Projection.h"
 #include "../Scales/Utils.h"
 #include "../Utils/ShaderUtils.h"

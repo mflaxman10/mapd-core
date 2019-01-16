@@ -1,4 +1,4 @@
-#include "../../Scales/Scale.h"
+#include "../../Scales/BaseScale.h"
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -12,6 +12,8 @@
 #include "../QueryFramebuffer.h"
 #include "../QueryRenderSMAAPass.h"
 #include "EglQueryRenderCompositorImpl.h"
+
+#include <boost/algorithm/string/replace.hpp>
 
 using namespace gl;  // note, we need to do this before importing from cudaGL.h
 

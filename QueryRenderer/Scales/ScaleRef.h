@@ -4,7 +4,7 @@
 #include "../Data/Utils.h"
 #include "../Marks/Types.h"
 #include "../Types.h"
-#include "Scale.h"
+#include "BaseScale.h"
 #include "ScaleDomainRangeData.h"
 #include "Types.h"
 #include "Utils.h"
@@ -95,14 +95,14 @@ struct ConvertDomainRangeData {
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(
-        new ScaleDomainRangeData<T>(nullptr,
-                                    ctx,
-                                    srcData->isDomain(),
-                                    srcData->getName(),
-                                    TypeToQueryDataTypeSelector<T>::getQueryDataType(),
-                                    srcVec.size(),
-                                    srcData->useString()));
+    destData = std::make_shared<ScaleDomainRangeData<T>>(
+        nullptr,
+        ctx,
+        srcData->isDomain(),
+        srcData->getName(),
+        TypeToQueryDataTypeSelector<T>::getQueryDataType(),
+        srcVec.size(),
+        srcData->useString());
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       destVec[i] = static_cast<T>(srcVec[i]);
@@ -151,13 +151,13 @@ struct ConvertDomainRangeData<
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData.reset(new ScaleDomainRangeData<T>(nullptr,
-                                               ctx,
-                                               srcData->isDomain(),
-                                               srcData->getName(),
-                                               QueryDataType::COLOR,
-                                               srcVec.size(),
-                                               srcData->useString()));
+    destData = std::make_shared<ScaleDomainRangeData<T>>(nullptr,
+                                                         ctx,
+                                                         srcData->isDomain(),
+                                                         srcData->getName(),
+                                                         QueryDataType::COLOR,
+                                                         srcVec.size(),
+                                                         srcData->useString());
     std::vector<T>& destVec = destData->getVectorDataRef();
     for (size_t i = 0; i < srcVec.size(); ++i) {
       convertColor(srcVec[i], destVec[i]);
@@ -458,7 +458,7 @@ class ScaleRef : public BaseScaleRef {
       if (force || (!isQuantScale && theirPctType != ourPctType) ||
           (isQuantScale && !areTypesCompatible(theirPctType, ourPctType))) {
         if (!_pctCatValPtr) {
-          _pctCatValPtr.reset(new AnyDataType());
+          _pctCatValPtr = std::make_unique<AnyDataType>();
         }
 
         (*_pctCatValPtr) = (*theirPctCat);
@@ -471,7 +471,7 @@ class ScaleRef : public BaseScaleRef {
         const auto& theirPctMargin = _scalePtr->getPctAccumMargin();
         if (theirPctMargin) {
           if (!_pctMarginValPtr) {
-            _pctMarginValPtr.reset(new AnyDataType());
+            _pctMarginValPtr = std::make_unique<AnyDataType>();
           }
 
           (*_pctMarginValPtr) = (*theirPctMargin);
@@ -605,14 +605,14 @@ class ScaleRef : public BaseScaleRef {
 
     if (domainData) {
       auto& vec = domainData->getVectorDataRef();
-      _coercedDomainData.reset(
-          new ScaleDomainRangeData<DomainType>(nullptr,
-                                               _ctx,
-                                               true,
-                                               domainData->getName(),
-                                               _coercedDomainDataType,
-                                               vec.size(),
-                                               domainData->useString()));
+      _coercedDomainData =
+          std::make_shared<ScaleDomainRangeData<DomainType>>(nullptr,
+                                                             _ctx,
+                                                             true,
+                                                             domainData->getName(),
+                                                             _coercedDomainDataType,
+                                                             vec.size(),
+                                                             domainData->useString());
 
       // get data from the executor
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();

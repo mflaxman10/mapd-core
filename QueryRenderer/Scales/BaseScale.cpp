@@ -1,4 +1,4 @@
-#include "Scale.h"
+#include "BaseScale.h"
 #include "ScaleRef.h"
 #include "Utils.h"
 
@@ -8,6 +8,8 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
+
+#include <GfxDriver/ShaderCompiler/Builder.h>
 
 using namespace gl;
 
@@ -443,7 +445,7 @@ void BaseScale::renderAccumulation(
       std::tie(extentTx, accumStats) = accumPool.getInactiveExtentsTx(
           itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }
-    _accumStats.reset(new RenderAccumStats(std::move(accumStats)));
+    _accumStats = std::make_unique<RenderAccumStats>(std::move(accumStats));
   }
 
   // make sure the command buffer is flushed to ensure all previous commands are buffered

@@ -13,7 +13,7 @@
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryRenderSMAAPass.h"
-#include "Scales/Scale.h"
+#include "Scales/BaseScale.h"
 #include "Scales/Utils.h"
 #include "Utils/ProfUtils.h"
 

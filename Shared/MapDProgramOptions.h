@@ -41,6 +41,7 @@ class MapDProgramOptions : public boost::program_options::options_description {
   std::string license_path = {""};
   bool cpu_only = false;
   bool flush_log = true;
+  bool verbose_logging = false;
   bool jit_debug = false;
   bool allow_multifrag = true;
   bool read_only = false;

@@ -2,13 +2,13 @@
 #define QUERYRENDERER_XFORMOP_H_
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <rapidjson/document.h>
 #include <unordered_set>
 #include <vector>
 #include "../../Interop/Types.h"
 #include "../../Types.h"
 #include "../../Utils/AnyDataType.h"
 #include "../../Utils/CudaUtils.h"
+#include "../../Utils/RapidJSONUtils.h"
 #include "Enums.h"
 #include "Types.h"
 #ifdef HAVE_CUDA
@@ -147,7 +147,7 @@ class XformOp {
   static std::string serializeOperatorProps(const XformOp* op);
   static std::string serializeOperatorProps(const XformOp& op);
   static std::pair<OpType, std::string> getOpTypeAndSerializeOperatorFromJSONObj(
-      const rapidjson::Value& json);
+      const JSONLocation& json_loc);
   static std::pair<OpType, std::vector<AnyDataType>> deserializeOperatorAndProps(
       const std::string& serialized_str);
 
@@ -205,7 +205,7 @@ class XformOp {
   virtual void _serializeProps(std::stringstream& ss) const {}
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return {}; }
   static void serializePropsFromJSONObj(std::stringstream& ss,
-                                        const rapidjson::Value& json) {
+                                        const JSONLocation& json_loc) {
     // noop
   }
 };

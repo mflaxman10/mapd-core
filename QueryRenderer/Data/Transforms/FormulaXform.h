@@ -21,12 +21,8 @@ class FormulaXform : public BaseXform {
  private:
   FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
 
-  void _initialize(const XformShPtr& ptr,
-                   const rapidjson::Value& obj,
-                   const rapidjson::Pointer& objPath) final;
-  void _initFromJSONObj(const XformShPtr& ptr,
-                        const rapidjson::Value& obj,
-                        const rapidjson::Pointer& objPath);
+  void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
+  void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
   void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final {}
 
   XformOpShPtr _myop;
@@ -34,8 +30,7 @@ class FormulaXform : public BaseXform {
 
   friend XformShPtr createTransform(const QueryRendererContextShPtr&,
                                     const QueryDataTableShPtr&,
-                                    const rapidjson::Value&,
-                                    const rapidjson::Pointer&);
+                                    const JSONLocation&);
 };
 
 }  // namespace QueryRenderer

@@ -1,6 +1,5 @@
 #include "Utils.h"
 #include "../../QueryRendererContext.h"
-#include "../../Utils/RapidJSONUtils.h"
 #include "AggXform.h"
 #include "Enums.h"
 #include "FormulaXform.h"
@@ -9,49 +8,48 @@ namespace QueryRenderer {
 
 XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
                            const QueryDataTableShPtr& sourceDataPtr,
-                           const rapidjson::Value& obj,
-                           const rapidjson::Pointer& objPath) {
+                           const JSONLocation& obj_loc) {
   CHECK(ctx && sourceDataPtr);
   RUNTIME_EX_ASSERT(
-      obj.IsArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getRenderSession(), obj, "Transforms must be defined by an array"));
+      obj_loc.isArray(),
+      RapidJSONUtils::getJsonParseErrorStr(ctx->getRenderSession(),
+                                           obj_loc.getValueRef(),
+                                           "Transforms must be defined by an array"));
 
-  rapidjson::Value::ConstMemberIterator itr;
-  const std::string typeProp = "type";
   auto currSrcData = sourceDataPtr;
   XformShPtr currXform;
-  for (int i = 0; i < static_cast<int>(obj.Size()); ++i) {
+  for (size_t i = 0; i < obj_loc.size(); ++i) {
+    const auto objitem_loc = obj_loc[i];
     RUNTIME_EX_ASSERT(
-        obj[i].IsObject(),
+        objitem_loc.isObject(),
         RapidJSONUtils::getJsonParseErrorStr(
             ctx->getRenderSession(),
-            obj,
-            "All elements in a transform array must be objects. The element " +
-                RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
+            objitem_loc.getValueRef(),
+            "All elements in a transform array must be objects. The element at index " +
                 std::to_string(i) + " is not an object."));
 
+    const auto type_loc = objitem_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
     RUNTIME_EX_ASSERT(
-        (itr = obj[i].FindMember(typeProp.c_str())) != obj[i].MemberEnd() &&
-            itr->value.IsString(),
+        type_loc.isValid() && type_loc.isString(),
         RapidJSONUtils::getJsonParseErrorStr(
             ctx->getRenderSession(),
-            obj,
-            "Transform object " + RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
-                std::to_string(i) + " has an invalid \"" + typeProp + "\" property. \"" +
-                typeProp + "\" is required and must be one of the strings " +
-                getXformTypesAsStr() + "."));
+            type_loc.isValid() ? type_loc.getValueRef() : objitem_loc.getValueRef(),
+            "Transform object at index " + std::to_string(i) + " has an invalid \"" +
+                std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property. \"" +
+                std::string(JSONSchema_v1::Xform::kTypeProp) +
+                "\" is required and must be one of the strings " + getXformTypesAsStr() +
+                "."));
 
-    auto xformType = convertStringToXformTypeEnum(itr->value.GetString());
+    auto xformType = convertStringToXformTypeEnum(type_loc.getString());
     RUNTIME_EX_ASSERT(
         xformType >= 0,
         RapidJSONUtils::getJsonParseErrorStr(
             ctx->getRenderSession(),
-            obj,
-            "Transform object " + RapidJSONUtils::getObjAsString(obj[i]) + " at index " +
-                std::to_string(i) + " has an invalid \"" + typeProp + "\" property \"" +
-                std::string(itr->value.GetString()) +
-                "\". It must be one of the strings " + getXformTypesAsStr()));
+            type_loc.getValueRef(),
+            "Transform object at index " + std::to_string(i) + " has an invalid \"" +
+                std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property \"" +
+                std::string(type_loc.getString()) + "\". It must be one of the strings " +
+                getXformTypesAsStr()));
 
     switch (static_cast<XformType>(xformType)) {
       case XformType::AGGREGATE:
@@ -65,7 +63,7 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
         break;
     }
 
-    currXform->initialize(currXform, obj[i], objPath.Append(i));
+    currXform->initialize(currXform, objitem_loc);
     currSrcData = std::dynamic_pointer_cast<BaseQueryDataTable>(currXform);
   }
 

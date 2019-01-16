@@ -3,11 +3,9 @@
 
 namespace QueryRenderer {
 
-void BaseXform::initialize(const XformShPtr& ptr,
-                           const rapidjson::Value& obj,
-                           const rapidjson::Pointer& objPath) {
+void BaseXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
   CHECK(ptr.get() == this);
-  _initialize(ptr, obj, objPath);
+  _initialize(ptr, obj_loc);
   _initialized = true;
 }
 

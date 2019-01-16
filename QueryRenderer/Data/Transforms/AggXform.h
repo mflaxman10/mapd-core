@@ -51,12 +51,8 @@ class AggXform : public BaseXform {
  private:
   AggXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
 
-  void _initialize(const XformShPtr& ptr,
-                   const rapidjson::Value& obj,
-                   const rapidjson::Pointer& objPath) final;
-  void _initFromJSONObj(const XformShPtr& ptr,
-                        const rapidjson::Value& obj,
-                        const rapidjson::Pointer& objPath);
+  void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
+  void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
   void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final;
   void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;
 
@@ -66,8 +62,7 @@ class AggXform : public BaseXform {
 
   friend XformShPtr createTransform(const QueryRendererContextShPtr&,
                                     const QueryDataTableShPtr&,
-                                    const rapidjson::Value&,
-                                    const rapidjson::Pointer&);
+                                    const JSONLocation&);
 };
 
 }  // namespace QueryRenderer

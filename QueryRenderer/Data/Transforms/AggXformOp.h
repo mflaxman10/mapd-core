@@ -733,15 +733,15 @@ class AggDistinctHistogramOp : public AggOp {
         : approximate(in_approximate), num_bins(in_num_bins) {
       _validate();
     }
-    Props(const rapidjson::Value& json)
-        : Props(getApproximateFromJSONObj(json), getNumBinsFromJSONObj(json)) {}
+    Props(const JSONLocation& json_loc)
+        : Props(getApproximateFromJSONObj(json_loc), getNumBinsFromJSONObj(json_loc)) {}
     Props(const std::vector<AnyDataType>& deserializedProps);
 
     void serialize(std::stringstream& ss) const;
     static std::vector<AnyDataType> deserialize(std::istringstream& ss);
 
-    static decltype(approximate) getApproximateFromJSONObj(const rapidjson::Value& json);
-    static decltype(num_bins) getNumBinsFromJSONObj(const rapidjson::Value& json);
+    static decltype(approximate) getApproximateFromJSONObj(const JSONLocation& json_loc);
+    static decltype(num_bins) getNumBinsFromJSONObj(const JSONLocation& json_loc);
 
     static inline decltype(approximate) defaultApproximate() { return true; }
     static inline decltype(num_bins) defaultNumBins() { return 1000; }
@@ -824,7 +824,7 @@ class AggDistinctHistogramOp : public AggOp {
     return Props::deserialize(ss);
   }
   static void serializePropsFromJSONObj(std::stringstream& ss,
-                                        const rapidjson::Value& json);
+                                        const JSONLocation& json_loc);
 
   const Props props_;
   friend XformOp;  // friending XformOp to expose the
@@ -852,10 +852,10 @@ class AggQuantileOp : public AggDepOp {
         , include_extrema(in_include_extrema) {
       _validate();
     }
-    Props(const rapidjson::Value& json)
-        : AggDistinctHistogramOp::Props(json)
-        , num_quantiles(getNumQuantilesFromJSONObj(json))
-        , include_extrema(getIncludeExtremaFromJSONObj(json)) {
+    Props(const JSONLocation& json_loc)
+        : AggDistinctHistogramOp::Props(json_loc)
+        , num_quantiles(getNumQuantilesFromJSONObj(json_loc))
+        , include_extrema(getIncludeExtremaFromJSONObj(json_loc)) {
       _validate();
     }
 
@@ -863,9 +863,9 @@ class AggQuantileOp : public AggDepOp {
     static std::vector<AnyDataType> deserialize(std::istringstream& ss);
 
     static decltype(num_quantiles) getNumQuantilesFromJSONObj(
-        const rapidjson::Value& json);
+        const JSONLocation& json_loc);
     static decltype(include_extrema) getIncludeExtremaFromJSONObj(
-        const rapidjson::Value& json);
+        const JSONLocation& json_loc);
 
     static inline decltype(num_quantiles) defaultNumQuantiles() { return 2; }
     static inline decltype(include_extrema) defaultIncludeExtrema() { return false; }
@@ -897,7 +897,7 @@ class AggQuantileOp : public AggDepOp {
   AggQuantileOp(const XformShPtr& prntXform,
                 const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-                const rapidjson::Value& json);
+                const JSONLocation& json_loc);
 
   ~AggQuantileOp() {}
 
@@ -961,7 +961,7 @@ class AggQuantileOp : public AggDepOp {
     return Props::deserialize(ss);
   }
   static void serializePropsFromJSONObj(std::stringstream& ss,
-                                        const rapidjson::Value& json);
+                                        const JSONLocation& json_loc);
 
   const bool is_median_;
   const Props props_;

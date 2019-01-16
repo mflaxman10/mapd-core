@@ -164,8 +164,7 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
       const auto data_loc = _ctx->getJSONObj(xformPath);
       CHECK(data_loc.isValid())
           << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
-      _xformPtr =
-          createTransform(_ctx, _dataPtr, data_loc.getValueRef(), data_loc.getPathRef());
+      _xformPtr = createTransform(_ctx, _dataPtr, data_loc);
       _ctx->fireRefEvent(RefEventType::UPDATE, this);
     } break;
     case RefEventType::REMOVE:
@@ -226,8 +225,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
               std::string(JSONSchema_v1::Data::kTransformProp) +
               "\" property and it must be an array."));
 
-  _xformPtr =
-      createTransform(_ctx, _dataPtr, xform_loc.getValueRef(), xform_loc.getPathRef());
+  _xformPtr = createTransform(_ctx, _dataPtr, xform_loc);
 }
 
 bool QuerySourceDataTable::_initGpuResources(const RootCache& qrmGpuCache) {

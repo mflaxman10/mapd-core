@@ -4,6 +4,7 @@
 #include "AggXformOp.h"
 #include "BaseXform.h"
 #include "FormulaXformOp.h"
+#include "Utils.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
@@ -124,95 +125,99 @@ std::string XformOp::serializeOperatorProps(const XformOp& op) {
 }
 
 std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj(
-    const rapidjson::Value& json) {
+    const JSONLocation& json_loc) {
   std::string whichOpStr;
-  if (json.IsObject()) {
-    rapidjson::Value::ConstMemberIterator optypeitr;
-    if ((optypeitr = json.FindMember("type")) == json.MemberEnd() ||
-        !optypeitr->value.IsString()) {
-      throw std::runtime_error(
-          "Invalid transform operator: " + RapidJSONUtils::getObjAsString(json) +
-          ". Transform operator objects must contain a \"type\" string property.");
+  if (json_loc.isObject()) {
+    const auto optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
+    if (!optype_loc.isValid() || !optype_loc.isString()) {
+      throw std::runtime_error("Invalid transform operator: " +
+                               RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
+                               ". Transform operator objects must contain a \"" +
+                               std::string(JSONSchema_v1::Xform::kTypeProp) +
+                               "\" string property.");
     }
-    whichOpStr = optypeitr->value.GetString();
-  } else if (json.IsString()) {
-    whichOpStr = json.GetString();
+    whichOpStr = optype_loc.getString();
+  } else if (json_loc.isString()) {
+    whichOpStr = json_loc.getString();
   } else {
     throw std::runtime_error(
-        "Invalid transform operator: " + RapidJSONUtils::getObjAsString(json) +
+        "Invalid transform operator: " +
+        RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
         ". Transform operator objects must be a string or an object.");
   }
 
   const auto whichOp = convertStringToOpTypeEnum(whichOpStr);
   if (whichOp < 0) {
-    throw std::runtime_error("Invalid transform operator type: \"" + whichOpStr +
-                             "\" from json" + RapidJSONUtils::getObjAsString(json) + ".");
+    throw std::runtime_error(
+        "Invalid transform operator type: \"" + whichOpStr + "\" from json" +
+        RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + ".");
   }
 
   auto op_type = static_cast<OpType>(whichOp);
   std::stringstream ss;
   ss << serializeOpType(static_cast<OpType>(whichOp));
-  if (json.IsObject()) {
+  if (json_loc.isObject()) {
     switch (op_type) {
       case OpType::COUNT:
-        OpSelector<OpType::COUNT>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::COUNT>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::COUNT_VALID:
-        OpSelector<OpType::COUNT_VALID>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::COUNT_VALID>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::COUNT_MISSING:
-        OpSelector<OpType::COUNT_MISSING>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::COUNT_MISSING>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::SUM:
-        OpSelector<OpType::SUM>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::SUM>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::SQDIFFSUM:
-        OpSelector<OpType::SQDIFFSUM>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::SQDIFFSUM>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::MIN:
-        OpSelector<OpType::MIN>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::MIN>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::MAX:
-        OpSelector<OpType::MAX>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::MAX>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::DISTINCT:
-        OpSelector<OpType::DISTINCT>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::DISTINCT>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::DISTINCT_HISTOGRAM:
-        OpSelector<OpType::DISTINCT_HISTOGRAM>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::DISTINCT_HISTOGRAM>::type::serializePropsFromJSONObj(ss,
+                                                                                json_loc);
         break;
       case OpType::AVG:
-        OpSelector<OpType::AVG>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::AVG>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::VARIANCE:
-        OpSelector<OpType::VARIANCE>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::VARIANCE>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::VARIANCEP:
-        OpSelector<OpType::VARIANCEP>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::VARIANCEP>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::STDDEV:
-        OpSelector<OpType::STDDEV>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::STDDEV>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::STDDEVP:
-        OpSelector<OpType::STDDEVP>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::STDDEVP>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::COUNTDISTINCT:
-        OpSelector<OpType::COUNTDISTINCT>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::COUNTDISTINCT>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::MEDIAN:
-        OpSelector<OpType::MEDIAN>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::MEDIAN>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::QUANTILE:
-        OpSelector<OpType::QUANTILE>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::QUANTILE>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::TOPK:
-        OpSelector<OpType::TOPK>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::TOPK>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::BOTTOMK:
-        OpSelector<OpType::BOTTOMK>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::BOTTOMK>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::FORMULA:
-        OpSelector<OpType::FORMULA>::type::serializePropsFromJSONObj(ss, json);
+        OpSelector<OpType::FORMULA>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
       case OpType::NON_CLIENT_FACING_SEPARATOR:
       case OpType::MAX_OP_TYPE:

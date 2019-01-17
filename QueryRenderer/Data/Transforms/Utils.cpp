@@ -10,11 +10,9 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
                            const QueryDataTableShPtr& sourceDataPtr,
                            const JSONLocation& obj_loc) {
   CHECK(ctx && sourceDataPtr);
-  RUNTIME_EX_ASSERT(
-      obj_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(ctx->getRenderSession(),
-                                           obj_loc.getValueRef(),
-                                           "Transforms must be defined by an array"));
+  RUNTIME_EX_ASSERT(obj_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        obj_loc, "Transforms must be defined by an array"));
 
   auto currSrcData = sourceDataPtr;
   XformShPtr currXform;
@@ -22,18 +20,16 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
     const auto objitem_loc = obj_loc[i];
     RUNTIME_EX_ASSERT(
         objitem_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getRenderSession(),
-            objitem_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            objitem_loc,
             "All elements in a transform array must be objects. The element at index " +
                 std::to_string(i) + " is not an object."));
 
     const auto type_loc = objitem_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
     RUNTIME_EX_ASSERT(
         type_loc.isValid() && type_loc.isString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getRenderSession(),
-            type_loc.isValid() ? type_loc.getValueRef() : objitem_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            type_loc.isValid() ? type_loc : objitem_loc,
             "Transform object at index " + std::to_string(i) + " has an invalid \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property. \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) +
@@ -43,9 +39,8 @@ XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
     auto xformType = convertStringToXformTypeEnum(type_loc.getString());
     RUNTIME_EX_ASSERT(
         xformType >= 0,
-        RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getRenderSession(),
-            type_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            type_loc,
             "Transform object at index " + std::to_string(i) + " has an invalid \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property \"" +
                 std::string(type_loc.getString()) + "\". It must be one of the strings " +

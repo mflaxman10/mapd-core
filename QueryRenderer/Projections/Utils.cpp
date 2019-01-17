@@ -4,19 +4,17 @@
 namespace QueryRenderer {
 
 std::string getProjectionNameFromJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "projection items must be JSON objects."));
+  RUNTIME_EX_ASSERT(json_loc.isObject(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "projection items must be JSON objects."));
 
   const auto name_loc = json_loc.getMember(JSONSchema_v1::Projections::kNameProp);
-  RUNTIME_EX_ASSERT(
-      name_loc.isValid() && name_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          name_loc.isValid() ? name_loc.getValueRef() : json_loc.getValueRef(),
-          "projection objects must contain a \"" +
-              std::string(JSONSchema_v1::Projections::kNameProp) +
-              "\" string property."));
+  RUNTIME_EX_ASSERT(name_loc.isValid() && name_loc.isString(),
+                    RapidJSONUtils::createJsonParseError(
+                        name_loc.isValid() ? name_loc : json_loc,
+                        "projection objects must contain a \"" +
+                            std::string(JSONSchema_v1::Projections::kNameProp) +
+                            "\" string property."));
 
   return name_loc.getString();
 }
@@ -24,16 +22,15 @@ std::string getProjectionNameFromJSONObj(const JSONLocation& json_loc) {
 ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc) {
   ProjectionType rtn = ProjectionType::MERCATOR;
 
-  RUNTIME_EX_ASSERT(
-      json_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "projection items must be JSON objects."));
+  RUNTIME_EX_ASSERT(json_loc.isObject(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "projection items must be JSON objects."));
 
   const auto type_loc = json_loc.getMember(JSONSchema_v1::Projections::kTypeProp);
   if (type_loc.isValid()) {
     RUNTIME_EX_ASSERT(type_loc.isString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          type_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          type_loc,
                           "\"" + std::string(JSONSchema_v1::Projections::kTypeProp) +
                               "\" property in projection objects must be a string."));
 
@@ -42,9 +39,8 @@ ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc) {
     if (strProjType == "mercator") {
       rtn = ProjectionType::MERCATOR;
     } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          type_loc.getValueRef(),
-          "projection type \"" + strProjType + "\" is not a supported type."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          type_loc, "projection type \"" + strProjType + "\" is not a supported type."));
     }
   }
 
@@ -63,8 +59,8 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
 
   RUNTIME_EX_ASSERT(
       projectionName.length() > 0,
-      RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          json_loc,
           "Projections must have a \"" +
               std::string(JSONSchema_v1::Projections::kNameProp) + "\" property."));
 
@@ -79,9 +75,8 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
           new MercatorProjection(json_loc, ctx, projectionName, projectionType));
     } break;
     default: {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(),
-          "Projection type for \"" + projectionName + "\" is undefined."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          json_loc, "Projection type for \"" + projectionName + "\" is undefined."));
     }
   }
 

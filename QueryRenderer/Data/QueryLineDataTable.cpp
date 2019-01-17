@@ -233,8 +233,8 @@ void BaseQueryLineDataTable::_cleanupGpuResources() {
   }
 
   RUNTIME_EX_ASSERT(format_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        format_loc.getValueRef(),
+                    RapidJSONUtils::createJsonParseError(
+                        format_loc,
                         "\"" + std::string(JSONSchema_v1::Data::kFormatProp) +
                             "\" must be an object or string"));
 
@@ -245,8 +245,8 @@ void BaseQueryLineDataTable::_cleanupGpuResources() {
     } else if (layout_loc.getString() == "interleaved") {
       return ::QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED;
     }
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        layout_loc.getValueRef(),
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        layout_loc,
         "\"" + std::string(JSONSchema_v1::Data::kLayoutProp) +
             "\" must be \"interleaved\" or \"sequential\""))
   }
@@ -269,9 +269,9 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
     const std::string col_name = col_loc.getString();
     auto query_col_info_map_itr = query_column_info_map.find(col_name);
     if (query_col_info_map_itr == query_column_info_map.end()) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          col_loc.getValueRef(),
-          "Can not find vertex column with name \"" + col_name +
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          col_loc,
+          "Cannot find vertex column with name \"" + col_name +
               "\" in the query. All vertex columns must be "
               "included in the SQL query for "
               "line rendering."));
@@ -287,12 +287,11 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
            /*is_reference=*/false});
     } else if (item_loc.isObject()) {
       auto from_loc = item_loc.getMember(JSONSchema_v1::Data::kFromProp);
-      RUNTIME_EX_ASSERT(
-          from_loc.isValid() && from_loc.isString(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              from_loc.isValid() ? from_loc.getValueRef() : item_loc.getValueRef(),
-              "Vertex coordinate reference object must contain a \"from\" "
-              "member and it must be a string."));
+      RUNTIME_EX_ASSERT(from_loc.isValid() && from_loc.isString(),
+                        RapidJSONUtils::createJsonParseError(
+                            from_loc.isValid() ? from_loc : item_loc,
+                            "Vertex coordinate reference object must contain a \"from\" "
+                            "member and it must be a string."));
       return ::QueryRenderer::SqlQueryLineJSONParser::LineVertexColumnInfo(
           {from_loc.getString(),
            static_cast<int>(GetIndexForTargetColumn(from_loc)),
@@ -322,8 +321,8 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
                 secondary_vertex_query_indices};
       }
     }
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        format_loc.getValueRef(), "Short-form Line Render only supports LINESTRING"));
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        format_loc, "Short-form Line Render only supports LINESTRING"));
   }
 
   const auto coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
@@ -346,14 +345,13 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
       }
 
     } else if (x_col_obj.is_reference && y_col_obj.is_reference) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          coords_loc.getValueRef(),
-          "The x and y vertex column entries cannot both be references."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          coords_loc, "The x and y vertex column entries cannot both be references."));
     } else {
       // TODO(adb): we could probably remove this limitation. Is there a use case?
       if (x_col_obj.name != y_col_obj.name) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            y_item_loc.getValueRef(),
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            y_item_loc,
             "A referencing column must be in the same position in the coordinates array "
             "as the column it references. "
             "The x column \"" +
@@ -666,43 +664,40 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   RUNTIME_EX_ASSERT(
       format_loc.isValid() && (format_loc.isObject() || format_loc.isString()),
-      RapidJSONUtils::getJsonParseErrorStr(
-          (format_loc.isValid() ? format_loc.getValueRef() : json_loc.getValueRef()),
+      RapidJSONUtils::createJsonParseError(
+          (format_loc.isValid() ? format_loc : json_loc),
           "Line data object \"" + _name + "\" must contain a \"" +
               std::string(JSONSchema_v1::Data::kFormatProp) +
               "\" property and it must be an object or a string"));
 
   if (format_loc.isObject()) {
     const auto coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
-    RUNTIME_EX_ASSERT(
-        coords_loc.isValid() && coords_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            (coords_loc.isValid() ? coords_loc.getValueRef() : format_loc.getValueRef()),
-            "Line data object \"" + _name + "\" must contain a \"" +
-                std::string(JSONSchema_v1::Data::kCoordsProp) +
-                "\" property and it must be an object"));
+    RUNTIME_EX_ASSERT(coords_loc.isValid() && coords_loc.isObject(),
+                      RapidJSONUtils::createJsonParseError(
+                          (coords_loc.isValid() ? coords_loc : format_loc),
+                          "Line data object \"" + _name +
+                              "\" must contain a \"coords\" property "
+                              "and it must be an object"));
 
     const auto x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXProp);
-    RUNTIME_EX_ASSERT(
-        x_loc.isValid() && x_loc.isArray(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            x_loc.isValid() ? x_loc.getValueRef() : coords_loc.getValueRef(),
-            "Line data object \"" + _name +
-                "\" must contain a coords object consisting of arrays of x "
-                "and y indices."));
+    RUNTIME_EX_ASSERT(x_loc.isValid() && x_loc.isArray(),
+                      RapidJSONUtils::createJsonParseError(
+                          x_loc.isValid() ? x_loc : coords_loc,
+                          "Line data object \"" + _name +
+                              "\" must contain a coords object consisting of arrays of x "
+                              "and y indices."));
 
     const auto y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYProp);
-    RUNTIME_EX_ASSERT(
-        y_loc.isValid() && y_loc.isArray(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            y_loc.isValid() ? y_loc.getValueRef() : coords_loc.getValueRef(),
-            "Line data object \"" + _name +
-                "\" must contain a coords object consisting of arrays of x "
-                "and y indices."));
+    RUNTIME_EX_ASSERT(y_loc.isValid() && y_loc.isArray(),
+                      RapidJSONUtils::createJsonParseError(
+                          y_loc.isValid() ? y_loc : coords_loc,
+                          "Line data object \"" + _name +
+                              "\" must contain a coords object consisting of arrays of x "
+                              "and y indices."));
 
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          coords_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          coords_loc,
                           "Line data object \"" + _name +
                               "\" vertex arrays must both be the same size."));
 
@@ -710,8 +705,8 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
       const auto x_array_loc = x_loc[i];
       RUNTIME_EX_ASSERT(
           x_array_loc.isString() || x_array_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              x_array_loc.getValueRef(),
+          RapidJSONUtils::createJsonParseError(
+              x_array_loc,
               "Line data object \"" + _name +
                   "\" coordinates must be either strings (column references) "
                   "or objects (array column references)."));
@@ -719,8 +714,8 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
       const auto y_array_loc = y_loc[i];
       RUNTIME_EX_ASSERT(
           y_array_loc.isString() || y_array_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              y_array_loc.getValueRef(),
+          RapidJSONUtils::createJsonParseError(
+              y_array_loc,
               "Line data object \"" + _name +
                   "\" coordinates must be either strings (column references) "
                   "or objects (array column references)."));
@@ -799,43 +794,42 @@ struct ArrayData2d {
 static JSONLocation validateCoordinate(const JSONLocation& json_loc,
                                        const std::string& coordName) {
   auto coord_loc = json_loc.getMember(coordName);
-  RUNTIME_EX_ASSERT(coord_loc.isValid(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        json_loc.getValueRef(),
-                        "Line data is missing the \"" + coordName + "\" coordinate."));
+  RUNTIME_EX_ASSERT(
+      coord_loc.isValid(),
+      RapidJSONUtils::createJsonParseError(
+          json_loc, "Line data is missing the \"" + coordName + "\" coordinate."));
 
   RUNTIME_EX_ASSERT(
       coord_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          coord_loc.getValueRef(),
-          "Line data for coordinate \"" + coordName + "\" must be an array."));
+      RapidJSONUtils::createJsonParseError(
+          coord_loc, "Line data for coordinate \"" + coordName + "\" must be an array."));
 
-  RUNTIME_EX_ASSERT(coord_loc.size() > 0,
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        coord_loc.getValueRef(),
-                        "Data for line coordinate \"" + coordName + "\" is empty."));
+  RUNTIME_EX_ASSERT(
+      coord_loc.size() > 0,
+      RapidJSONUtils::createJsonParseError(
+          coord_loc, "Data for line coordinate \"" + coordName + "\" is empty."));
 
   const auto first_item_loc = coord_loc[0];
   bool isArray;
   RUNTIME_EX_ASSERT((isArray = first_item_loc.isArray()) || first_item_loc.isNumber(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        coord_loc.getValueRef(),
+                    RapidJSONUtils::createJsonParseError(
+                        coord_loc,
                         "Unsupported type for coordinate \"" + coordName +
                             "\". Coordinates must be arrays of numbers, or arrays of "
                             "arrays of numbers."));
 
   auto array_loc = (isArray ? &first_item_loc : &coord_loc);
   RUNTIME_EX_ASSERT(array_loc->size() >= 2,
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        array_loc->getValueRef(),
+                    RapidJSONUtils::createJsonParseError(
+                        *array_loc,
                         "Coordinate \"" + coordName +
                             "\" needs to have at least 2 values to create a line."));
 
   const auto first_coord_item_loc = (*array_loc)[0];
-  RUNTIME_EX_ASSERT(first_coord_item_loc.isNumber(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        first_coord_item_loc.getValueRef(),
-                        "Coordinate \"" + coordName + "\" must be a number."));
+  RUNTIME_EX_ASSERT(
+      first_coord_item_loc.isNumber(),
+      RapidJSONUtils::createJsonParseError(
+          first_coord_item_loc, "Coordinate \"" + coordName + "\" must be a number."));
 
   return coord_loc;
 }
@@ -854,21 +848,21 @@ static void buildLineFromJSONObj(const JSONLocation& x_arr_loc,
     const auto x_item_loc = x_arr_loc[i];
     RUNTIME_EX_ASSERT(
         x_item_loc.isNumber(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            x_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            x_item_loc,
             "Found a non-number at index " + std::to_string(i) +
                 " in the \"x\" coord of the line. All coords must be numbers."));
 
     const auto y_item_loc = y_arr_loc[i];
     RUNTIME_EX_ASSERT(
         y_item_loc.isNumber(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            y_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            y_item_loc,
             "Found a non-number at index " + std::to_string(i) +
                 " in the \"y\" coord of the line. All coords must be numbers."));
 
-    x = RapidJSONUtils::getNumValFromJSONObj<T>(x_item_loc.getValueRef());
-    y = RapidJSONUtils::getNumValFromJSONObj<T>(y_item_loc.getValueRef());
+    x = RapidJSONUtils::getNumValFromJSONObj<T>(x_item_loc);
+    y = RapidJSONUtils::getNumValFromJSONObj<T>(y_item_loc);
 
     lineData.x_coords.push_back(x);
     lineData.y_coords.push_back(y);
@@ -881,17 +875,16 @@ void TDataColumn<ArrayData2d<double>>::push_back(const std::string& val) {}
 template <>
 void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(
     const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "Row-major data object is not an array."));
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
 
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto array_item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
         array_item_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
@@ -900,8 +893,8 @@ void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          array_item_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          array_item_loc,
                           "Item " + std::to_string(i) +
                               " in data array has mismatched sizes in the \"x\" & \"y\" "
                               "coords. They must be the same length."));
@@ -920,8 +913,8 @@ void TDataColumn<ArrayData2d<double>>::_initFromRowMajorJSONObj(
         RUNTIME_EX_ASSERT(
             x_item_loc.isArray() && y_item_loc.isArray() &&
                 x_item_loc.size() == y_item_loc.size(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                array_item_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                array_item_loc,
                 "Item " + std::to_string(i) +
                     " in data array has mismatched types/sizes in the \"x\" & \"y\" "
                     "coords. They must be the same type & same length."));
@@ -1064,10 +1057,10 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
 
   DataColumnUqPtr lineDataColumnPtr;
   if (x_item_loc.isDouble()) {
-    RUNTIME_EX_ASSERT(y_item_loc.isDouble(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          array_loc.getValueRef(),
-                          "x and y coordinates of the array are different types."));
+    RUNTIME_EX_ASSERT(
+        y_item_loc.isDouble(),
+        RapidJSONUtils::createJsonParseError(
+            array_loc, "x and y coordinates of the array are different types."));
 
     lineDataColumnPtr.reset(new TDataColumn<ArrayData2d<double>>(
         columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
@@ -1080,8 +1073,8 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
 
     return std::make_tuple(std::move(lineDataColumnPtr), numVerts, numLineSegments);
   } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        x_item_loc.getValueRef(),
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        x_item_loc,
         "Cannot create line data. The JSON data type for the coordinates is not "
         "supported."));
   }
@@ -1262,11 +1255,10 @@ void LineDataTable::_buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj has already been verified to be an array and have at least 1 item
 
   const auto item_loc = json_loc[0];
-  RUNTIME_EX_ASSERT(item_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        item_loc.getValueRef(),
-                        "every row of JSON line data must be defined as an object."));
+  RUNTIME_EX_ASSERT(
+      item_loc.isObject(),
+      RapidJSONUtils::createJsonParseError(
+          item_loc, "Every row of JSON line data must be defined as an object."));
 
   const auto x_loc = validateCoordinate(item_loc, xcoordName);
   const auto y_loc = validateCoordinate(item_loc, ycoordName);
@@ -1290,17 +1282,15 @@ void LineDataTable::_buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
           DataTable::createDataColumnFromRowMajorObj(colName, col_loc, json_loc));
     } else if (col_loc.isString()) {
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(col_loc.getString()),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            col_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            col_loc,
                             "Unsupported string for line data column \"" + colName +
                                 "\". Only color strings are currently supported."));
       _columns.push_back(
           DataTable::createColorDataColumnFromRowMajorObj(colName, col_loc, json_loc));
     } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          col_loc.getValueRef(),
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          col_loc,
           "Unsupported type for line data column \"" + std::string(colName) + "\""));
     }
   }
@@ -1308,66 +1298,55 @@ void LineDataTable::_buildLineRowsFromJSONObj(const JSONLocation& json_loc) {
 
 void LineDataTable::_buildLineDataFromJSONObj(const JSONLocation& json_loc,
                                               bool buildIdColumn) {
-  RUNTIME_EX_ASSERT(json_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        json_loc.getValueRef(),
-                        "data must be an object. Cannot build data table from JSON."));
+  RUNTIME_EX_ASSERT(
+      json_loc.isObject(),
+      RapidJSONUtils::createJsonParseError(
+          json_loc, "Data must be an object. Cannot build data table from JSON."));
 
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
   RUNTIME_EX_ASSERT(
       format_loc.isValid() && format_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          (format_loc.isValid() ? format_loc.getValueRef() : json_loc.getValueRef()),
+      RapidJSONUtils::createJsonParseError(
+          (format_loc.isValid() ? format_loc : json_loc),
           "Line data must have a \"" + std::string(JSONSchema_v1::Data::kFormatProp) +
               "\" object property"));
 
   const auto type_loc = format_loc.getMember(JSONSchema_v1::Data::kTypeProp);
-  RUNTIME_EX_ASSERT(
-      type_loc.isValid() && type_loc.isString() &&
-          type_loc.getString() == std::string("lines"),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          type_loc.isValid() ? type_loc.getValueRef() : json_loc.getValueRef(),
-          "Line data \"" + std::string(JSONSchema_v1::Data::kFormatProp) +
-              "\" object property must contain a \"" +
-              std::string(JSONSchema_v1::Data::kTypeProp) +
-              "\" string field with value \"lines\""));
+  RUNTIME_EX_ASSERT(type_loc.isValid() && type_loc.isString() &&
+                        type_loc.getString() == std::string("lines"),
+                    RapidJSONUtils::createJsonParseError(
+                        type_loc.isValid() ? type_loc : json_loc,
+                        "Line data \"" + std::string(JSONSchema_v1::Data::kFormatProp) +
+                            "\" object property must contain a \"" +
+                            std::string(JSONSchema_v1::Data::kTypeProp) +
+                            "\" string field with value \"lines\""));
 
   const auto values_loc = json_loc.getMember(JSONSchema_v1::Data::kValuesProp);
   if (values_loc.isValid()) {
     RUNTIME_EX_ASSERT(values_loc.isArray(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          values_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          values_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kValuesProp) +
                               "\" property in the json must be an array."));
 
     // row format in an array
 
     // TODO(croot) - should we just log a warning if no data is supplied instead?
-    RUNTIME_EX_ASSERT(
-        values_loc.size() > 0,
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             values_loc.getValueRef(),
-                                             "there is no line data defined."));
+    RUNTIME_EX_ASSERT(values_loc.size() > 0,
+                      RapidJSONUtils::createJsonParseError(
+                          values_loc, "There is no line data defined."));
 
     _buildLineRowsFromJSONObj(values_loc);
 
   } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getRenderSession(),
-        json_loc.getValueRef(),
-        "JSON data object must contain a \"values\" property."));
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        json_loc, "JSON data object must contain a \"values\" property."));
   }
 
   // TODO(croot) - throw a warning instead if no data?
   RUNTIME_EX_ASSERT(_columns.size(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        json_loc.getValueRef(),
-                        "there are no columns in the line data table."));
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "There are no columns in the line data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {

@@ -51,14 +51,12 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                            const bool dataChanged,
                                            const bool init) {
   const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
-  RUNTIME_EX_ASSERT(
-      prop_loc.isValid() && prop_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          prop_loc.isValid() ? prop_loc.getValueRef() : obj_loc.getValueRef(),
-          "mark objects must have a \"" +
-              std::string(JSONSchema_v1::Marks::kPropertiesProp) +
-              "\" property and it must be a JSON object."));
+  RUNTIME_EX_ASSERT(prop_loc.isValid() && prop_loc.isObject(),
+                    RapidJSONUtils::createJsonParseError(
+                        prop_loc.isValid() ? prop_loc : obj_loc,
+                        "Mark objects must have a \"" +
+                            std::string(JSONSchema_v1::Marks::kPropertiesProp) +
+                            "\" property and it must be a JSON object."));
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
@@ -86,9 +84,8 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              prop_loc.getValueRef(),
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              prop_loc,
               "\"" + _x.getName() + "\" mark property must exist for point marks."));
         });
 
@@ -100,9 +97,8 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              prop_loc.getValueRef(),
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              prop_loc,
               "\"" + _y.getName() + "\" mark property must exist for point marks."));
         });
 
@@ -114,9 +110,8 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              prop_loc.getValueRef(),
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              prop_loc,
               "\"" + _size.getName() + "\" mark property must exist for point marks."));
         });
 
@@ -127,9 +122,8 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  nullptr,
                  nullptr,
                  [this, &prop_loc](const JSONLocation&) {
-                   THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                       _ctx->getRenderSession(),
-                       prop_loc.getValueRef(),
+                   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                       prop_loc,
                        "\"" + _fillColor.getName() +
                            "\" mark property must exist for point marks."));
                  });
@@ -165,9 +159,8 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
             fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            prop_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            prop_loc,
             "Color property \"" + _fillColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
                 "\" and \"" + _fillOpacity.getName() +

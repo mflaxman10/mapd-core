@@ -43,23 +43,23 @@ SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
   SymbolMark_Proc::DimensionType width(SymbolMark_Proc::DimensionType::VALUE),
       height(SymbolMark_Proc::DimensionType::VALUE);
 
-  if (!xJsonPath.GetTokenCount()) {
-    if (x2JsonPath.GetTokenCount()) {
+  if (!RapidJSONUtils::isValidPath(xJsonPath)) {
+    if (RapidJSONUtils::isValidPath(x2JsonPath)) {
       x = SymbolMark_Proc::CoordinateType::SECONDARY;
-    } else if (xcJsonPath.GetTokenCount()) {
+    } else if (RapidJSONUtils::isValidPath(xcJsonPath)) {
       x = SymbolMark_Proc::CoordinateType::CENTER;
     }
-  } else if (x2JsonPath.GetTokenCount()) {
+  } else if (RapidJSONUtils::isValidPath(x2JsonPath)) {
     width = SymbolMark_Proc::DimensionType::COORDS;
   }
 
-  if (!yJsonPath.GetTokenCount()) {
-    if (y2JsonPath.GetTokenCount()) {
+  if (!RapidJSONUtils::isValidPath(yJsonPath)) {
+    if (RapidJSONUtils::isValidPath(y2JsonPath)) {
       y = SymbolMark_Proc::CoordinateType::SECONDARY;
-    } else if (ycJsonPath.GetTokenCount()) {
+    } else if (RapidJSONUtils::isValidPath(ycJsonPath)) {
       y = SymbolMark_Proc::CoordinateType::CENTER;
     }
-  } else if (y2JsonPath.GetTokenCount()) {
+  } else if (RapidJSONUtils::isValidPath(y2JsonPath)) {
     height = SymbolMark_Proc::DimensionType::COORDS;
   }
 
@@ -152,19 +152,15 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                                  const bool init) {
   const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(prop_loc.isValid(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        obj_loc.getValueRef(),
-                        "mark objects must have a \"properties\" property."));
+                    RapidJSONUtils::createJsonParseError(
+                        obj_loc, "Mark objects must have a \"properties\" property."));
 
   const auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = obj_loc.getPathRef();
   if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
-    RUNTIME_EX_ASSERT(
-        prop_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             prop_loc.getValueRef(),
-                                             "Property must be a json object."));
+    RUNTIME_EX_ASSERT(prop_loc.isObject(),
+                      RapidJSONUtils::createJsonParseError(
+                          prop_loc, "Property must be a json object."));
 
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
@@ -193,9 +189,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  [this](const std::string& propName, const JSONLocation& shape_loc) {
                    RUNTIME_EX_ASSERT(shape_loc.isObject() || shape_loc.isInt() ||
                                          shape_loc.isUint64() || shape_loc.isString(),
-                                     RapidJSONUtils::getJsonParseErrorStr(
-                                         _ctx->getRenderSession(),
-                                         shape_loc.getValueRef(),
+                                     RapidJSONUtils::createJsonParseError(
+                                         shape_loc,
                                          "\"" + propName +
                                              "\" symbol mark property must be a "
                                              "scale/data references or an enum "
@@ -246,9 +241,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                              nullptr,
                              nullptr,
                              [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                                   _ctx->getRenderSession(),
-                                   prop_loc.getValueRef(),
+                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                                   prop_loc,
                                    "An \"" + _x.getName() + "\", \"" + _x2.getName() +
                                        "\", or \"" + _xc.getName() +
                                        "\" mark property must exist for symbol marks."));
@@ -282,9 +276,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                              nullptr,
                              nullptr,
                              [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                                   _ctx->getRenderSession(),
-                                   prop_loc.getValueRef(),
+                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                                   prop_loc,
                                    "An \"" + _y.getName() + "\", \"" + _y2.getName() +
                                        "\", or \"" + _yc.getName() +
                                        "\" mark property must exist for symbol marks."));
@@ -292,7 +285,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                        });
         });
 
-    if (!_x.getJsonPath().GetTokenCount() || !_x2.getJsonPath().GetTokenCount()) {
+    if (!RapidJSONUtils::isValidPath(_x.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(_x2.getJsonPath())) {
       initPropFunc(
           prop_loc,
           &_width,
@@ -301,9 +295,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
-            THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                prop_loc.getValueRef(),
+            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                prop_loc,
                 "A \"" + _width.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
                     _x.getName() + "\" or \"" + _x2.getName() + "\" aren't defined."));
@@ -312,7 +305,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       _width.clear();
     }
 
-    if (!_y.getJsonPath().GetTokenCount() || !_y2.getJsonPath().GetTokenCount()) {
+    if (!RapidJSONUtils::isValidPath(_y.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(_y2.getJsonPath())) {
       initPropFunc(
           prop_loc,
           &_height,
@@ -321,9 +315,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
-            THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                prop_loc.getValueRef(),
+            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                prop_loc,
                 "A \"" + _height.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
                     _y.getName() + "\" or \"" + _y2.getName() + "\" aren't defined."));
@@ -384,9 +377,8 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
             fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            prop_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            prop_loc,
             "Color property \"" + _fillColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
                 "\" and \"" + _fillOpacity.getName() +

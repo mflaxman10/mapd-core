@@ -65,13 +65,12 @@ BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
 void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
   const auto sql_loc = json_loc.getMember(JSONSchema_v1::Data::kSqlProp);
-  RUNTIME_EX_ASSERT(
-      sql_loc.isValid() && sql_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          (sql_loc.isValid() ? sql_loc.getValueRef() : json_loc.getValueRef()),
-          "SQL data object \"" + _name + "\" must contain an \"" +
-              std::string(JSONSchema_v1::Data::kSqlProp) +
-              "\" property and it must be a string"));
+  RUNTIME_EX_ASSERT(sql_loc.isValid() && sql_loc.isString(),
+                    RapidJSONUtils::createJsonParseError(
+                        (sql_loc.isValid() ? sql_loc : json_loc),
+                        "SQL data object \"" + _name + "\" must contain an \"" +
+                            std::string(JSONSchema_v1::Data::kSqlProp) +
+                            "\" property and it must be a string"));
 
   _sqlQueryStr = sql_loc.getString();
 
@@ -83,8 +82,8 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
   if (db_table_loc.isValid()) {
     RUNTIME_EX_ASSERT(db_table_loc.isString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          db_table_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          db_table_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
                               "\" property must be a string"));
 

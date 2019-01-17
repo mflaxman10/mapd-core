@@ -42,27 +42,23 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
         const auto item_loc = array_loc[idx];
         RUNTIME_EX_ASSERT(
             item_loc.isNumber(),
-            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
-                                                 item_loc.getValueRef(),
-                                                 "Element must be a number."));
+            RapidJSONUtils::createJsonParseError(item_loc, "Element must be a number."));
         return item_loc;
       };
 
       auto get_bounds = [this, get_item_loc](const JSONLocation& array_loc) {
         RUNTIME_EX_ASSERT(
             array_loc.isArray(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                array_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                array_loc,
                 "members of the \"" +
                     std::string(JSONSchema_v1::Projections::kBoundsProp) +
                     "\" property for mercator projections must contain arrays."));
 
         RUNTIME_EX_ASSERT(
             array_loc.size() == 2,
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                array_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                array_loc,
                 "Coordinate array must be of size 2 and each element must be a number."));
 
         return std::array<double, 2>({get_item_loc(array_loc, 0).getDouble(),
@@ -71,10 +67,9 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
 
       RUNTIME_EX_ASSERT(
           bounds_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              this->_ctx->getRenderSession(),
-              bounds_loc.getValueRef(),
-              "the \"" + std::string(JSONSchema_v1::Projections::kBoundsProp) +
+          RapidJSONUtils::createJsonParseError(
+              bounds_loc,
+              "The \"" + std::string(JSONSchema_v1::Projections::kBoundsProp) +
                   "\" property for mercator projections must be an object."));
 
       const auto x_loc = bounds_loc.getMember(JSONSchema_v1::Projections::kXProp);
@@ -161,13 +156,15 @@ void MercatorProjection::applyProjectionTransformToData(
         }
       }
     } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          *_ctx,
+          coord_prop.x_prop->getJsonPath(),
           "Applying projections to mark coordinate properties \"" +
-          coord_prop.x_prop->getName() + "\" (" +
-          RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) + ") and \"" +
-          coord_prop.y_prop->getName() + "\" (" +
-          RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
-          ") is not currently supported for non data referenced properties."))
+              coord_prop.x_prop->getName() + "\" (" +
+              RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) +
+              ") and \"" + coord_prop.y_prop->getName() + "\" (" +
+              RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
+              ") is not currently supported for non data referenced properties."));
     }
   }
 

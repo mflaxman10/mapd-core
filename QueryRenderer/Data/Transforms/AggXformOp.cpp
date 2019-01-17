@@ -1518,12 +1518,13 @@ AggDistinctHistogramOp::Props::getApproximateFromJSONObj(const JSONLocation& jso
   std::remove_const<decltype(num_bins)>::type json_approx = defaultApproximate();
   const auto approx_loc = json_loc.getMember(JSONSchema_v1::Xform::kApproximateProp);
   if (approx_loc.isValid()) {
-    if (!approx_loc.isBool()) {
-      throw std::runtime_error(
-          "The \"" + std::string(JSONSchema_v1::Xform::kApproximateProp) +
-          "\" property of the aggregator operator " +
-          RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + " must be a boolean.");
-    }
+    RUNTIME_EX_ASSERT(approx_loc.isBool(),
+                      RapidJSONUtils::createJsonParseError(
+                          approx_loc,
+                          "The \"" + std::string(JSONSchema_v1::Xform::kApproximateProp) +
+                              "\" property of the aggregator operator " +
+                              RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
+                              " must be a boolean."));
     json_approx = approx_loc.getBool();
   }
 
@@ -1537,20 +1538,18 @@ AggDistinctHistogramOp::Props::getNumBinsFromJSONObj(const JSONLocation& json_lo
   std::remove_const<decltype(num_bins)>::type json_num_bins = defaultNumBins();
   const auto numbins_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumBinsProp);
   if (numbins_loc.isValid()) {
-    if (!numbins_loc.isUint()) {
-      throw std::runtime_error("The \"" +
-                               std::string(JSONSchema_v1::Xform::kNumBinsProp) +
-                               "\" property of the aggregator operator " +
-                               RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
-                               " must be an integer between 1 and 10000.");
-    }
+    RUNTIME_EX_ASSERT(numbins_loc.isUint(),
+                      RapidJSONUtils::createJsonParseError(
+                          numbins_loc,
+                          "The \"" + std::string(JSONSchema_v1::Xform::kNumBinsProp) +
+                              "\" aggregator property must be an integer."));
 
     json_num_bins = numbins_loc.getUint();
-    if (json_num_bins < 1 || json_num_bins > 10000) {
-      throw std::runtime_error("The \"numBins\" property of the aggregator operator " +
-                               RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
-                               " must be an integer between 1 and 10000.");
-    }
+    RUNTIME_EX_ASSERT(json_num_bins >= 1 && json_num_bins <= 10000,
+                      RapidJSONUtils::createJsonParseError(
+                          numbins_loc,
+                          "The \"" + std::string(JSONSchema_v1::Xform::kNumBinsProp) +
+                              "\" aggregator property must be between 1 and 10000."));
   }
 
   return json_num_bins;
@@ -1790,33 +1789,28 @@ AggQuantileOp::Props::getNumQuantilesFromJSONObj(const JSONLocation& json_loc) {
   unsigned int num_quantiles = 2;
   const auto numquant_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumQuantilesProp);
   if (whichOp == OpType::MEDIAN) {
-    if (numquant_loc.isValid()) {
-      throw std::runtime_error(
-          "The median aggregator operator " +
-          RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
-          " must not contain a \"" +
-          std::string(JSONSchema_v1::Xform::kNumQuantilesProp) +
-          "\" property. That is reserved for quantile operators. The number of quantiles "
-          "for a median is always 2, so there's no need to declare \"" +
-          std::string(JSONSchema_v1::Xform::kNumQuantilesProp) + "\".");
-    }
+    RUNTIME_EX_ASSERT(
+        !numquant_loc.isValid(),
+        RapidJSONUtils::createJsonParseError(
+            numquant_loc,
+            "The median aggregator operator " +
+                RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
+                " must not contain a \"" +
+                std::string(JSONSchema_v1::Xform::kNumQuantilesProp) +
+                "\" property. That is reserved for quantile operators. The number of "
+                "quantiles for a median is always 2, so there's no need to declare \"" +
+                std::string(JSONSchema_v1::Xform::kNumQuantilesProp) + "\"."));
   } else {
-    if (!numquant_loc.isValid() || !numquant_loc.isUint()) {
-      throw std::runtime_error(
-          "The quantile aggregator operator " +
-          RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + " must contain a \"" +
-          std::string(JSONSchema_v1::Xform::kNumQuantilesProp) +
-          "\" property and it must be an integer between 1 and 1000.");
-    }
-
-    num_quantiles = numquant_loc.getUint();
-    if (num_quantiles < 1 || num_quantiles > 1000) {
-      throw std::runtime_error(
-          "The quantile aggregator operator " +
-          RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + " must contain a \"" +
-          std::string(JSONSchema_v1::Xform::kNumQuantilesProp) +
-          "\" property and it must be an integer between 1 and 1000.");
-    }
+    RUNTIME_EX_ASSERT(
+        numquant_loc.isValid() && numquant_loc.isUint() &&
+            (num_quantiles = numquant_loc.getUint()) >= 1 && num_quantiles <= 1000,
+        RapidJSONUtils::createJsonParseError(
+            numquant_loc,
+            "The quantile aggregator operator " +
+                RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
+                " must contain a \"" +
+                std::string(JSONSchema_v1::Xform::kNumQuantilesProp) +
+                "\" property and it must be an integer between 1 and 1000."));
   }
 
   return static_cast<uint16_t>(num_quantiles);
@@ -1837,19 +1831,23 @@ AggQuantileOp::Props::getIncludeExtremaFromJSONObj(const JSONLocation& json_loc)
   const auto incextrema_loc =
       json_loc.getMember(JSONSchema_v1::Xform::kIncludeExtremaProp);
   if (incextrema_loc.isValid()) {
-    if (whichOp == OpType::MEDIAN) {
-      throw std::runtime_error("The \"" +
-                               std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
-                               "\" property for the median aggregator operator is "
-                               "reserved for quantile operators. For "
-                               "median operators, the extrema is not calculated.");
-    }
-    if (!incextrema_loc.isBool()) {
-      throw std::runtime_error(
-          "The \"" + std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
-          "\" property for the quantile aggregator operator " +
-          RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + " must be a boolean.");
-    }
+    RUNTIME_EX_ASSERT(
+        whichOp != OpType::MEDIAN,
+        RapidJSONUtils::createJsonParseError(
+            incextrema_loc,
+            "The \"" + std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
+                "\" property for the median aggregator operator is "
+                "reserverd for quantile operators. For median operators, the extrema is "
+                "not calculated."));
+
+    RUNTIME_EX_ASSERT(
+        incextrema_loc.isBool(),
+        RapidJSONUtils::createJsonParseError(
+            incextrema_loc,
+            "The \"" + std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
+                "\" property for the quantile aggregator operator " +
+                RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
+                " must be a boolean."));
     include_extrema = incextrema_loc.getBool();
   }
   return include_extrema;

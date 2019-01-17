@@ -972,9 +972,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     if (geo_col_loc.isValid()) {
       RUNTIME_EX_ASSERT(
           geo_col_loc.isString(),
-          QueryRenderer::RapidJSONUtils::getJsonParseErrorStr(
-              *render_query_data->render_session,
-              geo_col_loc.getValueRef(),
+          QueryRenderer::RapidJSONUtils::createJsonParseError(
+              geo_col_loc,
               "\"" + std::string(QueryRenderer::JSONSchema_v1::Data::kGeoColumnProp) +
                   "\" must be a string"));
       poly_column_prefix = geo_col_loc.getString();

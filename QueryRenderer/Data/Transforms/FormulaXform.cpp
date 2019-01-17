@@ -68,9 +68,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
 
   RUNTIME_EX_ASSERT(
       _dataPtr->getType() == QueryDataTableType::TRANSFORMED,
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          obj_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          obj_loc,
           "Formula transform objects only currently support expressions run against "
           "other transform data table inputs. The input data table is of type " +
               to_string(_dataPtr->getType()) + "."));
@@ -81,28 +80,24 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
   RUNTIME_EX_ASSERT(
       prnt->getXformType() == XformType::AGGREGATE ||
           prnt->getXformType() == XformType::FORMULA,
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          obj_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          obj_loc,
           "Formula transform objects only currently support expressions run against "
           "aggregate/formula transform inputs. The input transform table is of type " +
               to_string(prnt->getXformType()) + "."));
 
   const auto expr_loc = obj_loc.getMember(JSONSchema_v1::Xform::kExprProp);
-  RUNTIME_EX_ASSERT(
-      expr_loc.isValid() && expr_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          expr_loc.isValid() ? expr_loc.getValueRef() : obj_loc.getValueRef(),
-          "Formula transform object must contain an \"" +
-              std::string(JSONSchema_v1::Xform::kExprProp) +
-              "\" property and it must be a string."));
+  RUNTIME_EX_ASSERT(expr_loc.isValid() && expr_loc.isString(),
+                    RapidJSONUtils::createJsonParseError(
+                        expr_loc.isValid() ? expr_loc : obj_loc,
+                        "Formula transform object must contain an \"" +
+                            std::string(JSONSchema_v1::Xform::kExprProp) +
+                            "\" property and it must be a string."));
 
   const auto as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
   RUNTIME_EX_ASSERT(as_loc.isValid() && as_loc.isString(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        as_loc.isValid() ? as_loc.getValueRef() : obj_loc.getValueRef(),
+                    RapidJSONUtils::createJsonParseError(
+                        as_loc.isValid() ? as_loc : obj_loc,
                         "Formula transform object must contain an \"" +
                             std::string(JSONSchema_v1::Xform::kAsProp) +
                             "\" property and it must be a string."));
@@ -111,9 +106,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
   const auto asStr = std::string(as_loc.getString());
   RUNTIME_EX_ASSERT(
       !prnt->hasOutput(asStr),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          as_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          as_loc,
           "The formula transform object already has the output \"" + asStr +
               "\" specified by the \"" + std::string(JSONSchema_v1::Xform::kAsProp) +
               "\" property. A unique name must be used. The existing outputs are " +
@@ -125,9 +119,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
     p.SetExpr(exprStr);
     vmap = p.GetExprVar();
   } catch (::mup::ParserError& err) {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getRenderSession(),
-        expr_loc.getValueRef(),
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        expr_loc,
         "Could not properly compile the expression \"" + exprStr +
             "\". Error: " + err.GetMsg()));
   } catch (std::exception& err) {
@@ -139,9 +132,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
       vmap.begin(), vmap.end(), [this, &prnt, &expr_loc, &depops](const auto& item) {
         RUNTIME_EX_ASSERT(
             prnt->hasOutput(item.first),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                expr_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                expr_loc,
                 "The expression variable \"" + item.first + "\" cannot be found. The \"" +
                     std::string(JSONSchema_v1::Xform::kExprProp) +
                     "\" property is invalid. The available variable names are " +
@@ -151,9 +143,8 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
         CHECK(outputOp) << "Issue with op: " << item.first;
 
         RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              expr_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              expr_loc,
                               "The expression variable \"" + item.first +
                                   "\" results in an array. Arrays cannot be used in "
                                   "expressions. The \"" +

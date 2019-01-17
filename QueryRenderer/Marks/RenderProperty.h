@@ -195,7 +195,8 @@ class BaseRenderProperty {
   virtual void _initValueFromJSONObj(const JSONLocation& obj_loc,
                                      const bool hasScale,
                                      const bool resetTypes = false) = 0;
-  virtual void _validateValue(const bool hasScale) = 0;
+  virtual void _validateValue(const bool hasScale,
+                              const rapidjson::Pointer& value_path) = 0;
   virtual void _resetValue() = 0;
   virtual bool _resetTypes(const bool resetInType = true,
                            const bool resetOutType = true) = 0;
@@ -293,7 +294,7 @@ class RenderProperty : public BaseRenderProperty {
     _clearScalePtr();
     _resetTypes();
     _uniformVal.set(getDataType(), val);
-    _validateValue(false);
+    _validateValue(false, rapidjson::Pointer());
   }
 
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
@@ -354,15 +355,13 @@ class RenderProperty : public BaseRenderProperty {
   void _initScaleFromJSONObj(const JSONLocation& scale_loc) {
     RUNTIME_EX_ASSERT(
         scale_loc.isString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            scale_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            scale_loc,
             "scale reference for mark property \"" + _name + "\" must be a string."));
 
     RUNTIME_EX_ASSERT(_ctx != nullptr && !_scaleConfigPtr && !_scalePtr,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          scale_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          scale_loc,
                           "cannot initialize mark property \"" + _name +
                               "\" from a scale. The context is uninitialized or a scale "
                               "is already being referenced."));
@@ -374,9 +373,8 @@ class RenderProperty : public BaseRenderProperty {
 
     ScaleShPtr scalePtr = _ctx->getScale(scale_loc.getString());
     RUNTIME_EX_ASSERT(scalePtr != nullptr,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          scale_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          scale_loc,
                           "the scale \"" + std::string(scale_loc.getString()) +
                               "\" does not exist in the json."));
 
@@ -421,7 +419,9 @@ class RenderProperty : public BaseRenderProperty {
         }
         _inType = inTypeToUse;
         _vboInitType = VboInitType::FROM_SCALEREF;
-        _validateValue(true);
+        _validateValue(
+            true,
+            RapidJSONUtils::isValidPath(_valueJsonPath) ? _valueJsonPath : _json_path);
       }
 
       if (isDecimal()) {
@@ -536,12 +536,12 @@ class RenderProperty : public BaseRenderProperty {
     if (resetTypes) {
       _resetTypes();
     }
-    _uniformVal = RapidJSONUtils::getAnyDataFromJSONObj(obj_loc.getValueRef(),
-                                                        _allowsNonColorStrings);
-    _validateValue(hasScale);
+    _uniformVal = RapidJSONUtils::getAnyDataFromJSONObj(obj_loc, _allowsNonColorStrings);
+    _validateValue(hasScale, obj_loc.getPathRef());
   }
 
-  virtual void _validateValue(const bool hasScale) {}
+  virtual void _validateValue(const bool hasScale, const rapidjson::Pointer& value_path) {
+  }
 
   void _resetValue() final { _uniformVal.set(getDataType(), T()); }
 
@@ -751,7 +751,7 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnio
   ColorInitType _colorInitType;
 
   void _initFromJSONObj(const JSONLocation& obj_loc) final;
-  void _validateValue(const bool hasScale) final;
+  void _validateValue(const bool hasScale, const rapidjson::Pointer& value_path) final;
 };
 
 class KeyRenderProperty : public RenderProperty<int64_t> {
@@ -810,19 +810,8 @@ class EnumRenderProperty : public RenderProperty<int> {
  private:
   QueryDataType _enumDataType;
   std::function<int(const std::string&)> _stringConvertFunc;
-  void _validateValue(const bool hasScale) final;
+  void _validateValue(const bool hasScale, const rapidjson::Pointer& value_path) final;
 };
-
-// template <typename T>
-// struct JsonRndrProp {
-//   T prop;
-//   rapidjson::Pointer jsonPath;
-// };
-
-// typedef JsonRndrProp<RenderProperty<float>> JsonRndrPropf;
-// typedef JsonRndrProp<RenderProperty<uint64_t>> JsonRndrPropui64;
-// typedef JsonRndrProp<ColorRenderProperty> JsonRndrPropColor;
-// typedef JsonRndrProp<EnumRenderProperty> JsonRndrPropEnum;
 
 }  // namespace QueryRenderer
 

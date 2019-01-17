@@ -15,7 +15,8 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
+ScaleInterpType getScaleInterpTypeFromJSONObj(const QueryRendererContext& ctx,
+                                              const JSONLocation& json_loc) {
   CHECK(json_loc.isValid() && json_loc.isObject())
       << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
   auto interp_loc = json_loc.getMember(JSONSchema_v1::Scales::kInterpolatorProp);
@@ -25,8 +26,8 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
 
   RUNTIME_EX_ASSERT(
       interp_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          interp_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          interp_loc,
           "Scale interpolators must be a string of one of the following: [" +
               boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
 
@@ -46,8 +47,8 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
     }
   }
 
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      interp_loc.getValueRef(),
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      interp_loc,
       "Interpolator \"" + strVal +
           "\" is not a supported interpolator type. Supported validators are [" +
           boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
@@ -618,20 +619,17 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
         const auto density_loc = json_loc.getMember(property_name);
         RUNTIME_EX_ASSERT(
             density_loc.isValid(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                json_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                json_loc,
                 "A \"" + std::string(property_name) +
                     "\" attribute is required for density-based accumulations"));
 
-        const auto item_type =
-            RapidJSONUtils::getDataTypeFromJSONObj(density_loc.getValueRef(), true);
+        const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(density_loc, true);
         RUNTIME_EX_ASSERT(
             item_type == QueryDataType::UINT || item_type == QueryDataType::INT ||
                 item_type == QueryDataType::STRING,
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                density_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                density_loc,
                 "Property must be an integer or one of the following strings: " +
                     boost::algorithm::join(valid_strs, ", ") + "."));
 
@@ -641,9 +639,8 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
               val == makeLowerCase(valid_strs[kMaxIdx]) ||
                   (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx1]))) ||
                   (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx2]))),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getRenderSession(),
-                  density_loc.getValueRef(),
+              RapidJSONUtils::createJsonParseError(
+                  density_loc,
                   "Property must be an integer or one of the following strings: " +
                       boost::algorithm::join(valid_strs, ", ") + "."));
 
@@ -658,11 +655,9 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
             }
           }
         } else if (item_type == QueryDataType::INT) {
-          RUNTIME_EX_ASSERT(
-              density_loc.getInt() >= 0,
-              RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                   density_loc.getValueRef(),
-                                                   "Property must be an integer > 0."));
+          RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
+                            RapidJSONUtils::createJsonParseError(
+                                density_loc, "Property must be an integer > 0."));
           density_val = static_cast<uint32_t>(density_loc.getInt());
         } else {
           density_val = static_cast<uint32_t>(density_loc.getUint());
@@ -687,9 +682,8 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
     } else if (type == AccumulatorType::PCT) {
       const auto pctcat_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatProp);
       RUNTIME_EX_ASSERT(pctcat_loc.isValid(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            json_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            json_loc,
                             "A \"" + std::string(JSONSchema_v1::Scales::kPctCatProp) +
                                 "\" attribute is missing which is required for "
                                 "percent-based accumulations"));
@@ -697,8 +691,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
       if (!_pctCatValPtr) {
         _pctCatValPtr = std::make_unique<AnyDataType>();
       }
-      const auto newPctCatVal =
-          RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc.getValueRef(), true);
+      const auto newPctCatVal = RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc, true);
       if (newPctCatVal != (*_pctCatValPtr)) {
         _pctAccumChanged = true;
         (*_pctCatValPtr) = newPctCatVal;
@@ -710,16 +703,15 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
               .isValid()) {
         RUNTIME_EX_ASSERT(
             pctmargin_loc.isNumber(),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                pctmargin_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                pctmargin_loc,
                 "Property must be a numeric value for percent-based accumulations"));
 
         if (!_pctMarginValPtr) {
           _pctMarginValPtr = std::make_unique<AnyDataType>();
         }
         const auto newPctMargin =
-            RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc.getValueRef(), false);
+            RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc, false);
         if (newPctMargin != (*_pctMarginValPtr)) {
           _pctAccumChanged = true;
           (*_pctMarginValPtr) = newPctMargin;
@@ -745,9 +737,8 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
 
     RUNTIME_EX_ASSERT(
         (_accumTypeMask & static_cast<uint8_t>(type)) > 0,
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            json_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            json_loc,
             "Scale of type " + to_string(_type) +
                 " does not support an accumulator of type " + to_string(type) + "."));
   }

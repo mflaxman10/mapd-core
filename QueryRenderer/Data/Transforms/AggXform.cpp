@@ -77,9 +77,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
   CHECK(_dataPtr);
   RUNTIME_EX_ASSERT(
       isBaseDataTableType(_dataPtr->getType()),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          obj_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          obj_loc,
           "Aggregator transform objects only support aggregation on input data of one of "
           "these types " +
               getBaseDataTableTypesAsStr() + ". The input data table is of type " +
@@ -89,20 +88,18 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
   CHECK(jsonDataPtr);
 
   const auto field_loc = obj_loc.getMember(JSONSchema_v1::Xform::kFieldProp);
-  RUNTIME_EX_ASSERT(
-      field_loc.isValid() && field_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          field_loc.isValid() ? field_loc.getValueRef() : obj_loc.getValueRef(),
-          "Aggregator transform object must contain a \"" +
-              std::string(JSONSchema_v1::Xform::kFieldProp) +
-              "\" property and it must be an array of strings."));
+  RUNTIME_EX_ASSERT(field_loc.isValid() && field_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        field_loc.isValid() ? field_loc : obj_loc,
+                        "Aggregator transform object must contain a \"" +
+                            std::string(JSONSchema_v1::Xform::kFieldProp) +
+                            "\" property and it must be an array of strings."));
 
   const auto ops_loc = obj_loc.getMember(JSONSchema_v1::Xform::kOpsProp);
   RUNTIME_EX_ASSERT(
       ops_loc.isValid() && ops_loc.isArray() && ops_loc.size() == field_loc.size(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          ops_loc.isValid() ? ops_loc.getValueRef() : obj_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          ops_loc.isValid() ? ops_loc : obj_loc,
           "Aggregator transform object must contain an \"" +
               std::string(JSONSchema_v1::Xform::kOpsProp) +
               "\" property and it must be an array of strings with the "
@@ -112,8 +109,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
   const auto as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
   RUNTIME_EX_ASSERT(
       as_loc.isValid() && as_loc.isArray() && as_loc.size() == field_loc.size(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          as_loc.isValid() ? as_loc.getValueRef() : obj_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(
+          as_loc.isValid() ? as_loc : obj_loc,
           "Aggregator transform object must contain an \"" +
               std::string(std::string(JSONSchema_v1::Xform::kAsProp)) +
               "\" property and it must be an array of strings with the "
@@ -134,9 +131,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     const auto field_item_loc = field_loc[i];
     RUNTIME_EX_ASSERT(
         field_item_loc.isString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            field_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            field_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
                 std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" array has the value " +
@@ -155,9 +151,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
              : nullptr);
     RUNTIME_EX_ASSERT(
         attrExistsInData || distribAggLayout,
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            field_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            field_item_loc,
             "The column \"" + colName + "\" specified at index " + std::to_string(i) +
                 " in the \"" + std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" property array does not exist in the data source. The "
@@ -172,18 +167,16 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
       std::tie(opType, serializedOp) =
           XformOp::getOpTypeAndSerializeOperatorFromJSONObj(ops_item_loc);
     } catch (std::runtime_error& err) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          ops_item_loc.getValueRef(),
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          ops_item_loc,
           "Error parsing the value of index " + std::to_string(i) + " in the \"" +
               std::string(JSONSchema_v1::Xform::kOpsProp) + "\" array. " + err.what()));
     }
 
     RUNTIME_EX_ASSERT(
         isAggOpType(opType),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            ops_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            ops_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
                 std::string(JSONSchema_v1::Xform::kOpsProp) + "\" array has the value " +
                 RapidJSONUtils::getObjAsString(ops_item_loc.getValueRef()) +
@@ -194,9 +187,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     const auto as_item_loc = as_loc[i];
     RUNTIME_EX_ASSERT(
         as_item_loc.isString(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            as_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            as_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
                 std::string(JSONSchema_v1::Xform::kAsProp) + "\" array has the value " +
                 RapidJSONUtils::getObjAsString(as_item_loc.getValueRef()) +
@@ -207,9 +199,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     auto outitr = _outputs.find(makeLowerCase(as_item_loc.getString()));
     RUNTIME_EX_ASSERT(
         outitr == _outputs.end(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            as_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            as_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
                 std::string(JSONSchema_v1::Xform::kAsProp) + "\" array with the value\"" +
                 RapidJSONUtils::getObjAsString(as_item_loc.getValueRef()) +
@@ -310,9 +301,8 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
             CHECK(false);
         }
       } catch (std::runtime_error& err) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            obj_loc.getValueRef(),
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            obj_loc,
             "The column \"" + colName + "\" specified at index " + std::to_string(i) +
                 " in the \"" + std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" property array is not valid. " + err.what()));

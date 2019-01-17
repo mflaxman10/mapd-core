@@ -12,9 +12,9 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
   const auto type_loc = json_loc.getMember(JSONSchema_v1::Marks::kTypeProp);
   RUNTIME_EX_ASSERT(
       type_loc.isValid() && type_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          (type_loc.isValid() ? type_loc.getValueRef() : json_loc.getValueRef()),
-          "a mark object must have a \"" + std::string(JSONSchema_v1::Marks::kTypeProp) +
+      RapidJSONUtils::createJsonParseError(
+          (type_loc.isValid() ? type_loc : json_loc),
+          "A mark object must have a \"" + std::string(JSONSchema_v1::Marks::kTypeProp) +
               "\" string property."));
 
   std::string strGeomType(type_loc.getString());
@@ -30,18 +30,17 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
   } else if (strGeomType == "legacysymbol") {
     return GeomType::LEGACY_SYMBOLS;
   } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        type_loc.getValueRef(),
-        "a mark of type \"" + strGeomType + "\" is unsupported."));
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        type_loc, "A mark of type \"" + strGeomType + "\" is unsupported."));
   }
   return GeomType::POINTS;
 }
 
 BaseMarkUqPtr createMark(const JSONLocation& json_loc,
                          const QueryRendererContextShPtr& ctx) {
-  RUNTIME_EX_ASSERT(json_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                                         "marks must be objects."));
+  RUNTIME_EX_ASSERT(
+      json_loc.isObject(),
+      RapidJSONUtils::createJsonParseError(json_loc, "Marks must be objects."));
 
   switch (getMarkTypeFromJSONObj(json_loc)) {
     case GeomType::POINTS:

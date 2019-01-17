@@ -140,18 +140,19 @@ std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj
   } else if (json_loc.isString()) {
     whichOpStr = json_loc.getString();
   } else {
-    throw std::runtime_error(
-        "Invalid transform operator: " +
-        RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
-        ". Transform operator objects must be a string or an object.");
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        json_loc,
+        "Invalid transform operator. Transform operator objects must be a string or an "
+        "object."));
   }
 
   const auto whichOp = convertStringToOpTypeEnum(whichOpStr);
-  if (whichOp < 0) {
-    throw std::runtime_error(
-        "Invalid transform operator type: \"" + whichOpStr + "\" from json" +
-        RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + ".");
-  }
+  RUNTIME_EX_ASSERT(
+      whichOp >= 0,
+      RapidJSONUtils::createJsonParseError(
+          json_loc,
+          "Invalid transform operator type: \"" + whichOpStr + "\" from json" +
+              RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + "."));
 
   auto op_type = static_cast<OpType>(whichOp);
   std::stringstream ss;

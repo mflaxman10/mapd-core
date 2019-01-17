@@ -164,11 +164,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     QueryDataTableShPtr tablePtr;
 
     const auto domainrange_loc = json_loc.getMember(_name);
-    RUNTIME_EX_ASSERT(domainrange_loc.isValid(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          json_loc.getValueRef(),
-                          "scale objects must have a \"" + _name + "\" property."));
+    RUNTIME_EX_ASSERT(
+        domainrange_loc.isValid(),
+        RapidJSONUtils::createJsonParseError(
+            json_loc, "scale objects must have a \"" + _name + "\" property."));
 
     if (!_ctx->isJSONCacheUpToDate(_jsonPath, domainrange_loc)) {
       updateJSONPath(json_loc.getPathRef(), true);
@@ -176,18 +175,16 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         RUNTIME_EX_ASSERT(((isObject = domainrange_loc.isObject()) ||
                            (isString = domainrange_loc.isString()) ||
                            (domainrange_loc.isArray() && domainrange_loc.size())),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              domainrange_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              domainrange_loc,
                               "Invalid type. Must be an object, string, or an array with "
                               "at least 1 element."));
       } else {
         RUNTIME_EX_ASSERT(
             ((isObject = domainrange_loc.isObject()) ||
              (domainrange_loc.isArray() && domainrange_loc.size())),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                domainrange_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                domainrange_loc,
                 "Invalid type. Must be an object or an array with at least 1 element."));
       }
 
@@ -198,18 +195,15 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       int prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
       _validateValFunc = validateValFunc;
       if (isObject) {
-        RUNTIME_EX_ASSERT(_isDomain,
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              domainrange_loc.getValueRef(),
-                              "Data references currently only supported by domains"));
+        RUNTIME_EX_ASSERT(
+            _isDomain,
+            RapidJSONUtils::createJsonParseError(
+                domainrange_loc, "Data references currently only supported by domains"));
 
         const auto data_loc = domainrange_loc.getMember(JSONSchema_v1::Scales::kDataProp);
         RUNTIME_EX_ASSERT(data_loc.isValid() && data_loc.isString(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              data_loc.isValid() ? data_loc.getValueRef()
-                                                 : domainrange_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              (data_loc.isValid() ? data_loc : domainrange_loc),
                               "scale data reference must have a \"" +
                                   std::string(JSONSchema_v1::Scales::kDataProp) +
                                   "\" property and it must be a string."));
@@ -302,7 +296,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   static T getDataValueFromJSONObj(const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
-    return RapidJSONUtils::getNumValFromJSONObj<T>(json_loc.getValueRef());
+    return RapidJSONUtils::getNumValFromJSONObj<T>(json_loc);
   }
 
   operator std::string() const {
@@ -366,9 +360,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     auto tableType = dataRefPtr->getType();
     RUNTIME_EX_ASSERT(tableType == QueryDataTableType::EMBEDDED ||
                           tableType == QueryDataTableType::SOURCED,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          data_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          data_loc,
                           "scale data references only support JSON-embedded or sourced "
                           "data tables currently."));
 
@@ -384,16 +377,14 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         try {
           (*_vectorPtr) = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
         } catch (std::exception& e) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(), data_loc.getValueRef(), e.what()));
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(data_loc, e.what()));
         }
       }
     } else {
       try {
         (*_vectorPtr) = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
       } catch (std::exception& e) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(), data_loc.getValueRef(), e.what()));
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(data_loc, e.what()));
       }
     }
     if (_validateValFunc) {
@@ -459,9 +450,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
           (*_vectorPtr)[i] = static_cast<T>(i);
         }
       } else {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            str_loc.getValueRef(),
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            str_loc,
             "\"" + std::string(str_loc.getString()) + "\" for scale type " +
                 to_string(type) + " is invalid."));
       }

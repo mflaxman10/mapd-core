@@ -8,8 +8,8 @@
 
 namespace QueryRenderer {
 
-// TODO: Move to Utils.h/.cpp
-ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc);
+ScaleInterpType getScaleInterpTypeFromJSONObj(const QueryRendererContext& ctx,
+                                              const JSONLocation& json_loc);
 
 template <typename DomainType, typename RangeType>
 class Scale : public BaseScale {
@@ -196,9 +196,7 @@ class Scale : public BaseScale {
       cacheUpdated = true;
       RUNTIME_EX_ASSERT(
           json_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                               json_loc.getValueRef(),
-                                               "scale items must be objects."));
+          RapidJSONUtils::createJsonParseError(json_loc, "Scale items must be objects."));
 
       _domainPtr.initializeFromJSONObj(
           json_loc, _type, _domainSizeChanged, _domainValsChanged, domainValidateFunc);
@@ -217,13 +215,11 @@ class Scale : public BaseScale {
 
       const auto nullval_loc = json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
       if (nullval_loc.isValid()) {
-        const auto itemType =
-            RapidJSONUtils::getDataTypeFromJSONObj(nullval_loc.getValueRef());
+        const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(nullval_loc);
         RUNTIME_EX_ASSERT(areTypesCompatible(_rangePtr.getType(), itemType),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              this->_ctx->getRenderSession(),
-                              nullval_loc.getValueRef(),
-                              "the scale \"" + this->_name + "\" has a range of type " +
+                          RapidJSONUtils::createJsonParseError(
+                              nullval_loc,
+                              "The scale \"" + this->_name + "\" has a range of type " +
                                   to_string(_rangePtr.getType()) +
                                   " which is not compatible with a \"" +
                                   std::string(JSONSchema_v1::Scales::kNullValueProp) +
@@ -244,10 +240,9 @@ class Scale : public BaseScale {
         RUNTIME_EX_ASSERT(
             getAccumulatorType() != AccumulatorType::DENSITY ||
                 dtype == QueryDataType::FLOAT || dtype == QueryDataType::DOUBLE,
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                json_loc.getValueRef(),
-                "density accumulator scales must have floats/doubles as its domain "
+            RapidJSONUtils::createJsonParseError(
+                json_loc,
+                "Density accumulator scales must have floats/doubles as its domain "
                 "values which are used as percentages of the final accumulation "
                 "counts."));
       }

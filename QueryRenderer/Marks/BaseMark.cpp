@@ -100,9 +100,8 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
       const auto idJsonPath = id_loc.getPathRef();
       if (!mark._ctx->isJSONCacheUpToDate(prevPath, id_loc)) {
         RUNTIME_EX_ASSERT(id_loc.isObject(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              mark._ctx->getRenderSession(),
-                              id_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              id_loc,
                               "\"" + propName +
                                   "\" is a special mark property that must be defined by "
                                   "a data reference."));
@@ -113,14 +112,13 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
         id.updateJsonPath(idJsonPath);
       }
       RUNTIME_EX_ASSERT(id.getDataTablePtr(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            mark._ctx->getRenderSession(),
-                            id_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            id_loc,
                             "\"" + propName +
                                 "\" is a special mark property that must be defined by a "
                                 "data reference."));
     } else {
-      if (prevPath.GetTokenCount() || dataChanged ||
+      if (RapidJSONUtils::isValidPath(prevPath) || dataChanged ||
           mark._dataPtr != id.getDataTablePtr()) {
         if (mark._dataPtr != nullptr) {
           id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
@@ -145,9 +143,8 @@ BaseMark::ValidateFunc BaseMark::validateNumPropFunc(BaseMark& mark) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
         (json_loc.isObject() || json_loc.isNumber()),
-        RapidJSONUtils::getJsonParseErrorStr(
-            mark._ctx->getRenderSession(),
-            json_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            json_loc,
             "\"" + prop_name +
                 "\" mark property must be a scale/data reference or a number."));
   };
@@ -158,13 +155,11 @@ BaseMark::ValidateFunc BaseMark::validateColorPropFunc(BaseMark& mark) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT((json_loc.isObject() || json_loc.isString()) || json_loc.isInt() ||
                           json_loc.isUint(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          mark._ctx->getRenderSession(),
-                          json_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
                           "\"" + prop_name +
-                              "\" mark color property must be a scale/data "
-                              "reference, a string, or a color packed "
-                              "into a 32-bit int/uint."));
+                              "\" mark color property must be a scale/data reference, a "
+                              "string, or a color packed into a 32-bit int/uint."));
   };
 }
 
@@ -173,8 +168,7 @@ BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
         json_loc.isInt() || json_loc.isUint64() || json_loc.isString(),
-        RapidJSONUtils::getJsonParseErrorStr(mark._ctx->getRenderSession(),
-                                             json_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(json_loc,
                                              "\"" + propName +
                                                  "\" mark enum property must be an enum "
                                                  "value (i.e. an int or a string)."));
@@ -315,43 +309,36 @@ std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName,
 bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef) {
   bool dataRefChanged = false;
   CHECK(obj_loc.isValid()) << RapidJSONUtils::getPointerPath(obj_loc.getPathRef());
-  RUNTIME_EX_ASSERT(
-      obj_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                           obj_loc.getValueRef(),
-                                           "definition for marks must be an object."));
+  RUNTIME_EX_ASSERT(obj_loc.isObject(),
+                    RapidJSONUtils::createJsonParseError(
+                        obj_loc, "Definition for marks must be an object."));
 
   const auto from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
   QueryDataTableShPtr currDataPtr;
   if (from_loc.isValid()) {
     if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, from_loc)) {
-      RUNTIME_EX_ASSERT(
-          from_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                               from_loc.getValueRef(),
-                                               "mark data reference must be an object."));
+      RUNTIME_EX_ASSERT(from_loc.isObject(),
+                        RapidJSONUtils::createJsonParseError(
+                            from_loc, "Mark data reference must be an object."));
 
       const auto data_loc = from_loc.getMember(JSONSchema_v1::Marks::kDataProp);
       RUNTIME_EX_ASSERT(
           data_loc.isValid() && data_loc.isString(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              data_loc.isValid() ? data_loc.getValueRef() : from_loc.getValueRef(),
-              "mark data reference must contain a \"" +
+          RapidJSONUtils::createJsonParseError(
+              data_loc.isValid() ? data_loc : from_loc,
+              "Mark data reference must contain a \"" +
                   std::string(JSONSchema_v1::Marks::kDataProp) + "\" string property."));
 
       currDataPtr = _ctx->getDataTable(data_loc.getString());
       RUNTIME_EX_ASSERT(currDataPtr,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            data_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            data_loc,
                             "Data reference \"" + std::string(data_loc.getString()) +
                                 "\" does not exist in the vega."));
 
       RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            data_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            data_loc,
                             "\"" + std::string(data_loc.getString()) + "\" is a " +
                                 to_string(currDataPtr->getType()) +
                                 " data table. Referencing tables of type " +
@@ -359,10 +346,9 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
                                 " by marks is not currently supported."));
 
       RUNTIME_EX_ASSERT(currDataPtr->getBaseType() == _baseType,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            data_loc.getValueRef(),
-                            "mark data table reference is the wrong type. It is a " +
+                        RapidJSONUtils::createJsonParseError(
+                            data_loc,
+                            "Mark data table reference is the wrong type. It is a " +
                                 to_string(currDataPtr->getBaseType()) + " table but a " +
                                 to_string(_baseType) + " table is required."));
 
@@ -373,9 +359,8 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
     dataRefChanged = (_dataPtr != nullptr);
     RUNTIME_EX_ASSERT(
         !mustUseDataRef,
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            obj_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            obj_loc,
             "A data reference (i.e. \"" + std::string(JSONSchema_v1::Marks::kFromProp) +
                 "\") is not defined for mark. It is required."));
   }
@@ -394,10 +379,8 @@ void BaseMark::_initTransformsFromJSONObj(
   if (xform_loc.isValid()) {
     if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc)) {
       RUNTIME_EX_ASSERT(xform_loc.isObject(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            xform_loc.getValueRef(),
-                            "mark transform reference must be an object."));
+                        RapidJSONUtils::createJsonParseError(
+                            xform_loc, "Mark transform reference must be an object."));
 
       // TODO(adb): should enumerate supported transformations somewhere -- enum or array
       // or somesuch?
@@ -415,9 +398,8 @@ void BaseMark::_initTransformsFromJSONObj(
         const auto projectionPtr = _ctx->getProjection(projectionName);
         RUNTIME_EX_ASSERT(
             projectionPtr,
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                 proj_loc.getValueRef(),
-                                                 "unable to find projection \"" +
+            RapidJSONUtils::createJsonParseError(proj_loc,
+                                                 "Unable to find projection \"" +
                                                      std::string(projectionName) +
                                                      "\" in projections list for mark."));
 
@@ -428,18 +410,16 @@ void BaseMark::_initTransformsFromJSONObj(
         for (const auto coord_prop : coord_props) {
           RUNTIME_EX_ASSERT(
               coord_prop.getXAttr(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getRenderSession(),
-                  obj_loc.getValueRef(),
+              RapidJSONUtils::createJsonParseError(
+                  obj_loc,
                   "Property \"" + coord_prop.x_prop->getName() + "\" at " +
                       RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) +
                       " must reference a data field to support transform projections"));
 
           RUNTIME_EX_ASSERT(
               coord_prop.getYAttr(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getRenderSession(),
-                  obj_loc.getValueRef(),
+              RapidJSONUtils::createJsonParseError(
+                  obj_loc,
                   "Property \"" + coord_prop.y_prop->getName() + "\" at " +
                       RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
                       " must reference a data field to support transform projections"));

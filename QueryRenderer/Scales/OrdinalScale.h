@@ -90,13 +90,11 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, json_loc)) {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
-        const auto itemType =
-            RapidJSONUtils::getDataTypeFromJSONObj(default_loc.getValueRef());
+        const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
         RUNTIME_EX_ASSERT(
             areTypesCompatible(this->_rangePtr.getType(), itemType),
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                default_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                default_loc,
                 "The scale \"" + this->_name + "\" has a type for its \"" +
                     std::string(JSONSchema_v1::Scales::kDefaultProp) + "\" (" +
                     to_string(itemType) + ") that is not the same type as its range (" +

@@ -50,7 +50,8 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContextShPtr& ctx,
                                                const ScaleType scaleType);
 std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
-getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc);
+getScaleRangeColorTypeFromJSONObj(const QueryRendererContext& ctx,
+                                  const JSONLocation& json_loc);
 
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
                                                    const QueryRendererContext& ctx);

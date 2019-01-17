@@ -172,11 +172,13 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
       !jsonDocumentPtr->HasParseError(),
-      RapidJSONUtils::getJsonParseErrorStr(
+      RapidJSONUtils::createJsonParseError(
+          JSONLocation(*_ctx, nullptr, rapidjson::Pointer()),
           "json offset: " + std::to_string(jsonDocumentPtr->GetErrorOffset()) +
-          ", error: " + rapidjson::GetParseError_En(jsonDocumentPtr->GetParseError())));
+              ", error: " +
+              rapidjson::GetParseError_En(jsonDocumentPtr->GetParseError())));
 
-  JSONLocation root_loc(jsonDocumentPtr.get(), rapidjson::Pointer());
+  JSONLocation root_loc(*_ctx, jsonDocumentPtr.get(), rapidjson::Pointer());
 
   if (forceUpdate) {
     _clear();
@@ -184,23 +186,19 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
   if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr ||
       _ctx->jsonNeedsUpdating()) {
-    RUNTIME_EX_ASSERT(
-        root_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             root_loc.getValueRef(),
-                                             "Root object is not a JSON object."));
+    RUNTIME_EX_ASSERT(root_loc.isObject(),
+                      RapidJSONUtils::createJsonParseError(
+                          root_loc, "Root object is not a JSON object."));
 
     const auto width_loc = root_loc.getMember(JSONSchema_v1::kWidthProp);
     RUNTIME_EX_ASSERT(
         width_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            root_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            root_loc,
             "\"" + std::string(JSONSchema_v1::kWidthProp) + "\" property is required."));
     RUNTIME_EX_ASSERT(width_loc.isUint(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          width_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          width_loc,
                           "\"" + std::string(JSONSchema_v1::kWidthProp) +
                               "\" property needs to be an unsigned integer."));
     size_t width = width_loc.getUint();
@@ -208,14 +206,12 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
     const auto height_loc = root_loc.getMember(JSONSchema_v1::kHeightProp);
     RUNTIME_EX_ASSERT(
         height_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            root_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            root_loc,
             "\"" + std::string(JSONSchema_v1::kHeightProp) + "\" property is required."));
     RUNTIME_EX_ASSERT(height_loc.isUint(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          height_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          height_loc,
                           "\"" + std::string(JSONSchema_v1::kHeightProp) +
                               "\" property needs to be an unsigned integer."));
     size_t height = height_loc.getUint();
@@ -229,9 +225,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       auto data_loc = root_loc.getMember(JSONSchema_v1::kDataProp);
       if (data_loc.isValid()) {
         RUNTIME_EX_ASSERT(data_loc.isArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              data_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              data_loc,
                               "the \"" + std::string(JSONSchema_v1::kDataProp) +
                                   "\" member must be an array."));
 
@@ -298,9 +293,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
           RUNTIME_EX_ASSERT(
               visitedNames.find(tableName) == visitedNames.end(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getRenderSession(),
-                  data_item_loc.getValueRef(),
+              RapidJSONUtils::createJsonParseError(
+                  data_item_loc,
                   "a data table with the name \"" + tableName + "\" already exists."));
 
           auto tableTypes = getDataTableTypesFromJSONObj(data_item_loc);
@@ -318,9 +312,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               }
 
               RUNTIME_EX_ASSERT(j < data_loc.size(),
-                                RapidJSONUtils::getJsonParseErrorStr(
-                                    _ctx->getRenderSession(),
-                                    data_item_loc.getValueRef(),
+                                RapidJSONUtils::createJsonParseError(
+                                    data_item_loc,
                                     "Source data reference \"" + sourcedTableName +
                                         "\" does not exist in the vega."));
 
@@ -368,9 +361,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       auto proj_loc = root_loc.getMember(JSONSchema_v1::kProjProp);
       if (proj_loc.isValid()) {
         RUNTIME_EX_ASSERT(proj_loc.isArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              proj_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              proj_loc,
                               "the \"" + std::string(JSONSchema_v1::kProjProp) +
                                   "\" member must be an array."));
 
@@ -386,9 +378,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           const auto proj_item_loc = proj_loc[i];
           std::string projectionName = getProjectionNameFromJSONObj(proj_item_loc);
           RUNTIME_EX_ASSERT(visitedNames.find(projectionName) == visitedNames.end(),
-                            RapidJSONUtils::getJsonParseErrorStr(
-                                _ctx->getRenderSession(),
-                                proj_item_loc.getValueRef(),
+                            RapidJSONUtils::createJsonParseError(
+                                proj_item_loc,
                                 "a projection with the name \"" + projectionName +
                                     "\" already exists."));
 
@@ -433,9 +424,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       auto scale_loc = root_loc.getMember(JSONSchema_v1::kScaleProp);
       if (scale_loc.isValid()) {
         RUNTIME_EX_ASSERT(scale_loc.isArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              scale_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              scale_loc,
                               "the \"" + std::string(JSONSchema_v1::kScaleProp) +
                                   "\" member must be an array."));
 
@@ -453,9 +443,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
           RUNTIME_EX_ASSERT(
               visitedNames.find(scaleName) == visitedNames.end(),
-              RapidJSONUtils::getJsonParseErrorStr(
-                  _ctx->getRenderSession(),
-                  scale_item_loc.getValueRef(),
+              RapidJSONUtils::createJsonParseError(
+                  scale_item_loc,
                   "a scale with the name \"" + scaleName + "\" already exists."));
 
           scalePtr = _ctx->getScale(scaleName);
@@ -479,7 +468,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                     getScaleRangeDataTypeFromJSONObj(
                         scale_item_loc, _ctx, currScaleType) ||
                 (rangeDataType == QueryDataType::COLOR &&
-                 getScaleRangeColorTypeFromJSONObj(scale_item_loc).first !=
+                 getScaleRangeColorTypeFromJSONObj(*_ctx, scale_item_loc).first !=
                      scalePtr->getRangeColorType())) {
               // completely new scale type, so destroy previous one and
               // build a new one from scratch.
@@ -532,9 +521,8 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       auto mark_loc = root_loc.getMember(JSONSchema_v1::kMarkProp);
       if (mark_loc.isValid()) {
         RUNTIME_EX_ASSERT(mark_loc.isArray(),
-                          RapidJSONUtils::getJsonParseErrorStr(
-                              _ctx->getRenderSession(),
-                              mark_loc.getValueRef(),
+                          RapidJSONUtils::createJsonParseError(
+                              mark_loc,
                               "the \"" + std::string(JSONSchema_v1::kMarkProp) +
                                   "\" member must be an array"));
 

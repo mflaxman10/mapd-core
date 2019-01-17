@@ -180,29 +180,27 @@ class TDataColumn : public DataColumn {
   std::shared_ptr<std::vector<T>> _columnDataPtr;
 
   void _initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-    RUNTIME_EX_ASSERT(
-        json_loc.isArray(),
-        RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                             "Row-major data object is not an array."));
+    RUNTIME_EX_ASSERT(json_loc.isArray(),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc, "Row-major data object is not an array."));
 
     for (size_t i = 0; i < json_loc.size(); ++i) {
       const auto array_item_loc = json_loc[i];
       RUNTIME_EX_ASSERT(
           array_item_loc.isObject(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              array_item_loc.getValueRef(),
+          RapidJSONUtils::createJsonParseError(
+              array_item_loc,
               "Item " + std::to_string(i) +
                   "in data array must be an object for row-major-defined data."));
       const auto column_loc = array_item_loc.getMember(columnName);
       RUNTIME_EX_ASSERT(column_loc.isValid(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            array_item_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            array_item_loc,
                             "column \"" + columnName +
                                 "\" does not exist in row-major-defined data item " +
                                 std::to_string(i)));
 
-      _columnDataPtr->push_back(
-          RapidJSONUtils::getNumValFromJSONObj<T>(column_loc.getValueRef()));
+      _columnDataPtr->push_back(RapidJSONUtils::getNumValFromJSONObj<T>(column_loc));
     }
   }
 

@@ -159,11 +159,9 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       const bool prevClamp = _useClamp;
       const auto clamp_loc = json_loc.getMember(JSONSchema_v1::Scales::kClampProp);
       if (clamp_loc.isValid()) {
-        RUNTIME_EX_ASSERT(
-            clamp_loc.isBool(),
-            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
-                                                 clamp_loc.getValueRef(),
-                                                 "The property must be a boolean."));
+        RUNTIME_EX_ASSERT(clamp_loc.isBool(),
+                          RapidJSONUtils::createJsonParseError(
+                              clamp_loc, "The property must be a boolean."));
         _useClamp = clamp_loc.getBool();
       } else {
         // TODO(croot): set a const default for _useClamp somewhere
@@ -179,13 +177,12 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
         _clampChanged = false;
       }
 
-      auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
+      auto interpType = getScaleInterpTypeFromJSONObj(*this->_ctx, json_loc);
       if (interpType != ScaleInterpType::UNDEFINED) {
         RUNTIME_EX_ASSERT(
             _validateInterpolator(interpType),
-            RapidJSONUtils::getJsonParseErrorStr(
-                this->_ctx->getRenderSession(),
-                json_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                json_loc,
                 "Invalid type " + to_string(interpType) + ". " + to_string(this->_type) +
                     " scales with a range of type " +
                     to_string(this->getRangeDataType()) +
@@ -423,13 +420,11 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
       const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
       if (exp_loc.isValid()) {
-        RUNTIME_EX_ASSERT(
-            exp_loc.isNumber(),
-            RapidJSONUtils::getJsonParseErrorStr(this->_ctx->getRenderSession(),
-                                                 exp_loc.getValueRef(),
-                                                 "Expecting a number for pow scales."));
+        RUNTIME_EX_ASSERT(exp_loc.isNumber(),
+                          RapidJSONUtils::createJsonParseError(
+                              exp_loc, "Expecting a number for pow scales."));
 
-        _exponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc.getValueRef());
+        _exponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
       } else {
         // TODO(croot): set a const default for _exponent somewhere
         _exponent = DomainType(1);

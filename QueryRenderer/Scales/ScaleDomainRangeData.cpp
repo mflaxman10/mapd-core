@@ -110,10 +110,8 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getRenderSession(),
-      data_loc.getValueRef(),
-      "Color domain/ranges do not currently support data references."));
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
@@ -145,10 +143,8 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& json_loc,
     const QueryDataTableShPtr& tablePtr) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getRenderSession(),
-      json_loc.getValueRef(),
-      "Color domain/ranges do not currently support data references."));
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      json_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
@@ -180,10 +176,8 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getRenderSession(),
-      data_loc.getValueRef(),
-      "Color domain/ranges do not currently support data references."));
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
@@ -215,10 +209,8 @@ std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getRenderSession(),
-      data_loc.getValueRef(),
-      "Color domain/ranges do not currently support data references."));
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 

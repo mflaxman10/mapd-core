@@ -6,18 +6,23 @@
 
 namespace QueryRenderer {
 
+struct RenderSession;
 class QueryRendererContext;
 class JSONRefObject;
+class JSONLocation;
 
 struct JSONRefErrorLogger : public ::GfxDriver::RenderErrorLogger {
-  const rapidjson::Pointer& json_path;
   const QueryRendererContext* const ctx;
+  const rapidjson::Pointer& json_path;
   const std::string err_str;
 
-  JSONRefErrorLogger(const JSONRefObject& obj, std::string&& in_err_str);
+  explicit JSONRefErrorLogger(const JSONRefObject& obj, std::string&& in_err_str);
+  explicit JSONRefErrorLogger(const JSONLocation& loc, std::string&& in_err_str);
+  explicit JSONRefErrorLogger(const QueryRendererContext* const in_ctx,
+                              const rapidjson::Pointer& in_json_path,
+                              std::string&& in_err_str);
 
   std::string getLogMsg() const final;
-
   std::string getExceptionMsg() const final;
 };
 

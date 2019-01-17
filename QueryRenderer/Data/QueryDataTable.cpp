@@ -367,8 +367,8 @@ DataColumnUqPtr DataTable::createDataColumnFromRowMajorObj(
     return DataColumnUqPtr(new TDataColumn<unsigned int>(
         columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
   } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        row_item_loc.getValueRef(),
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        row_item_loc,
         "Cannot create data column for column \"" + columnName +
             "\". The JSON data for the column is not supported."));
   }
@@ -381,7 +381,7 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
     const JSONLocation& array_loc) {
   RUNTIME_EX_ASSERT(
       row_item_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(row_item_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(row_item_loc,
                                            "Cannot create color column \"" + columnName +
                                                "\". Colors must be defined as strings."));
 
@@ -513,45 +513,38 @@ void DataTable::_readDataFromFile(const std::string& filename) {
 
 void DataTable::_buildColumnsFromJSONObj(const JSONLocation& json_loc,
                                          bool buildIdColumn) {
-  RUNTIME_EX_ASSERT(json_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        _ctx->getRenderSession(),
-                        json_loc.getValueRef(),
-                        "data must be an object. Cannot build data table from JSON."));
+  RUNTIME_EX_ASSERT(
+      json_loc.isObject(),
+      RapidJSONUtils::createJsonParseError(
+          json_loc, "Data must be an object. Cannot build data table from JSON."));
 
   bool isObject = false;
   auto data_loc = json_loc.getMember(JSONSchema_v1::Data::kValuesProp);
   if (data_loc.isValid()) {
     RUNTIME_EX_ASSERT((isObject = data_loc.isObject()) || data_loc.isArray(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          data_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          data_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kValuesProp) +
                               "\" property in the json must be an object or an array."));
 
     if (isObject) {
       // in column format
       // TODO: fill out
-      THROW_RUNTIME_EX(
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                               data_loc.getValueRef(),
-                                               "column format not supported yet."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          data_loc, "Column format not supported yet."));
     } else {
       // in row format in an array
 
       // TODO(croot) - should we just log a warning if no data is supplied instead?
       RUNTIME_EX_ASSERT(
           data_loc.size() > 0,
-          RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                               data_loc.getValueRef(),
-                                               "there is no data defined."));
+          RapidJSONUtils::createJsonParseError(data_loc, "There is no data defined."));
 
       const auto values_item_loc = data_loc[0];
-      RUNTIME_EX_ASSERT(values_item_loc.isObject(),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            values_item_loc.getValueRef(),
-                            "every row of JSON data must be defined as an object."));
+      RUNTIME_EX_ASSERT(
+          values_item_loc.isObject(),
+          RapidJSONUtils::createJsonParseError(
+              values_item_loc, "Every row of JSON data must be defined as an object."));
 
       for (const auto& member_name : values_item_loc.getMemberNames()) {
         const auto prop_loc = values_item_loc[member_name];
@@ -565,9 +558,8 @@ void DataTable::_buildColumnsFromJSONObj(const JSONLocation& json_loc,
             _columns.push_back(
                 createColorDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
           } else {
-            THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                prop_loc.getValueRef(),
+            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                prop_loc,
                 "Currently only color strings are supported in embedded data tables. \"" +
                     val + "\" is not a valid color string."));
           }
@@ -579,28 +571,24 @@ void DataTable::_buildColumnsFromJSONObj(const JSONLocation& json_loc,
     }
   } else if ((data_loc = json_loc.getMember(JSONSchema_v1::Data::kUrlProp)).isValid()) {
     RUNTIME_EX_ASSERT(data_loc.isString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
-                          data_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          data_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kUrlProp) +
                               "\" property must be a string."));
 
     _readDataFromFile(data_loc.getString());
   } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-        _ctx->getRenderSession(),
-        json_loc.getValueRef(),
+    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+        json_loc,
         "JSON data object must contain either a \"" +
             std::string(JSONSchema_v1::Data::kValuesProp) + "\" or \"" +
             std::string(JSONSchema_v1::Data::kUrlProp) + "\" property."));
   }
 
   // TODO(croot) - throw a warning instead if no data?
-  RUNTIME_EX_ASSERT(
-      _columns.size(),
-      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                           data_loc.getValueRef(),
-                                           "there are no columns in the data table."));
+  RUNTIME_EX_ASSERT(_columns.size(),
+                    RapidJSONUtils::createJsonParseError(
+                        data_loc, "There are no columns in the data table."));
   _numRows = (*_columns.begin())->size();
 
   if (buildIdColumn) {
@@ -878,10 +866,8 @@ std::map<GpuId, QueryBufferWkPtr> DataTable::getAttributeDataBuffers(
 }
 
 void DataTable::_updateFromJSONObj(const JSONLocation& json_loc, const bool force) {
-  THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-      _ctx->getRenderSession(),
-      json_loc.getValueRef(),
-      "Updating a JSON-embedded data table is not yet supported."));
+  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+      json_loc, "Updating a JSON-embedded data table is not yet supported."));
 }
 
 template <>
@@ -891,26 +877,25 @@ void TDataColumn<ColorRGBA>::push_back(const std::string& val) {
 
 template <>
 void TDataColumn<ColorRGBA>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "Row-major data object is not an array."));
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
 
   ColorRGBA color;
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto array_item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
         array_item_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
     const auto col_loc = array_item_loc.getMember(columnName);
     RUNTIME_EX_ASSERT(
         col_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "column \"" + columnName +
                 "\" does not exist in row-major-defined data item " + std::to_string(i)));
 
@@ -926,26 +911,25 @@ void TDataColumn<ColorHSL>::push_back(const std::string& val) {
 
 template <>
 void TDataColumn<ColorHSL>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "Row-major data object is not an array."));
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
 
   ColorHSL color;
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto array_item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
         array_item_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
     const auto col_loc = array_item_loc.getMember(columnName);
     RUNTIME_EX_ASSERT(
         col_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "column \"" + columnName +
                 "\" does not exist in row-major-defined data item " + std::to_string(i)));
 
@@ -962,26 +946,25 @@ void TDataColumn<ColorLAB>::push_back(const std::string& val) {
 
 template <>
 void TDataColumn<ColorLAB>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "Row-major data object is not an array."));
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
 
   ColorLAB color;
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto array_item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
         array_item_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
     const auto col_loc = array_item_loc.getMember(columnName);
     RUNTIME_EX_ASSERT(
         col_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "column \"" + columnName +
                 "\" does not exist in row-major-defined data item " + std::to_string(i)));
 
@@ -998,26 +981,25 @@ void TDataColumn<ColorHCL>::push_back(const std::string& val) {
 
 template <>
 void TDataColumn<ColorHCL>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
-                                           "Row-major data object is not an array."));
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
 
   ColorHCL color;
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto array_item_loc = json_loc[i];
     RUNTIME_EX_ASSERT(
         array_item_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "Item " + std::to_string(i) +
                 "in data array must be an object for row-major-defined data."));
 
     const auto col_loc = array_item_loc.getMember(columnName);
     RUNTIME_EX_ASSERT(
         col_loc.isValid(),
-        RapidJSONUtils::getJsonParseErrorStr(
-            array_item_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            array_item_loc,
             "column \"" + columnName +
                 "\" does not exist in row-major-defined data item " + std::to_string(i)));
 

@@ -284,7 +284,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   void _buildPolyRowsFromJSONObj(const JSONLocation& json_loc);
   void _buildPolyDataFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
 
-  void _readDataFromFile(const std::string& filename);
+  void _readDataFromFile(const JSONLocation& data_loc);
 
   DataColumnShPtr _getPolyDataColumn() const;
 

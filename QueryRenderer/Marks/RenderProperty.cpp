@@ -33,10 +33,9 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
       if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scale_loc)) {
         RUNTIME_EX_ASSERT(
             _useScale,
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                scale_loc.getValueRef(),
-                "render property \"" + _name + "\" does not support scale references."));
+            RapidJSONUtils::createJsonParseError(
+                scale_loc,
+                "Render property \"" + _name + "\" does not support scale references."));
         updateScale = true;
       } else if (_scalePtr && _ctx->getScale(_scalePtr->getName()) != _scalePtr) {
         updateScale = true;
@@ -57,15 +56,13 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
       if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, field_loc) || dataPtr != _dataPtr) {
         RUNTIME_EX_ASSERT(
             dataPtr != nullptr,
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                 field_loc.getValueRef(),
-                                                 "a data reference for the mark is not "
-                                                 "defined. Cannot access \"field\"."));
-        RUNTIME_EX_ASSERT(
-            field_loc.isString(),
-            RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                 field_loc.getValueRef(),
-                                                 "Property must be a string."));
+            RapidJSONUtils::createJsonParseError(
+                field_loc,
+                "A data reference for the mark is not defined. Cannot access \"" +
+                    std::string(JSONSchema_v1::Marks::kFieldProp) + "\"."));
+        RUNTIME_EX_ASSERT(field_loc.isString(),
+                          RapidJSONUtils::createJsonParseError(
+                              field_loc, "Property must be a string."));
 
         _internalInitFromData(field_loc.getString(), dataPtr, hasScale, updateScale);
       }
@@ -88,7 +85,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
         } else {
           _resetTypes(true, false);
         }
-        _validateValue(hasScale);
+        _validateValue(hasScale, value_loc.getPathRef());
       }
       _valueJsonPath = value_loc.getPathRef();
 
@@ -113,18 +110,16 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
       // need some value source, either by "field" or by "value" if there's no scale
       // reference
       RUNTIME_EX_ASSERT(hasData,
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            _ctx->getRenderSession(),
-                            obj_loc.getValueRef(),
-                            "invalid mark property object. Must contain a data reference "
-                            "via a \"field\" property "
-                            "or "
-                            "a \"value\" property."));
+                        RapidJSONUtils::createJsonParseError(
+                            obj_loc,
+                            "Invalid mark property object. Must contain a data reference "
+                            "via a \"field\" property or a \"value\" property."));
 
       _clearScalePtr();
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         _resetTypes();
-        _validateValue(false);
+        _validateValue(
+            false, value_loc.isValid() ? value_loc.getPathRef() : obj_loc.getPathRef());
       } else if (_vboInitType == VboInitType::FROM_DATAREF) {
         if (!_outType || !_inType || !_validateOutType(_outType)) {
           if (_flexibleType || !_inType) {
@@ -767,17 +762,15 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
     auto colorType = ::GfxDriver::Colors::ColorType::RGBA;
 
     RUNTIME_EX_ASSERT(colorspace_loc.isString(),
-                      RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                                           colorspace_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(colorspace_loc,
                                                            "Property must be a string"));
 
     auto colorString = std::string(colorspace_loc.getString());
     try {
       colorType = ::GfxDriver::Colors::getColorTypeFromColorPrefix(colorString);
     } catch (::GfxDriver::RenderError& err) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          colorspace_loc.getValueRef(),
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          colorspace_loc,
           "The string \"" + colorString +
               "\" is not a valid color space. The supported color spaces are: [" +
               boost::algorithm::join(::GfxDriver::Colors::getAllColorPrefixes(), ",") +
@@ -793,9 +786,8 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
           try {
             uniformColor.initFromPackedUInt(packedColor, colorType);
           } catch (::GfxDriver::RenderError& err) {
-            THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                obj_loc.getValueRef(),
+            THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                obj_loc,
                 "The packed color " + std::to_string(packedColor) +
                     " is not a valid packed color. " + err.getDetails()));
           }
@@ -803,9 +795,8 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
       } else {
         RUNTIME_EX_ASSERT(
             uniformColor.getType() == colorType,
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                obj_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                obj_loc,
                 "The color space \"" + colorString + "\" does not match the " +
                     ::GfxDriver::Colors::to_string(uniformColor.getType()) +
                     " color space defined by value"));
@@ -817,9 +808,8 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
         // verify that the color type is valid
         RUNTIME_EX_ASSERT(
             ColorUnion::isValidPackedType(colorType),
-            RapidJSONUtils::getJsonParseErrorStr(
-                _ctx->getRenderSession(),
-                obj_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                obj_loc,
                 "The data attribute \"" + _vboAttrName +
                     "\" is being used as a packed color, but the color space \"" +
                     colorString +
@@ -836,13 +826,15 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
   }
 }
 
-void ColorRenderProperty::_validateValue(const bool hasScale) {
+void ColorRenderProperty::_validateValue(const bool hasScale,
+                                         const rapidjson::Pointer& value_path) {
   if (!hasScale) {
     auto type = _uniformVal.getType();
     RUNTIME_EX_ASSERT(type == QueryDataType::COLOR || type == QueryDataType::INT ||
                           type == QueryDataType::UINT,
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          _ctx->getRenderSession(),
+                      JSONRefErrorLogger(
+                          _ctx.get(),
+                          value_path,
                           "value for color property \"" + _name +
                               "\" must be a string or a color packed into an int/uint."));
 
@@ -852,10 +844,11 @@ void ColorRenderProperty::_validateValue(const bool hasScale) {
       try {
         color.initFromPackedUInt(num);
       } catch (::GfxDriver::RenderError& err) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            "The packed color " + std::to_string(num) + " is not a valid packed color. " +
-                err.what()));
+        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx.get(),
+                                            value_path,
+                                            "The packed color " + std::to_string(num) +
+                                                " is not a valid packed color. " +
+                                                err.what()));
       }
       _colorInitType = ColorInitType::FROM_PACKED_UINT;
       _uniformVal.set(QueryDataType::COLOR, color);
@@ -923,7 +916,9 @@ void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
       }
       _inType = inTypeToUse;
       _vboInitType = VboInitType::FROM_SCALEREF;
-      _validateValue(true);
+      _validateValue(
+          true,
+          RapidJSONUtils::isValidPath(_valueJsonPath) ? _valueJsonPath : _json_path);
     }
 
     auto* rangeData = scalePtr->getRangeData();
@@ -1111,17 +1106,22 @@ bool ColorRenderProperty::hasAccumulator() const {
   return false;
 }
 
-void EnumRenderProperty::_validateValue(const bool hasScale) {
+void EnumRenderProperty::_validateValue(const bool hasScale,
+                                        const rapidjson::Pointer& value_path) {
   int val = 0;
   if (_uniformVal.getType() == QueryDataType::STRING) {
-    RUNTIME_EX_ASSERT(_stringConvertFunc != nullptr,
-                      std::string(*this) + ": Enum property does not support strings.");
+    RUNTIME_EX_ASSERT(
+        _stringConvertFunc != nullptr,
+        JSONRefErrorLogger(
+            _ctx.get(), value_path, "Enum property does not support strings."));
 
     auto strval = _uniformVal.getStringVal();
     val = _stringConvertFunc(strval);
 
     RUNTIME_EX_ASSERT(
-        val >= 0, std::string(*this) + ": Enum value " + strval + " is not supported.");
+        val >= 0,
+        JSONRefErrorLogger(
+            _ctx.get(), value_path, "Enum value " + strval + " is not supported."));
   } else {
     val = _uniformVal.getVal<int>();
   }

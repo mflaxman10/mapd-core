@@ -73,20 +73,17 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
   const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
       prop_loc.isValid(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          prop_loc.getValueRef(),
-          "line mark objects must have a \"" +
+      RapidJSONUtils::createJsonParseError(
+          prop_loc,
+          "Line mark objects must have a \"" +
               std::string(JSONSchema_v1::Marks::kPropertiesProp) + "\" property."));
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
   if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
-    RUNTIME_EX_ASSERT(
-        prop_loc.isObject(),
-        RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
-                                             prop_loc.getValueRef(),
-                                             "Property must be a json object."));
+    RUNTIME_EX_ASSERT(prop_loc.isObject(),
+                      RapidJSONUtils::createJsonParseError(
+                          prop_loc, "Property must be a json object."));
 
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
@@ -112,9 +109,8 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              prop_loc.getValueRef(),
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              prop_loc,
               "\"" + _x.getName() + "\" mark property must exist for line marks."));
         });
     initPropFunc(
@@ -125,9 +121,8 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              _ctx->getRenderSession(),
-              prop_loc.getValueRef(),
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              prop_loc,
               "\"" + _y.getName() + "\" mark property must exist for line marks."));
         });
 
@@ -167,9 +162,8 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
             strokeColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_strokeOpacity.isDataDriven() && _strokeOpacity.getUniformValue() >= 1.0f),
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            prop_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            prop_loc,
             "Color property \"" + _strokeColor.getName() +
                 "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
                 "\" and \"" + _strokeOpacity.getName() +

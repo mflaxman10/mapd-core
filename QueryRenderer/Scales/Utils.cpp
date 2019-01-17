@@ -33,10 +33,9 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
           ((field_loc = data_loc.getMember(JSONSchema_v1::Scales::kFieldsProp))
                .isValid() &&
            field_loc.isArray() && field_loc.size()),
-      RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getRenderSession(),
-          field_loc.isValid() ? field_loc.getValueRef() : data_loc.getValueRef(),
-          "data reference object must have a \"" +
+      RapidJSONUtils::createJsonParseError(
+          field_loc.isValid() ? field_loc : data_loc,
+          "Data reference object must have a \"" +
               std::string(JSONSchema_v1::Scales::kFieldProp) + "\" (string) or \"" +
               std::string(JSONSchema_v1::Scales::kFieldsProp) +
               "\" (array of strings) property."));
@@ -49,16 +48,14 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
       const auto field_item_loc = field_loc[i];
       RUNTIME_EX_ASSERT(
           field_item_loc.isString(),
-          RapidJSONUtils::getJsonParseErrorStr(
-              ctx->getRenderSession(),
-              field_item_loc.getValueRef(),
+          RapidJSONUtils::createJsonParseError(
+              field_item_loc,
               "All items in the \"" + std::string(JSONSchema_v1::Scales::kFieldsProp) +
                   "\" property must be strings."));
       const std::string col_name = field_item_loc.getString();
       RUNTIME_EX_ASSERT(tablePtr->hasAttribute(col_name),
-                        RapidJSONUtils::getJsonParseErrorStr(
-                            ctx->getRenderSession(),
-                            field_item_loc.getValueRef(),
+                        RapidJSONUtils::createJsonParseError(
+                            field_item_loc,
                             "\"" + col_name + "\" does not exist in the data table \"" +
                                 jsonDataPtr->getName() + "\"."));
       columnNames.emplace_back(field_item_loc.getString());
@@ -71,27 +68,22 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
 namespace {
 QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
                                             const QueryRendererContextShPtr& ctx) {
-  RUNTIME_EX_ASSERT(
-      json_loc.isObject(),
-      RapidJSONUtils::getJsonParseErrorStr(ctx->getRenderSession(),
-                                           json_loc.getValueRef(),
-                                           "data reference is not a JSON object."));
+  RUNTIME_EX_ASSERT(json_loc.isObject(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Data reference is not a JSON object."));
 
   const auto data_loc = json_loc.getMember(JSONSchema_v1::Scales::kDataProp);
   RUNTIME_EX_ASSERT(
       data_loc.isValid() && data_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getRenderSession(),
-          (data_loc.isValid() ? data_loc.getValueRef() : json_loc.getValueRef()),
-          "data reference object doesn't contain a \"" +
+      RapidJSONUtils::createJsonParseError(
+          (data_loc.isValid() ? data_loc : json_loc),
+          "Data reference object doesn't contain a \"" +
               std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
   std::string dataTableName = data_loc.getString();
   QueryDataTableShPtr tablePtr = ctx->getDataTable(dataTableName);
   RUNTIME_EX_ASSERT(tablePtr != nullptr,
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        ctx->getRenderSession(),
-                        data_loc.getValueRef(),
-                        "data table \"" + dataTableName + "\" doesn't exist."));
+                    RapidJSONUtils::createJsonParseError(
+                        data_loc, "Data table \"" + dataTableName + "\" doesn't exist."));
 
   auto columnNames = getFieldsFromDataRef(json_loc, ctx, tablePtr);
   CHECK(columnNames.size());
@@ -106,10 +98,9 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
         rtntype = highertype;
       }
     } catch (const std::runtime_error& e) {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          ctx->getRenderSession(),
-          data_loc.getValueRef(),
-          "scale domain item at index " + std::to_string(i) +
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          data_loc,
+          "Scale domain item at index " + std::to_string(i) +
               " has an incompatible type. " + to_string(rtntype) +
               " is not compatible with " + to_string(itemtype)));
     }
@@ -121,15 +112,15 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
 
 std::string getScaleNameFromJSONObj(const JSONLocation& json_loc) {
   RUNTIME_EX_ASSERT(json_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        json_loc.getValueRef(), "scale items must be JSON objects."));
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Scale items must be JSON objects."));
 
   const auto name_loc = json_loc.getMember(JSONSchema_v1::Scales::kNameProp);
   RUNTIME_EX_ASSERT(
       name_loc.isValid() && name_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          name_loc.isValid() ? name_loc.getValueRef() : json_loc.getValueRef(),
-          "scale objects must contain a \"" +
+      RapidJSONUtils::createJsonParseError(
+          name_loc.isValid() ? name_loc : json_loc,
+          "Scale objects must contain a \"" +
               std::string(JSONSchema_v1::Scales::kNameProp) + "\" string property."));
 
   return name_loc.getString();
@@ -140,14 +131,14 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
   ScaleType rtn = ScaleType::LINEAR;
 
   RUNTIME_EX_ASSERT(json_loc.isObject(),
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        json_loc.getValueRef(), "scale items must be JSON objects."));
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Scale items must be JSON objects."));
 
   const auto type_loc = json_loc.getMember(JSONSchema_v1::Scales::kTypeProp);
   if (type_loc.isValid()) {
     RUNTIME_EX_ASSERT(type_loc.isString(),
-                      RapidJSONUtils::getJsonParseErrorStr(
-                          type_loc.getValueRef(),
+                      RapidJSONUtils::createJsonParseError(
+                          type_loc,
                           "\"" + std::string(JSONSchema_v1::Scales::kTypeProp) +
                               "\" property in scale objects must be a string."));
     std::string strScaleType(type_loc.getString());
@@ -166,9 +157,8 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
     } else if (strScaleType == "threshold") {
       rtn = ScaleType::THRESHOLD;
     } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          type_loc.getValueRef(),
-          "scale type \"" + strScaleType + "\" is not a supported type."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          type_loc, "Scale type \"" + strScaleType + "\" is not a supported type."));
     }
   }
 
@@ -183,13 +173,13 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
 
   // TODO(croot): expose "domain" as a const somewhere.
   const auto domain_loc = json_loc.getMember(JSONSchema_v1::Scales::kDomainProp);
-  RUNTIME_EX_ASSERT(
-      domain_loc.isValid() && ((isObject = domain_loc.isObject()) ||
-                               (domain_loc.isArray() && domain_loc.size())),
-      RapidJSONUtils::getJsonParseErrorStr(
-          (domain_loc.isValid() ? domain_loc.getValueRef() : json_loc.getValueRef()),
-          "\"" + std::string(JSONSchema_v1::Scales::kDomainProp) +
-              "\" property for scales must exist and must be an object or an array."));
+  RUNTIME_EX_ASSERT(domain_loc.isValid() && ((isObject = domain_loc.isObject()) ||
+                                             (domain_loc.isArray() && domain_loc.size())),
+                    RapidJSONUtils::createJsonParseError(
+                        (domain_loc.isValid() ? domain_loc : json_loc),
+                        "\"" + std::string(JSONSchema_v1::Scales::kDomainProp) +
+                            "\" property for scales must exist "
+                            "and must be an object or an array."));
 
   QueryDataType domainType{QueryDataType::UINT};
   if (isObject) {
@@ -212,8 +202,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
         break;
       default: {
         const auto domain_item_loc = domain_loc[0];
-        domainAnyType =
-            RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc.getValueRef(), true);
+        domainAnyType = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
         startIdx = 1;
       } break;
     }
@@ -222,8 +211,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
     domainType = domainAnyType.getType();
     for (size_t i = startIdx; i < domain_loc.size(); ++i) {
       const auto domain_item_loc = domain_loc[i];
-      itemAnyType =
-          RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc.getValueRef(), true);
+      itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
 
       try {
         domainType =
@@ -232,10 +220,9 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
           domainAnyType = itemAnyType;
         }
       } catch (const std::runtime_error& e) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            ctx->getRenderSession(),
-            domain_item_loc.getValueRef(),
-            "scale domain item at index " + std::to_string(i) +
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            domain_item_loc,
+            "Scale domain item at index " + std::to_string(i) +
                 " has an incompatible type. " + to_string(domainAnyType.getType()) +
                 " is not compatible with " + to_string(itemAnyType.getType())));
       }
@@ -263,8 +250,8 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       range_loc.isValid() &&
           ((isObject = range_loc.isObject()) || (isString = range_loc.isString()) ||
            (range_loc.isArray() && range_loc.size())),
-      RapidJSONUtils::getJsonParseErrorStr(
-          (range_loc.isValid() ? range_loc.getValueRef() : json_loc.getValueRef()),
+      RapidJSONUtils::createJsonParseError(
+          (range_loc.isValid() ? range_loc : json_loc),
           "\"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
               "\" property for scales must exist and must be an object or a string."));
 
@@ -276,22 +263,23 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
     bool isWidthHeight;
     RUNTIME_EX_ASSERT(
         (isWidthHeight = strVal == "width" || strVal == "height") || strVal == "symbol",
-        RapidJSONUtils::getJsonParseErrorStr(range_loc.getValueRef(),
-                                             "invalid \"range\" string property for "
-                                             "scales. Only string literals supported are "
-                                             "\"width\", \"height\", and \"symbol\""));
+        RapidJSONUtils::createJsonParseError(
+            range_loc,
+            "Invalid \"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
+                "\" string property for "
+                "scales. Only string literals supported are "
+                "\"width\", \"height\", and \"symbol\""));
 
     rangeType = (isWidthHeight ? QueryDataType::FLOAT : QueryDataType::SYMBOL_SHAPE_ENUM);
   } else {
     auto range_item_loc = range_loc[0];
-    AnyDataType rangeAnyType =
-                    RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc.getValueRef()),
+    AnyDataType rangeAnyType = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc),
                 itemAnyType;
     rangeType = rangeAnyType.getType();
 
     for (size_t i = 1; i < range_loc.size(); ++i) {
       range_item_loc = range_loc[i];
-      itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc.getValueRef());
+      itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc);
 
       try {
         rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeAnyType, itemAnyType);
@@ -299,9 +287,9 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
           rangeAnyType = itemAnyType;
         }
       } catch (const std::runtime_error& e) {
-        THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-            range_item_loc.getValueRef(),
-            "scale range item at index " + std::to_string(i) +
+        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+            range_item_loc,
+            "Scale range item at index " + std::to_string(i) +
                 " has an incompatible type. " + to_string(rangeAnyType.getType()) +
                 " is not compatible with " + to_string(itemAnyType.getType())));
       }
@@ -315,12 +303,11 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
     case ScaleType::ORDINAL: {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
-        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc.getValueRef());
+        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
         RUNTIME_EX_ASSERT(
             areTypesCompatible(rangeType, itemType),
-            RapidJSONUtils::getJsonParseErrorStr(
-                ctx->getRenderSession(),
-                default_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                default_loc,
                 "The scale of type " + to_string(scaleType) + " has a range of type " +
                     to_string(rangeType) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kDefaultProp) +
@@ -332,13 +319,11 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       const auto null_value_loc =
           json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
       if (null_value_loc.isValid()) {
-        auto itemType =
-            RapidJSONUtils::getDataTypeFromJSONObj(null_value_loc.getValueRef());
+        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(null_value_loc);
         RUNTIME_EX_ASSERT(
             areTypesCompatible(rangeType, itemType),
-            RapidJSONUtils::getJsonParseErrorStr(
-                ctx->getRenderSession(),
-                null_value_loc.getValueRef(),
+            RapidJSONUtils::createJsonParseError(
+                null_value_loc,
                 "The scale of type " + to_string(scaleType) + " has a range of type " +
                     to_string(rangeType) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kNullValueProp) +
@@ -399,9 +384,8 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
       return std::make_shared<ThresholdScale<DomainType, RangeType>>(
           json_loc, ctx, domainType, rangeType, scaleName);
     default:
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(),
-          "Scale type " + to_string(scaleType) + " is unsupported."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          json_loc, "Scale type " + to_string(scaleType) + " is unsupported."));
   }
 
   return nullptr;
@@ -431,7 +415,8 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
 }  // namespace
 
 std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
-getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc) {
+getScaleRangeColorTypeFromJSONObj(const QueryRendererContext& ctx,
+                                  const JSONLocation& json_loc) {
   ::GfxDriver::Colors::ColorType colorType = ::GfxDriver::Colors::ColorType::RGBA;
 
   CHECK(json_loc.isObject());
@@ -441,7 +426,7 @@ getScaleRangeColorTypeFromJSONObj(const JSONLocation& json_loc) {
   const auto range_item_loc = range_loc[0];
   CHECK(range_item_loc.isString());
 
-  auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
+  auto interpType = getScaleInterpTypeFromJSONObj(ctx, json_loc);
   try {
     colorType = getColorTypeFromScaleInterpType(interpType);
   } catch (::GfxDriver::RenderError& err) {
@@ -457,14 +442,12 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
   auto rtn = AccumulatorType::UNDEFINED;
   const auto accum_loc = json_loc.getMember(JSONSchema_v1::Scales::kAccumulatorProp);
   if (accum_loc.isValid()) {
-    auto item_type =
-        RapidJSONUtils::getDataTypeFromJSONObj(accum_loc.getValueRef(), true);
+    auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(accum_loc, true);
 
     RUNTIME_EX_ASSERT(
         item_type == QueryDataType::STRING,
-        RapidJSONUtils::getJsonParseErrorStr(
-            ctx.getRenderSession(),
-            accum_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            accum_loc,
             "Scale \"" + std::string(JSONSchema_v1::Scales::kAccumulatorProp) +
                 "\" property must be a string."));
 
@@ -481,9 +464,8 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
     } else if (accum_type_str == "PCT") {
       rtn = AccumulatorType::PCT;
     } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          ctx.getRenderSession(),
-          accum_loc.getValueRef(),
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          accum_loc,
           "\"" + accum_loc.getString() +
               "\" is not a supported type for the scale property \"" +
               std::string(JSONSchema_v1::Scales::kAccumulatorProp) + "\"."));
@@ -504,7 +486,8 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
   CHECK(rangeType == QueryDataType::COLOR);
   ::GfxDriver::Colors::ColorType colorType;
   ScaleInterpType interpType;
-  std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(json_loc);
+  CHECK(ctx);
+  std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(*ctx, json_loc);
 
   switch (colorType) {
     case ::GfxDriver::Colors::ColorType::RGBA:
@@ -520,9 +503,10 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
       return createScalePtr<DomainType, ColorHCL>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
     default:
-      THROW_RUNTIME_EX(
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          json_loc,
           "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
-          ". Cannot create scale with color range.");
+              ". Cannot create scale with color range."));
   }
   return nullptr;
 }
@@ -537,7 +521,9 @@ ScaleShPtr createRangeSymbolShapeEnumPtr(const JSONLocation& json_loc,
   CHECK(rangeType == QueryDataType::SYMBOL_SHAPE_ENUM);
   RUNTIME_EX_ASSERT(
       scaleType == ScaleType::ORDINAL || scaleType == ScaleType::THRESHOLD,
-      "Symbol shapes can only be used as the range for ordinal or threshold scales.");
+      RapidJSONUtils::createJsonParseError(json_loc,
+                                           "Symbol shapes can only be used as the range "
+                                           "for ordinal or threshold scales."));
   return createScalePtr<DomainType, unsigned int>(
       json_loc, ctx, domainType, rangeType, scaleName, scaleType);
 }
@@ -571,9 +557,10 @@ ScaleShPtr createDomainColorScalePtr(const JSONLocation& json_loc,
       return createScalePtr<ColorHCL, RangeType>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType);
     default:
-      THROW_RUNTIME_EX(
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          domain_item_loc,
           "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
-          ". Cannot create scale with color range.");
+              ". Cannot create scale with color range."));
   }
   return nullptr;
 }
@@ -589,32 +576,31 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
   }
 
   RUNTIME_EX_ASSERT(scaleName.length() > 0,
-                    RapidJSONUtils::getJsonParseErrorStr(
-                        json_loc.getValueRef(), "Scales must have a \"name\" property"));
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Scales must have a \"name\" property"));
 
   ScaleType scaleType(type);
   if (scaleType == ScaleType::UNDEFINED) {
     scaleType = getScaleTypeFromJSONObj(json_loc);
   }
 
-  RUNTIME_EX_ASSERT(
-      scaleType != ScaleType::UNDEFINED,
-      RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(), "Scale type for \"" + scaleName + "\" is undefined."));
+  RUNTIME_EX_ASSERT(scaleType != ScaleType::UNDEFINED,
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Scale type for \"" + scaleName + "\" is undefined."));
 
   QueryDataType domainType = getScaleDomainDataTypeFromJSONObj(json_loc, ctx, scaleType);
   QueryDataType rangeType = getScaleRangeDataTypeFromJSONObj(json_loc, ctx, scaleType);
 
   RUNTIME_EX_ASSERT(
       isScaleDomainCompatible(scaleType, domainType),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(json_loc,
                                            "Domain type " + to_string(domainType) +
                                                " is not supported for a " +
                                                to_string(scaleType) + " scale."));
 
   RUNTIME_EX_ASSERT(
       isScaleRangeCompatible(scaleType, rangeType),
-      RapidJSONUtils::getJsonParseErrorStr(json_loc.getValueRef(),
+      RapidJSONUtils::createJsonParseError(json_loc,
                                            "Range type " + to_string(domainType) +
                                                " is not supported for a " +
                                                to_string(scaleType) + " scale."));
@@ -647,9 +633,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<unsigned int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::INT:
@@ -679,9 +665,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::UINT64:
@@ -711,9 +697,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<uint64_t>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::INT64:
@@ -743,9 +729,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<int64_t>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::FLOAT:
@@ -775,9 +761,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<float>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::DOUBLE:
@@ -807,9 +793,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<double>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::COLOR:
@@ -838,13 +824,15 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           RUNTIME_EX_ASSERT(
               scaleType == ScaleType::ORDINAL,
-              "Symbol shapes can only be used as the range for ordinal scales.");
+              RapidJSONUtils::createJsonParseError(
+                  json_loc,
+                  "Symbol shapes can only be used as the range for ordinal scales."));
           return createDomainColorScalePtr<unsigned int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::STRING:
@@ -874,9 +862,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<std::string>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::BOOL:
@@ -916,17 +904,17 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
           return createRangeSymbolShapeEnumPtr<unsigned int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         default:
-          THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-              json_loc.getValueRef(),
-              "range type is unsupported: " +
+          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
     case QueryDataType::SYMBOL_SHAPE_ENUM:
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(), "Symbol shapes are not supported as domain values."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          json_loc, "Symbol shapes are not supported as domain values."));
     default:
-      THROW_RUNTIME_EX(RapidJSONUtils::getJsonParseErrorStr(
-          json_loc.getValueRef(), "domain type is unsupported."));
+      THROW_RUNTIME_EX(
+          RapidJSONUtils::createJsonParseError(json_loc, "Domain type is unsupported."));
   }
   CHECK(false);
   return nullptr;

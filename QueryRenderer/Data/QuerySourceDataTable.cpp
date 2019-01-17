@@ -183,14 +183,12 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
 void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
                                               const bool force) {
   const auto source_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp);
-  RUNTIME_EX_ASSERT(
-      source_loc.isValid() && source_loc.isString(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          source_loc.isValid() ? source_loc.getValueRef() : json_loc.getValueRef(),
-          "Source data object \"" + _name + "\" must contain an \"" +
-              std::string(JSONSchema_v1::Data::kSourceProp) +
-              "\" property and it must be a string"));
+  RUNTIME_EX_ASSERT(source_loc.isValid() && source_loc.isString(),
+                    RapidJSONUtils::createJsonParseError(
+                        source_loc.isValid() ? source_loc : json_loc,
+                        "Source data object \"" + _name + "\" must contain an \"" +
+                            std::string(JSONSchema_v1::Data::kSourceProp) +
+                            "\" property and it must be a string"));
 
   auto sourceName = std::string(source_loc.getString());
   _justUpdated = false;
@@ -199,9 +197,8 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
 
     RUNTIME_EX_ASSERT(
         dataPtr,
-        RapidJSONUtils::getJsonParseErrorStr(
-            _ctx->getRenderSession(),
-            source_loc.getValueRef(),
+        RapidJSONUtils::createJsonParseError(
+            source_loc,
             "Source data reference \"" + sourceName + "\" does not exist in the vega."));
 
     if (dataPtr != _dataPtr) {
@@ -217,14 +214,12 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
   CHECK(jsonDataPtr);
 
   const auto xform_loc = json_loc.getMember(JSONSchema_v1::Data::kTransformProp);
-  RUNTIME_EX_ASSERT(
-      xform_loc.isValid() && xform_loc.isArray(),
-      RapidJSONUtils::getJsonParseErrorStr(
-          _ctx->getRenderSession(),
-          xform_loc.isValid() ? xform_loc.getValueRef() : json_loc.getValueRef(),
-          "Source data object \"" + _name + "\" must contain a \"" +
-              std::string(JSONSchema_v1::Data::kTransformProp) +
-              "\" property and it must be an array."));
+  RUNTIME_EX_ASSERT(xform_loc.isValid() && xform_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        xform_loc.isValid() ? xform_loc : json_loc,
+                        "Source data object \"" + _name + "\" must contain a \"" +
+                            std::string(JSONSchema_v1::Data::kTransformProp) +
+                            "\" property and it must be an array."));
 
   _xformPtr = createTransform(_ctx, _dataPtr, xform_loc);
 }

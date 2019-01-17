@@ -106,6 +106,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   QueryDataTableShPtr _dataPtr;
   RefCallbackId _dataRefSubscriptionId;
   XformShPtr _xformPtr;
+  rapidjson::Pointer _jsonSourcePath;
   bool _justUpdated;
 
   bool _isInternalCacheUpToDate() final;

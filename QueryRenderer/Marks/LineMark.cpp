@@ -81,8 +81,7 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc.getValueRef()) || dataChanged ||
-      init) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     RUNTIME_EX_ASSERT(
         prop_loc.isObject(),
         RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),

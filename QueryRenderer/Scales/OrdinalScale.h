@@ -87,7 +87,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
 
-    if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, json_loc.getValueRef())) {
+    if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, json_loc)) {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
         const auto itemType =

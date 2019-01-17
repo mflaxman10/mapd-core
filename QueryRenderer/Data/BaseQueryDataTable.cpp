@@ -11,7 +11,7 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(const QueryRendererContextShPtr& 
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
   bool cacheUpToDate = true;
-  if (_ctx->isJSONCacheUpToDate(_jsonPath, json_loc.getValueRef()) &&
+  if (_ctx->isJSONCacheUpToDate(_jsonPath, json_loc) &&
       (cacheUpToDate = _isInternalCacheUpToDate())) {
     _jsonPath = json_loc.getPathRef();
     return false;

@@ -170,7 +170,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                           json_loc.getValueRef(),
                           "scale objects must have a \"" + _name + "\" property."));
 
-    if (!_ctx->isJSONCacheUpToDate(_jsonPath, domainrange_loc.getValueRef())) {
+    if (!_ctx->isJSONCacheUpToDate(_jsonPath, domainrange_loc)) {
       updateJSONPath(json_loc.getPathRef(), true);
       if (_useString) {
         RUNTIME_EX_ASSERT(((isObject = domainrange_loc.isObject()) ||

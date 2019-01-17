@@ -82,8 +82,8 @@ class QueryRendererContext {
   bool hasScale(const std::string& scaleConfigName) const;
   ScaleShPtr getScale(const std::string& scaleConfigName) const;
 
-  bool isJSONCacheUpToDate(const rapidjson::Pointer& objPath,
-                           const rapidjson::Value& obj);
+  bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
+                           const JSONLocation& obj_loc);
   JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 

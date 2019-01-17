@@ -194,7 +194,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
 
   auto sourceName = std::string(source_loc.getString());
   _justUpdated = false;
-  if (!_ctx->isJSONCacheUpToDate(source_loc.getPathRef(), source_loc.getValueRef())) {
+  if (!_ctx->isJSONCacheUpToDate(_jsonSourcePath, source_loc)) {
     auto dataPtr = _ctx->getDataTable(sourceName);
 
     RUNTIME_EX_ASSERT(
@@ -210,6 +210,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
     }
     _justUpdated = true;
   }
+  _jsonSourcePath = source_loc.getPathRef();
 
   CHECK(_dataPtr);
   auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);

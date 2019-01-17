@@ -57,7 +57,7 @@ JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContextShPtr& ctx,
   if (prop_item_loc.isValid()) {
     const auto prevPath = prop->getJsonPath();
     const auto propJsonPath = prop_item_loc.getPathRef();
-    if (!ctx->isJSONCacheUpToDate(prevPath, prop_item_loc.getValueRef())) {
+    if (!ctx->isJSONCacheUpToDate(prevPath, prop_item_loc)) {
       if (validateTypeFunc) {
         validateTypeFunc(propName, prop_item_loc);
       }
@@ -98,7 +98,7 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
     auto id_loc = prop_loc.getMember(propName.c_str());
     if (id_loc.isValid()) {
       const auto idJsonPath = id_loc.getPathRef();
-      if (!mark._ctx->isJSONCacheUpToDate(prevPath, id_loc.getValueRef())) {
+      if (!mark._ctx->isJSONCacheUpToDate(prevPath, id_loc)) {
         RUNTIME_EX_ASSERT(id_loc.isObject(),
                           RapidJSONUtils::getJsonParseErrorStr(
                               mark._ctx->getRenderSession(),
@@ -324,7 +324,7 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
   const auto from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
   QueryDataTableShPtr currDataPtr;
   if (from_loc.isValid()) {
-    if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, from_loc.getValueRef())) {
+    if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, from_loc)) {
       RUNTIME_EX_ASSERT(
           from_loc.isObject(),
           RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
@@ -392,7 +392,7 @@ void BaseMark::_initTransformsFromJSONObj(
     const std::vector<CoordAttrInfo2d>& coord_props) {
   const auto xform_loc = obj_loc.getMember(JSONSchema_v1::Marks::kTransformProp);
   if (xform_loc.isValid()) {
-    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc.getValueRef())) {
+    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc)) {
       RUNTIME_EX_ASSERT(xform_loc.isObject(),
                         RapidJSONUtils::getJsonParseErrorStr(
                             _ctx->getRenderSession(),
@@ -628,7 +628,7 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
 
 bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   bool rtn = false;
-  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj_loc.getValueRef())) {
+  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj_loc)) {
     const auto dataChanged = BaseMark::_initFromJSONObj(obj_loc, false);
     _initPropertiesFromJSONObj(obj_loc, dataChanged, false);
     _initTransformsFromJSONObj(obj_loc, getCoordProps());

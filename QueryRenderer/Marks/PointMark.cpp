@@ -62,8 +62,7 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc.getValueRef()) || dataChanged ||
-      init) {
+  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,

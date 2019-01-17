@@ -33,7 +33,9 @@ void Projection::updateShaderFunction(
 }
 
 bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
-  if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc.getValueRef())) {
+  const auto prev_path = this->_jsonPath;
+  this->_jsonPath = json_loc.getPathRef();
+  if (!this->_ctx->isJSONCacheUpToDate(prev_path, json_loc)) {
     const auto bounds_loc = json_loc.getMember(JSONSchema_v1::Projections::kBoundsProp);
     if (bounds_loc.isValid()) {
       auto get_item_loc = [this](const JSONLocation& array_loc, const size_t idx) {

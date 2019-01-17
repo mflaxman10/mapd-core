@@ -30,7 +30,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
 
     const auto scale_loc = obj_loc.getMember(JSONSchema_v1::Marks::kScaleProp);
     if (scale_loc.isValid()) {
-      if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scale_loc.getValueRef())) {
+      if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scale_loc)) {
         RUNTIME_EX_ASSERT(
             _useScale,
             RapidJSONUtils::getJsonParseErrorStr(
@@ -54,8 +54,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
       // need to clear out the value path
       _valueJsonPath = rapidjson::Pointer();
 
-      if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, field_loc.getValueRef()) ||
-          dataPtr != _dataPtr) {
+      if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, field_loc) || dataPtr != _dataPtr) {
         RUNTIME_EX_ASSERT(
             dataPtr != nullptr,
             RapidJSONUtils::getJsonParseErrorStr(_ctx->getRenderSession(),
@@ -81,7 +80,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
 
     const auto value_loc = obj_loc.getMember(JSONSchema_v1::Marks::kValueProp);
     if (value_loc.isValid()) {
-      if (!_ctx->isJSONCacheUpToDate(_valueJsonPath, value_loc.getValueRef())) {
+      if (!_ctx->isJSONCacheUpToDate(_valueJsonPath, value_loc)) {
         _initValueFromJSONObj(value_loc, hasScale, !hasData);
       } else if (!hasData && _vboInitType == VboInitType::FROM_DATAREF) {
         if (!hasScale) {

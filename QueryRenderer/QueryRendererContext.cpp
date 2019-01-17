@@ -176,15 +176,15 @@ ScaleShPtr QueryRendererContext::getScale(const std::string& scaleConfigName) co
   return rtn;
 }
 
-bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& objPath,
-                                               const rapidjson::Value& obj) {
+bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
+                                               const JSONLocation& obj_loc) {
   if (!_jsonCache) {
     return false;
   }
 
-  const rapidjson::Value* cachedVal = GetValueByPointer(*_jsonCache, objPath);
+  const rapidjson::Value* cachedVal = GetValueByPointer(*_jsonCache, prev_path);
 
-  return (cachedVal ? (*cachedVal == obj) : false);
+  return (cachedVal ? (*cachedVal == obj_loc.getValueRef()) : false);
 }
 
 JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& objPath) {

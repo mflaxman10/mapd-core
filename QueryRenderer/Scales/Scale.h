@@ -192,7 +192,7 @@ class Scale : public BaseScale {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 
-    if (!_ctx->isJSONCacheUpToDate(_jsonPath, json_loc.getValueRef())) {
+    if (!_ctx->isJSONCacheUpToDate(_jsonPath, json_loc)) {
       cacheUpdated = true;
       RUNTIME_EX_ASSERT(
           json_loc.isObject(),

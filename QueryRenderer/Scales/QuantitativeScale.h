@@ -420,7 +420,7 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
   }
 
   bool updateFromJSONObj(const JSONLocation& json_loc) final {
-    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc.getValueRef())) {
+    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
       const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
       if (exp_loc.isValid()) {
         RUNTIME_EX_ASSERT(

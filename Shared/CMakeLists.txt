@@ -5,6 +5,7 @@ set(shared_source_files
     StringTransform.cpp
     geo_types.cpp
     Compressor.cpp
+    File.cpp
 )
 
 add_library(Shared ${shared_source_files})

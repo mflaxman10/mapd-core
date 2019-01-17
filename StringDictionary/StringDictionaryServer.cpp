@@ -1,3 +1,5 @@
+#include "Shared/File.h"
+
 #include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
@@ -7,12 +9,15 @@
 #include <thrift/server/TThreadedServer.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TServerSocket.h>
+#include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/make_unique.hpp>
 #include <boost/program_options.hpp>
 #include <boost/range/iterator_range.hpp>
-#include <boost/regex.hpp>
+#include <regex>
+
+#include "Shared/file_delete.h"
 
 #include <fstream>
 #include <iostream>
@@ -24,13 +29,14 @@ namespace {
 class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
  public:
   RemoteStringDictionary(const std::string& base_path) : base_path_(base_path) {
-    boost::regex dict_folder_expr{R"(DB_(\d+)_DICT_(\d+))", boost::regex::extended};
+    std::regex dict_folder_expr(R"(DB_(\d+)_DICT_(\d+))", std::regex::ECMAScript);
     for (auto& dict_folder :
          boost::make_iterator_range(boost::filesystem::directory_iterator(base_path_))) {
-      boost::smatch what;
+      std::smatch what;
       const auto dict_path = boost::filesystem::canonical(dict_folder.path());
       const auto dict_path_leaf = dict_path.filename();
-      if (boost::regex_match(dict_path_leaf.string(), what, dict_folder_expr)) {
+      if (std::regex_match(dict_path_leaf.string(), what, dict_folder_expr) &&
+          !boost::algorithm::ends_with(dict_path_leaf.string(), "_DELETE_ME")) {
         CHECK(boost::filesystem::is_directory(dict_path));
         // If they were on disk already it means they were not temp when created
 
@@ -58,7 +64,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     DictRef ref(dict_ref.dbId, dict_ref.dictId);
     const auto deleted = string_dictionaries_.erase(ref);
     CHECK_EQ(size_t(1), deleted);
-    boost::filesystem::remove_all(dict_path);
+
+    File_Namespace::renameForDelete(dict_path.string());
   }
 
   int32_t get(const std::string& str, const TDictRef& dict_ref) noexcept override {
@@ -211,9 +218,24 @@ int main(int argc, char** argv) {
               << std::endl;
     exit(1);
   }
+
+  const auto log_path = boost::filesystem::path(base_path) / "omnisci_log";
+  (void)boost::filesystem::create_directory(log_path);
+  FLAGS_log_dir = log_path.c_str();
+  FLAGS_logbuflevel = -1;
+  // Initialize Google's logging library.
+  google::InitGoogleLogging(argv[0]);
+
   auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
 
   auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
+
+  // start background thread to clean up _DELETE_ME files
+  std::atomic<bool> running{true};
+  const unsigned int wait_interval =
+      300;  // wait time in secs after looking for deleted file before looking again
+  std::thread file_delete_thread(
+      file_delete, std::ref(running), wait_interval, base_path);
 
   using namespace ::apache::thrift;
   using namespace ::apache::thrift::concurrency;
@@ -227,6 +249,9 @@ int main(int argc, char** argv) {
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);
 
   server.serve();
+
+  running = false;
+  file_delete_thread.join();
 
   return 0;
 }

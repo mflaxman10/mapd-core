@@ -187,8 +187,10 @@ class Scale : public BaseScale {
 
   std::pair<bool, bool> _updateFromJSONObj(
       const JSONLocation& json_loc,
-      std::function<void(const DomainType&)> domainValidateFunc = nullptr,
-      std::function<void(const RangeType&)> rangeValidateFunc = nullptr) {
+      std::function<void(const JSONLocation&, const DomainType&)> domainValidateFunc =
+          nullptr,
+      std::function<void(const JSONLocation&, const RangeType&)> rangeValidateFunc =
+          nullptr) {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 

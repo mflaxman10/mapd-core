@@ -50,6 +50,8 @@ class BaseScaleDomainRangeData {
   std::string getName() const { return _name; }
   bool useString() const { return _useString; }
 
+  JSONLocation getJSONLocation() { return JSONLocation(*_ctx, nullptr, _jsonPath); }
+
   void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating) {
     // _jsonPath should only be updated via this function
     _jsonPath = objPath.Append(_name.c_str(), _name.length());
@@ -154,10 +156,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       const ScaleType type,
       bool& sizeChanged,
       bool& valsChanged,
-      std::function<void(const T&)> validateValFunc)  // NOTE: we're storing this validate
-                                                      // func for later use. Need to be
-                                                      // careful when using lambdas
-  {
+      // NOTE: we're storing this validate func for later use. Need to be careful when
+      // using lambdas
+      std::function<void(const JSONLocation&, const T&)> validateValFunc) {
     sizeChanged = false;
     valsChanged = false;
     bool isObject = false, isString = false;
@@ -227,14 +228,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
           // gather all the items
           for (size_t i = 0; i < domainrange_loc.size(); ++i) {
             const auto domainrange_item_loc = domainrange_loc[i];
-            _setItem(i, domainrange_item_loc);
-          }
-        }
-
-        if (validateValFunc) {
-          CHECK(_vectorPtr);
-          for (const auto& val : (*_vectorPtr)) {
-            validateValFunc(val);
+            (*_vectorPtr)[i] = getDataValueFromJSONObj(domainrange_item_loc);
+            if (validateValFunc) {
+              validateValFunc(domainrange_item_loc, (*_vectorPtr)[i]);
+            }
           }
         }
       }
@@ -307,7 +304,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   std::shared_ptr<std::vector<T>> _vectorPtr;
   ::GfxDriver::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
-  std::function<void(const T&)> _validateValFunc;
+  std::function<void(const JSONLocation&, const T&)> _validateValFunc;
 
   std::vector<T> _getDataFromEmbeddedDataRef(const std::vector<std::string>& columnNames,
                                              BaseQueryDataTable* dataRefPtr) {
@@ -390,15 +387,11 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     if (_validateValFunc) {
       CHECK(_vectorPtr);
       for (const auto& val : (*_vectorPtr)) {
-        _validateValFunc(val);
+        _validateValFunc(data_loc, val);
       }
     }
     const auto newSz = (_vectorPtr ? _vectorPtr->size() : 0);
     return std::make_pair(newSz != prevSz, true);
-  }
-
-  void _setItem(size_t idx, const JSONLocation& item_loc) {
-    (*_vectorPtr)[idx] = getDataValueFromJSONObj(item_loc);
   }
 
   void _widthHeightUpdateCB(const size_t newval, const size_t oldval) {
@@ -406,8 +399,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     (*_vectorPtr)[0] = T(0);
     (*_vectorPtr)[1] = static_cast<T>(newval);
     if (_validateValFunc) {
-      _validateValFunc((*_vectorPtr)[0]);
-      _validateValFunc((*_vectorPtr)[1]);
+      const JSONLocation tmp_loc = getJSONLocation();
+      _validateValFunc(tmp_loc, (*_vectorPtr)[0]);
+      _validateValFunc(tmp_loc, (*_vectorPtr)[1]);
     }
   }
 

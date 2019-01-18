@@ -149,7 +149,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 
   bool _updateQuantitativeFromJSONObj(
       const JSONLocation& json_loc,
-      std::function<void(const DomainType&)> domainValidateFunc = nullptr) {
+      std::function<void(const JSONLocation&, const DomainType&)> domainValidateFunc =
+          nullptr) {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) =
@@ -360,10 +361,12 @@ class LogScale : public QuantitativeScale<DomainType, RangeType> {
   operator std::string() const final { return "LogScale" + this->_printInfo(); }
 
  private:
-  static void validateLogFunc(const DomainType& val) {
-    RUNTIME_EX_ASSERT(
-        val > 0,
-        std::to_string(val) + " is <= 0. Log scales only work with positive values");
+  static void validateLogFunc(const JSONLocation& json_loc, const DomainType& val) {
+    RUNTIME_EX_ASSERT(val > 0,
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
+                          std::to_string(val) +
+                              " is <= 0. Log scales only work with positive values."));
   }
 
   static DomainType logFunc(const DomainType& val) { return std::log(val); }
@@ -432,7 +435,9 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
     }
 
     return this->_updateQuantitativeFromJSONObj(
-        json_loc, std::bind(validatePowFunc, std::placeholders::_1, _exponent));
+        json_loc,
+        std::bind(
+            validatePowFunc, std::placeholders::_1, std::placeholders::_2, _exponent));
   }
 
   operator std::string() const final { return "PowScale" + this->_printInfo(); }
@@ -444,32 +449,49 @@ class PowScale : public QuantitativeScale<DomainType, RangeType> {
   // keep this as a float.
   float _exponent;
 
-  static void validatePowFunc(const DomainType& val, const float exponent) {
+  static void validatePowFunc(const JSONLocation& json_loc,
+                              const DomainType& val,
+                              const float exponent) {
     if (math_errhandling & MATH_ERREXCEPT) {
       std::feclearexcept(FE_ALL_EXCEPT);
       std::pow(val, exponent);
-      RUNTIME_EX_ASSERT(!std::fetestexcept(FE_DIVBYZERO),
-                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-                            ") results in a divide-by-zero.");
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_DIVBYZERO),
+          RapidJSONUtils::createJsonParseError(json_loc,
+                                               "pow(" + std::to_string(val) + ", " +
+                                                   std::to_string(exponent) +
+                                                   ") results in a divide-by-zero."));
       RUNTIME_EX_ASSERT(!std::fetestexcept(FE_INVALID),
-                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-                            ") cannot be evaluated.");
-      RUNTIME_EX_ASSERT(!std::fetestexcept(FE_OVERFLOW),
-                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-                            ") results in an overflow error.");
-      RUNTIME_EX_ASSERT(!std::fetestexcept(FE_UNDERFLOW),
-                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-                            ") results in an underflow error.");
+                        RapidJSONUtils::createJsonParseError(
+                            json_loc,
+                            "pow(" + std::to_string(val) + ", " +
+                                std::to_string(exponent) + ") cannot be evaluated."));
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_OVERFLOW),
+          RapidJSONUtils::createJsonParseError(json_loc,
+                                               "pow(" + std::to_string(val) + ", " +
+                                                   std::to_string(exponent) +
+                                                   ") results in an overflow error."));
+      RUNTIME_EX_ASSERT(
+          !std::fetestexcept(FE_UNDERFLOW),
+          RapidJSONUtils::createJsonParseError(json_loc,
+                                               "pow(" + std::to_string(val) + ", " +
+                                                   std::to_string(exponent) +
+                                                   ") results in an underflow error."));
     } else {
       errno = 0;
       std::pow(val, exponent);
       RUNTIME_EX_ASSERT(
           errno != ERANGE,
-          "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-              ") results in a divide-by-zero or overflow or underflow error.");
+          RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
+                  ") results in a divide-by-zero or overflow or underflow error."));
       RUNTIME_EX_ASSERT(!std::fetestexcept(EDOM),
-                        "pow(" + std::to_string(val) + ", " + std::to_string(exponent) +
-                            ") cannot be evaluated.");
+                        RapidJSONUtils::createJsonParseError(
+                            json_loc,
+                            "pow(" + std::to_string(val) + ", " +
+                                std::to_string(exponent) + ") cannot be evaluated."));
     }
   }
 
@@ -532,10 +554,12 @@ class SqrtScale : public QuantitativeScale<DomainType, RangeType> {
   operator std::string() const final { return "SqrtScale" + this->_printInfo(); }
 
  private:
-  static void sqrtValidateFunc(const DomainType& val) {
+  static void sqrtValidateFunc(const JSONLocation& json_loc, const DomainType& val) {
     RUNTIME_EX_ASSERT(
         val >= 0,
-        std::to_string(val) + " is < 0. sqrt scales only work with positive values");
+        RapidJSONUtils::createJsonParseError(
+            json_loc,
+            std::to_string(val) + " is < 0. sqrt scales only work with positive values"));
   }
 
   static DomainType sqrtFunc(const DomainType& val) { return std::sqrt(val); }

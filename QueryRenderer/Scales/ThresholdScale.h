@@ -75,7 +75,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
     this->_updateState(json_loc.getPathRef(), cacheUpdated);
-    validateDomainRangeSizes();
+    validateDomainRangeSizes(this->_domainPtr.getJSONLocation());
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
@@ -106,7 +106,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
   }
 
-  virtual void validateDomainRangeSizes() {
+  virtual void validateDomainRangeSizes(const JSONLocation& json_loc) {
     if (this->_ctx->isReadyForRender(*this)) {
       // Only doing this validation in the case where we're not distributed or we're not
       // in post-vega transform aggregation mode
@@ -115,11 +115,14 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
       // representation
 
       // Threshold scales require N + 1 range elements where domain is of size N
-      RUNTIME_EX_ASSERT(this->_rangePtr.size() == this->_domainPtr.size() + 1,
-                        "Range length must be exactly 1 greater than domain length for "
-                        "threshold scale. Num domains: " +
-                            std::to_string(this->_domainPtr.size()) + ", Num Ranges: " +
-                            std::to_string(this->_rangePtr.size()) + ".");
+      RUNTIME_EX_ASSERT(
+          this->_rangePtr.size() == this->_domainPtr.size() + 1,
+          RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Range length must be exactly 1 greater than domain length for "
+              "threshold scale. Num domains: " +
+                  std::to_string(this->_domainPtr.size()) +
+                  ", Num Ranges: " + std::to_string(this->_rangePtr.size()) + "."));
     }
   }
 };

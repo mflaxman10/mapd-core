@@ -338,7 +338,7 @@ class BaseScale : public JSONRefObject {
     _markedForDeletion = true;
   }
 
-  virtual void validateDomainRangeSizes() {
+  virtual void validateDomainRangeSizes(const JSONLocation&) {
     // no-op
   }
 

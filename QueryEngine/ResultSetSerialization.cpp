@@ -387,15 +387,12 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
       for (size_t target_logical_idx = 0; target_logical_idx < targets_.size();
            ++target_logical_idx) {
         const auto& target_info = targets_[target_logical_idx];
-        if (target_info.is_agg &&
-            (target_info.sql_type.is_varlen() ||
-             (target_info.sql_type.is_string() &&
-              target_info.sql_type.get_compression() == kENCODING_NONE))) {
+        if (target_info.is_agg && target_info.sql_type.is_varlen()) {
           auto compact_sz1 = query_mem_desc_.getColumnWidth(target_slot_idx).compact;
 
           int8_t* ptr2{nullptr};
           int8_t compact_sz2{0};
-          if (target_info.sql_type.is_varlen()) {
+          if (!target_info.sql_type.is_geometry()) {
             ptr2 = const_cast<int8_t*>(target_ptr) + compact_sz1;
             compact_sz2 = query_mem_desc_.getColumnWidth(target_slot_idx + 1).compact;
           }

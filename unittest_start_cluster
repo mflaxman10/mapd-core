@@ -80,16 +80,16 @@ echo
 ./bin/StringDictionaryServer --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
 MAPD_SDS1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf1 --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
+./bin/omnisci_server unittest_cluster_data/leaf1 --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &
 MAPD_LEAD1_PID=$!
 
-./bin/mapd_server unittest_cluster_data/leaf2 --enable-columnar-output=$COLUMNAR --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
+./bin/omnisci_server unittest_cluster_data/leaf2 --enable-columnar-output=$COLUMNAR --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /') &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/mapd_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
+  ./bin/omnisci_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
   MAPD_AGG_PID=$!
-  ./bin/mapd_web_server --port 9092 --backend-url "http://localhost:9090"
+  ./bin/omnisci_web_server --port 9092 --backend-url "http://localhost:9090"
 else
   MAPD_AGG_PID=$MAPD_LEAD2_PID
 fi

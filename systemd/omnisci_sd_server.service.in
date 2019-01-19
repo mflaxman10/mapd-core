@@ -1,0 +1,14 @@
+[Unit]
+Description=OmniSci StringDictionary Server
+After=network.target remote-fs.target
+
+[Service]
+User=@OMNISCI_USER@
+Group=@OMNISCI_GROUP@
+WorkingDirectory=@OMNISCI_PATH@
+ExecStart=@OMNISCI_PATH@/bin/StringDictionaryServer --config @OMNISCI_STORAGE@/omnisci-sds.conf
+LimitNOFILE=65536
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

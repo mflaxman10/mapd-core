@@ -1,0 +1,2 @@
+port = 10301
+path = "@OMNISCI_STORAGE@/sds"

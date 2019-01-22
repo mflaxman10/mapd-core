@@ -755,12 +755,14 @@ bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
       polyTableName, sqlStr, inOrder[gpuIdx]->getGpuId());
 }
 
-int QueryRenderManager::getPolyTableCacheGpuIdx(const std::string& polyTableName) {
+int QueryRenderManager::getPolyCacheGpuIdx(const std::string& polyTableName,
+                                           const OptionalStr& queryStr) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
   RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
                     "Cannot retrieve gpu idx for poly table \"" + polyTableName +
                         "\". The poly table cache has been cleared");
-  auto gpuId = _gpuCache.getPolyCacheMapPtr()->getGpuIdForPolyTableCache(polyTableName);
+  auto gpuId =
+      _gpuCache.getPolyCacheMapPtr()->getGpuIdForPolyCache(polyTableName, queryStr);
   const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
   return gpuId - inOrder[0]->getGpuId();
 }
@@ -824,7 +826,8 @@ void QueryRenderManager::createPolyTableCache(
     const bool couldRunInSitu,
     const size_t gpuIdx,
     const PolyTableByteData& initTableData,
-    const QueryDataLayoutShPtr& vertLayoutPtr) {
+    const QueryDataLayoutShPtr& vertLayoutPtr,
+    const bool useLegacyCache) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -856,7 +859,8 @@ void QueryRenderManager::createPolyTableCache(
                                                   couldRunInSitu,
                                                   initTableData,
                                                   vertLayoutPtr,
-                                                  nullptr);
+                                                  nullptr,
+                                                  useLegacyCache);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       throw e;
@@ -872,7 +876,8 @@ void QueryRenderManager::updatePolyTableCache(
     const bool couldRunInSitu,
     const size_t gpuIdx,
     const PolyTableByteData& initTableData,
-    const QueryDataLayoutShPtr& vertLayoutPtr) {
+    const QueryDataLayoutShPtr& vertLayoutPtr,
+    const bool useLegacyCache) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
@@ -899,7 +904,8 @@ void QueryRenderManager::updatePolyTableCache(
                                                   couldRunInSitu,
                                                   initTableData,
                                                   vertLayoutPtr,
-                                                  nullptr);
+                                                  nullptr,
+                                                  useLegacyCache);
     } catch (const ::GfxDriver::RenderError& e) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       throw e;

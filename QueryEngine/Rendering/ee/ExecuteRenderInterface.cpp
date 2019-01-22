@@ -962,7 +962,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
   bool update = !render_manager_->hasPolyTableGpuCache(poly_table_name, queryStr);
   if (update || changed) {
     // which GPU are we rendering on?
-    const int gpuId = render_manager_->getPolyTableCacheGpuIdx(poly_table_name);
+    const int gpuId = render_manager_->getPolyCacheGpuIdx(poly_table_name);
 
     // the poly column prefix
     // default, but override from Vega
@@ -1773,7 +1773,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                             render_query_data->couldRunInSitu(),
                                             gpuId,
                                             polyByteData,
-                                            vertLayout);
+                                            vertLayout,
+                                            true);  // use legacy cache
 
       // attach these also (separate API now to support in-situ mode where all this
       // happens in a different order)
@@ -1804,7 +1805,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                               render_query_data->couldRunInSitu(),
                                               gpuId,
                                               polyByteData,
-                                              nullptr);
+                                              nullptr,
+                                              true);  // use legacy cache
         render_manager_->setPolyTableCacheRowsAndPolysPerRenderGroup(
             poly_table_name, queryStr, gpuId, std::move(rowsAndPolysPerRenderGroup));
         STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");

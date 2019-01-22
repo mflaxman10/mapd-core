@@ -21,7 +21,8 @@ class SqlPolyQueryCacheMap {
   SqlPolyQueryCacheMap(RootCache& prntGpuCache, const size_t maxCacheBytes);
   ~SqlPolyQueryCacheMap() {}
 
-  GpuId getGpuIdForPolyTableCache(const std::string& polyTableName);
+  GpuId getGpuIdForPolyCache(const std::string& polyTableName,
+                             const OptionalStr& queryStr = OptionalStr());
   void updateCache(const GpuId gpuId,
                    const std::string& polyTableName,
                    const std::string& queryStr,
@@ -30,9 +31,11 @@ class SqlPolyQueryCacheMap {
                    const bool couldRunInSitu,
                    const PolyTableByteData& initTableData,
                    const QueryDataLayoutShPtr& vertLayoutPtr,
-                   const QueryDataLayoutShPtr& ssboLayoutPtr);
+                   const QueryDataLayoutShPtr& ssboLayoutPtr,
+                   const bool useLegacyCache);
 
-  void deleteCache(const std::string& polyTableName, const std::string& queryStr = "");
+  void deleteCache(const std::string& polyTableName,
+                   const OptionalStr& queryStr = OptionalStr());
   void clear() {
     _polyCaches.clear();
     _polyTableMap.clear();
@@ -184,7 +187,7 @@ class SqlPolyQueryCacheMap {
       // copy first vert per row info (which must be passed in)
       // use std::move for an in-place "copy" to avoid double memory
       // the source array will be emptied
-      firstVertPerRow = firstVertPerRowMoved;
+      firstVertPerRow = std::move(firstVertPerRowMoved);
     }
   };
 
@@ -193,7 +196,7 @@ class SqlPolyQueryCacheMap {
   using PolyCacheMap = ::boost::multi_index_container<
       std::shared_ptr<PolyVertCache>,
       ::boost::multi_index::indexed_by<
-          ::boost::multi_index::hashed_unique<
+          ::boost::multi_index::hashed_non_unique<
               ::boost::multi_index::tag<CachePolyTag>,
               ::boost::multi_index::
                   member<PolyVertCache, std::string, &PolyVertCache::polyTableName>>,
@@ -208,20 +211,11 @@ class SqlPolyQueryCacheMap {
    public:
     PolyCacheMap polyCacheMap;
     PolyCacheMap overflowPolyMap;
-    std::shared_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboPool;
-    std::shared_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboPool;
-    std::shared_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboPool;
     size_t totalCachedUsedBytes;
     size_t totalUsedBytes;
 
     explicit PerGpuData(RootPerGpuData& rootData)
-        : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {
-      ::GfxDriver::GL::GLResourceManager& rsrcMgr = getResourceManager();
-      vboPool = std::make_shared<QueryBufferPool<QueryResultVertexBuffer>>(rsrcMgr);
-      ssboPool =
-          std::make_shared<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrcMgr);
-      indvboPool = std::make_shared<QueryBufferPool<QueryResultIndirectVbo>>(rsrcMgr);
-    }
+        : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {}
 
     ~PerGpuData() {
       // need to make active to properly delete gpu resources
@@ -240,28 +234,28 @@ class SqlPolyQueryCacheMap {
 
   static const std::chrono::milliseconds maxRsrcIdleTime;
   static size_t _inactivatePolyDataTableCaches(
-      SqlPolyQueryCacheMap::PerGpuData* gpuData,
-      BaseQueryPolyDataTable::PerGpuData* cacheBuffers,
-      const bool deleteRsrc);
+      SqlPolyQueryCacheMap::PerGpuData& gpuData,
+      BaseQueryPolyDataTable::PerGpuData& cacheBuffers,
+      const bool deleteRsrc,
+      const QueryVertexBuffer* polyTableVbo);
 
-  static size_t _inactivatePolyDataTable(
-      SqlPolyQueryCacheMap::PerGpuData* gpuData,
-      SqlQueryPolyDataTableCacheShPtr& sqlPolyDataTablePtr,
-      const bool deleteRsrc);
+  static size_t _inactivatePolyDataTable(SqlPolyQueryCacheMap::PerGpuData& gpuData,
+                                         SqlQueryPolyDataTableCache& sqlPolyDataTablePtr,
+                                         const bool deleteRsrc,
+                                         const QueryVertexBuffer* polyTableVbo);
 
-  static size_t _inactivatePolyVertCache(SqlPolyQueryCacheMap::PerGpuData* gpuData,
-                                         std::shared_ptr<PolyVertCache>& polyVertCache,
+  static size_t _inactivatePolyVertCache(SqlPolyQueryCacheMap::PerGpuData& gpuData,
+                                         PolyVertCache& polyVertCache,
                                          const bool deleteRsrc);
 
-  static bool _cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGpuData* gpuData,
-                                        PolyCacheMap* polyTableMap,
+  static bool _cleanOldCachesToMakeRoom(SqlPolyQueryCacheMap::PerGpuData& gpuData,
+                                        PolyCacheMap& polyTableMap,
                                         const size_t maxNumBytes,
-                                        const size_t requiredNumBytes,
                                         const std::chrono::milliseconds& cutoffTime,
                                         const std::string* polyTableNameToKeep = nullptr,
                                         const bool force = false);
 
-  static void _clearOverflowBuffers(SqlPolyQueryCacheMap::PerGpuData* gpuData,
+  static void _clearOverflowBuffers(SqlPolyQueryCacheMap::PerGpuData& gpuData,
                                     PolyCacheMap& polyTableMap);
 
   static std::tuple<bool, PolyCacheMap::iterator, SqlCache_by_sql::iterator> _getSqlItr(

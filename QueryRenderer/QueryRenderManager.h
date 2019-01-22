@@ -88,7 +88,8 @@ class QueryRenderManager {
   bool hasPolyTableGpuCache(const std::string& polyTableName,
                             const std::string& sqlStr,
                             const size_t gpuIdx) const;
-  int getPolyTableCacheGpuIdx(const std::string& polyTableName);
+  int getPolyCacheGpuIdx(const std::string& polyTableName,
+                         const OptionalStr& queryStr = OptionalStr());
   PolyTableByteData getPolyTableCacheByteInfo(const std::string& polyTableName,
                                               const std::string& queryStr,
                                               const size_t gpuIdx) const;
@@ -104,7 +105,8 @@ class QueryRenderManager {
                             const bool couldRunInSitu,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr,
+                            const bool useLegacyCache);
   void updatePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr,
                             const std::shared_ptr<ResultSet>& queryResults,
@@ -112,7 +114,8 @@ class QueryRenderManager {
                             const bool couldRunInSitu,
                             const size_t gpuIdx,
                             const PolyTableByteData& initTableData,
-                            const QueryDataLayoutShPtr& vertLayoutPtr);
+                            const QueryDataLayoutShPtr& vertLayoutPtr,
+                            const bool useLegacyCache);
   void deletePolyTableCache(const std::string& polyTableName,
                             const std::string& queryStr = "");
   void deleteAllPolyTableCaches();

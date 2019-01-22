@@ -16,7 +16,7 @@ REGEDIT4
 "Database"="mapd"
 "Description"="MapD 32-bit Data Source"
 "Driver"="MapDDriver32"
-"Host"="kali.mapd.com:9091"
+"Host"="kali.mapd.com:6274"
 "Max_Rows"="50"
 "PWD"="HyperInteractive"
 "UID"="mapd"

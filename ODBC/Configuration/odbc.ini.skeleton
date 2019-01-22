@@ -7,7 +7,7 @@ Driver=<PATH_TO_LIBRARY>
 Locale=en-US
 PWD=<USER_PASSWORD>
 UID=<USER_ID>
-# HOST can contain ':port number' as in 'localhost:9091'
+# HOST can contain ':port number' as in 'localhost:6274'
 HOST=<SERVER_HOSTNAME>
 PORT=<SERVER_PORT>
 DATABASE=<DATABASE_NAME>

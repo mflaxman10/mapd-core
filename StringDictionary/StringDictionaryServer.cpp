@@ -185,7 +185,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 }  // namespace
 
 int main(int argc, char** argv) {
-  int port = 10301;
+  int port = 6273;
   std::string base_path;
   std::string config_file("mapd-sds.conf");
 

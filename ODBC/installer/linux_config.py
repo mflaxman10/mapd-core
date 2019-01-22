@@ -49,7 +49,7 @@ class Args(ArgumentParser):
     'USER_ID' : 'mapd',
     'SERVER_HOSTNAME': 'localhost',
     'SERVER_NAME': 'ERROR_IN_CONFIG',
-    'SERVER_PORT': '9091',
+    'SERVER_PORT': '6274',
     'DATABASE_NAME': 'mapd',
     'FULL_NAME_ODBC_TRACE_FILE': '/tmp/odbc_trace.log',
     'PATH_TO_OMNISCI_LOGFILE': '/tmp',

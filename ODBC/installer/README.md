@@ -20,7 +20,7 @@ Post Install:
 	1. Add the ODBC Data Source Definitions via the ODBC Administrator.  This can be done via the Control Panel or execution of "odbcad32.exe" from the command prompt.  To configure the ODBC driver use the following connection data:
 	
 	DRIVER - OmniSciDriver (64-bit) OmniSciDriver32 (32-bit).
-	HOST (SERVER) - Host name and port of the target machine in the format Host[:Port]. The port is 9091 unless 
+	HOST (SERVER) - Host name and port of the target machine in the format Host[:Port]. The port is 6274 unless 
                configured otherwise.
 	UID - User name on the machine running the OmniSci server.
 	PWD - Associated password for the above user.
@@ -31,12 +31,12 @@ Post Install:
         PORT - Port of the server.  This may be specified separately from the host name.  If the host name
                is of the form "host:port", and the port attribute is also specified, the port attribute
                overrides the port setting in the host attribute.
-               If no port is specified at all, the default is 9091.
+               If no port is specified at all, the default is 6274.
 
 For an example 64-bit connection string for "example.mapd.com":
 	    
-Driver=OmniSciDriver;Host=example.mapd.com:9091;UID=myUID;PWD=MyPassword;Database=mapd;Max_rows=100
+Driver=OmniSciDriver;Host=example.mapd.com:6274;UID=myUID;PWD=MyPassword;Database=mapd;Max_rows=100
 
 For an example 32-bit connection string for "example.mapd.com":
 	    
-Driver=OmniDriver32;Server=example.mapd.com;Port=9091;UID=myUID;PWD=MyPassword;Database=mapd;Max_rows=-1
+Driver=OmniDriver32;Server=example.mapd.com;Port=6274;UID=myUID;PWD=MyPassword;Database=mapd;Max_rows=-1

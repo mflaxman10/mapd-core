@@ -60,7 +60,7 @@ public class LdapLoginTest {
           List<String> tables_selectable,
           List<String> tables_not_selectable) throws Exception {
     MapdTestClient user = MapdTestClient.getClient(
-            "localhost", 9091, "mapd", username, username + "_password");
+            "localhost", 6274, "mapd", username, username + "_password");
     assertEqual(new HashSet<Object>(roles), user.get_all_roles_for_user(username));
 
     for (String table : tables_selectable) {
@@ -79,7 +79,7 @@ public class LdapLoginTest {
     logger.info("runLdapLoginTest()");
 
     MapdTestClient su = MapdTestClient.getClient(
-            "localhost", 9091, "mapd", "mapd", "HyperInteractive");
+            "localhost", 6274, "mapd", "mapd", "HyperInteractive");
 
     // create roles
     su.runSql("CREATE ROLE db_access_role");

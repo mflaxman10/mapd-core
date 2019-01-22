@@ -456,7 +456,7 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
   if (hostp.size() == 2)
     config->SetPort(simba_wstring(hostp[1]));
   else
-    config->SetPort(L"9091");
+    config->SetPort(L"6274");
   config->SetServer(simba_wstring(hostp[0]));
   config->SetDatabase(GetEditText(in_dialogHandle, IDC_EDIT_DATABASE));
   config->SetMaxRows(GetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS));

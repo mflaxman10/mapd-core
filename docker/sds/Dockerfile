@@ -13,6 +13,6 @@ RUN mkdir -p /mapd-storage/sds
 
 WORKDIR /mapd
 
-EXPOSE 10301
+EXPOSE 6277
 
-CMD /mapd/bin/StringDictionaryServer --port 10301 --path /mapd-storage/sds
+CMD /mapd/bin/StringDictionaryServer --port 6277 --path /mapd-storage/sds

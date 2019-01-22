@@ -30,7 +30,7 @@ if $HELP ; then
   echo "Usage $0 "
   echo "  "
   echo "  -i/--init-db     - initialise DBs"
-  echo "  -a/--aggregator  - also start an aggregator node (on port 9091)"
+  echo "  -a/--aggregator  - also start an aggregator node (on port 6274)"
   echo "  -c/--columnar    - enables columnar memory layout"
   exit 0
 fi;
@@ -69,7 +69,7 @@ fi
 echo
 
 if  $AGGREGATOR ; then
-  echo "Also starting an aggregator node on port localhost:9091"
+  echo "Also starting an aggregator node on port localhost:6274"
 else
   echo "You can start ExecuteTest in aggregator mode in the following way:"
   echo "./ExecuteTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291 --enable-columnar-output=$COLUMNAR"
@@ -87,9 +87,9 @@ MAPD_LEAD1_PID=$!
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 9091 --http-port 9090 --calcite-port 9093 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
+  ./bin/omnisci_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /') &
   MAPD_AGG_PID=$!
-  ./bin/omnisci_web_server --port 9092 --backend-url "http://localhost:9090"
+  ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
 else
   MAPD_AGG_PID=$MAPD_LEAD2_PID
 fi

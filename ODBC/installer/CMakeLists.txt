@@ -7,8 +7,8 @@ set(installer_source_files
 
 set(CMAKE_RC_FLAGS "/D _UNICODE /D UNICODE /l 0x0409")
 find_package(Boost REQUIRED)
-include_directories(.  ${Boost_INCLUDE_DIRS}
-)
+include_directories(.  ${Boost_INCLUDE_DIRS})
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MT")
 set(CMAKE_BUILD_TYPE "Release")
 link_directories(${Boost_LIBRARY_DIRS})
 add_executable(installer ${installer_source_files})

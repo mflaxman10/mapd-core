@@ -8,7 +8,6 @@
 
 #include "ULConnection.h"
 #include "MapDPersistentClient.h"
-
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #include <boost/algorithm/string.hpp>
 #include <boost/numeric/conversion/cast.hpp>
@@ -50,10 +49,14 @@ ULConnection::ULConnection(IEnvironment* in_environment)
     , m_isConnected(false) {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "ULConnection");
 
-  // Default connection properties are set by the DSIConnection parent class, however they
-  // can be overridden as in SetConnectionPropertyValues. See DSIConnProperties.h for more
-  // information on default properties. Additionally, custom connection properties can be
-  // added, see GetCustomProperty(), GetCustomPropertyType(), IsCustomProperty(), and
+  // Default connection properties are set by the DSIConnection parent class,
+  // however they
+  // can be overridden as in SetConnectionPropertyValues. See
+  // DSIConnProperties.h for more
+  // information on default properties. Additionally, custom connection
+  // properties can be
+  // added, see GetCustomProperty(), GetCustomPropertyType(),
+  // IsCustomProperty(), and
   // SetCustomProperty() on DSIConnection.
   SetConnectionPropertyValues();
 }
@@ -185,18 +188,25 @@ unsigned int ULConnection::arbitrate_port_numbers(unsigned int source_port,
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Connect");
 
-  // The SimbaEngine SDK will call UpdateConnectionSettings() prior to calling this
-  // function. This will ensure that all valid keys required to create a connection have
-  // been specified and are stored within in_connectionSettings. When this function has
+  // The SimbaEngine SDK will call UpdateConnectionSettings() prior to calling
+  // this
+  // function. This will ensure that all valid keys required to create a
+  // connection have
+  // been specified and are stored within in_connectionSettings. When this
+  // function has
   // has been called, all of the required keys that were marked in
-  // UpdateConnectionSettings() are present in in_connectionSettings map, while the
+  // UpdateConnectionSettings() are present in in_connectionSettings map, while
+  // the
   // optional keys may or may not be present. Use
-  // GetRequiredSetting()/GetOptionalSetting() to easily access key values in the map.
+  // GetRequiredSetting()/GetOptionalSetting() to easily access key values in
+  // the map.
   //
-  // This method should validate each of the incoming values and throw an error in the
+  // This method should validate each of the incoming values and throw an error
+  // in the
   // event of an invalid value.
 
-  // Store the DSN settings for use later, such as in retrieving the DSN that has been
+  // Store the DSN settings for use later, such as in retrieving the DSN that
+  // has been
   // connected to, if one has been used.
   m_connectionSettingsMap = in_connectionSettings;
 
@@ -217,6 +227,10 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 
   MapDThriftInit(m_client, m_server, m_port, ca, protocol, m_log);
   m_client->connect(m_SessionId, m_uid, m_pwd, m_database);
+  if (!validate_ee_conection()) {
+    Disconnect();
+    ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMInvalidLicense");
+  }
   m_client->get_version(version);
   set_properties(version);
   m_isConnected = true;
@@ -228,7 +242,8 @@ void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_DRIVER_VER,
               AttributeData::MakeNewWStringAttributeData(MAPD_ODBC_VERSION));
 
-  // SetProperty(DSI_CONN_CATALOG_NAME, AttributeData::MakeNewWStringAttributeData("N"));
+  // SetProperty(DSI_CONN_CATALOG_NAME,
+  // AttributeData::MakeNewWStringAttributeData("N"));
   //	SetProperty(DSI_CONN_CATALOG_NAME_SEPARATOR,
   // AttributeData::MakeNewWStringAttributeData("."));
   SetProperty(DSI_CONN_DATA_SOURCE_READ_ONLY,
@@ -237,8 +252,10 @@ void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_USER_NAME, AttributeData::MakeNewWStringAttributeData(m_uid));
 
   //
-  //  From this point, m_uid gets used as a schema for catalog functions, but schemas are
-  //  not supported in MapD, only catalogs (databases), tables and columns.  Set m_uid to
+  //  From this point, m_uid gets used as a schema for catalog functions, but
+  //  schemas are
+  //  not supported in MapD, only catalogs (databases), tables and columns.  Set
+  //  m_uid to
   //  an empty string so it doesn't get misused.
   //
   m_uid = "";
@@ -421,7 +438,8 @@ void ULConnection::VerifyRequiredSetting(
   if (in_allowEmpty)
     return;  // Right now only a non-blank string is checked for.
 
-  // Right now, the connection attributes of server, port, pwd, uid and db are required,
+  // Right now, the connection attributes of server, port, pwd, uid and db are
+  // required,
   // so throw an exception if any are left empty.
   simba_wstring w_str =
       GetRequiredSetting(in_settingName, in_connectionSettings).GetStringValue();
@@ -447,8 +465,10 @@ void ULConnection::Disconnect() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ILogger* ULConnection::GetLog() {
-  // This implementation uses one log for the entire driver, however it's possible to also
-  // use a separate log for each connection, thus enabling better debugging of multiple
+  // This implementation uses one log for the entire driver, however it's
+  // possible to also
+  // use a separate log for each connection, thus enabling better debugging of
+  // multiple
   // connections at once.
   return m_log;
 }
@@ -487,15 +507,21 @@ void ULConnection::UpdateConnectionSettings(
     DSIConnSettingResponseMap& out_connectionSettings) {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "UpdateConnectionSettings");
 
-  // This function will receive all incoming connection settings as specified in the DSN
+  // This function will receive all incoming connection settings as specified in
+  // the DSN
   // used to establish the connection.  Use the
-  // VerifyRequiredSetting()/VerifyOptionalSetting() utility functions to ensure that all
-  // required and optional keys are present to establish a connection. If any required
-  // values are missing, then the driver will fail to connect or call PromptDialog(),
-  // depending on the connection settings. If all required values are present, then
+  // VerifyRequiredSetting()/VerifyOptionalSetting() utility functions to ensure
+  // that all
+  // required and optional keys are present to establish a connection. If any
+  // required
+  // values are missing, then the driver will fail to connect or call
+  // PromptDialog(),
+  // depending on the connection settings. If all required values are present,
+  // then
   // Connect() will be called.
   //
-  // If a key is missing from the DSN, then add it to the out_connectionSettings.
+  // If a key is missing from the DSN, then add it to the
+  // out_connectionSettings.
   //
   // Data validation for the keys should be done in Connect()
   //
@@ -529,4 +555,13 @@ void ULConnection::DoReset() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::SetConnectionPropertyValues() {
   ;  // Set at connect time only.
+}
+
+bool ULConnection::validate_ee_conection() {
+  TServerStatus status;
+  m_client->get_server_status(status, m_SessionId);
+  if ("ee" != status.edition) {
+    return false;
+  }
+  return true;
 }

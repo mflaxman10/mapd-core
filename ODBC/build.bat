@@ -53,6 +53,7 @@ copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbic
 copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicudt53_32.dll
 copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuin53_32.dll
 copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuuc53_32.dll
+copy "%VCToolsRedistDir%"\vcredist_x*.exe
 mkdir ErrorMessages
 xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
 del OmniSciInstall.zip

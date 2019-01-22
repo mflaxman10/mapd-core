@@ -139,6 +139,8 @@ class ULConnection : public Simba::DSI::DSIConnection {
       Simba::DSI::DSIConnSettingResponseMap& out_connectionSettings,
       bool in_allowEmpty = true);
 
+  bool validate_ee_conection();
+
   boost::shared_ptr<MapDPersistentClient> m_client;
 
   // MapD session ID.

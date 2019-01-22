@@ -41,5 +41,6 @@
     <Error Key="OMThriftException" Params="1" NativeErrorCode="1140">Thrift protocol error: %1%</Error>
     <Error Key="OMOmniSciException" Params="1" NativeErrorCode="1150">General OmniSci Error: %1%</Error>
     <Error Key="OMValueTooLargerForConversion" Params="1" NativeErrorCode="1160">Configuration value too large to be stored: %1%</Error>
+    <Error Key="OMInvalidLicense" Params="0" NativeErrorCode="1170">Invalid license.  Server must be EE edition </Error>
   </Package>
 </Messages>

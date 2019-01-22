@@ -114,7 +114,7 @@ std::string transform_to_poly_render_query(const std::string& query_str,
   return result;
 }
 
-OptionalStr inject_insitu_poly_columns(
+OptionalStr inject_poly_columns_for_render(
     const Executor& executor,
     const std::string& sql_str,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
@@ -134,9 +134,11 @@ OptionalStr inject_insitu_poly_columns(
     const auto& type_info = expr->get_type_info();
     if (IS_GEO_POLY(type_info.get_type())) {
       // may need to inject bounds/render group data
-      CHECK(unvisited_polys.find(target_entry.get()) == unvisited_polys.end())
-          << col_name << " seems to be referenced twice in the query \"" << sql_str
-          << "\"";
+      RUNTIME_EX_ASSERT(unvisited_polys.find(target_entry.get()) == unvisited_polys.end(),
+                        "Poly geo column \"" + col_name +
+                            "\" seems to be referenced twice in the query \"" + sql_str +
+                            "\". This is not currently supported when injecting "
+                            "render-dependent columns.");
       unvisited_polys.insert(target_entry.get());
     }
   }
@@ -147,13 +149,14 @@ OptionalStr inject_insitu_poly_columns(
                       select_match,
                       std::regex(R"regex(^(\s*select\s+)(.*?)(\s+from\s*.*))regex",
                                  std::regex_constants::icase));
-    CHECK(!select_match.empty())
-        << "Only SELECT render queries are supported \"" << sql_str << "\"";
+    RUNTIME_EX_ASSERT(
+        !select_match.empty(),
+        "Invalid sql \"" + sql_str + "\". Only SELECT render queries are supported.");
     auto proj_str = std::string(select_match[2]);
     bool injected_sql{false};
     for (auto target_entry : unvisited_polys) {
       const auto& col_name = target_entry->get_resname();
-      std::string poly_col = col_name;
+      std::string poly_col = col_name, poly_table;
       const auto target_expr = target_entry->get_expr();
       CHECK(target_expr);
 
@@ -166,7 +169,7 @@ OptionalStr inject_insitu_poly_columns(
       //
       // NOTE: for now we will not include columns in aggregate functions.
       // TODO(croot): support aggregate functions? i.e. SAMPLE(omnsci_geo)
-      const auto include_aggs{false};
+      const auto include_aggs{true};
       std::set<const Analyzer::ColumnVar*,
                bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
           colvar_set(Analyzer::ColumnVar::colvar_comp);
@@ -175,48 +178,125 @@ OptionalStr inject_insitu_poly_columns(
       // only support projection statements with a single ColumnVar. Anything more complex
       // (i.e. CASE) will invalidate the query
       if (colvar_set.size() == 1) {
-        const auto cd = executor.getColumnDescriptor(*colvar_set.begin());
+        auto col_expr_ptr = *colvar_set.begin();
+        const auto cd = executor.getColumnDescriptor(col_expr_ptr);
         if (cd) {
           poly_col = cd->columnName;
+          const auto cat = executor.getCatalog();
+          const auto td = (cat ? cat->getMetadataForTable(cd->tableId) : nullptr);
+          if (td) {
+            poly_table = td->tableName;
+          }
         }
-        const auto bounds_col = col_name + "_bounds";
-        const auto render_grp_col = col_name + "_render_group";
-        CHECK_EQ(proj_str.find(bounds_col), std::string::npos)
-            << "The string \"" << bounds_col
-            << "\" already exists in the projected columns in query \"" << sql_str
-            << "\". This is not yet supported and may require more sophisticated "
-               "regexes";
-        CHECK_EQ(proj_str.find(render_grp_col), std::string::npos)
-            << "The string \"" << render_grp_col
-            << "\" already exists in the projected columns in query \"" << sql_str
-            << "\". This is not yet supported and may require more sophisticated "
-               "regexes";
 
-        std::string regex_str =
-            ",?\\s*(.*?\\s+as\\s+" + col_name + "|" + col_name + ")\\s*(,?)";
+        // Now gather the aggregate expressions. The SAMPLE(<poly geo col>) is the only
+        // other thing other than a simple projection currently supported. Again,
+        // gathering via the Expr hierarchy is easier than complex regexes
+        std::list<const Analyzer::Expr*> agg_list;
+        target_expr->find_expr(
+            [](const auto* expr) {
+              if (dynamic_cast<const Analyzer::AggExpr*>(expr)) {
+                return true;
+              }
+              return false;
+            },
+            agg_list);
+
+        // TODO(croot): let's not hardcode the suffixes as they're used in
+        // ExecuteRenderInterface.cpp as well
+        std::map<std::string, std::string> cols_to_check = {
+            {col_name + "_render_group", "OmniSci_Geo_PolyRenderGroup"}};
+        bool do_sample = false;
+        if (agg_list.size()) {
+          RUNTIME_EX_ASSERT(agg_list.size() == 1,
+                            "Cannot inject render-dependent columns for poly column \"" +
+                                col_name +
+                                "\". Injection currently does not support embedded "
+                                "aggregates on geo columns. Query \"" +
+                                sql_str + "\".");
+          const auto agg_expr = dynamic_cast<const Analyzer::AggExpr*>(*agg_list.begin());
+          CHECK(agg_expr);
+          RUNTIME_EX_ASSERT(
+              agg_expr->get_arg() == col_expr_ptr,
+              "Geo column \"" + poly_col +
+                  "\" is more than 1 level deep in an aggregate function in query \"" +
+                  sql_str +
+                  "\". This is not currently supported when injecting render-dependent "
+                  "columns.");
+
+          RUNTIME_EX_ASSERT(agg_expr->get_aggtype() == SQLAgg::kSAMPLE,
+                            "Only SAMPLE() aggregates are currently supported when "
+                            "injecting render-dependent columns. Geo column: \"" +
+                                poly_col + "\", query: \"" + sql_str + "\"");
+
+          cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
+          cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
+          cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
+          cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
+          do_sample = true;
+        } else {
+          cols_to_check.insert({col_name + "_bounds", "OmniSci_Geo_PolyBoundsPtr"});
+        }
+
+        for (auto& item : cols_to_check) {
+          // this is a rare edge-case and should not be hit, but if it does, it'll require
+          // more sophisticated regexes
+          RUNTIME_EX_ASSERT(proj_str.find(item.first) == std::string::npos,
+                            "Trying to inject render-dependent column with name \"" +
+                                item.first +
+                                "\" but the column already exists in query \"" + sql_str +
+                                "\". This is not yet supported.");
+        }
+
+        std::string regex_str = ",?\\s*(.*?\\s+as\\s+" + col_name + "|" + col_name + "|" +
+                                poly_table + "\\." + col_name + ")\\s*(,?)";
         std::smatch project_poly_match;
         std::regex_search(proj_str,
                           project_poly_match,
                           std::regex(regex_str, std::regex_constants::icase));
 
-        CHECK(!project_poly_match.empty())
-            << " can't find the projected poly column \"" << poly_col << " in query \""
-            << sql_str << "\". Projected column string: \"" << proj_str << "\"";
+        // need to handle the case when an alias isn't defined in the query so a default
+        // alias is used internally (i.e. EXPR${0-9})
+        // TODO(croot): hard-coding the default alias. Not sure where that is defined
+        // elsewhere in source. Remove the magic-string
+        RUNTIME_EX_ASSERT(
+            !project_poly_match.empty() || col_name.find("EXPR$") != std::string::npos,
+            "Can't find the projected poly column \"" + poly_col + "\" " +
+                (col_name != poly_col ? "with alias \"" + col_name + "\" " : "") +
+                "in query \"" + sql_str + "\". Projected column string: \"" + proj_str +
+                "\"");
 
         // inject the sql for the additional in-situ poly columns
         const auto insert_pos =
-            project_poly_match.position(0) + project_poly_match.length(0);
-        auto inject_str = " OmniSci_Geo_PolyBoundsPtr(" + poly_col + ") AS " +
-                          bounds_col + ", OmniSci_Geo_PolyRenderGroup(" + poly_col +
-                          ") AS " + render_grp_col;
+            project_poly_match.empty()
+                ? proj_str.length()
+                : project_poly_match.position(0) + project_poly_match.length(0);
+
+        // build the inject projection string
+        std::string inject_str;
+        if (do_sample) {
+          for (auto& item : cols_to_check) {
+            inject_str +=
+                " SAMPLE(" + item.second + "(" + poly_col + ")) AS " + item.first + ",";
+          }
+        } else {
+          for (auto& item : cols_to_check) {
+            inject_str += " " + item.second + "(" + poly_col + ") AS " + item.first + ",";
+          }
+        }
+        inject_str.pop_back();  // remove the last ','
+
         if (proj_str[insert_pos - 1] != ',') {
-          inject_str = "," + inject_str;
+          inject_str.insert(0, 1, ',');
         }
 
         // inserts the injection string with a trailing comma if originally present.
         // Using a regex match group to check
-        proj_str.insert(insert_pos,
-                        inject_str + std::string(project_poly_match[2]) + " ");
+        proj_str.insert(
+            insert_pos,
+            inject_str +
+                (project_poly_match.empty() ? "" : std::string(project_poly_match[2])) +
+                " ");
         injected_sql = true;
       }
     }
@@ -226,7 +306,7 @@ OptionalStr inject_insitu_poly_columns(
     }
   }
   return OptionalStr();
-}
+}  // namespace
 }  // namespace
 
 std::string BaseQueryPolyDataTable::xcoordName = "x";
@@ -913,7 +993,7 @@ std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
 QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                       createJSONRefError("Cannot get attribute data buffer for gpu " +
@@ -945,7 +1025,7 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(
     const std::string& attrName) {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     std::map<GpuId, QueryBufferWkPtr> rtn;
     std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
     if (hasData()) {
@@ -991,7 +1071,7 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
 
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     auto itr = _perGpuData.begin();
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
@@ -1026,7 +1106,7 @@ SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
 
 QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
     const std::string& attrName) const {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     return convertToQueryDataType(getAttributeGLType(attrName));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
@@ -1040,7 +1120,7 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
 
 GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
     auto itr = _perGpuData.begin();
@@ -1081,7 +1161,7 @@ GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
 
 GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
     auto itr = _perGpuData.begin();
@@ -1136,7 +1216,7 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
 }
 
 std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     std::set<GpuId> rtn;
     for (auto& itr : _perGpuData) {
       rtn.insert(itr.first);
@@ -1152,7 +1232,7 @@ std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
 void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
     const GpuId& gpuId,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1167,7 +1247,7 @@ void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
 
 const RowsAndPolysPerRenderGroup&
 SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const {
-  if (_query_was_in_situ) {
+  if (_query_was_in_situ || _ctx->isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1414,14 +1494,16 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
       use_legacy_render = !enable_insitu_loc.isValid();
       if (use_legacy_render && !_sqlQueryStrOverride) {
-        _sqlQueryStrOverride = inject_insitu_poly_columns(
+        _sqlQueryStrOverride = inject_poly_columns_for_render(
             *executor, _sqlQueryStr, renderParseInfo.target_entries);
         if (_sqlQueryStrOverride) {
           use_legacy_render = false;
         }
       }
 
-      if (!force && _isInternalCacheUpToDate()) {
+      // do not attempt to look into the poly cache on leaves. That should only exist on
+      // the aggregator.
+      if (!force && _isInternalCacheUpToDate() && !_ctx->isLeafRender()) {
         // grab data from existing poly cache rather than re-running query
         const auto& sqlStrToUse = _getSqlStrToUseRef();
         _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
@@ -1487,12 +1569,13 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
     bool resetCache = false;
     const auto& sqlStrToUse = _getSqlStrToUseRef();
     std::string currPrimaryTableName = (_sqlCache ? getPrimaryTableName() : "");
-    if (!_sqlCache || _sqlCache->isCleared() ||
-        (currPrimaryTableName.size() &&
-         _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
-        (resetCache = _sqlCache->getSqlQueryStrRef() != sqlStrToUse) ||
-        !_ctx->getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
-                                                      sqlStrToUse)) {
+    if ((!_sqlCache || _sqlCache->isCleared() ||
+         (currPrimaryTableName.size() &&
+          _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
+         (resetCache = _sqlCache->getSqlQueryStrRef() != sqlStrToUse) ||
+         !_ctx->getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
+                                                       sqlStrToUse)) &&
+        !_ctx->isLeafRender()) {
       if (_sqlCache) {
         _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(
             _sqlCache, resetCache ? &sqlStrToUse : nullptr);

@@ -217,6 +217,9 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
                         std::placeholders::_2);
     _dataRefSubscriptionId =
         _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+
+    _setPropsDirty();  // if the data reference changed in any way, be sure to set the
+                       // props dirty to rebuild the vao
   }
 
   return inchanged || outchanged;

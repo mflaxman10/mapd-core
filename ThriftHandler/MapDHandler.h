@@ -428,7 +428,8 @@ class MapDHandler : public MapDIf {
   std::shared_ptr<Calcite> calcite_;
   const bool legacy_syntax_;
   Licensing::License license_claims_;
-  Catalog_Namespace::SessionInfo get_session(const TSessionId& session);
+  Catalog_Namespace::SessionInfo get_session(const TSessionId& session,
+                                             bool check_license = true);
 
  private:
   void connect_impl(TSessionId& session,
@@ -451,7 +452,8 @@ class MapDHandler : public MapDIf {
                               const bool get_physical);
   void check_read_only(const std::string& str);
   void check_session_exp(const SessionMap::iterator& session_it);
-  SessionMap::iterator get_session_it(const TSessionId& session);
+  SessionMap::iterator get_session_it(const TSessionId& session,
+                                      bool check_license = true);
   static void value_to_thrift_column(const TargetValue& tv,
                                      const SQLTypeInfo& ti,
                                      TColumn& column);

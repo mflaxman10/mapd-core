@@ -317,6 +317,9 @@ void MapDHandler::connect(TSessionId& session,
                           const std::string& user,
                           const std::string& passwd,
                           const std::string& dbname) {
+  if (!license_claims_.inValidPeriod()) {
+    THROW_MAPD_EXCEPTION("License invalid");
+  }
   mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
   std::string username = user;  // login() may reset username given as argument
   Catalog_Namespace::UserMetadata user_meta;
@@ -372,7 +375,7 @@ void MapDHandler::connect_impl(TSessionId& session,
 
 void MapDHandler::disconnect(const TSessionId& session) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
-  auto session_it = MapDHandler::get_session_it(session);
+  auto session_it = MapDHandler::get_session_it(session, false);
   const auto dbname = session_it->second->getCatalog().getCurrentDB().dbName;
   LOG(INFO) << "User " << session_it->second->get_currentUser().userName
             << " disconnected from database " << dbname << std::endl;
@@ -3901,7 +3904,11 @@ void MapDHandler::check_session_exp(const SessionMap::iterator& session_it) {
   }
 }
 
-SessionMap::iterator MapDHandler::get_session_it(const TSessionId& session) {
+SessionMap::iterator MapDHandler::get_session_it(const TSessionId& session,
+                                                 bool check_license) {
+  if (check_license && !license_claims_.inValidPeriod()) {
+    THROW_MAPD_EXCEPTION("License invalid");
+  }
   auto calcite_session_prefix = calcite_->get_session_prefix();
   auto prefix_length = calcite_session_prefix.size();
   if (prefix_length) {
@@ -3923,9 +3930,10 @@ SessionMap::iterator MapDHandler::get_session_it(const TSessionId& session) {
   return session_it;
 }
 
-Catalog_Namespace::SessionInfo MapDHandler::get_session(const TSessionId& session) {
+Catalog_Namespace::SessionInfo MapDHandler::get_session(const TSessionId& session,
+                                                        bool check_license) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(sessions_mutex_);
-  return *get_session_it(session)->second;
+  return *get_session_it(session, check_license)->second;
 }
 
 void MapDHandler::check_table_load_privileges(
@@ -5042,8 +5050,10 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
                                   const std::string& key,
                                   const std::string& nonce) {
   check_read_only("set_license_key");
-  const auto session_info = get_session(session);
-  LOG(INFO) << "set_license_key: " << key;
+  // Only validate session if time period is valid and not in reminder or grace period
+  if (license_claims_.inStandardPeriod()) {
+    const auto session_info = get_session(session);
+  }
   try {
     license_claims_.setNewClaims(key, base_data_path_);
     _return.claims.push_back(license_claims_.getSignedClaims(nonce));
@@ -5055,7 +5065,6 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
 void MapDHandler::get_license_claims(TLicenseInfo& _return,
                                      const TSessionId& session,
                                      const std::string& nonce) {
-  const auto session_info = get_session(session);
   try {
     _return.claims.push_back(license_claims_.getSignedClaims(nonce));
   } catch (const std::exception& e) {

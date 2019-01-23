@@ -49,6 +49,43 @@ void License::setNewClaims(const std::string& token_in,
 #endif  // HAVE_LICENSING
 }
 
+bool License::inStandardPeriod() {
+#ifdef HAVE_LICENSING
+  auto cur_ts = static_cast<long int>(std::time(0));
+  return claims_.not_before < cur_ts && cur_ts < claims_.remind_start &&
+         cur_ts < claims_.grace_start && cur_ts < claims_.expires_at;
+#else
+  return true;
+#endif  // HAVE_LICENSING
+}
+
+bool License::inValidPeriod() {
+#ifdef HAVE_LICENSING
+  auto cur_ts = static_cast<long int>(std::time(0));
+  return claims_.not_before < cur_ts && cur_ts < claims_.expires_at;
+#else
+  return true;
+#endif  // HAVE_LICENSING
+}
+
+bool License::inRemindPeriod() {
+#ifdef HAVE_LICENSING
+  auto cur_ts = static_cast<long int>(std::time(0));
+  return claims_.remind_start < cur_ts && cur_ts < claims_.expires_at;
+#else
+  return false;
+#endif  // HAVE_LICENSING
+}
+
+bool License::inGracePeriod() {
+#ifdef HAVE_LICENSING
+  auto cur_ts = static_cast<long int>(std::time(0));
+  return claims_.grace_start < cur_ts && cur_ts < claims_.expires_at;
+#else
+  return false;
+#endif  // HAVE_LICENSING
+}
+
 void License::updateClaimsFromPath(const std::string& license_path) {
   std::vector<std::string> licenses;
 #ifdef HAVE_LICENSING
@@ -71,6 +108,7 @@ void License::updateClaimsFromPath(const std::string& license_path) {
   updateClaims("");
 #endif  // HAVE_LICENSING
 }
+
 void License::updateClaims(const std::string& token) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
   rapidjson::Document document;
@@ -109,6 +147,8 @@ void License::updateClaims(const std::string& token) {
       "num_gpus": -1,
       "num_nodes": -1,
       "nbf": 0,
+      "remind_start": 99999999999,
+      "grace_start": 99999999999,
       "exp": 99999999999,
       "email": "",
       "company": "",
@@ -127,6 +167,10 @@ void License::updateClaims(const std::string& token) {
 #endif  // HAVE_LICENSING
   CLAIMS_HAS_MEMBER("edition", claims_.edition = document["edition"].GetString());
   CLAIMS_HAS_MEMBER("nbf", claims_.not_before = document["nbf"].GetInt64());
+  CLAIMS_HAS_MEMBER("remind_start",
+                    claims_.remind_start = document["remind_start"].GetInt64());
+  CLAIMS_HAS_MEMBER("grace_start",
+                    claims_.grace_start = document["grace_start"].GetInt64());
   CLAIMS_HAS_MEMBER("exp", claims_.expires_at = document["exp"].GetInt64());
   CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
   CLAIMS_HAS_MEMBER("num_nodes", claims_.num_nodes = document["num_nodes"].GetInt());

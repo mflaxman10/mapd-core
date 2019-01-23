@@ -48,6 +48,8 @@ type MapDClaims struct {
 	NumGPUs          int32  `json:"num_gpus"`
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
+	RemindStart      int64  `json:"remind_start"`
+	GraceStart       int64  `json:"grace_start"`
 	ExpiresAt        int64  `json:"exp"`
 	Email            string `json:"email"`
 	Company          string `json:"company"`

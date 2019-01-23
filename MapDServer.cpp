@@ -778,12 +778,9 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
       license_claims.updateClaimsFromPath(license_path);
     } catch (const std::exception& e) {
       LOG(ERROR) << std::string("License failure: ") + e.what();
-      return_code = 2;
-      return false;
     }
   } else {
-    LOG(INFO) << "License file not found, reverting to Community Edition: "
-              << license_path;
+    LOG(INFO) << "License file not found: " << license_path;
   }
 #endif  // HAVE_LICENSING
 

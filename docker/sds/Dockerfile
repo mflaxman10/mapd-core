@@ -1,11 +1,11 @@
-FROM ubuntu:16.04 AS extract
+FROM ubuntu:18.04 AS extract
 
 WORKDIR /mapd/
 COPY mapd-latest-Linux-x86_64.tar.gz /mapd/
 RUN tar xvf mapd-latest-Linux-x86_64.tar.gz --strip-components=1 && \
     rm -rf mapd-latest-Linux-x86_64.tar.gz
 
-FROM ubuntu:16.04
+FROM ubuntu:18.04
 LABEL maintainer "Andrew Seidl <andrew@mapd.com>"
 
 COPY --from=extract /mapd /mapd

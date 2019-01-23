@@ -16,16 +16,18 @@ import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.listener.InMemoryListenerConfig;
 
 /**
- *  LDAP bases login integration test.
+ * LDAP bases login integration test.
  *
- *  Start the mapd server with following arguments to enable LDAP authentication suitable
- * for this test. <pre>
+ * Start the omnisci server with following arguments to enable LDAP
+ * authentication suitable for this test.
+ *
+ * <pre>
  *    --ldap-uri 'ldap://localhost:10389'
  *    --ldap-dn 'uid=$USERNAME,ou=people,dc=mapd,dc=com'
  *    --ldap-role-query-url
  * 'ldap://localhost:10389/ou=groups,dc=mapd,dc=com?cn?sub?(uniqueMember=uid=$USERNAME,ou=people,dc=mapd,dc=com)'
  *    --ldap-role-query-regex 'mapd_(.*)' --ldap-superuser-role 'superuser'
- *  </pre>
+ * </pre>
  */
 public class LdapLoginTest {
   final static Logger logger = LoggerFactory.getLogger(LdapLoginTest.class);

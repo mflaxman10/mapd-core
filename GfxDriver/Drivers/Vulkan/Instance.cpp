@@ -26,9 +26,9 @@ Instance::Instance(BaseVulkanWSIShPtr wsiPtr,
   appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
   // TODO(scb): There is no actual core string for the application name. We need to decide
   // on app name versus engine name as well.
-  appInfo.pApplicationName = std::string("MapD " + MAPD_EDITION + " Edition").c_str();
+  appInfo.pApplicationName = std::string("OmniSci " + MAPD_EDITION + " Edition").c_str();
   appInfo.applicationVersion = appVersion;
-  appInfo.pEngineName = "MapD-Core";
+  appInfo.pEngineName = "OmniSci-Core";
   appInfo.engineVersion = appVersion;
   appInfo.apiVersion = VK_API_VERSION_1_1;
 

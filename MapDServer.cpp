@@ -248,7 +248,7 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
   desc.add_options()(
       "data",
       po::value<std::string>(&base_path)->required()->default_value("data"),
-      "Directory path to MapD catalogs");
+      "Directory path to OmniSci catalogs");
   desc.add_options()(
       "cpu-only",
       po::value<bool>(&cpu_only)->default_value(cpu_only)->implicit_value(true),
@@ -300,7 +300,7 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
   desc.add_options()(
       "res-gpu-mem",
       po::value<size_t>(&reserved_gpu_mem)->default_value(reserved_gpu_mem),
-      "Reserved memory for GPU, not use mapd allocator");
+      "Reserved memory for GPU, not use OmniSci allocator");
   desc.add_options()("gpu-input-mem-limit",
                      po::value<double>(&mapd_parameters.gpu_input_mem_limit)
                          ->default_value(mapd_parameters.gpu_input_mem_limit),
@@ -429,7 +429,7 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
                      "range for the overlaps hash join");
   desc.add_options()("db-query-list",
                      po::value<std::string>(&db_query_file),
-                     "Path to file containing mapd queries");
+                     "Path to file containing OmniSci queries");
 #ifdef HAVE_RENDERING
   desc.add_options()("rendering",
                      po::value<bool>(&enable_rendering)
@@ -482,7 +482,7 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
                      "generated. Enterprise only.");
   desc.add_options()("saml-sync-roles",
                      po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
-                     "Enable mapping of SAML groups to MapD roles. Enterprise only.");
+                     "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
 #endif  // HAVE_SAML
   desc.add_options()("cluster",
                      po::value<std::string>(&cluster_file),
@@ -527,7 +527,7 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
                      "Location of the HA brokers. Enterprise only.");
   desc.add_options()("ha-shared-data",
                      po::value<std::string>(&mapd_parameters.ha_shared_data),
-                     "Directory path to shared MapD directory. Enterprise only.");
+                     "Directory path to shared OmniSci directory. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
 }
 
@@ -671,7 +671,7 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
       return false;
     }
     if (vm.count("version")) {
-      std::cout << "MapD Version: " << MAPD_RELEASE << std::endl;
+      std::cout << "OmniSci Version: " << MAPD_RELEASE << std::endl;
       return 0;
     }
 
@@ -693,7 +693,7 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
   const auto data_path = boost::filesystem::path(base_path) / "mapd_data";
   if (!boost::filesystem::exists(data_path)) {
-    std::cerr << "MapD data directory does not exist at '" << base_path
+    std::cerr << "OmniSci data directory does not exist at '" << base_path
               << "'. Run initdb " << base_path << std::endl;
     return_code = 1;
     return false;
@@ -710,8 +710,8 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
     return false;
   }
   if (lockf(pid_fd, F_TLOCK, 0) == -1) {
-    auto err = std::string("Another MapD Server is using data directory ") + base_path +
-               std::string(".");
+    auto err = std::string("Another OmniSci Server is using data directory ") +
+               base_path + std::string(".");
     std::cerr << err << std::endl;
     close(pid_fd);
     return_code = 1;
@@ -756,14 +756,14 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   const auto system_db_file =
       boost::filesystem::path(base_path) / "mapd_catalogs" / "mapd";
   if (!boost::filesystem::exists(system_db_file)) {
-    LOG(ERROR) << "MapD system catalogs does not exist at " << system_db_file;
+    LOG(ERROR) << "OmniSci system catalogs does not exist at " << system_db_file;
     return_code = 1;
     return false;
   }
   const auto db_file =
       boost::filesystem::path(base_path) / "mapd_catalogs" / MAPD_SYSTEM_DB;
   if (!boost::filesystem::exists(db_file)) {
-    LOG(ERROR) << "MapD database " << MAPD_SYSTEM_DB << " does not exist.";
+    LOG(ERROR) << "OmniSci database " << MAPD_SYSTEM_DB << " does not exist.";
     return_code = 1;
     return false;
   }
@@ -799,8 +799,8 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   time_t current = std::time(0);
   int64_t day_diff = (current - build_day_epoch) / (24 * 60 * 60);
   if (day_diff > day_limit) {
-    std::cerr << "Time limited build - EXPIRED.  Please contact support@mapd.com for an "
-                 "extension."
+    std::cerr << "Time limited build - EXPIRED.  Please contact support@omnisci.com for "
+                 "an extension."
               << std::endl;
     // give users a 5 day grace period
     if (day_diff > (day_limit + 5)) {
@@ -812,20 +812,20 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
 
   try {
     if (!validate_server()) {
-      std::cerr << "License validation failed, please contact support@mapd.com."
+      std::cerr << "License validation failed, please contact support@omnisci.com."
                 << std::endl;
       return_code = 2;
       return false;
     }
   } catch (const std::exception& e) {
-    std::cerr << "License validation failed, please contact support@mapd.com: "
+    std::cerr << "License validation failed, please contact support@omnisci.com: "
               << e.what() << std::endl;
     return_code = 2;
     return false;
   }
 
   // add all parameters to be displayed on startup
-  LOG(INFO) << "MapD started with data directory at '" << base_path << "'";
+  LOG(INFO) << "OmniSci started with data directory at '" << base_path << "'";
   if (vm.count("license-path")) {
     LOG(INFO) << "License key path set to " << license_path << "'";
   }
@@ -891,8 +891,8 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   LOG(INFO) << " cuda block size " << mapd_parameters.cuda_block_size;
   LOG(INFO) << " cuda grid size  " << mapd_parameters.cuda_grid_size;
   LOG(INFO) << " calcite JVM max memory  " << mapd_parameters.calcite_max_mem;
-  LOG(INFO) << " MapD Server Port  " << mapd_parameters.omnisci_server_port;
-  LOG(INFO) << " MapD Calcite Port  " << mapd_parameters.calcite_port;
+  LOG(INFO) << " OmniSci Server Port  " << mapd_parameters.omnisci_server_port;
+  LOG(INFO) << " OmniSci Calcite Port  " << mapd_parameters.calcite_port;
 
   boost::algorithm::trim_if(authMetadata.distinguishedName, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.uri, boost::is_any_of("\"'"));
@@ -966,11 +966,11 @@ int main(int argc, char** argv) {
     sslSocketFactory->ciphers("ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH");
     serverSocket = mapd::shared_ptr<TServerSocket>(new TSSLServerSocket(
         desc_all.mapd_parameters.omnisci_server_port, sslSocketFactory));
-    LOG(INFO) << " MapD server using encrypted connection. Cert file ["
+    LOG(INFO) << " OmniSci server using encrypted connection. Cert file ["
               << desc_all.mapd_parameters.ssl_cert_file << "], key file ["
               << desc_all.mapd_parameters.ssl_key_file << "]";
   } else {
-    LOG(INFO) << " MapD server using unencrypted connection";
+    LOG(INFO) << " OmniSci server using unencrypted connection";
     serverSocket = mapd::shared_ptr<TServerSocket>(
         new TServerSocket(desc_all.mapd_parameters.omnisci_server_port));
   }
@@ -1041,7 +1041,7 @@ int main(int argc, char** argv) {
     ha_bufThread.join();
     ha_httpThread.join();
 #else
-    LOG(FATAL) << "No High Availability module available, please contact MapD support";
+    LOG(FATAL) << "No High Availability module available, please contact OmniSci support";
 #endif  //  MAPD_EDITION_EE
   }
 

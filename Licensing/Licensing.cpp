@@ -30,7 +30,7 @@ License::License(const std::string& license_path) {
 void License::setNewClaims(const std::string& token_in,
                            const std::string& base_data_path) {
 #ifdef HAVE_LICENSING
-  license_path_ = boost::filesystem::path(base_data_path) / "mapd.license";
+  license_path_ = boost::filesystem::path(base_data_path) / "omnisci.license";
   auto token =
       boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
   boost::trim_if(token, boost::is_any_of("."));
@@ -53,7 +53,7 @@ bool License::inStandardPeriod() {
 #ifdef HAVE_LICENSING
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.not_before < cur_ts && cur_ts < claims_.remind_start &&
-         cur_ts < claims_.grace_start && cur_ts < claims_.expires_at;
+         cur_ts < claims_.soft_exp && cur_ts < claims_.expires_at;
 #else
   return true;
 #endif  // HAVE_LICENSING
@@ -77,10 +77,10 @@ bool License::inRemindPeriod() {
 #endif  // HAVE_LICENSING
 }
 
-bool License::inGracePeriod() {
+bool License::inSoftExpirationPeriod() {
 #ifdef HAVE_LICENSING
   auto cur_ts = static_cast<long int>(std::time(0));
-  return claims_.grace_start < cur_ts && cur_ts < claims_.expires_at;
+  return claims_.soft_exp < cur_ts && cur_ts < claims_.expires_at;
 #else
   return false;
 #endif  // HAVE_LICENSING
@@ -149,7 +149,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
       "num_nodes": -1,
       "nbf": 0,
       "remind_start": 99999999999,
-      "grace_start": 99999999999,
+      "soft_exp": 99999999999,
       "exp": 99999999999,
       "email": "",
       "company": "",
@@ -170,8 +170,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER("nbf", claims_.not_before = document["nbf"].GetInt64());
   CLAIMS_HAS_MEMBER("remind_start",
                     claims_.remind_start = document["remind_start"].GetInt64());
-  CLAIMS_HAS_MEMBER("grace_start",
-                    claims_.grace_start = document["grace_start"].GetInt64());
+  CLAIMS_HAS_MEMBER("soft_exp", claims_.soft_exp = document["soft_exp"].GetInt64());
   CLAIMS_HAS_MEMBER("exp", claims_.expires_at = document["exp"].GetInt64());
   CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
   CLAIMS_HAS_MEMBER("num_nodes", claims_.num_nodes = document["num_nodes"].GetInt());

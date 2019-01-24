@@ -769,13 +769,16 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   }
 
   if (license_path.length() == 0) {
-    license_path = base_path + "/mapd.license";
+    license_path = base_path + "/omnisci.license";
   }
 
 #ifdef HAVE_LICENSING
   if (boost::filesystem::exists(license_path)) {
     try {
       license_claims.updateClaimsFromPath(license_path, true);
+      auto soft_expiration = std::time_t(license_claims.getClaims().soft_exp);
+      LOG(ERROR) << "License will expire at: "
+                 << std::put_time(std::gmtime(&soft_expiration), "%F %T%z");
     } catch (const std::exception& e) {
       LOG(ERROR) << std::string("License failure: ") + e.what();
     }

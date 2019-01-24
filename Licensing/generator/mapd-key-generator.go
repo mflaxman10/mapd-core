@@ -24,7 +24,7 @@ import (
 
 var (
 	// Options
-	flagAlg     = "ES512"
+	flagAlg     = "RS256"
 	flagKey     = flag.String("key", "", "path to key file or '-' to read from stdin")
 	flagCompact = true
 	port        = flag.Int("port", 8080, "port number")
@@ -49,7 +49,7 @@ type MapDClaims struct {
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
 	RemindStart      int64  `json:"remind_start"`
-	GraceStart       int64  `json:"grace_start"`
+	SoftExpiration   int64  `json:"soft_exp"`
 	ExpiresAt        int64  `json:"exp"`
 	Email            string `json:"email"`
 	Company          string `json:"company"`
@@ -257,7 +257,7 @@ func signToken(tokIn string) (string, error) {
 	if k, ok := key.([]byte); !ok {
 		return "", fmt.Errorf("Couldn't convert key data to key")
 	} else {
-		key, err = jwt.ParseECPrivateKeyFromPEM(k)
+		key, err = jwt.ParseRSAPrivateKeyFromPEM(k)
 		if err != nil {
 			return "", err
 		}

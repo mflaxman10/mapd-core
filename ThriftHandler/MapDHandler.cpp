@@ -5063,6 +5063,9 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
   // Only validate session if time period is valid and not in reminder or grace period
   if (license_claims_.inStandardPeriod()) {
     const auto session_info = get_session(session);
+    if (!session_info.get_currentUser().isSuper) {
+      THROW_MAPD_EXCEPTION("License error: user is not authorized to update license.")
+    }
   }
   try {
     license_claims_.setNewClaims(key, base_data_path_);

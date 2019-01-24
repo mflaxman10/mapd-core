@@ -13,10 +13,13 @@ import (
 const (
 	PublicKey string = `
 -----BEGIN PUBLIC KEY-----
-MIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQBBFY9lROn6Q1AJdfjhMdu5rHdpHTk
-Peea1UZotTV8HIhES7daGSsb7otb6QPrzNQ6Cetc4eJ4DgBNWUgcN7Tol54BOLce
-PGPtyJoYHQQZ2W8fP2bxx6dqpfQHr5ekMjOia/rriuaVHx1xCOAULAZ5+f2jsteC
-AbO+jh2PciKeGVSt3Og=
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyGTp+19TL93fo4B5ROSc
+IgqGQXLwtWLK6qn3zWicz/kpoIXaK5HIzGcGFskg1mcqQxV4ayeCiloPG8yUlGGj
+GTePd0zgTijSEocmPmvfttQXHq+Flvn+4m5+0X3G/OpwhK1wqgGZbhw9kNeNxcro
+Tcz+WPZMD/cLORrnZgh6vEMjEsxSsJcTr4Asv2BQCcadzS/3hDcqaP5yKq0SJvTN
+cvwIhWjE93LS+3ilfouiuzj8Sn2GGUT3wm6D8j18ayFjqnk5ybU4fG6SUckfI1/T
+RTCa2ZlJxAnqfe3t0Hfic7Llxyu6XR/CGclmj9cSnMCffY8egwBO9CyrZN2e1X8O
+fQIDAQAB
 -----END PUBLIC KEY-----
 `
 
@@ -49,7 +52,7 @@ type MapDClaims struct {
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
 	RemindStart      int64  `json:"remind_start"`
-	GraceStart       int64  `json:"grace_start"`
+	SoftExpiration   int64  `json:"soft_exp"`
 	ExpiresAt        int64  `json:"exp"`
 	Email            string `json:"email"`
 	Company          string `json:"company"`
@@ -70,9 +73,9 @@ func main() {
 
 //export ValidateToken
 func ValidateToken(Token string) (*C.char, *C.char) {
-	ecdsaKey, err := jwt.ParseECPublicKeyFromPEM([]byte(PublicKey))
+	ecdsaKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(PublicKey))
 	if err != nil {
-		fmt.Printf("Unable to parse ECDSA public key: %v", err)
+		fmt.Printf("Unable to parse RSA public key: %v", err)
 	}
 
 	claims := MapDClaims{

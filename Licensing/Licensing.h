@@ -17,7 +17,7 @@ struct Claims {
   int32_t num_nodes;
   int64_t not_before;
   int64_t remind_start;
-  int64_t grace_start;
+  int64_t soft_exp;
   int64_t expires_at;
   bool allow_ldap;
   bool allow_distributed;
@@ -35,7 +35,7 @@ struct Claims {
       , num_nodes(1)
       , not_before(0)
       , remind_start(0)
-      , grace_start(0)
+      , soft_exp(0)
       , expires_at(0)
       , allow_ldap(false)
       , allow_distributed(false)
@@ -56,7 +56,7 @@ class License {
   bool inStandardPeriod();
   bool inValidPeriod();
   bool inRemindPeriod();
-  bool inGracePeriod();
+  bool inSoftExpirationPeriod();
   void updateClaimsFromPath(const std::string& license_path,
                             bool ignore_expiration = false);
   void updateClaims(const std::string& token, bool ignore_expiration = false);

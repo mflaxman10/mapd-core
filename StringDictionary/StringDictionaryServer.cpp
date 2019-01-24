@@ -184,9 +184,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
 }  // namespace
 
-int main(int argc, char** argv) {
-  int port = 6273;
-  std::string base_path;
+void parse_command_line(int argc, char** argv, std::string& base_path, int& port) {
+  port = 6273;
+  base_path = "";
   std::string config_file("mapd-sds.conf");
 
   namespace po = boost::program_options;
@@ -218,14 +218,17 @@ int main(int argc, char** argv) {
               << std::endl;
     exit(1);
   }
+}
 
+void init_logging(const std::string& base_path, char* argv0) {
   const auto log_path = boost::filesystem::path(base_path) / "omnisci_log";
   (void)boost::filesystem::create_directory(log_path);
   FLAGS_log_dir = log_path.c_str();
   FLAGS_logbuflevel = -1;
-  // Initialize Google's logging library.
-  google::InitGoogleLogging(argv[0]);
+  google::InitGoogleLogging(argv0);
+}
 
+void start_string_dictionary_server(const std::string& base_path, int port) {
   auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
 
   auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
@@ -252,6 +255,17 @@ int main(int argc, char** argv) {
 
   running = false;
   file_delete_thread.join();
+}
+
+int main(int argc, char** argv) {
+  int port = 10301;
+  std::string base_path;
+
+  parse_command_line(argc, argv, base_path, port);
+
+  init_logging(base_path, argv[0]);
+
+  start_string_dictionary_server(base_path, port);
 
   return 0;
 }

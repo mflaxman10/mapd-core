@@ -57,8 +57,9 @@ class License {
   bool inValidPeriod();
   bool inRemindPeriod();
   bool inGracePeriod();
-  void updateClaimsFromPath(const std::string& license_path);
-  void updateClaims(const std::string& token);
+  void updateClaimsFromPath(const std::string& license_path,
+                            bool ignore_expiration = false);
+  void updateClaims(const std::string& token, bool ignore_expiration = false);
   Claims getClaims();
   std::string getSignedClaims(const std::string& nonce);
 

@@ -86,7 +86,8 @@ bool License::inGracePeriod() {
 #endif  // HAVE_LICENSING
 }
 
-void License::updateClaimsFromPath(const std::string& license_path) {
+void License::updateClaimsFromPath(const std::string& license_path,
+                                   bool ignore_expiration) {
   std::vector<std::string> licenses;
 #ifdef HAVE_LICENSING
   std::ifstream infile(license_path);
@@ -102,14 +103,14 @@ void License::updateClaimsFromPath(const std::string& license_path) {
   infile.close();
 
   if (licenses.size() > 0) {
-    updateClaims(licenses.back());
+    updateClaims(licenses.back(), ignore_expiration);
   }
 #else
   updateClaims("");
 #endif  // HAVE_LICENSING
 }
 
-void License::updateClaims(const std::string& token) {
+void License::updateClaims(const std::string& token, bool ignore_expiration) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
   rapidjson::Document document;
 
@@ -128,11 +129,11 @@ void License::updateClaims(const std::string& token) {
   auto exp = document["exp"].GetInt64();
   std::string iss = document["iss"].GetString();
 
-  if (cur_ts < nbf && iss != "MapD-QA-Override") {
+  if (!ignore_expiration && cur_ts < nbf && iss != "MapD-QA-Override") {
     throw std::runtime_error(
         "license not valid yet: current time: " + std::to_string(cur_ts) +
         " not before: " + std::to_string(nbf));
-  } else if (cur_ts > exp && iss != "MapD-QA-Override") {
+  } else if (!ignore_expiration && cur_ts > exp && iss != "MapD-QA-Override") {
     throw std::runtime_error("license expired: current time: " + std::to_string(cur_ts) +
                              " expiration: " + std::to_string(exp));
   }

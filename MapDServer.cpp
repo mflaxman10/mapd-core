@@ -775,7 +775,7 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
 #ifdef HAVE_LICENSING
   if (boost::filesystem::exists(license_path)) {
     try {
-      license_claims.updateClaimsFromPath(license_path);
+      license_claims.updateClaimsFromPath(license_path, true);
     } catch (const std::exception& e) {
       LOG(ERROR) << std::string("License failure: ") + e.what();
     }

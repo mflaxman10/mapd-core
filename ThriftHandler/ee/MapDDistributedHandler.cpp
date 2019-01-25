@@ -330,15 +330,28 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-  auto ms = measure<>::execution([&]() {
-    auto compressor = BloscCompressor::getCompressor();
-    const std::string serialized_rows = result_set->serialize();
-    _return.uncompressed_size = serialized_rows.size();
+  std::unique_ptr<std::string> serialized_result_set;
+
+  const auto time_to_serialize = measure<>::execution([&]() {
+    serialized_result_set = std::make_unique<std::string>(result_set->serialize());
+    _return.uncompressed_size = serialized_result_set->size();
+  });
+  const auto time_to_compress = measure<>::execution([&]() {
     // zip data here
-    _return.serialized_rows = compressor->compress(serialized_rows);
+    auto compressor = BloscCompressor::getCompressor();
+    _return.serialized_rows = compressor->compress(*(serialized_result_set.get()));
   });
   LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was "
-            << ms << "ms, serialized to " << _return.serialized_rows.size() << " bytes";
+            << time_to_serialize << "ms, serialized to " << serialized_result_set->size()
+            << " bytes. "
+            << "Size of uncompressed resultset to broadcast "
+            << _return.uncompressed_size;
+  if (serialized_result_set->size() != _return.serialized_rows.size()) {
+    // only log compression info if we managed to compress
+    LOG(INFO) << "Size of compressed resultset to broadcast "
+              << _return.serialized_rows.size() << " time to compress "
+              << time_to_compress;
+  }
 
   if (_return.serialized_rows.size() > MapDHandler::max_bytes_for_thrift()) {
     throw std::runtime_error("Serialized rows too big: " +

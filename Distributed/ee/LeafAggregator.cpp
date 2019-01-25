@@ -1259,8 +1259,18 @@ void LeafAggregator::broadcastResultSet(
   auto serialized_result_set = result_set->serialize();
   const auto uncompressed_len = serialized_result_set.size();
   auto compressor = BloscCompressor::getCompressor();
+  std::string result_to_broadcast;
+
   // zip data here
-  std::string result_to_broadcast = compressor->compress(serialized_result_set);
+  const auto time_to_compress = measure<>::execution(
+      [&]() { result_to_broadcast = compressor->compress(serialized_result_set); });
+
+  if (uncompressed_len != result_to_broadcast.size()) {
+    LOG(INFO) << "Size of uncompressed resultset to broadcast "
+              << serialized_result_set.size()
+              << ", size of compressed resultset to broadcast"
+              << result_to_broadcast.size() << ", time to compress " << time_to_compress;
+  }
 
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {

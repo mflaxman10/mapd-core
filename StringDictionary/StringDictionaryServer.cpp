@@ -18,6 +18,7 @@
 #include <regex>
 
 #include "Shared/file_delete.h"
+#include "Shared/measure.h"
 
 #include <fstream>
 #include <iostream>
@@ -29,22 +30,7 @@ namespace {
 class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
  public:
   RemoteStringDictionary(const std::string& base_path) : base_path_(base_path) {
-    std::regex dict_folder_expr(R"(DB_(\d+)_DICT_(\d+))", std::regex::ECMAScript);
-    for (auto& dict_folder :
-         boost::make_iterator_range(boost::filesystem::directory_iterator(base_path_))) {
-      std::smatch what;
-      const auto dict_path = boost::filesystem::canonical(dict_folder.path());
-      const auto dict_path_leaf = dict_path.filename();
-      if (std::regex_match(dict_path_leaf.string(), what, dict_folder_expr) &&
-          !boost::algorithm::ends_with(dict_path_leaf.string(), "_DELETE_ME")) {
-        CHECK(boost::filesystem::is_directory(dict_path));
-        // If they were on disk already it means they were not temp when created
-
-        // Test this before anything
-        const DictRef ref(std::stoi(what[1].str()), std::stoi(what[2].str()));
-        createDictionaryFromPath(ref, dict_path, false);
-      }
-    }
+    LOG(INFO) << "Remote String Dictionary Started, base_path : " << base_path_;
   }
 
   void create(const TDictRef& dict_ref, const bool is_temp) noexcept override {
@@ -154,25 +140,40 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   }
 
  private:
-  StringDictionary* getStringDictionary(const DictRef& dict_ref) const {
-    mapd_shared_lock<mapd_shared_mutex> read_lock(string_dictionaries_mutex_);
-    const auto it = string_dictionaries_.find(dict_ref);
-    CHECK(it != string_dictionaries_.end());
-    return it->second.get();
+  StringDictionary* getStringDictionary(const DictRef& dict_ref) {
+    {
+      mapd_shared_lock<mapd_shared_mutex> read_lock(string_dictionaries_mutex_);
+      const auto it = string_dictionaries_.find(dict_ref);
+      if (it != string_dictionaries_.end()) {
+        return it->second.get();
+      }
+    }
+    // we are here because the dictionary is not currently
+    // iniitalized off disk
+    auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" +
+                                   std::to_string(dict_ref.dictId));
+    // const bool is_temp = false;
+    return createDictionaryFromPath(dict_ref, dict_path, false);
   }
 
-  void createDictionaryFromPath(const DictRef dict_ref,
-                                const boost::filesystem::path& dict_path,
-                                const bool is_temp) {
+  StringDictionary* createDictionaryFromPath(const DictRef dict_ref,
+                                             const boost::filesystem::path& dict_path,
+                                             const bool is_temp) {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
-    if (string_dictionaries_.count(dict_ref)) {
-      return;
+    const auto it = string_dictionaries_.find(dict_ref);
+    if (it != string_dictionaries_.end()) {
+      return it->second.get();
     }
 
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+
+    auto clock_begin = timer_start();
     const auto it_ok = string_dictionaries_.emplace(
         ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
     CHECK(it_ok.second);
+    LOG(INFO) << "Dictionary Initialization for DB " << dict_ref.dbId << " DICT_ID "
+              << dict_ref.dictId << " took " << timer_stop(clock_begin) << " ms ";
+    return (*it_ok.first).second.get();
   }
 
   boost::filesystem::path base_path_;

@@ -106,6 +106,8 @@ class PersistentLeafClient {
 
   void clear_gpu_memory(const TSessionId session);
 
+  TLicenseInfo set_license_key(const std::string& key, const std::string& nonce);
+
  private:
   std::unique_ptr<MapDClient> getClient();
 

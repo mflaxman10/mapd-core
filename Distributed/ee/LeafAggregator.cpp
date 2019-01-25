@@ -1304,3 +1304,18 @@ LeafAggregator::Credentials LeafAggregator::getSessionCredentials(
   }
   return session_it->second;
 }
+
+void LeafAggregator::set_license_key_leaf(const std::string& key,
+                                          const std::string& nonce) {
+  std::vector<std::future<void>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [key, nonce, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          leaf->set_license_key(key, nonce);
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+}

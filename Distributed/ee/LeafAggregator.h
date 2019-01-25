@@ -133,6 +133,8 @@ class LeafAggregator {
 
   TClusterHardwareInfo getHardwareInfo(TSessionId session);
 
+  void set_license_key_leaf(const std::string& key, const std::string& nonce);
+
   void clear_leaf_cpu_memory(const TSessionId session);
 
   void clear_leaf_gpu_memory(const TSessionId session);

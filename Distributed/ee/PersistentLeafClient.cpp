@@ -240,3 +240,12 @@ void PersistentLeafClient::clear_gpu_memory(const TSessionId session) {
   auto client = getClient();
   client->clear_gpu_memory(session);
 }
+
+TLicenseInfo PersistentLeafClient::set_license_key(const std::string& key,
+                                                   const std::string& nonce) {
+  auto client = getClient();
+  TLicenseInfo result;
+  TSessionId session("unknown");
+  client->set_license_key(result, session, key, nonce);
+  return result;
+}

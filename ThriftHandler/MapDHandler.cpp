@@ -5061,10 +5061,16 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
                                   const std::string& nonce) {
   check_read_only("set_license_key");
   // Only validate session if time period is valid and not in reminder or grace period
+
   if (license_claims_.inStandardPeriod()) {
-    const auto session_info = get_session(session);
-    if (!session_info.get_currentUser().isSuper) {
-      THROW_MAPD_EXCEPTION("License error: user is not authorized to update license.")
+    if (g_cluster && !leaf_aggregator_.leafCount()) {
+      // if you are a leaf don't validate the session, the aggregator already took care of
+      // that
+    } else {
+      const auto session_info = get_session(session);
+      if (!session_info.get_currentUser().isSuper) {
+        THROW_MAPD_EXCEPTION("License error: user is not authorized to update license.")
+      }
     }
   }
   try {
@@ -5072,6 +5078,9 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
     _return.claims.push_back(license_claims_.getSignedClaims(nonce));
   } catch (const std::exception& e) {
     THROW_MAPD_EXCEPTION(std::string("License error: ") + e.what());
+  }
+  if (leaf_aggregator_.leafCount() > 0) {
+    leaf_aggregator_.set_license_key_leaf(key, nonce);
   }
 }
 

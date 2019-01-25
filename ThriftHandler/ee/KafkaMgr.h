@@ -28,6 +28,11 @@ static const int32_t MSG_CREATE_TABLE{6};
 static const int32_t MSG_LOAD_TABLE{7};
 static const int32_t MSG_IMPORT_GEO_TABLE{8};
 static const int32_t MSG_IMPORT_TABLE{9};
+static const int32_t MSG_CREATE_DASHBOARD{10};
+static const int32_t MSG_REPLACE_DASHBOARD{11};
+static const int32_t MSG_DELETE_DASHBOARD{12};
+static const int32_t MSG_SHARE_DASHBOARD{13};
+static const int32_t MSG_UNSHARE_DASHBOARD{14};
 
 #define K_UUID "UUID"
 #define K_MSG_TYPE "MSG_TYPE"
@@ -47,6 +52,15 @@ static const int32_t MSG_IMPORT_TABLE{9};
 #define K_FILE_NAME "FILE_NAME"
 #define K_TCOPYPARAMS "TCOPYPARAMS"
 #define K_TCREATEPARAMS "TCREATEPARAMS"
+#define K_DASHBOARD_NAME "DASHBOARD_NAME"
+#define K_DASHBOARD_STATE "DASHBOARD_STATE"
+#define K_DASHBOARD_METADATA "DASHBOARD_METADATA"
+#define K_DASHBOARD_OWNER "DASHBOARD_OWNER"
+#define K_DASHBOARD_ID "DASHBOARD_ID"
+#define K_GROUPS "GROUPS"
+#define K_OBJECTS "OBJECTS"
+#define K_DASHBOARD_PERMISSIONS "DASHBOARD_PERMISSIONS"
+#define K_GRANT_ROLE "GRANT_ROLE"
 
 class KafkaMgr {
  public:
@@ -73,6 +87,11 @@ class KafkaMgr {
   void load_table(const rapidjson::Document& document);
   void import_geo_table(const rapidjson::Document& document);
   void import_table(const rapidjson::Document& document);
+  void create_dashboard(const rapidjson::Document& document);
+  void replace_dashboard(const rapidjson::Document& document);
+  void delete_dashboard(const rapidjson::Document& document);
+  void share_dashboard(const rapidjson::Document& document);
+  void unshare_dashboard(const rapidjson::Document& document);
 
   std::vector<std::thread> kafka_threads_;
   std::string topic_;

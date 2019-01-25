@@ -63,6 +63,66 @@ void addString(rapidjson::Document& d,
   d.AddMember(nameV, valueV, d.GetAllocator());
 }
 
+void addInt(rapidjson::Document& d, const std::string& name, const int value) {
+  rapidjson::Value valueV;
+  valueV.SetInt(value);
+  rapidjson::Value nameV;
+  nameV.SetString(name.c_str(), d.GetAllocator());
+  d.AddMember(nameV, valueV, d.GetAllocator());
+}
+
+void addBoolean(rapidjson::Document& d, const std::string& name, const bool value) {
+  rapidjson::Value valueV;
+  valueV.SetBool(value);
+  rapidjson::Value nameV;
+  nameV.SetString(name.c_str(), d.GetAllocator());
+  d.AddMember(nameV, valueV, d.GetAllocator());
+}
+
+void addStringVector(rapidjson::Document& d,
+                     const std::string& name,
+                     const std::vector<std::string>& values) {
+  rapidjson::Value valueV(rapidjson::kArrayType);
+  rapidjson::Document::AllocatorType& allocator = d.GetAllocator();
+  for (const auto& value : values) {
+    rapidjson::Value temp;
+    temp.SetString(value.c_str(), allocator);
+    valueV.PushBack(temp, allocator);
+  }
+  rapidjson::Value nameV;
+  nameV.SetString(name.c_str(), allocator);
+  d.AddMember(nameV, valueV, allocator);
+}
+
+void addPermissions(rapidjson::Document& d,
+                    const std::string& name,
+                    const TDashboardPermissions& permissions) {
+  // we use an array of bools to represent TDashboardPermissions. We make sure to read and
+  // write in order the permissions are defined.
+  rapidjson::Value valueV(rapidjson::kArrayType);
+  rapidjson::Document::AllocatorType& allocator = d.GetAllocator();
+
+  rapidjson::Value create_;
+  create_.SetBool(permissions.create_);
+  valueV.PushBack(create_, allocator);
+
+  rapidjson::Value delete_;
+  delete_.SetBool(permissions.delete_);
+  valueV.PushBack(delete_, allocator);
+
+  rapidjson::Value view_;
+  view_.SetBool(permissions.view_);
+  valueV.PushBack(view_, allocator);
+
+  rapidjson::Value edit_;
+  edit_.SetBool(permissions.edit_);
+  valueV.PushBack(edit_, allocator);
+
+  rapidjson::Value nameV;
+  nameV.SetString(name.c_str(), allocator);
+  d.AddMember(nameV, valueV, allocator);
+}
+
 std::string serializeJson(rapidjson::Document& d) {
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
@@ -708,8 +768,31 @@ int32_t HAHandler::create_dashboard(const TSessionId& session,
                                     const std::string& dashboard_state,
                                     const std::string& image_hash,
                                     const std::string& dashboard_metadata) {
-  return mapd_handler_->create_dashboard(
-      session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_CREATE_DASHBOARD, uuid_str, session);
+
+  addString(d, K_DASHBOARD_NAME, dashboard_name);
+  addString(d, K_DASHBOARD_STATE, dashboard_state);
+  addString(d, K_IMAGE_HASH, image_hash);
+  addString(d, K_DASHBOARD_METADATA, dashboard_metadata);
+
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    // NOTE The dashboard_id might not be consistent if we are not careful.
+    // TODO(vraj||michael): check if the dashboard_ids are provably consistant
+    return mapd_handler_->create_dashboard(
+        session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
+
+  } else {
+    TMapDException ex;
+    ex.error_msg = std::string("HA mode: failed to create dashboard on consumer ") +
+                   std::string(K_DASHBOARD_NAME) + std::string(" ") +
+                   std::string(dashboard_name);
+
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 }
 void HAHandler::replace_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,
@@ -718,16 +801,56 @@ void HAHandler::replace_dashboard(const TSessionId& session,
                                   const std::string& dashboard_state,
                                   const std::string& image_hash,
                                   const std::string& dashboard_metadata) {
-  mapd_handler_->replace_dashboard(session,
-                                   dashboard_id,
-                                   dashboard_name,
-                                   dashboard_owner,
-                                   dashboard_state,
-                                   image_hash,
-                                   dashboard_metadata);
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_REPLACE_DASHBOARD, uuid_str, session);
+
+  addInt(d, K_DASHBOARD_ID, dashboard_id);
+  addString(d, K_DASHBOARD_NAME, dashboard_name);
+  addString(d, K_DASHBOARD_OWNER, dashboard_owner);
+  addString(d, K_DASHBOARD_STATE, dashboard_state);
+  addString(d, K_IMAGE_HASH, image_hash);
+  addString(d, K_DASHBOARD_METADATA, dashboard_metadata);
+
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    // NOTE The dashboard_id might not be consistent if we are not careful.
+    // TODO(vraj||michael): check if the dashboard_ids are provably consistant
+    return mapd_handler_->replace_dashboard(session,
+                                            dashboard_id,
+                                            dashboard_name,
+                                            dashboard_owner,
+                                            dashboard_state,
+                                            image_hash,
+                                            dashboard_metadata);
+
+  } else {
+    TMapDException ex;
+    ex.error_msg = std::string("HA mode: failed to replace dashboard on consumer ") +
+                   std::string(K_DASHBOARD_NAME) + std::string(" ") +
+                   std::string(dashboard_name);
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 }
 void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashboard_id) {
-  mapd_handler_->delete_dashboard(session, dashboard_id);
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_DELETE_DASHBOARD, uuid_str, session);
+
+  addInt(d, K_DASHBOARD_ID, dashboard_id);
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    mapd_handler_->delete_dashboard(session, dashboard_id);
+
+  } else {
+    TMapDException ex;
+    ex.error_msg = std::string("HA mode: failed to delete dashboard on consumer ") +
+                   std::string(K_DASHBOARD_ID) + std::string(" ") +
+                   std::to_string(dashboard_id);
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 }
 void HAHandler::share_dashboard(const TSessionId& session,
                                 const int32_t dashboard_id,
@@ -735,15 +858,54 @@ void HAHandler::share_dashboard(const TSessionId& session,
                                 const std::vector<std::string>& objects,
                                 const TDashboardPermissions& permissions,
                                 const bool grant_role) {
-  mapd_handler_->share_dashboard(
-      session, dashboard_id, groups, objects, permissions, grant_role);
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_SHARE_DASHBOARD, uuid_str, session);
+
+  addInt(d, K_DASHBOARD_ID, dashboard_id);
+  addStringVector(d, K_GROUPS, groups);
+  addStringVector(d, K_OBJECTS, objects);
+  addPermissions(d, K_DASHBOARD_PERMISSIONS, permissions);
+  addBoolean(d, K_GRANT_ROLE, grant_role);
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    mapd_handler_->share_dashboard(
+        session, dashboard_id, groups, objects, permissions, grant_role);
+  } else {
+    TMapDException ex;
+    ex.error_msg = std::string(
+                       "HA mode: failed to "
+                       "share_dashboard on consumer ") +
+                   std::string(K_DASHBOARD_ID) + std::string(" ") +
+                   std::to_string(dashboard_id);
+    throw ex;
+  }
 }
 void HAHandler::unshare_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,
                                   const std::vector<std::string>& groups,
                                   const std::vector<std::string>& objects,
                                   const TDashboardPermissions& permissions) {
-  mapd_handler_->unshare_dashboard(session, dashboard_id, groups, objects, permissions);
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_UNSHARE_DASHBOARD, uuid_str, session);
+
+  addInt(d, K_DASHBOARD_ID, dashboard_id);
+  addStringVector(d, K_GROUPS, groups);
+  addStringVector(d, K_OBJECTS, objects);
+  addPermissions(d, K_DASHBOARD_PERMISSIONS, permissions);
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    mapd_handler_->unshare_dashboard(session, dashboard_id, groups, objects, permissions);
+  } else {
+    TMapDException ex;
+    ex.error_msg = std::string(
+                       "HA mode: failed to "
+                       "unshare_dashboard on consumer ") +
+                   std::string(K_DASHBOARD_ID) + std::string(" ") +
+                   std::to_string(dashboard_id);
+    throw ex;
+  }
 }
 
 void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,

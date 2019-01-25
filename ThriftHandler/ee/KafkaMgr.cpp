@@ -591,7 +591,9 @@ void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
   }
 };
 
-void KafkaMgr::import_geo_table(const rapidjson::Document& document){};
+void KafkaMgr::import_geo_table(const rapidjson::Document& document) {
+  throw "HA: IMPORT GEO TABLE not supported in HA mode";
+}
 
 void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
   TSessionId session;
@@ -654,7 +656,146 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
     case MSG_IMPORT_TABLE:
       import_table(document);
       return;
+    case MSG_CREATE_DASHBOARD:
+      create_dashboard(document);
+      return;
+    case MSG_REPLACE_DASHBOARD:
+      replace_dashboard(document);
+      return;
+    case MSG_DELETE_DASHBOARD:
+      delete_dashboard(document);
+      return;
+    case MSG_SHARE_DASHBOARD:
+      share_dashboard(document);
+      return;
+    case MSG_UNSHARE_DASHBOARD:
+      unshare_dashboard(document);
+      return;
   }
   LOG(FATAL) << "Unknown message type recieved on HA queue :" << msg_type << "UUID "
              << document[K_UUID].GetString();
 };
+
+void KafkaMgr::create_dashboard(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    mapd_handler_->create_dashboard(session,
+                                    document[K_DASHBOARD_NAME].GetString(),
+                                    document[K_DASHBOARD_STATE].GetString(),
+                                    document[K_IMAGE_HASH].GetString(),
+                                    document[K_DASHBOARD_METADATA].GetString());
+
+    mapd_handler_->disconnect(session);
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+  }
+}
+
+void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    mapd_handler_->replace_dashboard(session,
+                                     document[K_DASHBOARD_ID].GetInt(),
+                                     document[K_DASHBOARD_NAME].GetString(),
+                                     document[K_DASHBOARD_OWNER].GetString(),
+                                     document[K_DASHBOARD_STATE].GetString(),
+                                     document[K_IMAGE_HASH].GetString(),
+                                     document[K_DASHBOARD_METADATA].GetString());
+
+    mapd_handler_->disconnect(session);
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+  }
+}
+
+void KafkaMgr::delete_dashboard(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    mapd_handler_->delete_dashboard(session, document[K_DASHBOARD_ID].GetInt());
+
+    mapd_handler_->disconnect(session);
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+  }
+}
+
+void KafkaMgr::share_dashboard(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    std::vector<std::string> groups;
+    for (const auto& group : document[K_GROUPS].GetArray()) {
+      groups.emplace_back(group.GetString());
+    }
+    std::vector<std::string> objects;
+    for (const auto& object : document[K_OBJECTS].GetArray()) {
+      objects.emplace_back(object.GetString());
+    }
+    TDashboardPermissions permissions;
+
+    // We read and write the permissions in order of the defined string
+    auto permissions_json = document[K_DASHBOARD_PERMISSIONS].GetArray();
+    auto itr = permissions_json.begin();
+    permissions.create_ = itr++->GetBool();
+    permissions.delete_ = itr++->GetBool();
+    permissions.view_ = itr++->GetBool();
+    permissions.edit_ = itr++->GetBool();
+
+    const auto grant_role = document[K_GRANT_ROLE].GetBool();
+
+    mapd_handler_->share_dashboard(session,
+                                   document[K_DASHBOARD_ID].GetInt(),
+                                   groups,
+                                   objects,
+                                   permissions,
+                                   grant_role);
+
+    mapd_handler_->disconnect(session);
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+  }
+}
+
+void KafkaMgr::unshare_dashboard(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    std::vector<std::string> groups;
+    for (const auto& group : document[K_GROUPS].GetArray()) {
+      groups.emplace_back(group.GetString());
+    }
+    std::vector<std::string> objects;
+    for (const auto& object : document[K_OBJECTS].GetArray()) {
+      objects.emplace_back(object.GetString());
+    }
+    TDashboardPermissions permissions;
+
+    // We read and write the permissions in order of the defined string
+    auto permissions_json = document[K_DASHBOARD_PERMISSIONS].GetArray();
+    auto itr = permissions_json.begin();
+    permissions.create_ = itr++->GetBool();
+    permissions.delete_ = itr++->GetBool();
+    permissions.view_ = itr++->GetBool();
+    permissions.edit_ = itr++->GetBool();
+
+    mapd_handler_->unshare_dashboard(
+        session, document[K_DASHBOARD_ID].GetInt(), groups, objects, permissions);
+
+    mapd_handler_->disconnect(session);
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+  }
+}

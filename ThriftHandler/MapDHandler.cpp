@@ -5076,11 +5076,12 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
   try {
     license_claims_.setNewClaims(key, base_data_path_);
     _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+
+    if (leaf_aggregator_.leafCount() > 0) {
+      leaf_aggregator_.set_license_key_leaf(key, nonce);
+    }
   } catch (const std::exception& e) {
     THROW_MAPD_EXCEPTION(std::string("License error: ") + e.what());
-  }
-  if (leaf_aggregator_.leafCount() > 0) {
-    leaf_aggregator_.set_license_key_leaf(key, nonce);
   }
 }
 

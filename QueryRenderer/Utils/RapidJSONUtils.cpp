@@ -128,8 +128,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
       std::string val = obj.GetString();
       if (supportString) {
         rtn.set(QueryDataType::STRING, val);
-      } else if (::GfxDriver::Colors::isColorString(val)) {
-        rtn.set(QueryDataType::COLOR, ::GfxDriver::Colors::ColorUnion(val));
+      } else if (::GfxDriver::isColorString(val)) {
+        rtn.set(QueryDataType::COLOR, ::GfxDriver::ColorUnion(val));
       } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
         rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
       } else {
@@ -418,7 +418,7 @@ rapidjson::Value RapidJSONUtils::valToJSON(
           makeLowerCase(to_string(static_cast<SymbolShapeType>(val.getVal<int>()))),
           allocator);
     case QueryDataType::COLOR:
-      return valToJSON(val.getColorRef<::GfxDriver::Colors::ColorUnion>(), allocator);
+      return valToJSON(val.getColorRef<::GfxDriver::ColorUnion>(), allocator);
     case QueryDataType::STRING:
       return valToJSON(val.getStringVal(), allocator);
     case QueryDataType::BOOL:

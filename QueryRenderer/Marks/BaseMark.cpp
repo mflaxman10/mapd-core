@@ -784,28 +784,28 @@ void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
   std::string unpackName("unpack" + colorProp.getName());
   std::string transformName("transform" + colorProp.getName() + "ToRGB");
 
-  ::GfxDriver::Colors::ColorType colorType = colorProp.getColorType();
+  ::GfxDriver::ColorType colorType = colorProp.getColorType();
   // Note that some GLSL compilers do not optimize out all subroutines. Here we check to
   // see if the unpackColor subroutine still exists in the shader.
   auto unpackColor = colorProp.isColorPacked() || activeShader->hasSubroutine(unpackName);
 
   switch (colorType) {
-    case ::GfxDriver::Colors::ColorType::RGBA:
+    case ::GfxDriver::ColorType::RGBA:
       subroutineMap[transformName] = "transformRGBtoRGB";
       if (unpackColor) {
         subroutineMap[unpackName] = "unpackRGBAColor";
       }
       break;
-    case ::GfxDriver::Colors::ColorType::HSL:
+    case ::GfxDriver::ColorType::HSL:
       subroutineMap[transformName] = "transformHSLtoRGB";
       break;
-    case ::GfxDriver::Colors::ColorType::LAB:
+    case ::GfxDriver::ColorType::LAB:
       subroutineMap[transformName] = "transformLABtoRGB";
       if (unpackColor) {
         subroutineMap[unpackName] = "unpackLABColor";
       }
       break;
-    case ::GfxDriver::Colors::ColorType::HCL:
+    case ::GfxDriver::ColorType::HCL:
       subroutineMap[transformName] = "transformHCLtoRGB";
       break;
     default:

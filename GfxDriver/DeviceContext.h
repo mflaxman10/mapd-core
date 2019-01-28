@@ -55,7 +55,7 @@ class DeviceContext {
   const bool queryDriverCapability(const DriverCapability flag) const;
 
   // TODO(scb): Move these to a rasterizer state controlling class
-  virtual void setClearColor(const Colors::ColorRGBA& color) const = 0;
+  virtual void setClearColor(const ColorRGBA& color) const = 0;
   virtual void setClearColor(const std::array<float, 4>& color) const = 0;
   virtual void setClearColor(const float r,
                              const float g,

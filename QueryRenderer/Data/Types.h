@@ -103,8 +103,8 @@ struct TypeToQueryDataTypeSelector {
 template <typename T>
 struct TypeToQueryDataTypeSelector<
     T,
-    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value ||
-                            ::GfxDriver::Colors::is_color_union<T>::value>::type> {
+    typename std::enable_if<::GfxDriver::is_color<T>::value ||
+                            ::GfxDriver::is_color_union<T>::value>::type> {
   using BufferType = float;
   static constexpr int numComponents() { return 4; }
   static QueryDataType getQueryDataType() { return QueryDataType::COLOR; }
@@ -177,7 +177,7 @@ struct QueryDataTypeSelector<QueryDataType::INT64> {
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::COLOR> {
-  using type = GfxDriver::Colors::ColorUnion;
+  using type = GfxDriver::ColorUnion;
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::STRING> {

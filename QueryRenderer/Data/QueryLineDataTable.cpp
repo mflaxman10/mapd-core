@@ -6,7 +6,7 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::GL::GLBufferAttrType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLBufferType;

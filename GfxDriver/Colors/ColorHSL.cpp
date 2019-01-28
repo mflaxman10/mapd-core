@@ -3,13 +3,13 @@
 #include "ColorUnion.h"
 
 namespace GfxDriver {
-namespace Colors {
 
 static const std::string regexStrAllFloat = "([-+]?\\d*\\.?\\d*)";
 static const std::string regexStr0to1 = "(0(?:\\.\\d*)?|1(?:\\.0*)?)";
 
-const Validators::AngleWrap0to360 ColorHSL::validateH = Validators::AngleWrap0to360();
-const Validators::Clamp0to1f ColorHSL::validateSL = Validators::Clamp0to1f();
+const ColorValidators::AngleWrap0to360 ColorHSL::validateH =
+    ColorValidators::AngleWrap0to360();
+const ColorValidators::Clamp0to1f ColorHSL::validateSL = ColorValidators::Clamp0to1f();
 
 const std::array<std::string, 2> ColorHSL::funcNames = {"hsl", "hsla"};
 const std::array<std::string, 2> ColorHSL::argRegexStrs = {
@@ -51,5 +51,4 @@ void ColorHSL::initFromFuncArgs(const std::smatch& argMatch) {
   set(h, s, l, a);
 }
 
-}  // namespace Colors
 }  // namespace GfxDriver

@@ -56,7 +56,7 @@ class Scale : public BaseScale {
 
   QueryDataType getRangeDataType() const final { return _rangeDataPtr->getType(); }
 
-  ::GfxDriver::Colors::ColorType getRangeColorType() const final {
+  ::GfxDriver::ColorType getRangeColorType() const final {
     return _getRangeColorTypeInternal();
   }
 
@@ -387,16 +387,16 @@ class Scale : public BaseScale {
   }
 
   template <typename T = RangeType,
-            typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value>* = nullptr>
-  ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
-    return ::GfxDriver::Colors::getColorType<T>();
+            typename std::enable_if_t<::GfxDriver::is_color<T>::value>* = nullptr>
+  ::GfxDriver::ColorType _getRangeColorTypeInternal() const {
+    return ::GfxDriver::getColorType<T>();
   }
 
   template <typename T = RangeType,
             typename std::enable_if_t<std::is_arithmetic<T>::value>* = nullptr>
-  ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
+  ::GfxDriver::ColorType _getRangeColorTypeInternal() const {
     THROW_RUNTIME_EX(std::string(*this) + " The range values are not color types.");
-    return ::GfxDriver::Colors::ColorType::RGBA;
+    return ::GfxDriver::ColorType::RGBA;
   }
 };
 

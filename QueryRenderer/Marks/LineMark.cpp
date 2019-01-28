@@ -193,16 +193,16 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    _miterLimit.initializeValue(10.0);
                  });
 
-    initPropFunc(prop_loc,
-                 &_strokeColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _strokeColor.initializeValue(
-                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_strokeColor,
+        objColorCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+        });
 
     BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
 

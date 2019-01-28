@@ -13,7 +13,6 @@
 #endif  // MAPDGL
 
 namespace GfxDriver {
-namespace Colors {
 
 class ColorUnion {
  public:
@@ -109,7 +108,7 @@ class ColorUnion {
   void convertToType(const ColorType colorType);
 
   static bool isColorString(const std::string& colorStr) {
-    return Colors::isColorString(colorStr);
+    return isColorString(colorStr);
   }
   static bool isValidPackedType(const ColorType colorType);
   static std::vector<std::string> getPackedColorPrefixes();
@@ -143,7 +142,6 @@ class ColorUnion {
   UnionColor colorData;
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORUNION_H_

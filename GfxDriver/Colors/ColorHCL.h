@@ -5,11 +5,10 @@
 #include "BaseColor4f.h"
 
 namespace GfxDriver {
-namespace Colors {
 
-typedef Validators::AngleWrap0to360 Wrap0to360;
-typedef Validators::PassThruValidation<float> PassThru;
-typedef Validators::ClampValidation<float, 0, 100> ClampL;
+using Wrap0to360 = ColorValidators::AngleWrap0to360;
+using PassThru = ColorValidators::PassThruValidation<float>;
+using ClampL = ColorValidators::ClampValidation<float, 0, 100>;
 
 class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
  public:
@@ -76,7 +75,6 @@ class ColorHCL : public BaseColor4f<Wrap0to360, PassThru, ClampL> {
   friend ColorInitializer;
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORHCL_H_

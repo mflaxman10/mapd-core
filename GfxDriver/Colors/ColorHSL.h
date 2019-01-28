@@ -5,11 +5,10 @@
 #include "BaseColor4f.h"
 
 namespace GfxDriver {
-namespace Colors {
 
-class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360,
-                                    Validators::Clamp0to1f,
-                                    Validators::Clamp0to1f> {
+class ColorHSL : public BaseColor4f<ColorValidators::AngleWrap0to360,
+                                    ColorValidators::Clamp0to1f,
+                                    ColorValidators::Clamp0to1f> {
  public:
   enum class Channel { HUE = 0, SATURATION, LIGHTNESS, OPACITY };
 
@@ -69,15 +68,14 @@ class ColorHSL : public BaseColor4f<Validators::AngleWrap0to360,
 
  private:
   static const std::array<std::string, 2> argRegexStrs;
-  static const Validators::AngleWrap0to360 validateH;
-  static const Validators::Clamp0to1f validateSL;
+  static const ColorValidators::AngleWrap0to360 validateH;
+  static const ColorValidators::Clamp0to1f validateSL;
 
   void initFromFuncArgs(const std::smatch& argMatch);
 
   friend ColorInitializer;
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORHSL_H_

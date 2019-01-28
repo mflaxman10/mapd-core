@@ -150,16 +150,16 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  nullptr,
                  [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
 
-    initPropFunc(prop_loc,
-                 &_fillColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _fillColor.initializeValue(
-                       ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_fillColor,
+        objColorCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          _fillColor.initializeValue(::GfxDriver::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+        });
 
     initPropFunc(prop_loc,
                  &_fillOpacity,
@@ -224,16 +224,16 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    _miterLimit.initializeValue(10.0);
                  });
 
-    initPropFunc(prop_loc,
-                 &_strokeColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _strokeColor.initializeValue(
-                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_strokeColor,
+        objColorCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+        });
 
     initPropFunc(prop_loc,
                  &_strokeOpacity,

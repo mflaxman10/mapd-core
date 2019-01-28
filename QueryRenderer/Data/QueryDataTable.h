@@ -210,31 +210,31 @@ class TDataColumn : public DataColumn {
 };
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorRGBA>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::ColorRGBA>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorRGBA>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::ColorRGBA>::_initFromRowMajorJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorHSL>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::ColorHSL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorHSL>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::ColorHSL>::_initFromRowMajorJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorLAB>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::ColorLAB>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorLAB>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::ColorLAB>::_initFromRowMajorJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorHCL>::push_back(const std::string& val);
+void TDataColumn<::GfxDriver::ColorHCL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::Colors::ColorHCL>::_initFromRowMajorJSONObj(
+void TDataColumn<::GfxDriver::ColorHCL>::_initFromRowMajorJSONObj(
     const JSONLocation& json_loc);
 
 class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {

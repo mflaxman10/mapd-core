@@ -6,7 +6,6 @@
 #include "ColorUnion.h"
 
 namespace GfxDriver {
-namespace Colors {
 
 // const details::ConvertToRGBAChannel ColorRGBA::rgbaChannelConverter =
 // details::ConvertToRGBAChannel();
@@ -160,9 +159,9 @@ const std::array<std::string, 2> ColorRGBA::argRegexStrs = {
     "\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*([0,1](?:\\.\\d*)?)"
     "\\s*"};
 
-const PackedFloatConverters::ConvertUInt8To0to1 ColorRGBA::convertRGB =
-    PackedFloatConverters::ConvertUInt8To0to1();
-const Validators::Clamp0to1f ColorRGBA::clampRGB = Validators::Clamp0to1f();
+const PackedFloatColorConverters::ConvertUInt8To0to1 ColorRGBA::convertRGB =
+    PackedFloatColorConverters::ConvertUInt8To0to1();
+const ColorValidators::Clamp0to1f ColorRGBA::clampRGB = ColorValidators::Clamp0to1f();
 
 static const std::regex hexRegex(
     "^#([0-9,a-f,A-F]{2})([0-9,a-f,A-F]{2})([0-9,a-f,A-F]{2})\\s*$",
@@ -206,7 +205,7 @@ void ColorRGBA::initFromCSSString(const std::string& colorStr) {
 
 ColorRGBA::operator std::string() const {
   std::ostringstream s;
-  auto converter = PackedFloatConverters::ConvertUInt8To0to1();
+  auto converter = PackedFloatColorConverters::ConvertUInt8To0to1();
   int i = 0;
   s << "rgba(";
   for (i = 0; i < static_cast<int>(_colorArray.size()) - 1; ++i) {
@@ -273,5 +272,4 @@ void ColorRGBA::initFromNonFunc(const std::string& colorStr,
                    "\"");
 }
 
-}  // namespace Colors
 }  // namespace GfxDriver

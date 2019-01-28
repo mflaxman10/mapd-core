@@ -215,12 +215,11 @@ struct RapidJSONUtils {
   static rapidjson::Value valToJSON(const std::string& val,
                                     rapidjson::Document::AllocatorType& allocator);
 
-  template <
-      class T,
-      typename std::enable_if<std::integral_constant<
-          bool,
-          ::GfxDriver::Colors::is_color<T>::value ||
-              ::GfxDriver::Colors::is_color_union<T>::value>::value>::type* = nullptr>
+  template <class T,
+            typename std::enable_if<std::integral_constant<
+                bool,
+                ::GfxDriver::is_color<T>::value ||
+                    ::GfxDriver::is_color_union<T>::value>::value>::type* = nullptr>
   static rapidjson::Value valToJSON(const T& val,
                                     rapidjson::Document::AllocatorType& allocator) {
     return valToJSON(std::string(val), allocator);

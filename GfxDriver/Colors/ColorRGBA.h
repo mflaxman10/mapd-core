@@ -6,14 +6,13 @@
 #include "BaseColor4f.h"
 
 namespace GfxDriver {
-namespace Colors {
 
-class ColorRGBA : public BaseColorPacked4f<PackedFloatConverters::ConvertUInt8To0to1,
-                                           PackedFloatConverters::ConvertUInt8To0to1,
-                                           PackedFloatConverters::ConvertUInt8To0to1,
-                                           Validators::Clamp0to1f,
-                                           Validators::Clamp0to1f,
-                                           Validators::Clamp0to1f> {
+class ColorRGBA : public BaseColorPacked4f<PackedFloatColorConverters::ConvertUInt8To0to1,
+                                           PackedFloatColorConverters::ConvertUInt8To0to1,
+                                           PackedFloatColorConverters::ConvertUInt8To0to1,
+                                           ColorValidators::Clamp0to1f,
+                                           ColorValidators::Clamp0to1f,
+                                           ColorValidators::Clamp0to1f> {
  public:
   enum class Channel { RED = 0, GREEN, BLUE, OPACITY };
 
@@ -110,8 +109,8 @@ class ColorRGBA : public BaseColorPacked4f<PackedFloatConverters::ConvertUInt8To
 
  private:
   static const std::array<std::string, 2> argRegexStrs;
-  static const PackedFloatConverters::ConvertUInt8To0to1 convertRGB;
-  static const Validators::Clamp0to1f clampRGB;
+  static const PackedFloatColorConverters::ConvertUInt8To0to1 convertRGB;
+  static const ColorValidators::Clamp0to1f clampRGB;
 
   static bool getNonFuncMatch(const std::string& colorStr, std::smatch& nonFuncMatch);
   void initFromFuncArgs(const std::smatch& argMatch);
@@ -122,7 +121,6 @@ class ColorRGBA : public BaseColorPacked4f<PackedFloatConverters::ConvertUInt8To
   //  static const details::ConvertToRGBAChannel rgbaChannelConverter;
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORRGBA_H_

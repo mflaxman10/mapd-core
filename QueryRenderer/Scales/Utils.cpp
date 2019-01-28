@@ -39,10 +39,10 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Colors::ColorHCL;
-using ::GfxDriver::Colors::ColorHSL;
-using ::GfxDriver::Colors::ColorLAB;
-using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::ColorHCL;
+using ::GfxDriver::ColorHSL;
+using ::GfxDriver::ColorLAB;
+using ::GfxDriver::ColorRGBA;
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContextShPtr& ctx,
@@ -418,33 +418,32 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
   return nullptr;
 }
 
-::GfxDriver::Colors::ColorType getColorTypeFromScaleInterpType(
-    const ScaleInterpType interpType) {
+::GfxDriver::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interpType) {
   switch (interpType) {
     case ScaleInterpType::InterpolateRgb:
-      return ::GfxDriver::Colors::ColorType::RGBA;
+      return ::GfxDriver::ColorType::RGBA;
     case ScaleInterpType::InterpolateHsl:
     case ScaleInterpType::InterpolateHslLong:
-      return ::GfxDriver::Colors::ColorType::HSL;
+      return ::GfxDriver::ColorType::HSL;
     case ScaleInterpType::InterpolateLab:
-      return ::GfxDriver::Colors::ColorType::LAB;
+      return ::GfxDriver::ColorType::LAB;
     case ScaleInterpType::InterpolateHcl:
     case ScaleInterpType::InterpolateHclLong:
-      return ::GfxDriver::Colors::ColorType::HCL;
+      return ::GfxDriver::ColorType::HCL;
     default:
       throw ::GfxDriver::RenderError("ScaleInterpType " +
                                      std::to_string(static_cast<int>(interpType)) +
                                      " is not a valid color interpolator");
   }
 
-  return ::GfxDriver::Colors::ColorType::RGBA;
+  return ::GfxDriver::ColorType::RGBA;
 }
 }  // namespace
 
-std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
-getScaleRangeColorTypeFromJSONObj(const QueryRendererContext& ctx,
-                                  const JSONLocation& json_loc) {
-  ::GfxDriver::Colors::ColorType colorType = ::GfxDriver::Colors::ColorType::RGBA;
+std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
+    const QueryRendererContext& ctx,
+    const JSONLocation& json_loc) {
+  ::GfxDriver::ColorType colorType = ::GfxDriver::ColorType::RGBA;
 
   CHECK(json_loc.isObject());
   const auto range_loc = json_loc.getMember(JSONSchema_v1::Scales::kRangeProp);
@@ -457,8 +456,7 @@ getScaleRangeColorTypeFromJSONObj(const QueryRendererContext& ctx,
   try {
     colorType = getColorTypeFromScaleInterpType(interpType);
   } catch (::GfxDriver::RenderError& err) {
-    colorType =
-        ::GfxDriver::Colors::getColorTypeFromColorString(range_item_loc.getString());
+    colorType = ::GfxDriver::getColorTypeFromColorString(range_item_loc.getString());
   }
 
   return std::make_pair(colorType, interpType);
@@ -511,22 +509,22 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
                                     const std::string& scaleName,
                                     ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::COLOR);
-  ::GfxDriver::Colors::ColorType colorType;
+  ::GfxDriver::ColorType colorType;
   ScaleInterpType interpType;
   CHECK(ctx);
   std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(*ctx, json_loc);
 
   switch (colorType) {
-    case ::GfxDriver::Colors::ColorType::RGBA:
+    case ::GfxDriver::ColorType::RGBA:
       return createScalePtr<DomainType, ColorRGBA>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::Colors::ColorType::HSL:
+    case ::GfxDriver::ColorType::HSL:
       return createScalePtr<DomainType, ColorHSL>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::Colors::ColorType::LAB:
+    case ::GfxDriver::ColorType::LAB:
       return createScalePtr<DomainType, ColorLAB>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::Colors::ColorType::HCL:
+    case ::GfxDriver::ColorType::HCL:
       return createScalePtr<DomainType, ColorHCL>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
     default:
@@ -568,19 +566,18 @@ ScaleShPtr createDomainColorScalePtr(const JSONLocation& json_loc,
 
   const auto domain_item_loc = domain_loc[0];
   CHECK(domain_loc.isString());
-  auto colorType =
-      ::GfxDriver::Colors::getColorTypeFromColorString(domain_loc.getString());
+  auto colorType = ::GfxDriver::getColorTypeFromColorString(domain_loc.getString());
   switch (colorType) {
-    case ::GfxDriver::Colors::ColorType::RGBA:
+    case ::GfxDriver::ColorType::RGBA:
       return createScalePtr<ColorRGBA, RangeType>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::Colors::ColorType::HSL:
+    case ::GfxDriver::ColorType::HSL:
       return createScalePtr<ColorHSL, RangeType>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::Colors::ColorType::LAB:
+    case ::GfxDriver::ColorType::LAB:
       return createScalePtr<ColorLAB, RangeType>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::Colors::ColorType::HCL:
+    case ::GfxDriver::ColorType::HCL:
       return createScalePtr<ColorHCL, RangeType>(
           json_loc, ctx, domainType, rangeType, scaleName, scaleType);
     default:
@@ -1027,13 +1024,13 @@ QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId) {
     return QueryDataType::UINT64;
   } else if (srcTypeId == typeid(double)) {
     return QueryDataType::DOUBLE;
-  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorRGBA)) {
+  } else if (srcTypeId == typeid(::GfxDriver::ColorRGBA)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorHSL)) {
+  } else if (srcTypeId == typeid(::GfxDriver::ColorHSL)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorLAB)) {
+  } else if (srcTypeId == typeid(::GfxDriver::ColorLAB)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::Colors::ColorHCL)) {
+  } else if (srcTypeId == typeid(::GfxDriver::ColorHCL)) {
     return QueryDataType::COLOR;
   } else {
     THROW_RUNTIME_EX("Type id: " + std::string(srcTypeId.name()) +

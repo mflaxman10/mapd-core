@@ -7,7 +7,6 @@
 #include <regex>
 
 namespace GfxDriver {
-namespace Colors {
 
 bool isColorString(const std::string& str);
 ColorType getColorTypeFromColorString(const std::string& str);
@@ -38,7 +37,6 @@ void convertColor(const ColorHCL& from, ColorRGBA& to);
 void convertColor(const ColorHCL& from, ColorHSL& to);
 void convertColor(const ColorHCL& from, ColorLAB& to);
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_UTILS_H_

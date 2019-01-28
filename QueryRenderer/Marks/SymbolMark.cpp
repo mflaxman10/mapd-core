@@ -458,16 +458,16 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const bool preDoFill = _doFill();
     const bool preDoStroke = _doStroke();
 
-    initPropFunc(prop_loc,
-                 &_fillColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _fillColor.initializeValue(
-                       ::GfxDriver::Colors::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_fillColor,
+        objColorCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          _fillColor.initializeValue(::GfxDriver::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+        });
 
     initPropFunc(prop_loc,
                  &_opacity,
@@ -509,16 +509,16 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       setShaderDirty();
     }
 
-    initPropFunc(prop_loc,
-                 &_strokeColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _strokeColor.initializeValue(
-                       ::GfxDriver::Colors::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_strokeColor,
+        objColorCheck,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+        });
 
     initPropFunc(prop_loc,
                  &_strokeWidth,

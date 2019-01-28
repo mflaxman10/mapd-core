@@ -67,7 +67,7 @@ class OpenGLContext : public DeviceContext {
   // a rasterizer state class for the fixed function raster bits (viewport, blending),
   // and command submission (draw calls, binding, etc).
 
-  void setClearColor(const Colors::ColorRGBA& color) const final;
+  void setClearColor(const ColorRGBA& color) const final;
   void setClearColor(const std::array<float, 4>& color) const final;
   void setClearColor(const float r,
                      const float g,
@@ -75,7 +75,7 @@ class OpenGLContext : public DeviceContext {
                      const float a) const final;
   void setClearDepth(const float depth) const final;
 
-  void clearColorAttachment(const Colors::ColorRGBA& color, int32_t drawBufferId = 0);
+  void clearColorAttachment(const ColorRGBA& color, int32_t drawBufferId = 0);
   void clearColorAttachment(const std::array<int32_t, 4>& values,
                             int32_t drawBufferId = 0);
   void clearColorAttachment(const std::array<uint32_t, 4>& values,
@@ -109,7 +109,7 @@ class OpenGLContext : public DeviceContext {
   void disable(const gl::GLenum attr);
   void setEnabled(const gl::GLenum attr, const bool enabled);
 
-  void setBlendColor(const Colors::ColorRGBA& color);
+  void setBlendColor(const ColorRGBA& color);
   void setBlendColor(const std::array<float, 4>& color);
   void setBlendColor(const float r, const float g, const float b, const float a);
   void setBlendFunc(const gl::GLenum srcFactor,

@@ -5,10 +5,9 @@
 #include "BaseColor4f.h"
 
 namespace GfxDriver {
-namespace Colors {
 
-typedef Validators::ClampValidation<float, 0, 100> ClampL;
-typedef Validators::ClampValidation<float, -128, 128> ClampAB;
+using ClampL = ColorValidators::ClampValidation<float, 0, 100>;
+using ClampAB = ColorValidators::ClampValidation<float, -128, 128>;
 
 namespace details {
 struct ConvertL {
@@ -139,7 +138,6 @@ class ColorLAB : public BaseColorPacked4f<details::ConvertL,
   friend ColorInitializer;
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORLAB_H_

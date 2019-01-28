@@ -13,7 +13,7 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::ColorUnion;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::TypeGLShPtr;
 
@@ -699,7 +699,7 @@ template <>
 }
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_resetValue() {
+void RenderProperty<::GfxDriver::ColorUnion, 1>::_resetValue() {
   _uniformVal.set(QueryDataType::COLOR, ColorUnion());
 }
 
@@ -762,7 +762,7 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
   // TODO(croot): move the following prop strings to a const somewhere
   const auto colorspace_loc = obj_loc.getMember(JSONSchema_v1::Marks::kColorSpaceProp);
   if (colorspace_loc.isValid()) {
-    auto colorType = ::GfxDriver::Colors::ColorType::RGBA;
+    auto colorType = ::GfxDriver::ColorType::RGBA;
 
     RUNTIME_EX_ASSERT(colorspace_loc.isString(),
                       RapidJSONUtils::createJsonParseError(colorspace_loc,
@@ -770,14 +770,13 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
 
     auto colorString = std::string(colorspace_loc.getString());
     try {
-      colorType = ::GfxDriver::Colors::getColorTypeFromColorPrefix(colorString);
+      colorType = ::GfxDriver::getColorTypeFromColorPrefix(colorString);
     } catch (::GfxDriver::RenderError& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           colorspace_loc,
           "The string \"" + colorString +
               "\" is not a valid color space. The supported color spaces are: [" +
-              boost::algorithm::join(::GfxDriver::Colors::getAllColorPrefixes(), ",") +
-              "]"));
+              boost::algorithm::join(::GfxDriver::getAllColorPrefixes(), ",") + "]"));
     }
 
     if (_vboInitType == VboInitType::FROM_VALUE) {
@@ -801,7 +800,7 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
             RapidJSONUtils::createJsonParseError(
                 obj_loc,
                 "The color space \"" + colorString + "\" does not match the " +
-                    ::GfxDriver::Colors::to_string(uniformColor.getType()) +
+                    ::GfxDriver::to_string(uniformColor.getType()) +
                     " color space defined by value"));
       }
     } else if (_vboInitType == VboInitType::FROM_DATAREF) {
@@ -860,26 +859,26 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
 }
 
 template <typename T>
-static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::Colors::ColorType colorType,
+static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::ColorType colorType,
                                          const QueryRendererContextShPtr& ctx,
                                          const ScaleShPtr& scalePtr,
                                          BaseRenderProperty* rndrProp) {
   switch (colorType) {
-    case ::GfxDriver::Colors::ColorType::RGBA:
+    case ::GfxDriver::ColorType::RGBA:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::Colors::ColorRGBA>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::ColorRGBA>(ctx, scalePtr, rndrProp));
       break;
-    case ::GfxDriver::Colors::ColorType::HSL:
+    case ::GfxDriver::ColorType::HSL:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::Colors::ColorHSL>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::ColorHSL>(ctx, scalePtr, rndrProp));
       break;
-    case ::GfxDriver::Colors::ColorType::LAB:
+    case ::GfxDriver::ColorType::LAB:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::Colors::ColorLAB>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::ColorLAB>(ctx, scalePtr, rndrProp));
       break;
-    case ::GfxDriver::Colors::ColorType::HCL:
+    case ::GfxDriver::ColorType::HCL:
       return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::Colors::ColorHCL>(ctx, scalePtr, rndrProp));
+          new ScaleRef<T, ::GfxDriver::ColorHCL>(ctx, scalePtr, rndrProp));
       break;
     default:
       THROW_RUNTIME_EX(
@@ -891,7 +890,7 @@ static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::Colors::ColorType co
 }
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
+void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     const ScaleShPtr& scalePtr) {
   CHECK(scalePtr);
   const bool isCurrentScale = (scalePtr == _scalePtr);
@@ -926,18 +925,15 @@ void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
 
     auto* rangeData = scalePtr->getRangeData();
 
-    ::GfxDriver::Colors::ColorType colorType = ::GfxDriver::Colors::ColorType::RGBA;
-    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData)) {
-      colorType = ::GfxDriver::Colors::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
-                   rangeData)) {
-      colorType = ::GfxDriver::Colors::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
-                   rangeData)) {
-      colorType = ::GfxDriver::Colors::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
-                   rangeData)) {
-      colorType = ::GfxDriver::Colors::ColorType::HCL;
+    ::GfxDriver::ColorType colorType = ::GfxDriver::ColorType::RGBA;
+    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData)) {
+      colorType = ::GfxDriver::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData)) {
+      colorType = ::GfxDriver::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData)) {
+      colorType = ::GfxDriver::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData)) {
+      colorType = ::GfxDriver::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
@@ -1012,32 +1008,29 @@ void RenderProperty<ColorUnion, 1>::_validateScale() {
       (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
 
   RUNTIME_EX_ASSERT(
-      dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(rangeData),
+      dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData) ||
+          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData),
       std::string(*this) + ": The scale \"" +
           (_scaleConfigPtr ? _scaleConfigPtr->getName() : _scalePtr->getName()) +
           " does not have a range with a valid color type for mark property \"" + _name +
           "\".");
 }
 
-::GfxDriver::Colors::ColorType ColorRenderProperty::getColorType() const {
+::GfxDriver::ColorType ColorRenderProperty::getColorType() const {
   if (_scaleConfigPtr || _scalePtr) {
     auto* rangeData =
         (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
 
-    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(rangeData)) {
-      return ::GfxDriver::Colors::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
-                   rangeData)) {
-      return ::GfxDriver::Colors::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
-                   rangeData)) {
-      return ::GfxDriver::Colors::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
-                   rangeData)) {
-      return ::GfxDriver::Colors::ColorType::HCL;
+    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData)) {
+      return ::GfxDriver::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData)) {
+      return ::GfxDriver::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData)) {
+      return ::GfxDriver::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData)) {
+      return ::GfxDriver::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
@@ -1047,18 +1040,14 @@ void RenderProperty<ColorUnion, 1>::_validateScale() {
     auto embeddedData = std::dynamic_pointer_cast<DataTable>(_dataPtr);
     if (embeddedData) {
       auto column = embeddedData->getColumn(_vboAttrName);
-      if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorRGBA>>(
-              column)) {
-        return ::GfxDriver::Colors::ColorType::RGBA;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorHSL>>(
-                     column)) {
-        return ::GfxDriver::Colors::ColorType::HSL;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorLAB>>(
-                     column)) {
-        return ::GfxDriver::Colors::ColorType::LAB;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::Colors::ColorHCL>>(
-                     column)) {
-        return ::GfxDriver::Colors::ColorType::HCL;
+      if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorRGBA>>(column)) {
+        return ::GfxDriver::ColorType::RGBA;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorHSL>>(column)) {
+        return ::GfxDriver::ColorType::HSL;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorLAB>>(column)) {
+        return ::GfxDriver::ColorType::LAB;
+      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorHCL>>(column)) {
+        return ::GfxDriver::ColorType::HCL;
       } else if (std::dynamic_pointer_cast<TDataColumn<int>>(column) ||
                  std::dynamic_pointer_cast<TDataColumn<unsigned int>>(column)) {
         // The color is packed into an int here, so the type of the packed color will be

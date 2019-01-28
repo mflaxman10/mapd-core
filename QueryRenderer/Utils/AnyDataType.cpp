@@ -141,13 +141,11 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
       }
       case QueryDataType::COLOR: {
         if (_sz == -1) {
-          return getColorRef<::GfxDriver::Colors::ColorUnion>() ==
-                 other.getColorRef<::GfxDriver::Colors::ColorUnion>();
+          return getColorRef<::GfxDriver::ColorUnion>() ==
+                 other.getColorRef<::GfxDriver::ColorUnion>();
         } else {
-          return boost::any_cast<const std::vector<::GfxDriver::Colors::ColorUnion>&>(
-                     _val) ==
-                 boost::any_cast<const std::vector<::GfxDriver::Colors::ColorUnion>&>(
-                     other._val);
+          return boost::any_cast<const std::vector<::GfxDriver::ColorUnion>&>(_val) ==
+                 boost::any_cast<const std::vector<::GfxDriver::ColorUnion>&>(other._val);
         }
       }
       case QueryDataType::STRING: {
@@ -324,7 +322,7 @@ AnyDataType::operator std::string() const {
           rtn += std::to_string(boost::any_cast<double>(_val));
           return rtn;
         case QueryDataType::COLOR:
-          rtn += std::string(boost::any_cast<::GfxDriver::Colors::ColorUnion>(_val));
+          rtn += std::string(boost::any_cast<::GfxDriver::ColorUnion>(_val));
           return rtn;
         case QueryDataType::STRING:
           rtn += std::string(boost::any_cast<std::string>(_val));

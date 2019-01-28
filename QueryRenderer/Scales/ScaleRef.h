@@ -111,11 +111,10 @@ struct ConvertDomainRangeData {
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<
-    T,
-    TT,
-    typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value &&
-                              std::is_arithmetic<TT>::value>> {
+struct ConvertDomainRangeData<T,
+                              TT,
+                              typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
+                                                        std::is_arithmetic<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -126,11 +125,10 @@ struct ConvertDomainRangeData<
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<
-    T,
-    TT,
-    typename std::enable_if_t<std::is_arithmetic<T>::value &&
-                              GfxDriver::Colors::is_color<TT>::value>> {
+struct ConvertDomainRangeData<T,
+                              TT,
+                              typename std::enable_if_t<std::is_arithmetic<T>::value &&
+                                                        GfxDriver::is_color<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -141,11 +139,10 @@ struct ConvertDomainRangeData<
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<
-    T,
-    TT,
-    typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value &&
-                              GfxDriver::Colors::is_color<TT>::value>> {
+struct ConvertDomainRangeData<T,
+                              TT,
+                              typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
+                                                        GfxDriver::is_color<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -395,10 +392,10 @@ class ScaleRef : public BaseScaleRef {
     ScaleDomainRangeData<int64_t>* int64Domain;
     ScaleDomainRangeData<double>* doubleDomain;
     ScaleDomainRangeData<std::string>* stringDomain;
-    ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>* colorRGBADomain;
-    ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>* colorHSLDomain;
-    ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>* colorLABDomain;
-    ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>* colorHCLDomain;
+    ScaleDomainRangeData<::GfxDriver::ColorRGBA>* colorRGBADomain;
+    ScaleDomainRangeData<::GfxDriver::ColorHSL>* colorHSLDomain;
+    ScaleDomainRangeData<::GfxDriver::ColorLAB>* colorLABDomain;
+    ScaleDomainRangeData<::GfxDriver::ColorHCL>* colorHCLDomain;
 
     bool prevSorted = _sorted, doSort = false;
 
@@ -514,24 +511,24 @@ class ScaleRef : public BaseScaleRef {
         }
         // TODO(croot): support other strings?
         else if ((colorRGBADomain =
-                      dynamic_cast<ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>*>(
+                      dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(
                           rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorRGBA>()(
+          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorRGBA>()(
               _ctx, _coercedRangeData, colorRGBADomain);
-        } else if ((colorHSLDomain = dynamic_cast<
-                        ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>*>(
-                        rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorHSL>()(
+        } else if ((colorHSLDomain =
+                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(
+                            rangeDataPtr))) {
+          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorHSL>()(
               _ctx, _coercedRangeData, colorHSLDomain);
-        } else if ((colorLABDomain = dynamic_cast<
-                        ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>*>(
-                        rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorLAB>()(
+        } else if ((colorLABDomain =
+                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(
+                            rangeDataPtr))) {
+          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorLAB>()(
               _ctx, _coercedRangeData, colorLABDomain);
-        } else if ((colorHCLDomain = dynamic_cast<
-                        ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>*>(
-                        rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::Colors::ColorHCL>()(
+        } else if ((colorHCLDomain =
+                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(
+                            rangeDataPtr))) {
+          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorHCL>()(
               _ctx, _coercedRangeData, colorHCLDomain);
         } else {
           THROW_RUNTIME_EX(std::string(*this) +

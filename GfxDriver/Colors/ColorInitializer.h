@@ -8,7 +8,6 @@
 #include "Utils.h"
 
 namespace GfxDriver {
-namespace Colors {
 
 struct ColorInitializer {
   template <typename T>
@@ -151,7 +150,6 @@ struct ColorInitializer {
   }
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_COLORINITIALIZER_H_

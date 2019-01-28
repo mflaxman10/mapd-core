@@ -13,7 +13,6 @@
 #include <regex>
 
 namespace GfxDriver {
-namespace Colors {
 
 // NOTE: I cannot make these base classes and their derived color classes polymorphic
 // or add extra attributes indicating the type of the object as that would introduce
@@ -30,12 +29,12 @@ class BaseOpacityValidator {
   BaseOpacityValidator() {}
   ~BaseOpacityValidator() {}
 
-  static const Validators::Clamp0to1f opacityValidator;
+  static const ColorValidators::Clamp0to1f opacityValidator;
 };
 
-template <class C0Validator = Validators::PassThruValidation<float>,
-          class C1Validator = Validators::PassThruValidation<float>,
-          class C2Validator = Validators::PassThruValidation<float>>
+template <class C0Validator = ColorValidators::PassThruValidation<float>,
+          class C1Validator = ColorValidators::PassThruValidation<float>,
+          class C2Validator = ColorValidators::PassThruValidation<float>>
 class BaseColor4f : BaseOpacityValidator {
  public:
 #ifdef MAPDGL
@@ -163,15 +162,16 @@ class BaseOpacityConvertToFloat {
   BaseOpacityConvertToFloat() {}
   ~BaseOpacityConvertToFloat() {}
 
-  static const PackedFloatConverters::ConvertUInt8To0to1 opacityConvertToFloatChannel;
+  static const PackedFloatColorConverters::ConvertUInt8To0to1
+      opacityConvertToFloatChannel;
 };
 
 template <class C0ConvertToFloatChannel,
           class C1ConvertToFloatChannel,
           class C2ConvertToFloatChannel,
-          class C0Validator = Validators::PassThruValidation<float>,
-          class C1Validator = Validators::PassThruValidation<float>,
-          class C2Validator = Validators::PassThruValidation<float>>
+          class C0Validator = ColorValidators::PassThruValidation<float>,
+          class C1Validator = ColorValidators::PassThruValidation<float>,
+          class C2Validator = ColorValidators::PassThruValidation<float>>
 class BaseColorPacked4f : public BaseOpacityConvertToFloat,
                           public BaseColor4f<C0Validator, C1Validator, C2Validator> {
  public:
@@ -345,7 +345,6 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
   }
 };
 
-}  // namespace Colors
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_COLORS_BASECOLOR4f_H_

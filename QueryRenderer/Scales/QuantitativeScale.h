@@ -374,29 +374,25 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   template <typename T = RangeType,
-            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::Colors::ColorRGBA>* =
-                nullptr>
+            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorRGBA>* = nullptr>
   std::vector<ScaleInterpType> _getSupportedInterpolators() const {
     return {ScaleInterpType::InterpolateRgb};
   }
 
-  template <
-      typename T = RangeType,
-      ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::Colors::ColorHSL>* = nullptr>
+  template <typename T = RangeType,
+            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorHSL>* = nullptr>
   std::vector<ScaleInterpType> _getSupportedInterpolators() const {
     return {ScaleInterpType::InterpolateHsl, ScaleInterpType::InterpolateHslLong};
   }
 
-  template <
-      typename T = RangeType,
-      ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::Colors::ColorLAB>* = nullptr>
+  template <typename T = RangeType,
+            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorLAB>* = nullptr>
   std::vector<ScaleInterpType> _getSupportedInterpolators() const {
     return {ScaleInterpType::InterpolateLab};
   }
 
-  template <
-      typename T = RangeType,
-      ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::Colors::ColorHCL>* = nullptr>
+  template <typename T = RangeType,
+            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorHCL>* = nullptr>
   std::vector<ScaleInterpType> _getSupportedInterpolators() const {
     return {ScaleInterpType::InterpolateHcl, ScaleInterpType::InterpolateHclLong};
   }

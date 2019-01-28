@@ -20,8 +20,6 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-using Colors::ColorRGBA;
-
 OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext) {
   return const_cast<OpenGLContext*>(dynamic_cast<const OpenGLContext*>(&deviceContext));
 }
@@ -58,7 +56,7 @@ void OpenGLContext::setClearDepth(const float depth) const {
   MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
 }
 
-void OpenGLContext::clearColorAttachment(const Colors::ColorRGBA& color,
+void OpenGLContext::clearColorAttachment(const ColorRGBA& color,
                                          const int32_t drawBufferId) {
   clearColorAttachment(color.getColorArray(), drawBufferId);
 }
@@ -163,7 +161,7 @@ void OpenGLContext::setEnabled(const GLenum attr, const bool enabled) {
   }
 }
 
-void OpenGLContext::setBlendColor(const Colors::ColorRGBA& color) {
+void OpenGLContext::setBlendColor(const ColorRGBA& color) {
   setBlendColor(color.r(), color.g(), color.b(), color.a());
 }
 

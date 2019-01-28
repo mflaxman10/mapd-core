@@ -1,14 +1,12 @@
 #include "BaseColor4f.h"
 
 namespace GfxDriver {
-namespace Colors {
 
-const Validators::Clamp0to1f BaseOpacityValidator::opacityValidator =
-    Validators::Clamp0to1f();
+const ColorValidators::Clamp0to1f BaseOpacityValidator::opacityValidator =
+    ColorValidators::Clamp0to1f();
 
-const PackedFloatConverters::ConvertUInt8To0to1
+const PackedFloatColorConverters::ConvertUInt8To0to1
     BaseOpacityConvertToFloat::opacityConvertToFloatChannel =
-        PackedFloatConverters::ConvertUInt8To0to1();
+        PackedFloatColorConverters::ConvertUInt8To0to1();
 
-}  // namespace Colors
 }  // namespace GfxDriver

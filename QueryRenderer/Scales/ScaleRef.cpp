@@ -4,10 +4,10 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Colors::ColorHCL;
-using ::GfxDriver::Colors::ColorHSL;
-using ::GfxDriver::Colors::ColorLAB;
-using ::GfxDriver::Colors::ColorRGBA;
+using ::GfxDriver::ColorHCL;
+using ::GfxDriver::ColorHSL;
+using ::GfxDriver::ColorLAB;
+using ::GfxDriver::ColorRGBA;
 
 BaseScaleRef::BaseScaleRef(const QueryRendererContextShPtr& ctx,
                            const ScaleShPtr& scalePtr,

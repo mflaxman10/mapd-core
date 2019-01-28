@@ -52,7 +52,7 @@ class BaseScale : public JSONRefObject {
 
   virtual QueryDataType getDomainDataType() const = 0;
   virtual QueryDataType getRangeDataType() const = 0;
-  virtual ::GfxDriver::Colors::ColorType getRangeColorType() const = 0;
+  virtual ::GfxDriver::ColorType getRangeColorType() const = 0;
   QueryDataType getPrimaryDomainDataType() const {
     if (_accumType == AccumulatorType::PCT && _pctCatValPtr) {
       return _pctCatValPtr->getType();

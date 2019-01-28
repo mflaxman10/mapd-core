@@ -463,46 +463,45 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  * RGBA specializations
  */
 template <>
-double ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::ColorRGBA>::getDifference(
     const double divisor) const;
 
 template <>
-::GfxDriver::Colors::ColorRGBA
-ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::getDataValueFromJSONObj(
+::GfxDriver::ColorRGBA
+ScaleDomainRangeData<::GfxDriver::ColorRGBA>::getDataValueFromJSONObj(
     const JSONLocation& json_loc);
 
 template <>
 std::pair<bool, bool>
-ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::_updateDataFromDataRef(
+ScaleDomainRangeData<::GfxDriver::ColorRGBA>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::GfxDriver::Colors::ColorRGBA>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::ColorRGBA>::_setFromStringValue(
     const JSONLocation& str_loc,
     const ScaleType type);
 /*
  * HSL specializations
  */
 template <>
-double ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::ColorHSL>::getDifference(
     const double divisor) const;
 
 template <>
-::GfxDriver::Colors::ColorHSL
-ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::getDataValueFromJSONObj(
+::GfxDriver::ColorHSL
+ScaleDomainRangeData<::GfxDriver::ColorHSL>::getDataValueFromJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-std::pair<bool, bool>
-ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<::GfxDriver::ColorHSL>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::ColorHSL>::_setFromStringValue(
     const JSONLocation& str_loc,
     const ScaleType type);
 
@@ -510,23 +509,22 @@ void ScaleDomainRangeData<::GfxDriver::Colors::ColorHSL>::_setFromStringValue(
  * LAB specializations
  */
 template <>
-double ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::ColorLAB>::getDifference(
     const double divisor) const;
 
 template <>
-::GfxDriver::Colors::ColorLAB
-ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::getDataValueFromJSONObj(
+::GfxDriver::ColorLAB
+ScaleDomainRangeData<::GfxDriver::ColorLAB>::getDataValueFromJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-std::pair<bool, bool>
-ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<::GfxDriver::ColorLAB>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::ColorLAB>::_setFromStringValue(
     const JSONLocation& str_loc,
     const ScaleType type);
 
@@ -534,23 +532,22 @@ void ScaleDomainRangeData<::GfxDriver::Colors::ColorLAB>::_setFromStringValue(
  * HCL specializations
  */
 template <>
-double ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::getDifference(
+double ScaleDomainRangeData<::GfxDriver::ColorHCL>::getDifference(
     const double divisor) const;
 
 template <>
-::GfxDriver::Colors::ColorHCL
-ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::getDataValueFromJSONObj(
+::GfxDriver::ColorHCL
+ScaleDomainRangeData<::GfxDriver::ColorHCL>::getDataValueFromJSONObj(
     const JSONLocation& json_loc);
 
 template <>
-std::pair<bool, bool>
-ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<::GfxDriver::ColorHCL>::_updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
     const QueryDataTableShPtr& tablePtr);
 
 template <>
-void ScaleDomainRangeData<::GfxDriver::Colors::ColorHCL>::_setFromStringValue(
+void ScaleDomainRangeData<::GfxDriver::ColorHCL>::_setFromStringValue(
     const JSONLocation& str_loc,
     const ScaleType type);
 

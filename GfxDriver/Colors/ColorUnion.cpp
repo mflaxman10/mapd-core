@@ -1,7 +1,6 @@
 #include "ColorUnion.h"
 
 namespace GfxDriver {
-namespace Colors {
 
 template <typename Rtn, typename... Args1, typename... Args2>
 static Rtn baseColorMemberFuncCall(const ColorType type,
@@ -21,7 +20,7 @@ static Rtn baseColorMemberFuncCall(const ColorType type,
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::Colors::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not supported in a ColorUnion");
   }
 }
@@ -44,7 +43,7 @@ static Rtn baseColorMemberFuncCallConst(const ColorType type,
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::Colors::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not supported in a ColorUnion");
   }
 }
@@ -61,7 +60,7 @@ static Rtn basePackedColorMemberFuncCall(const ColorType type,
     case ColorType::LAB:
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::Colors::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not a supported packed color in a ColorUnion");
   }
 }
@@ -78,7 +77,7 @@ static Rtn basePackedColorMemberFuncCallConst(const ColorType type,
     case ColorType::LAB:
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::Colors::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not a supported packed color in a ColorUnion");
   }
 }
@@ -349,5 +348,4 @@ bool ColorUnion::isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
 }
 #endif  // MAPDGL
 
-}  // namespace Colors
 }  // namespace GfxDriver

@@ -683,7 +683,7 @@ class RenderProperty : public BaseRenderProperty {
 };
 
 template <>
-RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::RenderProperty(
+RenderProperty<::GfxDriver::ColorUnion, 1>::RenderProperty(
     BaseMark* prntMark,
     const std::string& name,
     const QueryRendererContextShPtr& ctx,
@@ -697,34 +697,34 @@ RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::RenderProperty(
     const bool resetOnEmptyDataUpdate);
 
 template <>
-::GfxDriver::Colors::ColorUnion
-RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::getUniformValue() const;
+::GfxDriver::ColorUnion RenderProperty<::GfxDriver::ColorUnion, 1>::getUniformValue()
+    const;
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::bindUniformToRenderer(
+void RenderProperty<::GfxDriver::ColorUnion, 1>::bindUniformToRenderer(
     ::GfxDriver::GL::GLShader* activeShader,
     const std::string& uniformAttrName) const;
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_updateScalePtr(
+void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     const ScaleShPtr& scalePtr);
 
 template <>
 ::GfxDriver::GL::TypeGLShPtr
-RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_createDefaultType(
+RenderProperty<::GfxDriver::ColorUnion, 1>::_createDefaultType(
     const RootCache& rootGpuCache) const;
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_resetValue();
+void RenderProperty<::GfxDriver::ColorUnion, 1>::_resetValue();
 
 template <>
-bool RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_validateInType(
+bool RenderProperty<::GfxDriver::ColorUnion, 1>::_validateInType(
     const ::GfxDriver::GL::TypeGLShPtr& type);
 
 template <>
-void RenderProperty<::GfxDriver::Colors::ColorUnion, 1>::_validateScale();
+void RenderProperty<::GfxDriver::ColorUnion, 1>::_validateScale();
 
-class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnion> {
+class ColorRenderProperty : public RenderProperty<::GfxDriver::ColorUnion> {
  public:
   ColorRenderProperty(BaseMark* prntMark,
                       const std::string& name,
@@ -732,17 +732,17 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::Colors::ColorUnio
                       const bool useScale = true,
                       const bool allowsAccumulatorScale = true,
                       const bool resetOnEmptyDataUpdate = false)
-      : RenderProperty<::GfxDriver::Colors::ColorUnion>(prntMark,
-                                                        name,
-                                                        ctx,
-                                                        useScale,
-                                                        false,
-                                                        allowsAccumulatorScale,
-                                                        resetOnEmptyDataUpdate) {}
+      : RenderProperty<::GfxDriver::ColorUnion>(prntMark,
+                                                name,
+                                                ctx,
+                                                useScale,
+                                                false,
+                                                allowsAccumulatorScale,
+                                                resetOnEmptyDataUpdate) {}
 
   ~ColorRenderProperty() {}
 
-  ::GfxDriver::Colors::ColorType getColorType() const;
+  ::GfxDriver::ColorType getColorType() const;
   bool isColorPacked() const;
   bool hasAccumulator() const;
 

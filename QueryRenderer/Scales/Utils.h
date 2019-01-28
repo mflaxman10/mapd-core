@@ -49,9 +49,9 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
 QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContextShPtr& ctx,
                                                const ScaleType scaleType);
-std::pair<::GfxDriver::Colors::ColorType, ScaleInterpType>
-getScaleRangeColorTypeFromJSONObj(const QueryRendererContext& ctx,
-                                  const JSONLocation& json_loc);
+std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
+    const QueryRendererContext& ctx,
+    const JSONLocation& json_loc);
 
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
                                                    const QueryRendererContext& ctx);
@@ -70,24 +70,24 @@ bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inT
 QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
 template <>
-GfxDriver::Colors::ColorRGBA convertType(const QueryDataType type,
-                                         const boost::any& value,
-                                         const bool ignore_null);
+GfxDriver::ColorRGBA convertType(const QueryDataType type,
+                                 const boost::any& value,
+                                 const bool ignore_null);
 
 template <>
-GfxDriver::Colors::ColorHSL convertType(const QueryDataType type,
-                                        const boost::any& value,
-                                        const bool ignore_null);
+GfxDriver::ColorHSL convertType(const QueryDataType type,
+                                const boost::any& value,
+                                const bool ignore_null);
 
 template <>
-GfxDriver::Colors::ColorLAB convertType(const QueryDataType type,
-                                        const boost::any& value,
-                                        const bool ignore_null);
+GfxDriver::ColorLAB convertType(const QueryDataType type,
+                                const boost::any& value,
+                                const bool ignore_null);
 
 template <>
-GfxDriver::Colors::ColorHCL convertType(const QueryDataType type,
-                                        const boost::any& value,
-                                        const bool ignore_null);
+GfxDriver::ColorHCL convertType(const QueryDataType type,
+                                const boost::any& value,
+                                const bool ignore_null);
 
 }  // namespace QueryRenderer
 

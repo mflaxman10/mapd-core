@@ -8,9 +8,8 @@
 #include <type_traits>
 
 namespace GfxDriver {
-namespace Colors {
 
-namespace Validators {
+namespace ColorValidators {
 
 template <typename T>
 struct PassThruValidation {
@@ -45,12 +44,12 @@ struct WrapValidation {
   T hi;
 };
 
-typedef ClampValidation<float, 0, 1> Clamp0to1f;
-typedef WrapValidation<float, 0, 360> AngleWrap0to360;
+using Clamp0to1f = ClampValidation<float, 0, 1>;
+using AngleWrap0to360 = WrapValidation<float, 0, 360>;
 
-}  // namespace Validators
+}  // namespace ColorValidators
 
-namespace PackedFloatConverters {
+namespace PackedFloatColorConverters {
 struct ConvertUInt8To0to1 {
   float operator()(const uint8_t& val) const {
     return Math::clamp<float>(float(val) / 255.0f, 0.0f, 1.0f);
@@ -59,12 +58,12 @@ struct ConvertUInt8To0to1 {
     return static_cast<uint8_t>(Math::clamp(val, 0.0f, 1.0f) * 255.0f);
   }
 };
-}  // namespace PackedFloatConverters
+}  // namespace PackedFloatColorConverters
 
 struct ColorInitializer;
 
 enum class ColorType { RGBA = 0, HSL, LAB, HCL };
-typedef std::array<float, 4> ColorArray;
+using ColorArray = std::array<float, 4>;
 class ColorRGBA;
 class ColorHSL;
 class ColorLAB;
@@ -92,7 +91,7 @@ struct is_color_union
           bool,
           std::is_same<ColorUnion, typename std::remove_cv<T>::type>::value> {};
 
-template <class T, std::enable_if_t<Colors::is_color<T>::value>* = nullptr>
+template <class T, std::enable_if_t<::GfxDriver::is_color<T>::value>* = nullptr>
 ColorType getColorType() {
   return ColorType::RGBA;
 }
@@ -111,18 +110,15 @@ ColorType getColorType<ColorHCL>();
 
 std::string to_string(const ColorType type);
 
-}  // namespace Colors
-
-// Deliberately outside namespace Colors (TODO(scb): remove namespace entirely)
 template <typename T>
-using EnableIfColorType = std::enable_if_t<Colors::is_color<T>::value>;
+using EnableIfColorType = std::enable_if_t<::GfxDriver::is_color<T>::value>;
 
 template <typename T, typename ColorType>
 using EnableIfSpecificColorType =
-    std::enable_if_t<::GfxDriver::Colors::is_specific_color<T, ColorType>::value>;
+    std::enable_if_t<::GfxDriver::is_specific_color<T, ColorType>::value>;
 
 }  // namespace GfxDriver
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::Colors::ColorType colorType);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::ColorType colorType);
 
 #endif  // GFXDRIVER_COLORS_TYPES_H_

@@ -15,11 +15,11 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Colors::ColorHCL;
-using ::GfxDriver::Colors::ColorHSL;
-using ::GfxDriver::Colors::ColorLAB;
-using ::GfxDriver::Colors::ColorRGBA;
-using ::GfxDriver::Colors::ColorUnion;
+using ::GfxDriver::ColorHCL;
+using ::GfxDriver::ColorHSL;
+using ::GfxDriver::ColorLAB;
+using ::GfxDriver::ColorRGBA;
+using ::GfxDriver::ColorUnion;
 using ::GfxDriver::GL::GLBufferAttrType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
@@ -385,22 +385,21 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
                                            "Cannot create color column \"" + columnName +
                                                "\". Colors must be defined as strings."));
 
-  auto colorType =
-      ::GfxDriver::Colors::getColorTypeFromColorString(row_item_loc.getString());
+  auto colorType = ::GfxDriver::getColorTypeFromColorString(row_item_loc.getString());
   switch (colorType) {
-    case ::GfxDriver::Colors::ColorType::RGBA:
+    case ::GfxDriver::ColorType::RGBA:
       return DataColumnUqPtr(new TDataColumn<ColorRGBA>(
           columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::GfxDriver::Colors::ColorType::HSL:
+    case ::GfxDriver::ColorType::HSL:
       return DataColumnUqPtr(new TDataColumn<ColorHSL>(
           columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::GfxDriver::Colors::ColorType::LAB:
+    case ::GfxDriver::ColorType::LAB:
       return DataColumnUqPtr(new TDataColumn<ColorLAB>(
           columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
       break;
-    case ::GfxDriver::Colors::ColorType::HCL:
+    case ::GfxDriver::ColorType::HCL:
       return DataColumnUqPtr(new TDataColumn<ColorHCL>(
           columnName, array_loc, DataColumn::InitType::ROW_MAJOR));
       break;
@@ -554,7 +553,7 @@ void DataTable::_buildColumnsFromJSONObj(const JSONLocation& json_loc,
               createDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
         } else if (prop_loc.isString()) {
           const std::string val = prop_loc.getString();
-          if (::GfxDriver::Colors::isColorString(val)) {
+          if (::GfxDriver::isColorString(val)) {
             _columns.push_back(
                 createColorDataColumnFromRowMajorObj(member_name, prop_loc, data_loc));
           } else {

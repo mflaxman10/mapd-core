@@ -77,7 +77,7 @@ fi
 echo
 echo
 
-./bin/StringDictionaryServer --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
+./bin/omnisci_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /') &
 MAPD_SDS1_PID=$!
 
 ./bin/omnisci_server unittest_cluster_data/leaf1 --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /') &

@@ -37,6 +37,6 @@ services:
       - 6277
     command: |
       /bin/bash -c "mkdir -p /mapd-storage/sds &&
-        /mapd/bin/StringDictionaryServer --path /mapd-storage/sds"
+        /mapd/bin/omnisci_sd_server --path /mapd-storage/sds"
     volumes:
       - ./data/data-sds:/mapd-storage/sds

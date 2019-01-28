@@ -6,7 +6,7 @@ After=network.target remote-fs.target
 User=@OMNISCI_USER@
 Group=@OMNISCI_GROUP@
 WorkingDirectory=@OMNISCI_PATH@
-ExecStart=@OMNISCI_PATH@/bin/StringDictionaryServer --config @OMNISCI_STORAGE@/omnisci-sds.conf
+ExecStart=@OMNISCI_PATH@/bin/omnisci_sd_server --config @OMNISCI_STORAGE@/omnisci-sds.conf
 LimitNOFILE=65536
 Restart=always
 

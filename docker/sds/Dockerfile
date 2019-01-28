@@ -15,4 +15,4 @@ WORKDIR /mapd
 
 EXPOSE 6277
 
-CMD /mapd/bin/StringDictionaryServer --port 6277 --path /mapd-storage/sds
+CMD /mapd/bin/omnisci_sd_server --port 6277 --path /mapd-storage/sds

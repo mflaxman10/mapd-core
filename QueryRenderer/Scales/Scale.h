@@ -6,6 +6,10 @@
 #include <GfxDriver/ShaderCompiler/Builder.h>
 #include <boost/algorithm/string/replace.hpp>
 
+// Controls use of base (non-templated) or derived (templated) classs
+// for DomainRangeData. Enables tracking API leakage via compile errors.
+#define USE_BASE_SCALE_DOMAIN_RANGE_DATA 0
+
 namespace QueryRenderer {
 
 ScaleInterpType getScaleInterpTypeFromJSONObj(const QueryRendererContext& ctx,
@@ -23,9 +27,12 @@ class Scale : public BaseScale {
         bool allowsAccumulator = false,
         uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL))
       : BaseScale(json_loc, ctx, name, type, allowsAccumulator, accumTypeMask)
-      , _domainPtr(this, ctx, true, "domain", domainDataType, false)
-      , _rangePtr(this, ctx, false, "range", rangeDataType, true)
       , _nullVal() {
+    // TODO(scb): move back to initializer list after things settle down
+    _domainDataPtr = std::make_unique<ScaleDomainRangeData<DomainType>>(
+        this, ctx, true, "domain", domainDataType, false);
+    _rangeDataPtr = std::make_unique<ScaleDomainRangeData<RangeType>>(
+        this, ctx, false, "range", rangeDataType, true);
     _initGLTypes();
   }
 
@@ -35,45 +42,28 @@ class Scale : public BaseScale {
     if (!getOrig && _domainOverrideData.dataPtr) {
       return _domainOverrideData.dataPtr.get();
     }
-    return &_domainPtr;
+    return _domainDataPtr.get();
   };
 
   const BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) const {
     if (!getOrig && _rangeOverrideData) {
       return _rangeOverrideData.get();
     }
-    return &_rangePtr;
+    return _rangeDataPtr.get();
   };
 
-  QueryDataType getDomainDataType() const final { return _domainPtr.getType(); }
+  QueryDataType getDomainDataType() const final { return _domainDataPtr->getType(); }
 
-  QueryDataType getRangeDataType() const final { return _rangePtr.getType(); }
+  QueryDataType getRangeDataType() const final { return _rangeDataPtr->getType(); }
 
   ::GfxDriver::Colors::ColorType getRangeColorType() const final {
     return _getRangeColorTypeInternal();
   }
 
-  void _getDomainTypeUniformsInternal(
-      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
-      const std::string& extra_suffix,
-      const SQLTypeInfo* sql_type_info_ptr) const final {
-    if (!sql_type_info_ptr) {
-      using OutputBufferType =
-          typename TypeToQueryDataTypeSelector<DomainType>::BufferType;
-      CHECK_EQ(uniform_data.second.size(), 0);
-      uniform_data.first =
-          TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
-      if (_useNullVal) {
-        uniform_data.second.emplace(_getNullGLSLAttrName(extra_suffix),
-                                    getNullValue<OutputBufferType>());
-      }
-    }
-  }
-
   virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
   getRangeTypeUniforms(const std::string& extraSuffix) const {
     std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
-        _rangePtr.getType(), std::unordered_map<std::string, boost::any>());
+        _rangeDataPtr->getType(), std::unordered_map<std::string, boost::any>());
 
     if (_useNullVal) {
       rtn.second.emplace("nullRangeVal_" + this->_name + extraSuffix, _nullVal);
@@ -90,8 +80,8 @@ class Scale : public BaseScale {
                            const bool ignoreAccum,
                            const BaseScale::ScaleShaderType scaleShader) {
     CHECK(!_domainOverrideData.dataPtr ||
-          _domainOverrideData.dataPtr->size() == _domainPtr.size());
-    RUNTIME_EX_ASSERT(_domainPtr.size() > 0 && _rangePtr.size() > 0,
+          _domainOverrideData.dataPtr->size() == _domainDataPtr->size());
+    RUNTIME_EX_ASSERT(_domainDataPtr->size() > 0 && _rangeDataPtr->size() > 0,
                       std::string(*this) + " getGLSLCode(): domain/range of scale \"" +
                           _name + "\" has no value.");
 
@@ -169,11 +159,11 @@ class Scale : public BaseScale {
                            std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
       }
 
-      ss << _domainPtr.size();
+      ss << _domainDataPtr->size();
       boost::replace_first(shaderCode, "<numDomains>", ss.str());
 
       ss.str("");
-      ss << _rangePtr.size();
+      ss << _rangeDataPtr->size();
       boost::replace_first(shaderCode, "<numRanges>", ss.str());
       boost::replace_all(shaderCode, "<doAccum>", std::to_string(hasAccum));
     }
@@ -187,10 +177,8 @@ class Scale : public BaseScale {
 
   std::pair<bool, bool> _updateFromJSONObj(
       const JSONLocation& json_loc,
-      std::function<void(const JSONLocation&, const DomainType&)> domainValidateFunc =
-          nullptr,
-      std::function<void(const JSONLocation&, const RangeType&)> rangeValidateFunc =
-          nullptr) {
+      ValidateFuncT<DomainType> domainValidateFunc = nullptr,
+      ValidateFuncT<RangeType> rangeValidateFunc = nullptr) {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 
@@ -200,9 +188,9 @@ class Scale : public BaseScale {
           json_loc.isObject(),
           RapidJSONUtils::createJsonParseError(json_loc, "Scale items must be objects."));
 
-      _domainPtr.initializeFromJSONObj(
+      _domainDataPtr->initializeFromJSONObj(
           json_loc, _type, _domainSizeChanged, _domainValsChanged, domainValidateFunc);
-      _rangePtr.initializeFromJSONObj(
+      _rangeDataPtr->initializeFromJSONObj(
           json_loc, _type, _rangeSizeChanged, _rangeValsChanged, rangeValidateFunc);
 
       domainRangeUpdated = hasDomainDataChanged() || hasRangeDataChanged();
@@ -218,16 +206,16 @@ class Scale : public BaseScale {
       const auto nullval_loc = json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
       if (nullval_loc.isValid()) {
         const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(nullval_loc);
-        RUNTIME_EX_ASSERT(areTypesCompatible(_rangePtr.getType(), itemType),
+        RUNTIME_EX_ASSERT(areTypesCompatible(_rangeDataPtr->getType(), itemType),
                           RapidJSONUtils::createJsonParseError(
                               nullval_loc,
                               "The scale \"" + this->_name + "\" has a range of type " +
-                                  to_string(_rangePtr.getType()) +
+                                  to_string(_rangeDataPtr->getType()) +
                                   " which is not compatible with a \"" +
                                   std::string(JSONSchema_v1::Scales::kNullValueProp) +
                                   "\" of type " + to_string(itemType) + "."));
 
-        _nullVal = this->_rangePtr.getDataValueFromJSONObj(nullval_loc);
+        _nullVal = this->_rangeDataPtr->getDataValueFromJSONObj(nullval_loc);
         _useNullVal = true;
       } else {
         // set an undefined default
@@ -251,8 +239,8 @@ class Scale : public BaseScale {
     } else if (_jsonPath != json_loc.getPathRef()) {
       _domainSizeChanged = _domainValsChanged = _rangeSizeChanged = _rangeValsChanged =
           false;
-      _domainPtr.updateJSONPath(json_loc.getPathRef(), false);
-      _rangePtr.updateJSONPath(json_loc.getPathRef(), false);
+      _domainDataPtr->updateJSONPath(json_loc.getPathRef(), false);
+      _rangeDataPtr->updateJSONPath(json_loc.getPathRef(), false);
     }
 
     return std::make_pair(domainRangeUpdated, cacheUpdated);
@@ -262,21 +250,26 @@ class Scale : public BaseScale {
       ::GfxDriver::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
+      // TODO(scb): These all seem to relate to accumulation so need to be extracted with
+      // it. Also, negative options are very unintuitive and more difficult to mentally
+      // parse, reframe all these options as enable* flags
       const bool ignoreDomain,
       const bool ignoreRange,
       const bool ignoreAccumAttrs,
       const bool ignoreAccum,
       const bool ignoreNull,
-      const SQLTypeInfo* sql_type_info_ptr,
-      std::function<DomainType(const DomainType&)> domainValConvert = nullptr) {
+      const SQLTypeInfo* sql_type_info_ptr) {
     const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
     if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
+      // call _bindDomainUniformsOnRenderer from BaseScale
+
       auto overridePtr = _domainOverrideData.dataPtr.get();
       if (overridePtr) {
         // NOTE: an overridePtr should only be set when strings are used in the domain
         // and accumulation rendering is activated. So there's no need to do any value
         // conversion
-        CHECK(!domainValConvert);
+
+        // TODO(scb): replace dynamic_cast<> with type_info check
         if (auto uintDomain =
                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(overridePtr)) {
           _bindDomainUniformsToRenderer(
@@ -299,7 +292,7 @@ class Scale : public BaseScale {
         }
       } else {
         _bindDomainUniformsToRenderer(
-            activeShader, extraSuffix, _domainPtr, sql_type_info_ptr);
+            activeShader, extraSuffix, *_domainDataPtr, sql_type_info_ptr);
       }
     }
 
@@ -312,7 +305,7 @@ class Scale : public BaseScale {
                                           overrideData->getVectorDataRef());
       } else {
         activeShader->setUniformAttribute(getRangeGLSLUniformName() + extraSuffix,
-                                          _rangePtr.getVectorDataRef());
+                                          _rangeDataPtr->getVectorDataRef());
       }
 
       if (_useNullVal) {
@@ -358,28 +351,49 @@ class Scale : public BaseScale {
            std::string(typeid(RangeType).name()) + ">" + BaseScale::_printInfo();
   }
 
-  ScaleDomainRangeData<DomainType> _domainPtr;
-  ScaleDomainRangeData<RangeType> _rangePtr;
+#if USE_BASE_SCALE_DOMAIN_RANGE_DATA
+  BaseScaleDomainRangeDataUqPtr _domainDataPtr;
+  BaseScaleDomainRangeDataUqPtr _rangeDataPtr;
+#else
+  std::unique_ptr<ScaleDomainRangeData<DomainType>> _domainDataPtr;
+  std::unique_ptr<ScaleDomainRangeData<RangeType>> _rangeDataPtr;
+#endif
   RangeType _nullVal;
 
  private:
+  void _getDomainTypeUniformsInternal(
+      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
+      const std::string& extra_suffix,
+      const SQLTypeInfo* sql_type_info_ptr) const final {
+    if (!sql_type_info_ptr) {
+      using OutputBufferType =
+          typename TypeToQueryDataTypeSelector<DomainType>::BufferType;
+      CHECK_EQ(uniform_data.second.size(), 0);
+      uniform_data.first =
+          TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
+      if (_useNullVal) {
+        uniform_data.second.emplace(_getNullGLSLAttrName(extra_suffix),
+                                    getNullValue<OutputBufferType>());
+      }
+    }
+  }
+
   void _pushDomainItem(const JSONLocation& json_loc);
   void _pushRangeItem(const JSONLocation& json_loc);
 
   void _initGLTypes() {
-    _domainTypeGL = _domainPtr.getTypeGL();
-    _rangeTypeGL = _rangePtr.getTypeGL();
+    _domainTypeGL = _domainDataPtr->getTypeGL();
+    _rangeTypeGL = _rangeDataPtr->getTypeGL();
   }
 
-  template <
-      typename Q = RangeType,
-      typename std::enable_if<::GfxDriver::Colors::is_color<Q>::value>::type* = nullptr>
+  template <typename T = RangeType,
+            typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value>* = nullptr>
   ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
-    return ::GfxDriver::Colors::getColorType<Q>();
+    return ::GfxDriver::Colors::getColorType<T>();
   }
 
-  template <typename Q = RangeType,
-            typename std::enable_if<std::is_arithmetic<Q>::value>::type* = nullptr>
+  template <typename T = RangeType,
+            typename std::enable_if_t<std::is_arithmetic<T>::value>* = nullptr>
   ::GfxDriver::Colors::ColorType _getRangeColorTypeInternal() const {
     THROW_RUNTIME_EX(std::string(*this) + " The range values are not color types.");
     return ::GfxDriver::Colors::ColorType::RGBA;

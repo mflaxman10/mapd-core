@@ -1,6 +1,7 @@
 #ifndef QUERYRENDERER_SCALES_TYPES_H_
 #define QUERYRENDERER_SCALES_TYPES_H_
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -54,6 +55,10 @@ std::vector<std::string> getScaleInterpTypes(
     const std::vector<ScaleInterpType>& interps = {});
 
 bool isQuantitativeScale(const ScaleType type);
+
+class JSONLocation;
+template <typename T>
+using ValidateFuncT = std::function<void(const JSONLocation&, const T&)>;
 
 }  // namespace QueryRenderer
 

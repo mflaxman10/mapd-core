@@ -451,6 +451,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
           if (!scalePtr) {
             scalePtr = createScale(scale_item_loc, _ctx, scaleName);
+            CHECK(scalePtr);
             _ctx->_scaleConfigMap.push_back(scalePtr);
 
             // TODO(croot): add an Add event type?

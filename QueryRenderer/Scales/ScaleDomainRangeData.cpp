@@ -58,18 +58,18 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
           _updateDataFromDataRef(_prntScale->getType(), dataobj_loc, dataPtr);
       if (sizeChanged) {
         if (isDomain()) {
-          _prntScale->setDomainSizeChanged();
+          _prntScale->_setDomainSizeChanged();
         } else {
-          _prntScale->setRangeSizeChanged();
+          _prntScale->_setRangeSizeChanged();
         }
         // validate the change in the domain/range sizes
-        _prntScale->validateDomainRangeSizes(getJSONLocation());
+        _prntScale->_validateDomainRangeSizes(getJSONLocation());
       }
       if (valsChanged) {
         if (isDomain()) {
-          _prntScale->setDomainValsChanged();
+          _prntScale->_setDomainValsChanged();
         } else {
-          _prntScale->setRangeValsChanged();
+          _prntScale->_setRangeValsChanged();
         }
 
         // NOTE: not doing a vals changed validation here as that is currently being done

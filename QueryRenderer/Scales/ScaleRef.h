@@ -114,8 +114,8 @@ template <class T, class TT>
 struct ConvertDomainRangeData<
     T,
     TT,
-    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value &&
-                            std::is_arithmetic<TT>::value>::type> {
+    typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value &&
+                              std::is_arithmetic<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -129,8 +129,8 @@ template <class T, class TT>
 struct ConvertDomainRangeData<
     T,
     TT,
-    typename std::enable_if<std::is_arithmetic<T>::value &&
-                            GfxDriver::Colors::is_color<TT>::value>::type> {
+    typename std::enable_if_t<std::is_arithmetic<T>::value &&
+                              GfxDriver::Colors::is_color<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
@@ -144,8 +144,8 @@ template <class T, class TT>
 struct ConvertDomainRangeData<
     T,
     TT,
-    typename std::enable_if<::GfxDriver::Colors::is_color<T>::value &&
-                            GfxDriver::Colors::is_color<TT>::value>::type> {
+    typename std::enable_if_t<::GfxDriver::Colors::is_color<T>::value &&
+                              GfxDriver::Colors::is_color<TT>::value>> {
   void operator()(const QueryRendererContextShPtr& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {

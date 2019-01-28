@@ -121,6 +121,8 @@ class BaseScaleDomainRangeData {
   friend class BaseScale;
 };
 
+using BaseScaleDomainRangeDataUqPtr = std::unique_ptr<BaseScaleDomainRangeData>;
+
 template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
@@ -134,6 +136,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       , _vectorPtr(nullptr)
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
+
   ScaleDomainRangeData(BaseScale* prntScale,
                        const QueryRendererContextShPtr& ctx,
                        const bool isDomain,
@@ -142,7 +145,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                        size_t size,
                        bool useString = false)
       : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString)
-      , _vectorPtr(std::make_shared<std::vector<T>>(size))
+      , _vectorPtr(std::make_unique<std::vector<T>>(size))
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
 
@@ -151,14 +154,13 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     _unsubscribeFromDataEvent();
   }
 
-  void initializeFromJSONObj(
-      const JSONLocation& json_loc,
-      const ScaleType type,
-      bool& sizeChanged,
-      bool& valsChanged,
-      // NOTE: we're storing this validate func for later use. Need to be careful when
-      // using lambdas
-      std::function<void(const JSONLocation&, const T&)> validateValFunc) {
+  void initializeFromJSONObj(const JSONLocation& json_loc,
+                             const ScaleType type,
+                             bool& sizeChanged,
+                             bool& valsChanged,
+                             // NOTE: we're storing this validate func for later use. Need
+                             // to be careful when using lambdas
+                             ValidateFuncT<T> validateValFunc) {
     sizeChanged = false;
     valsChanged = false;
     bool isObject = false, isString = false;
@@ -223,7 +225,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         if (isString) {
           _setFromStringValue(domainrange_loc, type);
         } else {
-          _vectorPtr = std::make_shared<std::vector<T>>(domainrange_loc.size());
+          _vectorPtr = std::make_unique<std::vector<T>>(domainrange_loc.size());
 
           // gather all the items
           for (size_t i = 0; i < domainrange_loc.size(); ++i) {
@@ -262,6 +264,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     CHECK(_vectorPtr);
     return *_vectorPtr;
   }
+
   std::vector<T> getVectorData(
       std::function<T(const T&)> domainValConvert = nullptr) const {
     CHECK(_vectorPtr);
@@ -301,10 +304,10 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   }
 
  private:
-  std::shared_ptr<std::vector<T>> _vectorPtr;
+  std::unique_ptr<std::vector<T>> _vectorPtr;
   ::GfxDriver::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
-  std::function<void(const JSONLocation&, const T&)> _validateValFunc;
+  ValidateFuncT<T> _validateValFunc;
 
   std::vector<T> _getDataFromEmbeddedDataRef(const std::vector<std::string>& columnNames,
                                              BaseQueryDataTable* dataRefPtr) {
@@ -367,7 +370,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     const auto prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
     if (!_vectorPtr) {
-      _vectorPtr = std::make_shared<std::vector<T>>();
+      _vectorPtr = std::make_unique<std::vector<T>>();
     }
     if (tableType == QueryDataTableType::EMBEDDED) {
       if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
@@ -421,6 +424,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     }
   }
 
+  // TODO(scb): Having scale implementations specifics here seems incorrect. This could
+  // probably be better better handled using a policy class, since the Scale
+  // implementation owns the DomainRangeData instantiation.
   void _setFromStringValue(const JSONLocation& str_loc, const ScaleType type) {
     bool isWidth = false, isHeight = false;
     CHECK(str_loc.isValid() && str_loc.isString());
@@ -433,12 +439,12 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       } else {
         max = static_cast<T>(_ctx->getHeight());
       }
-      _vectorPtr = std::make_shared<std::vector<T>>(std::initializer_list<T>{0, max});
+      _vectorPtr = std::make_unique<std::vector<T>>(std::initializer_list<T>{0, max});
       _setupWidthHeightPropCB(lowercase);
     } else {
       _unsubscribePropCB();
       if (type == ScaleType::ORDINAL && (lowercase == "symbol")) {
-        _vectorPtr = std::make_shared<std::vector<T>>(
+        _vectorPtr = std::make_unique<std::vector<T>>(
             static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
         for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
           (*_vectorPtr)[i] = static_cast<T>(i);

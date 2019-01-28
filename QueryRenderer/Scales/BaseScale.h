@@ -213,14 +213,10 @@ class BaseScale : public JSONRefObject {
   }
   bool _useNullVal;
 
-  virtual void _getDomainTypeUniformsInternal(
-      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
-      const std::string& extra_suffix,
-      const SQLTypeInfo* sql_type_info_ptr) const = 0;
-
+  // Specialization for non-color types
   template <typename T,
-            typename std::enable_if<std::is_arithmetic<T>::value ||
-                                    std::is_same<T, std::string>::value>::type* = nullptr>
+            typename std::enable_if_t<std::is_arithmetic<T>::value ||
+                                      std::is_same<T, std::string>::value>* = nullptr>
   void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& extraSuffix,
                                      ScaleDomainRangeData<T>& domain,
@@ -237,9 +233,7 @@ class BaseScale : public JSONRefObject {
     }
   }
 
-  template <
-      typename T,
-      typename std::enable_if<::GfxDriver::Colors::is_color<T>::value>::type* = nullptr>
+  template <typename T, ::GfxDriver::EnableIfColorType<T>* = nullptr>
   void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& extraSuffix,
                                      ScaleDomainRangeData<T>& domain,
@@ -250,6 +244,11 @@ class BaseScale : public JSONRefObject {
   }
 
  private:
+  virtual void _getDomainTypeUniformsInternal(
+      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>& uniform_data,
+      const std::string& extra_suffix,
+      const SQLTypeInfo* sql_type_info_ptr) const = 0;
+
   class PerGpuData : public BasePerGpuData {
    public:
     std::vector<::GfxDriver::GL::GLTexture2dShPtr> accumulatorTexPtrArray;
@@ -338,19 +337,35 @@ class BaseScale : public JSONRefObject {
     _markedForDeletion = true;
   }
 
-  virtual void validateDomainRangeSizes(const JSONLocation&) {
-    // no-op
+  // DomainRangeData calls into these and nothing else.
+  // TODO(scb): Roll these up into a single method with flags. Also, observers?
+  virtual void _validateDomainRangeSizes(const JSONLocation&) {
+    // Only implemented by ThresholdScale
+    // no-op everywhere else
   }
 
-  void setDomainSizeChanged() { _domainSizeChanged = true; }
-  void setDomainValsChanged() { _domainValsChanged = true; }
-  void setRangeSizeChanged() { _rangeSizeChanged = true; }
-  void setRangeValsChanged() { _rangeValsChanged = true; }
+  void _setDomainSizeChanged() { _domainSizeChanged = true; }
+  void _setDomainValsChanged() { _domainValsChanged = true; }
+  void _setRangeSizeChanged() { _rangeSizeChanged = true; }
+  void _setRangeValsChanged() { _rangeValsChanged = true; }
 
+  // calls _markForDeletion (move to ScaleMgr api)
   friend class QueryRenderer;
+
+  // calls _initGpuResources(), _postJSONUpdate()
   friend class QueryRendererContext;
+
+  // calls numerous ScaleDomainRangeData override related functions
+  // ALSO calls _initGpuResources(). This all needs to be unified
   friend class BaseScaleRef;
+
+  // calls _initGpuResources(). (I'm sensing a trend here - scb)
   friend class DistributedRenderBufferCompositor;
+
+  // call methods to invalidate size or values of data:
+  //   _setDomainSizeChanged(), _setRangeSizeChanged(),
+  //   _setDomainValsChanged(), _setRangeValsChanged(),
+  //   _validateDomainRangeSizes()
   friend class BaseScaleDomainRangeData;
 };
 

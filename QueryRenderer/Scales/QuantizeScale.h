@@ -80,8 +80,8 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(this->_rangePtr.size() + (this->_useNullVal ? 1 : 0),
-                                   prevAccumType);
+      this->_setNumAccumulatorVals(
+          this->_rangeDataPtr->size() + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
 
     return drUpdated;
@@ -94,13 +94,13 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
                              const std::string& attrName,
                              bool checkFullSize = true) final {
     RUNTIME_EX_ASSERT(
-        this->_rangePtr.getType() == QueryDataType::COLOR,
+        this->_rangeDataPtr->getType() == QueryDataType::COLOR,
         "Colors are currently the only supported accumulation range types.");
 
     auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
         this->_rangeOverrideData);
-    auto data =
-        (overrideData ? overrideData->getVectorData() : this->_rangePtr.getVectorData());
+    auto data = (overrideData ? overrideData->getVectorData()
+                              : this->_rangeDataPtr->getVectorData());
     if (this->_useNullVal) {
       data.push_back(this->_nullVal);
     }

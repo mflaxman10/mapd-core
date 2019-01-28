@@ -92,16 +92,16 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
       if (default_loc.isValid()) {
         const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
         RUNTIME_EX_ASSERT(
-            areTypesCompatible(this->_rangePtr.getType(), itemType),
+            areTypesCompatible(this->_rangeDataPtr->getType(), itemType),
             RapidJSONUtils::createJsonParseError(
                 default_loc,
                 "The scale \"" + this->_name + "\" has a type for its \"" +
                     std::string(JSONSchema_v1::Scales::kDefaultProp) + "\" (" +
                     to_string(itemType) + ") that is not the same type as its range (" +
-                    to_string(this->_rangePtr.getType()) +
+                    to_string(this->_rangeDataPtr->getType()) +
                     "). These types must be equal"));
 
-        _defaultVal = this->_rangePtr.getDataValueFromJSONObj(default_loc);
+        _defaultVal = this->_rangeDataPtr->getDataValueFromJSONObj(default_loc);
       } else {
         // set an undefined default
         _defaultVal = RangeType();
@@ -115,7 +115,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     if (this->hasAccumulator()) {
       // null values will be accumulated separately, where appropriate
       this->_setNumAccumulatorVals(
-          this->_rangePtr.size() + 1 + (this->_useNullVal ? 1 : 0), prevAccumType);
+          this->_rangeDataPtr->size() + 1 + (this->_useNullVal ? 1 : 0), prevAccumType);
     }
 
     return drUpdated;
@@ -145,13 +145,13 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
   void bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
                              const std::string& attrName,
                              bool checkFullSize = true) final {
-    RUNTIME_EX_ASSERT(this->_rangePtr.getType() == QueryDataType::COLOR,
+    RUNTIME_EX_ASSERT(this->_rangeDataPtr->getType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
 
     auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
         this->_rangeOverrideData);
-    auto data =
-        (overrideData ? overrideData->getVectorData() : this->_rangePtr.getVectorData());
+    auto data = (overrideData ? overrideData->getVectorData()
+                              : this->_rangeDataPtr->getVectorData());
     data.push_back(_defaultVal);
 
     // nulls will be last here. The ordinal scale shader accounds for this by doing a

@@ -1,10 +1,34 @@
 #include "Utils.h"
 #include "Scale.h"
 
+// Scale type instantiation
+#define ENABLE_ORDINAL 1
+#define ENABLE_QUANTITATIVE 1
+#define ENABLE_QUANTIZE 1
+#define ENABLE_THRESHOLD 1
+
+// Domain type instantiation
+#define ENABLE_NUMERIC_TYPES 1
+#define ENABLE_COLOR_TYPES 1
+#define ENABLE_STRING_TYPES 1
+#define ENABLE_OTHER_TYPES 1  // bool, shape enum
+
+// Single type: ENABLE_NUMERIC_TYPES 1, all other ENABLE_*_TYPES 0
+// set this to 1 which will then only enable UINT for domain and range
+#define ENABLE_SINGLE_TYPE 0
+
+#if ENABLE_ORDINAL
 #include "OrdinalScale.h"
+#endif
+#if ENABLE_QUANTITATIVE
 #include "QuantitativeScale.h"
+#endif
+#if ENABLE_QUANTIZE
 #include "QuantizeScale.h"
+#endif
+#if ENABLE_THRESHOLD
 #include "ThresholdScale.h"
+#endif
 
 #include <GfxDriver/Colors/ColorHCL.h>
 #include <GfxDriver/Colors/ColorHSL.h>
@@ -347,42 +371,45 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
                           const ScaleType scaleType,
                           const ScaleInterpType interpType = ScaleInterpType::UNDEFINED) {
   switch (scaleType) {
+#if ENABLE_QUANTITATIVE
     case ScaleType::LINEAR:
-      return std::make_shared<LinearScale<DomainType, RangeType>>(
-          json_loc, ctx, domainType, rangeType, scaleName, interpType);
-    case ScaleType::LOG: {
-      // TODO(croot): support float?
-      // NOTE: DomainType should have been validated before hand
-      bool isValid = std::is_same<DomainType, double>::value;
-      CHECK(isValid);
-      return std::make_shared<LogScale<double, RangeType>>(
-          json_loc, ctx, domainType, rangeType, scaleName, interpType);
-    }
-    case ScaleType::POW: {
-      // TODO(croot): support float?
-      // NOTE: DomainType should have been validated before hand
-      bool isValid = std::is_same<DomainType, double>::value;
-      CHECK(isValid);
-      return std::make_shared<PowScale<double, RangeType>>(
-          json_loc, ctx, domainType, rangeType, scaleName, interpType);
-    }
+      return std::make_shared<QuantitativeScale<DomainType, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
+
+    // log, pow, and sqrt only supported for double domain types
+    // TODO: support float?
+    // NOTE: DomainType should have been validated before hand (scb:??)
+    case ScaleType::LOG:
+    case ScaleType::POW:
     case ScaleType::SQRT: {
       // TODO(croot): support float?
-      // NOTE: DomainType should have been validated before hand
       bool isValid = std::is_same<DomainType, double>::value;
       CHECK(isValid);
-      return std::make_shared<SqrtScale<double, RangeType>>(
-          json_loc, ctx, domainType, rangeType, scaleName, interpType);
+      return std::make_shared<QuantitativeScale<double, RangeType>>(
+          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
     }
+#endif
     case ScaleType::ORDINAL:
+#if ENABLE_ORDINAL
       return std::make_shared<OrdinalScale<DomainType, RangeType>>(
           json_loc, ctx, domainType, rangeType, scaleName);
+#else
+      return nullptr;
+#endif
     case ScaleType::QUANTIZE:
+#if ENABLE_QUANTIZE
       return std::make_shared<QuantizeScale<DomainType, RangeType>>(
           json_loc, ctx, domainType, rangeType, scaleName);
+#else
+      return nullptr;
+#endif
     case ScaleType::THRESHOLD:
+#if ENABLE_THRESHOLD
       return std::make_shared<ThresholdScale<DomainType, RangeType>>(
           json_loc, ctx, domainType, rangeType, scaleName);
+#else
+      return nullptr;
+#endif
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           json_loc, "Scale type " + to_string(scaleType) + " is unsupported."));
@@ -606,11 +633,14 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
                                                to_string(scaleType) + " scale."));
 
   switch (domainType) {
+#if ENABLE_NUMERIC_TYPES
+
     case QueryDataType::UINT:
       switch (rangeType) {
         case QueryDataType::UINT:
           return createScalePtr<unsigned int, unsigned int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+#if !ENABLE_SINGLE_TYPE
         case QueryDataType::INT:
           return createScalePtr<unsigned int, int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
@@ -632,12 +662,14 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<unsigned int>(
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+#endif
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
+#if !ENABLE_SINGLE_TYPE
     case QueryDataType::INT:
       switch (rangeType) {
         case QueryDataType::UINT:
@@ -766,6 +798,8 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
               "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
+#endif
+
     case QueryDataType::DOUBLE:
       switch (rangeType) {
         case QueryDataType::UINT:
@@ -798,6 +832,9 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
               "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
+#endif
+
+#if ENABLE_COLOR_TYPES
     case QueryDataType::COLOR:
       switch (rangeType) {
         case QueryDataType::UINT:
@@ -835,6 +872,8 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
               "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
+#endif
+#if ENABLE_STRING_TYPES
     case QueryDataType::STRING:
       switch (rangeType) {
         case QueryDataType::UINT:
@@ -867,6 +906,8 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
               "Range type is unsupported: " +
                   std::to_string(static_cast<int>(rangeType))));
       }
+#endif
+#if ENABLE_OTHER_TYPES
     case QueryDataType::BOOL:
       // NOTE: using unsigned ints for booleans. Doing this shouldn't be too wasteful
       // memory-wise as the domains/ranges of any boolean type scale should be no more
@@ -912,6 +953,7 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
     case QueryDataType::SYMBOL_SHAPE_ENUM:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           json_loc, "Symbol shapes are not supported as domain values."));
+#endif
     default:
       THROW_RUNTIME_EX(
           RapidJSONUtils::createJsonParseError(json_loc, "Domain type is unsupported."));

@@ -92,7 +92,7 @@ struct is_color_union
           bool,
           std::is_same<ColorUnion, typename std::remove_cv<T>::type>::value> {};
 
-template <class T, typename std::enable_if<is_color<T>::value>::type* = nullptr>
+template <class T, std::enable_if_t<Colors::is_color<T>::value>* = nullptr>
 ColorType getColorType() {
   return ColorType::RGBA;
 }
@@ -112,6 +112,15 @@ ColorType getColorType<ColorHCL>();
 std::string to_string(const ColorType type);
 
 }  // namespace Colors
+
+// Deliberately outside namespace Colors (TODO(scb): remove namespace entirely)
+template <typename T>
+using EnableIfColorType = std::enable_if_t<Colors::is_color<T>::value>;
+
+template <typename T, typename ColorType>
+using EnableIfSpecificColorType =
+    std::enable_if_t<::GfxDriver::Colors::is_specific_color<T, ColorType>::value>;
+
 }  // namespace GfxDriver
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::Colors::ColorType colorType);

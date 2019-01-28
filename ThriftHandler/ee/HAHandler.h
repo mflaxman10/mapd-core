@@ -219,7 +219,8 @@ class HAHandler : public MapDIf {
                         const std::string& table_name,
                         const std::string& file_name,
                         const TCopyParams& copy_params,
-                        const TRowDescriptor& row_desc);
+                        const TRowDescriptor& row_desc,
+                        const TCreateParams& create_params);
   void import_table_status(TImportStatus& _return,
                            const TSessionId& session,
                            const std::string& import_id);

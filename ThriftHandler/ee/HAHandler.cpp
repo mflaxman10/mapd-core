@@ -534,7 +534,8 @@ void HAHandler::import_geo_table(const TSessionId& session,
                                  const std::string& table_name,
                                  const std::string& file_name,
                                  const TCopyParams& copy_params,
-                                 const TRowDescriptor& row_desc) {
+                                 const TRowDescriptor& row_desc,
+                                 const TCreateParams& create_params) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_IMPORT_GEO_TABLE, uuid_str, session);
 
@@ -553,7 +554,7 @@ void HAHandler::import_geo_table(const TSessionId& session,
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
     mapd_handler_->import_geo_table(
-        session, table_name, file_name, copy_params, row_desc);
+        session, table_name, file_name, copy_params, row_desc, create_params);
   } else {
     TMapDException ex;
     ex.error_msg = "HA mode: message failed to be processed.";

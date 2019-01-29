@@ -57,8 +57,12 @@ std::vector<std::string> getScaleInterpTypes(
 bool isQuantitativeScale(const ScaleType type);
 
 class JSONLocation;
+
 template <typename T>
 using ValidateFuncT = std::function<void(const JSONLocation&, const T&)>;
+
+template <typename T>
+using ConvertFuncT = std::function<T(const T&)>;
 
 }  // namespace QueryRenderer
 

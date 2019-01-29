@@ -258,7 +258,8 @@ class Scale : public BaseScale {
       const bool ignoreAccumAttrs,
       const bool ignoreAccum,
       const bool ignoreNull,
-      const SQLTypeInfo* sql_type_info_ptr) {
+      const SQLTypeInfo* sql_type_info_ptr,
+      ConvertFuncT<DomainType> domainValConvert = nullptr) {
     const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
     if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
       // call _bindDomainUniformsOnRenderer from BaseScale
@@ -268,31 +269,44 @@ class Scale : public BaseScale {
         // NOTE: an overridePtr should only be set when strings are used in the domain
         // and accumulation rendering is activated. So there's no need to do any value
         // conversion
+        CHECK(!domainValConvert);
 
         // TODO(scb): replace dynamic_cast<> with type_info check
         if (auto uintDomain =
                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(overridePtr)) {
-          _bindDomainUniformsToRenderer(
-              activeShader, extraSuffix, *uintDomain, sql_type_info_ptr);
+          _bindDomainUniformsToRenderer(activeShader,
+                                        extraSuffix,
+                                        uintDomain->getVectorDataRef(),
+                                        sql_type_info_ptr);
         } else if (auto intDomain =
                        dynamic_cast<ScaleDomainRangeData<int>*>(overridePtr)) {
-          _bindDomainUniformsToRenderer(
-              activeShader, extraSuffix, *intDomain, sql_type_info_ptr);
+          _bindDomainUniformsToRenderer(activeShader,
+                                        extraSuffix,
+                                        intDomain->getVectorDataRef(),
+                                        sql_type_info_ptr);
         } else if (auto floatDomain =
                        dynamic_cast<ScaleDomainRangeData<float>*>(overridePtr)) {
-          _bindDomainUniformsToRenderer(
-              activeShader, extraSuffix, *floatDomain, sql_type_info_ptr);
+          _bindDomainUniformsToRenderer(activeShader,
+                                        extraSuffix,
+                                        floatDomain->getVectorDataRef(),
+                                        sql_type_info_ptr);
         } else if (auto doubleDomain =
                        dynamic_cast<ScaleDomainRangeData<double>*>(overridePtr)) {
-          _bindDomainUniformsToRenderer(
-              activeShader, extraSuffix, *doubleDomain, sql_type_info_ptr);
+          _bindDomainUniformsToRenderer(activeShader,
+                                        extraSuffix,
+                                        doubleDomain->getVectorDataRef(),
+                                        sql_type_info_ptr);
         } else {
           THROW_RUNTIME_EX("Override domain type " + to_string(overridePtr->getType()) +
                            " not supported.");
         }
       } else {
         _bindDomainUniformsToRenderer(
-            activeShader, extraSuffix, *_domainDataPtr, sql_type_info_ptr);
+            activeShader,
+            extraSuffix,
+            domainValConvert ? _domainDataPtr->getVectorData(domainValConvert)
+                             : _domainDataPtr->getVectorDataRef(),
+            sql_type_info_ptr);
       }
     }
 

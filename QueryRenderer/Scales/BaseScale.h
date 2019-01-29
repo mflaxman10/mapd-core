@@ -219,10 +219,9 @@ class BaseScale : public JSONRefObject {
                                       std::is_same<T, std::string>::value>* = nullptr>
   void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& extraSuffix,
-                                     ScaleDomainRangeData<T>& domain,
+                                     const std::vector<T>& domain,
                                      const SQLTypeInfo* sql_type_info_ptr) {
-    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                      domain.getVectorDataRef());
+    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix, domain);
     if (_useNullVal) {
       using OutputBufferType = typename TypeToQueryDataTypeSelector<T>::BufferType;
       activeShader->setUniformAttribute(
@@ -236,11 +235,10 @@ class BaseScale : public JSONRefObject {
   template <typename T, ::GfxDriver::EnableIfColorType<T>* = nullptr>
   void _bindDomainUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& extraSuffix,
-                                     ScaleDomainRangeData<T>& domain,
+                                     const std::vector<T>& domain,
                                      const SQLTypeInfo* sql_type_info_ptr) {
     RUNTIME_EX_ASSERT(!_useNullVal, "NULL values not yet supported for colors.");
-    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix,
-                                      domain.getVectorDataRef());
+    activeShader->setUniformAttribute(getDomainGLSLUniformName() + extraSuffix, domain);
   }
 
  private:

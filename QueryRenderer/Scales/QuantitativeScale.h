@@ -14,6 +14,35 @@ using EnableIfDouble = std::enable_if_t<std::is_same<T, double>::value>;
 template <typename T>
 using EnableIfNotDouble = std::enable_if_t<!std::is_same<T, double>::value>;
 
+namespace details {
+template <typename T, EnableIfDouble<T>* = nullptr>
+ConvertFuncT<T> getQuantConvertFunc(const ScaleType scale_type,
+                                    const float exponent = 1.0) {
+  switch (scale_type) {
+    // NOTE: need to do the static_cast<> in order to grab the right overloaded function
+    case ScaleType::LINEAR:
+      return nullptr;
+    case ScaleType::SQRT:
+      return static_cast<T (*)(T)>(std::sqrt);
+    case ScaleType::LOG:
+      return static_cast<T (*)(T)>(std::log);
+    case ScaleType::POW:
+      return std::bind(static_cast<T (*)(T, T)>(std::pow),
+                       std::placeholders::_1,
+                       static_cast<T>(exponent));
+    default:
+      CHECK(false) << "Invalid scale type: " << static_cast<int>(scale_type);
+  }
+  return nullptr;
+}
+
+template <typename T, EnableIfNotDouble<T>* = nullptr>
+ConvertFuncT<T> getQuantConvertFunc(const ScaleType scale_type,
+                                    const float exponent = 1.0) {
+  return nullptr;
+}
+}  // namespace details
+
 template <typename DomainType, typename RangeType>
 class QuantitativeScale : public Scale<DomainType, RangeType> {
  public:
@@ -36,6 +65,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       , _useClamp(false)
       , _interpType(interpType)
       , _domainValidateFunc(nullptr)
+      , _domainConvertFunc(nullptr)
       , _powExponent(1.0f) {
     // Map external scale type to internal quantitative type
     switch (scaleType) {
@@ -60,6 +90,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       default:
         THROW_RUNTIME_EX("Invalid QuantitativeScale type");
     }
+    _domainConvertFunc = details::getQuantConvertFunc<DomainType>(scaleType);
 
     updateFromJSONObj(json_loc);
   }
@@ -111,7 +142,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                                   ignoreAccumAttrs,
                                   ignoreAccum,
                                   doAccum,
-                                  sql_type_info_ptr);
+                                  sql_type_info_ptr,
+                                  _domainConvertFunc);
     if (!doAccum) {
       // TODO(croot): cache these name bindings so we're not building up these strings
       // every time.
@@ -155,6 +187,11 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 
       subroutineMap["quantTransform_" + this->_name + extraSuffix] = transformFunc;
       subroutineMap["quantInterp_" + this->_name + extraSuffix] = interpFunc;
+
+      if (_quantitativeType == QuantitativeType::kPow) {
+        activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix,
+                                          _powExponent);
+      }
     }
   }
 
@@ -180,6 +217,30 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   bool updateFromJSONObj(const JSONLocation& json_loc) final {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
+
+    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
+      if (_quantitativeType == QuantitativeType::kPow) {
+        const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
+        if (exp_loc.isValid()) {
+          RUNTIME_EX_ASSERT(exp_loc.isNumber(),
+                            RapidJSONUtils::createJsonParseError(
+                                exp_loc, "Expecting a number for pow scales."));
+
+          _powExponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
+        } else {
+          // TODO(croot): set a const default for _powExponent somewhere
+          _powExponent = 1.0f;
+        }
+
+        _domainValidateFunc = std::bind(_validatePowFunc<DomainType>,
+                                        std::placeholders::_1,
+                                        std::placeholders::_2,
+                                        _powExponent);
+        _domainConvertFunc =
+            details::getQuantConvertFunc<DomainType>(this->getType(), _powExponent);
+      }
+    }
+
     std::tie(drUpdated, cacheUpdated) =
         this->_updateFromJSONObj(json_loc, _domainValidateFunc);
 
@@ -268,6 +329,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   bool _useClamp;
   ScaleInterpType _interpType;
   ValidateFuncT<DomainType> _domainValidateFunc;
+  ConvertFuncT<DomainType> _domainConvertFunc;
   bool _clampChanged;
 
   // Log support (DomainType=double only)

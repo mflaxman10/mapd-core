@@ -799,12 +799,14 @@ execute_process(
   COMMAND ln -sf omnisql mapdql
   COMMAND ln -sf omnisci_server mapd_server
   COMMAND ln -sf omnisci_web_server mapd_web_server
+  COMMAND ln -sf omnisci_sd_server StringDictionaryServer
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
   )
 install(FILES
   ${CMAKE_BINARY_DIR}/bin/mapdql
   ${CMAKE_BINARY_DIR}/bin/mapd_server
   ${CMAKE_BINARY_DIR}/bin/mapd_web_server
+  ${CMAKE_BINARY_DIR}/bin/StringDictionaryServer
   DESTINATION "bin"
   )
 execute_process(

@@ -66,7 +66,7 @@ ULConnection::~ULConnection() {
   ;
 }
 
-MapDThriftInit::Protocol_type ULConnection::set_protocol(
+MapDPersistentClient::Protocol_type ULConnection::set_protocol(
     const DSIConnSettingRequestMap& in_connectionSettings) {
   // Default to binary
   std::string proto =
@@ -75,13 +75,13 @@ MapDThriftInit::Protocol_type ULConnection::set_protocol(
   // make it all lower case.
   boost::algorithm::to_lower(proto);
 
-  auto iter = MapDThriftInit::lookup.find(proto);
+  auto iter = MapDPersistentClient::lookup.find(proto);
 
-  if (iter == MapDThriftInit::lookup.end()) {
+  if (iter == MapDPersistentClient::lookup.end()) {
     // For an invalid specification grab out all possible options
     // to augment the error message.
     std::string possible_protocols;
-    for (auto x : MapDThriftInit::lookup) {
+    for (auto x : MapDPersistentClient::lookup) {
       // Inefficient use of strings - but will only happen on error path.
       if (!possible_protocols.empty())
         possible_protocols += ":";
@@ -221,17 +221,17 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   std::string ca =
       GetOptionalSettingOrDefault(UL_SERVER_CA_CERT_KEY, m_connectionSettingsMap, L"")
           .GetStringValue();
-  MapDThriftInit::Protocol_type protocol = set_protocol(in_connectionSettings);
+
+  auto protocol = set_protocol(in_connectionSettings);
 
   simba_string version;
-
-  MapDThriftInit(m_client, m_server, m_port, ca, protocol, m_log);
+  m_client.reset(new MapDPersistentClient(m_server, m_port, ca, protocol, m_log));
   m_client->connect(m_SessionId, m_uid, m_pwd, m_database);
   if (!validate_ee_conection()) {
     Disconnect();
     ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMInvalidLicense");
   }
-  m_client->get_version(version);
+  m_client->get_version(m_SessionId, version);
   set_properties(version);
   m_isConnected = true;
 }

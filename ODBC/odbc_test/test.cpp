@@ -829,7 +829,7 @@ int main(int argc, char* argv[]) {
 
     desc.add_options()("dsn", po::value<std::string>()->default_value("OmniSci"), "dsn")(
         "host", po::value<std::string>()->default_value("localhost"), "database host")(
-        "port", po::value<int>()->default_value(6274), "database port");
+        "port", po::value<int>()->default_value(9091), "database port");
 
     po::variables_map vm;
 

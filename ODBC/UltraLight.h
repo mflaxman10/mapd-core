@@ -115,12 +115,18 @@ static const simba_wstring UL_TABLE(L"Person");
 #define ULTHROW(key, id) \
   { throw Simba::Support::ErrorException(key, UL_ERROR, id); }
 
+/*
+ * ULThrow 1 and ULThrow 2 will also contain __FILE__ and __LINE__.
+ */
+
 // Throw an ErrorException with the given state key, component id UL_ERROR, the given
 // message id and the given message parameter.
 #define ULTHROW1(key, id, param)                                        \
   {                                                                     \
     std::vector<simba_wstring> msgParams;                               \
     msgParams.push_back(param);                                         \
+    msgParams.push_back(simba_wstring(__FILE__));                       \
+    msgParams.push_back(simba_wstring(std::to_wstring(__LINE__)));      \
     throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
   }
 
@@ -129,6 +135,8 @@ static const simba_wstring UL_TABLE(L"Person");
 #define ULTHROW2(key, id, param1, param2)                               \
   {                                                                     \
     std::vector<simba_wstring> msgParams;                               \
+    msgParams.push_back(simba_wstring(__FILE__));                       \
+    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));       \
     msgParams.push_back(param1);                                        \
     msgParams.push_back(param2);                                        \
     throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \

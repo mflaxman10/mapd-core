@@ -415,7 +415,7 @@ class RootCache : private boost::noncopyable {
   ~RootCache();
 
   bool isInitialized() const;
-  void init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfxDriverPtr);
+  void init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver);
   void initCachesAndRsrcs(QueryRenderManager* qrm);
   void clearGpuMemory();
   void clearCpuMemory();

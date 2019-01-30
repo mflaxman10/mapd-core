@@ -6,7 +6,7 @@
 namespace GfxDriver {
 
 class DriverInstance;
-using DriverInstanceShPtr = std::shared_ptr<DriverInstance>;
+using DriverInstanceUqPtr = std::unique_ptr<DriverInstance>;
 
 class BaseDriver;
 using BaseDriverUqPtr = std::unique_ptr<BaseDriver>;

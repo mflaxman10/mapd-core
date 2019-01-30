@@ -268,7 +268,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
       std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
 
   _gfxDriverPtr =
-      std::make_shared<::GfxDriver::DriverInstance>(::GfxDriver::DriverType::OpenGL,
+      std::make_unique<::GfxDriver::DriverInstance>(::GfxDriver::DriverType::OpenGL,
                                                     _shaderBuilderPtr,
                                                     static_cast<uint32_t>(start_gpu));
 
@@ -286,7 +286,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   //_destroyVulkanDriver();
 #endif
 
-  _gpuCache.init(this, _gfxDriverPtr);
+  _gpuCache.init(this, *_gfxDriverPtr);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
   LOG(INFO) << "  Start GPU          " << start_gpu;
@@ -319,7 +319,7 @@ void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
 #endif
   _vkShaderBuilderPtr =
       std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
-  _vkDriverPtr = std::make_shared<::GfxDriver::DriverInstance>(
+  _vkDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
       ::GfxDriver::DriverType::Vulkan, _vkShaderBuilderPtr, startGpu);
 }
 
@@ -333,7 +333,7 @@ void QueryRenderManager::_initGpuRsrcMgr() {
   // NOTE: this constructor needs to be used on the main thread as that is a requirement
   // for a window manager instance.
   if (!_gpuCache.getRootPerGpuData().size()) {
-    _gpuCache.init(this, _gfxDriverPtr);
+    _gpuCache.init(this, *_gfxDriverPtr);
   } else {
     _gpuCache.initCachesAndRsrcs(this);
   }

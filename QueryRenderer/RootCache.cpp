@@ -1445,7 +1445,7 @@ RootCache::~RootCache() {
   }
 }
 
-void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfxDriver) {
+void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver) {
   using WindowSettings = ::GfxDriver::Settings::WindowSettings;
   using RendererSettings = ::GfxDriver::Settings::RendererSettings;
   using IntSetting = ::GfxDriver::Settings::IntSetting;
@@ -1460,7 +1460,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
   std::vector<CUdevice> cudaDevices(::GfxDriver::maxRenderDevices);
 #endif
 
-  int32_t maxNumGpus = static_cast<int32_t>(gfxDriver->getNumGpus());
+  int32_t maxNumGpus = static_cast<int32_t>(gfxDriver.getNumGpus());
 
   // TODO(scb): explicit pairing between cuda and rendering using a list of devices
   // to allow non-contiguous device selection
@@ -1508,8 +1508,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
 
-  useInt64 =
-      gfxDriver->queryCapability(::GfxDriver::DriverCapability::Int64VertexAttribs);
+  useInt64 = gfxDriver.queryCapability(::GfxDriver::DriverCapability::Int64VertexAttribs);
 
   for (uint32_t i = startDevice; i < endDevice; ++i) {
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
@@ -1518,12 +1517,12 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstanceShPtr gfx
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
 
     auto itr = perGpuData.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver->createDeviceContext(windowSettings, rendererSettings)));
+        gfxDriver.createDeviceContext(windowSettings, rendererSettings)));
 
     gpuDataPtr = itr.first->get();
     // TODO(scb): deviceID
     gpuDataPtr->deviceContextPtr =
-        gfxDriver->createDeviceContext(windowSettings, rendererSettings);
+        gfxDriver.createDeviceContext(windowSettings, rendererSettings);
 
     auto& deviceContextPtr = gpuDataPtr->getDeviceContext();
     ctx_guard.activate(&deviceContextPtr);

@@ -344,7 +344,7 @@ class QueryRenderManager {
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
-  ::GfxDriver::DriverInstanceShPtr _gfxDriverPtr;
+  ::GfxDriver::DriverInstanceUqPtr _gfxDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
 
   RootCache _gpuCache;
@@ -355,7 +355,7 @@ class QueryRenderManager {
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
-  ::GfxDriver::DriverInstanceShPtr _vkDriverPtr;
+  ::GfxDriver::DriverInstanceUqPtr _vkDriverPtr;
   ::GfxDriver::ShaderCompiler::BuilderShPtr _vkShaderBuilderPtr;
   void _initVulkanDriver(uint32_t startGpu);
   void _destroyVulkanDriver();

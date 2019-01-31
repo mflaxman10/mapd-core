@@ -58,4 +58,4 @@ WORKDIR /omnisci
 
 EXPOSE 6274 6273
 
-CMD /omnisci/startomnisci --non-interactive --data /mapd-storage/data --config /mapd-storage/mapd.conf
+CMD /omnisci/startomnisci --non-interactive --data /omnisci-storage/data --config /omnisci-storage/omnisci.conf

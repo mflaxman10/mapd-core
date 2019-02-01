@@ -9,7 +9,7 @@ template <typename DomainType, typename RangeType>
 class OrdinalScale : public Scale<DomainType, RangeType> {
  public:
   OrdinalScale(const JSONLocation& json_loc,
-               const QueryRendererContextShPtr& ctx,
+               QueryRendererContext& ctx,
                const QueryDataType domainDataType,
                const QueryDataType rangeDataType,
                const std::string& name = "")
@@ -87,7 +87,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     const auto prevAccumType = this->getAccumulatorType();
     std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
 
-    if (!this->_ctx->isJSONCacheUpToDate(_defaultJsonPath, json_loc)) {
+    if (!this->_ctx.isJSONCacheUpToDate(_defaultJsonPath, json_loc)) {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
         const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);

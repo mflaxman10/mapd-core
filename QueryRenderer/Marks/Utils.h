@@ -24,8 +24,7 @@ constexpr char kColorSpaceProp[] = "colorSpace";
 }  // namespace JSONSchema_v1
 
 GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc);
-BaseMarkUqPtr createMark(const JSONLocation& json_loc,
-                         const QueryRendererContextShPtr& ctx);
+BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx);
 
 }  // namespace QueryRenderer
 

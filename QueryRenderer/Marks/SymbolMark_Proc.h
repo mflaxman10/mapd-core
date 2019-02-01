@@ -7,7 +7,7 @@ namespace QueryRenderer {
 
 class SymbolMark_Proc : public BaseMark {
  public:
-  SymbolMark_Proc(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
+  SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~SymbolMark_Proc();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -66,7 +66,7 @@ class SymbolMark_Proc : public BaseMark {
 
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader);
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 };

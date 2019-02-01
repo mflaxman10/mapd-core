@@ -9,7 +9,7 @@ template <typename DomainType, typename RangeType>
 class QuantizeScale : public Scale<DomainType, RangeType> {
  public:
   QuantizeScale(const JSONLocation& json_loc,
-                const QueryRendererContextShPtr& ctx,
+                QueryRendererContext& ctx,
                 const QueryDataType domainDataType,
                 const QueryDataType rangeDataType,
                 const std::string& name = "")

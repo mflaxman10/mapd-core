@@ -23,7 +23,7 @@ class BaseRenderProperty {
  public:
   BaseRenderProperty(BaseMark* prntMark,
                      const std::string& name,
-                     const QueryRendererContextShPtr& ctx,
+                     QueryRendererContext& ctx,
                      const bool useScale = true,
                      const bool flexibleType = true,
                      const bool allowsAccumulatorScale = false,
@@ -128,7 +128,7 @@ class BaseRenderProperty {
   const std::string& getDataColumnNameRef() const { return _vboAttrName; }
   const QueryDataTableShPtr& getDataTablePtr() { return _dataPtr; }
 
-  bool initGpuResources(const QueryRendererContext* ctx,
+  bool initGpuResources(const QueryRendererContext& ctx,
                         const std::set<GpuId>& usedGpus,
                         const std::set<GpuId>& unusedGpus);
 
@@ -173,7 +173,7 @@ class BaseRenderProperty {
   VboInitType _vboInitType;
   QueryDataTableShPtr _dataPtr;
 
-  QueryRendererContextShPtr _ctx;
+  QueryRendererContext& _ctx;
 
   ::GfxDriver::GL::TypeGLShPtr _inType;
   ::GfxDriver::GL::TypeGLShPtr _outType;
@@ -251,7 +251,7 @@ class RenderProperty : public BaseRenderProperty {
  public:
   RenderProperty(BaseMark* prntMark,
                  const std::string& name,
-                 const QueryRendererContextShPtr& ctx,
+                 QueryRendererContext& ctx,
                  const bool useScale = true,
                  const bool flexibleType = true,
                  const bool allowsAccumulatorScale = false,
@@ -268,7 +268,7 @@ class RenderProperty : public BaseRenderProperty {
       , _mult()
       , _offset() {
     _resetValue();
-    auto& rootGpuCache = ctx->getRootGpuCache();
+    auto& rootGpuCache = ctx.getRootGpuCache();
     _inType.reset(
         new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
     _outType.reset(
@@ -359,7 +359,7 @@ class RenderProperty : public BaseRenderProperty {
             scale_loc,
             "scale reference for mark property \"" + _name + "\" must be a string."));
 
-    RUNTIME_EX_ASSERT(_ctx != nullptr && !_scaleConfigPtr && !_scalePtr,
+    RUNTIME_EX_ASSERT(!_scaleConfigPtr && !_scalePtr,
                       RapidJSONUtils::createJsonParseError(
                           scale_loc,
                           "cannot initialize mark property \"" + _name +
@@ -371,7 +371,7 @@ class RenderProperty : public BaseRenderProperty {
     // of values). The latter is easy. We already have the type in T/numComponents of the
     // template. But the data reference is trickier.
 
-    ScaleShPtr scalePtr = _ctx->getScale(scale_loc.getString());
+    ScaleShPtr scalePtr = _ctx.getScale(scale_loc.getString());
     RUNTIME_EX_ASSERT(scalePtr != nullptr,
                       RapidJSONUtils::createJsonParseError(
                           scale_loc,
@@ -388,7 +388,7 @@ class RenderProperty : public BaseRenderProperty {
                         this,
                         std::placeholders::_1,
                         std::placeholders::_2);
-    _scaleRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
+    _scaleRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
   }
 
   void _updateScalePtr(const ScaleShPtr& scalePtr) {
@@ -495,7 +495,7 @@ class RenderProperty : public BaseRenderProperty {
 
   bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) {
     bool rtn = false;
-    auto& rootGpuCache = _ctx->getRootGpuCache();
+    auto& rootGpuCache = _ctx.getRootGpuCache();
 
     if (resetInType && _vboInitType != VboInitType::FROM_VALUE) {
       auto newInType = _createDefaultType(rootGpuCache);
@@ -579,7 +579,7 @@ class RenderProperty : public BaseRenderProperty {
     auto typeToUse = vboType;
 
     _decimalExpScale = 0;
-    auto& rootGpuCache = _ctx->getRootGpuCache();
+    auto& rootGpuCache = _ctx.getRootGpuCache();
     if (!_flexibleType && (!_useScale || !hasScale)) {
       // if _flexibleType is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
@@ -617,7 +617,7 @@ class RenderProperty : public BaseRenderProperty {
   }
 
   bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) {
-    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
+    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx.getRootGpuCache()));
     CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
                              << " = " << (typeToUse ? std::string(*typeToUse) : "null")
                              << " for " << _name << " property";
@@ -632,7 +632,7 @@ class RenderProperty : public BaseRenderProperty {
     if (_flexibleType) {
       return (*type) == (*_inType);
     } else {
-      return (*type) == (*_createDefaultType(_ctx->getRootGpuCache()));
+      return (*type) == (*_createDefaultType(_ctx.getRootGpuCache()));
     }
   }
 
@@ -686,7 +686,7 @@ template <>
 RenderProperty<::GfxDriver::ColorUnion, 1>::RenderProperty(
     BaseMark* prntMark,
     const std::string& name,
-    const QueryRendererContextShPtr& ctx,
+    QueryRendererContext& ctx,
     const bool useScale,
     // TODO(croot): perhaps remove flexibleType? it
     // ultimately is saying whether or not we can use a
@@ -728,7 +728,7 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::ColorUnion> {
  public:
   ColorRenderProperty(BaseMark* prntMark,
                       const std::string& name,
-                      const QueryRendererContextShPtr& ctx,
+                      QueryRendererContext& ctx,
                       const bool useScale = true,
                       const bool allowsAccumulatorScale = true,
                       const bool resetOnEmptyDataUpdate = false)
@@ -758,7 +758,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
  public:
   KeyRenderProperty(BaseMark* prntMark,
                     const std::string& name,
-                    const QueryRendererContextShPtr& ctx,
+                    QueryRendererContext& ctx,
                     const bool resetOnEmptyDataUpdate = true)
       : RenderProperty<int64_t>(prntMark,
                                 name,
@@ -776,7 +776,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
     // attributes. Here, we simply ensure that the glsl types match, as an int64_t key
     // will automatically be converted to int32_t when the vertex buffer layout is
     // converted (if the underlying hardware does not support int64_t vertex attributes).
-    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx->getRootGpuCache()));
+    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx.getRootGpuCache()));
 
     return (type->glslGLType() == typeToUse->glslGLType());
   }
@@ -787,7 +787,7 @@ class EnumRenderProperty : public RenderProperty<int> {
   EnumRenderProperty(BaseMark* prntMark,
                      const std::string& name,
                      const QueryDataType enumDataType,
-                     const QueryRendererContextShPtr& ctx,
+                     QueryRendererContext& ctx,
                      const bool useScale = true,
                      const bool flexibleType = true,
                      const bool resetOnEmptyDataUpdate = false,

@@ -13,17 +13,17 @@ constexpr const char json_err_str_prefix[] = "JSON parse error";
 
 JSONRefErrorLogger::JSONRefErrorLogger(const JSONRefObject& obj, std::string&& in_err_str)
     : ::GfxDriver::RenderErrorLogger(enable_logging)
-    , ctx(&obj.getQueryRendererContext())
+    , ctx(obj.getQueryRendererContext())
     , json_path(obj.getJsonPathRef())
     , err_str(std::move(in_err_str)) {}
 
 JSONRefErrorLogger::JSONRefErrorLogger(const JSONLocation& loc, std::string&& in_err_str)
     : ::GfxDriver::RenderErrorLogger(enable_logging)
-    , ctx(loc.getCtx())
+    , ctx(loc.getCtxRef())
     , json_path(loc.getPathRef())
     , err_str(std::move(in_err_str)) {}
 
-JSONRefErrorLogger::JSONRefErrorLogger(const QueryRendererContext* const in_ctx,
+JSONRefErrorLogger::JSONRefErrorLogger(const QueryRendererContext& in_ctx,
                                        const rapidjson::Pointer& in_json_path,
                                        std::string&& in_err_str)
     : ::GfxDriver::RenderErrorLogger(enable_logging)
@@ -33,7 +33,7 @@ JSONRefErrorLogger::JSONRefErrorLogger(const QueryRendererContext* const in_ctx,
 
 std::string JSONRefErrorLogger::getLogMsg() const {
   auto exc_msg = getExceptionMsg();
-  return (ctx ? std::string(ctx->getRenderSession()) + ", " + exc_msg : exc_msg);
+  return std::string(ctx.getRenderSession()) + ", " + exc_msg;
 };
 
 std::string JSONRefErrorLogger::getExceptionMsg() const {

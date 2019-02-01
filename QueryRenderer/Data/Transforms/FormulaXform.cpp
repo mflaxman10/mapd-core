@@ -10,7 +10,7 @@ using ::GfxDriver::GL::GLBufferAttrType;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 
-FormulaXform::FormulaXform(const QueryRendererContextShPtr& ctx,
+FormulaXform::FormulaXform(const QueryRendererContext& ctx,
                            const QueryDataTableShPtr& dataPtr)
     : BaseXform(ctx, dataPtr) {}
 
@@ -155,14 +155,14 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
       });
 
   _myoutput = asStr;
-  _myop.reset(new FormulaXformOp(ptr, exprStr, depops));
+  _myop = std::make_shared<FormulaXformOp>(ptr, exprStr, depops);
 
   // TODO(croot): have a setting to switch between interleaved/sequential buffer
   // layouts?
   auto prntlayout = prnt->getOutputsDataLayout();
   auto attrinfo = prntlayout->getAllAttrInfo();
   attrinfo.emplace_back(asStr, _myop->getOutputType());
-  _dataLayoutPtr.reset(new QueryDataLayout(std::move(attrinfo)));
+  _dataLayoutPtr = std::make_shared<QueryDataLayout>(std::move(attrinfo));
 
   for (auto& depitem : depops) {
     depitem.second->setDependent(_myop);

@@ -57,7 +57,7 @@ class BaseQueryDataTable {
 
 class BaseQueryDataTableJSON : public JSONRefObject {
  public:
-  BaseQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
+  BaseQueryDataTableJSON(QueryRendererContext& ctx,
                          const std::string& name,
                          const JSONLocation& json_loc);
   virtual ~BaseQueryDataTableJSON() {}
@@ -107,7 +107,7 @@ class BaseQueryDataTableSQL {
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                                   public BaseQueryDataTableSQL {
  public:
-  BaseQueryDataTableSQLJSON(const QueryRendererContextShPtr& ctx,
+  BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc,
                             const RenderQuerySpecialtyType renderQueryType);

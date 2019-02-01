@@ -41,7 +41,7 @@ OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
   return OptionalStr();
 }
 
-JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContextShPtr& ctx,
+JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
                                            const QueryDataTableShPtr& dataPtr,
                                            const bool dataChanged,
                                            const JSONLocation& prop_loc,
@@ -91,14 +91,14 @@ void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
                                          RenderProperty<uint64_t>& id,
                                          const bool dataChanged,
                                          const JSONLocation& prop_loc) {
-  if (mark._ctx->doHitTest()) {
+  if (mark._ctx.doHitTest()) {
     auto propName = id.getName();
 
     const auto prevPath = id.getJsonPath();
     auto id_loc = prop_loc.getMember(propName.c_str());
     if (id_loc.isValid()) {
       const auto idJsonPath = id_loc.getPathRef();
-      if (!mark._ctx->isJSONCacheUpToDate(prevPath, id_loc)) {
+      if (!mark._ctx.isJSONCacheUpToDate(prevPath, id_loc)) {
         RUNTIME_EX_ASSERT(id_loc.isObject(),
                           RapidJSONUtils::createJsonParseError(
                               id_loc,
@@ -176,7 +176,7 @@ BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
 }
 
 BaseMark::BaseMark(GeomType geomType,
-                   const QueryRendererContextShPtr& ctx,
+                   QueryRendererContext& ctx,
                    const JSONLocation& obj_loc,
                    QueryDataTableBaseType baseType,
                    bool mustUseDataRef)
@@ -316,7 +316,7 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
   const auto from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
   QueryDataTableShPtr currDataPtr;
   if (from_loc.isValid()) {
-    if (!_ctx->isJSONCacheUpToDate(_dataPtrJsonPath, from_loc)) {
+    if (!_ctx.isJSONCacheUpToDate(_dataPtrJsonPath, from_loc)) {
       RUNTIME_EX_ASSERT(from_loc.isObject(),
                         RapidJSONUtils::createJsonParseError(
                             from_loc, "Mark data reference must be an object."));
@@ -329,7 +329,7 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
               "Mark data reference must contain a \"" +
                   std::string(JSONSchema_v1::Marks::kDataProp) + "\" string property."));
 
-      currDataPtr = _ctx->getDataTable(data_loc.getString());
+      currDataPtr = _ctx.getDataTable(data_loc.getString());
       RUNTIME_EX_ASSERT(currDataPtr,
                         RapidJSONUtils::createJsonParseError(
                             data_loc,
@@ -377,7 +377,7 @@ void BaseMark::_initTransformsFromJSONObj(
     const std::vector<CoordAttrInfo2d>& coord_props) {
   const auto xform_loc = obj_loc.getMember(JSONSchema_v1::Marks::kTransformProp);
   if (xform_loc.isValid()) {
-    if (!_ctx->isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc)) {
+    if (!_ctx.isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc)) {
       RUNTIME_EX_ASSERT(xform_loc.isObject(),
                         RapidJSONUtils::createJsonParseError(
                             xform_loc, "Mark transform reference must be an object."));
@@ -395,7 +395,7 @@ void BaseMark::_initTransformsFromJSONObj(
                               std::string(JSONSchema_v1::Marks::kProjectionProp) +
                               "\" member of a mark transform must be a string.");
         const auto projectionName = proj_loc.getString();
-        const auto projectionPtr = _ctx->getProjection(projectionName);
+        const auto projectionPtr = _ctx.getProjection(projectionName);
         RUNTIME_EX_ASSERT(
             projectionPtr,
             RapidJSONUtils::createJsonParseError(proj_loc,
@@ -608,11 +608,11 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
 
 bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   bool rtn = false;
-  if (!_ctx->isJSONCacheUpToDate(_jsonPath, obj_loc)) {
+  if (!_ctx.isJSONCacheUpToDate(_jsonPath, obj_loc)) {
     const auto dataChanged = BaseMark::_initFromJSONObj(obj_loc, false);
     _initPropertiesFromJSONObj(obj_loc, dataChanged, false);
     _initTransformsFromJSONObj(obj_loc, getCoordProps());
-    _initGpuResources(_ctx.get(), false);
+    _initGpuResources(_ctx, false);
     rtn = true;
   } else if (_jsonPath != obj_loc.getPathRef()) {
     // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we
@@ -706,7 +706,7 @@ void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& 
                       std::string(*this) + ": Cannot find a properly defined \"" +
                           colorFuncName + "\" function in the fragment shader.");
 
-    auto scalePtr = _ctx->getScale(getAccumulatorScaleName());
+    auto scalePtr = _ctx.getScale(getAccumulatorScaleName());
 
     std::string accumSrc = scalePtr->getAccumulator1stPassFragSrc();
 
@@ -733,16 +733,16 @@ void BaseMark::_bindUniformProperties(GLShader* activeShader) {
 }
 
 void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
-  if (_ctx->doHitTest() && _dataPtr) {
+  if (_ctx.doHitTest() && _dataPtr) {
     auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
     auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     if (sqlDataPtr && jsonDataPtr) {
       auto tableId = sqlDataPtr->getPrimaryTableId();
-      auto idx = _ctx->getDataIndex(jsonDataPtr->getNameRef());
+      auto idx = _ctx.getDataIndex(jsonDataPtr->getNameRef());
       CHECK(idx >= 0 && idx < 31);
       activeShader->setUniformAttribute("uTableId", tableId);
       activeShader->setUniformAttribute("uDataId", idx);
-      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx->getNodeIdx()));
+      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx.getNodeIdx()));
     }
   }
 }
@@ -869,8 +869,8 @@ std::set<GpuId> BaseMark::_initUnusedGpus() const {
   return unusedGpus;
 }
 
-void BaseMark::_initGpuResources(const QueryRendererContext* ctx, bool initializing) {
-  auto& qrmPerGpuData = ctx->getRootGpuCache().getRootPerGpuData();
+void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializing) {
+  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
 
   int numGpus = _perGpuData.size();
   bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr ||
@@ -1144,7 +1144,7 @@ void BaseMark::_buildStrokeVAO(PerGpuData& gpuData) {
 void BaseMark::_unsubscribeFromProjectionEvent() {
   auto projectionPtr = _activeProjection.lock();
   if (projectionPtr && _projectionRefSubscriptionId) {
-    _ctx->unsubscribeFromRefEvent(
+    _ctx.unsubscribeFromRefEvent(
         RefEventType::ALL, projectionPtr, _projectionRefSubscriptionId);
     _projectionRefSubscriptionId = 0;
   }
@@ -1157,7 +1157,7 @@ void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr)
                       std::placeholders::_1,
                       std::placeholders::_2);
   _projectionRefSubscriptionId =
-      _ctx->subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
+      _ctx.subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
 }
 
 void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
@@ -1464,13 +1464,13 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     boost::replace_first(
         shaderSrc,
         "<colorConvertSubroutines>",
-        _ctx->getShaderBuilder()->getTemplate("Marks/colorConvertSubroutines.glsl"));
+        _ctx.getShaderBuilder()->getTemplate("Marks/colorConvertSubroutines.glsl"));
   }
 
   // now update id property, which is not generally found in the
   // _vboProps/_ssboProps/_uniformProps structs
   bool useUniformId = true;
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     useUniformId = !(_id.hasVboPtr() || _id.hasSsboPtr());
   }
   for (auto& shaderSrc : shaderSrcs) {
@@ -1630,7 +1630,7 @@ void BaseMark::_unsubscribeFromDataEvent() {
   if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
   }
 }
@@ -1642,7 +1642,7 @@ void BaseMark::_subscribeToDataEvent() {
   CHECK(dataJSONPtr);
   auto cb = std::bind(
       &BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
 }
 
 }  // namespace QueryRenderer

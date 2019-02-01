@@ -44,8 +44,7 @@ void buildAggDependencyGraph(AggXform::OperatorMap_by_NameAndType& opNameTypeMap
 
 }  // namespace
 
-AggXform::AggXform(const QueryRendererContextShPtr& ctx,
-                   const QueryDataTableShPtr& dataPtr)
+AggXform::AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr)
     : BaseXform(ctx, dataPtr) {}
 
 void AggXform::_initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
@@ -146,7 +145,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     const auto colName = std::string(field_item_loc.getString());
     const bool attrExistsInData = _dataPtr->hasAttribute(colName);
     QueryDataLayoutShPtr distribAggLayout =
-        (!attrExistsInData && (_ctx->isAggregatorRender() || _ctx->isLeafRender())
+        (!attrExistsInData && (_ctx.isAggregatorRender() || _ctx.isLeafRender())
              ? getDataLayoutForAttribute(_dataPtr, colName)
              : nullptr);
     RUNTIME_EX_ASSERT(
@@ -330,7 +329,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
 
 void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {
   const auto& aggMap =
-      _ctx->getAggDataMapRef(QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+      _ctx.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
 
   auto& opNameTypeMap = _ops.get<OpByNameAndType>();
   auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();

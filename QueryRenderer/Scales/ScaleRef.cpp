@@ -9,7 +9,7 @@ using ::GfxDriver::ColorHSL;
 using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 
-BaseScaleRef::BaseScaleRef(const QueryRendererContextShPtr& ctx,
+BaseScaleRef::BaseScaleRef(QueryRendererContext& ctx,
                            const ScaleShPtr& scalePtr,
                            BaseRenderProperty* rndrProp)
     : _ctx(ctx), _scalePtr(scalePtr), _rndrPropPtr(rndrProp) {}
@@ -151,7 +151,7 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
     }
   }
 
-  _scalePtr->_initGpuResources(_ctx.get(), true);
+  _scalePtr->_initGpuResources(_ctx, true);
 
   if (accumulates) {
     _rndrPropPtr->_setAccumulatorFromScale(_scalePtr);
@@ -166,7 +166,7 @@ void BaseScaleRef::_deleteScalePtr() {
 }
 
 std::string BaseScaleRef::_printInfo() const {
-  std::string rtn = std::string(_ctx->getRenderSession());
+  std::string rtn = std::string(_ctx.getRenderSession());
   if (_scalePtr) {
     rtn += ", scale reference: " + std::string(*_scalePtr);
   }

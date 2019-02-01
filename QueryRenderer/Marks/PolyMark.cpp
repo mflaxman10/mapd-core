@@ -30,7 +30,7 @@ inline std::string getStrokeBlockName() {
 }
 }  // namespace
 
-PolyMark::PolyMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx)
+PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::POLYS, ctx, obj_loc, QueryDataTableBaseType::POLY, true)
     , _fillColor(this, "fillColor", ctx, true, false)
     , _fillOpacity(this, "fillOpacity", ctx, true, false)
@@ -58,7 +58,7 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr&
                       &_miterLimit};
 
   // TODO(scb): move id management to BaseMark
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     _usedFillProps.insert(&_id);
     _usedStrokeProps.insert(&_id);
   }
@@ -66,7 +66,7 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr&
   _usedStrokePropsConst.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx.get(), true);
+  _initGpuResources(_ctx, true);
   _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
@@ -92,7 +92,7 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
@@ -101,7 +101,7 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        _ctx,
+                                        &_ctx,
                                         _dataPtr,
                                         dataChanged,
                                         std::placeholders::_1,
@@ -364,15 +364,14 @@ bool PolyMark::_doStroke() {
 }
 
 void PolyMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
     return;
   }
 
   std::vector<std::string> polyShaders, lineShaders;
   bool doFill = _doFill();
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
   if (doFill) {
     polyShaders = {builder->getTemplate("Marks/polyTemplate.vert"),
                    builder->getTemplate("Marks/polyTemplate.frag")};
@@ -528,10 +527,10 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx->getViewProjMatrix().getDataArrayRef());
+                                    _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
-void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) {
   std::set<BaseRenderProperty*> props(_usedFillProps);
@@ -757,7 +756,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 }
 
 PolyMark::operator std::string() const {
-  return "PolyMark " + std::string(_ctx->getRenderSession());
+  return "PolyMark " + std::string(_ctx.getRenderSession());
 }
 
 void PolyMark::_configureRendererForStencilThenCoverStage(

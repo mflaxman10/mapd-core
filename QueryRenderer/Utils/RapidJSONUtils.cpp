@@ -73,14 +73,14 @@ std::string RapidJSONUtils::getObjAsString(const rapidjson::Value& obj) {
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& obj_loc,
                                                         std::string&& errStr) {
-  return JSONRefErrorLogger(obj_loc.getCtx(), obj_loc.getPathRef(), std::move(errStr));
+  return JSONRefErrorLogger(obj_loc.getCtxRef(), obj_loc.getPathRef(), std::move(errStr));
 }
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(
     const QueryRendererContext& ctx,
     const rapidjson::Pointer& obj_path,
     std::string&& errStr) {
-  return JSONRefErrorLogger(&ctx, obj_path, std::move(errStr));
+  return JSONRefErrorLogger(ctx, obj_path, std::move(errStr));
 }
 
 QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& obj_loc,

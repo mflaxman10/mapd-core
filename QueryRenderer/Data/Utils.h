@@ -44,7 +44,7 @@ std::string getSourcedDataTableNameFromJSONObj(const JSONLocation& json_loc);
 std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONObj(
     const JSONLocation& json_loc);
 QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
-                                    const QueryRendererContextShPtr& ctx,
+                                    QueryRendererContext& ctx,
                                     const std::string& name = "");
 
 QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& inDataPtr,

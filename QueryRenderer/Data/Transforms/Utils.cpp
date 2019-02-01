@@ -6,10 +6,10 @@
 
 namespace QueryRenderer {
 
-XformShPtr createTransform(const QueryRendererContextShPtr& ctx,
+XformShPtr createTransform(const QueryRendererContext& ctx,
                            const QueryDataTableShPtr& sourceDataPtr,
                            const JSONLocation& obj_loc) {
-  CHECK(ctx && sourceDataPtr);
+  CHECK(sourceDataPtr);
   RUNTIME_EX_ASSERT(obj_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         obj_loc, "Transforms must be defined by an array"));

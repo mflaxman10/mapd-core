@@ -27,7 +27,7 @@ class QueryRenderer;
 using QueryRendererUqPtr = std::unique_ptr<QueryRenderer>;
 
 class QueryRendererContext;
-using QueryRendererContextShPtr = std::shared_ptr<QueryRendererContext>;
+using QueryRendererContextUqPtr = std::unique_ptr<QueryRendererContext>;
 
 class RootCache;
 

@@ -89,7 +89,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
   }
 }
 
-SqlQueryDataTableJSON::SqlQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
+SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
                                              const std::string& name,
                                              const JSONLocation& json_loc)
     : BaseQueryDataTableVBO(QueryDataTableType::SQLQUERY)
@@ -269,7 +269,7 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
   if (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate()) {
     // sql changed, re-run the query
-    _runQueryAndInitResources(_ctx->getRootGpuCache(), true, &json_loc);
+    _runQueryAndInitResources(_ctx.getRootGpuCache(), true, &json_loc);
   } else {
     _layoutChanged = false;
   }
@@ -411,7 +411,7 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
   return nullptr;
 }
 
-DataTable::DataTable(const QueryRendererContextShPtr& ctx,
+DataTable::DataTable(QueryRendererContext& ctx,
                      const std::string& name,
                      const JSONLocation& json_loc,
                      QueryDataTableType type,
@@ -421,7 +421,7 @@ DataTable::DataTable(const QueryRendererContextShPtr& ctx,
     , BaseQueryDataTableJSON(ctx, name, json_loc)
     , _vboType(vboType)
     , _numRows(0) {
-  _initGpuResources(ctx->getRootGpuCache());
+  _initGpuResources(ctx.getRootGpuCache());
   _buildColumnsFromJSONObj(json_loc, buildIdColumn);
 }
 

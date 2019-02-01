@@ -19,7 +19,7 @@ template <typename DomainType, typename RangeType>
 class Scale : public BaseScale {
  public:
   Scale(const JSONLocation& json_loc,
-        const QueryRendererContextShPtr& ctx,
+        QueryRendererContext& ctx,
         const QueryDataType domainDataType,
         const QueryDataType rangeDataType,
         const std::string& name = "",
@@ -90,8 +90,8 @@ class Scale : public BaseScale {
 
     std::string shaderCode;
     if (hasPctAccum) {
-      shaderCode = _ctx->getShaderBuilder()->getTemplate(
-          "Scales/accumulatorScalePct_1stPass.vert");
+      shaderCode =
+          _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScalePct_1stPass.vert");
 
       if (!ignoreAccumAttrs) {
         updatePctAccumulatorShaderSrc(
@@ -113,20 +113,20 @@ class Scale : public BaseScale {
     } else {
       switch (scaleShader) {
         case ScaleShaderType::QUANTITATIVE:
-          shaderCode = _ctx->getShaderBuilder()->getTemplate(
+          shaderCode = _ctx.getShaderBuilder()->getTemplate(
               "Scales/quantitativeScaleTemplate.vert");
           break;
         case ScaleShaderType::ORDINAL:
           shaderCode =
-              _ctx->getShaderBuilder()->getTemplate("Scales/ordinalScaleTemplate.vert");
+              _ctx.getShaderBuilder()->getTemplate("Scales/ordinalScaleTemplate.vert");
           break;
         case ScaleShaderType::QUANTIZE:
           shaderCode =
-              _ctx->getShaderBuilder()->getTemplate("Scales/quantizeScaleTemplate.vert");
+              _ctx.getShaderBuilder()->getTemplate("Scales/quantizeScaleTemplate.vert");
           break;
         case ScaleShaderType::THRESHOLD:
           shaderCode =
-              _ctx->getShaderBuilder()->getTemplate("Scales/thresholdScaleTemplate.vert");
+              _ctx.getShaderBuilder()->getTemplate("Scales/thresholdScaleTemplate.vert");
           break;
         default:
           THROW_RUNTIME_EX(std::string(*this) +
@@ -182,7 +182,7 @@ class Scale : public BaseScale {
     bool domainRangeUpdated = false;
     bool cacheUpdated = false;
 
-    if (!_ctx->isJSONCacheUpToDate(_jsonPath, json_loc)) {
+    if (!_ctx.isJSONCacheUpToDate(_jsonPath, json_loc)) {
       cacheUpdated = true;
       RUNTIME_EX_ASSERT(
           json_loc.isObject(),

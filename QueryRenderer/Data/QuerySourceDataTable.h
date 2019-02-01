@@ -11,7 +11,7 @@ namespace QueryRenderer {
 
 class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTableJSON {
  public:
-  QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
+  QuerySourceDataTable(QueryRendererContext& ctx,
                        const std::string& name,
                        const JSONLocation& json_loc);
   ~QuerySourceDataTable();
@@ -46,7 +46,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
                                         value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(_xformPtr);
-    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
+    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
 
     RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                       createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -59,14 +59,14 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
       LOG_IF(INFO, !evalResult.eval_finished)
           << "Distributed transform evaluation for output \"" << attr
           << "\" will be continued on the "
-          << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
+          << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
       return evalResult.vector;
     }
     auto evalResult = opPtr->evaluateValue<T>(_name, &mappedBuffers);
     LOG_IF(INFO, !evalResult.eval_finished)
         << "Distributed transform evaluation for output \"" << attr
         << "\" will be continued on the "
-        << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
+        << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
     return {evalResult.value};
   }
 
@@ -76,7 +76,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CHECK(_xformPtr);
     std::vector<T> rtnvals;
 
-    CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
+    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                         createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -94,7 +94,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
       LOG_IF(INFO, !evalResult.eval_finished)
           << "Distributed transform evaluation for output \"" << attr
           << "\" will be continued on the "
-          << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
+          << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
 
       rtnvals.push_back(evalResult.value);
     }

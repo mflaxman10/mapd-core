@@ -58,13 +58,13 @@ class QueryRendererContext {
   bool supportsInt64() const { return _qrmGpuCache.supportsInt64(); }
   size_t numSamples() const { return _qrmGpuCache.getNumSamples(); }
 
-  Executor* getExecutor() { return executor_; }
-  QueryParseCB getQueryParseFunc() { return parseFunc_; }
-  QueryExecCB getQueryExecutionFunc() { return execFunc_; }
+  Executor* getExecutor() const { return executor_; }
+  QueryParseCB getQueryParseFunc() const { return parseFunc_; }
+  QueryExecCB getQueryExecutionFunc() const { return execFunc_; }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
   int16_t getNodeIdx() const { return nodeIdx_; }
 
-  const rapidjson::Value* getJsonCachePtr() { return _jsonCache.get(); }
+  const rapidjson::Value* getJsonCachePtr() const { return _jsonCache.get(); }
 
   inline RootCache& getRootGpuCache() { return _qrmGpuCache; }
   inline const RootCache& getRootGpuCache() const { return _qrmGpuCache; }
@@ -83,7 +83,7 @@ class QueryRendererContext {
   ScaleShPtr getScale(const std::string& scaleConfigName) const;
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
-                           const JSONLocation& obj_loc);
+                           const JSONLocation& obj_loc) const;
   JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 
@@ -139,7 +139,7 @@ class QueryRendererContext {
                                 const std::string& tableName,
                                 const std::string& attrName,
                                 const std::string& opType,
-                                const DistribDataAggMode aggMode);
+                                const DistribDataAggMode aggMode) const;
   void setAggDataMap(const AggDataMap& aggMap, const DistribDataAggMode aggMode);
   void setAggData(const std::string& evaluatorName,
                   const std::string& tableName,
@@ -149,6 +149,10 @@ class QueryRendererContext {
                   const DistribDataAggMode aggMode);
 
   std::string getVegaMetaData() const;
+
+  // non-copyable
+  QueryRendererContext(const QueryRendererContext&) = delete;
+  QueryRendererContext& operator=(const QueryRendererContext&) = delete;
 
   friend class QueryRenderer;
 

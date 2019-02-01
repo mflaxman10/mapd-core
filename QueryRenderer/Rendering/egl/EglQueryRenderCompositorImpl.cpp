@@ -1229,7 +1229,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
                                           PerPassGpuCBFunc perPassGpuOverrideCB,
                                           PassCompleteCBFunc passCompleteOverrideCB) {
 #ifdef HAVE_CUDA
-  QueryRendererContext* ctx = queryRenderer->getContext();
+  const auto& ctx = queryRenderer->getContext();
 
   ScopeGuard compositeStateHolder = [this] {
     _perPassGpuOverrideCB = nullptr;
@@ -1237,10 +1237,10 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
     _qrmPerGpuDataPtr = nullptr;
   };
 
-  _qrmPerGpuDataPtr = &(ctx->getRootGpuCache().getRootPerGpuData());
+  _qrmPerGpuDataPtr = &(ctx.getRootGpuCache().getRootPerGpuData());
 
-  const auto doHitTest = ctx->doHitTest();
-  // const auto doDepthTest = ctx->doDepthTest();
+  const auto doHitTest = ctx.doHitTest();
+  // const auto doDepthTest = ctx.doDepthTest();
   const auto doMultiSample = getNumSamples() > 1;
 
   if (_rebuildCudaConsumedRsrcs) {

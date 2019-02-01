@@ -21,15 +21,12 @@ class JSONRefObject {
   std::string getName() const { return _name; }
   const std::string& getNameRef() const { return _name; }
   const rapidjson::Pointer& getJsonPathRef() const { return _jsonPath; }
-  const QueryRendererContext& getQueryRendererContext() const {
-    CHECK(_ctx);
-    return *_ctx;
-  }
+  const QueryRendererContext& getQueryRendererContext() const { return _ctx; }
 
   rapidjson::Value toJSON(rapidjson::Document::AllocatorType* allocator = nullptr) const;
 
  protected:
-  JSONRefObject(const QueryRendererContextShPtr& ctx,
+  JSONRefObject(QueryRendererContext& ctx,
                 const RefType refType,
                 const std::string& name,
                 const rapidjson::Pointer& jsonPath)
@@ -39,7 +36,7 @@ class JSONRefObject {
     return JSONRefErrorLogger(*this, std::move(err_str));
   }
 
-  QueryRendererContextShPtr _ctx;
+  QueryRendererContext& _ctx;
   std::string _name;
   rapidjson::Pointer _jsonPath;
 

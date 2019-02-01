@@ -89,7 +89,7 @@ size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxt
     const std::unique_ptr<AnyDataType>& pctCatValPtr) {
   CHECK(scalePtr);
   if (pctCatValPtr) {
-    const auto supports_int64 = scalePtr->_ctx->supportsInt64();
+    const auto supports_int64 = scalePtr->_ctx.supportsInt64();
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
@@ -193,7 +193,7 @@ void BaseScale::bindPctAccumulatorUniforms(
 }
 
 BaseScale::BaseScale(const JSONLocation& json_loc,
-                     const QueryRendererContextShPtr& ctx,
+                     QueryRendererContext& ctx,
                      const std::string& name,
                      const ScaleType type,
                      const bool allowsAccumulator,
@@ -354,7 +354,7 @@ std::string BaseScale::getAccumulator1stPassFragSrc() const {
   CHECK(hasAccumulator() && _perGpuData.size());
 
   std::string fragSrc =
-      _ctx->getShaderBuilder()->getTemplate("Scales/accumulatorScale_1stPass.frag");
+      _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScale_1stPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _name);
   boost::replace_all(
@@ -370,12 +370,12 @@ void BaseScale::accumulationPreRender(const GpuId& gpuId) {
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   size_t textureArraySize = getNumAccumulatorTextures();
-  auto compositorPtr = _ctx->getCompositorPtr();
+  auto compositorPtr = _ctx.getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
-      txPool.getInactiveAccumTx(_ctx->getWidth(), _ctx->getHeight(), textureArraySize);
+      txPool.getInactiveAccumTx(_ctx.getWidth(), _ctx.getHeight(), textureArraySize);
 }
 
 void BaseScale::accumulationPostRender(const GpuId& gpuId) {
@@ -384,7 +384,7 @@ void BaseScale::accumulationPostRender(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  auto compositorPtr = _ctx->getCompositorPtr();
+  auto compositorPtr = _ctx.getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
   txPool.setAccumTxInactive(itr->second.accumulatorTexPtrArray);
 
@@ -430,7 +430,7 @@ void BaseScale::renderAccumulation(
   ::GfxDriver::GL::GLTexture2dShPtr extentTx;
   if (_accumType == AccumulatorType::DENSITY &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
-    auto compositorPtr = _ctx->getCompositorPtr();
+    auto compositorPtr = _ctx.getCompositorPtr();
     auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
 
     // there should only be 1 accumulation texture when the accumulation
@@ -557,7 +557,7 @@ void BaseScale::renderAccumulation(
   glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
-    auto compositorPtr = _ctx->getCompositorPtr();
+    auto compositorPtr = _ctx.getCompositorPtr();
     auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
     accumTxPool.setExtentsTxInactive(extentTx);
   }
@@ -586,7 +586,7 @@ void BaseScale::bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
 }
 
 std::string BaseScale::_printInfo() const {
-  return "(name: " + _name + ") " + std::string(_ctx->getRenderSession());
+  return "(name: " + _name + ") " + std::string(_ctx.getRenderSession());
 }
 
 bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
@@ -594,7 +594,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
   CHECK(json_loc.isValid() && json_loc.isObject())
       << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
 
-  auto type = getScaleAccumulatorTypeFromJSONObj(json_loc, *_ctx);
+  auto type = getScaleAccumulatorTypeFromJSONObj(json_loc, _ctx);
   bool rtn;
 
   if (type != AccumulatorType::UNDEFINED) {
@@ -760,7 +760,7 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
     // clean out the gpu resources if the scale has changed to not be an accumulator
     _clearResources();
     _perGpuData.clear();
-    _ctx->removeAccumulatorScale(_name);
+    _ctx.removeAccumulatorScale(_name);
   }
 
   return rtn || _pctAccumChanged;
@@ -848,7 +848,7 @@ void BaseScale::_bindUniformsToRenderer(
 ::GfxDriver::GL::GLShaderShPtr BaseScale::_buildAccumulatorShader(
     ::GfxDriver::GL::GLResourceManager& rsrcMgr,
     size_t numTextures) {
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
   std::string vertSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.vert");
   std::string fragSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.frag");
 
@@ -869,7 +869,7 @@ void BaseScale::_bindUniformsToRenderer(
                               builder->addExtensionAndPreprocessorInfo(fragSrc));
 }
 
-void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) {
+void BaseScale::_initGpuResources(QueryRendererContext& ctx, bool initializing) {
   if (!hasAccumulator()) {
     return;
   }
@@ -885,7 +885,7 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
     auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
     bufferLayout->addAttribute<float, 2>("pos");
 
-    for (auto& itr : _ctx->getRootGpuCache().getRootPerGpuData()) {
+    for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                      std::forward_as_tuple(itr->getGpuId()),
                                      std::forward_as_tuple(*itr));
@@ -905,7 +905,7 @@ void BaseScale::_initGpuResources(QueryRendererContext* ctx, bool initializing) 
       gpuData.vao = rsrcMgr.createVertexArray({{gpuData.rectvbo, {}}});
     }
 
-    ctx->addAccumulatorScale(_name);
+    ctx.addAccumulatorScale(_name);
     _justBuilt = true;
   } else if (!_justBuilt &&
              (hasNumAccumulatorValsChanged() || hasAccumulatorTypeChanged())) {
@@ -1059,7 +1059,7 @@ void BaseScale::_clearResources() {
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
       ctx_guard.activate(&gpuData.second.getDeviceContext());
-      auto compositorPtr = _ctx->getCompositorPtr();
+      auto compositorPtr = _ctx.getCompositorPtr();
       auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
     }

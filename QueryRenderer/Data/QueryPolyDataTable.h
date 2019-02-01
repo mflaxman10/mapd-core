@@ -172,7 +172,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
 class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:
-  SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
+  SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
   ~SqlQueryPolyDataTableJSON();
@@ -234,7 +234,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
  public:
   static std::string defaultPolyDataColumnName;
 
-  PolyDataTable(const QueryRendererContextShPtr& ctx,
+  PolyDataTable(QueryRendererContext& ctx,
                 const std::string& name,
                 const JSONLocation& json_loc,
                 QueryDataTableType type,

@@ -33,7 +33,7 @@ class BaseScale : public JSONRefObject {
   enum class ScaleShaderType { QUANTITATIVE = 0, ORDINAL, QUANTIZE, THRESHOLD };
 
   BaseScale(const JSONLocation& json_loc,
-            const QueryRendererContextShPtr& ctx,
+            QueryRendererContext& ctx,
             const std::string& name = "",
             const ScaleType type = ScaleType::UNDEFINED,
             const bool allowsAccumulator = false,
@@ -308,7 +308,7 @@ class BaseScale : public JSONRefObject {
   bool _justBuilt;
   bool _markedForDeletion;
 
-  void _initGpuResources(QueryRendererContext* ctx, bool initializing);
+  void _initGpuResources(QueryRendererContext& ctx, bool initializing);
   void _postJSONUpdate();
 
   ::GfxDriver::GL::GLShaderShPtr _buildAccumulatorShader(

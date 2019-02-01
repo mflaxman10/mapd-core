@@ -30,14 +30,14 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
 
     const auto scale_loc = obj_loc.getMember(JSONSchema_v1::Marks::kScaleProp);
     if (scale_loc.isValid()) {
-      if (!_ctx->isJSONCacheUpToDate(_scaleJsonPath, scale_loc)) {
+      if (!_ctx.isJSONCacheUpToDate(_scaleJsonPath, scale_loc)) {
         RUNTIME_EX_ASSERT(
             _useScale,
             RapidJSONUtils::createJsonParseError(
                 scale_loc,
                 "Render property \"" + _name + "\" does not support scale references."));
         updateScale = true;
-      } else if (_scalePtr && _ctx->getScale(_scalePtr->getName()) != _scalePtr) {
+      } else if (_scalePtr && _ctx.getScale(_scalePtr->getName()) != _scalePtr) {
         updateScale = true;
       }
 
@@ -53,7 +53,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
       // need to clear out the value path
       _valueJsonPath = rapidjson::Pointer();
 
-      if (!_ctx->isJSONCacheUpToDate(_fieldJsonPath, field_loc) || dataPtr != _dataPtr) {
+      if (!_ctx.isJSONCacheUpToDate(_fieldJsonPath, field_loc) || dataPtr != _dataPtr) {
         RUNTIME_EX_ASSERT(
             dataPtr != nullptr,
             RapidJSONUtils::createJsonParseError(
@@ -77,7 +77,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
 
     const auto value_loc = obj_loc.getMember(JSONSchema_v1::Marks::kValueProp);
     if (value_loc.isValid()) {
-      if (!_ctx->isJSONCacheUpToDate(_valueJsonPath, value_loc)) {
+      if (!_ctx.isJSONCacheUpToDate(_valueJsonPath, value_loc)) {
         _initValueFromJSONObj(value_loc, hasScale, !hasData);
       } else if (!hasData && _vboInitType == VboInitType::FROM_DATAREF) {
         if (!hasScale) {
@@ -125,7 +125,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
           if (_flexibleType || !_inType) {
             _outType = _inType;
           } else {
-            _outType = _createDefaultType(_ctx->getRootGpuCache());
+            _outType = _createDefaultType(_ctx.getRootGpuCache());
           }
           _setShaderDirty();
         }
@@ -215,8 +215,7 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
                         this,
                         std::placeholders::_1,
                         std::placeholders::_2);
-    _dataRefSubscriptionId =
-        _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+    _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
 
     _setPropsDirty();  // if the data reference changed in any way, be sure to set the
                        // props dirty to rebuild the vao
@@ -374,7 +373,7 @@ void BaseRenderProperty::addToVboAttrMap(
 void BaseRenderProperty::bindUniformScaleToRenderer(
     ::GfxDriver::GL::GLShader* activeShader) const {
   if (_decimalExpScale > 0 && _outType) {
-    if (_ctx->supportsInt64()) {
+    if (_ctx.supportsInt64()) {
       activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
     } else {
       activeShader->setUniformAttribute<unsigned int>(
@@ -383,10 +382,10 @@ void BaseRenderProperty::bindUniformScaleToRenderer(
   }
 }
 
-bool BaseRenderProperty::initGpuResources(const QueryRendererContext* ctx,
+bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
                                           const std::set<GpuId>& usedGpus,
                                           const std::set<GpuId>& unusedGpus) {
-  auto& qrmPerGpuData = ctx->getRootGpuCache().getRootPerGpuData();
+  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
 
   bool reset = false;
   for (auto gpuId : usedGpus) {
@@ -455,7 +454,7 @@ void BaseRenderProperty::_setPropsDirty() {
 std::string BaseRenderProperty::_printInfo() const {
   return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
          "\", parent mark type: " + to_string(_prntMark->getType()) + ") " +
-         std::string(_ctx->getRenderSession());
+         std::string(_ctx.getRenderSession());
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(
@@ -488,7 +487,7 @@ bool BaseRenderProperty::_initBuffers(
   }
   auto unusedGpus = _initUnusedGpus(bufferMap);
 
-  auto rtn = initGpuResources(_ctx.get(), usedGpus, unusedGpus);
+  auto rtn = initGpuResources(_ctx, usedGpus, unusedGpus);
   if (!rtn) {
     return false;
   }
@@ -647,7 +646,7 @@ void BaseRenderProperty::_clearAccumulatorFromScale(const ScaleShPtr& scalePtr) 
 
 void BaseRenderProperty::_unsubscribeFromScaleEvent(const ScaleShPtr& scalePtr) {
   if (scalePtr && _scaleRefSubscriptionId) {
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, scalePtr, _scaleRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, scalePtr, _scaleRefSubscriptionId);
     _scaleRefSubscriptionId = 0;
   }
 }
@@ -656,7 +655,7 @@ void BaseRenderProperty::_unsubscribeFromDataEvent() {
   if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
   }
 }
@@ -669,7 +668,7 @@ void BaseRenderProperty::_updateScalePtr(const ScaleShPtr& scalePtr) {
 template <>
 RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
                                               const std::string& name,
-                                              const QueryRendererContextShPtr& ctx,
+                                              QueryRendererContext& ctx,
                                               const bool useScale,
                                               const bool flexibleType,
                                               const bool allowsAccumulatorScale,
@@ -687,7 +686,7 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
     , _offset() {
   _resetValue();
 
-  auto& rootGpuCache = ctx->getRootGpuCache();
+  auto& rootGpuCache = ctx.getRootGpuCache();
   _inType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
   _outType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
 }
@@ -835,7 +834,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
     RUNTIME_EX_ASSERT(type == QueryDataType::COLOR || type == QueryDataType::INT ||
                           type == QueryDataType::UINT,
                       JSONRefErrorLogger(
-                          _ctx.get(),
+                          _ctx,
                           value_path,
                           "value for color property \"" + _name +
                               "\" must be a string or a color packed into an int/uint."));
@@ -846,7 +845,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
       try {
         color.initFromPackedUInt(num);
       } catch (::GfxDriver::RenderError& err) {
-        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx.get(),
+        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx,
                                             value_path,
                                             "The packed color " + std::to_string(num) +
                                                 " is not a valid packed color. " +
@@ -860,7 +859,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
 
 template <typename T>
 static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::ColorType colorType,
-                                         const QueryRendererContextShPtr& ctx,
+                                         QueryRendererContext& ctx,
                                          const ScaleShPtr& scalePtr,
                                          BaseRenderProperty* rndrProp) {
   switch (colorType) {
@@ -1104,8 +1103,7 @@ void EnumRenderProperty::_validateValue(const bool hasScale,
   if (_uniformVal.getType() == QueryDataType::STRING) {
     RUNTIME_EX_ASSERT(
         _stringConvertFunc != nullptr,
-        JSONRefErrorLogger(
-            _ctx.get(), value_path, "Enum property does not support strings."));
+        JSONRefErrorLogger(_ctx, value_path, "Enum property does not support strings."));
 
     auto strval = _uniformVal.getStringVal();
     val = _stringConvertFunc(strval);
@@ -1113,7 +1111,7 @@ void EnumRenderProperty::_validateValue(const bool hasScale,
     RUNTIME_EX_ASSERT(
         val >= 0,
         JSONRefErrorLogger(
-            _ctx.get(), value_path, "Enum value " + strval + " is not supported."));
+            _ctx, value_path, "Enum value " + strval + " is not supported."));
   } else {
     val = _uniformVal.getVal<int>();
   }

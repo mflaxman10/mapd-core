@@ -25,7 +25,7 @@ inline std::string getLineBlockName() {
 }
 }  // namespace
 
-LineMark::LineMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx)
+LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::LINES, ctx, obj_loc, QueryDataTableBaseType::LINE, true)
     , _strokeColor(this, "strokeColor", ctx, true, true)
     , _strokeWidth(this, "strokeWidth", ctx)
@@ -50,13 +50,13 @@ LineMark::LineMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr&
                 &_miterLimit};
 
   // TODO(scb): move to id management to BaseMark
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     _usedProps.insert(&_id);
   }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx.get(), true);
+  _initGpuResources(_ctx, true);
   _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
@@ -80,7 +80,7 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
@@ -89,7 +89,7 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        _ctx,
+                                        &_ctx,
                                         _dataPtr,
                                         dataChanged,
                                         std::placeholders::_1,
@@ -302,8 +302,7 @@ bool LineMark::_doStroke() {
 }
 
 void LineMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
     return;
   }
@@ -311,7 +310,7 @@ void LineMark::_updateShader() {
   std::vector<std::string> lineShaders;
 
   bool doStroke = _doStroke();
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
   if (doStroke) {
     lineShaders = {builder->getTemplate("Marks/lineTemplate.vert"),
                    builder->getTemplate("Marks/lineTemplate.frag"),
@@ -450,10 +449,10 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx->getViewProjMatrix().getDataArrayRef());
+                                    _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
-void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) {
   for (auto prop : _usedProps) {
@@ -532,7 +531,7 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 }
 
 LineMark::operator std::string() const {
-  return "LineMark " + std::string(_ctx->getRenderSession());
+  return "LineMark " + std::string(_ctx.getRenderSession());
 }
 
 };  // namespace QueryRenderer

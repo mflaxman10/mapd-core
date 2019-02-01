@@ -78,11 +78,11 @@ void QueryRendererContext::_updateConfigGpuResources() {
   }
 
   for (auto& scalePtr : _scaleConfigMap) {
-    scalePtr->_initGpuResources(this, false);
+    scalePtr->_initGpuResources(*this, false);
   }
 
   for (auto& markItr : _markConfigs) {
-    markItr->_initGpuResources(this, false);
+    markItr->_initGpuResources(*this, false);
   }
 }
 
@@ -177,7 +177,7 @@ ScaleShPtr QueryRendererContext::getScale(const std::string& scaleConfigName) co
 }
 
 bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
-                                               const JSONLocation& obj_loc) {
+                                               const JSONLocation& obj_loc) const {
   if (!_jsonCache) {
     return false;
   }
@@ -551,11 +551,12 @@ std::string to_string(const QueryRendererContext::DistribDataAggMode mode) {
 }
 }  // namespace
 
-const AggDataList& QueryRendererContext::getAggData(const std::string& evaluatorName,
-                                                    const std::string& tableName,
-                                                    const std::string& attrName,
-                                                    const std::string& opType,
-                                                    const DistribDataAggMode aggMode) {
+const AggDataList& QueryRendererContext::getAggData(
+    const std::string& evaluatorName,
+    const std::string& tableName,
+    const std::string& attrName,
+    const std::string& opType,
+    const DistribDataAggMode aggMode) const {
   const auto used_agg_data = _getAggMapFromMode(aggMode);
   try {
     auto& tablemap = used_agg_data->at(evaluatorName);

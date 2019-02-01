@@ -171,8 +171,8 @@ class XformOp {
 
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
 
-  const QueryRendererContext* getRenderContext() const;
-  QueryRendererContext* getRenderContext();
+  const QueryRendererContext& getRenderContext() const;
+  QueryRendererContext& getRenderContextNonConst();
 
   const EvalResult evaluateInternal(const std::string& evavluatorName,
                                     CudaMappedBuffers* mappedBuffers);

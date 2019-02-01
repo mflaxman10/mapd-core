@@ -36,7 +36,7 @@ class BaseMark {
   using PropMap_by_Name = PropMap::index<PropertyName>::type;
 
   BaseMark(GeomType geomType,
-           const QueryRendererContextShPtr& ctx,
+           QueryRendererContext& ctx,
            const JSONLocation& obj_loc,
            QueryDataTableBaseType baseType,
            bool mustUseDataRef);
@@ -93,7 +93,7 @@ class BaseMark {
  protected:
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
-  static JSONLocation initPropFromJSONObj(const QueryRendererContextShPtr& ctx,
+  static JSONLocation initPropFromJSONObj(const QueryRendererContext* ctx,
                                           const QueryDataTableShPtr& dataPtr,
                                           const bool dataChanged,
                                           const JSONLocation& prop_loc,
@@ -155,7 +155,7 @@ class BaseMark {
   typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
 
   PerGpuDataMap _perGpuData;
-  QueryRendererContextShPtr _ctx;
+  QueryRendererContext& _ctx;
   QueryDataTableBaseType _baseType;
 
   rapidjson::Pointer _dataPtrJsonPath;
@@ -183,7 +183,7 @@ class BaseMark {
   void _initTransformsFromJSONObj(const JSONLocation& obj_loc,
                                   const std::vector<CoordAttrInfo2d>& coord_props);
 
-  void _initGpuResources(const QueryRendererContext* ctx, bool initializing = true);
+  void _initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
   void _postJSONUpdate() {}
 
   virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
@@ -224,7 +224,7 @@ class BaseMark {
 
   std::set<GpuId> _initUnusedGpus() const;
 
-  virtual void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+  virtual void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) = 0;
 

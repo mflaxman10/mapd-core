@@ -26,7 +26,7 @@ std::string getProjectionNameFromJSONObj(const JSONLocation& json_loc);
 ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc);
 
 ProjectionShPtr createProjection(const JSONLocation& json_loc,
-                                 const QueryRendererContextShPtr& ctx,
+                                 QueryRendererContext& ctx,
                                  const std::string& name = "",
                                  ProjectionType type = ProjectionType::UNDEFINED);
 }  // namespace QueryRenderer

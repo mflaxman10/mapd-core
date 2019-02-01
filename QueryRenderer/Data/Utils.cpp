@@ -110,7 +110,7 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
 }
 
 QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
-                                    const QueryRendererContextShPtr& ctx,
+                                    QueryRendererContext& ctx,
                                     const std::string& name) {
   std::string tableName(name);
   if (!tableName.length()) {
@@ -153,7 +153,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                              tableName,
                                              json_loc,
                                              tableTypes.second,
-                                             ctx->doHitTest(),
+                                             ctx.doHitTest(),
                                              DataTable::VboType::INTERLEAVED);
 
         case QueryDataTableBaseType::POLY:
@@ -161,7 +161,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                                  tableName,
                                                  json_loc,
                                                  tableTypes.second,
-                                                 ctx->doHitTest(),
+                                                 ctx.doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
 
         case QueryDataTableBaseType::LINE:
@@ -169,7 +169,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                                  tableName,
                                                  json_loc,
                                                  tableTypes.second,
-                                                 ctx->doHitTest(),
+                                                 ctx.doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
 
         default:

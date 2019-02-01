@@ -84,8 +84,7 @@ const RenderProperty<float>* getPropFromCoordType(
 }
 }  // namespace
 
-SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc,
-                                 const QueryRendererContextShPtr& ctx)
+SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::SYMBOLS, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
     , _shape(this,
              "shape",
@@ -129,14 +128,14 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc,
                 &_strokeWidth,
                 &_strokeOpacity};
 
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     _usedProps.insert(&_id);
   }
   _usedPropsConst.insert(_usedProps.cbegin(), _usedProps.cend());
 
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx.get(), true);
+  _initGpuResources(_ctx, true);
   _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
@@ -157,7 +156,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   const auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
@@ -166,7 +165,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        _ctx,
+                                        &_ctx,
                                         _dataPtr,
                                         dataChanged,
                                         std::placeholders::_1,
@@ -505,7 +504,7 @@ bool SymbolMark_Proc::_doStandardBlend() {
 }
 
 void SymbolMark_Proc::_buildShaderStrings(std::vector<std::string>& shaderSrcs) {
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
 
   boost::replace_first(
       shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -528,13 +527,12 @@ void SymbolMark_Proc::_buildShaderStrings(std::vector<std::string>& shaderSrcs) 
 }
 
 void SymbolMark_Proc::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
     return;
   }
 
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
 
 #ifdef HAVE_SPIRV
   builder->pushSpirv();
@@ -670,13 +668,13 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
   activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx->getViewProjMatrix().getDataArrayRef());
+                                    _ctx.getViewProjMatrix().getDataArrayRef());
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(
-    const QueryRendererContext* ctx,
+    const QueryRendererContext& ctx,
     const std::set<GpuId>& usedGpus,
     const std::set<GpuId>& unusedGpus) {
   for (auto prop : _usedProps) {
@@ -770,7 +768,7 @@ std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordProps() const {
 }
 
 SymbolMark_Proc::operator std::string() const {
-  return "SymbolMark_Proc " + std::string(_ctx->getRenderSession());
+  return "SymbolMark_Proc " + std::string(_ctx.getRenderSession());
 }
 
 }  // namespace QueryRenderer

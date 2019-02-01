@@ -912,7 +912,7 @@ void SqlQueryPolyDataTableCache::setSsboLayout(const QueryDataLayoutShPtr& ssboL
   }
 }
 
-SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextShPtr& ctx,
+SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
@@ -924,7 +924,7 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(const QueryRendererContextS
 
 SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
   if (_sqlCache) {
-    _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(_sqlCache);
+    _ctx.getRootGpuCache().getPolyCacheMap().notifyCacheRelease(_sqlCache);
   }
 }
 
@@ -993,7 +993,7 @@ std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
 QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                       createJSONRefError("Cannot get attribute data buffer for gpu " +
@@ -1025,7 +1025,7 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     std::map<GpuId, QueryBufferWkPtr> rtn;
     std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
     if (hasData()) {
@@ -1071,7 +1071,7 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
 
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     auto itr = _perGpuData.begin();
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
@@ -1106,7 +1106,7 @@ SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
 
 QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     return convertToQueryDataType(getAttributeGLType(attrName));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
@@ -1120,7 +1120,7 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
 
 GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
     auto itr = _perGpuData.begin();
@@ -1161,7 +1161,7 @@ GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
 
 GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     // all buffers should have the same set of attributes, so only need to check the first
     // one.
     auto itr = _perGpuData.begin();
@@ -1216,7 +1216,7 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
 }
 
 std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     std::set<GpuId> rtn;
     for (auto& itr : _perGpuData) {
       rtn.insert(itr.first);
@@ -1232,7 +1232,7 @@ std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
 void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
     const GpuId& gpuId,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1247,7 +1247,7 @@ void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
 
 const RowsAndPolysPerRenderGroup&
 SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const {
-  if (_query_was_in_situ || _ctx->isLeafRender()) {
+  if (_query_was_in_situ || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1265,7 +1265,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
   }
   const auto primaryTableName = getPrimaryTableName();
   const auto& sqlStrToUse = _getSqlStrToUseRef();
-  auto rtn = _ctx->getRootGpuCache().hasPolyTableGpuCache(primaryTableName, sqlStrToUse);
+  auto rtn = _ctx.getRootGpuCache().hasPolyTableGpuCache(primaryTableName, sqlStrToUse);
   if (rtn) {
     // Need to tell the poly cache manager that this cache will be used. This is necessary
     // in a scenario such as this:
@@ -1286,8 +1286,8 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
     // hold on to those caches (or update all of them) before any queries are run. This is
     // a little tricky tho. This is the easiest fix for now and is generally a rare
     // instance.
-    _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheToBeUsed(primaryTableName,
-                                                                  sqlStrToUse);
+    _ctx.getRootGpuCache().getPolyCacheMap().notifyCacheToBeUsed(primaryTableName,
+                                                                 sqlStrToUse);
 
     if (_sqlCache) {
       // now make sure we're pointing at a reasonable cache. If we have a scenario where
@@ -1467,10 +1467,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     // TODO(croot): eventually move this up into
     // BaseQueryDataTableSQLJSON::_updateFromJSONObj but polys are currently the only mark
     // that needs to do this in order to verify the cache.
-    auto executor = _ctx->getExecutor();
-    auto parseCB = _ctx->getQueryParseFunc();
+    auto executor = _ctx.getExecutor();
+    auto parseCB = _ctx.getQueryParseFunc();
     if (executor && parseCB) {
-      auto renderTimerPtr = _ctx->getRenderTimer();
+      auto renderTimerPtr = _ctx.getRenderTimer();
       const auto& sqlStrToUse = _getSqlStrToUseRef();
       auto renderParseInfo =
           parseCB(*renderTimerPtr, executor, sqlStrToUse, &json_loc, _renderQueryType);
@@ -1503,10 +1503,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
       // do not attempt to look into the poly cache on leaves. That should only exist on
       // the aggregator.
-      if (!force && _isInternalCacheUpToDate() && !_ctx->isLeafRender()) {
+      if (!force && _isInternalCacheUpToDate() && !_ctx.isLeafRender()) {
         // grab data from existing poly cache rather than re-running query
         const auto& sqlStrToUse = _getSqlStrToUseRef();
-        _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
+        _sqlCache = _ctx.getRootGpuCache().getPolyCacheMap().getPolyTableCache(
             getPrimaryTableName(), sqlStrToUse);
         CHECK(_sqlCache);
         const auto layouts = _sqlCache->getPolyBufferLayoutData();
@@ -1532,11 +1532,11 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
         }
       } else {
         _runQueryAndInitResources(
-            _ctx->getRootGpuCache(), true, &json_loc, use_legacy_render);
+            _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render);
       }
     } else {
       _runQueryAndInitResources(
-          _ctx->getRootGpuCache(), true, &json_loc, use_legacy_render);
+          _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render);
     }
   } else {
     LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
@@ -1549,7 +1549,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
       _runQueryAndInitResources(
-          _ctx->getRootGpuCache(), true, &json_loc, !_query_was_in_situ);
+          _ctx.getRootGpuCache(), true, &json_loc, !_query_was_in_situ);
     }
   }
 }
@@ -1573,11 +1573,11 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
          (currPrimaryTableName.size() &&
           _sqlCache->getPolyTableNameRef() != currPrimaryTableName) ||
          (resetCache = _sqlCache->getSqlQueryStrRef() != sqlStrToUse) ||
-         !_ctx->getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
-                                                       sqlStrToUse)) &&
-        !_ctx->isLeafRender()) {
+         !_ctx.getRootGpuCache().hasPolyTableGpuCache(_sqlCache->getPolyTableNameRef(),
+                                                      sqlStrToUse)) &&
+        !_ctx.isLeafRender()) {
       if (_sqlCache) {
-        _ctx->getRootGpuCache().getPolyCacheMap().notifyCacheRelease(
+        _ctx.getRootGpuCache().getPolyCacheMap().notifyCacheRelease(
             _sqlCache, resetCache ? &sqlStrToUse : nullptr);
       }
       resetCache = true;
@@ -1592,7 +1592,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
       // forget any cache from previous query
       _sqlCache = nullptr;
     } else if (resetCache) {
-      _sqlCache = _ctx->getRootGpuCache().getPolyCacheMap().getPolyTableCache(
+      _sqlCache = _ctx.getRootGpuCache().getPolyCacheMap().getPolyTableCache(
           getPrimaryTableName(), sqlStrToUse);
     }
   }
@@ -1974,7 +1974,7 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnNam
 
 std::string PolyDataTable::defaultPolyDataColumnName = "__polydata__";
 
-PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
+PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
                              const std::string& name,
                              const JSONLocation& json_loc,
                              QueryDataTableType type,
@@ -1985,7 +1985,7 @@ PolyDataTable::PolyDataTable(const QueryRendererContextShPtr& ctx,
     , _vboType(vboType)
     , _numRows(0) {
   _buildPolyDataFromJSONObj(json_loc, buildIdColumn);
-  _initGpuResources(ctx->getRootGpuCache());
+  _initGpuResources(ctx.getRootGpuCache());
 }
 
 PolyDataTable::~PolyDataTable() {}

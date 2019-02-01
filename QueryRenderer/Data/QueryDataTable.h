@@ -59,7 +59,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
 class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
                               public BaseQueryDataTableSQLJSON {
  public:
-  SqlQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
+  SqlQueryDataTableJSON(QueryRendererContext& ctx,
                         const std::string& name,
                         const JSONLocation& json_loc);
   ~SqlQueryDataTableJSON() {}
@@ -251,7 +251,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
       const JSONLocation& row_item_loc,
       const JSONLocation& array_loc);
 
-  DataTable(const QueryRendererContextShPtr& ctx,
+  DataTable(QueryRendererContext& ctx,
             const std::string& name,
             const JSONLocation& json_loc,
             QueryDataTableType type,

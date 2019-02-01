@@ -161,7 +161,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     const XformShPtr& prnt_xform,
     const CudaMappedBuffers::InputMap& inputs,
     const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-    QueryRendererContext* ctx,
+    QueryRendererContext& ctx,
     const std::string& evaluator_name,
     const bool must_have_data,
     const OpEvaluatorShPtr& dep_op,
@@ -173,19 +173,19 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
   bool eval_finished = true;
 
   std::string serialized_op_str;
-  const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+  const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
   if (is_distrib_render &&
-      ctx->hasAggData(evaluator_name,
-                      prnt_xform->getSourceDataTableName(),
-                      inputitr->attrName,
-                      (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                      QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+      ctx.hasAggData(evaluator_name,
+                     prnt_xform->getSourceDataTableName(),
+                     inputitr->attrName,
+                     (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+                     QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
     const auto& data =
-        ctx->getAggData(evaluator_name,
-                        prnt_xform->getSourceDataTableName(),
-                        inputitr->attrName,
-                        serialized_op_str,
-                        QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+        ctx.getAggData(evaluator_name,
+                       prnt_xform->getSourceDataTableName(),
+                       inputitr->attrName,
+                       serialized_op_str,
+                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
     op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
   } else {
     CHECK(dep_op);
@@ -200,15 +200,15 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
           thrust::ThrustDepResultOpEvaluator::createEvaluator(agg_op, dep_op, Fargs...);
 
       if (is_distrib_render) {
-        ctx->setAggData(evaluator_name,
-                        prnt_xform->getSourceDataTableName(),
-                        inputitr->attrName,
-                        serialized_op_str,
-                        op_eval->getResults(),
-                        ctx->isAggregatorRender()
-                            ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                            : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
-        eval_finished = ctx->isAggregatorRender();
+        ctx.setAggData(evaluator_name,
+                       prnt_xform->getSourceDataTableName(),
+                       inputitr->attrName,
+                       serialized_op_str,
+                       op_eval->getResults(),
+                       ctx.isAggregatorRender()
+                           ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
+                           : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        eval_finished = ctx.isAggregatorRender();
       }
     } else if (!must_have_data) {
       op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
@@ -226,7 +226,7 @@ const XformOp::EvalResult evaluateThrustOperator(
     const XformShPtr& prnt_xform,
     const CudaMappedBuffers::InputMap& inputs,
     const CudaMgr_Namespace::CudaMgr* cudamgr,
-    QueryRendererContext* ctx,
+    QueryRendererContext& ctx,
     const std::string& evaluator_name,
     CudaMappedBuffers* mapped_buffers,
     const bool must_have_data,
@@ -236,21 +236,21 @@ const XformOp::EvalResult evaluateThrustOperator(
   const auto inputitr = inputs.begin();
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
-  const auto is_distrib_render = ctx->isLeafRender() || ctx->isAggregatorRender();
+  const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
 
   std::string serialized_op_str;
   if (is_distrib_render &&
-      ctx->hasAggData(evaluator_name,
-                      prnt_xform->getSourceDataTableName(),
-                      inputitr->attrName,
-                      (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                      QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+      ctx.hasAggData(evaluator_name,
+                     prnt_xform->getSourceDataTableName(),
+                     inputitr->attrName,
+                     (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+                     QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
     const auto& data =
-        ctx->getAggData(evaluator_name,
-                        prnt_xform->getSourceDataTableName(),
-                        inputitr->attrName,
-                        serialized_op_str,
-                        QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+        ctx.getAggData(evaluator_name,
+                       prnt_xform->getSourceDataTableName(),
+                       inputitr->attrName,
+                       serialized_op_str,
+                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
     op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
   } else {
     auto bufferInfo =
@@ -299,26 +299,26 @@ const XformOp::EvalResult evaluateThrustOperator(
       }
 
       if (is_distrib_render) {
-        ctx->setAggData(evaluator_name,
-                        prnt_xform->getSourceDataTableName(),
-                        itr->attrName,
-                        serialized_op_str,
-                        op_eval->getResults(),
-                        ctx->isAggregatorRender()
-                            ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                            : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
-        eval_finished = ctx->isAggregatorRender();
+        ctx.setAggData(evaluator_name,
+                       prnt_xform->getSourceDataTableName(),
+                       itr->attrName,
+                       serialized_op_str,
+                       op_eval->getResults(),
+                       ctx.isAggregatorRender()
+                           ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
+                           : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        eval_finished = ctx.isAggregatorRender();
       }
     } else {
       if (is_distrib_render) {
         eval_finished = false;
-        ctx->setAggData(evaluator_name,
-                        prnt_xform->getSourceDataTableName(),
-                        inputitr->attrName,
-                        serialized_op_str,
-                        thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
-                            ->getResults(),
-                        QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        ctx.setAggData(evaluator_name,
+                       prnt_xform->getSourceDataTableName(),
+                       inputitr->attrName,
+                       serialized_op_str,
+                       thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
+                           ->getResults(),
+                       QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
       } else if (!must_have_data) {
         op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
       } else {
@@ -357,8 +357,8 @@ GLBufferAttrType AggOp::getOutputGLType() const {
 
   const auto itr = _inputs.begin();
   if (!inDataPtr->hasAttribute(itr->attrName)) {
-    auto ctx = getRenderContext();
-    CHECK(ctx->isAggregatorRender() || ctx->isLeafRender());
+    const auto& ctx = getRenderContext();
+    CHECK(ctx.isAggregatorRender() || ctx.isLeafRender());
     auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
     CHECK(layout) << "attr: \"" << itr->attrName << "\", op: " << to_string(getOpType());
     return layout->getBufferLayout()->getAttributeType(itr->attrName);
@@ -368,7 +368,7 @@ GLBufferAttrType AggOp::getOutputGLType() const {
 
 void AggOp::_validateInputBuffers() {
   if (!_visitedInputs) {
-    _visitedInputs.reset(new std::unordered_set<std::string>());
+    _visitedInputs = std::make_shared<std::unordered_set<std::string>>();
   }
   for (auto& input : _inputs) {
     if (_visitedInputs->find(input.attrName) == _visitedInputs->end()) {
@@ -410,7 +410,7 @@ const XformOp::EvalResult AggCountOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false);
@@ -456,7 +456,7 @@ const XformOp::EvalResult AggValidOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false);
@@ -502,7 +502,7 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false);
@@ -559,7 +559,7 @@ const XformOp::EvalResult AggMinOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   true);
@@ -618,7 +618,7 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   true);
@@ -658,7 +658,7 @@ const XformOp::EvalResult AggSumOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false);
@@ -803,7 +803,7 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false,
@@ -1165,7 +1165,7 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false);
@@ -1496,7 +1496,7 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
                                   _prntXform.lock(),
                                   _inputs,
                                   getCudaMgr(),
-                                  getRenderContext(),
+                                  getRenderContextNonConst(),
                                   evaluatorName,
                                   mappedBuffers,
                                   false,
@@ -1924,7 +1924,7 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
                                                 _prntXform.lock(),
                                                 _inputs,
                                                 getCudaMgr(),
-                                                getRenderContext(),
+                                                getRenderContextNonConst(),
                                                 evaluatorName,
                                                 false,
                                                 distinct_hist_itr->second,

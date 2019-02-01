@@ -48,7 +48,7 @@ ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc) {
 }
 
 ProjectionShPtr createProjection(const JSONLocation& json_loc,
-                                 const QueryRendererContextShPtr& ctx,
+                                 QueryRendererContext& ctx,
                                  const std::string& name,
                                  ProjectionType type) {
   ProjectionShPtr ret(nullptr);
@@ -71,8 +71,8 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
 
   switch (projectionType) {
     case ProjectionType::MERCATOR: {
-      ret = ProjectionShPtr(
-          new MercatorProjection(json_loc, ctx, projectionName, projectionType));
+      ret = std::make_shared<MercatorProjection>(
+          json_loc, ctx, projectionName, projectionType);
     } break;
     default: {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

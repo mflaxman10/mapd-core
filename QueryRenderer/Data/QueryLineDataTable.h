@@ -120,7 +120,7 @@ struct SqlQueryLineJSONParser {
 class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
                                   public BaseQueryDataTableSQLJSON {
  public:
-  SqlQueryLineDataTableJSON(const QueryRendererContextShPtr& ctx,
+  SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
   ~SqlQueryLineDataTableJSON();
@@ -161,7 +161,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
  public:
   static std::string defaultLineDataColumnName;
 
-  LineDataTable(const QueryRendererContextShPtr& ctx,
+  LineDataTable(QueryRendererContext& ctx,
                 const std::string& name,
                 const JSONLocation& json_loc,
                 QueryDataTableType type,

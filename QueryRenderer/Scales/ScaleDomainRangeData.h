@@ -25,7 +25,7 @@ namespace QueryRenderer {
 class BaseScaleDomainRangeData {
  public:
   BaseScaleDomainRangeData(BaseScale* prntScale,
-                           const QueryRendererContextShPtr& ctx,
+                           QueryRendererContext& ctx,
                            const bool isDomain,
                            const std::string& name,
                            const QueryDataType dataType,
@@ -50,7 +50,7 @@ class BaseScaleDomainRangeData {
   std::string getName() const { return _name; }
   bool useString() const { return _useString; }
 
-  JSONLocation getJSONLocation() { return JSONLocation(*_ctx, nullptr, _jsonPath); }
+  JSONLocation getJSONLocation() { return JSONLocation(_ctx, nullptr, _jsonPath); }
 
   void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating) {
     // _jsonPath should only be updated via this function
@@ -65,7 +65,7 @@ class BaseScaleDomainRangeData {
 
  protected:
   BaseScale* _prntScale;
-  QueryRendererContextShPtr _ctx;
+  QueryRendererContext& _ctx;
   const bool _isDomain;
   const std::string _name;
   const QueryDataType _dataType;
@@ -127,7 +127,7 @@ template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
   ScaleDomainRangeData(BaseScale* prntScale,
-                       const QueryRendererContextShPtr& ctx,
+                       QueryRendererContext& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
@@ -138,7 +138,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       , _propCbSubscriptionId(0) {}
 
   ScaleDomainRangeData(BaseScale* prntScale,
-                       const QueryRendererContextShPtr& ctx,
+                       QueryRendererContext& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
@@ -172,7 +172,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         RapidJSONUtils::createJsonParseError(
             json_loc, "scale objects must have a \"" + _name + "\" property."));
 
-    if (!_ctx->isJSONCacheUpToDate(_jsonPath, domainrange_loc)) {
+    if (!_ctx.isJSONCacheUpToDate(_jsonPath, domainrange_loc)) {
       updateJSONPath(json_loc.getPathRef(), true);
       if (_useString) {
         RUNTIME_EX_ASSERT(((isObject = domainrange_loc.isObject()) ||
@@ -210,7 +210,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                               "scale data reference must have a \"" +
                                   std::string(JSONSchema_v1::Scales::kDataProp) +
                                   "\" property and it must be a string."));
-        tablePtr = _ctx->getDataTable(data_loc.getString());
+        tablePtr = _ctx.getDataTable(data_loc.getString());
 
         // TODO(croot): if we support data references in places other than scale
         // domain/ranges, then we should create a data ref object:
@@ -287,7 +287,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() {
     if (!_cachedTypeGL) {
-      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(_ctx->supportsInt64());
+      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(_ctx.supportsInt64());
     }
     return _cachedTypeGL;
   }
@@ -414,12 +414,12 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                         this,
                         std::placeholders::_1,
                         std::placeholders::_2);
-    _propCbSubscriptionId = _ctx->subscribeToPropEvent(propName, cb);
+    _propCbSubscriptionId = _ctx.subscribeToPropEvent(propName, cb);
   }
 
   void _unsubscribePropCB() {
     if (_propCbSubscriptionId) {
-      _ctx->unsubscribeFromPropEvent(_propCbSubscriptionId);
+      _ctx.unsubscribeFromPropEvent(_propCbSubscriptionId);
       _propCbSubscriptionId = 0;
     }
   }
@@ -435,9 +435,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         ((isWidth = (lowercase == "width")) || (isHeight = (lowercase == "height")))) {
       T max = 0;
       if (isWidth) {
-        max = static_cast<T>(_ctx->getWidth());
+        max = static_cast<T>(_ctx.getWidth());
       } else {
-        max = static_cast<T>(_ctx->getHeight());
+        max = static_cast<T>(_ctx.getHeight());
       }
       _vectorPtr = std::make_unique<std::vector<T>>(std::initializer_list<T>{0, max});
       _setupWidthHeightPropCB(lowercase);

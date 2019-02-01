@@ -40,13 +40,13 @@ class BaseXform : public BaseQueryDataTable {
   }
 
  protected:
-  BaseXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr)
+  BaseXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr)
       : BaseQueryDataTable(QueryDataTableType::TRANSFORMED,
                            QueryDataTableBaseType::BASIC_VBO)
       , _ctx(ctx)
       , _dataPtr(dataPtr)
       , _initialized(false) {}
-  QueryRendererContextShPtr _ctx;
+  const QueryRendererContext& _ctx;
   QueryDataTableShPtr _dataPtr;
   QueryDataLayoutShPtr _dataLayoutPtr;
   bool _initialized;
@@ -68,7 +68,7 @@ class BaseXform : public BaseQueryDataTable {
       std::function<void(BaseXform*)> reachedXformNodeCB);
   friend class QuerySourceDataTable;
   friend class XformOp;
-  friend XformShPtr createTransform(const QueryRendererContextShPtr&,
+  friend XformShPtr createTransform(const QueryRendererContext&,
                                     const QueryDataTableShPtr&,
                                     const JSONLocation&);
 };

@@ -82,12 +82,12 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
-    : _ctx(new QueryRendererContext(cudaMgr,
-                                    render_session,
-                                    qrmGpuCache,
-                                    shaderBuilder,
-                                    doHitTest,
-                                    doDepthTest))
+    : _ctx(std::make_unique<QueryRendererContext>(cudaMgr,
+                                                  render_session,
+                                                  qrmGpuCache,
+                                                  shaderBuilder,
+                                                  doHitTest,
+                                                  doDepthTest))
     , _pboGpu(EMPTY_GPUID)
     , _idPixelsDirty(false) {}
 
@@ -245,7 +245,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                                   const QueryDataTableType dataType) {
           auto dataTablePtr = _ctx->getDataTable(tableName);
           if (!dataTablePtr) {
-            dataTablePtr = createDataTable(json_loc, _ctx, tableName);
+            dataTablePtr = createDataTable(json_loc, *_ctx, tableName);
             auto dtPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
             CHECK(dtPtr);
             _ctx->_dataTableMap.push_back(dtPtr);
@@ -261,7 +261,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                   _ctx->_dataTableMap.get<QueryRendererContext::DataTableName>();
               auto itr = nameLookup.find(tableName);
               CHECK(itr != nameLookup.end());
-              dataTablePtr = createDataTable(json_loc, _ctx, tableName);
+              dataTablePtr = createDataTable(json_loc, *_ctx, tableName);
               auto dtPtr =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataTablePtr);
               CHECK(dtPtr);
@@ -385,7 +385,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
           projPtr = _ctx->getProjection(projectionName);
           if (!projPtr) {
-            projPtr = createProjection(proj_item_loc, _ctx, projectionName);
+            projPtr = createProjection(proj_item_loc, *_ctx, projectionName);
             _ctx->_projectionConfigMap.push_back(projPtr);
           } else {
             // update from JSON obj
@@ -450,7 +450,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
           scalePtr = _ctx->getScale(scaleName);
 
           if (!scalePtr) {
-            scalePtr = createScale(scale_item_loc, _ctx, scaleName);
+            scalePtr = createScale(scale_item_loc, *_ctx, scaleName);
             CHECK(scalePtr);
             _ctx->_scaleConfigMap.push_back(scalePtr);
 
@@ -464,10 +464,10 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             if (scalePtr->getType() != currScaleType ||
                 scalePtr->getDomainDataType() !=
                     getScaleDomainDataTypeFromJSONObj(
-                        scale_item_loc, _ctx, currScaleType) ||
+                        scale_item_loc, *_ctx, currScaleType) ||
                 (rangeDataType = scalePtr->getRangeDataType()) !=
                     getScaleRangeDataTypeFromJSONObj(
-                        scale_item_loc, _ctx, currScaleType) ||
+                        scale_item_loc, *_ctx, currScaleType) ||
                 (rangeDataType == QueryDataType::COLOR &&
                  getScaleRangeColorTypeFromJSONObj(*_ctx, scale_item_loc).first !=
                      scalePtr->getRangeColorType())) {
@@ -479,7 +479,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               auto itr = nameLookup.find(scaleName);
               CHECK(itr != nameLookup.end());
               auto prevScalePtr = *itr;
-              scalePtr = createScale(scale_item_loc, _ctx, scaleName);
+              scalePtr = createScale(scale_item_loc, *_ctx, scaleName);
               nameLookup.replace(itr, scalePtr);
               prevScalePtr->_markForDeletion();
 
@@ -531,12 +531,12 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
         for (i = 0; i < mark_loc.size(); ++i) {
           const auto mark_item_loc = mark_loc[i];
           if (i == _ctx->_markConfigs.size()) {
-            _ctx->_markConfigs.emplace_back(createMark(mark_item_loc, _ctx));
+            _ctx->_markConfigs.emplace_back(createMark(mark_item_loc, *_ctx));
           } else {
             // do an update
             if (_ctx->_markConfigs[i]->getType() !=
                 getMarkTypeFromJSONObj(mark_item_loc)) {
-              _ctx->_markConfigs[i] = createMark(mark_item_loc, _ctx);
+              _ctx->_markConfigs[i] = createMark(mark_item_loc, *_ctx);
             } else {
               _ctx->_markConfigs[i]->updateFromJSONObj(mark_item_loc);
             }
@@ -845,7 +845,7 @@ void QueryRenderer::_releaseLineOrPolyBuffers() {
 }
 
 void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
-                                 QueryRendererContext* ctx,
+                                 const QueryRendererContext& ctx,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) {
@@ -853,14 +853,14 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
   int accumulatorCnt = 0;
   int passCnt = 0;
   int gpuCnt = 0;
-  auto width = ctx->getWidth();
-  auto height = ctx->getHeight();
-  auto doHitTest = ctx->doHitTest();
-  auto doDepthTest = ctx->doDepthTest();
+  auto width = ctx.getWidth();
+  auto height = ctx.getHeight();
+  auto doHitTest = ctx.doHitTest();
+  auto doDepthTest = ctx.doDepthTest();
   std::set<GpuId> passGpus;
 
-  for (size_t i = 0; i < ctx->_markConfigs.size(); ++i) {
-    currScale = ctx->_markConfigs[i]->getAccumulatorScale();
+  for (size_t i = 0; i < ctx._markConfigs.size(); ++i) {
+    currScale = ctx._markConfigs[i]->getAccumulatorScale();
     if (activeScale) {
       if (activeScale != currScale) {
         // finish the accumulation by running the blending pass
@@ -910,7 +910,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
       auto framebufferPtr = (*itr)->getRenderFramebuffer();
 
       RUNTIME_EX_ASSERT(framebufferPtr != nullptr,
-                        "QueryRenderer " + std::string(ctx->getRenderSession()) +
+                        "QueryRenderer " + std::string(ctx.getRenderSession()) +
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpuId) + ". Cannot render.");
 
@@ -929,7 +929,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
         glContext->disable(GL_DEPTH_TEST);
 
-        glContext->setViewport(0, 0, ctx->getWidth(), ctx->getHeight());
+        glContext->setViewport(0, 0, ctx.getWidth(), ctx.getHeight());
         glContext->setClearColor(0, 0, 0, 0);
       }
 
@@ -945,7 +945,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx->_markConfigs[i]->draw(glContext, gpuId)) {
+      if (ctx._markConfigs[i]->draw(glContext, gpuId)) {
         passGpus.insert(gpuId);
       }
 
@@ -1038,7 +1038,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
         auto glContext = OpenGLContext::getGLFromDevice((*qrmItr)->getDeviceContext());
         auto usedFbo = (*qrmItr)->getRenderFramebuffer();
         QueryRenderer::renderPasses(qrmPerGpuData,
-                                    _ctx.get(),
+                                    *_ctx,
                                     {(*qrmItr)->getGpuId()},
                                     nullptr,
                                     [&glContext](const std::set<GpuId>&,
@@ -1171,7 +1171,7 @@ RawRenderData QueryRenderer::renderRawData() {
         auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
         QueryRenderer::renderPasses(
             qrmPerGpuData,
-            _ctx.get(),
+            *_ctx,
             {(*qrmItr)->getGpuId()},
             nullptr,
             // TODO(scb): while the lambda works, the level of flexibility it provides
@@ -1527,7 +1527,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             &deviceContext,
             false);  // TODO(scb): deactivate?
-        distCompositor.render(_ctx, buffers);
+        distCompositor.render(*_ctx, buffers);
 
         auto fbo = distCompositor.getFramebufferPtr();
 

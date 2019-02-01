@@ -9,7 +9,7 @@ template <typename DomainType, typename RangeType>
 class ThresholdScale : public Scale<DomainType, RangeType> {
  public:
   ThresholdScale(const JSONLocation& json_loc,
-                 const QueryRendererContextShPtr& ctx,
+                 QueryRendererContext& ctx,
                  const QueryDataType domainDataType,
                  const QueryDataType rangeDataType,
                  const std::string& name = "")
@@ -107,7 +107,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
   }
 
   virtual void _validateDomainRangeSizes(const JSONLocation& json_loc) {
-    if (this->_ctx->isReadyForRender(*this)) {
+    if (this->_ctx.isReadyForRender(*this)) {
       // Only doing this validation in the case where we're not distributed or we're not
       // in post-vega transform aggregation mode
       // TODO(croot): Find a better way to control when validation and evaulation is

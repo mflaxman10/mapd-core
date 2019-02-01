@@ -49,7 +49,7 @@ class AggXform : public BaseXform {
   std::set<std::string> getAllOutputNames() const final;
 
  private:
-  AggXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
+  AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr);
 
   void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
   void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
@@ -60,7 +60,7 @@ class AggXform : public BaseXform {
   OperatorMap _tmpops;
   std::unordered_map<std::string, std::pair<int, std::shared_ptr<XformOp>>> _outputs;
 
-  friend XformShPtr createTransform(const QueryRendererContextShPtr&,
+  friend XformShPtr createTransform(const QueryRendererContext&,
                                     const QueryDataTableShPtr&,
                                     const JSONLocation&);
 };

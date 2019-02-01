@@ -20,7 +20,7 @@ namespace QueryRenderer {
 
 class BaseScaleRef {
  public:
-  BaseScaleRef(const QueryRendererContextShPtr& ctx,
+  BaseScaleRef(QueryRendererContext& ctx,
                const ScaleShPtr& scalePtr,
                BaseRenderProperty* rndrProp);
 
@@ -78,7 +78,7 @@ class BaseScaleRef {
                      const ScaleDomainRangeDataShPtr& rangeDataPtr);
   void _deleteScalePtr();
 
-  QueryRendererContextShPtr _ctx;
+  QueryRendererContext& _ctx;
   ScaleShPtr _scalePtr;
 
   std::unique_ptr<AnyDataType> _pctCatValPtr;
@@ -90,7 +90,7 @@ class BaseScaleRef {
 
 template <class T, class TT, class Enable = void>
 struct ConvertDomainRangeData {
-  void operator()(const QueryRendererContextShPtr& ctx,
+  void operator()(QueryRendererContext& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
@@ -115,7 +115,7 @@ struct ConvertDomainRangeData<T,
                               TT,
                               typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
                                                         std::is_arithmetic<TT>::value>> {
-  void operator()(const QueryRendererContextShPtr& ctx,
+  void operator()(QueryRendererContext& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
     THROW_RUNTIME_EX("Cannot convert a numeric value (" + std::string(*srcData) +
@@ -129,7 +129,7 @@ struct ConvertDomainRangeData<T,
                               TT,
                               typename std::enable_if_t<std::is_arithmetic<T>::value &&
                                                         GfxDriver::is_color<TT>::value>> {
-  void operator()(const QueryRendererContextShPtr& ctx,
+  void operator()(QueryRendererContext& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
     THROW_RUNTIME_EX("Cannot convert a color (" + std::string(*srcData) +
@@ -143,7 +143,7 @@ struct ConvertDomainRangeData<T,
                               TT,
                               typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
                                                         GfxDriver::is_color<TT>::value>> {
-  void operator()(const QueryRendererContextShPtr& ctx,
+  void operator()(QueryRendererContext& ctx,
                   std::shared_ptr<ScaleDomainRangeData<T>>& destData,
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
@@ -165,7 +165,7 @@ struct ConvertDomainRangeData<T,
 template <typename DomainType, typename RangeType>
 class ScaleRef : public BaseScaleRef {
  public:
-  ScaleRef(const QueryRendererContextShPtr& ctx,
+  ScaleRef(QueryRendererContext& ctx,
            const ScaleShPtr& scalePtr,
            BaseRenderProperty* rndrProp,
            const QueryDataType domainDataType =
@@ -543,7 +543,7 @@ class ScaleRef : public BaseScaleRef {
   void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData = nullptr,
                                  AnyDataType* pctAccumData = nullptr) {
     CHECK(domainData || pctAccumData);
-    const Executor* const executor = _ctx->getExecutor();
+    const Executor* const executor = _ctx.getExecutor();
 
     RUNTIME_EX_ASSERT(
         executor != nullptr,

@@ -7,7 +7,7 @@ namespace QueryRenderer {
 
 class PolyMark : public BaseMark {
  public:
-  PolyMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
+  PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~PolyMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -50,7 +50,7 @@ class PolyMark : public BaseMark {
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 

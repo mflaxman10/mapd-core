@@ -22,8 +22,7 @@ class DistributedRenderBufferCompositor {
   size_t getHeight() const;
 
   void resize(const size_t width, const size_t height);
-  void render(const QueryRendererContextShPtr& ctx,
-              const std::vector<RawRenderData>& pixelData);
+  void render(QueryRendererContext& ctx, const std::vector<RawRenderData>& pixelData);
 
  private:
   QueryFramebuffer& _framebuffer;

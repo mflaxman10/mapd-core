@@ -170,7 +170,7 @@ const RenderProperty<float>* getPropFromCoordType(
 std::vector<::GfxDriver::GL::IndirectDrawIndexData> SymbolMark::geomFillData = {};
 std::vector<::GfxDriver::GL::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
 
-SymbolMark::SymbolMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx)
+SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::LEGACY_SYMBOLS,
                ctx,
                obj_loc,
@@ -240,7 +240,7 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, const QueryRendererContextSh
                       &_strokeOpacity,
                       &_lineJoin,
                       &_miterLimit};
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     _usedFillProps.insert(&_id);
     _usedStrokeProps.insert(&_id);
   }
@@ -250,7 +250,7 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, const QueryRendererContextSh
 
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx.get(), true);
+  _initGpuResources(_ctx, true);
   _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
@@ -276,7 +276,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   const auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
@@ -285,7 +285,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        _ctx,
+                                        &_ctx,
                                         _dataPtr,
                                         dataChanged,
                                         std::placeholders::_1,
@@ -627,8 +627,7 @@ void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
 }
 
 void SymbolMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
     return;
   }
@@ -637,7 +636,7 @@ void SymbolMark::_updateShader() {
   const bool staticShape = isEnumExplicitlyDefined(_shape);
   const bool doFill = _doFill();
 
-  ::GfxDriver::ShaderCompiler::BuilderShPtr builder = _ctx->getShaderBuilder();
+  ::GfxDriver::ShaderCompiler::BuilderShPtr builder = _ctx.getShaderBuilder();
   if (doFill) {
     std::string fillVertSrc(builder->getTemplate("Marks/symbolTemplate.vert"));
     std::string fillFragSrc(builder->getTemplate("Marks/symbolTemplate.frag"));
@@ -1001,12 +1000,12 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx->getViewProjMatrix().getDataArrayRef());
+                                    _ctx.getViewProjMatrix().getDataArrayRef());
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
 }
 
-void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                    const std::set<GpuId>& usedGpus,
                                                    const std::set<GpuId>& unusedGpus) {
   std::set<BaseRenderProperty*> props(_usedFillProps);
@@ -1258,7 +1257,7 @@ std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordProps() const {
 }
 
 SymbolMark::operator std::string() const {
-  return "SymbolMark " + std::string(_ctx->getRenderSession());
+  return "SymbolMark " + std::string(_ctx.getRenderSession());
 }
 
 }  // namespace QueryRenderer

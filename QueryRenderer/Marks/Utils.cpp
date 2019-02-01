@@ -36,8 +36,7 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
   return GeomType::POINTS;
 }
 
-BaseMarkUqPtr createMark(const JSONLocation& json_loc,
-                         const QueryRendererContextShPtr& ctx) {
+BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(json_loc, "Marks must be objects."));

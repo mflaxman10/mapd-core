@@ -11,7 +11,7 @@ using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 
-QuerySourceDataTable::QuerySourceDataTable(const QueryRendererContextShPtr& ctx,
+QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
                                            const JSONLocation& json_loc)
     : BaseQueryDataTable(QueryDataTableType::SOURCED, QueryDataTableBaseType::BASIC_VBO)
@@ -133,14 +133,14 @@ void QuerySourceDataTable::_subscribeToDataEvent(const QueryDataTableShPtr& data
                       this,
                       std::placeholders::_1,
                       std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
 }
 
 void QuerySourceDataTable::_unsubscribeFromDataEvent() {
   if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
     _dataPtr = nullptr;
   }
@@ -161,11 +161,11 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
       CHECK(_jsonPath.IsValid());
       auto xformPath = _jsonPath.Append(JSONSchema_v1::Data::kTransformProp,
                                         std::strlen(JSONSchema_v1::Data::kTransformProp));
-      const auto data_loc = _ctx->getJSONObj(xformPath);
+      const auto data_loc = _ctx.getJSONObj(xformPath);
       CHECK(data_loc.isValid())
           << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
       _xformPtr = createTransform(_ctx, _dataPtr, data_loc);
-      _ctx->fireRefEvent(RefEventType::UPDATE, this);
+      _ctx.fireRefEvent(RefEventType::UPDATE, this);
     } break;
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(createJSONRefError(
@@ -192,8 +192,8 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
 
   auto sourceName = std::string(source_loc.getString());
   _justUpdated = false;
-  if (!_ctx->isJSONCacheUpToDate(_jsonSourcePath, source_loc)) {
-    auto dataPtr = _ctx->getDataTable(sourceName);
+  if (!_ctx.isJSONCacheUpToDate(_jsonSourcePath, source_loc)) {
+    auto dataPtr = _ctx.getDataTable(sourceName);
 
     RUNTIME_EX_ASSERT(
         dataPtr,
@@ -233,7 +233,7 @@ template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
   CHECK(_xformPtr);
-  CudaMappedBuffers mappedBuffers(_ctx->getCudaMgr(), _ctx->getRootGpuCache());
+  CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
 
   RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                     createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -251,7 +251,7 @@ std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
   LOG_IF(INFO, !evalResult.eval_finished)
       << "Distributed transform evaluation for output \"" << attr
       << "\" will be continued on the "
-      << (_ctx->isAggregatorRender() ? "leaves" : "aggregator") << ".";
+      << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
   return evalResult.vector;
 }
 

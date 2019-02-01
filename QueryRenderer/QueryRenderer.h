@@ -68,19 +68,21 @@ class QueryRenderer {
 
   void applyProjectionTransforms() const;
 
-  QueryRendererContext* getContext() { return _ctx.get(); }
+  const QueryRendererContext& getContext() const { return *_ctx; }
+  QueryRendererContext& getContextNonConst() { return *_ctx; }
+
   AggDataMap getAggDataMapAndClearOpp() const;
   void setAggDataMap(const AggDataMap& mergedData);
   std::string getVegaMetaData() const;
 
   static void renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
-                           QueryRendererContext* ctx,
+                           const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
 
  private:
-  std::shared_ptr<QueryRendererContext> _ctx;
+  QueryRendererContextUqPtr _ctx;
 
   GpuId _pboGpu;
   QueryIdMapPixelBufferUIntShPtr _pbo1A;  // need a pbo for each of the id buffers
@@ -91,8 +93,8 @@ class QueryRenderer {
   QueryIdMapPixelBufferIntShPtr _pbo2;  // id buffers - this is for the table id
   QueryIdMapPixelBufferIntWkPtr _pbo2wk;
 
-  typedef ::GfxDriver::Objects::Array2d<uint32_t> Array2dui;
-  typedef ::GfxDriver::Objects::Array2d<int32_t> Array2di;
+  using Array2dui = ::GfxDriver::Objects::Array2d<uint32_t>;
+  using Array2di = ::GfxDriver::Objects::Array2d<int32_t>;
 
   bool _idPixelsDirty;
   std::shared_ptr<Array2dui> _id1APixels;

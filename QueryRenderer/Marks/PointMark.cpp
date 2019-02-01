@@ -22,7 +22,7 @@ namespace QueryRenderer {
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
-PointMark::PointMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx)
+PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::POINTS, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
     , _size(this, "size", ctx)
     , _fillColor(this, "fillColor", ctx)
@@ -30,13 +30,13 @@ PointMark::PointMark(const JSONLocation& obj_loc, const QueryRendererContextShPt
   _usedProps = {&_x, &_y, &_size, &_opacity, &_fillColor, &_fillOpacity};
 
   // TODO(scb): BaseMark should handle id
-  if (_ctx->doHitTest()) {
+  if (_ctx.doHitTest()) {
     _usedProps.insert(&_id);
   }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx.get(), true);
+  _initGpuResources(_ctx, true);
   _jsonPath = obj_loc.getPathRef();
   _updateShader();
 }
@@ -60,11 +60,11 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
   auto prevPath = _propertiesJsonPath;
   _propertiesJsonPath = prop_loc.getPathRef();
-  if (!_ctx->isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        _ctx,
+                                        &_ctx,
                                         _dataPtr,
                                         dataChanged,
                                         std::placeholders::_1,
@@ -178,13 +178,12 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 }
 
 void PointMark::_updateShader() {
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty ||
-      !_ctx->isReadyForRender(*this)) {
+  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
     return;
   }
 
-  auto builder = _ctx->getShaderBuilder();
+  auto builder = _ctx.getShaderBuilder();
   std::vector<std::string> shaderSrcs = {
       builder->getTemplate("Marks/pointTemplate.vert"),
       builder->getTemplate("Marks/pointTemplate.frag")};
@@ -276,10 +275,10 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx->getViewProjMatrix().getDataArrayRef());
+                                    _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
-void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                   const std::set<GpuId>& usedGpus,
                                                   const std::set<GpuId>& unusedGpus) {
   for (auto prop : _usedProps) {
@@ -328,7 +327,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
 }
 
 PointMark::operator std::string() const {
-  return "PointMark " + std::string(_ctx->getRenderSession());
+  return "PointMark " + std::string(_ctx.getRenderSession());
 }
 
 }  // namespace QueryRenderer

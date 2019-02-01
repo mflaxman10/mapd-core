@@ -45,7 +45,7 @@ using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
-                                              const QueryRendererContextShPtr& ctx,
+                                              const QueryRendererContext& ctx,
                                               const QueryDataTableShPtr& tablePtr) {
   auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
   CHECK(jsonDataPtr);
@@ -91,7 +91,7 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
 
 namespace {
 QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
-                                            const QueryRendererContextShPtr& ctx) {
+                                            const QueryRendererContext& ctx) {
   RUNTIME_EX_ASSERT(json_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Data reference is not a JSON object."));
@@ -104,7 +104,7 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
           "Data reference object doesn't contain a \"" +
               std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
   std::string dataTableName = data_loc.getString();
-  QueryDataTableShPtr tablePtr = ctx->getDataTable(dataTableName);
+  QueryDataTableShPtr tablePtr = ctx.getDataTable(dataTableName);
   RUNTIME_EX_ASSERT(tablePtr != nullptr,
                     RapidJSONUtils::createJsonParseError(
                         data_loc, "Data table \"" + dataTableName + "\" doesn't exist."));
@@ -190,10 +190,9 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
 }
 
 QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
-                                                const QueryRendererContextShPtr& ctx,
+                                                const QueryRendererContext& ctx,
                                                 const ScaleType scaleType) {
   bool isObject = false;
-  CHECK(ctx);
 
   // TODO(croot): expose "domain" as a const somewhere.
   const auto domain_loc = json_loc.getMember(JSONSchema_v1::Scales::kDomainProp);
@@ -253,7 +252,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
     }
   }
 
-  auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc, *ctx);
+  auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc, ctx);
   if (accumType == AccumulatorType::DENSITY) {
     domainType =
         RapidJSONUtils::getHigherPriorityDataType(domainType, QueryDataType::FLOAT);
@@ -263,12 +262,11 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
 }
 
 QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
-                                               const QueryRendererContextShPtr& ctx,
+                                               const QueryRendererContext& ctx,
                                                const ScaleType scaleType) {
   bool isObject = false;
   bool isString;
 
-  // TODO(croot): expose "range" as a const somewhere.
   const auto range_loc = json_loc.getMember(JSONSchema_v1::Scales::kRangeProp);
   RUNTIME_EX_ASSERT(
       range_loc.isValid() &&
@@ -364,7 +362,7 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
 namespace {
 template <typename DomainType, typename RangeType>
 ScaleShPtr createScalePtr(const JSONLocation& json_loc,
-                          const QueryRendererContextShPtr& ctx,
+                          QueryRendererContext& ctx,
                           const QueryDataType domainType,
                           const QueryDataType rangeType,
                           const std::string& scaleName,
@@ -503,7 +501,7 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
 namespace {
 template <typename DomainType>
 ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
-                                    const QueryRendererContextShPtr& ctx,
+                                    QueryRendererContext& ctx,
                                     const QueryDataType domainType,
                                     const QueryDataType rangeType,
                                     const std::string& scaleName,
@@ -511,8 +509,7 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
   CHECK(rangeType == QueryDataType::COLOR);
   ::GfxDriver::ColorType colorType;
   ScaleInterpType interpType;
-  CHECK(ctx);
-  std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(*ctx, json_loc);
+  std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(ctx, json_loc);
 
   switch (colorType) {
     case ::GfxDriver::ColorType::RGBA:
@@ -538,7 +535,7 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
 
 template <typename DomainType>
 ScaleShPtr createRangeSymbolShapeEnumPtr(const JSONLocation& json_loc,
-                                         const QueryRendererContextShPtr& ctx,
+                                         QueryRendererContext& ctx,
                                          const QueryDataType domainType,
                                          const QueryDataType rangeType,
                                          const std::string& scaleName,
@@ -555,7 +552,7 @@ ScaleShPtr createRangeSymbolShapeEnumPtr(const JSONLocation& json_loc,
 
 template <typename RangeType>
 ScaleShPtr createDomainColorScalePtr(const JSONLocation& json_loc,
-                                     const QueryRendererContextShPtr& ctx,
+                                     QueryRendererContext& ctx,
                                      const QueryDataType domainType,
                                      const QueryDataType rangeType,
                                      const std::string& scaleName,
@@ -591,7 +588,7 @@ ScaleShPtr createDomainColorScalePtr(const JSONLocation& json_loc,
 }  // namespace
 
 ScaleShPtr createScale(const JSONLocation& json_loc,
-                       const QueryRendererContextShPtr& ctx,
+                       QueryRendererContext& ctx,
                        const std::string& name,
                        ScaleType type) {
   std::string scaleName(name);

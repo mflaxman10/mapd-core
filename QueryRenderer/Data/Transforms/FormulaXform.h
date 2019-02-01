@@ -19,7 +19,7 @@ class FormulaXform : public BaseXform {
   std::set<std::string> getAllOutputNames() const final;
 
  private:
-  FormulaXform(const QueryRendererContextShPtr& ctx, const QueryDataTableShPtr& dataPtr);
+  FormulaXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr);
 
   void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
   void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
@@ -28,7 +28,7 @@ class FormulaXform : public BaseXform {
   XformOpShPtr _myop;
   std::string _myoutput;
 
-  friend XformShPtr createTransform(const QueryRendererContextShPtr&,
+  friend XformShPtr createTransform(const QueryRendererContext&,
                                     const QueryDataTableShPtr&,
                                     const JSONLocation&);
 };

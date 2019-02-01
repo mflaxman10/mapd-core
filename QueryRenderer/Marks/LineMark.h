@@ -7,7 +7,7 @@ namespace QueryRenderer {
 
 class LineMark : public BaseMark {
  public:
-  LineMark(const JSONLocation& obj_loc, const QueryRendererContextShPtr& ctx);
+  LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~LineMark();
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
@@ -43,7 +43,7 @@ class LineMark : public BaseMark {
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext* ctx,
+  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 

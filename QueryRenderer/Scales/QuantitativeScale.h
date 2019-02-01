@@ -47,7 +47,7 @@ template <typename DomainType, typename RangeType>
 class QuantitativeScale : public Scale<DomainType, RangeType> {
  public:
   QuantitativeScale(const JSONLocation& json_loc,
-                    const QueryRendererContextShPtr& ctx,
+                    QueryRendererContext& ctx,
                     const QueryDataType domainDataType,
                     const QueryDataType rangeDataType,
                     const std::string& name,
@@ -218,7 +218,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     bool drUpdated, cacheUpdated;
     const auto prevAccumType = this->getAccumulatorType();
 
-    if (!this->_ctx->isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
+    if (!this->_ctx.isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
       if (_quantitativeType == QuantitativeType::kPow) {
         const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
         if (exp_loc.isValid()) {
@@ -266,7 +266,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
         _clampChanged = false;
       }
 
-      auto interpType = getScaleInterpTypeFromJSONObj(*this->_ctx, json_loc);
+      auto interpType = getScaleInterpTypeFromJSONObj(this->_ctx, json_loc);
       if (interpType != ScaleInterpType::UNDEFINED) {
         RUNTIME_EX_ASSERT(
             _validateInterpolator(interpType),

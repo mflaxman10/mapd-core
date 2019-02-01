@@ -197,7 +197,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 }
 
 void DistributedRenderBufferCompositor::render(
-    const QueryRendererContextShPtr& ctx,
+    QueryRendererContext& ctx,
     const std::vector<RawRenderData>& pixelData) {
   const auto& deviceContext = _framebuffer.getDeviceContext();
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
@@ -228,7 +228,7 @@ void DistributedRenderBufferCompositor::render(
     }
   }
 
-  auto& qrmPerGpuData = ctx->getRootGpuCache().getRootPerGpuData();
+  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
   auto qrmItr = qrmPerGpuData.find(deviceContext.getGpuId());
   CHECK(qrmItr != qrmPerGpuData.end());
 
@@ -277,11 +277,11 @@ void DistributedRenderBufferCompositor::render(
                   deviceContext, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
 
-              auto markConfigs = ctx->getMarkConfigsForPassIdx(i);
+              auto markConfigs = ctx.getMarkConfigsForPassIdx(i);
               CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
               auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
-              scalePtr->_initGpuResources(ctx.get(), true);
+              scalePtr->_initGpuResources(ctx, true);
 
               glContext->bindFramebuffer(rndrFbo,
                                          ::GfxDriver::GL::FboBind::READ_AND_DRAW);

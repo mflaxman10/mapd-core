@@ -4,14 +4,14 @@
 
 namespace QueryRenderer {
 
-BaseQueryDataTableJSON::BaseQueryDataTableJSON(const QueryRendererContextShPtr& ctx,
+BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
                                                const std::string& name,
                                                const JSONLocation& json_loc)
     : JSONRefObject(ctx, RefType::DATA, name, json_loc.getPathRef()) {}
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
   bool cacheUpToDate = true;
-  if (_ctx->isJSONCacheUpToDate(_jsonPath, json_loc) &&
+  if (_ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
       (cacheUpToDate = _isInternalCacheUpToDate())) {
     _jsonPath = json_loc.getPathRef();
     return false;
@@ -31,7 +31,7 @@ int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
-    const QueryRendererContextShPtr& ctx,
+    QueryRendererContext& ctx,
     const std::string& name,
     const JSONLocation& json_loc,
     const RenderQuerySpecialtyType renderQueryType)
@@ -101,7 +101,7 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
 
 void BaseQueryDataTableSQLJSON::_clearQueryCache() {
   if (_queryCachePtr) {
-    _ctx->getRootGpuCache().getRenderQueryCacheMap().removeQueryResultsFromCache(
+    _ctx.getRootGpuCache().getRenderQueryCacheMap().removeQueryResultsFromCache(
         _queryCachePtr);
   }
   _queryCachePtr = nullptr;
@@ -124,7 +124,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::vector<TargetMetaInfo>&& target_meta_info,
     const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
     const bool could_run_insitu) {
-  auto& queryCacheMap = _ctx->getRootGpuCache().getRenderQueryCacheMap();
+  auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
   if (!queryCacheMap.hasQueryCache(sql_query)) {
@@ -154,13 +154,13 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
   // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
   // Need to check for that for backwards compatibility.
   if (_hasExecutableSql()) {
-    auto executor = _ctx->getExecutor();
+    auto executor = _ctx.getExecutor();
     const std::string& sqlQueryToUse(sqlQueryOverride ? *sqlQueryOverride : _sqlQueryStr);
-    auto executeCB = _ctx->getQueryExecutionFunc();
+    auto executeCB = _ctx.getQueryExecutionFunc();
 
     if (executeCB) {
-      auto renderTimerPtr = _ctx->getRenderTimer();
-      JSONLocation loc = (json_loc ? *json_loc : _ctx->getJSONObj(_jsonPath));
+      auto renderTimerPtr = _ctx.getRenderTimer();
+      JSONLocation loc = (json_loc ? *json_loc : _ctx.getJSONObj(_jsonPath));
       CHECK(loc.isValid());
       auto render_execute_info = executeCB(*renderTimerPtr,
                                            executor,

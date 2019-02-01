@@ -38,16 +38,16 @@ constexpr char kInterpolatorProp[] = "interpolator";
 }  // namespace JSONSchema_v1
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
-                                              const QueryRendererContextShPtr& ctx,
+                                              const QueryRendererContext& ctx,
                                               const QueryDataTableShPtr& tablePtr);
 
 std::string getScaleNameFromJSONObj(const JSONLocation& json_loc);
 ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc);
 QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
-                                                const QueryRendererContextShPtr& ctx,
+                                                const QueryRendererContext& ctx,
                                                 const ScaleType scaleType);
 QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
-                                               const QueryRendererContextShPtr& ctx,
+                                               const QueryRendererContext& ctx,
                                                const ScaleType scaleType);
 std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
     const QueryRendererContext& ctx,
@@ -57,7 +57,7 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
                                                    const QueryRendererContext& ctx);
 
 ScaleShPtr createScale(const JSONLocation& json_loc,
-                       const QueryRendererContextShPtr& ctx,
+                       QueryRendererContext& ctx,
                        const std::string& name = "",
                        // TODO(croot): expose default as a constant somewhere
                        ScaleType type = ScaleType::UNDEFINED);

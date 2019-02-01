@@ -30,7 +30,7 @@ class ProjectionShaderPolicy {
 class Projection : public JSONRefObject {
  public:
   Projection(const JSONLocation& json_loc,
-             const QueryRendererContextShPtr& ctx,
+             QueryRendererContext& ctx,
              const std::string& name = "",
              const ProjectionType type = ProjectionType::UNDEFINED)
       : JSONRefObject(ctx, RefType::PROJECTION, name, json_loc.getPathRef())
@@ -80,7 +80,7 @@ class Projection : public JSONRefObject {
   ProjectionType _type;
 
   std::string _printInfo() const {
-    return "VegaProjection(name: " + _name + ") " + std::string(_ctx->getRenderSession());
+    return "VegaProjection(name: " + _name + ") " + std::string(_ctx.getRenderSession());
   }
 
   void _toJSONInternal(rapidjson::Value& obj,
@@ -102,7 +102,7 @@ class Projection : public JSONRefObject {
 class MercatorProjection : public Projection {
  public:
   MercatorProjection(const JSONLocation& json_loc,
-                     const QueryRendererContextShPtr& ctx,
+                     QueryRendererContext& ctx,
                      const std::string& name,
                      const ProjectionType type)
       : Projection(json_loc, ctx, name, type) {
@@ -124,7 +124,7 @@ class MercatorProjection : public Projection {
 
   operator std::string() const override {
     return "MercatorProjection(name: " + _name + ")" +
-           std::string(_ctx->getRenderSession());
+           std::string(_ctx.getRenderSession());
   }
 
  protected:

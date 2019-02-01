@@ -391,7 +391,7 @@ bool SqlQueryLineJSONParser::ShouldAttemptInSituRender(const JSONLocation& data_
   return false;
 }
 
-SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(const QueryRendererContextShPtr& ctx,
+SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
     : BaseQueryLineDataTable(QueryDataTableType::SQLQUERY)
@@ -725,7 +725,7 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   bool executeQuery = (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate());
 
   if (executeQuery) {
-    _runQueryAndInitResources(_ctx->getRootGpuCache(), true, json_loc);
+    _runQueryAndInitResources(_ctx.getRootGpuCache(), true, json_loc);
   }
 }
 
@@ -751,7 +751,7 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
 }
 
 bool SqlQueryLineDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
-  auto json_obj = _ctx->getJSONObj(_jsonPath);
+  auto json_obj = _ctx.getJSONObj(_jsonPath);
   CHECK(json_obj.isValid());
   return _runQueryAndInitResources(qrmGpuCache, false, json_obj);
 }
@@ -1083,7 +1083,7 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
 
 std::string LineDataTable::defaultLineDataColumnName = "__linedata__";
 
-LineDataTable::LineDataTable(const QueryRendererContextShPtr& ctx,
+LineDataTable::LineDataTable(QueryRendererContext& ctx,
                              const std::string& name,
                              const JSONLocation& json_loc,
                              QueryDataTableType type,
@@ -1096,7 +1096,7 @@ LineDataTable::LineDataTable(const QueryRendererContextShPtr& ctx,
     , _numVerts(0)
     , _numLineSegments(0) {
   _buildLineDataFromJSONObj(json_loc, buildIdColumn);
-  _initGpuResources(ctx->getRootGpuCache());
+  _initGpuResources(ctx.getRootGpuCache());
 }
 
 LineDataTable::~LineDataTable() {}

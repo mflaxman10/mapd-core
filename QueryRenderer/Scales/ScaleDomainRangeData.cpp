@@ -22,7 +22,7 @@ void BaseScaleDomainRangeData::_subscribeToDataEvent(
                       this,
                       std::placeholders::_1,
                       std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx->subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
   _dataRefPtr = dataRefPtr;
 }
 
@@ -31,7 +31,7 @@ void BaseScaleDomainRangeData::_unsubscribeFromDataEvent() {
     CHECK(_prntScale);
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataRefPtr);
     CHECK(dataJSONPtr);
-    _ctx->unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
   }
 }
@@ -49,8 +49,7 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
       if (_justUpdated) {
         return;
       }
-      CHECK(_ctx);
-      const auto dataobj_loc = _ctx->getJSONObj(_jsonPath);
+      const auto dataobj_loc = _ctx.getJSONObj(_jsonPath);
       CHECK(dataobj_loc.isValid())
           << RapidJSONUtils::getPointerPath(dataobj_loc.getPathRef());
       bool sizeChanged, valsChanged;
@@ -75,7 +74,7 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
         // NOTE: not doing a vals changed validation here as that is currently being done
         // in the above _updateDataFromDataRef() call
       }
-      _ctx->fireRefEvent(RefEventType::UPDATE, _prntScale);
+      _ctx.fireRefEvent(RefEventType::UPDATE, _prntScale);
     } break;
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(

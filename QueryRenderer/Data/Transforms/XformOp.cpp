@@ -351,7 +351,7 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
   CHECK(dataResults[0]->isVector());
   auto ids = dataResults[0]->getVectorVal<int>();
 
-  const auto executor = prntXform->_ctx->getExecutor();
+  const auto executor = prntXform->_ctx.getExecutor();
   CHECK(executor);
 
   return {evalResult.eval_finished,
@@ -371,7 +371,7 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
   CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
     myMappedBuffers = std::make_unique<CudaMappedBuffers>(
-        prntXform->_ctx->getCudaMgr(), prntXform->_ctx->getRootGpuCache());
+        prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getRootGpuCache());
     myMappedBuffersPtr = myMappedBuffers.get();
   }
 
@@ -380,19 +380,18 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
 
 const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
   const auto prntXform = _prntXform.lock();
-  CHECK(prntXform && prntXform->_ctx);
-  return prntXform->_ctx->getCudaMgr();
+  CHECK(prntXform);
+  return prntXform->_ctx.getCudaMgr();
 }
 
-const QueryRendererContext* XformOp::getRenderContext() const {
+const QueryRendererContext& XformOp::getRenderContext() const {
   const auto prntXform = _prntXform.lock();
-  CHECK(prntXform && prntXform->_ctx);
-  return prntXform->_ctx.get();
+  CHECK(prntXform);
+  return prntXform->_ctx;
 }
 
-QueryRendererContext* XformOp::getRenderContext() {
-  return const_cast<QueryRendererContext*>(
-      static_cast<const XformOp&>(*this).getRenderContext());
+QueryRendererContext& XformOp::getRenderContextNonConst() {
+  return const_cast<QueryRendererContext&>(getRenderContext());
 }
 
 const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName,

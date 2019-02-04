@@ -1,5 +1,5 @@
-#ifndef GFXDRIVER_COLORS_BASECOLOR4f_H_
-#define GFXDRIVER_COLORS_BASECOLOR4f_H_
+#ifndef GFXDRIVER_COLORS_BASECOLOR4F_H_
+#define GFXDRIVER_COLORS_BASECOLOR4F_H_
 
 #include "Types.h"
 #include "Utils.h"
@@ -347,4 +347,4 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
 
 }  // namespace GfxDriver
 
-#endif  // GFXDRIVER_COLORS_BASECOLOR4f_H_
+#endif  // GFXDRIVER_COLORS_BASECOLOR4F_H_

@@ -25,8 +25,6 @@ class ColorUnion {
     ~UnionColor() {}
   };
 
-  // ColorUnion() : _tag(ColorType::RGBA), colorData(), colorData.rgba(0.0f, 0.0f,
-  // 0.0f, 1.0f) {}
   ColorUnion() : _tag(ColorType::RGBA) { colorData.rgba.set(0.0f, 0.0f, 0.0f, 1.0f); }
 
   explicit ColorUnion(const std::string& colorStr);
@@ -108,7 +106,7 @@ class ColorUnion {
   void convertToType(const ColorType colorType);
 
   static bool isColorString(const std::string& colorStr) {
-    return isColorString(colorStr);
+    return ::GfxDriver::isColorString(colorStr);
   }
   static bool isValidPackedType(const ColorType colorType);
   static std::vector<std::string> getPackedColorPrefixes();

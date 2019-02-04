@@ -1,4 +1,5 @@
 #include "RapidJSONUtils.h"
+#include "../QueryRendererContext.h"
 #include "NumericUtils.h"
 #include "StringUtils.h"
 #include "rapidjson/stringbuffer.h"
@@ -28,13 +29,14 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
 
 JSONLocation JSONLocation::operator[](const size_t i) const {
   CHECK(value) << RapidJSONUtils::getPointerPath(path);
-  return JSONLocation(getCtxRef(), &(*value)[i], path.Append(i));
+  return JSONLocation(getRenderSessionRef(), &(*value)[i], path.Append(i));
 }
 
 JSONLocation JSONLocation::operator[](const std::string& key) const {
   CHECK(value) << RapidJSONUtils::getPointerPath(path);
-  return JSONLocation(
-      getCtxRef(), &(*value)[key.c_str()], path.Append(key.c_str(), key.length()));
+  return JSONLocation(getRenderSessionRef(),
+                      &(*value)[key.c_str()],
+                      path.Append(key.c_str(), key.length()));
 }
 
 bool JSONLocation::hasMember(const std::string& key) const {
@@ -45,7 +47,8 @@ bool JSONLocation::hasMember(const std::string& key) const {
 }
 
 JSONLocation JSONLocation::getMember(const std::string& key) const {
-  JSONLocation rtn{getCtxRef(), nullptr, path.Append(key.c_str(), key.length())};
+  JSONLocation rtn{
+      getRenderSessionRef(), nullptr, path.Append(key.c_str(), key.length())};
   const auto mitr = value->FindMember(key.c_str());
   if (mitr != value->MemberEnd()) {
     rtn.value = &mitr->value;
@@ -73,14 +76,15 @@ std::string RapidJSONUtils::getObjAsString(const rapidjson::Value& obj) {
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& obj_loc,
                                                         std::string&& errStr) {
-  return JSONRefErrorLogger(obj_loc.getCtxRef(), obj_loc.getPathRef(), std::move(errStr));
+  return JSONRefErrorLogger(
+      obj_loc.getRenderSessionRef(), obj_loc.getPathRef(), std::move(errStr));
 }
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(
     const QueryRendererContext& ctx,
     const rapidjson::Pointer& obj_path,
     std::string&& errStr) {
-  return JSONRefErrorLogger(ctx, obj_path, std::move(errStr));
+  return JSONRefErrorLogger(ctx.getRenderSession(), obj_path, std::move(errStr));
 }
 
 QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& obj_loc,

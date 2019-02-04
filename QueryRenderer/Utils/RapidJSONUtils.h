@@ -26,27 +26,27 @@ class JSONLocation {
     return sb.GetString();
   }
 
-  JSONLocation() : ctx(nullptr), value(nullptr), path() {}
-  explicit JSONLocation(const QueryRendererContext& in_ctx,
+  JSONLocation() : session(nullptr), value(nullptr), path() {}
+  explicit JSONLocation(const RenderSession& in_session,
                         const rapidjson::Value* const in_value,
                         const rapidjson::Pointer& in_path)
-      : ctx(&in_ctx), value(in_value), path(in_path) {}
+      : session(&in_session), value(in_value), path(in_path) {}
   JSONLocation(const JSONLocation& other)
-      : ctx(other.ctx), value(other.value), path(other.path) {}
+      : session(other.session), value(other.value), path(other.path) {}
   JSONLocation(JSONLocation&& other)
-      : ctx(std::move(other.ctx))
+      : session(std::move(other.session))
       , value(std::move(other.value))
       , path(std::move(other.path)) {}
 
   JSONLocation& operator=(const JSONLocation& other) {
-    ctx = other.ctx;
+    session = other.session;
     value = other.value;
     path = other.path;
     return *this;
   }
 
   JSONLocation& operator=(JSONLocation&& other) {
-    ctx = std::move(other.ctx);
+    session = std::move(other.session);
     value = std::move(other.value);
     path = std::move(other.path);
     return *this;
@@ -103,10 +103,9 @@ class JSONLocation {
 
   size_t size() const { return (value ? value->Size() : 0); }
 
-  inline const QueryRendererContext* getCtx() const { return ctx; }
-  inline const QueryRendererContext& getCtxRef() const {
-    CHECK(ctx);
-    return *ctx;
+  inline const RenderSession& getRenderSessionRef() const {
+    CHECK(session);
+    return *session;
   }
   inline const rapidjson::Value& getValueRef() const {
     CHECK(value) << getPointerPath(path);
@@ -116,7 +115,7 @@ class JSONLocation {
   inline const rapidjson::Pointer& getPathRef() const { return path; }
 
  private:
-  const QueryRendererContext* ctx;
+  const RenderSession* session;
   const rapidjson::Value* value;
   rapidjson::Pointer path;
 };

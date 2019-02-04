@@ -173,12 +173,13 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   RUNTIME_EX_ASSERT(
       !jsonDocumentPtr->HasParseError(),
       RapidJSONUtils::createJsonParseError(
-          JSONLocation(*_ctx, nullptr, rapidjson::Pointer()),
+          JSONLocation(_ctx->getRenderSession(), nullptr, rapidjson::Pointer()),
           "json offset: " + std::to_string(jsonDocumentPtr->GetErrorOffset()) +
               ", error: " +
               rapidjson::GetParseError_En(jsonDocumentPtr->GetParseError())));
 
-  JSONLocation root_loc(*_ctx, jsonDocumentPtr.get(), rapidjson::Pointer());
+  JSONLocation root_loc(
+      _ctx->getRenderSession(), jsonDocumentPtr.get(), rapidjson::Pointer());
 
   if (forceUpdate) {
     _clear();

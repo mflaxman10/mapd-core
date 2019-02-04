@@ -188,8 +188,9 @@ bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_pa
 }
 
 JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& objPath) {
-  return JSONLocation(
-      *this, _jsonCache ? GetValueByPointer(*_jsonCache, objPath) : nullptr, objPath);
+  return JSONLocation(getRenderSession(),
+                      _jsonCache ? GetValueByPointer(*_jsonCache, objPath) : nullptr,
+                      objPath);
 }
 
 bool QueryRendererContext::jsonNeedsUpdating() const {

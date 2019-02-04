@@ -50,7 +50,9 @@ class BaseScaleDomainRangeData {
   std::string getName() const { return _name; }
   bool useString() const { return _useString; }
 
-  JSONLocation getJSONLocation() { return JSONLocation(_ctx, nullptr, _jsonPath); }
+  JSONLocation getJSONLocation() {
+    return JSONLocation(_ctx.getRenderSession(), nullptr, _jsonPath);
+  }
 
   void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating) {
     // _jsonPath should only be updated via this function

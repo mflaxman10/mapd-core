@@ -12,13 +12,13 @@ class JSONRefObject;
 class JSONLocation;
 
 struct JSONRefErrorLogger : public ::GfxDriver::RenderErrorLogger {
-  const QueryRendererContext& ctx;
+  const RenderSession& session;
   const rapidjson::Pointer& json_path;
   const std::string err_str;
 
   explicit JSONRefErrorLogger(const JSONRefObject& obj, std::string&& in_err_str);
   explicit JSONRefErrorLogger(const JSONLocation& loc, std::string&& in_err_str);
-  explicit JSONRefErrorLogger(const QueryRendererContext& in_ctx,
+  explicit JSONRefErrorLogger(const RenderSession& in_session,
                               const rapidjson::Pointer& in_json_path,
                               std::string&& in_err_str);
 

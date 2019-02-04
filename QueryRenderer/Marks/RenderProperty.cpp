@@ -834,7 +834,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
     RUNTIME_EX_ASSERT(type == QueryDataType::COLOR || type == QueryDataType::INT ||
                           type == QueryDataType::UINT,
                       JSONRefErrorLogger(
-                          _ctx,
+                          _ctx.getRenderSession(),
                           value_path,
                           "value for color property \"" + _name +
                               "\" must be a string or a color packed into an int/uint."));
@@ -845,7 +845,7 @@ void ColorRenderProperty::_validateValue(const bool hasScale,
       try {
         color.initFromPackedUInt(num);
       } catch (::GfxDriver::RenderError& err) {
-        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx,
+        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx.getRenderSession(),
                                             value_path,
                                             "The packed color " + std::to_string(num) +
                                                 " is not a valid packed color. " +
@@ -1101,17 +1101,18 @@ void EnumRenderProperty::_validateValue(const bool hasScale,
                                         const rapidjson::Pointer& value_path) {
   int val = 0;
   if (_uniformVal.getType() == QueryDataType::STRING) {
-    RUNTIME_EX_ASSERT(
-        _stringConvertFunc != nullptr,
-        JSONRefErrorLogger(_ctx, value_path, "Enum property does not support strings."));
+    RUNTIME_EX_ASSERT(_stringConvertFunc != nullptr,
+                      JSONRefErrorLogger(_ctx.getRenderSession(),
+                                         value_path,
+                                         "Enum property does not support strings."));
 
     auto strval = _uniformVal.getStringVal();
     val = _stringConvertFunc(strval);
 
-    RUNTIME_EX_ASSERT(
-        val >= 0,
-        JSONRefErrorLogger(
-            _ctx, value_path, "Enum value " + strval + " is not supported."));
+    RUNTIME_EX_ASSERT(val >= 0,
+                      JSONRefErrorLogger(_ctx.getRenderSession(),
+                                         value_path,
+                                         "Enum value " + strval + " is not supported."));
   } else {
     val = _uniformVal.getVal<int>();
   }

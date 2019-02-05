@@ -35,19 +35,19 @@ class BaseScaleRef {
   virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
   virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
 
-  std::string getDomainGLSLTypeName(const std::string& extraSuffix = "");
-  std::string getRangeGLSLTypeName(const std::string& extraSuffix = "");
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix = "");
+  std::string getDomainGLSLTypeName(const std::string& extraSuffix);
+  std::string getRangeGLSLTypeName(const std::string& extraSuffix);
+  std::string getScaleGLSLFuncName(const std::string& extraSuffix);
 
   const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const;
   const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const;
 
-  virtual std::string getGLSLCode(const std::string& extraSuffix = "");
+  virtual std::string getGLSLCode(const std::string& extraSuffix);
 
   virtual void bindUniformsToRenderer(
       ::GfxDriver::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
-      const std::string& extraSuffix = "");
+      const std::string& extraSuffix);
 
   virtual BaseScaleDomainRangeData* getDomainData() = 0;
   virtual BaseScaleDomainRangeData* getRangeData() = 0;
@@ -227,8 +227,8 @@ class ScaleRef : public BaseScaleRef {
         (_scalePtr->getAccumulatorType() == AccumulatorType::PCT && _pctCatValPtr);
 
     // force to ignore the domain of the original scale
-    std::string shaderCode =
-        _scalePtr->getGLSLCode(extraSuffix, coerceDomain, coerceRange, overridePctAccum);
+    std::string shaderCode = _scalePtr->getGLSLCode(
+        extraSuffix, !coerceDomain, !coerceRange, !overridePctAccum, true);
 
     if (overridePctAccum) {
       BaseScale::updatePctAccumulatorShaderSrc(
@@ -316,11 +316,11 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
-    bool ignoreAccum = false;
+    bool useAccum = true;
     if (accumType == AccumulatorType::PCT && _pctCatValPtr) {
       BaseScale::bindPctAccumulatorUniforms(
           activeShader, _scalePtr.get(), extraSuffix, _pctCatValPtr, _pctMarginValPtr);
-      ignoreAccum = true;
+      useAccum = false;
     }
 
     if (coerceRange) {
@@ -341,10 +341,10 @@ class ScaleRef : public BaseScaleRef {
     _scalePtr->bindUniformsToRenderer(activeShader,
                                       subroutineMap,
                                       extraSuffix,
-                                      coerceDomain,
-                                      coerceRange,
-                                      ignoreAccum,
-                                      false,
+                                      !coerceDomain,
+                                      !coerceRange,
+                                      useAccum,
+                                      true,
                                       sql_type_info);
   }
 

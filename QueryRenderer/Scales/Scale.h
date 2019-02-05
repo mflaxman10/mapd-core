@@ -22,9 +22,9 @@ class Scale : public BaseScale {
         QueryRendererContext& ctx,
         const QueryDataType domainDataType,
         const QueryDataType rangeDataType,
-        const std::string& name = "",
-        ScaleType type = ScaleType::UNDEFINED,
-        bool allowsAccumulator = false,
+        const std::string& name,
+        ScaleType type,
+        bool allowsAccumulator,
         uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL))
       : BaseScale(json_loc, ctx, name, type, allowsAccumulator, accumTypeMask)
       , _nullVal() {
@@ -76,10 +76,10 @@ class Scale : public BaseScale {
 
  protected:
   std::string _getGLSLCode(const std::string& extraSuffix,
-                           const bool ignoreDomain,
-                           const bool ignoreRange,
-                           const bool ignoreAccumAttrs,
-                           const bool ignoreAccum,
+                           const bool useDomain,
+                           const bool useRange,
+                           const bool useAccumAttrs,
+                           const bool useAccum,
                            const BaseScale::ScaleShaderType scaleShader) {
     CHECK(!_domainOverrideData.dataPtr ||
           _domainOverrideData.dataPtr->size() == _domainDataPtr->size());
@@ -87,7 +87,7 @@ class Scale : public BaseScale {
                       std::string(*this) + " getGLSLCode(): domain/range of scale \"" +
                           _name + "\" has no value.");
 
-    bool hasAccum = (ignoreAccum ? false : hasAccumulator());
+    bool hasAccum = useAccum && hasAccumulator();
     bool hasPctAccum = hasAccum && getAccumulatorType() == AccumulatorType::PCT;
 
     std::string shaderCode;
@@ -95,18 +95,18 @@ class Scale : public BaseScale {
       shaderCode =
           _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScalePct_1stPass.vert");
 
-      if (!ignoreAccumAttrs) {
+      if (useAccumAttrs) {
         updatePctAccumulatorShaderSrc(
             shaderCode, this, getPctAccumCategoryVal(), getPctAccumMargin());
       }
 
-      if (!ignoreRange) {
+      if (useRange) {
         // TODO(croot): Right now, since PCT accumulation is the only accumulation
         // type requiring a specific shader such as this, we can get by with
         // this logic, but if other accumulation types come along, we
         // probably need to designate between domain-related accumAttrs and
         // range-related accumAttrs, so two flags:
-        // ignoreDomainAccumAttrs and ignoreRangeAccumAttrs
+        // useDomainAccumAttrs and useRangeAccumAttrs
         boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
         boost::replace_all(shaderCode,
                            "<rangeTypeEnum>",
@@ -139,7 +139,7 @@ class Scale : public BaseScale {
     std::ostringstream ss;
 
     if (!hasPctAccum) {
-      if (!ignoreDomain) {
+      if (useDomain) {
         auto typeGLToUse = _domainTypeGL;
         if (_domainOverrideData.dataPtr) {
           typeGLToUse = _domainOverrideData.dataPtr->getTypeGL();
@@ -152,7 +152,7 @@ class Scale : public BaseScale {
                            std::to_string(static_cast<int>(typeGLToUse->glslGLType())));
       }
 
-      if (!ignoreRange) {
+      if (useRange) {
         // NOTE: not using the range override data here because it should
         // be the same type as the original range data
         boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
@@ -253,17 +253,16 @@ class Scale : public BaseScale {
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
       // TODO(scb): These all seem to relate to accumulation so need to be extracted with
-      // it. Also, negative options are very unintuitive and more difficult to mentally
-      // parse, reframe all these options as enable* flags
-      const bool ignoreDomain,
-      const bool ignoreRange,
-      const bool ignoreAccumAttrs,
-      const bool ignoreAccum,
-      const bool ignoreNull,
+      // it.
+      const bool useDomain,
+      const bool useRange,
+      const bool useAccumAttrs,
+      const bool useAccum,
+      const bool useNull,
       const SQLTypeInfo* sql_type_info_ptr,
       ConvertFuncT<DomainType> domainValConvert = nullptr) {
     const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
-    if (!ignoreDomain && (!isPctAccum || ignoreAccum == isPctAccum)) {
+    if (useDomain && (!isPctAccum || useAccum != isPctAccum)) {  // TODO(scb): clarify
       // call _bindDomainUniformsOnRenderer from BaseScale
 
       auto overridePtr = _domainOverrideData.dataPtr.get();
@@ -312,7 +311,7 @@ class Scale : public BaseScale {
       }
     }
 
-    if (!ignoreRange) {
+    if (useRange) {
       if (_rangeOverrideData) {
         auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
             _rangeOverrideData);
@@ -334,8 +333,8 @@ class Scale : public BaseScale {
     // can be turned off.
     // TODO(croot): Should we find a better way to deactive null vals for
     // accumulation passes?
-    if (!ignoreNull && (!isPctAccum || ignoreAccum == isPctAccum)) {
-      if (_useNullVal && !ignoreAccum) {
+    if (useNull && (!isPctAccum || useAccum != isPctAccum)) {  // TODO(scb): clarify
+      if (_useNullVal && useAccum) {
         subroutineMap["isNullValFunc_" + this->_name + extraSuffix] =
             "isNullVal_" + this->_name + extraSuffix;
       } else {
@@ -349,7 +348,7 @@ class Scale : public BaseScale {
     }
 
     BaseScale::_bindUniformsToRenderer(
-        activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);
+        activeShader, subroutineMap, extraSuffix, useAccumAttrs, useAccum);
   }
 
   void _toJSONInternal(rapidjson::Value& obj,

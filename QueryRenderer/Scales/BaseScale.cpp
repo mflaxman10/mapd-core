@@ -319,10 +319,10 @@ BaseScale::getDomainTypeUniforms(const std::string& extra_suffix,
 }
 
 std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
-                                            const bool ignoreAccumulator) {
+                                            const bool useAccumulator) {
   std::string scaleName;
 
-  if (!ignoreAccumulator && _accumType == AccumulatorType::PCT) {
+  if (useAccumulator && _accumType == AccumulatorType::PCT) {
     return "getPctScale_" + _name + extraSuffix;
   }
 
@@ -503,7 +503,8 @@ void BaseScale::renderAccumulation(
   }
 
   std::string accumFunc;
-  bool ignoreDomain = true, ignoreRange = true;
+  bool useDomain = false;
+  bool useRange = false;
   switch (_accumType) {
     case AccumulatorType::MIN:
       accumFunc = "getMinAccumulatedColor";
@@ -516,13 +517,13 @@ void BaseScale::renderAccumulation(
       break;
     case AccumulatorType::DENSITY:
       accumFunc = "getDensityAccumulatedColor";
-      ignoreDomain = false;
-      ignoreRange = false;
+      useDomain = true;
+      useRange = true;
       break;
     case AccumulatorType::PCT:
       accumFunc = "getPctAccumulatedColor";
-      ignoreDomain = false;
-      ignoreRange = false;
+      useDomain = true;
+      useRange = true;
       break;
     default:
       THROW_RUNTIME_EX("Accumulator type " + to_string(_accumType) +
@@ -533,10 +534,11 @@ void BaseScale::renderAccumulation(
   bindUniformsToRenderer(itr->second.accumulator2ndPassShaderPtr.get(),
                          subroutines,
                          "_ACCUMULATION",  // TODO(croot): expose as a global
-                         ignoreDomain,
-                         ignoreRange,
-                         true,
-                         true);
+                         useDomain,
+                         useRange,
+                         false,
+                         false,
+                         nullptr);
 
   itr->second.accumulator2ndPassShaderPtr->setSubroutines(subroutines);
   itr->second.accumulator2ndPassShaderPtr->setUniformAttribute<uint32_t>("minDensity",
@@ -802,9 +804,9 @@ void BaseScale::_bindUniformsToRenderer(
     ::GfxDriver::GL::GLShader* activeShader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix,
-    const bool ignoreAccumAttrs,
-    const bool ignoreAccum) {
-  if (!ignoreAccum && hasAccumulator()) {
+    const bool useAccumAttrs,
+    const bool useAccum) {
+  if (useAccum && hasAccumulator()) {
     auto gpuId = activeShader->getDeviceContext().getGpuId();
     auto itr = this->_perGpuData.find(gpuId);
     CHECK(itr != this->_perGpuData.end());
@@ -824,7 +826,7 @@ void BaseScale::_bindUniformsToRenderer(
       case AccumulatorType::PCT: {
         accumFunc = "pctAccumulate";
 
-        if (!ignoreAccumAttrs) {
+        if (useAccumAttrs) {
           // TODO(croot): Do we need to be concerned about the possibility of
           // the pct data being overridden?
           bindPctAccumulatorUniforms(
@@ -858,10 +860,10 @@ void BaseScale::_bindUniformsToRenderer(
 
   std::string suffix = "_ACCUMULATION";
   auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, "getDensityColor");
-  std::string scaleCode = getGLSLCode(suffix, false, false, true, true);
+  std::string scaleCode = getGLSLCode(suffix, true, true, false, false);
   boost::replace_range(fragSrc, funcRange, scaleCode);
 
-  const auto funcSignature = getScaleGLSLFuncName(suffix, true) + "(pct)";
+  const auto funcSignature = getScaleGLSLFuncName(suffix, false) + "(pct)";
   boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
   boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
 

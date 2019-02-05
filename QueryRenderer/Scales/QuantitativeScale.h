@@ -104,11 +104,11 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   //
   // Required from BaseScale. Not implemented in Scale.
   // This is called by ScaleRef::bindUniformsToRenderer (via Marks), which is the source
-  // of the ignore* flags. ignoreDomain and ignoreRange are set if the domain or range
-  // are being coerced to different values. ignoreRange may be further forced to true by
+  // of the use* flags. useDomain and useRange are set if the domain or range
+  // are being coerced to different values. useRange may be further forced to true by
   // Ordinal, Quantize, and Threshold when using accumulation.
 
-  // This method will call parent Scale, possibly modifying the ignoreFlags. This
+  // This method will call parent Scale, possibly modifying the useFlags. This
   // modification appears to be the only reason for this leaf->parent call order.
 
   // Parent Scale will do a bunch of override stuff and then call its parent
@@ -116,32 +116,32 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   // returning back here where we do more subroutine stuff.
   //
   //
-  // Ordinal, Quantize, and Threshold force ignoreRange to true when accumulation is
-  // active. Active is defined as !ignoreAccum && BaseScale::hasAccumulator==true
-  // (latter is just an enum check). ignoreAccum==true if when accum
+  // Ordinal, Quantize, and Threshold force useRange to true when accumulation is
+  // active. Active is defined as useAccum && BaseScale::hasAccumulator==true
+  // (latter is just an enum check).
   void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
                               const std::string& extraSuffix,
-                              bool ignoreDomain,
-                              bool ignoreRange,
-                              const bool ignoreAccumAttrs,
-                              const bool ignoreAccum,
+                              bool useDomain,
+                              bool useRange,
+                              const bool useAccumAttrs,
+                              const bool useAccum,
                               const SQLTypeInfo* sql_type_info_ptr) final {
-    bool doAccum = false;
-    if (!ignoreAccum && this->hasAccumulator()) {
-      ignoreDomain = true;
-      ignoreRange = true;
+    bool doAccum = false;  // also controls null usage in Scale::_bindUniformsToRenderer
+    if (useAccum && this->hasAccumulator()) {
+      useDomain = false;
+      useRange = false;
       doAccum = true;
     }
 
     this->_bindUniformsToRenderer(activeShader,
                                   subroutineMap,
                                   extraSuffix,
-                                  ignoreDomain,
-                                  ignoreRange,
-                                  ignoreAccumAttrs,
-                                  ignoreAccum,
-                                  doAccum,
+                                  useDomain,
+                                  useRange,
+                                  useAccumAttrs,
+                                  useAccum,
+                                  !doAccum,  // controls null usage
                                   sql_type_info_ptr,
                                   _domainConvertFunc);
     if (!doAccum) {
@@ -195,16 +195,16 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix = "",
-                          const bool ignoreDomain = false,
-                          const bool ignoreRange = false,
-                          const bool ignoreAccumAttrs = false,
-                          const bool ignoreAccum = false) final {
+  std::string getGLSLCode(const std::string& extraSuffix,
+                          const bool useDomain,
+                          const bool useRange,
+                          const bool useAccumAttrs,
+                          const bool useAccum) final {
     std::string shaderCode = this->_getGLSLCode(extraSuffix,
-                                                ignoreDomain,
-                                                ignoreRange,
-                                                ignoreAccumAttrs,
-                                                ignoreAccum,
+                                                useDomain,
+                                                useRange,
+                                                useAccumAttrs,
+                                                useAccum,
                                                 BaseScale::ScaleShaderType::QUANTITATIVE);
 
     std::ostringstream ss;

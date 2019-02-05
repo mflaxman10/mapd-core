@@ -66,15 +66,15 @@ class BaseScale : public JSONRefObject {
   bool hasDataRef() const;
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
 
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix = "",
-                                   const bool ignoreAccumulator = false);
+  std::string getScaleGLSLFuncName(const std::string& extraSuffix,
+                                   const bool useAccumulator);
   std::string getAccumulator1stPassFragSrc() const;
 
-  virtual std::string getGLSLCode(const std::string& extraSuffix = "",
-                                  const bool ignoreDomain = false,
-                                  const bool ignoreRange = false,
-                                  const bool ignoreAccumAttrs = false,
-                                  const bool ignoreAccum = false) = 0;
+  virtual std::string getGLSLCode(const std::string& extraSuffix,
+                                  const bool useDomain,
+                                  const bool useRange,
+                                  const bool useAccumAttrs,
+                                  const bool useAccum) = 0;
 
   std::string getDomainGLSLTypeName(const std::string& extraSuffix = "") {
     return "domainType_" + _name + extraSuffix;
@@ -89,12 +89,12 @@ class BaseScale : public JSONRefObject {
   virtual void bindUniformsToRenderer(
       ::GfxDriver::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
-      const std::string& extraSuffix = "",
-      bool ignoreDomain = false,
-      bool ignoreRange = false,
-      bool ignoreAccumAttrs = false,
-      bool ignoreAccum = false,
-      const SQLTypeInfo* sql_type_info_ptr = nullptr) = 0;
+      const std::string& extraSuffix,
+      bool useDomain,
+      bool useRange,
+      bool useAccumAttrs,
+      bool useAccum,
+      const SQLTypeInfo* sql_type_info_ptr) = 0;
 
   virtual const BaseScaleDomainRangeData* getDomainData(
       const bool getOrig = false) const = 0;
@@ -183,8 +183,8 @@ class BaseScale : public JSONRefObject {
       ::GfxDriver::GL::GLShader* activeShader,
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
-      const bool ignoreAccumAttrs,
-      const bool ignoreAccum);
+      const bool useAccumAttrs,
+      const bool useAccum);
 
   bool hasNumAccumulatorValsChanged() const { return _numAccumulatorValsChanged; }
 

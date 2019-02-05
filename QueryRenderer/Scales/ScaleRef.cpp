@@ -46,7 +46,7 @@ std::string BaseScaleRef::getRangeGLSLTypeName(const std::string& extraSuffix) {
 
 std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extraSuffix) {
   _verifyScalePointer();
-  return _scalePtr->getScaleGLSLFuncName(extraSuffix);
+  return _scalePtr->getScaleGLSLFuncName(extraSuffix, true);
 }
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() const {
@@ -61,7 +61,7 @@ const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() const {
 
 std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
   _verifyScalePointer();
-  return _scalePtr->getGLSLCode(extraSuffix);
+  return _scalePtr->getGLSLCode(extraSuffix, true, true, true, true);
 }
 
 void BaseScaleRef::bindUniformsToRenderer(
@@ -69,7 +69,8 @@ void BaseScaleRef::bindUniformsToRenderer(
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix) {
   _verifyScalePointer();
-  return _scalePtr->bindUniformsToRenderer(activeShader, subroutineMap, extraSuffix);
+  return _scalePtr->bindUniformsToRenderer(
+      activeShader, subroutineMap, extraSuffix, true, true, true, true, nullptr);
 }
 
 void BaseScaleRef::_verifyScalePointer() const {

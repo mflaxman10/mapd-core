@@ -27,45 +27,45 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
   void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix = "",
-                              bool ignoreDomain = false,
-                              bool ignoreRange = false,
-                              bool ignoreAccumAttrs = false,
-                              bool ignoreAccum = false,
-                              const SQLTypeInfo* sql_type_info_ptr = nullptr) final {
-    if (!ignoreAccum && this->hasAccumulator()) {
+                              const std::string& extraSuffix,
+                              bool useDomain,
+                              bool useRange,
+                              bool useAccumAttrs,
+                              bool useAccum,
+                              const SQLTypeInfo* sql_type_info_ptr) final {
+    if (useAccum && this->hasAccumulator()) {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
                                     extraSuffix,
-                                    ignoreDomain,
-                                    true,
-                                    ignoreAccumAttrs,
-                                    ignoreAccum,
+                                    useDomain,
                                     false,
+                                    useAccumAttrs,
+                                    useAccum,
+                                    true,
                                     sql_type_info_ptr);
     } else {
       this->_bindUniformsToRenderer(activeShader,
                                     subroutineMap,
                                     extraSuffix,
-                                    ignoreDomain,
-                                    ignoreRange,
-                                    ignoreAccumAttrs,
-                                    ignoreAccum,
-                                    false,
+                                    useDomain,
+                                    useRange,
+                                    useAccumAttrs,
+                                    useAccum,
+                                    true,
                                     sql_type_info_ptr);
     }
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix = "",
-                          const bool ignoreDomain = false,
-                          const bool ignoreRange = false,
-                          const bool ignoreAccumAttrs = false,
-                          const bool ignoreAccum = false) final {
+  std::string getGLSLCode(const std::string& extraSuffix,
+                          const bool useDomain,
+                          const bool useRange,
+                          const bool useAccumAttrs,
+                          const bool useAccum) final {
     std::string shaderCode = this->_getGLSLCode(extraSuffix,
-                                                ignoreDomain,
-                                                ignoreRange,
-                                                ignoreAccumAttrs,
-                                                ignoreAccum,
+                                                useDomain,
+                                                useRange,
+                                                useAccumAttrs,
+                                                useAccum,
                                                 BaseScale::ScaleShaderType::THRESHOLD);
     return shaderCode;
   }

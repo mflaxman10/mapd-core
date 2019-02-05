@@ -23,7 +23,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
     updateFromJSONObj(json_loc);
   }
 
-  ~QuantizeScale() {}
+  ~QuantizeScale() override {}
 
   // bool hasPropertiesChanged() final { return hasClampChanged(); }
 

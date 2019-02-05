@@ -219,7 +219,7 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
 
 class XformDepOp : public XformOp {
  public:
-  virtual ~XformDepOp() {}
+  ~XformDepOp() override {}
   bool isDependentOp() const final { return true; }
 
  protected:

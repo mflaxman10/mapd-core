@@ -133,7 +133,7 @@ class GLCustomBufferLayout : public GLBaseBufferLayout {
  public:
   GLCustomBufferLayout(const GLCustomBufferLayout& layout) : GLBaseBufferLayout(layout) {}
   GLCustomBufferLayout() : GLBaseBufferLayout(GLBufferLayoutType::CUSTOM) {}
-  ~GLCustomBufferLayout() {}
+  ~GLCustomBufferLayout() override {}
 
   void addAttribute(const std::string& attrName,
                     GLBufferAttrType type,

@@ -13,7 +13,7 @@ class QueryIdMapPboPool
  public:
   QueryIdMapPboPool(::GfxDriver::GL::GLResourceManager& rsrcMgr)
       : BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t>(rsrcMgr) {}
-  ~QueryIdMapPboPool() {}
+  ~QueryIdMapPboPool() override {}
 
  private:
   std::shared_ptr<QueryIdMapPixelBuffer<T>> _initializeRsrc(size_t width,

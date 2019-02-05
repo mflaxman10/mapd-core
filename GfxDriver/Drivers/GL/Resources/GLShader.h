@@ -26,7 +26,7 @@ namespace GL {
 
 class GLShader : public GLResource {
  public:
-  ~GLShader();
+  ~GLShader() override;
 
   gl::GLuint getId() const final { return _programId; }
 

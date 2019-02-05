@@ -10,7 +10,7 @@ namespace GL {
 
 class GLShaderStorageBuffer : public GLBlockBuffer {
  public:
-  ~GLShaderStorageBuffer() {}
+  ~GLShaderStorageBuffer() override {}
 
  private:
   explicit GLShaderStorageBuffer(

@@ -8,7 +8,7 @@ namespace QueryRenderer {
 class SymbolMark_Proc : public BaseMark {
  public:
   SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx);
-  ~SymbolMark_Proc();
+  ~SymbolMark_Proc() override;
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
   std::vector<CoordAttrInfo2d> getCoordProps() const final;

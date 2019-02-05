@@ -357,14 +357,14 @@ struct UpdateBufferCache : public AbstractBufferCache {
       : AbstractBufferCache(in_num_bytes, in_sql_poly_cache)
       , buffer(in_buffer)
       , buffer_pool(in_buffer_pool) {}
-  ~UpdateBufferCache() {}
+  ~UpdateBufferCache() override {}
   bool hasCurrBuffer() const final { return buffer != nullptr; }
   int64_t currBufferSize() const final {
     return (buffer ? buffer->getNumUsedBytes() : 0);
   }
-  virtual void create() final { buffer = buffer_pool.getInactiveRsrc(num_bytes).lock(); }
-  virtual void rebuild() final { buffer->rebuild(num_bytes); }
-  virtual void release() final {
+  void create() final { buffer = buffer_pool.getInactiveRsrc(num_bytes).lock(); }
+  void rebuild() final { buffer->rebuild(num_bytes); }
+  void release() final {
     if (buffer) {
       inactivateBuffer(buffer_pool, buffer, true);
       buffer.reset();

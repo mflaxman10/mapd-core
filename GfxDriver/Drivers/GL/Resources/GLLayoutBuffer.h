@@ -16,7 +16,7 @@ namespace GL {
 
 class GLLayoutManagerBuffer : public GLBaseBuffer {
  public:
-  virtual ~GLLayoutManagerBuffer() {}
+  ~GLLayoutManagerBuffer() override {}
 
   uint64_t getNumUsedBytes(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   uint32_t numItems(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
@@ -65,7 +65,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
       : GLBaseBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   }
 
-  virtual void _makeEmpty() override {
+  void _makeEmpty() override {
     GLBaseBuffer::_makeEmpty();
     deleteAllBufferLayouts();
   }
@@ -138,7 +138,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
 template <typename GLLayoutType = GLBaseBufferLayout>
 class GLLayoutBuffer : public GLLayoutManagerBuffer {
  public:
-  virtual ~GLLayoutBuffer() {}
+  ~GLLayoutBuffer() override {}
 
   const std::shared_ptr<GLLayoutType> getBufferLayoutAtIndex(const uint32_t idx) const {
     return _getLayoutSharedPointer(GLLayoutManagerBuffer::getBufferLayoutAtIndex(idx));

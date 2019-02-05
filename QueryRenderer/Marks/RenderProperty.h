@@ -160,7 +160,7 @@ class BaseRenderProperty {
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr)
         : BasePerGpuData(rootData), vbo(vbo), ssbo(ssbo) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete GL resources per-gpu
       // TODO(croot): reset to previously active renderer?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
@@ -275,9 +275,9 @@ class RenderProperty : public BaseRenderProperty {
         new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
   }
 
-  virtual ~RenderProperty() {}
+  ~RenderProperty() override {}
 
-  virtual QueryDataType getDataType() const {
+  QueryDataType getDataType() const override {
     return TypeToQueryDataTypeSelector<T>::getQueryDataType();
   }
 
@@ -300,7 +300,7 @@ class RenderProperty : public BaseRenderProperty {
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
 
   void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
-                             const std::string& uniformAttrName) const {
+                             const std::string& uniformAttrName) const override {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
@@ -352,7 +352,7 @@ class RenderProperty : public BaseRenderProperty {
   T _mult;
   T _offset;
 
-  void _initScaleFromJSONObj(const JSONLocation& scale_loc) {
+  void _initScaleFromJSONObj(const JSONLocation& scale_loc) override {
     RUNTIME_EX_ASSERT(
         scale_loc.isString(),
         RapidJSONUtils::createJsonParseError(
@@ -391,7 +391,7 @@ class RenderProperty : public BaseRenderProperty {
     _scaleRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
   }
 
-  void _updateScalePtr(const ScaleShPtr& scalePtr) {
+  void _updateScalePtr(const ScaleShPtr& scalePtr) override {
     CHECK(scalePtr);
     const bool isCurrentScale = (scalePtr == _scalePtr);
 
@@ -475,7 +475,7 @@ class RenderProperty : public BaseRenderProperty {
     }
   }
 
-  virtual void _initFromJSONObj(const JSONLocation& obj_loc) {
+  void _initFromJSONObj(const JSONLocation& obj_loc) override {
     // this is internally called at the appropriate time from
     // the base class's initialization function, so there's
     // no need to check that obj is valid since that should've
@@ -493,7 +493,8 @@ class RenderProperty : public BaseRenderProperty {
     // }
   }
 
-  bool _resetTypes(const bool resetInType = true, const bool resetOutType = true) {
+  bool _resetTypes(const bool resetInType = true,
+                   const bool resetOutType = true) override {
     bool rtn = false;
     auto& rootGpuCache = _ctx.getRootGpuCache();
 
@@ -540,8 +541,8 @@ class RenderProperty : public BaseRenderProperty {
     _validateValue(hasScale, obj_loc.getPathRef());
   }
 
-  virtual void _validateValue(const bool hasScale, const rapidjson::Pointer& value_path) {
-  }
+  void _validateValue(const bool hasScale,
+                      const rapidjson::Pointer& value_path) override {}
 
   void _resetValue() final { _uniformVal.set(getDataType(), T()); }
 
@@ -616,7 +617,7 @@ class RenderProperty : public BaseRenderProperty {
     return std::make_pair(inchanged, outchanged);
   }
 
-  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) {
+  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
     auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx.getRootGpuCache()));
     CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
                              << " = " << (typeToUse ? std::string(*typeToUse) : "null")
@@ -624,7 +625,7 @@ class RenderProperty : public BaseRenderProperty {
     return (*typeToUse) == (*type);
   }
 
-  bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) {
+  bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
     CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null")
                            << " = " << (_inType ? std::string(*_inType) : "null")
                            << " for " << _name << " property";
@@ -636,9 +637,10 @@ class RenderProperty : public BaseRenderProperty {
     }
   }
 
-  void _validateScale() {}
+  void _validateScale() override {}
 
-  void _scaleRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+  void _scaleRefUpdateCB(RefEventType refEventType,
+                         const RefObjShPtr& refObjPtr) override {
     auto scalePtr = std::dynamic_pointer_cast<BaseScale>(refObjPtr);
     CHECK(scalePtr);
     switch (refEventType) {
@@ -740,7 +742,7 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::ColorUnion> {
                                                 allowsAccumulatorScale,
                                                 resetOnEmptyDataUpdate) {}
 
-  ~ColorRenderProperty() {}
+  ~ColorRenderProperty() override {}
 
   ::GfxDriver::ColorType getColorType() const;
   bool isColorPacked() const;
@@ -803,7 +805,7 @@ class EnumRenderProperty : public RenderProperty<int> {
       , _enumDataType(enumDataType)
       , _stringConvertFunc(stringConvertFunc) {}
 
-  ~EnumRenderProperty() {}
+  ~EnumRenderProperty() override {}
 
   QueryDataType getDataType() const final { return _enumDataType; }
 

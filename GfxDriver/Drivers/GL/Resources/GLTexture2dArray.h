@@ -12,7 +12,7 @@ namespace GL {
 
 class GLTexture2dArray : public GLResource {
  public:
-  ~GLTexture2dArray();
+  ~GLTexture2dArray() override;
 
   gl::GLuint getId() const final { return _textureArrayId; }
 

@@ -13,7 +13,7 @@ namespace GL {
 struct Uniform1uiAttr : UniformAttrInfo {
   Uniform1uiAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1uiv(location, attrSize, static_cast<const GLuint*>(data)));
@@ -23,7 +23,7 @@ struct Uniform1uiAttr : UniformAttrInfo {
 struct Uniform2uiAttr : UniformAttrInfo {
   Uniform2uiAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2uiv(location, attrSize, static_cast<const GLuint*>(data)));
@@ -33,7 +33,7 @@ struct Uniform2uiAttr : UniformAttrInfo {
 struct Uniform3uiAttr : UniformAttrInfo {
   Uniform3uiAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3uiv(location, attrSize, static_cast<const GLuint*>(data)));
@@ -43,7 +43,7 @@ struct Uniform3uiAttr : UniformAttrInfo {
 struct Uniform4uiAttr : UniformAttrInfo {
   Uniform4uiAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4uiv(location, attrSize, static_cast<const GLuint*>(data)));
@@ -53,7 +53,7 @@ struct Uniform4uiAttr : UniformAttrInfo {
 struct Uniform1iAttr : UniformAttrInfo {
   Uniform1iAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1iv(location, attrSize, static_cast<const GLint*>(data)));
@@ -63,7 +63,7 @@ struct Uniform1iAttr : UniformAttrInfo {
 struct Uniform2iAttr : UniformAttrInfo {
   Uniform2iAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2iv(location, attrSize, static_cast<const GLint*>(data)));
@@ -73,7 +73,7 @@ struct Uniform2iAttr : UniformAttrInfo {
 struct Uniform3iAttr : UniformAttrInfo {
   Uniform3iAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3iv(location, attrSize, static_cast<const GLint*>(data)));
@@ -83,7 +83,7 @@ struct Uniform3iAttr : UniformAttrInfo {
 struct Uniform4iAttr : UniformAttrInfo {
   Uniform4iAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4iv(location, attrSize, static_cast<const GLint*>(data)));
@@ -93,7 +93,7 @@ struct Uniform4iAttr : UniformAttrInfo {
 struct Uniform1ui64Attr : UniformAttrInfo {
   Uniform1ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -103,7 +103,7 @@ struct Uniform1ui64Attr : UniformAttrInfo {
 struct Uniform2ui64Attr : UniformAttrInfo {
   Uniform2ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -113,7 +113,7 @@ struct Uniform2ui64Attr : UniformAttrInfo {
 struct Uniform3ui64Attr : UniformAttrInfo {
   Uniform3ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -123,7 +123,7 @@ struct Uniform3ui64Attr : UniformAttrInfo {
 struct Uniform4ui64Attr : UniformAttrInfo {
   Uniform4ui64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
@@ -133,7 +133,7 @@ struct Uniform4ui64Attr : UniformAttrInfo {
 struct Uniform1i64Attr : UniformAttrInfo {
   Uniform1i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -143,7 +143,7 @@ struct Uniform1i64Attr : UniformAttrInfo {
 struct Uniform2i64Attr : UniformAttrInfo {
   Uniform2i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -153,7 +153,7 @@ struct Uniform2i64Attr : UniformAttrInfo {
 struct Uniform3i64Attr : UniformAttrInfo {
   Uniform3i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -163,7 +163,7 @@ struct Uniform3i64Attr : UniformAttrInfo {
 struct Uniform4i64Attr : UniformAttrInfo {
   Uniform4i64Attr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
@@ -173,7 +173,7 @@ struct Uniform4i64Attr : UniformAttrInfo {
 struct Uniform1fAttr : UniformAttrInfo {
   Uniform1fAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1fv(location, attrSize, static_cast<const GLfloat*>(data)));
@@ -183,7 +183,7 @@ struct Uniform1fAttr : UniformAttrInfo {
 struct Uniform2fAttr : UniformAttrInfo {
   Uniform2fAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2fv(location, attrSize, static_cast<const GLfloat*>(data)));
@@ -193,7 +193,7 @@ struct Uniform2fAttr : UniformAttrInfo {
 struct Uniform3fAttr : UniformAttrInfo {
   Uniform3fAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3fv(location, attrSize, static_cast<const GLfloat*>(data)));
@@ -203,7 +203,7 @@ struct Uniform3fAttr : UniformAttrInfo {
 struct Uniform4fAttr : UniformAttrInfo {
   Uniform4fAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4fv(location, attrSize, static_cast<const GLfloat*>(data)));
@@ -213,7 +213,7 @@ struct Uniform4fAttr : UniformAttrInfo {
 struct Uniform1dAttr : UniformAttrInfo {
   Uniform1dAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform1dv(location, attrSize, static_cast<const GLdouble*>(data)));
@@ -222,7 +222,7 @@ struct Uniform1dAttr : UniformAttrInfo {
 
 struct Uniform2dAttr : UniformAttrInfo {
   Uniform2dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform2dv(location, attrSize, static_cast<const GLdouble*>(data)));
@@ -231,7 +231,7 @@ struct Uniform2dAttr : UniformAttrInfo {
 
 struct Uniform3dAttr : UniformAttrInfo {
   Uniform3dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform3dv(location, attrSize, static_cast<const GLdouble*>(data)));
@@ -240,7 +240,7 @@ struct Uniform3dAttr : UniformAttrInfo {
 
 struct Uniform4dAttr : UniformAttrInfo {
   Uniform4dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize <= size);
     MAPD_CHECK_GL_ERROR(
         glUniform4dv(location, attrSize, static_cast<const GLdouble*>(data)));
@@ -250,7 +250,7 @@ struct Uniform4dAttr : UniformAttrInfo {
 struct UniformMatrix2x2fAttr : UniformMatrixAttr {
   UniformMatrix2x2fAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 2) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 4);
     MAPD_CHECK_GL_ERROR(
         glUniformMatrix2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -260,7 +260,7 @@ struct UniformMatrix2x2fAttr : UniformMatrixAttr {
 struct UniformMatrix3x3fAttr : UniformMatrixAttr {
   UniformMatrix3x3fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 9);
     MAPD_CHECK_GL_ERROR(
         glUniformMatrix3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -270,7 +270,7 @@ struct UniformMatrix3x3fAttr : UniformMatrixAttr {
 struct UniformMatrix4x4fAttr : UniformMatrixAttr {
   UniformMatrix4x4fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 16);
     MAPD_CHECK_GL_ERROR(
         glUniformMatrix4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -280,7 +280,7 @@ struct UniformMatrix4x4fAttr : UniformMatrixAttr {
 struct UniformMatrix2x3fAttr : UniformMatrixAttr {
   UniformMatrix2x3fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 6);
     MAPD_CHECK_GL_ERROR(glUniformMatrix2x3fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -290,7 +290,7 @@ struct UniformMatrix2x3fAttr : UniformMatrixAttr {
 struct UniformMatrix3x2fAttr : UniformMatrixAttr {
   UniformMatrix3x2fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 2) {}
-  void setAttr(const void* data, GLint const attrSize) {
+  void setAttr(const void* data, GLint const attrSize) override {
     CHECK(attrSize == 6);
     MAPD_CHECK_GL_ERROR(glUniformMatrix3x2fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -300,7 +300,7 @@ struct UniformMatrix3x2fAttr : UniformMatrixAttr {
 struct UniformMatrix2x4fAttr : UniformMatrixAttr {
   UniformMatrix2x4fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 8);
     MAPD_CHECK_GL_ERROR(glUniformMatrix2x4fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -310,7 +310,7 @@ struct UniformMatrix2x4fAttr : UniformMatrixAttr {
 struct UniformMatrix4x2fAttr : UniformMatrixAttr {
   UniformMatrix4x2fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 2) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 8);
     MAPD_CHECK_GL_ERROR(glUniformMatrix4x2fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -320,7 +320,7 @@ struct UniformMatrix4x2fAttr : UniformMatrixAttr {
 struct UniformMatrix3x4fAttr : UniformMatrixAttr {
   UniformMatrix3x4fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 12);
     MAPD_CHECK_GL_ERROR(glUniformMatrix3x4fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -330,7 +330,7 @@ struct UniformMatrix3x4fAttr : UniformMatrixAttr {
 struct UniformMatrix4x3fAttr : UniformMatrixAttr {
   UniformMatrix4x3fAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 12);
     MAPD_CHECK_GL_ERROR(glUniformMatrix4x3fv(
         location, size, transpose, static_cast<const GLfloat*>(data)));
@@ -340,7 +340,7 @@ struct UniformMatrix4x3fAttr : UniformMatrixAttr {
 struct UniformMatrix2x2dAttr : UniformMatrixAttr {
   UniformMatrix2x2dAttr(const GLenum t, const GLint s, const GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 2) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 4);
     MAPD_CHECK_GL_ERROR(glUniformMatrix2dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -350,7 +350,7 @@ struct UniformMatrix2x2dAttr : UniformMatrixAttr {
 struct UniformMatrix3x3dAttr : UniformMatrixAttr {
   UniformMatrix3x3dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 9);
     MAPD_CHECK_GL_ERROR(glUniformMatrix3dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -360,7 +360,7 @@ struct UniformMatrix3x3dAttr : UniformMatrixAttr {
 struct UniformMatrix4x4dAttr : UniformMatrixAttr {
   UniformMatrix4x4dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 16);
     MAPD_CHECK_GL_ERROR(glUniformMatrix4dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -370,7 +370,7 @@ struct UniformMatrix4x4dAttr : UniformMatrixAttr {
 struct UniformMatrix2x3dAttr : UniformMatrixAttr {
   UniformMatrix2x3dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 6);
     MAPD_CHECK_GL_ERROR(glUniformMatrix2x3dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -380,7 +380,7 @@ struct UniformMatrix2x3dAttr : UniformMatrixAttr {
 struct UniformMatrix3x2dAttr : UniformMatrixAttr {
   UniformMatrix3x2dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 2) {}
-  void setAttr(const void* data, GLint const attrSize) {
+  void setAttr(const void* data, GLint const attrSize) override {
     CHECK(attrSize == 6);
     MAPD_CHECK_GL_ERROR(glUniformMatrix3x2dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -390,7 +390,7 @@ struct UniformMatrix3x2dAttr : UniformMatrixAttr {
 struct UniformMatrix2x4dAttr : UniformMatrixAttr {
   UniformMatrix2x4dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 2, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 8);
     MAPD_CHECK_GL_ERROR(glUniformMatrix2x4dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -400,7 +400,7 @@ struct UniformMatrix2x4dAttr : UniformMatrixAttr {
 struct UniformMatrix4x2dAttr : UniformMatrixAttr {
   UniformMatrix4x2dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 2) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 8);
     MAPD_CHECK_GL_ERROR(glUniformMatrix4x2dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -410,7 +410,7 @@ struct UniformMatrix4x2dAttr : UniformMatrixAttr {
 struct UniformMatrix3x4dAttr : UniformMatrixAttr {
   UniformMatrix3x4dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 3, 4) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 12);
     MAPD_CHECK_GL_ERROR(glUniformMatrix3x4dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));
@@ -420,7 +420,7 @@ struct UniformMatrix3x4dAttr : UniformMatrixAttr {
 struct UniformMatrix4x3dAttr : UniformMatrixAttr {
   UniformMatrix4x3dAttr(const GLenum t, const GLint s, GLuint l)
       : UniformMatrixAttr(t, s, l, 4, 3) {}
-  void setAttr(const void* data, const GLint attrSize) {
+  void setAttr(const void* data, const GLint attrSize) override {
     CHECK(attrSize == 12);
     MAPD_CHECK_GL_ERROR(glUniformMatrix4x3dv(
         location, size, transpose, static_cast<const GLdouble*>(data)));

@@ -28,7 +28,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
   BaseQueryDataTableVBO(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::BASIC_VBO) {}
 
-  virtual ~BaseQueryDataTableVBO() {}
+  ~BaseQueryDataTableVBO() override {}
 
   std::set<GpuId> getUsedGpuIds() const final;
 
@@ -40,7 +40,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
     explicit PerGpuData(RootPerGpuData& rootData, QueryVertexBufferShPtr vbo = nullptr)
         : BasePerGpuData(rootData), vbo(vbo) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // TODO(scb) explcit resource destruction
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
@@ -62,7 +62,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   SqlQueryDataTableJSON(QueryRendererContext& ctx,
                         const std::string& name,
                         const JSONLocation& json_loc);
-  ~SqlQueryDataTableJSON() {}
+  ~SqlQueryDataTableJSON() override {}
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
@@ -138,23 +138,23 @@ class TDataColumn : public DataColumn {
       _initFromColMajorJSONObj(json_loc);
     }
   }
-  ~TDataColumn() {}
+  ~TDataColumn() override {}
 
   T& operator[](unsigned int i) { return (*_columnDataPtr)[i]; }
 
-  void push_back(const std::string& val) {
+  void push_back(const std::string& val) override {
     // TODO(croot): this would throw a boost::bad_lexical_cast error
     // if the conversion can't be done.. I may need to throw
     // a MapD-compliant exception
     _columnDataPtr->push_back(boost::lexical_cast<T>(val));
   }
 
-  QueryDataType getColumnType() {
+  QueryDataType getColumnType() override {
     return TypeToQueryDataTypeSelector<T>::getQueryDataType();
   }
 
   std::shared_ptr<std::vector<T>> getColumnData() { return _columnDataPtr; }
-  TypelessColumnData getTypelessColumnData() {
+  TypelessColumnData getTypelessColumnData() override {
     return TypelessColumnData(
         {static_cast<void*>(&(*_columnDataPtr)[0]), _columnDataPtr->size(), sizeof(T)});
   };
@@ -169,7 +169,7 @@ class TDataColumn : public DataColumn {
     return std::make_pair(*result.first, *result.second);
   }
 
-  int size() { return _columnDataPtr->size(); }
+  int size() override { return _columnDataPtr->size(); }
 
   operator std::string() const {
     return "TDataColumn<" + std::string(typeid(T).name()) +
@@ -257,7 +257,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
             QueryDataTableType type,
             bool buildIdColumn = false,
             VboType vboType = VboType::SEQUENTIAL);
-  ~DataTable() {}
+  ~DataTable() override {}
 
   template <typename C1, typename C2>
   std::pair<C1, C2> getExtrema(const std::string& column);

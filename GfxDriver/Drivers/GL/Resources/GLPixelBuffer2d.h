@@ -14,7 +14,7 @@ namespace GL {
 */
 class GLPixelBuffer2d : public GLBaseBuffer {
  public:
-  ~GLPixelBuffer2d();
+  ~GLPixelBuffer2d() override;
 
   uint32_t getWidth() const { return _width; }
   uint32_t getHeight() const { return _height; }

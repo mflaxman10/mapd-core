@@ -16,7 +16,7 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
     UNSIGNED_INT = static_cast<int32_t>(gl::GL_UNSIGNED_INT)
   };
 
-  ~GLIndexBuffer();
+  ~GLIndexBuffer() override;
 
   IndexType getIndexType() const { return _indexType; }
   uint32_t numItems() const { return _numItems; }

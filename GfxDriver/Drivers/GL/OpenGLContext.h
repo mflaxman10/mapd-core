@@ -22,7 +22,7 @@ namespace GL {
 class OpenGLContext : public DeviceContext {
  public:
   OpenGLContext(const BaseDriver& driver, const RendererSettings& settings);
-  virtual ~OpenGLContext() {}
+  ~OpenGLContext() override {}
 
   // TODO(scb) - this function will strip away the constness and perform the
   // required down cast to get an OpenGLContext pointer that can be used in QRM.

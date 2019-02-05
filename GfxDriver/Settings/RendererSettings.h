@@ -13,7 +13,7 @@ class RendererSettings : public BaseSettings {
   RendererSettings();
   RendererSettings(const RendererSettings& rendererSettings);
   RendererSettings(const WindowSettings& windowSettings);
-  ~RendererSettings();
+  ~RendererSettings() override;
 
   RendererSettings& operator=(const RendererSettings& rhs);
   bool operator==(const RendererSettings& rhs) const;

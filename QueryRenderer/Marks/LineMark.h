@@ -8,7 +8,7 @@ namespace QueryRenderer {
 class LineMark : public BaseMark {
  public:
   LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
-  ~LineMark();
+  ~LineMark() override;
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 

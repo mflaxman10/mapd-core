@@ -14,7 +14,7 @@ namespace GL {
 class OpenGLDriver : public BaseDriver {
  public:
   explicit OpenGLDriver(uint32_t startGpu);
-  virtual ~OpenGLDriver();
+  ~OpenGLDriver() override;
 
   // from BaseDriver
   std::string getName() const final { return "OpenGL"; }

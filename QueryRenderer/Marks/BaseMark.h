@@ -146,7 +146,7 @@ class BaseMark {
         , shaderPtr(shaderPtr)
         , strokeShaderPtr(strokeShaderPtr) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active device?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);

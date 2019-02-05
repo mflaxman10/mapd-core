@@ -14,7 +14,7 @@ class WindowSettings : public BaseSettings {
   WindowSettings();
   WindowSettings(const WindowSettings& windowSettings);
 
-  ~WindowSettings();
+  ~WindowSettings() override;
 
   WindowSettings& operator=(const WindowSettings& rhs);
   bool operator==(const WindowSettings& rhs) const;

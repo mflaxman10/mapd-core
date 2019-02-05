@@ -10,7 +10,7 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  public:
   QueryBufferPool(::GfxDriver::GL::GLResourceManager& rsrcMgr)
       : BaseQueryRsrcPool<T, 300000, size_t>(rsrcMgr), _totalUsedBytes(0) {}
-  ~QueryBufferPool() {}
+  ~QueryBufferPool() override {}
 
   size_t getTotalUsedBytes() const { return _totalUsedBytes; }
 

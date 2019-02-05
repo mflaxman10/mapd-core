@@ -8,7 +8,7 @@ namespace QueryRenderer {
 class PolyMark : public BaseMark {
  public:
   PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
-  ~PolyMark();
+  ~PolyMark() override;
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 

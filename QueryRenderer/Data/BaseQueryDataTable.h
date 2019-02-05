@@ -60,7 +60,7 @@ class BaseQueryDataTableJSON : public JSONRefObject {
   BaseQueryDataTableJSON(QueryRendererContext& ctx,
                          const std::string& name,
                          const JSONLocation& json_loc);
-  virtual ~BaseQueryDataTableJSON() {}
+  ~BaseQueryDataTableJSON() override {}
 
   bool updateFromJSONObj(const JSONLocation& json_loc);
 
@@ -112,7 +112,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                             const JSONLocation& json_loc,
                             const RenderQuerySpecialtyType renderQueryType);
 
-  virtual ~BaseQueryDataTableSQLJSON();
+  ~BaseQueryDataTableSQLJSON() override;
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
     return _vboQueryDataLayoutPtr;
@@ -140,7 +140,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   bool _executeQuery(const JSONLocation* json_loc,
                      const OptionalStr& sqlQueryOverride = OptionalStr(),
                      const bool force_noninsitu_render = false);
-  virtual void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
+  void _updateFromJSONObj(const JSONLocation& json_loc,
+                          const bool force = false) override;
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;

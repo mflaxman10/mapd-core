@@ -182,7 +182,7 @@ class ScaleRef : public BaseScaleRef {
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
-  ~ScaleRef() {}
+  ~ScaleRef() override {}
 
   QueryDataType getDomainDataType() const final {
     _verifyScalePointer();
@@ -200,7 +200,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeDataType();
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() override {
     _verifyScalePointer();
     if (_coercedDomainData) {
       return _coercedDomainData->getTypeGL();
@@ -209,7 +209,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getDomainTypeGL();
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() override {
     _verifyScalePointer();
     if (_coercedRangeData) {
       return _coercedRangeData->getTypeGL();
@@ -218,7 +218,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeTypeGL();
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix = "") {
+  std::string getGLSLCode(const std::string& extraSuffix = "") override {
     _verifyScalePointer();
 
     const bool coerceDomain = (_coercedDomainData != nullptr);
@@ -256,7 +256,7 @@ class ScaleRef : public BaseScaleRef {
     return shaderCode;
   }
 
-  void updateScaleRef(const ScaleShPtr& scalePtr) {
+  void updateScaleRef(const ScaleShPtr& scalePtr) override {
     if (scalePtr != _scalePtr) {
       // TODO(croot): does we ever reach this code? As of 02/09/2017 it seems this
       // function is only called by a render property during a scale update event cb,
@@ -279,7 +279,7 @@ class ScaleRef : public BaseScaleRef {
 
   void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix = "") {
+                              const std::string& extraSuffix = "") override {
     _verifyScalePointer();
 
     auto accumType = _scalePtr->getAccumulatorType();

@@ -106,7 +106,7 @@ struct BaseTypeGL {
 
 template <typename T>
 struct TypeGLMiddleLayer : BaseTypeGL {
-  virtual ~TypeGLMiddleLayer() {}
+  ~TypeGLMiddleLayer() override {}
 
  protected:
   TypeGLMiddleLayer(const gl::GLenum baseGLType,
@@ -148,13 +148,15 @@ template <typename T, uint32_t componentCnt, class Enable = void>
 struct TypeGL : TypeGLMiddleLayer<T> {
   TypeGL(const bool useInt64);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
-  ~TypeGL() = default;
+  ~TypeGL() override = default;
 
-  TypeGLShPtr clone() const { return std::make_shared<TypeGL<T, componentCnt>>(*this); }
+  TypeGLShPtr clone() const override {
+    return std::make_shared<TypeGL<T, componentCnt>>(*this);
+  }
 
-  uint32_t numComponents() const { return componentCnt; }
-  uint32_t numBytes() const { return sizeof(T) * numComponents(); }
-  uint32_t numComponentBytes() const { return sizeof(T); }
+  uint32_t numComponents() const override { return componentCnt; }
+  uint32_t numBytes() const override { return sizeof(T) * numComponents(); }
+  uint32_t numComponentBytes() const override { return sizeof(T); }
 };
 
 template <typename T, uint32_t componentCnt>
@@ -167,13 +169,15 @@ struct TypeGL<
          const bool useAsFloat = false,
          const bool normalize = false);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
-  ~TypeGL() = default;
+  ~TypeGL() override = default;
 
-  TypeGLShPtr clone() const { return std::make_shared<TypeGL<T, componentCnt>>(*this); }
+  TypeGLShPtr clone() const override {
+    return std::make_shared<TypeGL<T, componentCnt>>(*this);
+  }
 
-  uint32_t numComponents() const { return componentCnt; }
-  uint32_t numBytes() const { return sizeof(T) * numComponents(); }
-  uint32_t numComponentBytes() const { return sizeof(T); }
+  uint32_t numComponents() const override { return componentCnt; }
+  uint32_t numBytes() const override { return sizeof(T) * numComponents(); }
+  uint32_t numComponentBytes() const override { return sizeof(T); }
 
   void setUseAsFloat(const bool useAsFloat, const bool normalize = false) {
     BaseTypeGL::_setUseAsFloat(useAsFloat, normalize);

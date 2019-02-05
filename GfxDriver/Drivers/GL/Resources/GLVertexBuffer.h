@@ -12,7 +12,7 @@ namespace GL {
 class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                        public GLLayoutBuffer<GLBaseBufferLayout> {
  public:
-  ~GLVertexBuffer();
+  ~GLVertexBuffer() override;
 
   uint32_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 

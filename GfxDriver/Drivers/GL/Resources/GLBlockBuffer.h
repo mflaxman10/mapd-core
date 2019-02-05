@@ -27,7 +27,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          uint64_t numBytes,
                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
                          BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
-  virtual ~GLBlockBuffer();
+  ~GLBlockBuffer() override;
 
   uint64_t getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
   uint64_t getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;

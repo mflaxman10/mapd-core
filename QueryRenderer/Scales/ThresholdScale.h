@@ -23,7 +23,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     updateFromJSONObj(json_loc);
   }
 
-  ~ThresholdScale() {}
+  ~ThresholdScale() override {}
 
   void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
                               std::unordered_map<std::string, std::string>& subroutineMap,
@@ -106,7 +106,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
     shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
   }
 
-  virtual void _validateDomainRangeSizes(const JSONLocation& json_loc) {
+  void _validateDomainRangeSizes(const JSONLocation& json_loc) override {
     if (this->_ctx.isReadyForRender(*this)) {
       // Only doing this validation in the case where we're not distributed or we're not
       // in post-vega transform aggregation mode

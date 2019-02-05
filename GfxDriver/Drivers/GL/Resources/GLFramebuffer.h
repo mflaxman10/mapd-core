@@ -102,7 +102,7 @@ typedef std::map<gl::GLenum, GLTexture2dShPtr> GLFramebufferAttachmentMap;
  */
 class GLFramebuffer : public GLResource {
  public:
-  ~GLFramebuffer();
+  ~GLFramebuffer() override;
 
   gl::GLuint getId() const final { return _fbo; }
 

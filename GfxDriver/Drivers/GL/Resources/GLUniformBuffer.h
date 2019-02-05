@@ -10,7 +10,7 @@ namespace GL {
 
 class GLUniformBuffer : public GLBlockBuffer {
  public:
-  ~GLUniformBuffer() {}
+  ~GLUniformBuffer() override {}
 
  private:
   explicit GLUniformBuffer(const DeviceContext& deviceCtx,

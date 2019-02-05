@@ -13,7 +13,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   BaseQueryPolyDataTable(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
-  virtual ~BaseQueryPolyDataTable() {}
+  ~BaseQueryPolyDataTable() override {}
 
   ::GfxDriver::GL::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
   ::GfxDriver::GL::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
@@ -32,7 +32,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }
-  virtual std::set<GpuId> getUsedGpuIds() const;
+  std::set<GpuId> getUsedGpuIds() const override;
 
   PolyTableByteData getPolyBufferByteData(const GpuId& gpuId) const;
   PolyTableDataInfo getPolyBufferData(const GpuId& gpuId) const;
@@ -62,7 +62,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
         , ivbo_polys(ivbo_polys)
         , ivbo_bounds(ivbo_bounds) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
@@ -98,7 +98,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
       , _rowSetMemOwner(rowSetMemOwnerPtr)
       , _couldRunInSitu(couldRunInSitu) {}
 
-  virtual ~SqlQueryPolyDataTableCache() {}
+  ~SqlQueryPolyDataTableCache() override {}
 
   std::set<GpuId> getUsedGpuIds() const final;
   bool hasData() const final;
@@ -175,7 +175,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
-  ~SqlQueryPolyDataTableJSON();
+  ~SqlQueryPolyDataTableJSON() override;
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
@@ -201,9 +201,9 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,
-      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) override;
   const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
-      const GpuId& gpuId) const;
+      const GpuId& gpuId) const override;
 
   bool hasQueryTypeChanged() const { return _queryTypeChanged; }
 
@@ -240,9 +240,9 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
                 QueryDataTableType type,
                 bool buildIdColumn = false,
                 DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
-  ~PolyDataTable();
+  ~PolyDataTable() override;
 
-  int numRows(const GpuId& gpuId) { return _numRows; }
+  int numRows(const GpuId& gpuId) override { return _numRows; }
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;

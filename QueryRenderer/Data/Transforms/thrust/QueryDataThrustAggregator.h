@@ -23,7 +23,7 @@ class ThrustVboColumn;
 
 class BaseThrustOpEvaluator : public OpEvaluator {
  public:
-  virtual ~BaseThrustOpEvaluator() {}
+  ~BaseThrustOpEvaluator() override {}
 
  protected:
   BaseThrustOpEvaluator(const XformOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
@@ -149,7 +149,7 @@ class BaseThrustOpEvaluator : public OpEvaluator {
 
 class ThrustOpEvaluator : public BaseThrustOpEvaluator {
  public:
-  virtual ~ThrustOpEvaluator() {}
+  ~ThrustOpEvaluator() override {}
 
   template <class XformOpClass, typename... Targs>
   static OpEvaluatorShPtr createEvaluator(
@@ -210,9 +210,9 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
 
 class ThrustCountOpEvaluator : public ThrustOpEvaluator {
  public:
-  virtual ~ThrustCountOpEvaluator() {}
+  ~ThrustCountOpEvaluator() override {}
 
-  void merge(const OpEvaluator& op) override final {
+  void merge(const OpEvaluator& op) final {
     const auto& op_results = op.getResults();
     checkSingleValueResultsForMerge(results_, op_results);
     *(results_[0]) += *(op_results[0]);
@@ -226,12 +226,12 @@ class ThrustCountOpEvaluator : public ThrustOpEvaluator {
   ThrustCountOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
       : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
 
-  virtual void initWithNullData(const QueryDataType dataType) override {
+  void initWithNullData(const QueryDataType dataType) override {
     initWithEmptyData(dataType);
   }
 
  private:
-  virtual void initWithEmptyData(const QueryDataType dataType) override {
+  void initWithEmptyData(const QueryDataType dataType) override {
     results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
   }
 
@@ -241,18 +241,18 @@ class ThrustCountOpEvaluator : public ThrustOpEvaluator {
 
 class ThrustSumOpEvaluator : public ThrustCountOpEvaluator {
  public:
-  virtual ~ThrustSumOpEvaluator() {}
+  ~ThrustSumOpEvaluator() override {}
 
  protected:
   ThrustSumOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key)
       : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
-  virtual void initWithNullData(const QueryDataType dataType) override {
+  void initWithNullData(const QueryDataType dataType) override {
     results_ = createSingularNullFromType(dataType);
   }
 
  private:
-  virtual void initWithEmptyData(const QueryDataType dataType) override {
+  void initWithEmptyData(const QueryDataType dataType) override {
     results_ = createSingularValueFromType(dataType);
   }
 
@@ -269,7 +269,7 @@ class ThrustSumOpEvaluator : public ThrustCountOpEvaluator {
  */
 class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
  public:
-  virtual ~ThrustDepResultOpEvaluator() {}
+  ~ThrustDepResultOpEvaluator() override {}
 
   template <class XformOpClass, typename... Targs>
   static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,

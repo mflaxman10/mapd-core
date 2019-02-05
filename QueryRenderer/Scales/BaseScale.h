@@ -39,7 +39,7 @@ class BaseScale : public JSONRefObject {
             const bool allowsAccumulator = false,
             const uint8_t accumTypeMask = static_cast<uint8_t>(AccumulatorType::ALL));
 
-  virtual ~BaseScale();
+  ~BaseScale() override;
 
   ScaleType getType() { return _type; }
 
@@ -205,8 +205,8 @@ class BaseScale : public JSONRefObject {
     _jsonPath = objPath;
   }
 
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const;
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const override;
 
   inline std::string _getNullGLSLAttrName(const std::string& extraSuffix) const {
     return "nullDomainVal_" + this->_name + extraSuffix;
@@ -265,7 +265,7 @@ class BaseScale : public JSONRefObject {
         , rectvbo(rectvbo)
         , vao(vao) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete gpu resources
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }

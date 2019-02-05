@@ -10,7 +10,7 @@ namespace GL {
 
 class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
  public:
-  virtual ~GLBaseIndirectDrawBuffer() {}
+  ~GLBaseIndirectDrawBuffer() override {}
 
   uint32_t numItems() const { return getNumBytes() / getStructByteSize(); }
   virtual uint32_t getStructByteSize() const = 0;
@@ -33,7 +33,7 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
 template <typename T>
 class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
  public:
-  virtual ~GLBaseIndirectDrawTemplateBuffer() {}
+  ~GLBaseIndirectDrawTemplateBuffer() override {}
 
   uint32_t getStructByteSize() const final { return static_cast<uint32_t>(sizeof(T)); }
 
@@ -42,7 +42,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                          static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)));
   }
 
-  void create(const void* data, uint64_t numBytes) {
+  void create(const void* data, uint64_t numBytes) override {
     RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
                       "Cannot allocate an indirect draw buffer of type " +
                           to_string(getResourceType()) + " with " +
@@ -103,7 +103,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
 class GLIndirectDrawVertexBuffer
     : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
  public:
-  ~GLIndirectDrawVertexBuffer() {}
+  ~GLIndirectDrawVertexBuffer() override {}
 
  private:
   explicit GLIndirectDrawVertexBuffer(
@@ -129,7 +129,7 @@ class GLIndirectDrawVertexBuffer
 class GLIndirectDrawIndexBuffer
     : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
  public:
-  ~GLIndirectDrawIndexBuffer() {}
+  ~GLIndirectDrawIndexBuffer() override {}
 
  private:
   explicit GLIndirectDrawIndexBuffer(

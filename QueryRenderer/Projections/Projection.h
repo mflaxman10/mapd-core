@@ -36,7 +36,7 @@ class Projection : public JSONRefObject {
       : JSONRefObject(ctx, RefType::PROJECTION, name, json_loc.getPathRef())
       , _type(type) {}
 
-  virtual ~Projection() {}
+  ~Projection() override {}
 
   virtual bool updateFromJSONObj(const JSONLocation& json_loc) = 0;
 

@@ -61,7 +61,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                const bool doDepthTest,
                                const bool doStencil,
                                const bool supportsInt64);
-  ~EglQueryRenderCompositorImpl();
+  ~EglQueryRenderCompositorImpl() override;
 
   ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
       const ::GfxDriver::DeviceContext& deviceCtx,

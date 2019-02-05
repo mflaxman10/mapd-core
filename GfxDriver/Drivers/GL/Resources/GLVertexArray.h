@@ -20,7 +20,7 @@ typedef std::map<VboAndLayoutPair, VboAttrToShaderAttrList> VboLayoutAttrToShade
 
 class GLVertexArray : public GLResource {
  public:
-  ~GLVertexArray();
+  ~GLVertexArray() override;
 
   uint32_t numVertices() const { return _numVerticesCache.count; }
   uint32_t numIndices() const;

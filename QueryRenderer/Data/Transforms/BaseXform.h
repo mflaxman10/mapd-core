@@ -9,7 +9,7 @@ namespace QueryRenderer {
 
 class BaseXform : public BaseQueryDataTable {
  public:
-  virtual ~BaseXform() {}
+  ~BaseXform() override {}
 
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;

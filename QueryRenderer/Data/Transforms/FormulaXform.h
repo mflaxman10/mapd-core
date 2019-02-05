@@ -8,7 +8,7 @@ namespace QueryRenderer {
 
 class FormulaXform : public BaseXform {
  public:
-  ~FormulaXform() {}
+  ~FormulaXform() override {}
 
   bool hasData() const final { return true; }
   int numRows(const GpuId& gpuId) final { return 1; }

@@ -27,7 +27,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     updateFromJSONObj(json_loc);
   }
 
-  ~OrdinalScale() {}
+  ~OrdinalScale() override {}
 
   std::string getRangeDefaultGLSLUniformName() const { return "uDefault_" + this->_name; }
 
@@ -122,7 +122,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
   }
 
   std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getRangeTypeUniforms(const std::string& extraSuffix) const {
+  getRangeTypeUniforms(const std::string& extraSuffix) const override {
     auto rtn = Scale<DomainType, RangeType>::getRangeTypeUniforms(extraSuffix);
 
     rtn.second.emplace(this->getRangeDefaultGLSLUniformName() + extraSuffix, _defaultVal);

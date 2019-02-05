@@ -10,7 +10,7 @@ class FormulaXformOp : public XformDepOp {
   FormulaXformOp(const XformShPtr& prntXform,
                  const std::string& formulaStr,
                  const DepOpMap& dependencies);
-  ~FormulaXformOp() {}
+  ~FormulaXformOp() override {}
   OpType getOpType() const final { return OpType::FORMULA; }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final;

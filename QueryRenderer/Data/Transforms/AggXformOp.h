@@ -8,10 +8,10 @@ namespace QueryRenderer {
 
 class AggOp : public XformOp {
  public:
-  virtual ~AggOp() {}
+  ~AggOp() override {}
 
-  virtual SQLTypeInfo getOutputType() const;
-  virtual ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const;
+  SQLTypeInfo getOutputType() const override;
+  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const override;
 
   // extracts the input attr name for aggregator ops.
   // The should all only have 1 input.
@@ -51,7 +51,7 @@ class AggOp : public XformOp {
 
 class AggDepOp : public AggOp {
  public:
-  virtual ~AggDepOp() {}
+  ~AggDepOp() override {}
   bool isDependentOp() const final { return true; }
 
  protected:
@@ -75,7 +75,7 @@ class AggCountOp : public AggOp {
     _validateInputBuffers();
   }
 
-  ~AggCountOp() {}
+  ~AggCountOp() override {}
 
   static OpType operatorType() { return OpType::COUNT; }
   OpType getOpType() const final { return operatorType(); }
@@ -127,7 +127,7 @@ class AggValidOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggValidOp() {}
+  ~AggValidOp() override {}
   static OpType operatorType() { return OpType::COUNT_VALID; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
@@ -178,7 +178,7 @@ class AggMissingOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMissingOp() {}
+  ~AggMissingOp() override {}
   static OpType operatorType() { return OpType::COUNT_MISSING; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
@@ -229,14 +229,14 @@ class AggMinOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMinOp() {}
+  ~AggMinOp() override {}
   static OpType operatorType() { return OpType::MIN; }
   OpType getOpType() const final { return operatorType(); }
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
-    void merge(const OpEvaluator& op) override final;
+    void merge(const OpEvaluator& op) final;
     static void validateData(const AggDataList& data);
 
    private:
@@ -279,14 +279,14 @@ class AggMaxOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMaxOp() {}
+  ~AggMaxOp() override {}
   static OpType operatorType() { return OpType::MAX; }
   OpType getOpType() const final { return operatorType(); }
 
   class Evaluator : public thrust::ThrustOpEvaluator {
    public:
     OpType getOpType() const final { return operatorType(); }
-    void merge(const OpEvaluator& op) override final;
+    void merge(const OpEvaluator& op) final;
     static void validateData(const AggDataList& data);
 
    private:
@@ -329,7 +329,7 @@ class AggSumOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggSumOp() {}
+  ~AggSumOp() override {}
   static OpType operatorType() { return OpType::SUM; }
   OpType getOpType() const final { return operatorType(); }
 
@@ -375,7 +375,7 @@ class AggAvgOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggAvgOp() {}
+  ~AggAvgOp() override {}
   static OpType operatorType() { return OpType::AVG; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
@@ -425,7 +425,7 @@ class AggSqDiffSumOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggSqDiffSumOp() {}
+  ~AggSqDiffSumOp() override {}
   static OpType operatorType() { return OpType::SQDIFFSUM; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
@@ -492,11 +492,11 @@ class AggVarianceOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggVarianceOp() {}
+  ~AggVarianceOp() override {}
   static OpType operatorType(const bool is_pop) {
     return (is_pop ? OpType::VARIANCEP : OpType::VARIANCE);
   }
-  OpType getOpType() const { return operatorType(is_pop_); }
+  OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
     return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
@@ -532,9 +532,10 @@ class AggVarianceOp : public AggDepOp {
   const DepOpDefsMap depoutputs;
 
  private:
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      CudaMappedBuffers* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults);
+  const XformOp::EvalResult _evaluate(
+      const std::string& evaluatorName,
+      CudaMappedBuffers* mappedBuffers,
+      const EvaluatedDepOpMap& dependencyResults) override;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
@@ -563,7 +564,7 @@ class AggStdDevOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  virtual ~AggStdDevOp() {}
+  ~AggStdDevOp() override {}
   static OpType operatorType(const bool is_pop) {
     return (is_pop ? OpType::STDDEVP : OpType::STDDEV);
   }
@@ -627,7 +628,7 @@ class AggDistinctOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggDistinctOp() {}
+  ~AggDistinctOp() override {}
   static OpType operatorType() { return OpType::DISTINCT; }
   OpType getOpType() const final { return operatorType(); }
 
@@ -682,7 +683,7 @@ class AggCountDistinctOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggCountDistinctOp() {}
+  ~AggCountDistinctOp() override {}
   static OpType operatorType() { return OpType::COUNTDISTINCT; }
 
   OpType getOpType() const final { return operatorType(); }
@@ -763,7 +764,7 @@ class AggDistinctHistogramOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggDistinctHistogramOp() {}
+  ~AggDistinctHistogramOp() override {}
   static OpType operatorType() { return OpType::DISTINCT_HISTOGRAM; }
   OpType getOpType() const final { return operatorType(); }
 
@@ -899,7 +900,7 @@ class AggQuantileOp : public AggDepOp {
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const JSONLocation& json_loc);
 
-  ~AggQuantileOp() {}
+  ~AggQuantileOp() override {}
 
   static OpType operatorType(const bool is_median) {
     return (is_median ? OpType::MEDIAN : OpType::QUANTILE);
@@ -993,7 +994,7 @@ class AggTopBottomKOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggTopBottomKOp() {}
+  ~AggTopBottomKOp() override {}
 
   static OpType operatorType(const bool asc) {
     return (asc ? OpType::BOTTOMK : OpType::TOPK);

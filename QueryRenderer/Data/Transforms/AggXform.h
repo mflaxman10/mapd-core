@@ -38,7 +38,7 @@ class AggXform : public BaseXform {
   typedef OperatorMap::index<OpByName>::type OperatorMap_by_Name;
   typedef OperatorMap::index<OpByNameAndType>::type OperatorMap_by_NameAndType;
 
-  ~AggXform() {}
+  ~AggXform() override {}
 
   bool hasData() const final { return true; }
   int numRows(const GpuId& gpuId) final { return 1; }

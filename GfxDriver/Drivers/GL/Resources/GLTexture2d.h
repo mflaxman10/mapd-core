@@ -40,7 +40,7 @@ struct GLTexture2dSampleProps {
 
 class GLTexture2d : public GLResource {
  public:
-  ~GLTexture2d();
+  ~GLTexture2d() override;
 
   gl::GLuint getId() const final { return _textureId; }
 

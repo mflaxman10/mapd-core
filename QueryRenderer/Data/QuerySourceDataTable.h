@@ -14,7 +14,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   QuerySourceDataTable(QueryRendererContext& ctx,
                        const std::string& name,
                        const JSONLocation& json_loc);
-  ~QuerySourceDataTable();
+  ~QuerySourceDataTable() override;
 
   bool hasData() const final;
   int numRows(const GpuId& gpuId) final;

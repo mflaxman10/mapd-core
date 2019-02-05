@@ -8,7 +8,7 @@ namespace QueryRenderer {
 class PointMark : public BaseMark {
  public:
   PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
-  ~PointMark();
+  ~PointMark() override;
 
   bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
 

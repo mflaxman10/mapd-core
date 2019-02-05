@@ -181,7 +181,7 @@ class QueryBuffer {
 
 class BaseQueryLayoutBuffer : public QueryBuffer {
  public:
-  virtual ~BaseQueryLayoutBuffer() {}
+  ~BaseQueryLayoutBuffer() override {}
 
   QueryDataLayoutShPtr getQueryDataLayout() const { return _queryDataLayoutPtr; }
 
@@ -206,7 +206,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER)
       : BaseQueryLayoutBuffer(type) {}
 
-  virtual ~QueryLayoutBuffer() {}
+  ~QueryLayoutBuffer() override {}
 
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
@@ -330,7 +330,7 @@ class QueryVertexBuffer : public QueryLayoutBuffer<::GfxDriver::GL::GLVertexBuff
           ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryVertexBuffer();
+  ~QueryVertexBuffer() override;
 
   ::GfxDriver::GL::GLVertexBufferShPtr getGLVertexBufferPtr() const {
     return _getGLResource();
@@ -360,7 +360,7 @@ class QueryResultVertexBuffer : public QueryVertexBuffer {
                                    ::GfxDriver::GL::BufferAccessFreq accessFreq =
                                        ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultVertexBuffer();
+  ~QueryResultVertexBuffer() override;
 };
 
 class QueryIndexBuffer : public QueryBuffer {
@@ -397,7 +397,7 @@ class QueryIndexBuffer : public QueryBuffer {
           ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryIndexBuffer();
+  ~QueryIndexBuffer() override;
 
   ::GfxDriver::GL::GLIndexBufferShPtr getGLIndexBufferPtr() const {
     CHECK(_bufRsrc);
@@ -430,7 +430,7 @@ class QueryResultIndexBuffer : public QueryIndexBuffer {
       ::GfxDriver::GL::BufferAccessFreq accessFreq =
           ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultIndexBuffer();
+  ~QueryResultIndexBuffer() override;
 };
 
 class QueryShaderStorageBuffer
@@ -457,7 +457,7 @@ class QueryShaderStorageBuffer
           ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryShaderStorageBuffer();
+  ~QueryShaderStorageBuffer() override;
 
   ::GfxDriver::GL::GLShaderStorageBufferShPtr getGLShaderStorageBufferPtr() const {
     CHECK(_bufRsrc);
@@ -482,7 +482,7 @@ class QueryResultShaderStorageBuffer : public QueryShaderStorageBuffer {
       ::GfxDriver::GL::BufferAccessFreq accessFreq =
           GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultShaderStorageBuffer();
+  ~QueryResultShaderStorageBuffer() override;
 };
 
 class QueryIndirectVbo : public QueryBuffer {
@@ -508,7 +508,7 @@ class QueryIndirectVbo : public QueryBuffer {
           ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryIndirectVbo();
+  ~QueryIndirectVbo() override;
 
   ::GfxDriver::GL::GLIndirectDrawVertexBufferShPtr getGLIndirectVboPtr() const {
     CHECK(_bufRsrc);
@@ -538,7 +538,7 @@ class QueryResultIndirectVbo : public QueryIndirectVbo {
                                   ::GfxDriver::GL::BufferAccessFreq accessFreq =
                                       ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultIndirectVbo();
+  ~QueryResultIndirectVbo() override;
 };
 
 class QueryIndirectIbo : public QueryBuffer {
@@ -564,7 +564,7 @@ class QueryIndirectIbo : public QueryBuffer {
           ::GfxDriver::GL::BufferAccessFreq::STATIC,
       QueryBuffer::BufType type = QueryBuffer::BufType::QUERY_BUFFER);
 
-  ~QueryIndirectIbo();
+  ~QueryIndirectIbo() override;
 
   ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr getGLIndirectIboPtr() const {
     CHECK(_bufRsrc);
@@ -594,7 +594,7 @@ class QueryResultIndirectIbo : public QueryIndirectIbo {
                                   ::GfxDriver::GL::BufferAccessFreq accessFreq =
                                       ::GfxDriver::GL::BufferAccessFreq::DYNAMIC);
 
-  ~QueryResultIndirectIbo();
+  ~QueryResultIndirectIbo() override;
 };
 
 std::string to_string(const QueryBuffer::BufType value);

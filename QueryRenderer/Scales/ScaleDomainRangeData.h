@@ -151,7 +151,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
 
-  ~ScaleDomainRangeData() {
+  ~ScaleDomainRangeData() override {
     _unsubscribePropCB();
     _unsubscribeFromDataEvent();
   }
@@ -254,7 +254,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     }
   }
 
-  int size() const { return (_vectorPtr == nullptr ? 0 : _vectorPtr->size()); }
+  int size() const override { return (_vectorPtr == nullptr ? 0 : _vectorPtr->size()); }
 
   double getDifference(const double divisor = 1) const {
     int sz = size();
@@ -287,21 +287,21 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   static T getNullValue() { return ::QueryRenderer::getNullValue<T>(); }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() {
+  const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() override {
     if (!_cachedTypeGL) {
       _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(_ctx.supportsInt64());
     }
     return _cachedTypeGL;
   }
 
-  inline const std::type_info& getTypeInfo() const { return typeid(T); }
+  inline const std::type_info& getTypeInfo() const override { return typeid(T); }
 
   static T getDataValueFromJSONObj(const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     return RapidJSONUtils::getNumValFromJSONObj<T>(json_loc);
   }
 
-  operator std::string() const {
+  operator std::string() const override {
     return "ScaleDomainRangeData<" + std::string(typeid(T).name()) + ">(" + _name + ")";
   }
 
@@ -355,7 +355,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                             : sourcedDataPtr->getTypedVectorData<T>(columnNames));
   }
 
-  virtual std::pair<bool, bool> _updateDataFromDataRef(
+  std::pair<bool, bool> _updateDataFromDataRef(
       const ScaleType type,
       const JSONLocation& data_loc,
       const QueryDataTableShPtr& dataRefPtr) final {

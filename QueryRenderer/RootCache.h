@@ -217,7 +217,7 @@ class SqlPolyQueryCacheMap {
     explicit PerGpuData(RootPerGpuData& rootData)
         : BasePerGpuData(rootData), totalCachedUsedBytes(0), totalUsedBytes(0) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);

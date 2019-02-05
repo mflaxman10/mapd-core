@@ -11,7 +11,7 @@ namespace GL {
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
   GLShaderBlockLayout(GLBufferType bufferType, ShaderBlockLayoutType layoutType);
-  ~GLShaderBlockLayout();
+  ~GLShaderBlockLayout() override;
 
   bool operator==(const GLShaderBlockLayout& layout) const;
   bool operator!=(const GLShaderBlockLayout& layout) const;

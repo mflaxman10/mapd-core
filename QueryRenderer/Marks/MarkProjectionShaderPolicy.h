@@ -8,7 +8,7 @@ namespace QueryRenderer {
 class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
  public:
   MarkProjectionShaderPolicy(const BaseMark::PropMap& props) : proj_props_(props) {}
-  ~MarkProjectionShaderPolicy() {}
+  ~MarkProjectionShaderPolicy() override {}
 
   inline bool isProjectionProp(const BaseRenderProperty* prop) const {
     return proj_props_.find(prop) != proj_props_.end();

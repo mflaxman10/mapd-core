@@ -36,16 +36,18 @@ class Scale : public BaseScale {
     _initGLTypes();
   }
 
-  virtual ~Scale() {}
+  ~Scale() override {}
 
-  const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const {
+  const BaseScaleDomainRangeData* getDomainData(
+      const bool getOrig = false) const override {
     if (!getOrig && _domainOverrideData.dataPtr) {
       return _domainOverrideData.dataPtr.get();
     }
     return _domainDataPtr.get();
   };
 
-  const BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) const {
+  const BaseScaleDomainRangeData* getRangeData(
+      const bool getOrig = false) const override {
     if (!getOrig && _rangeOverrideData) {
       return _rangeOverrideData.get();
     }
@@ -60,8 +62,8 @@ class Scale : public BaseScale {
     return _getRangeColorTypeInternal();
   }
 
-  virtual std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getRangeTypeUniforms(const std::string& extraSuffix) const {
+  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
+  getRangeTypeUniforms(const std::string& extraSuffix) const override {
     std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
         _rangeDataPtr->getType(), std::unordered_map<std::string, boost::any>());
 
@@ -350,8 +352,8 @@ class Scale : public BaseScale {
         activeShader, subroutineMap, extraSuffix, ignoreAccumAttrs, ignoreAccum);
   }
 
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const {
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const override {
     BaseScale::_toJSONInternal(obj, allocator);
     if (_useNullVal) {
       // TODO(croot): expose "nullValue" as a constant somewhere;

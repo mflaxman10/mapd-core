@@ -12,7 +12,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 
   BaseQueryLineDataTable(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
-  virtual ~BaseQueryLineDataTable() {}
+  ~BaseQueryLineDataTable() override {}
 
   ::GfxDriver::GL::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
   ::GfxDriver::GL::GLIndexBufferWkPtr getGLIndexBuffer(const GpuId& gpuId) const;
@@ -27,7 +27,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   bool usesGpu(const GpuId& gpuId) const {
     return (_perGpuData.find(gpuId) != _perGpuData.end());
   }
-  virtual std::set<GpuId> getUsedGpuIds() const;
+  std::set<GpuId> getUsedGpuIds() const override;
 
   LineTableByteData getLineBufferByteData(const GpuId& gpuId) const;
   LineTableDataInfo getLineBufferData(const GpuId& gpuId) const;
@@ -58,7 +58,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
         , indvbo(indvbo)
         , indibo(indibo) {}
 
-    ~PerGpuData() {
+    ~PerGpuData() override {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
@@ -123,7 +123,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
-  ~SqlQueryLineDataTableJSON();
+  ~SqlQueryLineDataTableJSON() override;
 
   std::set<GpuId> getUsedGpuIds() const final;
 
@@ -167,9 +167,9 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
                 QueryDataTableType type,
                 bool buildIdColumn = false,
                 DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
-  ~LineDataTable();
+  ~LineDataTable() override;
 
-  int numRows(const GpuId& gpuId) { return _numRows; }
+  int numRows(const GpuId& gpuId) override { return _numRows; }
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;

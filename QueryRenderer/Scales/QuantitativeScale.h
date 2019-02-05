@@ -95,7 +95,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     updateFromJSONObj(json_loc);
   }
 
-  virtual ~QuantitativeScale() {}
+  ~QuantitativeScale() override {}
 
   bool hasPropertiesChanged() const final { return hasClampChanged(); }
   bool hasClampChanged() const { return _clampChanged; }
@@ -294,8 +294,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return drUpdated;
   }
 
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const {
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const override {
     Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
     // TODO(croot): move the "clamp" prop name into a const somewhere.
     obj.AddMember("clamp", _useClamp, allocator);

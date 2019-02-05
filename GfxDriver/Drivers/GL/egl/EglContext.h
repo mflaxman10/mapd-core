@@ -14,10 +14,10 @@ class EglContext : public OpenGLContext {
   explicit EglContext(const BaseDriver& driver,
                       const RendererSettings& settings,
                       const DeviceId gpuId);
-  ~EglContext();
+  ~EglContext() override;
 
   // from DeviceContext
-  DeviceId getGpuId() const { return _gpuId; }
+  DeviceId getGpuId() const override { return _gpuId; }
 
  private:
   void _createContext(EglWindowShPtr window,

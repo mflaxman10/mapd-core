@@ -726,8 +726,10 @@ void HAHandler::share_dashboard(const TSessionId& session,
                                 const int32_t dashboard_id,
                                 const std::vector<std::string>& groups,
                                 const std::vector<std::string>& objects,
-                                const TDashboardPermissions& permissions) {
-  mapd_handler_->share_dashboard(session, dashboard_id, groups, objects, permissions);
+                                const TDashboardPermissions& permissions,
+                                const bool grant_role) {
+  mapd_handler_->share_dashboard(
+      session, dashboard_id, groups, objects, permissions, grant_role);
 }
 void HAHandler::unshare_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,

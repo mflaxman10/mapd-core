@@ -440,6 +440,13 @@ void HAHandler::get_all_files_in_archive(std::vector<std::string>& _return,
   mapd_handler_->get_all_files_in_archive(_return, session, archive_path, copy_params);
 }
 
+void HAHandler::get_layers_in_geo_file(std::vector<TGeoFileLayerInfo>& _return,
+                                       const TSessionId& session,
+                                       const std::string& file_name,
+                                       const TCopyParams& copy_params) {
+  mapd_handler_->get_layers_in_geo_file(_return, session, file_name, copy_params);
+}
+
 void HAHandler::get_link_view(TFrontendView& _return,
                               const TSessionId& session,
                               const std::string& link) {

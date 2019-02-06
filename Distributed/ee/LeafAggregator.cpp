@@ -882,10 +882,11 @@ void LeafAggregator::leafCatalogConsistencyCheck(
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
 
   const auto& cat = parent_session_info.getCatalog();
-  const auto td_list = cat.getAllTableMetadata();
+  auto td_list = cat.getAllTableMetadata();
   if (td_list.empty()) {
     return;
   }
+  td_list.sort(compare_td_id);
   const auto last_td = td_list.back();
   TTableMeta td_table_meta;
   td_table_meta.table_name = last_td->tableName;
@@ -894,6 +895,7 @@ void LeafAggregator::leafCatalogConsistencyCheck(
   td_table_meta.is_replicated = table_is_replicated(last_td);
   td_table_meta.shard_count = last_td->nShards;
   td_table_meta.max_rows = last_td->maxRows;
+  td_table_meta.max_table_id = last_td->tableId;
 
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
   std::vector<std::future<TTableMeta>> leaf_futures;
@@ -909,13 +911,23 @@ void LeafAggregator::leafCatalogConsistencyCheck(
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
   }
+  size_t leaf_idx = 0;
   for (auto& leaf_future : leaf_futures) {
     const auto leaf_table_meta = leaf_future.get();
-    if (leaf_table_meta != td_table_meta) {
-      throw std::runtime_error("Table consistency check failed for table " +
-                               last_td->tableName +
-                               " (id: " + std::to_string(last_td->tableId) + ").");
+    if (last_td->tableId != leaf_table_meta.max_table_id) {
+      throw std::runtime_error(
+          "Table consistency check failed.  On the aggregator, last table id is " +
+          std::to_string(last_td->tableId) + ", on leaf " + std::to_string(leaf_idx) +
+          " last table id " + std::to_string(leaf_table_meta.max_table_id));
     }
+    if (leaf_table_meta != td_table_meta) {
+      throw std::runtime_error(
+          "Table consistency check failed.  On the aggregator, table id " +
+          std::to_string(last_td->tableId) + " has name " + last_td->tableName +
+          ", on leaf " + std::to_string(leaf_idx) + " it has name " +
+          leaf_table_meta.table_name);
+    }
+    leaf_idx++;
   }
 }
 

@@ -237,12 +237,20 @@ void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
                              " on leaf");
   }
 
+  // check value of last table id in repo
+  auto td_list = cat.getAllTableMetadata();
+  if (td_list.empty()) {
+    return;
+  }
+  td_list.sort(compare_td_id);
+
   _return.table_name = td->tableName;
   _return.num_cols = td->nColumns;
   _return.is_view = td->isView;
   _return.is_replicated = table_is_replicated(td);
   _return.shard_count = td->nShards;
   _return.max_rows = td->maxRows;
+  _return.max_table_id = td_list.back()->tableId;
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE

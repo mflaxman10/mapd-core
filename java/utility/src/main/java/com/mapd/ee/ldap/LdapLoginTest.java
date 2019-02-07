@@ -93,6 +93,9 @@ public class LdapLoginTest {
     su.runSql("GRANT ACCESS on database mapd to db_access_role;");
 
     // create tables
+    su.runSql("DROP TABLE IF EXISTS sales_table");
+    su.runSql("DROP TABLE IF EXISTS marketing_table");
+    su.runSql("DROP TABLE IF EXISTS guest_table");
     su.runSql("CREATE TABLE sales_table (id INTEGER);");
     su.runSql("CREATE TABLE marketing_table (id INTEGER);");
     su.runSql("CREATE TABLE guest_table (id INTEGER);");
@@ -212,5 +215,11 @@ public class LdapLoginTest {
     tables_selectable = asList("marketing_table");
     tables_not_selectable = asList("guest_table", "sales_table");
     assertRoles(username, roles, tables_selectable, tables_not_selectable);
+
+    // drop roles
+    su.runSql("DROP ROLE db_access_role");
+    su.runSql("DROP ROLE sales_role;");
+    su.runSql("DROP ROLE marketing_role;");
+    su.runSql("DROP ROLE guest_role;");
   }
 }

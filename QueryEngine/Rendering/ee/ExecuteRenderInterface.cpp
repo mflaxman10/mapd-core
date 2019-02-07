@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include "../../Descriptors/RelAlgExecutionDescriptor.h"
 #include "../../Execute.h"
 #include "../../JsonAccessors.h"
-#include "../../RelAlgExecutionDescriptor.h"
 
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/Data/Utils.h>

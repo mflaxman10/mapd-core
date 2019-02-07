@@ -16,14 +16,14 @@
 
 #include "QueryMemoryDescriptor.h"
 
-#include "Execute.h"
-#include "ExpressionRewrite.h"
-#include "GroupByAndAggregate.h"
-#include "ScalarExprVisitor.h"
-#include "StreamingTopN.h"
+#include "../Execute.h"
+#include "../ExpressionRewrite.h"
+#include "../GroupByAndAggregate.h"
+#include "../ScalarExprVisitor.h"
+#include "../StreamingTopN.h"
 
 #ifdef MAPD_EDITION_EE
-#include "ThriftSerializers.h"
+#include "../ThriftSerializers.h"
 #endif
 
 bool g_enable_smem_group_by{true};

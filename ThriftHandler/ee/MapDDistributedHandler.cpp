@@ -102,6 +102,64 @@ void throw_distributed_disabled() {
 
 }  // namespace
 
+void convert_to_distributed_insert_data(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    Fragmenter_Namespace::InsertData& src_data,
+    TInsertData& dst_data) {
+  auto& cat = parent_session_info.getCatalog();
+  dst_data.db_id = src_data.databaseId;
+  dst_data.table_id = src_data.tableId;
+  dst_data.num_rows = src_data.numRows;
+  dst_data.column_ids = src_data.columnIds;
+
+  int num_cols = dst_data.column_ids.size();
+
+  for (int idx = 0; idx < num_cols; idx++) {
+    auto columnId = dst_data.column_ids[idx];
+    DataBlockPtr& src_block = src_data.data[idx];
+    {
+      TDataBlockPtr block;
+      dst_data.data.push_back(block);
+    }
+    TDataBlockPtr& dst_block = dst_data.data[idx];
+    const ColumnDescriptor* cd = cat.getMetadataForColumn(dst_data.table_id, columnId);
+    if (cd->columnType.is_geometry() ||
+        (cd->columnType.is_string() &&
+         cd->columnType.get_compression() == kENCODING_NONE)) {
+      dst_block.__isset.var_len_data = true;
+      for (auto& str : *src_block.stringsPtr) {
+        TVarLen varlen;
+        varlen.is_null = false;
+        varlen.payload = str;
+        dst_block.var_len_data.push_back(varlen);
+      }
+    } else if (cd->columnType.is_array()) {
+      dst_block.__isset.var_len_data = true;
+      for (ArrayDatum& arrayDatum : *src_block.arraysPtr) {
+        TVarLen varlen;
+        if (arrayDatum.is_null) {
+          varlen.is_null = true;
+        } else {
+          varlen.is_null = false;
+          varlen.payload = std::string(reinterpret_cast<const char*>(arrayDatum.pointer),
+                                       arrayDatum.length);
+        }
+        dst_block.var_len_data.push_back(varlen);
+      }
+    } else {
+      auto size = cd->columnType.get_logical_size();
+
+      if (cd->columnType.is_string() &&
+          cd->columnType.get_compression() == kENCODING_DICT) {
+        size = cd->columnType.get_size();
+      }
+
+      dst_block.__set_fixed_len_data(std::string(
+          reinterpret_cast<const char*>(src_block.numbersPtr), dst_data.num_rows * size));
+    }
+  }
+}
+
 void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const Catalog_Namespace::SessionInfo& session_info,
                                      const std::string& query_str,
@@ -111,53 +169,71 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const int32_t at_most_n,
                                      const MapDParameters& mapd_parameters) {
 #ifdef MAPD_EDITION_EE
+
+  auto execute_calcite_permissable_query =
+      [this, mapd_parameters](TQueryResult& _return,
+                              const Catalog_Namespace::SessionInfo& session_info,
+                              const std::string& query_str,
+                              const ParserWrapper& pw) {
+        OptionalTableMap tableNames = TableMap{};
+        auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+        const auto query_ra = mapd_handler_->parse_to_ra(
+            query_str, {}, session_info, tableNames, mapd_parameters);
+
+        // UPDATE/DELETE needs to get a checkpoint lock as the first lock
+        mapd_unique_lock<mapd_shared_mutex> chkptlLock;
+        for (const auto& table : tableNames.value()) {
+          if (table.second) {
+            chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
+                session_info.getCatalog(), table.first, LockType::CheckpointLock);
+          }
+        }
+        // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
+        mapd_shared_lock<mapd_shared_mutex> executeReadLock(
+            *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
+        std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
+        getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
+                                         tableNames.value(),
+                                         readUpdateDeleteLocks,
+                                         LockType::UpdateDeleteLock);
+
+        ExecutionOptions eo = {false,
+                               mapd_handler_->allow_multifrag_,
+                               pw.is_select_explain,
+                               mapd_handler_->allow_loop_joins_,
+                               g_enable_watchdog,
+                               mapd_handler_->jit_debug_,
+                               false,
+                               g_enable_dynamic_watchdog,
+                               g_dynamic_watchdog_time_limit,
+                               false,
+                               false,
+                               mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
+        auto executor =
+            Executor::getExecutor(session_info.getCatalog().getCurrentDB().dbId);
+        const auto clock_begin = timer_start();
+        const auto result =
+            leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
+        _return.total_time_ms = timer_stop(clock_begin);
+        _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
+        return result;
+      };
+
   ParserWrapper pw{query_str};
   OptionalTableMap tableNames = TableMap{};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
-    const auto query_ra = mapd_handler_->parse_to_ra(
-        query_str, {}, session_info, tableNames, mapd_parameters);
     if (pw.is_select_calcite_explain) {
+      OptionalTableMap tableNames;
+      const auto query_ra = mapd_handler_->parse_to_ra(
+          query_str, {}, session_info, tableNames, mapd_parameters);
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;
     }
 
-    // UPDATE/DELETE needs to get a checkpoint lock as the first lock
-    mapd_unique_lock<mapd_shared_mutex> chkptlLock;
-    for (const auto& table : tableNames.value()) {
-      if (table.second) {
-        chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-            session_info.getCatalog(), table.first, LockType::CheckpointLock);
-      }
-    }
-    // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
-    mapd_shared_lock<mapd_shared_mutex> executeReadLock(
-        *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
-    std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
-    getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
-                                     tableNames.value(),
-                                     readUpdateDeleteLocks,
-                                     LockType::UpdateDeleteLock);
-
-    ExecutionOptions eo = {false,
-                           mapd_handler_->allow_multifrag_,
-                           pw.is_select_explain,
-                           mapd_handler_->allow_loop_joins_,
-                           g_enable_watchdog,
-                           mapd_handler_->jit_debug_,
-                           false,
-                           g_enable_dynamic_watchdog,
-                           g_dynamic_watchdog_time_limit,
-                           false,
-                           false,
-                           mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
-    const auto clock_begin = timer_start();
-    auto executor = Executor::getExecutor(session_info.getCatalog().getCurrentDB().dbId);
     const auto result =
-        leaf_aggregator.execute(executor.get(), session_info, query_ra, eo);
-    _return.total_time_ms = timer_stop(clock_begin);
-    _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
+        execute_calcite_permissable_query(_return, session_info, query_str, pw);
     mapd_handler_->convert_rows(
         _return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
   } else if (pw.is_update_dml) {
@@ -200,6 +276,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                       at_most_n);
       return;
     }
+
     {
       // lock is required to confirm the leaf and aggr executions all happen in same order
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
@@ -220,6 +297,100 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
       all_results.push_back(aggregator_future.get());
       _return = aggregate_execution_times(all_results);
+    }
+
+    if (pw.is_ctas) {
+      // the step above created the target table on all nodes
+      // now the table needs data population
+      SQLParser parser;
+      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+      std::string last_parsed;
+      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+      CHECK_EQ(parse_trees.size(), size_t(1));
+      auto stmt = parse_trees.front().get();
+      Parser::CreateTableAsSelectStmt* ctas =
+          dynamic_cast<Parser::CreateTableAsSelectStmt*>(stmt);
+      CHECK(ctas);
+
+      struct ThriftDistributedCtasLeafConnector
+          : public CreateTableAsSelectStmt::DistributedConnector {
+       public:
+        ThriftDistributedCtasLeafConnector(
+            MapDHandler* handler,
+            decltype(execute_calcite_permissable_query) execute_query)
+            : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
+        virtual ~ThriftDistributedCtasLeafConnector(){};
+
+        AggregatedResult query(const Catalog_Namespace::SessionInfo& parent_session_info,
+                               std::string& sql_query_string) override {
+          TQueryResult result;
+          ParserWrapper pw{sql_query_string};
+          return execute_calcite_permissable_query_(
+              result, parent_session_info, sql_query_string, pw);
+        }
+        size_t leafCount() override {
+          return mapd_handler_->leaf_aggregator_.leafCount();
+        }
+        void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                              const size_t leaf_idx,
+                              Fragmenter_Namespace::InsertData& insert_data) override {
+          TInsertData dst_data;
+          convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
+
+          const TableDescriptor* td =
+              parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
+          mapd_unique_lock<mapd_shared_mutex> table_lock =
+              getTableLock<mapd_shared_mutex, mapd_unique_lock>(
+                  parent_session_info.getCatalog(),
+                  td->tableName,
+                  LockType::UpdateDeleteLock);
+          if (table_is_replicated(td)) {
+            int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();
+            for (int leaf = 0; leaf < leaf_count; leaf++) {
+              mapd_handler_->leaf_aggregator_.insertDataToLeaf(
+                  parent_session_info, leaf, dst_data);
+            }
+          } else {
+            mapd_handler_->leaf_aggregator_.insertDataToLeaf(
+                parent_session_info, leaf_idx, dst_data);
+          }
+        }
+
+        void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
+                        int tableId) override {
+          auto& catalog = parent_session_info.getCatalog();
+          auto dbId = catalog.getCurrentDB().dbId;
+          mapd_handler_->leaf_aggregator_.checkpointLeaf(
+              parent_session_info, dbId, tableId);
+        }
+
+       private:
+        MapDHandler* mapd_handler_;
+        decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
+      };
+
+      try {
+        // using thrift distributed leafs connector
+        ThriftDistributedCtasLeafConnector connector(mapd_handler_,
+                                                     execute_calcite_permissable_query);
+        ctas->leafs_connector_ = &connector;
+        const auto clock_begin = timer_start();
+        ctas->execute(session_info);
+        _return.total_time_ms += timer_stop(clock_begin);
+        _return.execution_time_ms = _return.total_time_ms;
+      } catch (...) {
+        try {
+          // drop the created table in case of an error...
+          std::string drop_stmt = "DROP TABLE " + ctas->get_table() + ";";
+          TQueryResult drop_result;
+          cluster_execute(
+              drop_result, session_info, drop_stmt, false, "", -1, -1, mapd_parameters);
+        } catch (...) {
+          // eat it
+        }
+
+        throw;
+      }
     }
   }
 #else

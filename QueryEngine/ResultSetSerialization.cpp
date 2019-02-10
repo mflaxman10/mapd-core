@@ -162,21 +162,24 @@ void serialize_projected_column(int8_t* col_ptr,
     return;
   }
   if (ti.is_array()) {
-    const auto stv_arr = boost::get<std::vector<ScalarTargetValue>>(&tv);
-    CHECK(stv_arr);
-    *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
-    if (ti.is_string_array()) {
-      CHECK(ti.get_compression() == kENCODING_DICT);
-    }
+    const auto arr_tv = boost::get<ArrayTargetValue>(&tv);
+    const auto null_arr_tv = boost::get<NullArrayTargetValue>(&tv);
+    if (arr_tv) {
+      CHECK(!null_arr_tv);
+      *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
+      if (ti.is_string_array()) {
+        CHECK(ti.get_compression() == kENCODING_DICT);
+      }
 
-    const auto elem_ti = ti.get_elem_type();
-    const auto elem_sz = ti.is_string_array() ? 4 : elem_ti.get_size();
-    VarlenScalarTargetValueVisitor varlen_visitor(elem_sz);
-    for (const auto& e : *stv_arr) {
-      boost::apply_visitor(varlen_visitor, e);
+      const auto elem_ti = ti.get_elem_type();
+      const auto elem_sz = ti.is_string_array() ? 4 : elem_ti.get_size();
+      VarlenScalarTargetValueVisitor varlen_visitor(elem_sz);
+      for (const auto& e : *arr_tv) {
+        boost::apply_visitor(varlen_visitor, e);
+      }
+      varlen_buffer.emplace_back(varlen_visitor.array_buf.begin(),
+                                 varlen_visitor.array_buf.end());
     }
-    varlen_buffer.emplace_back(varlen_visitor.array_buf.begin(),
-                               varlen_visitor.array_buf.end());
     return;
   }
   if (ti.is_geometry()) {

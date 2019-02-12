@@ -533,7 +533,7 @@ func samlPostHandler(rw http.ResponseWriter, r *http.Request) {
 			} else {
 				errorString = "invalid credentials"
 			}
-			rw.Write([]byte("An error has occured during SAML login. Please contact your administrator."))
+			rw.Write([]byte("An error has occurred during SAML login. Please contact your administrator."))
 			log.Infoln("Error logging user in via SAML: ", errorString)
 		}
 	}()

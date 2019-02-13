@@ -30,7 +30,7 @@ function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
   endif()
 
   add_custom_command(
-    COMMAND ${GEN_CPP_COMMAND} --verbose
+    COMMAND ${GEN_CPP_COMMAND}
     DEPENDS ${SHADER_CPP_DEPENDENCIES}
     OUTPUT ${SHADER_CPP_OUTPUTS}
     COMMENT "Generating shader cpp files"

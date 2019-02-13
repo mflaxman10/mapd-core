@@ -88,11 +88,8 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
   ULConnection* conn = static_cast<ULConnection*>(m_statement->GetParentConnection());
   switch (in_metadataTableID) {
     case DSI_TABLES_METADATA: {
-      return new ULTablesMetadataSource(in_restrictions,
-                                        conn->m_client,
-                                        conn->m_SessionId,
-                                        conn->m_database,
-                                        conn->m_uid);
+      return new ULTablesMetadataSource(
+          in_restrictions, conn->m_client, conn->m_database, conn->m_uid);
     }
     case DSI_CATALOGONLY_METADATA: {
       return new ULCatalogOnlyMetadataSource(in_restrictions, conn->m_database);
@@ -119,12 +116,8 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
       else
         tableName = "";
 
-      return new ULColumnsMetadataSource(in_restrictions,
-                                         tableName,
-                                         conn->m_client,
-                                         conn->m_SessionId,
-                                         conn->m_database,
-                                         conn->m_uid);
+      return new ULColumnsMetadataSource(
+          in_restrictions, tableName, conn->m_client, conn->m_database, conn->m_uid);
     }
 
     case DSI_TYPE_INFO_METADATA: {
@@ -189,12 +182,8 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
       else
         tableName = "";
 
-      return new ULTablePrivMetadataSource(in_restrictions,
-                                           tableName,
-                                           conn->m_client,
-                                           conn->m_SessionId,
-                                           catalogName,
-                                           schemaName);
+      return new ULTablePrivMetadataSource(
+          in_restrictions, tableName, conn->m_client, catalogName, schemaName);
     }
     default: { return new DSIEmptyMetadataSource(in_restrictions); }
   }
@@ -247,7 +236,6 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
                              insertTable,
                              isParameterized,
                              conn->m_client,
-                             conn->m_SessionId,
                              in_sqlQuery.GetAsPlatformString(),
                              conn->m_maxRows);
 }

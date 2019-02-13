@@ -24,11 +24,10 @@ using namespace Simba::DSI;
 ULTablesMetadataSource::ULTablesMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     simba_wstring catalog,
     simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
-  InitializeData(client, sessionId, catalog, schema);
+  InitializeData(client, catalog, schema);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -105,18 +104,16 @@ bool ULTablesMetadataSource::Move(DSIDirection in_direction,
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULTablesMetadataSource::InitializeData(
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     simba_wstring catalog,
     simba_wstring schema) {
   //	m_Tables.reserve(25);
   SQLTablesInfo tableInfo;
 
   std::vector<std::string> thrift_tables;
-  client->get_tables(thrift_tables, sessionId);
+  client->get_tables(thrift_tables);
   //	TTableDetails thrift_table_details;
 
   for (const auto& table_name : thrift_tables) {
-    //		client->get_table_details(thrift_table_details, sessionId, table_name);
     tableInfo.Reset();
     tableInfo.m_catalog = catalog;
     tableInfo.m_schema = schema;

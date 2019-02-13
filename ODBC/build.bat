@@ -66,7 +66,7 @@ copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
 copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
 cd %1
 
-xxx64\odbc_test\odbc_test --host "kali.mapd.com"  --gtest_filter="-*08*:*05*:*10*"
+xxx64\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*08*:*05*:*10*"
 goto endend
 
 :err

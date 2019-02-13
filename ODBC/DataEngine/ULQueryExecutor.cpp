@@ -65,7 +65,6 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
                                  std::string in_insertTable,
                                  bool in_isParameterized,
                                  boost::shared_ptr<MapDPersistentClient> client,
-                                 const TSessionId sessionId,
                                  std::string query,
                                  simba_int32 maxRows)
     : m_log(in_log), m_isParameterized(in_isParameterized), m_results(new DSIResults()) {
@@ -105,7 +104,7 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
   m_isSelect = in_isSelect;
   m_isInsert = in_isInsert;
   m_client = client;
-  m_sessionId = sessionId;
+  // m_sessionId = sessionId;
   m_query = query;
   m_maxRows = maxRows;
 
@@ -164,7 +163,7 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
     ULTHROW(DIAG_INVALID_INFO_TYPE, L"MDParamInsert");
 
   if (m_isParameterized) {
-    m_client->get_table_details(table_details, m_sessionId, m_insertTable);
+    m_client->get_table_details(table_details, m_insertTable);
     row_descriptor = table_details.row_desc;
 
     simba_uint16 i = 0;
@@ -746,7 +745,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
         in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
                                         DSI_PARAMSET_SUCCESS);
       }
-      m_client->load_table_binary_columnar(m_sessionId, m_insertTable, tcolVec);
+      m_client->load_table_binary_columnar(m_insertTable, tcolVec);
       tcolVec.clear();
       return;
     } else {
@@ -1142,8 +1141,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   query = regex_replace(query, endSemiColonEx, "");
 
-  m_client->sql_execute(
-      result, m_sessionId, query + (m_isSelect ? "" : ";"), false, nonce, m_maxRows);
+  m_client->sql_execute(result, query + (m_isSelect ? "" : ";"), false, nonce, m_maxRows);
   if (m_isSelect) {
     if (!m_isPrepared) {
       m_results->EraseResult(0);

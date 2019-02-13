@@ -25,6 +25,19 @@ void Table_tt2::create_table() {
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
 
+void Table_tt2::load_data(int num_rows) {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  int l_int = 0;
+  for (int lint = 0; lint < num_rows; ++lint) {
+    std::wstringstream ss;
+    ss << L"insert into tt2 values (" << m_small_int << "," << lint << "," << m_big_int
+       << "," << m_real << "," << m_double << ")";
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  }
+}
+
 void Table_tt2::load_data() {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());

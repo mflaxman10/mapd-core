@@ -86,6 +86,9 @@ static const simba_wstring UL_TABLE(L"Person");
 }  // namespace UltraLight
 }  // namespace Simba
 
+inline std::wstring w_converter(std::string input) {
+  return std::wstring(input.begin(), input.end());
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 /// MACRO Definitions
 ///
@@ -124,9 +127,9 @@ static const simba_wstring UL_TABLE(L"Person");
 #define ULTHROW1(key, id, param)                                        \
   {                                                                     \
     std::vector<simba_wstring> msgParams;                               \
-    msgParams.push_back(param);                                         \
     msgParams.push_back(simba_wstring(__FILE__));                       \
-    msgParams.push_back(simba_wstring(std::to_wstring(__LINE__)));      \
+    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));       \
+    msgParams.push_back(param);                                         \
     throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
   }
 

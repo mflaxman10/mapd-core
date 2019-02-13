@@ -40,6 +40,7 @@ class Table_tt2 : public Base_tble {
   explicit Table_tt2(L_connection& conn);  // : dr_conn(conn) {}
   void create_table();
   void load_data();
+  void load_data(int num_rows);
   bool test_max_values();
   bool test_reference_values();
   void zero_bind_data();

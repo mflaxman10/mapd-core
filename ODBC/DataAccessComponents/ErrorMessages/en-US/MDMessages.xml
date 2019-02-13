@@ -25,24 +25,22 @@
     <!-- Error thrown when an unknown error occurs while trying to connect. -->
     <Error Key="MDConnectionErrorGen" NativeErrorCode="1000" Params="0">Unknown error occurred while trying to connect.</Error>
     <!-- Error thrown when an error occurs while trying to connect. -->
-    <Error Key="MDConnectionError" Params="3" NativeErrorCode="1010">[%1%:%2]Error occurred while trying to connect: %3%</Error>
-    <!-- Error thrown when an error occurs while trying to load a string resource for the dialog. -->
-    <Error Key="MDStringResourceError" Params="3" NativeErrorCode="1020">[%1%:%2]String resource %3% not found.</Error>
+    <Error Key="OMConnectionError" Params="3" NativeErrorCode="1010">[%1%:%2]Error occurred while trying to connect: %3%</Error>
     <!-- Error thrown when an error occurs while trying to load a cursor resource.. -->
-    <Error Key="MDCursorResourceError" Params="3" NativeErrorCode="1030">[%1%:%2]An error occurred while attempting to load a cursor: %3%</Error>
-    <Error Key="MDEmptyConnectAttr" Params="3" NativeErrorCode="1040">[%1%:%2]Empty string for required connect attribute: %3%</Error>
+    <Error Key="OMCursorResourceError" Params="1" NativeErrorCode="1030">An error occurred while attempting to load a cursor: %1%</Error>
+    <Error Key="OMEmptyConnectAttr" Params="3" NativeErrorCode="1040">[%1%:%2%]Empty string for required connect attribute: %3%</Error>
     <Error Key="MDInvalidHostPort" Params="0" NativeErrorCode="1050">Host format must be in the form HOST:PORT.</Error>
     <Error Key="OMBothServerHost" Params="0" NativeErrorCode="1070">HOST and SERVER can not both be specified.</Error>
     <Error Key="OMNoServerHost" Params="0" NativeErrorCode="1080">You must specify either HOST or SERVER connection attributes.</Error>
-    <Error Key="OMTooManyHostValues" Params="3" NativeErrorCode="1090">[%1%:%2]Too many HOST attributes.  You must specify only HOST or HOST:PORT. %3%</Error>
+    <Error Key="OMTooManyHostValues" Params="3" NativeErrorCode="1090">[%1%:%2%]Too many HOST attributes.  You must specify only HOST or HOST:PORT. %3%</Error>
     <Error Key="MDParamInsert" Params="0" NativeErrorCode="1100">Parameters are allowed only on INSERT statements.</Error>
     <Error Key="MDParseParams" Params="0" NativeErrorCode="1110">Failed to parse parameters from query string.</Error>
-    <Error Key="OMPortNotNumeric" Params="3" NativeErrorCode="1120">[%1%:%2]Port specification must be numeric. %3%</Error>
+    <Error Key="OMPortNotNumeric" Params="3" NativeErrorCode="1120">[%1%:%2%]Port specification must be numeric. %3%</Error>
     <Error Key="OMNotPortSupplied" Params="0" NativeErrorCode="1130">Port must be specified</Error>
     <Error Key="OMTooManyPortSupplied" Params="4" NativeErrorCode="1140">[%1%:%2%]Two different ports specified only one allowed [%3% %4%]</Error>
-    <Error Key="OMInvalidProtocol" Params="3" NativeErrorCode="1130">[%1%:%2]Invalid thrift protocol specified: %3%</Error>
-    <Error Key="OMMaxRowsNotNumeric" Params="3" NativeErrorCode="1060">[%1%:%2]Max rows specification must be numeric. %3%</Error>
-    <Error Key="OMThriftException" Params="3" NativeErrorCode="1140">[%1%:%2]Thrift protocol error: %3%</Error>
+    <Error Key="OMInvalidProtocol" Params="3" NativeErrorCode="1130">[%1%:%2%]Invalid thrift protocol specified: %3%</Error>
+    <Error Key="OMMaxRowsNotNumeric" Params="3" NativeErrorCode="1060">[%1%:%2%]Max rows specification must be numeric. %3%</Error>
+    <Error Key="OMThriftException" Params="3" NativeErrorCode="1140">[%1%:%2%]Thrift protocol error: %3%</Error>
     <Error Key="OMOmniSciException" Params="3" NativeErrorCode="1150">[%1%:%2%]General OmniSci Error: %3%</Error>
     <Error Key="OMValueTooLargerForConversion" Params="3" NativeErrorCode="1160">[%1%:%2]Configuration value too large to be stored: %3%</Error>
     <Error Key="OMInvalidLicense" Params="0" NativeErrorCode="1170">Invalid license.  Server must be EE edition </Error>

@@ -3,16 +3,18 @@
 #if _WIN32
 #include <Windows.h>
 #endif
-
 #include <sql.h>
 #include <sqlext.h>
 #include <sqltypes.h>
 #include <array>
+#include <chrono>
 #include <exception>
+#include <future>
 #include <iostream>
 #include <limits>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 //#include "glog/logging.h"
 #include <boost/program_options.hpp>
@@ -370,7 +372,7 @@ TEST(ODBCTests, Test03_SQL_insert_select) {
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 
   rc = SQLFetch(hstmt);
-  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
   ASSERT_TRUE(bt_tble.test_max_values());
 }
 
@@ -407,7 +409,6 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
   size /= 4;
   std::wstring working_version(&v2_string[0], &v2_string[size]);
   ASSERT_EQ(version, working_version);
-  int x = SQL_ATTR_ACCESS_MODE;
   std::array<SQLWCHAR, 1024> dbname;
   SQLSMALLINT return_bytes;
   rc = SQLGetInfo(conn.get_connection(),
@@ -426,6 +427,7 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
 void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name);
 
 TEST(ODBCTests, Test05_SQLTablePrivileges) {
+  // Calls get_users, get_db_object_privs and get_tables
   // Add a version of this test to look at users other than mapd (JDBC does this)
   Driver_connection dr_conn(Driver_connection::default_connection_str);
 
@@ -433,10 +435,10 @@ TEST(ODBCTests, Test05_SQLTablePrivileges) {
   bt_tble2.create_table();
 
   sqlTablePrivileges(dr_conn, bt_tble2.tablename());
-  Table_tt3 bt_tble3(dr_conn);
-  bt_tble3.create_table();
-
   sqlTablePrivileges(dr_conn, std::string(""));
+  // Table_tt3 bt_tble3(dr_conn);
+  // bt_tble3.create_table();
+  // sqlTablePrivileges(dr_conn, std::string(""));
 }
 void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name) {
   Local_Handle hstmt(SQL_HANDLE_STMT);
@@ -480,6 +482,10 @@ void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name
   rc = SQLBindCol(hstmt, 7, SQL_C_CHAR, &grantable[0], grantable.size(), &return_bytes);
   ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
+  static std::set<std::string> privilege_set = {std::string("SELECT"),
+                                                std::string("INSERT"),
+                                                std::string("CREATE"),
+                                                std::string("TRUNCATE")};
   unsigned int row_count = 0;
   while (true) {
     rc = SQLFetch(hstmt);
@@ -498,7 +504,8 @@ void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name
                      ::tolower);
       ASSERT_EQ(tble_name, input_table_name);
     }
-
+    std::string priv_name((char*)&privilege[0]);
+    ASSERT_NE(0, privilege_set.count(priv_name));
     std::string grantee_str((char*)&grantee[0]);
     ASSERT_NE(grantee_str.length(), 0);
     ++row_count;
@@ -556,13 +563,14 @@ TEST(ODBCTests, Test05a_SQLColumns) {
   bt_tble2.create_table();
   sql_columns(&bt_tble2, dr_conn);
 
-  Table_tt3 bt_tble3(dr_conn);
-  bt_tble3.create_table();
-  sql_columns(&bt_tble3, dr_conn);
+  // Re-enable when time stamps are back
+  // Table_tt3 bt_tble3(dr_conn);
+  // bt_tble3.create_table();
+  // sql_columns(&bt_tble3, dr_conn);
 
-  Table_tt4 bt_tble4(dr_conn);
-  bt_tble4.create_table();
-  sql_columns(&bt_tble4, dr_conn);
+  // Table_tt4 bt_tble4(dr_conn);
+  // bt_tble4.create_table();
+  // sql_columns(&bt_tble4, dr_conn);
 }
 
 /*
@@ -819,6 +827,80 @@ TEST(ODBCTests, Test10b_SQL_http_secure_connect) {
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
 }
 
+TEST(ODBCTests, Test11_type_info) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  RETCODE rc = SQLGetTypeInfo(hstmt, SQL_CHAR);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLFetch(hstmt);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+}
+using namespace std::literals;
+int fn_p(int target, int sleep_time) {
+  // Run this task from a bunch of threads.
+  // The table has been loaded with many records, each with an unique
+  // p_int value.  Selecting where p_int == target will return a single
+  // record.
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  unsigned int i = 1;
+  if (sleep_time > 0) {
+    std::this_thread::sleep_for(std::chrono::seconds(sleep_time));
+  }
+  SQLSMALLINT l_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &l_small_int, sizeof(l_small_int), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  SQLINTEGER l_int = 0;
+  rc = SQLBindCol(hstmt, i++, SQL_C_SLONG, &l_int, sizeof(l_int), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  SQLBIGINT l_big_int = 0;
+  rc = SQLBindCol(hstmt, i++, SQL_C_SBIGINT, &l_big_int, sizeof(l_big_int), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  SQLREAL l_real = 0;
+  rc = SQLBindCol(hstmt, i++, SQL_C_FLOAT, &l_real, sizeof(l_real), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  SQLDOUBLE l_double = (std::numeric_limits<SQLDOUBLE>::max)();
+  rc = SQLBindCol(hstmt, i++, SQL_C_DOUBLE, &l_double, sizeof(l_double), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  std::wstring sql_statement =
+      L"select * from tt2 where p_int = " + std::to_wstring(target);
+  rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLFetch(hstmt);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  return (l_int);
+}
+
+TEST(ODBCTests, Test12_parallel) {
+  // Some of our customers call the ODBC driver from products like tableau server,
+  // which form a number of connection to the db in a pool.  This is an
+  // attempt to emulate that kind of environment.
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Table_tt2 bt_tble(dr_conn);
+  bt_tble.create_table();
+  // Loads a 1000 records into the table, with p_int values from 0 to 999.
+  bt_tble.load_data(1000);
+  std::cout << "load done\n";
+  std::array<std::future<int>, 10> futures;
+  // Start 10 tasks each with their own connection to the
+  // database.
+  for (int target = 0; target < futures.size(); target++) {
+    futures[target] = std::async(std::launch::async, fn_p, target, 10);
+  }
+  for (int target = 0; target < futures.size(); target++)
+    futures[target].get();
+}
 /* main module and arguments processing */
 namespace po = boost::program_options;
 int main(int argc, char* argv[]) {
@@ -829,7 +911,7 @@ int main(int argc, char* argv[]) {
 
     desc.add_options()("dsn", po::value<std::string>()->default_value("OmniSci"), "dsn")(
         "host", po::value<std::string>()->default_value("localhost"), "database host")(
-        "port", po::value<int>()->default_value(9091), "database port");
+        "port", po::value<int>()->default_value(6274), "database port");
 
     po::variables_map vm;
 

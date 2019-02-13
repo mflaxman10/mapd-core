@@ -187,7 +187,7 @@ void ULBaseDialog::SetCursorArrow() {
   HCURSOR cursor = LoadCursor(NULL, IDC_ARROW);
   if (!cursor) {
     // Failed to load the cursor.
-    ULTHROWGEN1(L"MDCursorResourceError", GetLastErrorText());
+    ULTHROWGEN1(L"OMCursorResourceError", GetLastErrorText());
   }
 
   SetCursor(cursor);
@@ -198,7 +198,7 @@ void ULBaseDialog::SetCursorHourglass() {
   HCURSOR cursor = LoadCursor(NULL, IDC_WAIT);
   if (!cursor) {
     // Failed to load the cursor.
-    ULTHROWGEN1(L"MDCursorResourceError", GetLastErrorText());
+    ULTHROWGEN1(L"OMCursorResourceError", GetLastErrorText());
   }
 
   SetCursor(cursor);

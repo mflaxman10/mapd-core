@@ -1,5 +1,5 @@
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_CURRENT_BINARY_DIR})
-
+set(CMAKE_CXX_STANDARD 14)
 add_definitions( -DUNICODE )
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 set(TEST_BASE_PATH "./tmp")

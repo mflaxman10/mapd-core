@@ -36,7 +36,6 @@ class ULTablePrivMetadataSource : public Simba::DSI::DSIMetadataSource {
   ULTablePrivMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions,
                             std::string table,
                             boost::shared_ptr<MapDPersistentClient> client,
-                            TSessionId sessionId,
                             std::string catalog,
                             std::string schema);
 
@@ -119,7 +118,6 @@ class ULTablePrivMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// data source. This function hard-codes data that is to be returned when requested.
   void InitializeData(std::string table,
                       boost::shared_ptr<MapDPersistentClient> client,
-                      TSessionId sessionId,
                       std::string catalog,
                       std::string schema);
 

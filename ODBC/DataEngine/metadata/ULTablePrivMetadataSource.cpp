@@ -28,11 +28,10 @@ ULTablePrivMetadataSource::ULTablePrivMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     std::string table,
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     std::string catalog,
     std::string schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
-  InitializeData(table, client, sessionId, catalog, schema);
+  InitializeData(table, client, catalog, schema);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -118,7 +117,6 @@ bool ULTablePrivMetadataSource::Move(DSIDirection in_direction,
 void ULTablePrivMetadataSource::InitializeData(
     std::string table,
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     std::string catalog,
     std::string schema) {
   m_columns.reserve(5);
@@ -132,9 +130,9 @@ void ULTablePrivMetadataSource::InitializeData(
   db_objects.reserve(4);
 
   std::vector<std::string> tables;
-  client->get_users(users, sessionId);
+  client->get_users(users);
   if (table.length() == 0)
-    client->get_tables(tables, sessionId);
+    client->get_tables(tables);
   else
     tables.push_back(table);
 
@@ -144,7 +142,7 @@ void ULTablePrivMetadataSource::InitializeData(
     }
 
     std::transform(table_name.begin(), table_name.end(), table_name.begin(), ::tolower);
-    client->get_db_object_privs(db_objects, sessionId, table_name);
+    client->get_db_object_privs(db_objects, table_name);
 
     for (auto& db_object : db_objects) {
       if (db_object.objectType != TDBObjectType::TableDBObjectType)

@@ -1,6 +1,7 @@
 #include "MapDPersistentClient.h"
 #include <thrift/Thrift.h>
 #include <sstream>
+#include "Communication_method.h"
 #include "UltraLight.h"
 #include "gen-cpp/MapD.h"
 
@@ -8,6 +9,7 @@
 #include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
+#include "Communication_method.h"
 #include "Shared/ThriftClient.h"
 
 using namespace Simba;
@@ -17,19 +19,8 @@ using namespace ::apache::thrift::protocol;
 using namespace ::apache::thrift::transport;
 
 /*
- * Notes on reconnecting(BE-3074). Clients may call the driver via other
- * 3rd party products such as Tableau server. In the original 'reconnection'
- * code the pgm attempted to reconnect at the application level; however
- * for a server restart it acomplete reconnection, from the socket level
- * up is required.
- *
- * Such a reconnection will also change cause the TSessionID (session number).
- * The new session id needs to be updated in the calling program and const
- * has been removed for that param.  Despite this change, testing demonstrated
- * that the calling application attempted to reuse the old session number
- * resulting * in an error being thrown.  To prevent this happing the code will
- * now retry the connection for a broader range of errors.
- *
+ * get_transport and get_protocol are simple utilies to initialize
+ * the underlying Thrift objects used in the connection.
  */
 
 boost::shared_ptr<TTransport> get_transport(
@@ -59,6 +50,20 @@ boost::shared_ptr<TProtocol> get_protocol(
   return protocol;
 }
 
+/*
+ * Notes on reconnecting(BE-3074). Clients may call the driver via other
+ * 3rd party products such as Tableau server. In the original 'reconnection'
+ * code the pgm attempted to reconnect at the application level; however
+ * for a server restart a complete reconnection, from the socket level
+ * up is required.
+ *
+ * Such a reconnection will also change the TSessionID (session number).
+ * The new session id needs to be updated; previously the  calling programs A
+ * kept a copy of the session id and it was passed in and out via a parameter.
+ * This led to unnecessary copies spread through the code base.  With change BE-3136
+ * the session id has been encapsulated within this class.
+ *
+ */
 std::map<std::string, MapDPersistentClient::Protocol_type> MapDPersistentClient::lookup{
     {std::string("binary"), Protocol_type::binary},
     {std::string("http"), Protocol_type::http}};
@@ -76,24 +81,37 @@ MapDPersistentClient::MapDPersistentClient(const std::string& server,
   set_connection();
 }
 
-void MapDPersistentClient::connect(TSessionId& _return,
-                                   const std::string& user,
+/*
+ * Public connect method called from ULConnection
+ */
+void MapDPersistentClient::connect(const std::string& user,
                                    const std::string& passwd,
                                    const std::string& dbname) {
-  m_sessionId = _return;
   m_user = user;
   m_passwd = passwd;
   m_dbname = dbname;
-
+  connect();
+}
+/*
+ * Private connect method that can be used  during a reconnection process,
+ * when the the user details are known.
+ */
+void MapDPersistentClient::connect() {
   try {
-    m_mapd_client->connect(_return, user, passwd, dbname);
+    m_mapd_client->connect(m_sessionId, m_user, m_passwd, m_dbname);
   } catch (TMapDException& e) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", e.error_msg);
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMConnectionError", w_converter(e.error_msg));
   } catch (TException& te) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", te.what());
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", w_converter(te.what()));
   }
 }
 
+/*
+ * set_connection establishes the underlying thrift requirements for a connection
+ * 'stitching' them together into a connection.  It doesn't do the connection at the
+ * application level
+ *
+ */
 void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
@@ -104,308 +122,86 @@ void MapDPersistentClient::set_connection() {
   } catch (TMapDException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"
              << "Error Reason(" << e.what() << ")";
-    m_log->LogDebug("",
-                    __FILE__,
-                    std::to_string(__LINE__).c_str(),
-                    "OmniSci Exception %s",
-                    e_stream.str().c_str());
-    ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e_stream.str().c_str());
+    ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", w_converter(e_stream.str()));
   } catch (TException& te) {
     e_stream << "host[" << m_server << "] port[" << m_port << "]"
              << " Reason(" << te.what() << ")";
-    m_log->LogDebug("",
-                    __FILE__,
-                    std::to_string(__LINE__).c_str(),
-                    "Thrift exception %s",
-                    e_stream.str().c_str());
-    ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", e_stream.str().c_str());
+    ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(e_stream.str()));
   }
 }
-void MapDPersistentClient::disconnect(TSessionId& session) {
+void MapDPersistentClient::disconnect() {
   try {
-    m_mapd_client->disconnect(session);
+    m_mapd_client->disconnect(m_sessionId);
 
     // m_transport->close();
   } catch (TMapDException& e) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", e.error_msg);
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", w_converter(e.error_msg));
   } catch (TException& te) {
-    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", te.what());
-  }
-}
-void MapDPersistentClient::load_table_binary_columnar(TSessionId& session,
-                                                      const std::string& table_name,
-                                                      const std::vector<TColumn>& cols) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->load_table_binary_columnar(session, table_name, cols);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(m_sessionId, m_user, m_passwd, m_dbname);
-        m_mapd_client->load_table_binary_columnar(session, table_name, cols);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    }
+    ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", w_converter(te.what()));
   }
 }
 
+/*
+ * Note on design.  Rather than push the doMethodCall function out in the calling
+ * code and potential removed the following methods, I opted to keep these 'stubs'
+ * which were already present as it makes debugging simpler and limits the scope of the
+ * change
+ */
+void MapDPersistentClient::load_table_binary_columnar(const std::string& _return,
+                                                      const std::vector<TColumn>& cols) {
+  doMethodCall(this, [this, &_return, cols]() {
+    m_mapd_client->load_table_binary_columnar(m_sessionId, _return, cols);
+  });
+}
+
 void MapDPersistentClient::sql_execute(TQueryResult& _return,
-                                       TSessionId& session,
                                        const std::string& query,
                                        const bool column_format,
                                        const std::string& nonce,
                                        const int32_t first_n) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->sql_execute(
-            _return, session, query, column_format, nonce, first_n, -1);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->sql_execute(
-            _return, session, query, column_format, nonce, first_n, -1);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-      break;
-    }
-  }
+  //-1  in call for at_most_n;
+  doMethodCall(this, [this, &_return, query, column_format, nonce, first_n]() {
+    m_mapd_client->sql_execute(
+        _return, m_sessionId, query, column_format, nonce, first_n, -1);
+  });
 }
-
-void MapDPersistentClient::get_tables(std::vector<std::string>& _return,
-                                      TSessionId& session) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_tables(_return, session);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_tables(_return, session);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-      break;
-    }
-  }
+void MapDPersistentClient::get_tables(std::vector<std::string>& _return) {
+  doMethodCall(this,
+               [this, &_return]() { m_mapd_client->get_tables(_return, m_sessionId); });
 }
-
-void MapDPersistentClient::get_users(std::vector<std::string>& _return,
-                                     TSessionId& session) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_users(_return, session);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_users(_return, session);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-      break;
-    }
-  }
+void MapDPersistentClient::get_users(std::vector<std::string>& _return) {
+  doMethodCall(this,
+               [this, &_return]() { m_mapd_client->get_users(_return, m_sessionId); });
 }
-
-void MapDPersistentClient::get_roles(std::vector<std::string>& _return,
-                                     TSessionId& session) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_roles(_return, session);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_roles(_return, session);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-      break;
-    }
-  }
+void MapDPersistentClient::get_roles(std::vector<std::string>& _return) {
+  doMethodCall(this,
+               [this, &_return]() { m_mapd_client->get_roles(_return, m_sessionId); });
 }
-
 void MapDPersistentClient::get_table_details(TTableDetails& _return,
-                                             TSessionId& session,
                                              const std::string& table_name) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_table_details(_return, session, table_name);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_table_details(_return, session, table_name);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    }
-  }
+  doMethodCall(this, [this, &_return, &table_name]() {
+    m_mapd_client->get_table_details(_return, m_sessionId, table_name);
+  });
 }
-void MapDPersistentClient::get_version(TSessionId& session, std::string& _return) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_version(_return);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_version(_return);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    }
-  }
+void MapDPersistentClient::get_version(std::string& _return) {
+  doMethodCall(this, [this, &_return]() { m_mapd_client->get_version(_return); });
 }
-
-void MapDPersistentClient::get_db_object_privs(std::vector<TDBObject>& tbo,
-                                               TSessionId& session,
+void MapDPersistentClient::get_db_object_privs(std::vector<TDBObject>& _return,
                                                const std::string& objectName) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_db_object_privs(
-            tbo, session, objectName, TDBObjectType::TableDBObjectType);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_db_object_privs(
-            tbo, session, objectName, TDBObjectType::TableDBObjectType);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    }
-  }
+  // TODO object type should become a param
+  doMethodCall(this, [this, &_return, objectName]() {
+    m_mapd_client->get_db_object_privs(
+        _return, m_sessionId, objectName, TDBObjectType::TableDBObjectType);
+  });
 }
-void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& tbo,
-                                                      TSessionId& session,
+void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& _return,
                                                       const std::string& roleName) {
-  for (int i = 0; i < 2; i++) {
-    if (i < 1) {
-      try {
-        m_mapd_client->get_db_objects_for_grantee(tbo, session, roleName);
-        break;
-      } catch (TTransportException) {
-        continue;
-      } catch (TMapDException) {
-        continue;
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    } else {
-      try {
-        set_connection();
-        m_mapd_client->connect(session, m_user, m_passwd, m_dbname);
-        m_mapd_client->get_db_objects_for_grantee(tbo, session, roleName);
-        break;
-      } catch (TMapDException& e) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", e.error_msg);
-      } catch (TException& te) {
-        ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", te.what());
-      }
-    }
-  }
+  doMethodCall(this, [this, &_return, roleName]() {
+    m_mapd_client->get_db_objects_for_grantee(_return, m_sessionId, roleName);
+  });
 }
-void MapDPersistentClient::get_server_status(TServerStatus& _return,
-                                             TSessionId& session) {
-  m_mapd_client->get_server_status(_return, session);
+void MapDPersistentClient::get_server_status(TServerStatus& _return) {
+  doMethodCall(this, [this, &_return]() {
+    m_mapd_client->get_server_status(_return, m_sessionId);
+  });
 }

@@ -144,7 +144,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
   boost::shared_ptr<MapDPersistentClient> m_client;
 
   // MapD session ID.
-  TSessionId m_SessionId;
+  // TSessionId m_SessionId;
 
   // Client UID.
   std::string m_uid;

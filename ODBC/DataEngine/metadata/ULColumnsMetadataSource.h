@@ -49,7 +49,6 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
   ULColumnsMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions,
                           std::string table,
                           boost::shared_ptr<MapDPersistentClient> client,
-                          TSessionId sessionId,
                           simba_wstring catalog,
                           simba_wstring schema);
 
@@ -146,7 +145,6 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// data source. This function hard-codes data that is to be returned when requested.
   void InitializeData(std::string table,
                       boost::shared_ptr<MapDPersistentClient> client,
-                      TSessionId sessionId,
                       simba_wstring catalog,
                       simba_wstring schema);
 

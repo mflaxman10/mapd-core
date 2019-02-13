@@ -27,11 +27,10 @@ ULColumnsMetadataSource::ULColumnsMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     std::string table,
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     simba_wstring catalog,
     simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
-  InitializeData(table, client, sessionId, catalog, schema);
+  InitializeData(table, client, catalog, schema);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -209,7 +208,6 @@ bool ULColumnsMetadataSource::Move(DSIDirection in_direction,
 void ULColumnsMetadataSource::InitializeData(
     std::string table,
     boost::shared_ptr<MapDPersistentClient> client,
-    TSessionId sessionId,
     simba_wstring catalog,
     simba_wstring schema) {
   m_columns.reserve(3);
@@ -224,10 +222,10 @@ void ULColumnsMetadataSource::InitializeData(
   if (table != "")
     thrift_tables.push_back(table);
   else {
-    client->get_tables(thrift_tables, sessionId);
+    client->get_tables(thrift_tables);
   }
   for (const auto& tname : thrift_tables) {
-    client->get_table_details(table_details, sessionId, tname);
+    client->get_table_details(table_details, tname);
     row_descriptor = table_details.row_desc;
 
     info.Reset();

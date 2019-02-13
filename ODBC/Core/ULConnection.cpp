@@ -33,10 +33,9 @@ int string_to_numeric(const std::string& port, ILogger* log) {
   } catch (std::out_of_range) {
     std::stringstream err_msg;
     err_msg << "Value [" << port << "]";
-    log->LogDebug(
-        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
-    ULTHROW1(
-        DIAG_INVALID_AUTH_SPEC, L"OMValueTooLargerForConversion", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC,
+             L"OMValueTooLargerForConversion",
+             w_converter(err_msg.str()));
   }
 }
 
@@ -89,9 +88,7 @@ MapDPersistentClient::Protocol_type ULConnection::set_protocol(
     }
     std::stringstream err_msg;
     err_msg << "[" << proto << "]. Possible values are [" << possible_protocols << "]";
-    m_log->LogDebug(
-        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
-    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMInvalidProtocol", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMInvalidProtocol", w_converter(err_msg.str()));
   }
   return (*iter).second;
 }
@@ -105,9 +102,7 @@ int ULConnection::set_max_rows(const DSIConnSettingRequestMap& in_connectionSett
   if (!std::regex_search(maxRowsStr, signed_integer_regex)) {
     std::stringstream err_msg;
     err_msg << "Value [" << maxRowsStr << "]";
-    m_log->LogDebug(
-        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
-    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMMaxRowsNotNumeric", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMMaxRowsNotNumeric", w_converter(err_msg.str()));
   }
 
   int maxRows = string_to_numeric(maxRowsStr, m_log);
@@ -123,9 +118,7 @@ unsigned int ULConnection::validate_port(std::string port) {
     std::stringstream err_msg;
     err_msg << "Found " << port[err_pos] << " at index " << err_pos << " from [" << port
             << "]";
-    m_log->LogDebug(
-        "", __FILE__, std::to_string(__LINE__).c_str(), "ERR %s", err_msg.str().c_str());
-    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMPortNotNumeric", err_msg.str().c_str());
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMPortNotNumeric", w_converter(err_msg.str()));
   }
   // post must be unsigned; will get caught above in find if signed.
   return (unsigned int)string_to_numeric(port, m_log);
@@ -160,7 +153,7 @@ std::pair<std::string, unsigned int> ULConnection::set_server_name() {
   std::vector<std::string> hostPortPair;
   boost::algorithm::split(hostPortPair, host, boost::algorithm::is_any_of(":"));
   if (hostPortPair.size() > 2)
-    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMTooManyHostValues", host);
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMTooManyHostValues", w_converter(host));
 
   if (1 == hostPortPair.size())
     return std::pair<std::string, unsigned int>(hostPortPair[0], 0);
@@ -177,8 +170,8 @@ unsigned int ULConnection::arbitrate_port_numbers(unsigned int source_port,
   if (source_port != 0 && host_port != 0 && source_port != host_port)
     ULTHROW2(DIAG_INVALID_AUTH_SPEC,
              L"OMTooManyPortSupplied",
-             std::to_string(source_port).c_str(),
-             std::to_string(host_port).c_str());
+             std::to_wstring(source_port).c_str(),
+             std::to_wstring(host_port).c_str());
   if (host_port == 0)
     host_port = source_port;
   return host_port;
@@ -226,12 +219,12 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
 
   simba_string version;
   m_client.reset(new MapDPersistentClient(m_server, m_port, ca, protocol, m_log));
-  m_client->connect(m_SessionId, m_uid, m_pwd, m_database);
+  m_client->connect(m_uid, m_pwd, m_database);
   if (!validate_ee_conection()) {
     Disconnect();
     ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMInvalidLicense");
   }
-  m_client->get_version(m_SessionId, version);
+  m_client->get_version(version);
   set_properties(version);
   m_isConnected = true;
 }
@@ -445,7 +438,7 @@ void ULConnection::VerifyRequiredSetting(
       GetRequiredSetting(in_settingName, in_connectionSettings).GetStringValue();
 
   if (w_str.IsEmpty())
-    ULTHROW1(DIAG_INVALID_STR_OR_BUFFER_LENGTH, L"MDEmptyConnectAttr", in_settingName);
+    ULTHROW1(DIAG_INVALID_STR_OR_BUFFER_LENGTH, L"OMEmptyConnectAttr", in_settingName);
   //	out_connectionSettings.insert(in_connectionSettings.G)
 }
 
@@ -459,7 +452,7 @@ IStatement* ULConnection::CreateStatement() {
 void ULConnection::Disconnect() {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Disconnect");
 
-  m_client->disconnect(m_SessionId);
+  m_client->disconnect();
   m_isConnected = false;
 }
 
@@ -559,7 +552,7 @@ void ULConnection::SetConnectionPropertyValues() {
 
 bool ULConnection::validate_ee_conection() {
   TServerStatus status;
-  m_client->get_server_status(status, m_SessionId);
+  m_client->get_server_status(status);
   if ("ee" != status.edition) {
     return false;
   }

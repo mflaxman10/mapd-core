@@ -46,7 +46,6 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
                   std::string in_insertTable,
                   bool in_isParameterized,
                   boost::shared_ptr<MapDPersistentClient> client,
-                  const TSessionId sessionId,
                   std::string query,
                   simba_int32 maxRows);
 
@@ -390,7 +389,6 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   boost::shared_ptr<MapDPersistentClient> m_client;
 
   // MapDClient session ID.
-  TSessionId m_sessionId;
 
   // The results managed by the executor. (OWN)
   AutoPtr<Simba::DSI::DSIResults> m_results;

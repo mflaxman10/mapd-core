@@ -119,7 +119,7 @@ void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
 void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
-    const TargetEntries&& target_entries,
+    TargetEntries&& target_entries,
     const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
     const bool could_run_insitu) {
   auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
@@ -209,6 +209,6 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
   }
 
   return false;
-}  // namespace QueryRenderer
+}
 
 }  // namespace QueryRenderer

@@ -134,7 +134,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   void _addNonInSituResultsToHitTestCache(
       const std::shared_ptr<ResultSet>& results,
       const std::string& sql_query,
-      const TargetEntries&& target_meta_info,
+      TargetEntries&& target_meta_info,
       const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
       const bool could_run_insitu);
   bool _executeQuery(const JSONLocation* json_loc,

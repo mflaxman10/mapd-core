@@ -288,7 +288,7 @@ struct QueryResultCacheItem {
       const std::string& sqlStr,
       const size_t numBytes,
       const std::shared_ptr<ResultSet>& results,
-      const TargetEntries&& inResultTargets,
+      TargetEntries&& inResultTargets,
       const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
       const bool couldRunInSitu)
       : tableId(tableId)
@@ -311,7 +311,7 @@ struct QueryResultCacheItem {
   bool isProjectionQuery() const {
     CHECK(usedTablesInQuery);
     CHECK(usedTablesInQuery->size());
-    return results->isJustExplain() || (usedTablesInQuery->size() == 1 && couldRunInSitu);
+    return results->isExplain() || (usedTablesInQuery->size() == 1 && couldRunInSitu);
   }
 };
 
@@ -324,14 +324,14 @@ class QueryResultCache {
   QueryResultCacheItemShPtr addQueryResultToCache(
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
-      const TargetEntries&& resultRowShape,
+      TargetEntries&& resultRowShape,
       const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
       const bool couldRunInSitu);
 
   QueryResultCacheItemShPtr updateQueryResultsInCache(
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
-      const TargetEntries&& resultRowShape);
+      TargetEntries&& resultRowShape);
 
   void removeQueryResultsFromCache(const QueryResultCacheItemShPtr& cache_ptr);
   void clear();
@@ -355,7 +355,7 @@ class QueryResultCache {
 
   struct UpdateCacheResults {
     UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
-                       const TargetEntries&& resultTargets,
+                       TargetEntries&& resultTargets,
                        const size_t numBytes,
                        bool udpateTime = true);
 

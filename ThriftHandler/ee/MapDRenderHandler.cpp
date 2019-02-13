@@ -1213,7 +1213,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
         }
 
         const bool has_rows =
-            !resultRowPtr->isJustExplain() && !resultRowPtr->definitelyHasNoRows();
+            !resultRowPtr->isExplain() && !resultRowPtr->definitelyHasNoRows();
         if (!has_rows && is_projection_query && leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
           // this is a scenario where a query was forced to run non-insitu in distributed

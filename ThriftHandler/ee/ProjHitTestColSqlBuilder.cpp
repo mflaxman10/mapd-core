@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 MapD Technologies, Inc.
+ * Copyright 2019 OmniSci.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@
 #include <Catalog/Catalog.h>
 
 namespace {
-inline std::string printSqlTypeInfo(const SQLTypeInfo& type_info) {
+inline std::string print_sql_type_info(const SQLTypeInfo& type_info) {
   return type_info.get_type_name() + "(" + std::to_string(type_info.get_precision()) +
          "," + std::to_string(type_info.get_scale()) + ") " +
          type_info.get_compression_name() + "(" +
@@ -94,14 +94,15 @@ std::string ProjHitTestColSqlBuilder::handleCast(const Analyzer::UOper& uoper,
           // be caught by calcite.
           return operand_str;
         default:
-          THROW_VISITOR_ERROR(&uoper,
-                              "Unsupported CAST of type: " + printSqlTypeInfo(cast_type) +
-                                  " on operand " + operand.toString());
+          THROW_VISITOR_ERROR(
+              &uoper,
+              "Unsupported CAST of type: " + print_sql_type_info(cast_type) +
+                  " on operand " + operand.toString());
       }
       break;
     default:
       THROW_VISITOR_ERROR(&uoper,
-                          "Unsupported CAST of type: " + printSqlTypeInfo(cast_type) +
+                          "Unsupported CAST of type: " + print_sql_type_info(cast_type) +
                               " on operand " + operand.toString());
   }
 }

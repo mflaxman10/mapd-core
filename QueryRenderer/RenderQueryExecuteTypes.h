@@ -47,10 +47,10 @@ struct RenderQueryExecuteTimer {
 
 using TargetEntries = std::vector<std::shared_ptr<Analyzer::TargetEntry>>;
 struct RenderQueryParseData {
-  const TargetEntries target_entries;
-  const std::vector<DBTableInfo> referenced_tables;
-  const QueryDataLayoutShPtr vbo_data_layout;
-  const QueryDataLayoutShPtr ssbo_data_layout;
+  TargetEntries target_entries;
+  std::vector<DBTableInfo> referenced_tables;
+  QueryDataLayoutShPtr vbo_data_layout;
+  QueryDataLayoutShPtr ssbo_data_layout;
 
   RenderQueryParseData() {}
 
@@ -64,9 +64,9 @@ struct RenderQueryParseData {
       , ssbo_data_layout(ssbo_data_layout) {}
 
   RenderQueryParseData(const TargetEntries& in_target_entries,
-                       const std::vector<DBTableInfo>&& referenced_tables,
-                       const QueryDataLayoutShPtr vbo_data_layout,
-                       const QueryDataLayoutShPtr ssbo_data_layout)
+                       std::vector<DBTableInfo>&& referenced_tables,
+                       QueryDataLayoutShPtr vbo_data_layout,
+                       QueryDataLayoutShPtr ssbo_data_layout)
       : target_entries(in_target_entries)
       , referenced_tables(std::move(referenced_tables))
       , vbo_data_layout(vbo_data_layout)
@@ -94,12 +94,12 @@ using QueryParseCB = std::function<RenderQueryParseData(RenderQueryExecuteTimer&
                                                         const RenderQuerySpecialtyType)>;
 
 struct RenderQueryExecuteData {
-  const RenderQueryParseData query_parse_data;
-  const std::shared_ptr<ResultSet> result_rows;
-  const bool in_situ_data;  // true if query results are written directly to gl buffers.
-  const bool could_run_insitu;  // true if the query could be run in-situ. It could be the
-                                // case where in_situ_data = false but could_run_insitu =
-                                // true if the render query was forced to run non-insitu
+  RenderQueryParseData query_parse_data;
+  std::shared_ptr<ResultSet> result_rows;
+  bool in_situ_data;      // true if query results are written directly to gl buffers.
+  bool could_run_insitu;  // true if the query could be run in-situ. It could be the
+                          // case where in_situ_data = false but could_run_insitu =
+                          // true if the render query was forced to run non-insitu
   const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
   RenderQueryExecuteData(const TargetEntries& in_target_entries,

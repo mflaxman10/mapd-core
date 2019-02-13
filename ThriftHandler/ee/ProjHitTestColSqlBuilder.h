@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 MapD Technologies, Inc.
+ * Copyright 2019 OmniSci.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -125,9 +125,13 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
   std::string aggregateResult(const std::string& aggregate,
                               const std::string& next_result) const final {
     CHECK(false) << aggregate << " " << next_result;
+    return "";
   }
 
-  std::string defaultResult() const final { CHECK(false); }
+  std::string defaultResult() const final {
+    CHECK(false);
+    return "";
+  }
 };
 
 #endif /* PROJHITTESTCOLSQLBUILDER_H_ */

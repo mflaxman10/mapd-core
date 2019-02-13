@@ -1214,7 +1214,7 @@ const TableId QueryResultCache::emptyTableId = -1;
 
 QueryResultCache::UpdateCacheResults::UpdateCacheResults(
     const std::shared_ptr<ResultSet>& results,
-    const TargetEntries&& resultTargets,
+    TargetEntries&& resultTargets,
     const size_t numBytes,
     bool updateTime)
     : new_results(results)
@@ -1277,7 +1277,7 @@ void QueryResultCache::_purgeUnusedCaches() {
 QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
-    const TargetEntries&& resultTargets,
+    TargetEntries&& resultTargets,
     const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
     const bool couldRunInSitu) {
   // TODO(croot): make thread safe?
@@ -1318,7 +1318,7 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
 QueryResultCacheItemShPtr QueryResultCache::updateQueryResultsInCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
-    const TargetEntries&& resultTargets) {
+    TargetEntries&& resultTargets) {
   // TODO(croot): make thread safe?
   _purgeUnusedCaches();
   auto& cacheMapBySql = _queryResultMap.get<SqlStrTag>();

@@ -42,9 +42,9 @@ QueryRendererContext::QueryRendererContext(
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
     , _jsonCache(nullptr)
+    , _currWriteMode(DistribDataAggMode::POST_AGGREGATION)
     , _currCbId(0)
     , _currPropCbId(0)
-    , _currWriteMode(DistribDataAggMode::POST_AGGREGATION)
     , _width(0)
     , _height(0) {}
 
@@ -100,7 +100,7 @@ void QueryRendererContext::_postJSONUpdate() {
   }
 }
 
-void QueryRendererContext::setWidthHeight(const size_t width, const size_t height) {
+void QueryRendererContext::_setWidthHeight(const size_t width, const size_t height) {
   _width = width;
   _height = height;
 
@@ -253,6 +253,11 @@ size_t QueryRendererContext::getNumAggRenderableMarks() const {
   // TODO(croot): Improve the logic here to determine what's determined an agg query and
   // what's not. Perhaps add a bool to BaseQueryDataTableJSON that is true if it's an agg
   // query or not.
+  // TODO(scb): elaborating on the above, I would generalize this even further by having
+  // some way to pass along query properties. A set of bit flags for boolean stuff, and if
+  // needed a lightweight class or struct that carries additional information / has
+  // useful functions. Another use case is the sql string parsing I had to add to symbols
+  // to handle the binning case.
   return std::count_if(
       _markConfigs.begin(), _markConfigs.end(), [](const BaseMarkUqPtr& markConfig) {
         auto dataPtr = markConfig->getDataPtr();

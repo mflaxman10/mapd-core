@@ -95,21 +95,16 @@ QueryRenderer::~QueryRenderer() {
   _clearAll();
 }
 
-void QueryRenderer::_clear(bool preserveDimensions) {
-  _ctx->_clear(preserveDimensions);
-}
+void QueryRenderer::_clearAll(bool preserveDimensions /*=false*/) {
+  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that
+  // are cleared in `_ctx->_clear()`. Therefore, we clear our GPU resources first before
+  // clearing the QRC related information.
 
-void QueryRenderer::_clearGpuResources() {
+  // clear our gpu resources
   _releasePbo();
   _releaseLineOrPolyBuffers();
-}
 
-void QueryRenderer::_clearAll(bool preserveDimensions) {
-  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that
-  // are cleared in `_clear()`. Therefore, we clear GPU resources first before destroying
-  // the QRC related information.
-  _clearGpuResources();
-  _clear(preserveDimensions);
+  _ctx->_clear(preserveDimensions);
 }
 
 void QueryRenderer::_resizeFramebuffers(int width, int height) {
@@ -182,9 +177,12 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       _ctx->getRenderSession(), jsonDocumentPtr.get(), rapidjson::Pointer());
 
   if (forceUpdate) {
-    _clear();
+    _ctx->_clear(false);
   }
 
+  //
+  // Render dimensions
+  //
   if (!_ctx->_jsonCache || *_ctx->_jsonCache != *jsonDocumentPtr ||
       _ctx->jsonNeedsUpdating()) {
     RUNTIME_EX_ASSERT(root_loc.isObject(),
@@ -219,6 +217,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
 
     setWidthHeight(width, height);
 
+    //
+    // Data table (DataRef in context)
+    //
     std::array<std::vector<QueryDataTableJSONShPtr>,
                static_cast<size_t>(RefEventType::ALL)>
         dataEvents;
@@ -356,6 +357,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       }
     }
 
+    //
+    // Projections
+    //
     std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)>
         projectionEvents;
     {
@@ -419,6 +423,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       }
     }
 
+    //
+    // Scales
+    //
     std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)>
         scaleEvents;
     {
@@ -519,6 +526,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       }
     }
 
+    //
+    // Marks
+    //
     {
       auto mark_loc = root_loc.getMember(JSONSchema_v1::kMarkProp);
       if (mark_loc.isValid()) {
@@ -611,20 +621,12 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   _ctx->_postJSONUpdate();
 }
 
-size_t QueryRenderer::getWidth() {
-  return _ctx->getWidth();
-}
-
-size_t QueryRenderer::getHeight() {
-  return _ctx->getHeight();
-}
-
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
   RUNTIME_EX_ASSERT(
       width >= 0 && height >= 0,
       std::string(_ctx->getRenderSession()) + ": Cannot set a negative width/height.");
 
-  _ctx->setWidthHeight(width, height);
+  _ctx->_setWidthHeight(width, height);
   _resizeFramebuffers(width, height);
 
   if (_ctx->doHitTest()) {
@@ -1156,7 +1158,7 @@ RawRenderData QueryRenderer::renderRawData() {
       _createPbo(usedGpus);
     }
 
-    RawRenderData rtn(getWidth(), getHeight());
+    RawRenderData rtn(_ctx->getWidth(), _ctx->getHeight());
 
     int numGpusToRender = usedGpus.size();
     if (numGpusToRender) {
@@ -1413,8 +1415,8 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
   try {
     START_RENDERER_TIMER(png_timer);
 
-    int width = getWidth();
-    int height = getHeight();
+    int width = _ctx->getWidth();
+    int height = _ctx->getHeight();
     std::shared_ptr<unsigned char> pixelsPtr = nullptr;
 
     // TODO(scb): should we ever be able to even get here if numGpus < 1?
@@ -1507,7 +1509,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     auto& distCompositor = qrmGpuCache.getDistributedCompositor();
     const auto& deviceContext = distCompositor.getDeviceContext();
 
-    size_t width = getWidth(), height = getHeight();
+    size_t width = _ctx->getWidth();
+    size_t height = _ctx->getHeight();
     if (buffers.size()) {
       width = buffers[0].width;
       height = buffers[0].height;

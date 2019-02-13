@@ -39,12 +39,20 @@ class QueryRenderer {
                          const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
 
-  size_t getWidth();
-  size_t getHeight();
+  // Context
+  const QueryRendererContext& getContext() const { return *_ctx; }
+  QueryRendererContext& getContextNonConst() { return *_ctx; }
+
+  // Resizes framebuffers and hit test buffers.
+  // TODO(scb): argument to be made for QRC owning the public API
+  // for this function.
   void setWidthHeight(size_t width, size_t height);
 
   void setJSONConfig(const std::string& configJSON, bool forceUpdate = false);
 
+  //
+  // Executor interaction
+  //
   void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
                                QueryParseCB parseFunc,
@@ -53,37 +61,44 @@ class QueryRenderer {
                                const int16_t node_idx = -1);
   void unsetQueryExecutionParams();
 
+  void applyProjectionTransforms() const;
+
+  //
+  // Rendering
+  //
   void render(bool inactivateRendererOnThread = true);
   RawRenderData renderRawData();
   PngData renderToPng(int compressionLevel = -1);
   PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
                                    int compressionLevel);
 
-  HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
-  std::string getVegaTableNameFromIndex(const int8_t dataId) const;
-  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
-  size_t getNumTotalMarks() const;
-  size_t getNumAggRenderableMarks() const;
-  size_t getNumSoloAggRenderableMarks() const;
-
-  void applyProjectionTransforms() const;
-
-  const QueryRendererContext& getContext() const { return *_ctx; }
-  QueryRendererContext& getContextNonConst() { return *_ctx; }
-
-  AggDataMap getAggDataMapAndClearOpp() const;
-  void setAggDataMap(const AggDataMap& mergedData);
-  std::string getVegaMetaData() const;
-
   static void renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                            const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
+  //
+  // Hit testing
+  //
+  HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
+  std::string getVegaTableNameFromIndex(const int8_t dataId) const;
+  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
+
+  // called by LeafAggregator.cpp - should be using QRC?
+  size_t getNumTotalMarks() const;
+  size_t getNumAggRenderableMarks() const;
+  size_t getNumSoloAggRenderableMarks() const;
+
+  AggDataMap getAggDataMapAndClearOpp() const;
+  void setAggDataMap(const AggDataMap& mergedData);
+
+  // Vega serialization
+  std::string getVegaMetaData() const;
 
  private:
   QueryRendererContextUqPtr _ctx;
 
+  // Id buffers for hit-testing
   GpuId _pboGpu;
   QueryIdMapPixelBufferUIntShPtr _pbo1A;  // need a pbo for each of the id buffers
   QueryIdMapPixelBufferUIntWkPtr _pbo1Awk;
@@ -101,8 +116,6 @@ class QueryRenderer {
   std::shared_ptr<Array2dui> _id1BPixels;
   std::shared_ptr<Array2di> _id2Pixels;
 
-  void _clear(bool preserveDimensions = false);
-  void _clearGpuResources();
   void _clearAll(bool preserveDimensions = false);
 
   void _initFromJSON(const std::string& configJSON, bool forceUpdate = false);

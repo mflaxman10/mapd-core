@@ -18,6 +18,9 @@ namespace QueryRenderer {
 
 using MarkConfigVector = std::vector<BaseMark*>;
 
+//
+// QueryRendererContext
+//
 class QueryRendererContext {
  public:
   // different write-modes for storing distributed aggregation data
@@ -36,82 +39,85 @@ class QueryRendererContext {
 
   ~QueryRendererContext();
 
+  // system components
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
   const ::GfxDriver::ShaderCompiler::BuilderShPtr getShaderBuilder() const {
     return _shaderBuilder;
   }
 
+  // Rendering context
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
-  void setWidthHeight(const size_t width, const size_t height);
 
   const ::GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const {
     return _viewProjMatrix.getDataRef();
   }
 
+  // User Session
   SessionId getUserId() const { return _renderSession->getSessionId(); }
   WidgetId getWidgetId() const { return _renderSession->getWidgetId(); }
   const RenderSession& getRenderSession() const { return *_renderSession; }
 
+  // Hit testing
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
   bool supportsInt64() const { return _qrmGpuCache.supportsInt64(); }
   size_t numSamples() const { return _qrmGpuCache.getNumSamples(); }
 
+  // QueryEngine / Executor
   Executor* getExecutor() const { return executor_; }
   QueryParseCB getQueryParseFunc() const { return parseFunc_; }
   QueryExecCB getQueryExecutionFunc() const { return execFunc_; }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
   int16_t getNodeIdx() const { return nodeIdx_; }
 
+  // JSON parser
   const rapidjson::Value* getJsonCachePtr() const { return _jsonCache.get(); }
-
-  inline RootCache& getRootGpuCache() { return _qrmGpuCache; }
-  inline const RootCache& getRootGpuCache() const { return _qrmGpuCache; }
-  QueryRenderCompositor* getCompositorPtr() {
-    return getRootGpuCache().getCompositorPtr();
-  }
-
-  bool hasDataTable(const std::string& tableName) const;
-  QueryDataTableShPtr getDataTable(const std::string& tableName) const;
-  int getDataIndex(const std::string& tableName) const;
-
-  bool hasProjection(const std::string& projectionConfigName) const;
-  ProjectionShPtr getProjection(const std::string& projectionConfigName) const;
-
-  bool hasScale(const std::string& scaleConfigName) const;
-  ScaleShPtr getScale(const std::string& scaleConfigName) const;
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
                            const JSONLocation& obj_loc) const;
   JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 
-  const MarkConfigVector getMarkConfigsForPassIdx(const uint16_t passIdx) const;
+  // Global context
+  inline RootCache& getRootGpuCache() { return _qrmGpuCache; }
+  inline const RootCache& getRootGpuCache() const { return _qrmGpuCache; }
 
+  // Compositor
+  QueryRenderCompositor* getCompositorPtr() {
+    return getRootGpuCache().getCompositorPtr();
+  }
+
+  //
+  // Renderable entities
+  //
+
+  // Data table
+  bool hasDataTable(const std::string& tableName) const;
+  QueryDataTableShPtr getDataTable(const std::string& tableName) const;
+  int getDataIndex(const std::string& tableName) const;
+
+  // Projections
+  bool hasProjection(const std::string& projectionConfigName) const;
+  ProjectionShPtr getProjection(const std::string& projectionConfigName) const;
+
+  // Scales
+  bool hasScale(const std::string& scaleConfigName) const;
+  ScaleShPtr getScale(const std::string& scaleConfigName) const;
+
+  // Marks
+  const MarkConfigVector getMarkConfigsForPassIdx(const uint16_t passIdx) const;
   size_t getNumTotalMarks() const;
+
+  // Entity validation
+  bool isReadyForRender(const BaseScale& scale) const;
+  bool isReadyForRender(const BaseMark& mark) const;
+
+  //
+  // Aggregation
+  //
   size_t getNumAggRenderableMarks() const;
   size_t getNumSoloAggRenderableMarks() const;
-
-  RefCallbackId subscribeToRefEvent(const RefEventType eventType,
-                                    const RefObjShPtr& eventObj,
-                                    RefEventCallback cb);
-  void unsubscribeFromRefEvent(const RefEventType eventType,
-                               const RefObjShPtr& eventObj,
-                               const RefCallbackId cbId);
-  void fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj);
-  void fireRefEvent(const RefEventType eventType, const JSONRefObject* eventObj);
-
-  PropUpdateCallbackId subscribeToPropEvent(
-      const std::string& propName,
-      std::function<void(const size_t, const size_t)> cbFunc);
-
-  PropUpdateCallbackId subscribeToPropEvent(
-      const std::string& propName,
-      std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
-                         const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc);
-
-  void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
   std::set<GpuId> getUsedGpus() const;
 
@@ -120,8 +126,6 @@ class QueryRendererContext {
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
-  bool isReadyForRender(const BaseScale& scale) const;
-  bool isReadyForRender(const BaseMark& mark) const;
   void setAggWriteMode(const DistribDataAggMode aggMode) { _currWriteMode = aggMode; }
 
   const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
@@ -148,7 +152,33 @@ class QueryRendererContext {
                   const AggDataList& value,
                   const DistribDataAggMode aggMode);
 
+  //
+  // Vega serialization
+  //
   std::string getVegaMetaData() const;
+
+  //
+  // Event callbacks
+  //
+  RefCallbackId subscribeToRefEvent(const RefEventType eventType,
+                                    const RefObjShPtr& eventObj,
+                                    RefEventCallback cb);
+  void unsubscribeFromRefEvent(const RefEventType eventType,
+                               const RefObjShPtr& eventObj,
+                               const RefCallbackId cbId);
+  void fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj);
+  void fireRefEvent(const RefEventType eventType, const JSONRefObject* eventObj);
+
+  PropUpdateCallbackId subscribeToPropEvent(
+      const std::string& propName,
+      std::function<void(const size_t, const size_t)> cbFunc);
+
+  PropUpdateCallbackId subscribeToPropEvent(
+      const std::string& propName,
+      std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
+                         const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc);
+
+  void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
   // non-copyable
   QueryRendererContext(const QueryRendererContext&) = delete;
@@ -157,6 +187,9 @@ class QueryRendererContext {
   friend class QueryRenderer;
 
  private:
+  //
+  // Renderable entities
+  //
   using MarkUqPtrVector = std::vector<BaseMarkUqPtr>;
 
   struct ProjectionName {};
@@ -212,17 +245,6 @@ class QueryRendererContext {
   using DataTableMap_by_name = DataTableMap::index<DataTableName>::type;
   using DataTableMap_by_type = DataTableMap::index<DataTableType>::type;
 
-  using EventCallbackMap = std::unordered_map<RefCallbackId, RefEventCallback>;
-  using EventCallbacksArray =
-      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>;
-
-  using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
-  using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
-
-  CudaMgr_Namespace::CudaMgr* _cudaMgr;
-  RootCache& _qrmGpuCache;
-  ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilder;
-
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;
   ScaleConfigMap _scaleConfigMap;
@@ -230,6 +252,16 @@ class QueryRendererContext {
 
   std::unordered_set<std::string> _accumulatorScales;
 
+  //
+  // System
+  //
+  CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  RootCache& _qrmGpuCache;
+  ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilder;
+
+  //
+  // QueryEngine / Executor
+  //
   Executor* executor_;
   QueryParseCB parseFunc_;
   QueryExecCB execFunc_;
@@ -238,15 +270,11 @@ class QueryRendererContext {
 
   const RenderSession* _renderSession;
 
+  // Hit testing
   bool _doHitTest;
   bool _doDepthTest;
 
   RapidJSONUtils::JsonCacheUqPtr _jsonCache;
-
-  RefCallbackId _currCbId;
-  EventCallbacksMap _eventCallbacksMap;
-
-  PropUpdateCallbackId _currPropCbId;
 
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 
@@ -278,6 +306,8 @@ class QueryRendererContext {
     return std::make_pair(&_preAggData, &_postAggData);
   }
 
+  void _setWidthHeight(const size_t width, const size_t height);
+
   void _clear(bool preserveDimensions = false);
   void _updateConfigGpuResources();
   void _postJSONUpdate();
@@ -285,7 +315,20 @@ class QueryRendererContext {
   void _update();
   bool _isReadyForRenderInternal(const BaseScale& scale) const;
 
-  // TODO(croot): find a better way to handle evented properties generically
+  //
+  // Events
+  //
+  using EventCallbackMap = std::unordered_map<RefCallbackId, RefEventCallback>;
+  using EventCallbacksArray =
+      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>;
+
+  using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
+  using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
+
+  RefCallbackId _currCbId;
+  EventCallbacksMap _eventCallbacksMap;
+  PropUpdateCallbackId _currPropCbId;
+
   template <typename T>
   class EventedProperty {
     using TParam = typename std::conditional<std::is_fundamental<T>::value, T, T&>::type;

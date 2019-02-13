@@ -1772,7 +1772,7 @@ std::string QueryRenderer::getVegaTableNameFromIndex(const int8_t dataId) const 
 
 QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
     const TableId tableId) const {
-  RUNTIME_EX_ASSERT(tableId != NonProjectionRenderQueryCacheMap::emptyTableId,
+  RUNTIME_EX_ASSERT(tableId != QueryResultCache::emptyTableId,
                     "TableId " + std::to_string(tableId) + " is not a valid table id.");
 
   // TODO(croot): improve the performance here with a different data structure

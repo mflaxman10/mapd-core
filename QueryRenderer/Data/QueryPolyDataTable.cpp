@@ -1522,7 +1522,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
               _resultRows,
               sqlStrToUse,
-              std::move(renderParseInfo.getTargetMetaInfo()),
+              std::move(renderParseInfo.target_entries),
               _allTableInfo,
               _sqlCache->couldRunInSitu());
         } else {

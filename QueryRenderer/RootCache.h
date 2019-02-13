@@ -269,12 +269,12 @@ class SqlPolyQueryCacheMap {
       const std::string& queryStr);
 };
 
-struct NonProjectionRenderQueryCache {
+struct QueryResultCacheItem {
   TableId tableId;
   std::string sqlStr;
   size_t cachedBytes;
   std::shared_ptr<ResultSet> results;
-  std::vector<TargetMetaInfo> resultsRowShape;
+  TargetEntries resultTargets;
   std::shared_ptr<std::vector<DBTableInfo>> usedTablesInQuery;
   bool couldRunInSitu;  // true if the query could be run in-situ, this can be used to
                         // determine, along with the size of usedTablesInQuery, as a
@@ -283,19 +283,19 @@ struct NonProjectionRenderQueryCache {
                         // MapDRenderHandler::get_result_row_for_pixel
   std::chrono::milliseconds lastUsedTime;
 
-  explicit NonProjectionRenderQueryCache(
+  explicit QueryResultCacheItem(
       const TableId tableId,
       const std::string& sqlStr,
       const size_t numBytes,
       const std::shared_ptr<ResultSet>& results,
-      const std::vector<TargetMetaInfo>&& resultsRowShape,
+      const TargetEntries&& inResultTargets,
       const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
       const bool couldRunInSitu)
       : tableId(tableId)
       , sqlStr(sqlStr)
       , cachedBytes(numBytes)
       , results(results)
-      , resultsRowShape(resultsRowShape)
+      , resultTargets(inResultTargets)
       , usedTablesInQuery(usedTablesInQuery)
       , couldRunInSitu(couldRunInSitu)
       , lastUsedTime(getCurrentTimeMS()) {}
@@ -311,36 +311,36 @@ struct NonProjectionRenderQueryCache {
   bool isProjectionQuery() const {
     CHECK(usedTablesInQuery);
     CHECK(usedTablesInQuery->size());
-    return usedTablesInQuery->size() == 1 && couldRunInSitu;
+    return results->isJustExplain() || (usedTablesInQuery->size() == 1 && couldRunInSitu);
   }
 };
 
-class NonProjectionRenderQueryCacheMap {
+class QueryResultCache {
  public:
   static const TableId emptyTableId;
 
-  NonProjectionRenderQueryCacheMap() : _totalCachedBytes(0) {}
+  QueryResultCache() : _totalCachedBytes(0) {}
 
-  NPRQueryCacheShPtr addQueryResultToCache(
+  QueryResultCacheItemShPtr addQueryResultToCache(
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
-      const std::vector<TargetMetaInfo>&& resultRowShape,
+      const TargetEntries&& resultRowShape,
       const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
       const bool couldRunInSitu);
 
-  NPRQueryCacheShPtr updateQueryResultsInCache(
+  QueryResultCacheItemShPtr updateQueryResultsInCache(
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
-      const std::vector<TargetMetaInfo>&& resultRowShape);
+      const TargetEntries&& resultRowShape);
 
-  void removeQueryResultsFromCache(const NPRQueryCacheShPtr& cache_ptr);
+  void removeQueryResultsFromCache(const QueryResultCacheItemShPtr& cache_ptr);
   void clear();
 
   bool hasQueryCache(const std::string& sqlStr);
   std::string getQueryForCache(const TableId tableId) const;
   const DBTableInfo& getQueryCachePrimaryTableInfoRef(const TableId tableId) const;
 
-  std::tuple<ResultSet*, std::vector<TargetMetaInfo>*, bool> getQueryCacheResults(
+  std::tuple<ResultSet*, TargetEntries*, bool> getQueryCacheResults(
       const TableId tableId,
       const ResultSet::GeoReturnType geo_return_type) const;
 
@@ -351,20 +351,20 @@ class NonProjectionRenderQueryCacheMap {
 
   struct TableIdTag {};
   struct SqlStrTag {};
-  struct NPRQueryCachePtrTag {};
+  struct QueryResultItemPtrTag {};
 
   struct UpdateCacheResults {
     UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
-                       const std::vector<TargetMetaInfo>&& resultsRowShape,
+                       const TargetEntries&& resultTargets,
                        const size_t numBytes,
                        bool udpateTime = true);
 
-    void operator()(NPRQueryCacheShPtr& renderCache);
+    void operator()(QueryResultCacheItemShPtr& renderCache);
 
    private:
     std::chrono::milliseconds new_time;
     std::shared_ptr<ResultSet> new_results;
-    std::vector<TargetMetaInfo> new_results_row_shape;
+    TargetEntries new_result_targets;
     size_t new_size;
     bool update_time;
   };
@@ -372,32 +372,30 @@ class NonProjectionRenderQueryCacheMap {
   struct UpdateCacheGeoReturnType {
     UpdateCacheGeoReturnType(const ResultSet::GeoReturnType geo_return_type)
         : geo_return_type_(geo_return_type) {}
-    void operator()(NPRQueryCacheShPtr& renderCache);
+    void operator()(QueryResultCacheItemShPtr& renderCache);
 
    private:
     ResultSet::GeoReturnType geo_return_type_;
   };
 
   using QueryResultMap = ::boost::multi_index_container<
-      NPRQueryCacheShPtr,
+      QueryResultCacheItemShPtr,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::ordered_unique<
               ::boost::multi_index::tag<TableIdTag>,
-              ::boost::multi_index::member<NonProjectionRenderQueryCache,
-                                           TableId,
-                                           &NonProjectionRenderQueryCache::tableId>>,
+              ::boost::multi_index::
+                  member<QueryResultCacheItem, TableId, &QueryResultCacheItem::tableId>>,
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::tag<SqlStrTag>,
-              ::boost::multi_index::member<NonProjectionRenderQueryCache,
-                                           decltype(
-                                               NonProjectionRenderQueryCache::sqlStr),
-                                           &NonProjectionRenderQueryCache::sqlStr>>,
+              ::boost::multi_index::member<QueryResultCacheItem,
+                                           decltype(QueryResultCacheItem::sqlStr),
+                                           &QueryResultCacheItem::sqlStr>>,
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::tag<NPRQueryCachePtrTag>,
-              ::boost::multi_index::identity<NPRQueryCacheShPtr>>>>;
+              ::boost::multi_index::tag<QueryResultItemPtrTag>,
+              ::boost::multi_index::identity<QueryResultCacheItemShPtr>>>>;
 
   using QueryResultMap_by_SqlStr = QueryResultMap::index<SqlStrTag>::type;
-  using QueryResultMap_by_Pointer = QueryResultMap::index<NPRQueryCachePtrTag>::type;
+  using QueryResultMap_by_Pointer = QueryResultMap::index<QueryResultItemPtrTag>::type;
 
   mutable QueryResultMap _queryResultMap;
 
@@ -470,10 +468,8 @@ class RootCache : private boost::noncopyable {
   inline const SqlPolyQueryCacheMap* getPolyCacheMapPtr() const {
     return polyCacheMap.get();
   }
-  inline NonProjectionRenderQueryCacheMap& getRenderQueryCacheMap() {
-    return renderQueryCacheMap;
-  }
-  inline const NonProjectionRenderQueryCacheMap& getRenderQueryCacheMap() const {
+  inline QueryResultCache& getRenderQueryCacheMap() { return renderQueryCacheMap; }
+  inline const QueryResultCache& getRenderQueryCacheMap() const {
     return renderQueryCacheMap;
   }
 
@@ -491,7 +487,7 @@ class RootCache : private boost::noncopyable {
   const size_t renderMemBytes;
   const size_t renderPolyCacheBytes;
   const size_t numSamples;
-  NonProjectionRenderQueryCacheMap renderQueryCacheMap;
+  QueryResultCache renderQueryCacheMap;
 };
 
 }  // namespace QueryRenderer

@@ -31,8 +31,8 @@ using QueryRendererContextUqPtr = std::unique_ptr<QueryRendererContext>;
 
 class RootCache;
 
-struct NonProjectionRenderQueryCache;
-using NPRQueryCacheShPtr = std::shared_ptr<NonProjectionRenderQueryCache>;
+struct QueryResultCacheItem;
+using QueryResultCacheItemShPtr = std::shared_ptr<QueryResultCacheItem>;
 
 }  // namespace QueryRenderer
 

@@ -2005,7 +2005,7 @@ const DBTableInfo& QueryRenderManager::getPrimaryQueryCacheTableInfoRef(
   return _gpuCache.getRenderQueryCacheMap().getQueryCachePrimaryTableInfoRef(tableId);
 }
 
-std::tuple<const ResultSet*, const std::vector<TargetMetaInfo>*, bool>
+std::tuple<const ResultSet*, const TargetEntries*, bool>
 QueryRenderManager::getQueryCacheResults(
     const TableId tableId,
     const ResultSet::GeoReturnType geo_return_type) const {

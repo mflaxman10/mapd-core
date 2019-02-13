@@ -1,0 +1,331 @@
+/*
+ * Copyright 2019 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * File:   ProjHitTestColSqlBuilder.cpp
+ * Author: Chris Root
+ *
+ * Created on Feb 6, 2019, 10:30 AM
+ */
+
+#include "ProjHitTestColSqlBuilder.h"
+#include <Catalog/Catalog.h>
+
+namespace {
+inline std::string printSqlTypeInfo(const SQLTypeInfo& type_info) {
+  return type_info.get_type_name() + "(" + std::to_string(type_info.get_precision()) +
+         "," + std::to_string(type_info.get_scale()) + ") " +
+         type_info.get_compression_name() + "(" +
+         std::to_string(type_info.get_comp_param()) + ") ";
+}
+}  // namespace
+
+#define THROW_VISITOR_ERROR(expr, err_str)                                           \
+  throw std::runtime_error(                                                          \
+      (expr == &root_                                                                \
+           ? "Error attempting to rebuild SQL projection expression for column \"" + \
+                 col_name_ + "\". "                                                  \
+           : "") +                                                                   \
+      err_str);
+
+#define THROW_UNSUPPORTED_VISITOR_ERROR(expr) \
+  THROW_VISITOR_ERROR(expr, "Unsupported expr \"" + expr->toString() + "\"");
+
+std::string ProjHitTestColSqlBuilder::visitColumnVar(
+    const Analyzer::ColumnVar* expr) const {
+  auto td = cat_.getMetadataForTable(expr->get_table_id());
+  if (td) {
+    auto cd = cat_.getMetadataForColumn(expr->get_table_id(), expr->get_column_id());
+    if (cd) {
+      return td->tableName + "." + cd->columnName;
+    }
+    THROW_VISITOR_ERROR(expr,
+                        "Invalid column id " + std::to_string(expr->get_column_id()) +
+                            " in expr \"" + expr->toString() + "\".");
+  }
+  THROW_VISITOR_ERROR(expr,
+                      "Invalid table id " + std::to_string(expr->get_table_id()) +
+                          " in expr \"" + expr->toString() + "\".");
+}
+
+std::string ProjHitTestColSqlBuilder::visitConstant(
+    const Analyzer::Constant* expr) const {
+  if (expr->get_is_null()) {
+    return "NULL";
+  }
+  // TODO(croot): handle array constants?
+  std::string datum_str;
+  const auto& datum_type = expr->get_type_info();
+  try {
+    datum_str = DatumToString(expr->get_constval(), datum_type);
+  } catch (std::exception& err) {
+    THROW_VISITOR_ERROR(
+        expr, "Unsupported constant expr \"" + expr->toString() + "\". " + err.what());
+  }
+  if (IS_STRING(datum_type.get_type()) && (!datum_str.size() || datum_str[0] != '\'')) {
+    return "'" + datum_str + "'";
+  }
+  return datum_str;
+}
+
+std::string ProjHitTestColSqlBuilder::handleCast(const Analyzer::UOper& uoper,
+                                                 const Analyzer::Expr& operand,
+                                                 const std::string& operand_str) const {
+  const auto& cast_type = uoper.get_type_info();
+  switch (cast_type.get_type()) {
+    case kVARCHAR:
+      switch (cast_type.get_compression()) {
+        case kENCODING_DICT:
+          // no explicit cast needed since this isn't exposed externally. It's
+          // just an internal cast, so pass the operand along. Any errors should
+          // be caught by calcite.
+          return operand_str;
+        default:
+          THROW_VISITOR_ERROR(&uoper,
+                              "Unsupported CAST of type: " + printSqlTypeInfo(cast_type) +
+                                  " on operand " + operand.toString());
+      }
+      break;
+    default:
+      THROW_VISITOR_ERROR(&uoper,
+                          "Unsupported CAST of type: " + printSqlTypeInfo(cast_type) +
+                              " on operand " + operand.toString());
+  }
+}
+
+std::string ProjHitTestColSqlBuilder::visitUOper(const Analyzer::UOper* expr) const {
+  auto operand_str = visit(expr->get_operand());
+  switch (expr->get_optype()) {
+    case kNOT:
+      return "NOT (" + operand_str + ")";
+    case kUMINUS:
+      return "-(" + operand_str + ")";
+    case kISNULL:
+      return "(" + operand_str + ") IS NULL";
+    case kISNOTNULL:
+      return "(" + operand_str + ") IS NOT NULL";
+    case kCAST:
+      return handleCast(*expr, *expr->get_operand(), operand_str);
+    default:
+      THROW_VISITOR_ERROR(expr,
+                          "Unsupported unary operator " +
+                              std::to_string(expr->get_optype()) + ". " +
+                              expr->toString());
+  }
+  CHECK(false);
+  return "";
+}
+
+std::string ProjHitTestColSqlBuilder::visitBinOper(const Analyzer::BinOper* expr) const {
+  std::string op;
+  switch (expr->get_optype()) {
+    case kEQ:
+      op = "= ";
+      break;
+    case kNE:
+      op = "<> ";
+      break;
+    case kLT:
+      op = "< ";
+      break;
+    case kLE:
+      op = "<= ";
+      break;
+    case kGT:
+      op = "> ";
+      break;
+    case kGE:
+      op = ">= ";
+      break;
+    case kAND:
+      op = "AND ";
+      break;
+    case kOR:
+      op = "OR ";
+      break;
+    case kMINUS:
+      op = "- ";
+      break;
+    case kPLUS:
+      op = "+ ";
+      break;
+    case kMULTIPLY:
+      op = "* ";
+      break;
+    case kDIVIDE:
+      op = "/ ";
+      break;
+    case kMODULO:
+      op = "% ";
+      break;
+    case kARRAY_AT:
+      op = "[] ";
+      break;
+    default:
+      break;
+  }
+  std::string rtn;
+  try {
+    rtn = visit(expr->get_left_operand());
+  } catch (std::exception& err) {
+    THROW_VISITOR_ERROR(
+        expr,
+        "Invalid left operand in \"" + expr->toString() + "\". Error: " + err.what());
+  }
+  rtn += " " + op;
+
+  switch (expr->get_qualifier()) {
+    case kANY:
+      rtn += "ANY ";
+      break;
+    case kALL:
+      rtn += "ALL ";
+      break;
+    case kONE:
+      break;
+  }
+  try {
+    rtn += visit(expr->get_right_operand());
+  } catch (std::exception& err) {
+    THROW_VISITOR_ERROR(
+        expr,
+        "Invalid right operand in \"" + expr->toString() + "\". Error: " + err.what());
+  }
+  return rtn;
+}
+
+std::string ProjHitTestColSqlBuilder::visitCaseExpr(
+    const Analyzer::CaseExpr* expr) const {
+  const auto& expr_pair_list = expr->get_expr_pair_list();
+  if (expr_pair_list.size()) {
+    std::string rtn = "CASE";
+    try {
+      for (const auto& expr_pair : expr_pair_list) {
+        rtn += " WHEN " + visit(expr_pair.first.get()) + " THEN " +
+               visit(expr_pair.second.get());
+      }
+      auto else_expr = expr->get_else_expr();
+      if (else_expr) {
+        rtn += " ELSE " + visit(else_expr);
+      }
+    } catch (std::exception& err) {
+      THROW_VISITOR_ERROR(
+          expr, "Invalid sub-expr in \"" + expr->toString() + "\". Error: " + err.what());
+    }
+    rtn += " END";
+    return rtn;
+  }
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitFunctionOper(
+    const Analyzer::FunctionOper* expr) const {
+  std::string rtn = expr->getName() + "(";
+  const auto arity = expr->getArity();
+  if (arity) {
+    size_t i = 0;
+    try {
+      rtn += visit(expr->getArg(i++));
+      for (; i < expr->getArity(); ++i) {
+        rtn += ", " + visit(expr->getArg(i));
+      }
+    } catch (std::exception& err) {
+      THROW_VISITOR_ERROR(expr,
+                          "Invalid argument " + std::to_string(i) + " in \"" +
+                              expr->toString() + "\". Error: " + err.what());
+    }
+  }
+  rtn += ")";
+  return rtn;
+}
+
+std::string ProjHitTestColSqlBuilder::visitVar(const Analyzer::Var* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitDatetruncExpr(
+    const Analyzer::DatetruncExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitExtractExpr(
+    const Analyzer::ExtractExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitArrayOper(
+    Analyzer::ArrayExpr const* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitColumnVarTuple(
+    const Analyzer::ExpressionTuple* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitInValues(
+    const Analyzer::InValues* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitInIntegerSet(
+    const Analyzer::InIntegerSet* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitCharLength(
+    const Analyzer::CharLengthExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitLikeExpr(
+    const Analyzer::LikeExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitRegexpExpr(
+    const Analyzer::RegexpExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitFunctionOperWithCustomTypeHandling(
+    const Analyzer::FunctionOperWithCustomTypeHandling* expr) const {
+  return visitFunctionOper(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitDatediffExpr(
+    const Analyzer::DatediffExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitDateaddExpr(
+    const Analyzer::DateaddExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitLikelihood(
+    const Analyzer::LikelihoodExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitOffsetInFragment(
+    const Analyzer::OffsetInFragment* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitAggExpr(const Analyzer::AggExpr* expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}

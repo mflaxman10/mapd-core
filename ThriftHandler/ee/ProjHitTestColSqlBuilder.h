@@ -1,0 +1,133 @@
+/*
+ * Copyright 2019 MapD Technologies, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * File:   ProjHitTestColSqlBuilder.h
+ * Author: Chris Root
+ *
+ * Created on Feb 6, 2019, 10:30 AM
+ */
+
+#ifndef PROJHITTESTCOLSQLBUILDER_H_
+#define PROJHITTESTCOLSQLBUILDER_H_
+
+#include <QueryEngine/ScalarExprVisitor.h>
+
+/**
+ * This is a utility class following a Visitor pattern that attempts to recursively build
+ * out the SQL expression associated with a particular TargetEntry expr. Currently it's
+ * main purpose is to rebuild the SQL expression from a render query during hit-testing.
+ * For example, if the render query is so:
+ *
+ *   SELECT conv_4326_900913_x(lon) as x, conv_4326_900913_y(lat) as y, lang as color,
+ * rowid FROM tweets_nov_feb WHERE ...
+ *
+ * And the user wanted to extract the 'x' column from that query during a hit-test, the
+ * SQL expr 'conv_4326_900913_x(lon) as x' would need to be rebuilt for the hit-test
+ * query:
+ *
+ *   SELECT conv_4326_900913_x(lon) as x FROM tweets_nov_feb WHERE rowid=<some rowid>
+ *
+ * This visitor class attempts to rebuild the sql expression for a particular output
+ * column (or TargetEntry)
+ *
+ * This is currently a special use case for render hit-testing, but if useful could be
+ * made into a more general utility class.
+ */
+class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
+ public:
+  ProjHitTestColSqlBuilder(const Catalog_Namespace::Catalog& cat,
+                           const Analyzer::Expr& root,
+                           const std::string& col_name)
+      : ScalarExprVisitor<std::string>(), cat_(cat), root_(root), col_name_(col_name) {}
+
+  // non-copyable
+  ProjHitTestColSqlBuilder() = delete;
+  ProjHitTestColSqlBuilder(const ProjHitTestColSqlBuilder&) = delete;
+  const ProjHitTestColSqlBuilder& operator=(const ProjHitTestColSqlBuilder&) = delete;
+
+  // builds the SQL expression string
+  std::string build() const { return visit(&root_) + " as " + col_name_; }
+
+ private:
+  // catalog reference, for getting table/column metadata when useful
+  const Catalog_Namespace::Catalog& cat_;
+
+  // root Expr to recurse
+  const Analyzer::Expr& root_;
+
+  // output name of the sql expression, will end with ".... AS <col_name_>"
+  const std::string& col_name_;
+
+  std::string visitVar(const Analyzer::Var* expr) const final;
+
+  std::string visitColumnVar(const Analyzer::ColumnVar* expr) const final;
+
+  std::string visitColumnVarTuple(const Analyzer::ExpressionTuple* expr) const final;
+
+  std::string visitConstant(const Analyzer::Constant* expr) const final;
+
+  std::string handleCast(const Analyzer::UOper& uoper,
+                         const Analyzer::Expr& operand,
+                         const std::string& operand_str) const;
+
+  std::string visitUOper(const Analyzer::UOper* expr) const final;
+
+  std::string visitBinOper(const Analyzer::BinOper* expr) const final;
+
+  std::string visitInValues(const Analyzer::InValues* expr) const final;
+
+  std::string visitInIntegerSet(const Analyzer::InIntegerSet* expr) const final;
+
+  std::string visitCharLength(const Analyzer::CharLengthExpr* expr) const final;
+
+  std::string visitLikeExpr(const Analyzer::LikeExpr* expr) const final;
+
+  std::string visitRegexpExpr(const Analyzer::RegexpExpr* expr) const final;
+
+  std::string visitCaseExpr(const Analyzer::CaseExpr* expr) const final;
+
+  std::string visitDatetruncExpr(const Analyzer::DatetruncExpr* expr) const final;
+
+  std::string visitExtractExpr(const Analyzer::ExtractExpr* expr) const final;
+
+  std::string visitArrayOper(Analyzer::ArrayExpr const* expr) const final;
+
+  std::string visitFunctionOper(const Analyzer::FunctionOper* expr) const final;
+
+  std::string visitFunctionOperWithCustomTypeHandling(
+      const Analyzer::FunctionOperWithCustomTypeHandling* expr) const final;
+
+  std::string visitDatediffExpr(const Analyzer::DatediffExpr* expr) const final;
+
+  std::string visitDateaddExpr(const Analyzer::DateaddExpr* expr) const final;
+
+  std::string visitLikelihood(const Analyzer::LikelihoodExpr* expr) const final;
+
+  std::string visitOffsetInFragment(const Analyzer::OffsetInFragment* expr) const final;
+
+  std::string visitAggExpr(const Analyzer::AggExpr* expr) const final;
+
+ protected:
+  std::string aggregateResult(const std::string& aggregate,
+                              const std::string& next_result) const final {
+    CHECK(false) << aggregate << " " << next_result;
+  }
+
+  std::string defaultResult() const final { CHECK(false); }
+};
+
+#endif /* PROJHITTESTCOLSQLBUILDER_H_ */

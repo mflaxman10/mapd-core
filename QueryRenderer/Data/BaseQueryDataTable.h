@@ -99,7 +99,7 @@ class BaseQueryDataTableSQL {
   std::string getSqlQueryStr() const { return _sqlQueryStr; }
 
  protected:
-  NPRQueryCacheShPtr _queryCachePtr;
+  QueryResultCacheItemShPtr _queryCachePtr;
   std::shared_ptr<std::vector<DBTableInfo>> _allTableInfo;
   std::string _sqlQueryStr;
 };
@@ -134,7 +134,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   void _addNonInSituResultsToHitTestCache(
       const std::shared_ptr<ResultSet>& results,
       const std::string& sql_query,
-      const std::vector<TargetMetaInfo>&& target_meta_info,
+      const TargetEntries&& target_meta_info,
       const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
       const bool could_run_insitu);
   bool _executeQuery(const JSONLocation* json_loc,

@@ -24,10 +24,9 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
 
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
   CHECK(_allTableInfo);
-  return (_queryCachePtr
-              ? _queryCachePtr->tableId
-              : (_allTableInfo->size() ? (*_allTableInfo)[0].tableId
-                                       : NonProjectionRenderQueryCacheMap::emptyTableId));
+  return (_queryCachePtr ? _queryCachePtr->tableId
+                         : (_allTableInfo->size() ? (*_allTableInfo)[0].tableId
+                                                  : QueryResultCache::emptyTableId));
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
@@ -87,8 +86,7 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
                               "\" property must be a string"));
 
-    _allTableInfo->push_back(
-        {NonProjectionRenderQueryCacheMap::emptyTableId, db_table_loc.getString()});
+    _allTableInfo->push_back({QueryResultCache::emptyTableId, db_table_loc.getString()});
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
@@ -121,7 +119,7 @@ void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
 void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
-    const std::vector<TargetMetaInfo>&& target_meta_info,
+    const TargetEntries&& target_entries,
     const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
     const bool could_run_insitu) {
   auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
@@ -131,14 +129,11 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     if (_queryCachePtr) {
       queryCacheMap.removeQueryResultsFromCache(_queryCachePtr);
     }
-    _queryCachePtr = queryCacheMap.addQueryResultToCache(sql_query,
-                                                         results,
-                                                         std::move(target_meta_info),
-                                                         all_table_info,
-                                                         could_run_insitu);
+    _queryCachePtr = queryCacheMap.addQueryResultToCache(
+        sql_query, results, std::move(target_entries), all_table_info, could_run_insitu);
   } else {
     _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
-        sql_query, results, std::move(target_meta_info));
+        sql_query, results, std::move(target_entries));
   }
 }
 
@@ -192,18 +187,14 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
 
         _resultRows = render_execute_info.result_rows;
 
-        if (!render_execute_info.in_situ_data) {
-          // should only have results returned from the query execute callback when
-          // it's a non-projection query.
-          _addNonInSituResultsToHitTestCache(
-              _resultRows,
-              sqlQueryToUse,
-              std::move(render_execute_info.getTargetMetaInfo()),
-              _allTableInfo,
-              render_execute_info.could_run_insitu);
-        } else {
-          _clearQueryCache();
-        }
+        // always adding query execution info to hit-test cache as the target_entries may
+        // be used when resolving a positive hit-test
+        _addNonInSituResultsToHitTestCache(
+            _resultRows,
+            sqlQueryToUse,
+            std::move(render_execute_info.query_parse_data.target_entries),
+            _allTableInfo,
+            render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
 
         return true;
       } else {
@@ -218,6 +209,6 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
   }
 
   return false;
-}
+}  // namespace QueryRenderer
 
 }  // namespace QueryRenderer

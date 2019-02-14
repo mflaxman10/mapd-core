@@ -94,6 +94,10 @@ class PersistentLeafClient {
 
   std::vector<TServerStatus> get_leaf_status(const TSessionId session);
 
+  std::vector<TTableMeta> get_leaf_tables_meta(const TSessionId session);
+
+  TTableDetails get_leaf_table_details(const TSessionId session, std::string tableName);
+
   std::vector<TNodeMemoryInfo> get_Leaf_memory(
       const TSessionId session,
       const Data_Namespace::MemoryLevel memory_level);

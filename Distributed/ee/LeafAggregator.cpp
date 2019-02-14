@@ -1196,11 +1196,13 @@ std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<std::vector<TServerStatus>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(std::launch::async, [leaf_idx, session, this] {
-      const auto& leaf = leaves_[leaf_idx];
-      std::vector<TServerStatus> leaf_data = leaf->get_leaf_status(session);
-      return leaf_data;
-    }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          std::vector<TServerStatus> leaf_data =
+              leaf->get_leaf_status(leaf_session_ids[leaf_idx]);
+          return leaf_data;
+        }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
@@ -1213,6 +1215,41 @@ std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
   return results;
 }
 
+std::vector<std::vector<TTableMeta>> LeafAggregator::get_leaf_tables_meta(
+    TSessionId session) {
+  const auto leaf_session_ids = getClientSessionIds(session);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  std::vector<std::future<std::vector<TTableMeta>>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          std::vector<TTableMeta> leaf_data =
+              leaf->get_leaf_tables_meta(leaf_session_ids[leaf_idx]);
+          return leaf_data;
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+  std::vector<std::vector<TTableMeta>> results;
+  for (auto& leaf_future : leaf_futures) {
+    auto leafMetadata = leaf_future.get();
+    results.push_back(leafMetadata);
+  }
+  return results;
+}
+
+TTableDetails LeafAggregator::get_specific_leaf_table_details(size_t leaf_indx,
+                                                              TSessionId session,
+                                                              std::string table_name) {
+  const auto leaf_session_ids = getClientSessionIds(session);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  TTableDetails leaf_data =
+      leaves_[leaf_indx]->get_leaf_table_details(leaf_session_ids[leaf_indx], table_name);
+  return leaf_data;
+}
+
 std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(
     TSessionId session,
     Data_Namespace::MemoryLevel memory_level) {
@@ -1223,7 +1260,7 @@ std::vector<TNodeMemoryInfo> LeafAggregator::getLeafMemoryInfo(
   std::vector<std::future<std::vector<TNodeMemoryInfo>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(
-        std::async(std::launch::async, [leaf_idx, leaf_session_ids, memory_level, this] {
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, memory_level, this] {
           const auto& leaf = leaves_[leaf_idx];
           return leaf->get_Leaf_memory(leaf_session_ids[leaf_idx], memory_level);
         }));
@@ -1246,7 +1283,7 @@ TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
   std::vector<std::future<TClusterHardwareInfo>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(
-        std::async(std::launch::async, [leaf_idx, leaf_session_ids, this] {
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, this] {
           const auto& leaf = leaves_[leaf_idx];
           return leaf->get_hardware_info(leaf_session_ids[leaf_idx]);
         }));

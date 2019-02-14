@@ -200,6 +200,22 @@ std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(
   return result;
 }
 
+std::vector<TTableMeta> PersistentLeafClient::get_leaf_tables_meta(
+    const TSessionId session) {
+  auto client = getClient();
+  std::vector<TTableMeta> result;
+  client->get_tables_meta(result, session);
+  return result;
+}
+
+TTableDetails PersistentLeafClient::get_leaf_table_details(const TSessionId session,
+                                                           std::string tableName) {
+  auto client = getClient();
+  TTableDetails result;
+  client->get_table_details(result, session, tableName);
+  return result;
+}
+
 std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(
     const TSessionId session,
     const Data_Namespace::MemoryLevel memory_level) {

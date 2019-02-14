@@ -127,6 +127,11 @@ class LeafAggregator {
 
   std::vector<TServerStatus> getLeafStatus(TSessionId session);
 
+  std::vector<std::vector<TTableMeta>> get_leaf_tables_meta(TSessionId session);
+  TTableDetails get_specific_leaf_table_details(size_t leaf_indx,
+                                                TSessionId session,
+                                                std::string table_name);
+
   std::vector<TNodeMemoryInfo> getLeafMemoryInfo(
       TSessionId session,
       Data_Namespace::MemoryLevel memory_level);

@@ -184,9 +184,11 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = leaf_aggregator.forwardQueryToLeaf(session_info, query_str, leaf_idx);
     }
   } else {
-    leaf_aggregator.leafCatalogConsistencyCheck(session_info);
-
-    if (pw.is_copy) {
+    if (pw.is_copy || pw.is_validate) {
+      // dont stop on validate or else we will not see the issues
+      if (pw.is_copy) {
+        leaf_aggregator.leafCatalogConsistencyCheck(session_info);
+      }
       mapd_handler_->sql_execute_impl(_return,
                                       session_info,
                                       query_str,

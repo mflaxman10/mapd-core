@@ -279,7 +279,29 @@ std::string ProjHitTestColSqlBuilder::visitColumnVarTuple(
 
 std::string ProjHitTestColSqlBuilder::visitInValues(
     const Analyzer::InValues* expr) const {
-  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+  std::string rtn;
+  try {
+    rtn = visit(expr->get_arg());
+  } catch (std::exception& err) {
+    THROW_VISITOR_ERROR(
+        expr, "Invalid arg in \"" + expr->toString() + "\". Error: " + err.what());
+  }
+  const auto& values = expr->get_value_list();
+  if (values.size()) {
+    rtn += " IN (";
+    try {
+      auto itr = values.begin();
+      rtn += visit(itr->get());
+      for (++itr; itr != values.end(); ++itr) {
+        rtn += ", " + visit(itr->get());
+      }
+    } catch (std::exception& err) {
+      THROW_VISITOR_ERROR(
+          expr, "Invalid value in \"" + expr->toString() + "\". Error: " + err.what());
+    }
+    rtn += ")";
+  }
+  return rtn;
 }
 
 std::string ProjHitTestColSqlBuilder::visitInIntegerSet(

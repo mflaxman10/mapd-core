@@ -725,43 +725,40 @@ std::shared_ptr<Catalog> SysCatalog::login(const std::string& dbname,
   if (!getMetadataForDB(dbname, db_meta)) {
     throw std::runtime_error("Database " + dbname + " does not exist.");
   }
-
   // NOTE(max): register database in Catalog that early to allow ldap
   // and saml create default user and role privileges on databases
   auto cat =
       Catalog::get(basePath_, db_meta, dataMgr_, string_dict_hosts_, calciteMgr_, false);
 
+  if (!check_password) {
+    if (!getMetadataForUser(username, user_meta)) {
+      throw std::runtime_error("Invalid credentials.");
+    }
+  } else {
 #ifdef MAPD_EDITION_EE
-  if (arePrivilegesOn() && username != "mapd" &&
-      (ldap_server_->isRoleSyncInUse()
+    if (arePrivilegesOn() && username != "mapd" &&
+        (ldap_server_->isRoleSyncInUse()
 #ifdef HAVE_SAML
-       || saml_server_->isRoleSyncInUse()
+         || saml_server_->isRoleSyncInUse()
 #endif /* HAVE_SAML*/
-           )) {
-    if (ldap_server_->isRoleSyncInUse()) {
-      ldap_server_->login(username, password);
-    }
-#ifdef HAVE_SAML
-    else if (saml_server_->isRoleSyncInUse()) {
-      saml_server_->login(username, password);
-    }
-#endif  // HAVE_SAML
-    getMetadataForUser(username, user_meta);
-  } else
-#endif  // MAPD_EDITION_EE
-  {
-    if (check_password) {
-      if (!checkPasswordForUser(password, username, user_meta)) {
-        throw std::runtime_error("Invalid credentials.");
+             )) {
+      if (ldap_server_->isRoleSyncInUse()) {
+        ldap_server_->login(username, password);
       }
-    } else {
-      bool userPresent = getMetadataForUser(username, user_meta);
-      if (!userPresent) {
+#ifdef HAVE_SAML
+      else if (saml_server_->isRoleSyncInUse()) {
+        saml_server_->login(username, password);
+      }
+#endif  // HAVE_SAML
+      getMetadataForUser(username, user_meta);
+    } else
+#endif  // MAPD_EDITION_EE
+    {
+      if (!checkPasswordForUser(password, username, user_meta)) {
         throw std::runtime_error("Invalid credentials.");
       }
     }
   }
-
   if (!arePrivilegesOn()) {
     // insert privilege is being treated as access allowed for now
     Privileges privs;
@@ -773,7 +770,6 @@ std::shared_ptr<Catalog> SysCatalog::login(const std::string& dbname,
       throw std::runtime_error("Invalid credentials.");
     }
   }
-
   return cat;
 }
 

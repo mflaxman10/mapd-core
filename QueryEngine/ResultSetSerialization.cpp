@@ -283,7 +283,7 @@ std::string ResultSet::serializeProjection() const {
   proj_query_mem_desc.setHasKeylessHash(false);
   proj_query_mem_desc.resetGroupColWidths({8});
   proj_query_mem_desc.clearTargetGroupbyIndices();
-  proj_query_mem_desc.clearAggColWidths();
+  proj_query_mem_desc.clearSlotInfo();
 
   // Note: When projecting columns, floats are serialized in 4 bytes as opposed to 8 bytes
   // coming from the executor. For now we add an override.
@@ -299,7 +299,7 @@ std::string ResultSet::serializeProjection() const {
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);
     const int8_t logical_size = get_projected_size(ti);
-    proj_query_mem_desc.addAggColWidth(ColWidths{logical_size, logical_size});
+    proj_query_mem_desc.addColSlotInfo({std::make_tuple(logical_size, logical_size)});
     one_row_size += logical_size;
   }
   std::unique_ptr<int8_t[]> serialized_storage(new int8_t[one_row_size * entryCount()]);
@@ -391,13 +391,13 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
            ++target_logical_idx) {
         const auto& target_info = targets_[target_logical_idx];
         if (target_info.is_agg && target_info.sql_type.is_varlen()) {
-          auto compact_sz1 = query_mem_desc_.getColumnWidth(target_slot_idx).compact;
+          auto compact_sz1 = query_mem_desc_.getPaddedColumnWidthBytes(target_slot_idx);
 
           int8_t* ptr2{nullptr};
           int8_t compact_sz2{0};
           if (!target_info.sql_type.is_geometry()) {
             ptr2 = const_cast<int8_t*>(target_ptr) + compact_sz1;
-            compact_sz2 = query_mem_desc_.getColumnWidth(target_slot_idx + 1).compact;
+            compact_sz2 = query_mem_desc_.getPaddedColumnWidthBytes(target_slot_idx + 1);
           }
 
           int32_t col_ptr = -1;

@@ -7,9 +7,14 @@ enum TResultSetLayout {
   NonGroupedAggregate
 }
 
-struct TColWidths {
-  1: i16 actual,
-  2: i16 compact
+struct TSlotSize {
+  1: i16 padded,
+  2: i16 logical
+}
+
+struct TColSlotContext {
+  1: list<TSlotSize> slot_sizes,
+  2: list<list<i32>> col_to_slot_map
 }
 
 enum TCountDistinctImplType {
@@ -40,11 +45,10 @@ struct TResultSetBufferDescriptor {
   8: i64 bucket,
   9: list<i16> group_col_widths,
   10: i16 key_bytewidth,
-  11: list<TColWidths> agg_col_widths,
+  11: TColSlotContext col_slot_context,
   12: list<i32> target_groupby_indices,
   13: TCountDistinctDescriptors count_distinct_descriptors,
   14: bool force_4byte_float,
-  15: list<i16> padded_agg_col_widths
 }
 
 enum TAggKind {

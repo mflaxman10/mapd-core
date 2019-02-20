@@ -2,8 +2,8 @@
 #include <Analyzer/Analyzer.h>
 #include <Catalog/Catalog.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShaderBlockLayout.h>
-#include <QueryEngine/SqlTypesLayout.h>
 #include <QueryEngine/TargetMetaInfo.h>
+#include <Shared/SqlTypesLayout.h>
 #include <Shared/sqltypes.h>
 
 namespace QueryRenderer {

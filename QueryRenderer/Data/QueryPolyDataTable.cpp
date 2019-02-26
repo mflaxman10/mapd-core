@@ -248,32 +248,14 @@ OptionalStr inject_poly_columns_for_render(
                                 "\". This is not yet supported.");
         }
 
-        std::string regex_str = ",?\\s*(.*?\\s+as\\s+" + col_name + "|" + col_name + "|" +
-                                poly_table + "\\." + col_name + ")\\s*(,?)";
-        std::smatch project_poly_match;
-        std::regex_search(proj_str,
-                          project_poly_match,
-                          std::regex(regex_str, std::regex_constants::icase));
+        // append the sql for the additional in-situ poly columns
+        // build the inject projection string first
 
-        // need to handle the case when an alias isn't defined in the query so a default
-        // alias is used internally (i.e. EXPR${0-9})
-        // TODO(croot): hard-coding the default alias. Not sure where that is defined
-        // elsewhere in source. Remove the magic-string
-        RUNTIME_EX_ASSERT(
-            !project_poly_match.empty() || col_name.find("EXPR$") != std::string::npos,
-            "Can't find the projected poly column \"" + poly_col + "\" " +
-                (col_name != poly_col ? "with alias \"" + col_name + "\" " : "") +
-                "in query \"" + sql_str + "\". Projected column string: \"" + proj_str +
-                "\"");
-
-        // inject the sql for the additional in-situ poly columns
-        const auto insert_pos =
-            project_poly_match.empty()
-                ? proj_str.length()
-                : project_poly_match.position(0) + project_poly_match.length(0);
-
-        // build the inject projection string
-        std::string inject_str;
+        // add the first comma, since we're appending this projected sql str to the
+        // original projected sql NOTE: something like this: 'SELECT <projected col str>,
+        // FROM <table>' should've resulted in a parser error, so it's safe to assume that
+        // we can add the comma here without issue.
+        std::string inject_str = ",";
         if (do_sample) {
           for (auto& item : cols_to_check) {
             inject_str +=
@@ -286,17 +268,8 @@ OptionalStr inject_poly_columns_for_render(
         }
         inject_str.pop_back();  // remove the last ','
 
-        if (proj_str[insert_pos - 1] != ',') {
-          inject_str.insert(0, 1, ',');
-        }
-
-        // inserts the injection string with a trailing comma if originally present.
-        // Using a regex match group to check
-        proj_str.insert(
-            insert_pos,
-            inject_str +
-                (project_poly_match.empty() ? "" : std::string(project_poly_match[2])) +
-                " ");
+        // append to the projected column portion of the sql
+        proj_str += inject_str;
         injected_sql = true;
       }
     }

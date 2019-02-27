@@ -250,16 +250,19 @@ void setLineVertexBufferDataEntry(
       }
       continue;
     }
-    const auto scalar_tv_vector = boost::get<std::vector<ScalarTargetValue>>(&tv);
-    CHECK(scalar_tv_vector);
-    for (const ScalarTargetValue scalar_tv : *scalar_tv_vector) {
-      vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
-      if (ctr == 0) {
-        for (size_t i = 0; i < num_duplicate_entries; i++) {
-          vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
+    const auto array_tv = boost::get<ArrayTargetValue>(&tv);
+    if (array_tv) {
+      CHECK(array_tv->is_initialized());
+      const auto& scalar_tv_vector = array_tv->get();
+      for (const ScalarTargetValue scalar_tv : scalar_tv_vector) {
+        vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
+        if (ctr == 0) {
+          for (size_t i = 0; i < num_duplicate_entries; i++) {
+            vertexDataShPtr->push_back((*vertexDataShPtr)[offset + i]);
+          }
         }
+        ctr--;
       }
-      ctr--;
     }
   }
   // Duplicate the last num_duplicate_vertices vertices (in reverse order)

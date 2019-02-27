@@ -163,9 +163,9 @@ void serialize_projected_column(int8_t* col_ptr,
   }
   if (ti.is_array()) {
     const auto arr_tv = boost::get<ArrayTargetValue>(&tv);
-    const auto null_arr_tv = boost::get<NullArrayTargetValue>(&tv);
-    if (arr_tv) {
-      CHECK(!null_arr_tv);
+    CHECK(arr_tv);
+    if (arr_tv->is_initialized()) {
+      const auto& vec = arr_tv->get();
       *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
       if (ti.is_string_array()) {
         CHECK(ti.get_compression() == kENCODING_DICT);
@@ -174,7 +174,7 @@ void serialize_projected_column(int8_t* col_ptr,
       const auto elem_ti = ti.get_elem_type();
       const auto elem_sz = ti.is_string_array() ? 4 : elem_ti.get_size();
       VarlenScalarTargetValueVisitor varlen_visitor(elem_sz);
-      for (const auto& e : *arr_tv) {
+      for (const auto& e : vec) {
         boost::apply_visitor(varlen_visitor, e);
       }
       varlen_buffer.emplace_back(varlen_visitor.array_buf.begin(),

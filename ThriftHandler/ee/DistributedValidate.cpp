@@ -17,20 +17,22 @@
 #include "ThriftHandler/DistributedValidate.h"
 #include "ThriftHandler/MapDHandler.h"
 
-std::string DistributedValidate::report_differences() const {
+std::string DistributedValidate::validate() const {
   std::ostringstream validate_result;
+  auto session = session_info_.get_session_id();
+  std::set<std::pair<std::string, bool>> bad_objects;
 
   // grab local table info put it in a map for easier lookup
   std::map<int32_t, TTableMeta> m_table_meta;
   std::vector<TTableMeta> v_table_meta;
-  mapd_handler_.get_tables_meta(v_table_meta, session_);
+  mapd_handler_.get_tables_meta(v_table_meta, session);
   for (auto table_meta : v_table_meta) {
     m_table_meta.insert(std::pair<int32_t, TTableMeta>(table_meta.table_id, table_meta));
   }
 
   // grab all remote table info
   std::vector<std::vector<TTableMeta>> vv_leaf_table_meta =
-      leaf_aggregator_.get_leaf_tables_meta(session_);
+      leaf_aggregator_.get_leaf_tables_meta(session);
   std::vector<std::map<int32_t, TTableMeta>> vm_leaf_table_meta;
   // place them in vector of maps
   for (auto v_leaf_table_meta : vv_leaf_table_meta) {
@@ -67,35 +69,45 @@ std::string DistributedValidate::report_differences() const {
     for (size_t leaf_indx = 0; leaf_indx < vv_leaf_table_meta.size(); leaf_indx++) {
       auto leaf_table_meta_it = vm_leaf_table_meta[leaf_indx].find(table_meta.table_id);
       if (leaf_table_meta_it == vm_leaf_table_meta[leaf_indx].end()) {
-        validate_result << "No matching table on Leaf " << leaf_indx << " for Table "
+        validate_result << "No matching table on Leaf " << leaf_indx << " for"
+                        << std::string{table_meta.is_view ? "VIEW " : "TABLE "}
                         << table_meta.table_name << " table id " << table_meta.table_id
                         << std::endl;
-        // Solution remove table from aggregator
+        if (is_repair_type_remove_) {
+          bad_objects.insert(make_pair(table_meta.table_name, table_meta.is_view));
+        }
         continue;
       }
       if (leaf_table_meta_it->second != table_meta) {
-        validate_result << "Table details don't match on Leaf " << leaf_indx
-                        << " for Table " << table_meta.table_name << " table id "
-                        << table_meta.table_id << std::endl;
-        // Solution remove from leaves and aggregator
+        validate_result << "Table details don't match on Leaf " << leaf_indx << " for "
+                        << std::string{table_meta.is_view ? "VIEW " : "TABLE "}
+                        << table_meta.table_name << " table id " << table_meta.table_id
+                        << std::endl;
+        if (is_repair_type_remove_) {
+          bad_objects.insert(make_pair(table_meta.table_name, table_meta.is_view));
+        }
         continue;
       }
 
       // everything claims to be ok lets look at columns
       if (!columns_fetched) {
         // grab column info for local table
-        mapd_handler_.get_table_details(table_details, session_, table_meta.table_name);
+        mapd_handler_.get_table_details(table_details, session, table_meta.table_name);
       }
 
       TTableDetails leaf_table_details = leaf_aggregator_.get_specific_leaf_table_details(
-          leaf_indx, session_, table_meta.table_name);
+          leaf_indx, session, table_meta.table_name);
       columns_fetched = true;
 
       if (leaf_table_details != table_details) {
         validate_result << "Columns details don't match with Aggregator on Leaf "
-                        << leaf_indx << " for Table " << table_meta.table_name
-                        << " table id " << table_meta.table_id << std::endl;
-        // Solution remove from leaves and aggregator
+                        << leaf_indx << " for "
+                        << std::string{table_meta.is_view ? "VIEW " : "TABLE "}
+                        << table_meta.table_name << " table id " << table_meta.table_id
+                        << std::endl;
+        if (is_repair_type_remove_) {
+          bad_objects.insert(make_pair(table_meta.table_name, table_meta.is_view));
+        }
       }
     }
   }
@@ -106,15 +118,38 @@ std::string DistributedValidate::report_differences() const {
     for (auto leaf_table_meta : v_leaf_table_meta) {
       auto table_meta_it = m_table_meta.find(leaf_table_meta.table_id);
       if (table_meta_it == m_table_meta.end()) {
-        validate_result << "No matching table on Aggregator"
-                        << " for Table " << leaf_table_meta.table_name << " table id "
+        validate_result << "No matching table on Aggregator for "
+                        << std::string{leaf_table_meta.is_view ? "VIEW " : "TABLE "}
+                        << leaf_table_meta.table_name << " table id "
                         << leaf_table_meta.table_id << " on leaf " << leaf_indx
                         << std::endl;
-        // Solution remove table from leaf
+        if (is_repair_type_remove_) {
+          bad_objects.insert(
+              make_pair(leaf_table_meta.table_name, leaf_table_meta.is_view));
+        }
         continue;
       }
     }
     leaf_indx++;
+  }
+
+  // Solution remove from leaves and aggregator if they exist there
+  if (is_repair_type_remove_) {
+    for (auto object : bad_objects) {
+      validate_result << "Removing invalid "
+                      << std::string{object.second ? "VIEW " : "TABLE "} << object.first
+                      << std::endl;
+
+      const auto td = cat_.getMetadataForTable(object.first, false);
+      if (td) {
+        cat_.dropTable(td);
+      }
+      // Drop object if it exists
+      leaf_aggregator_.forwardQueryToLeaves(
+          session_info_,
+          "DROP " + std::string{object.second ? "VIEW " : "TABLE "} + " IF EXISTS " +
+              object.first + ";");
+    }
   }
 
   if (validate_result.str().length() > 0) {

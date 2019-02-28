@@ -49,7 +49,10 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                                    std::to_string(dict_ref.dictId));
     DictRef ref(dict_ref.dbId, dict_ref.dictId);
     const auto deleted = string_dictionaries_.erase(ref);
-    CHECK_EQ(size_t(1), deleted);
+    if (deleted != 1) {
+      LOG(ERROR) << "Tried to Drop Dictionary " << dict_path
+                 << " but it does not exist, please run VALIDATE on your cluster";
+    }
 
     File_Namespace::renameForDelete(dict_path.string());
   }
